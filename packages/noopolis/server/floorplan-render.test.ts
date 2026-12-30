@@ -132,7 +132,7 @@ describe("2D floor plan & dynamics renderer", () => {
 
   it("evaluates cognitive-realism.eval.yaml cleanly and catches spoken cognitive thought leaks", async () => {
     const pack = parseBehaviorPack(await readFile(COGNITIVE_PACK_PATH, "utf8"));
-    expect(pack.id).toBe("cognitive-realism-v1");
+    expect(pack.id).toBe("cognitive-realism-v2");
 
     const cleanTrace = buildBehaviorTrace({ worldEvents: CLEAN_EVENTS, simSecondsPerTick: 5 });
     const cleanReport = evaluateBehaviorPack(pack, cleanTrace);

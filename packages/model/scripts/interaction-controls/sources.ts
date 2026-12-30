@@ -1,0 +1,106 @@
+// Noopolis local diagnostic. Retain timing and anonymized speaker labels in memory only.
+// See docs/interaction-calibration.md for the sources, attributions, exclusions, and intended scope.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+
+export type Interval = { speaker: string; room: string; start: number; end: number };
+export type Session = { id: string; source: "Ameresco" | "CHiME-6"; intervals: Interval[]; excluded: number };
+const selectedBA = [
+  "001_03_19",
+  "002_03_20",
+  "003_04_20",
+  "004_03_21",
+  "010_04_20",
+  "013_05_20",
+  "020_03_21",
+  "021_05_21",
+  "023_04_21",
+  "24_05_21",
+];
+const reservedBA = ["025_04_21", "070_04_21", "071_04_21", "072_04_21", "073_04_22"];
+
+function ameresco(code: string): Session {
+  const id = "BUE_" + code;
+  const page = load("https://corpusameresco.org/conversacion/" + id).toString("utf8");
+  const intervals: Interval[] = [];
+  // Published interventions, NOT individual fragments from an ELAN speaker tier.
+  // Keep all speaker-labelled interventions, including brief nonlexical vocalizations.
+  for (const m of page.matchAll(/<li id="i(\d+)" data-h="([^"]+)" data-ini="(\d+)" data-fin="(\d+)"/g)) {
+    assert.equal(Number(m[1]), intervals.length + 1, id);
+    const speaker = m[2];
+    assert(speaker && /^[A-Za-z]+$/.test(speaker), id);
+    intervals.push({ speaker, start: Number(m[3]), end: Number(m[4]), room: "channel" });
+  }
+  assert(intervals.length > 10, id);
+  assert.equal(intervals.length, page.split('data-ini="').length - 1, id);
+  return { id, source: "Ameresco", intervals, excluded: 0 };
+}
+function millis(s: unknown): number {
+  assert(typeof s === "string" && /^\d+:\d+:\d+\.\d+$/.test(s));
+  const [h, m, sec] = s.split(":");
+  return Math.round((Number(h) * 3600 + Number(m) * 60 + Number(sec)) * 1000);
+}
+function chime(reserved: boolean): Session[] {
+  const archive = load(
+    "https://huggingface.co/datasets/chimechallenge/chime6/resolve/main/data/CHiME6_transcriptions.tar.gz",
+  );
+  return ["S02", "S09", ...(reserved ? ["S01", "S21"] : [])].map((id) => {
+    const split = id === "S02" || id === "S09" ? "dev" : "eval";
+    const name = "CHiME6_transcriptions/transcriptions/transcriptions/" + split + "/" + id + ".json";
+    const data: unknown = JSON.parse(
+      execFileSync("tar", ["-xOzf", "-", name], { input: archive, maxBuffer: 8_000_000, encoding: "utf8" }),
+    );
+    assert(Array.isArray(data), id);
+    const intervals: Interval[] = [];
+    for (const item of data as unknown[]) {
+      assert(item && typeof item === "object");
+      const r = item as Record<string, unknown>;
+      assert(
+        r.session_id === id &&
+          typeof r.location === "string" &&
+          typeof r.words === "string" &&
+          typeof r.speaker === "string",
+      );
+      if (!/[\p{L}\p{N}]/u.test(r.words.replace(/\[[^\]]*\]/g, ""))) continue;
+      intervals.push({ speaker: r.speaker, room: r.location, start: millis(r.start_time), end: millis(r.end_time) });
+    }
+    return { id, source: "CHiME-6", intervals, excluded: data.length - intervals.length };
+  });
+}
+export function sessions(reserved: boolean) {
+  const [a, b, ...test] = chime(reserved);
+  assert(a && b);
+  return {
+    development: [...selectedBA.map(ameresco), a, b],
+    holdout: reserved ? [...reservedBA.map(ameresco), ...test] : [],
+  };
+}
+
+// Each retry has an independent buffer to avoid combining a partial response with a full one.
+export function load(url: string, max = 10_000_000) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return execFileSync(
+        "curl",
+        [
+          "--proto",
+          "=https",
+          "--proto-redir",
+          "=https",
+          "--max-time",
+          max >= 30_000_000 ? "230" : "60",
+          "--connect-timeout",
+          "15",
+          "--max-filesize",
+          String(max),
+          "-fsSL",
+          url,
+        ],
+        { maxBuffer: max + 1_000_000 },
+      );
+    } catch {
+      console.error("Download failed on attempt", attempt, "for", url);
+    }
+  }
+  throw Error("Could not read " + url);
+}

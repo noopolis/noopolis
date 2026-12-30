@@ -294,17 +294,24 @@ async function evaluate(argv: string[]): Promise<number> {
       floorplanNote = `Floorplan: ${fp.svgPath}${fp.pngPath ? " + " + fp.pngPath : ""}`;
     }
     const ev = report.evaluation;
+    const { conversation, actions, activity, decisions, questions } = report.audit;
+    const onset = conversation.onsetSec;
     const lines = [
-      `Eval ${ev.packId}: ${ev.grade} (${ev.score}/100) ${ev.passed ? "PASS" : "FAIL"}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
+      `Checks ${ev.packId} ${!ev.passed ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : "PASS"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
+      ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
+      `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
+      `  Directed questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
+      `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
+      `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
       ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
     ];
     for (const v of report.rubricVerdicts ?? []) {
-      lines.push(`Judge ${v.id}: ${v.overallScore}/100 (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
+      lines.push(`Judge ${v.id}: ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
     }
     if (floorplanNote) lines.push(floorplanNote);
     if (report.screenplay) lines.push("\n--- Screenplay ---\n" + report.screenplay);
     process.stdout.write((values.json ? JSON.stringify(report, null, 2) : lines.join("\n")) + "\n");
-    return ev.passed ? 0 : 1;
+    return report.passed ? 0 : 1;
   } catch (error) {
     process.stderr.write("noopolis: " + message(error) + "\n" + (code === 2 ? usage : ""));
     return code;

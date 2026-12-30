@@ -80,7 +80,9 @@ describe("configurable behavioral evaluation harness", () => {
       { minute: 435, time: "07:15", tick: 3, kind: "heard", agent: "julian", line: "l1", band: "clear", text: "Morning." },
       { minute: 435, time: "07:15", tick: 5, kind: "wake", agent: "julian", text: "07:15. You are in Flat (home), at the kitchen.\nPeople: Mara @mara (next to you)." },
       { minute: 435, time: "07:15", tick: 5, kind: "say", agent: "julian", line: "l2", place: "home-mara-julian", room: "kitchen", volume: "normal", text: "Kettle on?" },
+      { minute: 435, time: "07:15", tick: 5, kind: "heard", agent: "mara", line: "l2", band: "clear", text: "Kettle on?" },
       { minute: 435, time: "07:15", tick: 7, kind: "say", agent: "mara", line: "l3", place: "home-mara-julian", room: "kitchen", volume: "normal", text: "Almost boiling." },
+      { minute: 435, time: "07:15", tick: 7, kind: "heard", agent: "julian", line: "l3", band: "clear", text: "Almost boiling." },
       { minute: 450, time: "07:30", tick: 180, kind: "encounter", agent: "lucia", with: "rosa", where: "stairs" },
       { minute: 450, time: "07:30", tick: 182, kind: "verb", agent: "lucia", verb: "say", params: { text: "Morning Rosa!" }, result: "Said aloud." },
       { minute: 460, time: "07:40", tick: 300, kind: "arrive", agent: "lucia", place: "dia-market" },
@@ -210,12 +212,12 @@ describe("configurable behavioral evaluation harness", () => {
     const gap = rule("max-awake-idle-gap", "kind: distribution, stream: state, metric: max-awake-idle-gap, minDurationSec: 720, max: 660");
     const [result] = evalRules(gap, events).results;
     expect(result).toMatchObject({ status: "fail", measured: 1000, violations: 2 });
-    expect(result?.evidence.map((entry) => entry.agent)).toEqual(["rosa", "mara"]);
+    expect(result?.evidence.map((entry) => entry.agent)).toEqual(["mara", "rosa"]);
     expect(evalRules(gap, events.slice(0, 8)).results[0]?.status).toBe("skipped");
     const trace = buildBehaviorTrace({ worldEvents: events, simSecondsPerTick: 5 });
     expect(trace.asleepAtStart).toEqual(["julian"]);
     const script = renderScreenplay(trace);
-    expect(script.split("\n")[0]).toContain("Idle awake >=6m: rosa (16m), mara (16m)");
+    expect(script.split("\n")[0]).toContain("Awake without observed activity >=6m: mara (16m), rosa (16m)");
     expect(script).toContain("[home-julian/bedroom] *julian is asleep as the run starts*");
   });
 

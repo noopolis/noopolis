@@ -1,0 +1,128 @@
+import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
+
+export interface BodySpan {
+  agent: string;
+  place: string;
+  room: string;
+  activity: string;
+  sleeping: boolean;
+  taskId: string;
+  /** Half-open tick interval. A frame missing from the recording always breaks a span. */
+  begin: number;
+  end: number;
+}
+
+export interface BodyRecord {
+  frames: number;
+  spans: BodySpan[];
+}
+
+export interface TaskEvent {
+  agent: string;
+  place: string;
+  room: string;
+  clock: string;
+  t: number;
+  seq: number;
+  taskId: string;
+  label: string;
+  kind: "start" | "completed" | "interrupted";
+  durationSec?: number;
+  reason?: string;
+}
+
+export interface BehaviorTraceInput {
+  body?: BodyRecord;
+  durationSec?: number;
+  worldEvents: string | Iterable<MeasureWorldEvent | string>;
+  councils?: string | Iterable<MeasureCouncilSummary | string>;
+  simSecondsPerTick?: number;
+}
+
+export interface StateEvent {
+  t: number; seq?: number; clock: string; agent: string;
+  kind: "dwell" | "arrive" | "spot" | "go" | "encounter" | "wake-up" | "sleep";
+  place: string; room: string; spot: string; activity: string; dwellSec: number;
+  withAgent?: string; where?: string; relation?: string; reason?: string;
+  /** Where a `go` set out from, when known. */
+  from?: string;
+  /** Where or how the run found the agent, not something they did. */
+  initial?: boolean;
+}
+
+export interface SenseEvent {
+  heardLines?: string[];
+  beat?: number;
+  t: number; seq?: number; clock: string; agent: string; place: string; room: string;
+  seenPeopleCount: number; sameRoomAwake: number; sleepersPresent: number;
+  seenThingsCount: number; hasRecall: boolean; recalledText: string; hasHeard: boolean; text: string;
+}
+
+export interface ActionEvent {
+  outcomeSource?: "explicit" | "inferred";
+  t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
+  ok: boolean; result: string; item: string; section: string; to: string; amount: number;
+  inspectedBeforePick: boolean;
+  /** What a `wait` is for, in the agent's words. */
+  reason?: string;
+}
+
+export interface MindEvent {
+  beat?: number;
+  outcome?: string;
+  stance?: string;
+  t: number; seq?: number; clock: string; agent: string;
+  kind:
+    | "council"
+    | "decision"
+    | "recall"
+    | "dream"
+    | "deliberation"
+    | "surprise"
+    | "belief_update"
+    | "plan_update"
+    | "interoception"
+    | "pantry";
+  place: string; winner: string; pushesCount: number; text: string;
+  surpriseScore?: number;
+  mode?: string;
+}
+
+export interface SpeechEvent {
+  line?: string;
+  to?: string;
+  heardBy?: Record<string, string>;
+  endSec?: number;
+  t: number; seq?: number; clock: string; agent: string; kind: "say" | "phone" | "post";
+  place: string; room: string; spot: string; volume: string; text: string; words: number;
+  /** Spoken aloud at normal volume with nobody awake there to hear it: the one solo/cross-wall rule evals and floor plans share. */
+  isSolo: boolean;
+  sameRoomAwake: number; sleepersPresent: number; heardClear: number; heardPartial: number; heardGist: number;
+  replyLagSec: number; sinceFirstWakeSec: number;
+  isConflict: boolean; isRobotic: boolean; isSeedDump: boolean; hasThoughtLeak: boolean;
+}
+
+export interface BehaviorTrace {
+  startSec?: number;
+  tasks?: TaskEvent[];
+  body?: BodyRecord;
+  durationSec: number;
+  startClock: string;
+  endClock: string;
+  simSecondsPerTick?: number;
+  /** Agents the record shows asleep before their first sign of activity. */
+  asleepAtStart?: string[];
+  state: StateEvent[];
+  sense: SenseEvent[];
+  action: ActionEvent[];
+  mind: MindEvent[];
+  speech: SpeechEvent[];
+}
+
+export interface ScreenplaySlice {
+  fromMinute?: number;
+  toMinute?: number;
+  places?: readonly string[];
+  maxLines?: number;
+  observableOnly?: boolean;
+}

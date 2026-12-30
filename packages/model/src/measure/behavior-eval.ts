@@ -151,6 +151,8 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
   if (typeof doc.id !== "string" || !doc.id.trim()) throw Error("Eval pack requires a non-empty id.");
   if (typeof doc.name !== "string" || !doc.name.trim()) throw Error("Eval pack requires a non-empty name.");
   if (!Array.isArray(doc.rules) || !doc.rules.length) throw Error("Eval pack requires a non-empty rules array.");
+  if (doc.minCoverage !== undefined && (typeof doc.minCoverage !== "number" || !(doc.minCoverage >= 0 && doc.minCoverage <= 1))) throw Error("Invalid minCoverage.");
+  if (doc.passScore !== undefined && (typeof doc.passScore !== "number" || !(doc.passScore >= 0 && doc.passScore <= 100))) throw Error("Invalid passScore.");
   const seen = new Set<string>();
   const rules = doc.rules.map((item, i) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw Error(`Rule[${i}] must be an object.`);
@@ -165,6 +167,22 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
     }
     if (r.kind === "distribution" && !isTraceMetric(r.metric) && !FIELD_METRICS.some((name) => name === r.metric)) {
       throw Error(`Rule ${r.id} has invalid metric.`);
+    }
+    if (r.weight !== undefined && (typeof r.weight !== "number" || !Number.isFinite(r.weight) || r.weight <= 0)) throw Error(`Invalid weight for ${r.id}.`);
+    if (r.kind === "sequence") {
+      for (const target of [r.trigger, r.expect]) {
+        if (!target || typeof target !== "object" || !("stream" in target) || !STREAMS.has(target.stream as StreamName)) throw Error(`Invalid sequence stream for ${r.id}.`);
+      }
+      if (typeof r.withinSec !== "number" || !(r.withinSec >= 0)) throw Error(`Invalid withinSec for ${r.id}.`);
+    }
+    if (r.kind === "rubric") {
+      if (typeof r.prompt !== "string" || !Array.isArray(r.criteria) || !r.criteria.length) throw Error(`Invalid rubric ${r.id}.`);
+      const ids = new Set<string>();
+      for (const entry of r.criteria as unknown[]) {
+        if (!entry || typeof entry !== "object" || !("id" in entry) || typeof entry.id !== "string" || !entry.id || ids.has(entry.id)
+            || ("weight" in entry && (typeof entry.weight !== "number" || !Number.isFinite(entry.weight) || entry.weight <= 0))) throw Error(`Invalid criterion in ${r.id}.`);
+        ids.add(entry.id);
+      }
     }
     return item as BehaviorRule;
   });
@@ -264,14 +282,14 @@ function evalDistribution(rule: DistributionRule, trace: BehaviorTrace): RuleRes
   const rows = trace[rule.stream].filter((row) => matchesWhere(row, rule.where));
   const minSamples = rule.minSamples ?? 1, counted = rule.metric === "count" || rule.metric === "rate";
   if (!counted && rows.length < minSamples) return noEvidence(rule, rows.length, `${rows.length} < ${minSamples} samples`);
-  if (rule.metric === "rate" && !trace[rule.stream].length) return noEvidence(rule, 0, `0 ${rule.stream} samples checked`);
+  if (counted && !trace[rule.stream].length) return noEvidence(rule, 0, `0 ${rule.stream} samples checked`);
   const field = rule.field;
-  const vals = field ? rows.map((r) => fieldOf(r, field)).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0) : [];
+  const vals = field ? rows.map((r) => fieldOf(r, field)).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && !(field === "replyLagSec" && v < 0)) : [];
   const sorted = [...vals].sort((a, b) => a - b);
   let measured = 0;
   if (rule.metric === "count") measured = rows.length;
   else if (rule.metric === "rate") measured = rows.length / trace[rule.stream].length;
-  else if (!sorted.length) return noEvidence(rule, 0, "no numeric samples");
+  else if (!sorted.length || sorted.length < minSamples) return noEvidence(rule, sorted.length, `${sorted.length} numeric samples, need ${minSamples}`);
   else if (rule.metric === "mean") measured = sorted.reduce((s, n) => s + n, 0) / sorted.length;
   else if (rule.metric === "min") measured = quantile(sorted, 0);
   else if (rule.metric === "max") measured = quantile(sorted, 1);
@@ -295,6 +313,8 @@ function evalSequence(rule: SequenceRule, trace: BehaviorTrace): RuleResult {
     if (rule.sameAgent !== false && exp.agent !== trig.agent) return false;
     if (rule.samePlace && exp.place !== trig.place) return false;
     const dt = rule.direction === "before" ? trig.t - exp.t : exp.t - trig.t;
+    if (trig === exp) return false;
+    if (dt === 0 && trig.seq !== undefined && exp.seq !== undefined) return rule.direction === "before" ? exp.seq < trig.seq : exp.seq > trig.seq;
     return dt >= 0 && dt <= rule.withinSec;
   }));
   const passRate = (triggers.length - failed.length) / triggers.length;
@@ -356,11 +376,11 @@ export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrac
   }
   const skipped = results.filter((r) => r.status === "skipped").map((r) => r.id), checkedRules = results.length - skipped.length;
   const ratio = results.length ? Math.round((checkedRules / results.length) * 100) / 100 : 0;
-  if (ratio < (pack.minCoverage ?? 0)) failedGates.push(`coverage ${checkedRules}/${results.length}`);
+  if (results.length && checkedRules / results.length < (pack.minCoverage ?? 0)) failedGates.push(`coverage ${checkedRules}/${results.length}`);
 
   const score = wTotal ? Math.round(wSum / wTotal) : 0;
   const grade: BehaviorEvalReport["grade"] = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
-  const passed = failedGates.length === 0 && score >= (pack.passScore ?? 75);
+  const passed = wTotal > 0 && failedGates.length === 0 && wSum / wTotal >= (pack.passScore ?? 75);
   return {
     packId: pack.id, packName: pack.name, score, grade, passed, failedGates,
     durationSec: trace.durationSec,

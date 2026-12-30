@@ -1,6 +1,9 @@
 // Whole-run measures a single-row filter cannot express: failure rates, stillness, room hops and System 2 share.
 // Eval packs name them as a distribution rule's `metric`.
-import { ATTEMPT_VERBS, awakeIdleGaps, type BehaviorTrace } from "./behavior-screenplay.ts";
+import type { BehaviorTrace } from "./behavior-types.ts";
+import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
+
+import { decisionEvidence, questionDelivery } from "./behavior-audit.ts";
 
 export interface MetricOptions {
   min?: number;
@@ -77,13 +80,14 @@ function maxAwakeIdleGap(trace: BehaviorTrace, { max = 660, minDurationSec = 720
   const worst = gaps[0]?.seconds ?? 0;
   return {
     ok: !over.length, measured: worst, samples: gaps.length, violations: over.length,
-    reason: `longest awake freeze ${worst}s (max ${max}s)${over.length ? `, ${over.length} agent(s) over: ${over.map((gap) => `${gap.agent} ${gap.seconds}s`).join(", ")}` : ""}`,
-    evidence: over.map((gap) => ({ clock: gap.clock, agent: gap.agent, place: gap.place, summary: `awake and idle for ${gap.seconds}s` })),
+    reason: `longest awake gap without observed activity ${worst}s (max ${max}s)${over.length ? `, ${over.length} agent(s) over: ${over.map((gap) => `${gap.agent} ${gap.seconds}s`).join(", ")}` : ""}`,
+    evidence: over.map((gap) => ({ clock: gap.clock, agent: gap.agent, place: gap.place, summary: `awake without observed activity for ${gap.seconds}s` })),
   };
 }
 
 function s2RateHealthy(trace: BehaviorTrace, { min = 1, max = Infinity, minShare = 0.04, minShareSamples = 20 }: MetricOptions): MetricReading {
   const all = trace.mind.filter((m) => m.kind === "deliberation"), deep = all.filter((m) => (m.mode || "s2") === "s2").length;
+  if (!all.length) return none("no deliberations recorded");
   const share = all.length ? deep / all.length : 0, judged = all.length >= minShareSamples;
   const problems = [
     ...(deep < min ? [`fewer than ${min}`] : []), ...(deep > max ? [`more than ${max}`] : []),
@@ -95,7 +99,36 @@ function s2RateHealthy(trace: BehaviorTrace, { min = 1, max = Infinity, minShare
   };
 }
 
+function integrity(samples: number, evidence: MetricReading["evidence"], label: string): MetricReading {
+  if (!samples) return none("no " + label + " with sufficient evidence");
+  return { ok: !evidence.length, measured: evidence.length, samples, violations: evidence.length, evidence,
+    reason: `${evidence.length} violation(s) in ${samples} ${label}` };
+}
+
+function taskIntegrity(trace: BehaviorTrace): MetricReading {
+  const { errors } = activityEvidence(trace);
+  const samples = trace.tasks?.filter(task => task.taskId && task.kind === "start").length ?? 0;
+  return integrity(Math.max(samples, errors.length), errors.map(t => ({ clock: t.clock, agent: t.agent,
+    place: t.place, summary: `${t.taskId} ${t.kind} ${t.label} — missing or inconsistent task boundary` })), "tracked tasks");
+}
+
+function turnIntegrity(trace: BehaviorTrace): MetricReading {
+  const turns = decisionEvidence(trace).filter(t => t.explicit || t.outcome === "empty" ||
+    (t.outcome === "missing" && trace.mind.some(m => m.outcome)));
+  const failures = turns.filter(t => ["empty", "missing", "no-action", "error"].includes(t.outcome));
+  return integrity(turns.length, failures.map(t => ({ ...t, summary: t.outcome })), "recorded decisions");
+}
+
+function questionIntegrity(trace: BehaviorTrace): MetricReading {
+  const asked = questionDelivery(trace).filter(t => t.status === "omitted" || t.status === "presented");
+  return integrity(asked.length, asked.filter(t => t.status === "omitted").map(t => ({ ...t,
+    summary: `${t.line} heard by ${t.to} but absent from their prompts` })), "audible addressed questions with a later prompt");
+}
+
 export const TRACE_METRICS = {
+  "task-integrity": taskIntegrity,
+  "turn-integrity": turnIntegrity,
+  "question-delivery": questionIntegrity,
   "verb-failure-rate": verbFailureRate,
   "no-ultrafast-room-teleport": ultrafastRoomChanges,
   "max-awake-idle-gap": maxAwakeIdleGap,

@@ -1,0 +1,64 @@
+# Checking the interaction evaluator
+
+A clean run means the observed checks held. It gives no percentage estimate of human realism. The CLI reports check coverage, unresolved evidence, an optional judge verdict and the observations behind each check separately.
+
+## Reproduce the controls
+
+Use Node 26, the installed workspace, curl and tar. The commands read public annotations over HTTPS. Transcripts, speaker turns and sensor rows stay in process memory. Only aggregate timing counts, session IDs, input fingerprints and test outcomes go to the report. No recordings or human transcripts go to the model or to a judge.
+
+```sh
+pnpm --silent eval:controls > /tmp/noopolis-dev.json
+pnpm --silent eval:controls --reserved > /tmp/noopolis-validation.json
+node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts eval RUN_DIR \
+  --pack packages/registry/evals/cognitive-realism.eval.yaml --screenplay --out /tmp/noopolis-eval.json
+```
+
+Use `--skip-activity` when only timing is needed. The reserved set is for a fixed-method check. Use different recordings to develop another method. Development data alone produce the `references` array in the output. It matches [the shipped aggregate onset counts](../packages/model/src/measure/onset-reference.json). A regular evaluation uses those counts offline.
+
+## Calibration design
+
+1. [Corpus Ameresco](https://corpusameresco.org/proyecto) provides colloquial Spanish conversation. Credit to Claudia Borzi for Buenos Aires and the Corpus Ameresco project coordinated by Marta Albelda and Maria Estellés. The adapter uses the published speaker-labelled interventions on the [conversation pages](https://corpusameresco.org/conversaciones), including nonlexical vocalizations. A recording is one channel. Development used the first ten IDs. Five more were reserved.
+2. [CHiME-6](https://www.chimechallenge.org/datasets/chime6) provides English dinner parties. Credit to [Barker et al.](https://doi.org/10.21437/Interspeech.2018-1768) and [Watanabe et al.](https://www.chimechallenge.org/challenges/chime6/overview), CC BY 4.0. The adapter retains speaker, time and room after excluding segments without lexical content outside bracketed tags. Development used S02 and S09. The reserved set used S01 and S21.
+3. [CASAS Aruba](https://zenodo.org/records/17180309) provides activity boundaries and motion sensors. Credit to Diane Cook (2025), CC BY 4.0, and [Cook, Crandall, Thomas and Krishnan](https://doi.org/10.1109/MC.2012.328). The adapter extracts durations for synthetic task controls.
+
+The [adapter](../packages/model/scripts/interaction-controls/sources.ts) specifies all recording IDs. The split is by recording. Individual speaker or household independence has not been established. Neither a dinner party nor a Spanish group conversation exactly matches the English-speaking simulated households.
+
+### Conversation timing
+
+Compare adjacent speaker changes in the same channel. Use the next start minus the previous end. Negative values represent overlapping annotations. Keep long silences and ties. A change of speaker can be an interruption or a side conversation. It does not establish that the second person answered the first.
+
+The [paired test](../packages/model/scripts/interaction-controls.ts) compares empirical distributions using the maximum distance between their cumulative distributions (two-sample KS distance). A development recording is compared with all other development recordings of that corpus. A reserved recording only uses development references. Larger recordings contribute more observations. Each pair is one vote. No acceptance threshold was fitted. A tie counts as a miss.
+
+Corruptions impose minimum pauses of 750 ms, 2 s or 15 s at every switch, or 180 s at every fifth switch. The remaining timeline shifts forward and segment durations stay intact. A separate control compresses the entire timeline to one quarter of its length. Short clips contain the first 12 minutes of each transformed timeline and can have different numbers of turns.
+
+| Original closer than altered | Development, full | Development, 12 min | Reserved, full | Reserved, 12 min |
+|---|---:|---:|---:|---:|
+| Minimum 750 ms | 12/12 | 12/12 | 7/7 | 7/7 |
+| Minimum 2 s | 12/12 | 12/12 | 7/7 | 7/7 |
+| Minimum 15 s | 12/12 | 12/12 | 7/7 | 7/7 |
+| Intermittent stalls | 12/12 | 11/12 | 7/7 | 7/7 |
+| Four times as fast | 12/12 | 11/12 | 7/7 | 7/7 |
+
+Development covered 12,554 intervals and 11,582 speaker changes in 8.92 hours. The two short-clip misses were S02, which had just one development comparator. The reserved recordings covered 12,486 intervals and 10,658 changes in 7.18 hours. Hours sum first-to-last annotation spans. Alterations of the same recording are correlated. These results show sensitivity to these distortions only.
+
+The simulation records text emission times. Its end-to-start measure is unavailable without actual end times. The CLI compares onset differences to development starts rounded down to the **same** one- or five-second grid. On both grids, the original was closer than the 15-second delay and stall variants in all 12 development and seven reserved full recordings. Five-second ties still destroy fine timing. The separate continuous-presence view requires body frames throughout a switch. Missing room evidence stays unknown. No speech-length estimate substitutes for an observation.
+
+### Activity and integrity
+
+Of 1,606 paired meal-preparation windows, 289 lasted at least 720 seconds. The [activity control](../packages/model/scripts/interaction-controls/activity.ts) retained 170 where no motion-on gap, including at boundaries, exceeded 60 seconds. Motion may come from anywhere in the home. Only whole-second durations transfer into the synthetic traces.
+
+All 170 cases matched each expected result for six conditions. A completed task covers its observed interval. An interrupted task covers only the interval before interruption. Continuous body frames support depiction while the end remains censored. A declaration alone, an empty trace and repeated internal wakes plus waits leave the unobserved interval intact. A displayed activity is evidence of a simulation state, never proof of real physical progress.
+
+The original V12.1 pack on `75cf9f59c` accepted all 12 uniformly delayed recordings but only seven originals. It also classified all 170 long timed tasks as idle and all 170 empty traces with repeated internal wakes as active. Keep these counterexamples when changing the evaluator.
+
+## Reading a run
+
+- `audit.minutes` includes the opening and tail, even when an agent says nothing. Use the complete screenplay to investigate the people behind a count.
+- `audit.conversation` keeps switches, support, the signed gaps when observed, and the timing references. Inspect the longest gaps in context. A new visit can start a separate conversation.
+- `audit.questions` distinguishes audible questions presented to a recipient, omitted prompts, missing evidence, and no later opportunity. An answer is optional. A later address back is a candidate for review.
+- `audit.activity` records frame counts, longest stretches without observed activity, schedule contradictions, task boundaries and evidence of depiction. Unobserved time can be normal rest or missing behavior.
+- `audit.actions` distinguishes explicit tool outcomes from legacy text inference. A refused attempt can be justified. Check whether the person adapts.
+- `audit.decisions` reports explicit waits, unresolved turns and deliberations. There is no required proportion of private reflection.
+- `--judge-model` with `--endpoint` sends the selected rubric view to the configured judge. Both shipped packs exclude private thought, plans, and wait reasons. Custom packs control the view. A missing rating, invented quotation or incomplete review cannot produce a passing judge result.
+
+Run the [offline regression tests](../packages/model/src/measure/behavior-audit.test.ts) for changes that affect time, evidence or censoring. Do not optimize the simulator to match the number of spoken lines or tool calls in these recordings.

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type TestContext } from "vitest";
 import { WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
 import { renderRunFloorplanSvg } from "./floorplan-render.ts";
-import { evalHeadlessRun } from "./headless-eval.ts";
+import { evalHeadlessRun, parseJudgeVerdict } from "./headless-eval.ts";
 import { runHeadlessSociety } from "./headless-run.ts";
 
 const packPath = resolve(dirname(fileURLToPath(import.meta.url)), "../../registry/evals/cognitive-realism.eval.yaml");
@@ -63,3 +63,37 @@ test("frames record each body's room, sleep and activity from tick 0, and simula
   expect(again.world).toBe(late.world);
   await expect(run("bad", -1)).rejects.toThrow("simLatencyMs");
 }, 60000);
+
+test("a judge cannot pass by inventing an aggregate score, evidence or missing ratings", () => {
+  const rubric = {
+    id: "observed", name: "Behavior", category: "speech" as const, minimum: 70, weight: 1,
+    prompt: "Judge speech", screenplay: '07:12:30 [home] p: "Tea?"',
+    criteria: [{ id: "voice", name: "Voice", description: "Natural" },
+      { id: "time", name: "Timing", description: "Plausible", weight: 3 }],
+  };
+  const input = { overallScore: 100, ratings: { voice: 5, time: 1 }, bestMoments: [], fixes: [],
+    worstMoments: [{ clock: "07:12:30", quote: "Tea?", why: "Example" }] };
+  expect(parseJudgeVerdict(input, rubric)).toMatchObject({ passed: false, overallScore: 40 });
+  expect(parseJudgeVerdict({ ...input, ratings: { voice: 5, time: null } }, rubric)).toMatchObject({ passed: false, overallScore: null });
+  expect(() => parseJudgeVerdict({ ...input, ratings: { voice: 5 } }, rubric)).toThrow("missing judge rating");
+  expect(() => parseJudgeVerdict({ ...input, ratings: { voice: 5, time: 7 } }, rubric)).toThrow("rating");
+  expect(() => parseJudgeVerdict(input, { ...rubric, screenplay: '07:12:31 [home] p: "Tea?"' })).toThrow("quotation");
+});
+
+test("the default pack reports missing telemetry and retains the unobserved tail of an old recording", async ctx => {
+  const runDir = await scratch(ctx);
+  await writeFile(join(runDir, "manifest.json"), JSON.stringify({ ticks: 160, framesCount: 160, simSecondsPerTick: 5 }));
+  await mkdir(join(runDir, "organization/raw/noopolis"), { recursive: true });
+  await writeFile(join(runDir, "organization/raw/noopolis/world.jsonl"), [
+    { tick: 0, kind: "spot", agent: "lucia", place: "home", spot: "kitchen" },
+    { tick: 1, kind: "wake", agent: "lucia", text: "At home." },
+    { tick: 2, kind: "used", agent: "lucia", place: "home", room: "kitchen", action: "make tea", thing: "kettle" },
+    { tick: 3, kind: "say", agent: "lucia", place: "home", room: "kitchen", text: "Ready?", volume: "whisper" },
+  ].map(row => JSON.stringify({ minute: 441, ...row })).join("\n"));
+  const r = await evalHeadlessRun({ runDir });
+  expect(r.evaluation.packId).toBe("everyday-human-v2");
+  expect(r.audit.durationSec).toBe(800);
+  expect(r.audit.activity.longestUnobserved[0]?.seconds).toBe(785);
+  expect(r.missingEvidence).toEqual(["decision outcomes", "task boundaries", "body frames"]);
+  expect(r.passed).toBe(false);
+});
