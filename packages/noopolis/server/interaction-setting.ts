@@ -1,4 +1,5 @@
 // Opt-in facts for independent reviewers. Never serialize an agent, memory, prompt, or private goal.
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -36,6 +37,35 @@ export function sceneSetting(document: unknown, projectId: string | undefined): 
   return facts.join("\n") + "\n";
 }
 
-export async function reviewerSetting(path: string | undefined, projectId: string | undefined) {
-  return path ? sceneSetting(JSON.parse(await readFile(path, "utf8")) as unknown, projectId) : "";
+const fingerprint = (input: unknown) => createHash("sha256").update(JSON.stringify(input, (_key, v: unknown) =>
+  obj(v) ? Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]])) : v)).digest("hex");
+
+/** Capture the inputs before the simulation can mutate them. The public manifest contains only hashes.
+ * Do not include the provider object, request headers, run path, creation date or wall-clock retry budget. */
+export function comparisonInputs<T extends { id: string }>(project: T, settings: {
+  startMinute: number; beatTicks: number; historyWakes?: number; simLatencyMs: number; councilMode: string; mindConfig: object;
+}) {
+  return {
+    version: 1, sceneSha256: fingerprint(project), settingsSha256: fingerprint(settings),
+    backgroundSha256: fingerprint(sceneSetting(project, project.id)),
+  };
+}
+
+export function matchedKey(manifest: Record<string, unknown>): string {
+  const c = manifest.comparison, model = manifest.model;
+  const digest = (v: unknown) => typeof v === "string" && /^[a-f0-9]{64}$/u.test(v);
+  if (!obj(c) || c.version !== 1 || !digest(c.sceneSha256) || !digest(c.settingsSha256) || !digest(c.backgroundSha256)
+    || !Array.isArray(manifest.files) || !obj(model) || !clean(model.model) || !clean(model.source) || typeof manifest.seed !== "string") {
+    throw Error("Matched review needs recorded scene and settings fingerprints, seed and model. A legacy run cannot verify this comparison.");
+  }
+  return JSON.stringify([c.sceneSha256, c.settingsSha256, c.backgroundSha256, manifest.seed, model.source, model.model]);
+}
+
+export async function reviewerSetting(path: string | undefined, projectId: string | undefined, comparison?: unknown) {
+  if (!path) return "";
+  const text = sceneSetting(JSON.parse(await readFile(path, "utf8")) as unknown, projectId);
+  if (comparison !== undefined && (!obj(comparison) || comparison.backgroundSha256 !== fingerprint(text))) {
+    throw Error("Reviewer background differs from the recorded scene. Use the original design or omit --scene.");
+  }
+  return text;
 }

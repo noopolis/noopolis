@@ -167,7 +167,7 @@ export async function evalHeadlessRun(options: EvalOptions): Promise<HeadlessEva
   const pack = parseBehaviorPack(await readFile(packPath, "utf8"));
   const audit = auditBehavior(trace);
   const evaluation = evaluateBehaviorPack(pack, trace);
-  const setting = await reviewerSetting(options.scenePath, run.projectId);
+  const setting = await reviewerSetting(options.scenePath, run.projectId, manifest.comparison);
   for (const rubric of evaluation.rubrics) {
     if (!rubric.screenplay.trim()) continue;
     const rule = pack.rules.find(r => r.id === rubric.id);

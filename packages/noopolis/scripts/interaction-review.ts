@@ -4,13 +4,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { renderScreenplay } from "@noopolis/model";
-import { reviewerSetting } from "../server/interaction-setting.ts";
+import { matchedKey, reviewerSetting } from "../server/interaction-setting.ts";
 import { readBehaviorRun } from "../server/headless-eval.ts";
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, scene: { type: "string" } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { matched: { type: "boolean" }, out: { type: "string" }, scene: { type: "string" } } });
 const sources = positionals.map(p => resolve(p));
 if (!values.out || sources.length < 2 || sources.length > 26 || new Set(sources).size !== sources.length) {
-  throw Error("Usage: pnpm eval:blind RUN_A RUN_B [RUN_C ...] --out NEW_DIRECTORY [--scene project.json]");
+  throw Error("Usage: pnpm eval:blind RUN_A RUN_B [RUN_C ...] --out NEW_DIRECTORY [--scene project.json] [--matched]");
 }
 const out = resolve(values.out);
 for (let i = sources.length - 1; i > 0; i--) {
@@ -19,15 +19,20 @@ for (let i = sources.length - 1; i > 0; i--) {
   if (a && b) { sources[i] = b; sources[j] = a; }
 }
 const files: { name: string; source: string; text: string }[] = [];
-let window: string | undefined;
+let window: string | undefined, match: string | undefined;
 for (const source of sources) {
-  const { trace, run } = await readBehaviorRun(source);
+  const { trace, run, manifest } = await readBehaviorRun(source);
+  if (values.matched) {
+    const key = matchedKey(manifest);
+    if (match && match !== key) throw Error("Matched review needs the same scene, body assignments, settings, seed and model.");
+    match = key;
+  }
   const here = JSON.stringify([run.projectId, trace.startClock, trace.durationSec, trace.simSecondsPerTick, trace.openingAccountIds]);
   if (window && window !== here) throw Error("Compare runs of the same project, window, tick size and opening account roster.");
   window = here;
   const text = renderScreenplay(trace, { observableOnly: true });
   if (!text) throw Error("No observable events in " + source);
-  const facts = await reviewerSetting(values.scene, run.projectId);
+  const facts = await reviewerSetting(values.scene, run.projectId, manifest.comparison);
   files.push({ name: String.fromCharCode(65 + files.length) + ".txt", source, text: facts + text });
 }
 const key = Object.fromEntries(files.map(f => [f.name, f.source]));

@@ -127,7 +127,7 @@ The last option allows up to 7,200 seconds of extended wall-clock pauses request
 ```sh
 pnpm --silent eval:mutations RUN_MORNING RUN_ERRAND
 pnpm --silent eval:timeline RUN_A RUN_B --out /tmp/recordings.html --summary > /tmp/recordings.jsonl
-pnpm --silent eval:blind RUN_A RUN_B --out /tmp/blind-review \
+pnpm --silent eval:blind RUN_A RUN_B --matched --out /tmp/blind-review \
   --scene packages/registry/societies/scene-covid-couple/project.json
 ```
 
@@ -135,9 +135,11 @@ The evaluator, timeline and review commands read the same two observation stream
 
 The mutation command works on independent copies of normalized recordings. It reports a hit only when a previously passing check fails for the intended reason. No opportunity and pre-existing failures are separate from misses. The alterations cover dropped statements and questions, mismatched prompt text, early access to speech or a text, a missing or embellished decision, a failed turn before prompt creation, lost task boundaries, sleep during a task, absent travel, a freeze after partial progress, a wrong destination or arrival, a missing, inflated or duplicate charge, substituted goods, a stock quantity mismatch and inconsistent transfers. A missing evidence check must make the recording incomplete. A consistency check must fail the intended gate.
 
-Reviewers get only the two randomized observer files. Keep the adjacent answer key hidden until they submit their preference, confidence, examples and objections. Compare the same people, starting clock, tick length and observation window. Ask reviewers to distinguish an action from an attempt, and to identify each interrupted activity and whether it resumed. Check the full timeline, including quiet stretches, before revealing any scores.
+Use `--matched` for a comparison across simulator revisions. The paired runs must agree on the loaded project (including effective body assignments), start, tick and beat settings, history depth, simulated latency, council mode, mind options, seed and model label. The comparison hashes use sorted object keys. They omit the endpoint, authorization, retry budget and wall-clock metadata. The provider behind a label may still change. For a deliberate configuration experiment or a recording without those hashes, omit `--matched` and report the differences or unknowns. The window, project ID and opening account roster must still match.
 
-The optional `--scene` argument to `eval` or `eval:blind` supplies household membership, environmental signs and tentative trip times from a matching design. Use the design that generated the recording. A matching project ID cannot verify the revision. The scene does not prove anyone read a sign or carried out a plan. A planned visit after the recording ends is unresolved. An automatic judge receives this background along with the rubric slice when both options are used.
+Reviewers get only the randomized observer files. Keep the adjacent answer key hidden until they submit their preference, confidence, examples and objections. Compare the same people, starting clock, tick length and observation window. Ask reviewers to distinguish an action from an attempt, and to identify each interrupted activity and whether it resumed. Check the full timeline, including quiet stretches, before revealing any scores.
+
+The optional `--scene` argument to `eval` or `eval:blind` supplies household membership, environmental signs and tentative trip times from a matching design. Use the design that generated the recording. For new recordings the reader checks the visible background against its recorded hash. Older recordings permit an ID check only. Verify their revision separately. The scene does not prove anyone read a sign or carried out a plan. A planned visit after the recording ends is unresolved. An automatic judge receives this background along with the rubric slice when both options are used.
 
 ## Following the people
 

@@ -48,7 +48,9 @@ test("sealed runs replay each tick, isolate private captures and reproduce the s
   const first = await runHeadlessSociety({ ...options, outDir });
   const manifest = await checkFiles(outDir, "manifest.json");
   assert.deepEqual(manifest, first.manifest);
+  assert.match(first.manifest.comparison?.sceneSha256 ?? "", /^[0-9a-f]{64}$/u);
   assert.deepEqual(first.manifest, {
+    comparison: first.manifest.comparison,
     schema: "noopolis.headless-run.v1", runId: "first", projectId: "society-scene-covid-couple", seed: options.seed,
     ticks: 15, simSecondsPerTick: 60, framesCount: 15, model: { source: "test", model: "faux-1" },
     createdAt: new Date(first.manifest.createdAt).toISOString(), files: manifest.files,
@@ -87,6 +89,7 @@ test("sealed runs replay each tick, isolate private captures and reproduce the s
   }
   assert.equal(existsSync(path.join(repeat.outDir, "organization/private")), false);
   await checkFiles(repeat.outDir, "manifest.json");
+  assert.deepEqual(first.manifest.comparison, repeat.manifest.comparison);
   assert.equal(repeat.privateDir, repeat.outDir + ".private");
   const privateIndex = await checkFiles(repeat.privateDir, "private-manifest.json");
   assert.equal(privateIndex.runId, "second");

@@ -1,0 +1,47 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { comparisonInputs, matchedKey, reviewerSetting } from "./interaction-setting.ts";
+
+const project = {
+  id: "demo", people: [{ id: "j", mind: { body: "llm" }, instructions: "do not publish", trips: [
+    { from: "a", to: "b", departure: "09:10" },
+  ] }], accounts: [{ id: "a", balance: 100 }],
+};
+const settings = { startMinute: 540, beatTicks: 1, historyWakes: 16, simLatencyMs: 0, councilMode: "selective",
+  mindConfig: { preset: "deep", deliberation: "adaptive" } };
+const meta = { files: [], model: { source: "endpoint", model: "my-model" }, seed: "a", comparison: comparisonInputs(project, settings) };
+
+test("matched reviews catch scene drift, a model change or one scheduling change", () => {
+  const key = matchedKey(meta);
+  const different = [
+    { seed: "b" }, { model: { ...meta.model, model: "other" } },
+    { comparison: comparisonInputs({ ...project, accounts: [{ id: "a", balance: 0 }] }, settings) },
+    { comparison: comparisonInputs({ ...project, people: [{ id: "j", mind: { body: "mechanical" } }] }, settings) },
+    ...[{ beatTicks: 2 }, { startMinute: 546 }, { historyWakes: 3 }, { simLatencyMs: 2000 },
+      { councilMode: "always" }, { mindConfig: { ...settings.mindConfig, deliberation: "s1" } }]
+      .map(change => ({ comparison: comparisonInputs(project, { ...settings, ...change }) })),
+  ];
+  for (const change of different) expect(matchedKey({ ...meta, ...change })).not.toBe(key);
+  const reordered = { accounts: project.accounts, people: project.people, id: project.id };
+  expect(matchedKey({ ...meta, comparison: comparisonInputs(reordered, settings), runId: "other" })).toBe(key);
+  expect(JSON.stringify(meta.comparison)).not.toContain("do not publish");
+  for (const patch of [{ files: undefined }, { comparison: undefined }, { comparison: {} }, { seed: undefined }, { model: {} }]) {
+    expect(() => matchedKey({ ...meta, ...patch })).toThrow("Matched review");
+  }
+});
+
+test("a same-ID scene with a different departure cannot provide a judge's background", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "noopolis-setting-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "scene.json");
+  await writeFile(path, JSON.stringify({ society: project }));
+  const original = await reviewerSetting(path, project.id, meta.comparison);
+  expect(original).toContain("09:10");
+  expect(original).not.toContain("do not publish");
+  await writeFile(path, JSON.stringify(project).replace("09:10", "10:10"));
+  await expect(reviewerSetting(path, project.id, meta.comparison)).rejects.toThrow("background differs");
+  expect(await reviewerSetting(undefined, project.id, meta.comparison)).toBe("");
+  expect(await reviewerSetting(path, project.id)).toContain("10:10");
+});

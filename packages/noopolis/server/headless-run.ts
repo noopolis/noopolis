@@ -22,6 +22,7 @@ import {
 import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
 import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { formatWorldFrameLine } from "./composed-staging.ts";
+import { comparisonInputs } from "./interaction-setting.ts";
 import { recordRun } from "./headless-artifacts.ts";
 
 export const MEASURE_RECORD = "organization/raw/noopolis/measure.json";
@@ -241,7 +242,9 @@ async function execute(options: HeadlessOptions) {
   const model = runModel(options.model, options);
   const waitStats = () => model.source === "endpoint" && model.providerWait?.reservedMs ? { providerWaitMs: model.providerWait.reservedMs } : {};
   const councilMode: CouncilMode = options.councilMode ?? (options.model.kind === "endpoint" ? "selective" : "always");
-  const info = { projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
+  const comparison = comparisonInputs(project, { startMinute: input.settings.startMinute, beatTicks, councilMode, simLatencyMs,
+    ...(options.model.kind === "endpoint" && { historyWakes: options.historyWakes ?? 16 }), mindConfig: options.mindConfig ?? {} });
+  const info = { comparison, projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
   const byPurpose: Record<string, number> = {};
   let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0, latencyTicks = 0;
   const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append) => {

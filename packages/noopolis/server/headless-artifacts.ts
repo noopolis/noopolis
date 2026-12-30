@@ -4,11 +4,13 @@ import { lstat, mkdir, mkdtemp, open, readdir, rename, rm, writeFile } from "nod
 import path from "node:path";
 import type { RunFile, RunModel } from "@noopolis/builder/society";
 import { cleanRelative } from "@noopolis/model/folder";
+import type { comparisonInputs } from "./interaction-setting.ts";
 import { stagingPrefix, WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
 
 export interface Digest { path: string; bytes: number; sha256: string }
 interface RunInfo {
   projectId: string;
+  comparison?: ReturnType<typeof comparisonInputs>;
   seed: string;
   createdAt: string;
   simSecondsPerTick: number;
