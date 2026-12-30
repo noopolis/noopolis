@@ -32,25 +32,6 @@ function breakfast() {
   return p;
 }
 
-function hallway() {
-  const p = new Pieces();
-  // Two pleated face coverings with a folded edge and elastic loops, laid by the keys.
-  for (const [i, x] of [-.096, .096].entries()) {
-    const cloth = i ? 0x6697ad : 0x9abdc5;
-    p.box(cloth, x, .004, .117, .123, .007, .071);
-    for (let n = -1; n <= 1; n++) p.box(0xb8d4db, x, .009, .117 + n * .016, .118, .003, .005);
-    for (const side of [-1, 1]) {
-      p.box(pearl, x + side * .06, .008, .117, .005, .006, .071);
-      p.ring(pearl, x + side * .062, .002, .117, .028, .0015);
-    }
-  }
-  p.ring(steel, .147, .003, -.081, .016, .002);
-  p.box(steel, .154, .004, -.048, .009, .004, .051);
-  p.box(0x343233, .146, .009, -.064, .023, .009, .02);
-  chargedPhone(p);
-  return p;
-}
-
 function pantry() {
   const p = new Pieces();
   p.cylinder(0xa06649, .116, .03, .082, .127, .073, .06);
@@ -88,6 +69,10 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Mesh[] {
   const tableTop = bed && table ? .75 * roomMetre(flat) / table.scale[1]! : .76;
   if (table) set(table, breakfast(), tableTop, Math.min(table.scale[0]!, table.scale[2]! * .58), table.scale[2]! * .29);
   const low = flat.fixtures.find(f => f.name === "coffee-table");
-  if (low) set(low, hallway(), .45, Math.min(low.scale[0]! * 1.8, low.scale[2]!));
+  if (low) {
+    const phone = new Pieces();
+    chargedPhone(phone);
+    set(low, phone, .45, Math.min(low.scale[0]! * 1.8, low.scale[2]!));
+  }
   return room;
 }

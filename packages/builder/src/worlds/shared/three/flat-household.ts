@@ -45,6 +45,33 @@ function laundry(p: Pieces, x: number, z: number, height: number) {
   }
 }
 
+function hallway() {
+  const p = new Pieces(), steel = 0xb9c4cc, pearl = 0xf0efe7;
+  p.eased(0x996543, 0, -.014, .012, .532, .028, .348, .004);
+  for (const x of [-.173, .173]) {
+    p.box(iron, x, -.116, -.15, .023, .2, .012);
+    p.box(iron, x, -.034, -.022, .023, .012, .26);
+  }
+  // Two pleated face coverings with a folded edge and elastic loops, laid by the keys.
+  for (const [i, x] of [-.096, .096].entries()) {
+    const cloth = i ? 0x6697ad : 0x9abdc5;
+    p.box(cloth, x, .004, .117, .123, .007, .071);
+    for (let n = -1; n <= 1; n++) p.box(0xb8d4db, x, .009, .117 + n * .016, .118, .003, .005);
+    for (const side of [-1, 1]) {
+      p.box(pearl, x + side * .06, .008, .117, .005, .006, .071);
+      p.ring(pearl, x + side * .062, .002, .117, .028, .0015);
+    }
+  }
+  p.ring(steel, .147, .003, -.081, .016, .002);
+  p.box(steel, .154, .004, -.048, .009, .004, .051);
+  p.box(0x343233, .146, .009, -.064, .023, .009, .02);
+  p.cylinder(0x8db6a9, -.137, .051, -.085, .03, .03, .102);
+  p.cylinder(ceramic, -.137, .052, -.085, .031, .031, .045);
+  p.cylinder(teal, -.137, .115, -.085, .012, .012, .027);
+  p.box(ceramic, -.125, .132, -.085, .045, .008, .013);
+  return p;
+}
+
 function frontDoor(plan: Plan, p: Pieces) {
   const door = doors(plan.walls).find(w => w.along[0] > .99 && w.length > 1.3);
   if (!door) return;
@@ -52,7 +79,57 @@ function frontDoor(plan: Plan, p: Pieces) {
   const pair = new Pieces();
   shoe(pair, -.19, .23, teal);
   shoe(pair, -.323, .25, 0x285e5a);
-  p.append(pair, new Matrix4().setPosition(x, 0, z));
+  p.append(pair, new Matrix4().setPosition(x - .19, 0, z));
+  p.append(hallway(), new Matrix4().setPosition(x - .46, .922, z + .228));
+}
+
+// Hang two small framed prints on the solid wall beside the dining table.
+function print(p: Pieces, x: number, y: number, w: number, h: number, reverse: boolean) {
+  const scale = reverse ? -1 : 1;
+  p.box(0x5f4636, x, y, .012, w, h, .026);
+  p.box(0xf5ebd6, x, y, .026, w - .03, h - .03, .003);
+  p.box(reverse ? 0x879ea5 : 0xe9c89c, x, y, .028, w - .119, h - .12, .002);
+  p.cylinder(reverse ? cream : rust, x - scale * .082, y + .091, .03, .056, .056, .002, Math.PI / 2);
+  for (let i = 0; i < 3; i++) {
+    const base = y - h * .5 + .06, height = .145 - .039 * i;
+    p.box([0x799086, 0x476665, 0x354752][i]!, x, base + height / 2, .031 + i * .002, w - .119, height, .002);
+    p.round([0x799086, 0x476665, 0x354752][i]!, x + scale * (.084 - .08 * i), base + height, .031 + i * .002, .078, .056, .001);
+  }
+}
+
+function diningWall(plan: Plan, table: PlacedFixture, fixed: Pieces) {
+  const [x, z] = local(plan, table.at);
+  for (const w of plan.walls) {
+    if (!w.outer || w.windows.length) continue;
+    const dx = x - w.start[0], dz = z - w.start[1], [u, v] = w.along;
+    const d = u * dz - v * dx, at = u * dx + v * dz;
+    if (d < .5 || d > 2 || at < 2.45 || at > w.length - 2.45) continue;
+    const wall = new Pieces();
+    print(wall, -.38, 1.59, .54, .69, false);
+    print(wall, .256, 1.61, .49, .584, true);
+    const shelf = -1.6;
+    wall.box(0x976441, shelf, 1.511, .118, 1.254, .034, .236);
+    for (const side of [-1, 1]) {
+      wall.box(iron, shelf + side * .468, 1.399, .011, .023, .19, .022);
+      wall.box(iron, shelf + side * .468, 1.484, .103, .023, .021, .206);
+    }
+    let left = shelf - .508;
+    for (let i = 0; i < 14; i++) {
+      const paper = .031 + .015 * Math.sin(i * 3.8), h = .232 + .038 * Math.cos(i * 7.3);
+      const cx = left + paper / 2, edge = .171 + .016 * Math.sin(i * 1.83);
+      wall.box([teal, cream, iron, rust, 0x637b8a, 0x8c4e3b][i % 6]!, cx, 1.528 + h / 2, edge - .074, paper, h, .148);
+      wall.box(0xe5d9bb, cx, 1.528 + h, edge - .075, paper - .004, .002, .135);
+      wall.box(i % 3 ? cream : iron, cx, 1.566 + .008 * (i % 3), edge, paper - .004, .005, .002);
+      left += paper + .002;
+    }
+    leaves(wall, shelf + .397, 1.528, .121);
+    // Enamel wall heater with upper vents and two controls.
+    wall.eased(0xeee7d7, 1.97, .472, .085, .755, .57, .17, .013);
+    for (let i = 0; i < 9; i++) wall.box(0x584d42, 1.92, .546 + i * .021, .17, .558, .009, .004);
+    for (const y of [.608, .683]) wall.cylinder(iron, 2.272, y, .181, .023, .023, .023, Math.PI / 2);
+    fixed.append(wall, new Matrix4().set(u, 0, -v, x + v * (d - .186), 0, 1, 0, 0, v, 0, u, z - u * (d - .186), 0, 0, 0, 1));
+    break;
+  }
 }
 
 function sittingRoom(f: PlacedFixture, unit: number) {
@@ -101,7 +178,8 @@ export function household(flat: OpenFlat, plan: Plan, material: RawShaderMateria
       }
     }
   }
-  const table = flat.fixtures.filter(f => f.name === "dining-table")[1];
+  const [dining, table] = flat.fixtures.filter(f => f.name === "dining-table");
+  if (dining) diningWall(plan, dining, fixed);
   if (table) {
     const m = new Matrix4().makeRotationY(Math.PI / 2 - table.heading).setPosition(table.at[0]!, table.at[1]!, table.at[2]!);
     all.append(sittingRoom(table, unit), m.scale(new Vector3(unit, unit, unit)));
@@ -122,8 +200,4 @@ export function chargedPhone(p: Pieces): void {
     new Vector3(-.186, .008, -.05), new Vector3(-.181, .007, -.027),
     new Vector3(-.138, .003, -.011), new Vector3(-.123, .006, -.007), new Vector3(-.101, .01, -.029),
   ]), 16, .0022, 6), ceramic, 0, 0, 0);
-  p.cylinder(0x8db6a9, .113, .051, -.161, .03, .03, .102);
-  p.cylinder(ceramic, .113, .052, -.161, .031, .031, .045);
-  p.cylinder(teal, .113, .115, -.161, .012, .012, .027);
-  p.box(ceramic, .125, .132, -.161, .045, .008, .013);
 }

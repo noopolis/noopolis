@@ -1,4 +1,4 @@
-import { Matrix4, Shape, ShapeGeometry, Vector2, Vector3, type Mesh, type RawShaderMaterial } from "three";
+import { Matrix4, PlaneGeometry, Shape, ShapeGeometry, Vector2, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import { halfWindow, lintel, pendants, sill } from "./flat-light.ts";
 import { crossing, insideRoom, wallAt, type Pair, type Plan, type Wall } from "./flat-plan.ts";
 import { Pieces } from "./flat-utensils.ts";
@@ -40,11 +40,33 @@ function casement(p: Pieces, t: number, height: number) {
   }
   p.box(brass, t, mid - .12, .207, .02, .112, .027);
   p.box(brass, t + .046, mid - .15, .235, .107, .016, .018);
-  // A light voile at each side of the opening, gathered in rounded folds.
+  // The shutter is outside the glazing. Its winding strap runs down the inside jamb.
+  p.box(0xdac7ac, t, top + .111, .123, width + .16, .183, .175);
+  for (let i = 0; i < 6; i++) p.box(0xc9c1ad, t, top - .015 - i * .033, .031, width, .03, .015);
+  p.box(0xbdaa8a, t + halfWindow + .043, mid, .19, .024, top - sill, .009);
   p.cylinder(0x795b43, t, top + .047, .263, .013, .013, width + .55, 0, Math.PI / 2);
-  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
-    const h = top - sill + .084 - .006 * (i % 3);
-    p.cylinder(i % 2 ? 0xeee7d7 : 0xf9f4e8, t + side * (.55 + .06 * i), top + .048 - h / 2, .27 + .018 * (i % 2), .036, .045, h);
+  for (const side of [-1, 1]) {
+    const cloth = new PlaneGeometry(1, 1, 24, 8), v = cloth.getAttribute("position");
+    for (let i = 0; i < v.count; i++) {
+      const u = v.getX(i) + .5, drop = .5 - v.getY(i), wave = 33 * u + .56 * drop;
+      v.setXYZ(i, t + side * .69 + (u - .5) * (.31 + .092 * drop),
+        top + .045 - drop * (top - sill + .096 + .012 * Math.cos(wave)),
+        .283 + (.026 + drop * .014) * Math.sin(wave) + .019 * drop);
+    }
+    cloth.computeVertexNormals();
+    p.add(cloth, 0xf9f4e8, 0, 0, 0);
+  }
+}
+
+function plate(p: Pieces, x: number, y: number, z: number, light: boolean) {
+  p.box(0xd2c7af, x, y, z, .081, .123, .013);
+  p.box(paint, x, y, z + .007, .074, .117, .006);
+  if (light) {
+    p.box(0xb2a58f, x, y, z + .011, .042, .054, .003);
+    p.box(paint, x, y, z + .014, .039, .05, .006);
+  } else for (const offset of [-.024, .024]) {
+    for (const side of [-1, 1]) p.box(0x514b43, x + side * .01, y + offset + .005, z + .011, .003, .01, .003, side * .52);
+    p.box(0x514b43, x, y + offset - .01, z + .011, .003, .01, .003);
   }
 }
 
@@ -104,6 +126,10 @@ export class FlatWalls {
       }
       trim(p, left, w.length, w, h);
       if (w.outer) p.box(paint, w.length / 2, .063, .197, w.length, .14, .028);
+      if (!w.outer && w.length > 1.5) {
+        plate(p, w.length - .242, 1.16, .074, true);
+        plate(p, .394, .327, .074, false);
+      }
       add(w, p);
     }
     for (const w of doors(plan.walls)) {
