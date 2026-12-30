@@ -1,9 +1,11 @@
 // The dressed Romans of the Colosseum: finished bodies in the dress of a rank, each with several heads. The building hands
-// over its house; until their file is in, everybody there keeps the old figure. Only the building's own chunk loads this.
+// over its house; until their file is in, everybody there keeps the old figure. The streets of its city wear them too.
+import type { OutfitId } from "@noopolis/model";
+import { unitOf } from "../look-kit.ts";
+import { personOf } from "../look-person-traits.ts";
 import { packInk } from "./choice.ts";
-import type { Choice, Library } from "./frame.ts";
+import { guest, type Choice, type Figure, type Library } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
-import { guest } from "./gate.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
 import type { Puppet } from "./puppet.ts";
 
@@ -32,7 +34,7 @@ export const ROMANS = {
 } as const satisfies Record<string, Look>;
 export type RomanLook = keyof typeof ROMANS;
 /** Black, brown, chestnut and gone grey; and how much lighter or darker the skin is than the head was made. */
-const HAIR: readonly Triple[] = [[.020, .013, .009], [.045, .026, .015], [.095, .050, .022], [.21, .19, .165]], SKIN = [.84, 1, 1.18];
+const HAIR: readonly Triple[] = [[.020, .013, .009], [.045, .026, .015], [.072, .038, .018], [.21, .19, .165]], SKIN = [.84, 1, 1.18];
 /** The red of the skin below which somebody is dark, linear. */
 const DARK = .12;
 export const TINTS = HAIR.length * SKIN.length;
@@ -51,7 +53,7 @@ export const puppetOf = (person: LibraryPerson): Puppet | undefined => puppets?.
 
 /** Asks for the file; whether it is in. `again` draws once it is. */
 export function romansIn(again: () => void): boolean {
-  if (!asked) { asked = true; void load().then(again); }
+  if (!asked) { asked = guest.waiting = true; void load().catch(() => {}).then(() => { guest.waiting = false; again(); }); }
   return !!library;
 }
 /** The heads that go with a dress, and the body they share. */
@@ -72,9 +74,31 @@ export function romanOf(look: RomanLook, head: number, tint: number, [cloth, tri
     ink(times(wool, worn), person.upper), l.lower ? ink(WOOL[pick(l.lower, trim)], person.lower) : packInk([1, 1, 1])] };
 }
 
+/** The dress of an outfit of the period, one of them for each person. Players and gladiators have none here, and children no body. */
+const STREET: Partial<Record<OutfitId, readonly RomanLook[]>> = {
+  "tunica-poor": ["poor", "poor", "poor", "elder"], "tunica-citizen": ["belted", "belted", "belted", "elder"], tunic: ["belted"], "tunica-servus": ["worker", "poor"], "tunica-opifex": ["worker", "worker", "belted"], "worker-cloak": ["elder", "worker"],
+  toga: ["citizen", "citizen", "knight"], "toga-praetexta": ["senator"], "magistrate-toga": ["senator"], "tunica-femina": ["dress", "dress", "dyed"], "stola-palla": ["matron", "dyed"], "miles-sagum": ["corinthian"], "sacerdos-linen": ["knight"],
+};
+/** How many of a hundred have which hair, up to and with it: black, brown, chestnut, grey. */
+const HAIRED = [42, 84, 96, 100];
+const street = new Map<string, Choice>();
+/** Somebody of the streets: the same person in the same dress all day. */
+function dress(id: string, outfit: OutfitId | undefined): Choice | undefined {
+  // A grown figure in a child's tunic is a woman or a man of small means.
+  const looks = outfit && STREET[outfit === "tunica-puer" ? personOf(id, false).presents === "woman" ? "tunica-femina" : "tunica-citizen" : outfit], key = outfit + "|" + id;
+  if (!looks) return undefined;
+  let one = street.get(key);
+  if (!one) {
+    const roll = (salt: number): number => unitOf(id, salt), look = pick(looks, roll(91));
+    if (street.size > 40_000) street.clear();
+    street.set(key, one = romanOf(look, Math.floor(roll(92) * headsFor(look).count), HAIRED.findIndex((upTo) => roll(93) * 100 < upTo) * SKIN.length + Math.floor(roll(98) * SKIN.length), [roll(94), roll(95), roll(96), roll(97)]));
+  }
+  return one;
+}
+
 /** Hands over the house as this frame shows it; whether it is drawn, so nobody else has to stand in. */
 export function seatRomans(house: HouseFrame): boolean {
-  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers }; }
+  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers as Figure[] }; }
   return holds;
 }
 
@@ -84,5 +108,6 @@ async function load(): Promise<void> {
   const [{ readPeople }, { houseCrowd }, { figureCrown: crown }, { withLive }, { Puppet, readJoints }] = await Promise.all([import("./pack.ts"), import("./house-crowd.ts"), import("./crown.ts"), import("./live.ts"), import("./puppet.ts")]);
   const data = withLive(await readPeople(bytes), LIVE), joints = await readJoints(bones), made = new Map<string, Puppet>();
   puppets = (person) => { let one = made.get(person.id); const rest = joints.get(person.id); if (!one && rest) made.set(person.id, one = new Puppet(person, data, rest)); return one; };
-  library = { data, Crowd: houseCrowd((now) => { holds = now; }), crown };
+  library = { data, Crowd: houseCrowd((now) => { holds = now; }), crown, dress };
+  guest.library = library;
 }

@@ -131,17 +131,24 @@ test("the open room replaces both old lights, the old window, porcelain and wate
   layer.dispose();
 });
 
-test("the soap and towel rest on top of the porcelain throughout a wash", () => {
-  const top = .004;
+test("soap stands on the basin and the towel leaves its rail only for the drying hands", () => {
   const soap = points(utensil("soap")), towel = points(utensil("towel"));
   for (let frame = 0; frame < 18 * 12; frame++) {
-    for (const tool of washing(frame / 12, false).tools) {
-      if (tool.name === "pump") continue;
-      const shape = tool.name === "soap" ? soap : towel;
-      const angle = tool.tilt ?? 0;
-      const low = Math.min(...shape.map(p => tool.at[1] + p.y * Math.cos(angle) - p.z * Math.sin(angle)));
-      assert.ok(low >= top - .0001);
-      if (!angle) assert.ok(low - top < .001);
+    const hands = washing(frame / 12, false);
+    const bottle = hands.tools.find(t => t.name === "soap")!;
+    const bottom = Math.min(...soap.map(p => p.y + bottle.at[1]));
+    assert.ok(bottom >= .0039 && bottom < .005);
+    const cloth = hands.tools.find(t => t.name === "towel")!;
+    const [x, y, z] = cloth.at, angle = cloth.roll ?? 0;
+    for (const p of towel) {
+      const px = x + p.x * Math.cos(angle) - p.y * Math.sin(angle);
+      const py = y + p.x * Math.sin(angle) + p.y * Math.cos(angle);
+      assert.ok(px > .225 || py > .004, `through basin at frame ${frame}`);
+    }
+    if (frame < 12 * 12) assert.deepEqual(cloth.at, [.263, -.053, .079]);
+    if (frame >= 14 * 12 && frame <= 16 * 12) {
+      const [a, b, c] = hands.right;
+      assert.ok(Math.hypot(a - x, b - y, c - z) < .02);
     }
   }
 });
