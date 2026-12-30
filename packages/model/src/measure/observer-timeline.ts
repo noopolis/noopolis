@@ -1,5 +1,5 @@
 import { traceStart } from "./activity-evidence.ts";
-import { auditBehavior } from "./behavior-audit.ts";
+import { auditBehavior, tally } from "./behavior-audit.ts";
 import { observableRows } from "./behavior-screenplay.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
@@ -61,6 +61,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   }
   for (const e of observableRows(trace)) minutes[minute(e.t)]?.events.push({ text: e.text, participants: e.participants.filter(Boolean) });
   const c = audit.conversation;
+  const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
     start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
     switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,
@@ -75,7 +76,14 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
-    checkout: audit.checkout, storage: audit.storage, transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null && a.status !== "conflict").length,
+    questionWindows: { total: c.questionWindows.length, over30Sec: longWindows.length,
+      stoppedBy: tally(longWindows.map(w => w.status)), incompletePresence: longWindows.filter(w => w.unknownSec > 0).length,
+      withTextOrAction: longWindows.filter(w => w.firstText || w.firstAction).length },
+    checkout: { openingAccounts: audit.checkout.openingAccounts, statuses: tally(audit.checkout.attempts.map(a => a.status)),
+      errors: audit.checkout.errors.length },
+    storage: { verified: audit.storage.verified, required: audit.storage.required, statuses: tally(audit.storage.rows.map(r => r.status)),
+      errors: audit.storage.errors.length },
+    transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null && a.status !== "conflict").length,
     attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
   };
   const pair = (row: { earlier: number; t: number }, label: string) => ({
@@ -91,7 +99,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · itemized " + r.unpackedUnits + ", inventory added " + r.pantryUnits)),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
-    ...c.questionWindows.filter(w => w.afterOnsetSec > 30).flatMap(w => {
+    ...longWindows.flatMap(w => {
       const related = [];
       if (w.firstText) related.push(pair({ earlier: w.earlier, t: w.firstText.t },
         w.agent + " asked · " + w.to + " texted " + (w.firstText.to || "someone") + " " + (w.firstText.t - w.earlier) + "s later"));

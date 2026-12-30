@@ -80,6 +80,8 @@ test("keep actions and texts between the prompt and the next address, even in th
   expect(windows).toMatchObject([{ afterOnsetSec: 75, firstText: { clock: "09:20:08", to: "c" },
     firstAction: { clock: "09:21:17", verb: "hand" } }]);
   expect(JSON.stringify(windows)).not.toMatch(/private|irrelevant|come over/u);
+  expect(observerTimeline(t).summary.questionWindows).toEqual({ total: 1, over30Sec: 1, stoppedBy: { "address-back": 1 },
+    incompletePresence: 1, withTextOrAction: 1 });
   expect(observerTimeline(t).pairs.map(p => p.label)).toContain("a asked · b texted c 6s later");
   const late = scene([wake, back(8), ev(8, "phone", { to: "c", text: "After" }), ev(8, "verb", { verb: "go", ok: true })]);
   expect(auditBehavior(late).conversation.questionWindows).toMatchObject([{ firstAction: null, firstText: null }]);

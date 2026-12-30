@@ -61,3 +61,15 @@ it("does not present a mismatched or duplicated charge as a reconciled checkout"
   expect(summary(bill, pay, { ...bill, agent: "mia" })).toMatchObject({ attempts: 1, paid: 1 });
   expect(summary({ ...pay, ok: false, result: "Card declined." }, bill, pay)).toMatchObject({ attempts: 2, paid: 1 });
 });
+
+it("keeps transaction details out of the aggregate checkout and storage counts", () => {
+  const t = record(bread, milk, bill, pay);
+  const audit = auditBehavior(t);
+  audit.storage.rows.push({ t: 5, clock: "00:00:05", taskId: "private-task", agent: "personal-name", place: "flat",
+    required: true, status: "conflict", unpackedUnits: 2, pantryUnits: 0 });
+  audit.storage.errors.push({ clock: "00:00:05", agent: "personal-name", place: "flat", summary: "personal-details" });
+  const { checkout, storage } = observerTimeline(t, audit).summary;
+  expect(checkout).toEqual({ openingAccounts: null, statuses: { verified: 1 }, errors: 0 });
+  expect(storage).toMatchObject({ statuses: { conflict: 1 }, errors: 1 });
+  expect(JSON.stringify({ checkout, storage })).not.toMatch(/private|personal|flat|shop|lee/u);
+});

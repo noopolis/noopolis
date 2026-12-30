@@ -172,7 +172,7 @@ function scheduleConflicts(wakes: SenseEvent[]) {
   });
 }
 
-function tally(entries: string[]) {
+export function tally(entries: string[]) {
   const counts = new Map<string, number>();
   for (const entry of entries) counts.set(entry, (counts.get(entry) ?? 0) + 1);
   return Object.fromEntries(counts);
