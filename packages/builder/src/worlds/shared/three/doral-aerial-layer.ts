@@ -85,18 +85,29 @@ function withLeafCards(mat: MeshBasicMaterial, leaves: { value: Texture | null }
     crown(shader, renderer);
     shader.uniforms["uLeaves"] = leaves;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 leafAt;\nvarying vec3 vLeaf;\nvarying vec3 vFrom;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        if (leafAt.z < -1.5) transformed.y = (0.054 - 0.16 * leafAt.x) / instanceMatrix[1].y;`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         vLeaf = leafAt;
         vFrom = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaves;\nvarying vec3 vLeaf;\nvarying vec3 vFrom;")
-      .replace("diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.36", `if (vLeaf.z > 0.0) {
+      .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
+        if (vLeaf.z > 0.0) {
           vec4 card = texture2D(uLeaves, vLeaf.xy);
           vec2 px = fwidth(vLeaf.xy) * 512.0;
-          if (card.a * (1.0 + 0.30 * max(0.0, log2(max(px.x, px.y)))) < 0.5) discard;
+          if (card.a * (1.0 + 0.17 * max(0.0, log2(max(px.x, px.y)))) < 0.54) discard;
           float through = pow(max(dot(normalize(vFrom), vec3(0.68, 0.66, 0.32)), 0.0), 2.0) * smoothstep(0.5, 1.0, vLeaf.z);
-          diffuseColor.rgb *= card.g * 5.4 * mix(vec3(1.0), vec3(1.45, 1.55, 0.70), through);
-        }
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.36`);
+          diffuseColor.rgb *= card.g * 4.65 * mix(vec3(1.0), vec3(1.45, 1.55, 0.70), through);
+        } else if (vLeaf.z < 0.0) {
+          vec3 p = (vFrom + cameraPosition) * 2.4;
+          float rough = fract(sin(dot(floor(p * vec3(77.0, 16.0, 77.0)), vec3(13.13, 61.7, 37.5))) * 4173.32);
+          float ridges = sin(98.0 * p.x + 82.0 * p.z + 1.7 * sin(p.y * 6.0 + p.x * 17.0));
+          float closeBark = 1.0 - smoothstep(0.01, 0.06, length(fwidth(p)));
+          vec3 bark = vec3(.33, .29, .24) * vShade * (.48 + .52 * smoothstep(.08, .68, p.y - .72));
+          bark *= 1.0 + closeBark * (.24 * ridges + .42 * (rough - .5));
+          vec3 soil = vec3(.074, .036, .017) * (.46 + .74 * smoothstep(.026, .10, vLeaf.x) + .36 * rough);
+          diffuseColor.rgb = diffuse * (vLeaf.z < -1.5 ? soil : bark);
+        }`);
   };
   mat.customProgramCacheKey = () => "doral-air-leaves";
   return mat;

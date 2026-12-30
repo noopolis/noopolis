@@ -43,7 +43,7 @@ export class DoralAirTrees {
       const r1 = parkingSlotHash(i * 13 + 7, kind * 29 + 3);
       const [tr, tg, tb] = stride >= 8 ? [data[i + 5]!, data[i + 6]!, data[i + 7]!] : [82, 104, 60];
       // One picture sample is purer than a whole crown: the leaves of the town share a dusty olive.
-      const tint = new Color().setRGB(tr / 255, tg / 255, tb / 255, SRGBColorSpace).lerp(OLIVE, kind < 4 ? 0.25 : 0.45)
+      const tint = new Color().setRGB(tr / 255, tg / 255, tb / 255, SRGBColorSpace).lerp(OLIVE, kind < 4 ? 0.25 : 0.16)
         .multiplyScalar(i < own ? 1 : 1.7); // far crowns show their own shade, not the picture
       kinds[kind]!.push({ x, z, h, cr, yaw: r1 * TAU, tint });
       shadows.push({ x, z, h, cr });
@@ -67,7 +67,7 @@ export class DoralAirTrees {
         sclM.makeScale(t.cr * spread * (1 + oval) * (0.84 + 0.32 * own), t.h * (0.80 + 0.40 * own ** 0.8), t.cr * spread * (1 - oval) * (0.84 + 0.32 * own));
         at.multiply(rotM).multiply(sclM);
         const finished = hasFinishedPalms(t.x, t.z), round = protos[0]!.boundingSphere!.clone().applyMatrix4(at);
-        const tint = new Color().copy(t.tint).multiply(leaf.setRGB(1 + 0.34 * tone, 1 + 0.12 * tone, 1 - 0.20 * tone)).multiplyScalar(0.82 + 0.36 * own);
+        const tint = new Color().copy(t.tint).multiply(leaf.setRGB(1 + 0.48 * tone, 1 + 0.19 * tone, 1 - 0.36 * tone)).multiplyScalar(0.82 + 0.36 * own);
         this.trees.push({ kind, at, tint, round, finished, palm: kind < 4 && !finished ? swap.add(t, kind) : null });
       });
       this.meshes.push(protos.map((proto) => {

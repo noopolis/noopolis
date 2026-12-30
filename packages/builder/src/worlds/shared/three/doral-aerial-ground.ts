@@ -4,6 +4,7 @@ import {
   CircleGeometry, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture,
 } from "three";
 import { limitPicture } from "./doral-textures.ts";
+import { STONE_JOINTS } from "./doral-arrival-shaders.ts";
 import { poolGeometry } from "./doral-pool.ts";
 import { flatRing } from "./doral-shapes.ts";
 import { CITY_UNIT } from "@noopolis/model";
@@ -43,10 +44,12 @@ function withWater(mat: MeshBasicMaterial, edge: number, span: number, clock?: {
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 seen = (vGround - cameraPosition) * ${CITY_UNIT.toFixed(1)};
         float away = length(seen), water = ${clock ? "step(1.5, vBasin)" : "smoothstep(0.90, 0.62, diffuseColor.a)"};
-        ${clock ? `vec2 tile = vGround.xz * 3.2;
-        vec2 grout = smoothstep(vec2(0.0), vec2(0.017) + fwidth(tile), abs(fract(tile) - 0.5));
-        vec3 stone = vec3(0.74, 0.66, 0.51) * (0.85 + 0.15 * grout.x * grout.y);
-        diffuseColor.rgb = diffuse * (vBasin > 0.5 ? vec3(0.88, 0.81, 0.69) : mix(stone, texture2D(map, vMapUv).rgb, 0.37));` : ""}
+        ${clock ? `vec2 slabAt = (vGround.xz - vec2(-151.5, -13.5)) * 4.0;
+        ${STONE_JOINTS}
+        float mineral = waveNoise(slabAt * 4.3) - 0.5;
+        float stain = smoothstep(0.70, 0.95, waveNoise(slabAt * 0.46) + 0.12 * mineral);
+        vec3 stone = vec3(0.655, 0.62, 0.552) * slab * (1.0 + 0.044 * mineral - 0.12 * stain);
+        diffuseColor.rgb = diffuse * (vBasin > 0.5 ? vec3(0.78, 0.73, 0.63) : stone);` : ""}
         if (water > 0.004) {
           vec2 m = vGround.xz * ${CITY_UNIT.toFixed(1)}${clock ? " + vec2(0.13, -0.07) * uPoolClock" : ""};
           float small = smoothstep(420.0, 90.0, away), wide = smoothstep(2600.0, 500.0, away);

@@ -3,7 +3,7 @@ import {
   BufferGeometry, CanvasTexture, Color, Float32BufferAttribute,
   SRGBColorSpace, Vector3,
 } from "three";
-import { gem, joined, post } from "./doral-shapes.ts";
+import { flatRing, gem, joined, post } from "./doral-shapes.ts";
 
 export type AerialLod = "near" | "mid" | "far";
 
@@ -123,20 +123,57 @@ function makeColoredIco(r: number, sx: number, sy: number, sz: number, cx: numbe
   return g;
 }
 
+/** Tapered lengths share endpoints at each fork. Negative leaf markers keep wood and soil out of the crown tint. */
+function limb(from: Vector3, to: Vector3, base: number, tip: number, sides: number): BufferGeometry {
+  const d = to.clone().sub(from), length = d.length();
+  const g = makeTrunk(tip, base, length, 0, length / 2, 0xb09e88, sides);
+  g.rotateZ(-Math.acos(d.y / length)).rotateY(-Math.atan2(d.z, d.x)).translate(from.x, from.y, from.z);
+  return g;
+}
+
+function treeBed(): BufferGeometry {
+  const soil = flatRing(0.016, 0.112, 16).toNonIndexed().rotateX(-Math.PI / 2);
+  soil.deleteAttribute("uv");
+  soil.deleteAttribute("normal");
+  const p = soil.getAttribute("position"), marks = new Float32BufferAttribute(new Float32Array(p.count * 3), 3);
+  const c = marks.clone();
+  for (let i = 0; i < p.count; i++) {
+    const radius = Math.hypot(p.getX(i), p.getZ(i));
+    marks.setXYZ(i, radius, 0, -2);
+    c.setXYZ(i, 1, 1, 1);
+  }
+  soil.setAttribute("color", c);
+  return soil.setAttribute("leafAt", marks);
+}
+
 /** A broad crown: a dark open core with cards of scanned leaves on every bough. leafAt holds the card's u and v, and how far out it
- * hangs (0 for the trunk and the core). Colours take the light by the side of the crown they hang on, not by the card. */
+ * hangs (0 for the core). Colours take the light by the side of the crown they hang on, not by the card. */
 export function buildBroadleafProto(lod: AerialLod): BufferGeometry {
   const hash = (n: number): number => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
-  const solid: BufferGeometry[] = [makeTrunk(0.030, 0.046, 0.52, 0, 0.26, 0xa89680, lod === "near" ? 9 : 5)];
+  const close = lod === "near", fork = new Vector3(.016, .33, -.012), foot = new Vector3(0, .073, 0);
+  const solid = [limb(new Vector3(), foot, .052, .034, close ? 9 : 5), limb(foot, fork, .034, .024, close ? 9 : 5)];
+  if (close) for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6 + hash(i) * .34, r = .074 + .03 * hash(i + 8);
+    solid.push(limb(foot, new Vector3(Math.cos(a) * r, .007, Math.sin(a) * r), .022, .004, 5));
+  }
   const lobes: readonly (readonly [number, number, number, number, number])[] = lod === "far"
     ? [[0, 0.66, 0, 0.44, 0.28]]
-    : [[0.06, 0.78, -0.04, 0.27, 0.19], [-0.30, 0.60, 0.17, 0.25, 0.16], [0.31, 0.65, -0.17, 0.24, 0.18], [0.20, 0.53, 0.30, 0.21, 0.13], [-0.20, 0.68, -0.27, 0.23, 0.17], [-0.04, 0.50, 0.02, 0.36, 0.14]];
-  for (const [x, y, z, rw, rh] of lobes) solid.push(makeColoredIco(0.50, rw, rh, rw, x, y, z, 0x59644f, lod === "near" ? 1 : 0));
-  const core = joined(solid), cards = lod === "near" ? 26 : lod === "mid" ? 9 : 12, size = lod === "near" ? 0.17 : lod === "mid" ? 0.26 : 0.30;
+    : [[0.06, 0.78, -0.04, 0.27, 0.19], [-0.30, 0.60, 0.17, 0.25, 0.16], [0.31, 0.65, -0.17, 0.24, 0.18], [0.20, 0.53, 0.30, 0.21, 0.13], [-0.20, 0.68, -0.27, 0.23, 0.17], [-0.09, 0.56, 0.08, 0.23, 0.13]];
+  for (const [x, y, z] of lobes) {
+    const end = new Vector3(x, y, z);
+    if (!close) solid.push(limb(fork, end, .019, .006, 3));
+    else {
+      const knee = fork.clone().lerp(end, .47).add(new Vector3(z * .19, -.04, -x * .19));
+      solid.push(limb(fork, knee, .022, .013, 5), limb(knee, end, .013, .005, 4));
+    }
+  }
+  const wood = solid.reduce((sum, g) => sum + g.getAttribute("position").count, 0);
+  for (const [x, y, z, rw, rh] of lobes) solid.push(makeColoredIco(close ? .28 : .46, rw, rh, rw, x, y, z, 0x59644f, 0));
+  const core = joined(solid), cards = close ? 32 : lod === "mid" ? 9 : 12, size = close ? 0.079 : lod === "mid" ? 0.21 : 0.28;
   const pos: number[] = [], col: number[] = [], at: number[] = [], n = new Vector3(), a = new Vector3(), b = new Vector3(), up = new Vector3();
   lobes.forEach(([lx, ly, lz, rw, rh], k) => {
     for (let i = 0; i < cards; i++) {
-      const s = k * 97 + i, y = 1 - 1.72 * (i + 0.5) / cards, turn = i * 2.39996 + k, flat = Math.sqrt(1 - y * y), r = 0.50 + 0.66 * hash(s);
+      const s = k * 97 + i, y = 1 - 1.72 * (i + 0.5) / cards, turn = i * 2.39996 + k, flat = Math.sqrt(1 - y * y), r = 0.36 + 0.71 * hash(s);
       const cx = lx + Math.cos(turn) * flat * rw * r, cy = ly + y * rh * r, cz = lz + Math.sin(turn) * flat * rw * r;
       // Boughs hang out and a little down, so the cards lie like shingles and never edge on from the side or from above.
       n.set(Math.cos(turn) * flat + 0.7 * (hash(s + 7) - 0.5), y + 0.45, Math.sin(turn) * flat + 0.7 * (hash(s + 13) - 0.5)).normalize();
@@ -144,11 +181,12 @@ export function buildBroadleafProto(lod: AerialLod): BufferGeometry {
       const spin = hash(s + 21) * TAU, half = size * (0.8 + 0.5 * hash(s + 5)) * 1.1, ca = Math.cos(spin) * half, sa = Math.sin(spin) * half;
       up.set(cx, (cy - 0.45) * 1.5, cz).normalize();
       const out = Math.min(1, Math.hypot(cx, (cy - 0.55) * 1.6, cz) / 0.46);
-      const shade = (0.42 + 0.62 * Math.max(0, up.dot(SUN_DIR)) + 0.22 * Math.max(0, up.y)) * (0.45 + 0.55 * out) * (0.84 + 0.30 * hash(s + 31));
+      const shade = (0.42 + 0.62 * Math.max(0, up.dot(SUN_DIR)) + 0.22 * Math.max(0, up.y)) * (0.45 + 0.55 * out) * (0.72 + 0.46 * hash(s + 31));
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) {
         const p = u * ca - v * sa, q = u * sa + v * ca;
         pos.push(cx + a.x * p + b.x * q, cy + (a.y * p + b.y * q) * 0.8, cz + a.z * p + b.z * q);
-        col.push(shade, shade, shade);
+        const warm = hash(s + 43) - .5;
+        col.push(shade * (1 + .32 * warm), shade, shade * (1 - .41 * warm));
         at.push(u * 0.5 + 0.5, v * 0.5 + 0.5, Math.max(0.05, out));
       }
     }
@@ -158,8 +196,9 @@ export function buildBroadleafProto(lod: AerialLod): BufferGeometry {
   leaves.setAttribute("color", new Float32BufferAttribute(col, 3));
   leaves.setAttribute("leafAt", new Float32BufferAttribute(at, 3));
   core.setAttribute("leafAt", new Float32BufferAttribute(new Float32Array(core.getAttribute("position").count * 3), 3));
+  for (let i = 0; i < wood; i++) core.getAttribute("leafAt").setZ(i, -1);
   core.deleteAttribute("normal");
-  return joined([core, leaves]);
+  return joined(close ? [core, leaves, treeBed()] : [core, leaves]);
 }
 
 export function makeShadowDiscTexture(): CanvasTexture {
