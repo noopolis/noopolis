@@ -165,16 +165,26 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   float carDark = `);
   if (!clear) f = put(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   if (carTint.a > .5 && gl_FrontFacing) {
-    // Smooth only the broad face of the door. Corners around handle recesses
-    // otherwise steer a whole triangle of the reflection into the trees.
+    // A long triangle can join a recess to the broad face of a door or lid.
+    // Follow the panel between the corners, keeping the return at the lip.
     vec4 belt = carBelt[vCarBody];
     vec3 n = normal * vCarTurn;
     float h = (vCarAt.y - belt.x) / (belt.y - belt.x);
-    float across = smoothstep(.78, .91, abs(n.x)) * smoothstep(belt.w-.02, belt.w+.02, abs(vCarAt.x));
-    float face = across * (1.-smoothstep(1.06,1.69,abs(vCarAt.z))) * (1.-smoothstep(.93,1.04,h));
-    float slope = -.18 + .24*smoothstep(-.17,.54,h) + .36*smoothstep(.57,.94,h);
-    vec3 sheet = vCarTurn * normalize(vec3(sign(n.x), slope, .036*vCarAt.z));
-    normal = normalize(mix(normal, sheet, .95*face*(1.-uCarLight.w)));
+    float face;
+    vec3 slope;
+    if (vCarAt.z < carSplit[vCarBody].z) {
+      face = smoothstep(.36, .78, -n.z) * (1.-smoothstep(belt.w-.11, belt.w+.025, abs(vCarAt.x)));
+      float roll = -.14 + .24*smoothstep(-.17,.54,h) + .26*smoothstep(.57,.98,h);
+      slope = vec3(.19*vCarAt.x, roll, -1.);
+    } else {
+      float across = smoothstep(.78, .91, abs(n.x)) * smoothstep(belt.w-.02, belt.w+.02, abs(vCarAt.x));
+      face = across * (1.-smoothstep(1.06,1.69,abs(vCarAt.z)));
+      float roll = -.18 + .24*smoothstep(-.17,.54,h) + .36*smoothstep(.57,.94,h);
+      slope = vec3(sign(n.x), roll, .036*vCarAt.z);
+    }
+    vec3 sheet = vCarTurn * normalize(slope);
+    normal = normalize(mix(normal, sheet, .95*face*(1.-smoothstep(.93,1.04,h))));
+    nonPerturbedNormal = normal;
   }
   if (vCarPart == ${row("car_plastic")} || vCarPart == ${row("car_dash")} || vCarPart == ${row("car_stone")} || vCarPart == ${row("car_hide")}) normal = normalize(normal - vCarTurn * carGrain(vCarAt, vCarPart == ${row("car_dash")} ? .0021 : .0016) * .55);`);
   f = put(f, "#include <lights_fragment_begin>", ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= carSees(directLight.direction);"));
@@ -223,7 +233,12 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     reflectedLight.indirectSpecular *= mix(1., sheen, side * (1.-uCarLight.w));
     reflectedLight.directSpecular *= .05; clearcoatSpecularDirect = vec3(0.);
     #if NUM_DIR_LIGHTS > 0
-      vec3 half1 = normalize(directionalLights[0].direction + geometryViewDir), along = normalize(vCarTurn[2] - normal * dot(vCarTurn[2], normal)); float near = max(dot(half1, normal), .05);
+      // Projecting the long axis onto an upright end panel gives a zero
+      // tangent at its centre. Follow the belt around the corners instead.
+      vec3 half1 = normalize(directionalLights[0].direction + geometryViewDir);
+      vec3 along = normalize(abs(dot(normal, vCarTurn[1])) < .9 ? cross(vCarTurn[1], normal)
+        : vCarTurn[2] - normal * dot(vCarTurn[2], normal));
+      float near = max(dot(half1, normal), .05);
       vec2 off = vec2(dot(half1, along) / .40, dot(half1, cross(normal, along)) / .048) / near; float streak = 1. / (1. + dot(off, off));
       clearcoatSpecularDirect = directionalLights[0].color * .70 * streak * sqrt(streak) * smoothstep(0., .02, max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)));
     #endif
@@ -232,7 +247,7 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   if (!clear) f = put(f, "#include <opaque_fragment>", `if (vCarPart == ${row("car_trim")} || vCarPart == ${row("car_tyre")}) outgoingLight = pow(outgoingLight, vec3(.7));
   if (vCarPart == ${row("car_paint")} && !carBehind) {
     float gap = carShut(vCarAt);
-    outgoingLight *= mix(.38, 1., smoothstep(1.25, 4.2, length(vViewPosition)) * gap + 1. - gap);
+    outgoingLight *= mix(.38, 1., smoothstep(1.8, 5.85, length(vViewPosition)) * gap + 1. - gap);
   }
   if (vCarPart >= ${row("car_cloth")}) {
     // Folds, footwells and what lies under the dash keep little of the light that goes round in the cabin.
