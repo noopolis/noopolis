@@ -102,3 +102,28 @@ test("scrubs a long recording, preserves a matching time and searches by partici
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("showing speech receipts keeps masked words, private prompts and unverified speech separate", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 365, height: 800 } });
+  const trace = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, worldEvents: [
+    { tick: 0, kind: "say", line: "1", place: "flat", room: "desk", agent: "a", text: "Only <em>coffee</em> please" },
+    { tick: 1, kind: "heard", line: "1", agent: "b", band: "partial", text: "... <em>coffee</em> ..." },
+    { tick: 3, kind: "wake", agent: "b", place: "flat", room: "desk", text: "private marker. (partly heard) said: “... <em>coffee</em> ...”", heardLines: ["1"] },
+    { tick: 3, kind: "say", line: "2", agent: "b", place: "flat", room: "desk", text: "Sure." },
+  ] });
+  const report = { ...observerTimeline(trace), name: "example", passed: true, packId: "test",
+    coverage: { noEvidence: [], checkedRules: 1, totalRules: 1, ratio: 1 }, failedGates: [], missingEvidence: [] };
+  const html = timelineHtml([report]);
+  expect(html).not.toContain("private marker");
+  await page.setContent(html);
+  const input = page.locator("#inputs"), detail = page.locator("#events .heard");
+  expect(await detail.count()).toBe(0);
+  await input.check();
+  expect(await detail.textContent()).toContain("a (partial) “... <em>coffee</em> ...”");
+  expect(await detail.locator("em").count()).toBe(0);
+  expect(await detail.textContent()).not.toContain("please");
+  await input.uncheck();
+  expect(await detail.count()).toBe(0);
+});

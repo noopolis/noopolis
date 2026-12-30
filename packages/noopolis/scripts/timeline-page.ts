@@ -43,7 +43,10 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #clock{font-weight:650;min-width:94px}#details{font-size:13px;margin:6px 0}#events{height:183px;overflow:auto;border-block:1px solid var(--line);padding:5px 0}
 #events p{padding:3px 4px;overflow-wrap:anywhere;font-size:13px}#events p:first-child{padding-top:0}
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
-#events .action{color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
+#events .action{color:var(--soft)}
+#input-control{cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--soft);padding:4px 0}
+#input-control[hidden],#input-note[hidden]{display:none}#input-control input{accent-color:var(--speech)}
+#events .heard{border-left:2px solid var(--speech);margin:2px 0 8px 4px;padding:2px 6px;font-size:12px;color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
 #pairs{margin-top:11px;padding-block:9px;border-block:1px solid var(--line)}#pair{max-width:100%;flex:1;min-width:min(100%,250px)}
 #seek{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
 #seek[hidden],#pairs[hidden],#first[hidden],#last[hidden]{display:none}
@@ -69,7 +72,10 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
 <button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
-<p id="details" aria-live="polite"></p><div id="events" tabindex="0" aria-label="Observed events in this minute"></div>
+<p id="details" aria-live="polite"></p>
+<label id="input-control" hidden><input id="inputs" type="checkbox" aria-describedby="input-note">Show spoken words in the speaker’s prompt</label>
+<p class="guide" id="input-note" hidden>Only verified quotes in that decision are shown. A speaker may remember an earlier exchange or speak for another reason.</p>
+<div id="events" tabindex="0" aria-label="Observed events in this minute"></div>
 <p class="guide">Times mark speech starts. Offers, deposits and receipts have different meanings. Quiet can include rest. A recorded wait is a choice.</p>
 <details id="stock"><summary>What happened to the items</summary><div id="goods"></div></details>
 </div></main><script type="application/json" id="records">${json}</script><script>(${timelineApp.toString()})();</script></body></html>`;

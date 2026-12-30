@@ -45,7 +45,9 @@ test("censor at the end, preserve missing time and intersect task and sleep span
     afterPromptSec: 84, togetherSec: 18, listenerTaskTogetherSec: 8, apartSec: 6,
     asleepSec: 8, unknownSec: 52, status: "end-of-recording",
   }]);
-  expect(observerTimeline(t).pairs[0]?.last).toEqual({ clock: "09:21:38", index: 1 });
+  const pairs = observerTimeline(t).pairs;
+  expect(pairs.find(p => p.label.includes("decision missing"))?.last).toEqual({ clock: "09:20:16", index: 0 });
+  expect(pairs.find(p => p.label.includes("until recording ends"))?.last).toEqual({ clock: "09:21:38", index: 1 });
 });
 
 test("a new question closes the earlier window and a batch opens only one", () => {

@@ -31,3 +31,31 @@ it("counts speakers even if there is no body data", () => {
   expect(report.minutes[0]?.events[0]?.participants).toEqual(["p"]);
   expect(report.minutes[0]?.actors[0]).toMatchObject({ lines: 1, observed: 0 });
 });
+
+it("links a turn to earlier words actually presented, even when intervening speech sounds like the reply", () => {
+  const hear = (band = "clear", mask = "", quote = "Just coffee.", estimatedSpeechSec = 1) => {
+    const room = { place: "market", room: "checkout" };
+    const rows = [
+      { tick: 0, kind: "say", agent: "a", to: "b", line: "1", text: "Just coffee.", estimatedSpeechSec },
+      { tick: 1, kind: "heard", agent: "b", line: "1", band, ...(mask && { text: mask }), as: "Anna" },
+      { tick: 1, kind: "say", agent: "b", to: "a", line: "2", text: "Milk?" },
+      { tick: 3, kind: "wake", agent: "b", heardLines: ["1"], text: "Private marker\nAnna " + (band === "partial" ? "(partly heard) " : "") + "said: “" + quote + "”" },
+      { tick: 3, kind: "say", agent: "b", to: "a", line: "3", text: "Got it." },
+      { tick: 3, kind: "decided", agent: "b", outcome: "acted" },
+      { tick: 4, kind: "say", agent: "a", to: "b", line: "4", text: "No milk today." },
+      { tick: 6, kind: "say", agent: "b", line: "5", text: "Bye." },
+    ];
+    const trace = buildBehaviorTrace({ durationSec: 15, simSecondsPerTick: 1, worldEvents: rows.map(e => ({ ...room, ...e })) });
+    return observerTimeline(trace).minutes[0]?.events ?? [];
+  };
+  const events = hear();
+  expect(events.find(e => e.text.includes("Got it."))?.received)
+    .toEqual([{ clock: "00:00:00", agent: "a", text: "Just coffee.", partial: false }]);
+  expect(events.find(e => e.text.includes("Bye."))?.received).toBeUndefined();
+  expect(JSON.stringify(events)).not.toContain("Private marker");
+  const got = (...args: Parameters<typeof hear>) => hear(...args).find(e => e.text.includes("Got it."))?.received;
+  expect(got("partial", "... coffee.", "... coffee.")).toMatchObject([{ text: "... coffee.", partial: true }]);
+  expect(got("partial", "... coffee.", "Just coffee.")).toEqual([]);
+  expect(got("clear", "", "Different.")).toEqual([]);
+  expect(got("clear", "", "Just coffee.", 8)).toEqual([]);
+});

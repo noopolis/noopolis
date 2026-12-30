@@ -132,9 +132,11 @@ export function conversationEvidence(trace: BehaviorTrace) {
   }
   const promptTurns = byAgent(trace.sense);
   const ended = byAgent(trace.mind.filter(m => m.kind === "decision"));
+  const ids = new Set<string>(), ambiguous = new Set<string>();
+  for (const s of spoken) if (s.line) { if (ids.has(s.line)) ambiguous.add(s.line); ids.add(s.line); }
   const wakeByLine = new Map(timed.flatMap(s => {
     const wake = promptTurns.get(s.agent)?.findLast(w => later(s, w));
-    if (!s.line || !wake || ended.get(s.agent)?.some(d => later(d, wake) && later(s, d))) return [];
+    if (!s.line || ambiguous.has(s.line) || !wake || ended.get(s.agent)?.some(d => later(d, wake) && later(s, d))) return [];
     return [[s.line, wake] as const];
   }));
   const lines = new Map(timed.map(s => [s.line, s]));
@@ -146,10 +148,23 @@ export function conversationEvidence(trace: BehaviorTrace) {
   }));
   const prompts = promptEvidence(trace);
   const verified = new Set(prompts.rows.filter(r => r.status === "verified").map(r => JSON.stringify([r.agent, r.seq, r.t, r.line])));
+  // Each decision may be acting on an earlier line, including one followed by
+  // other speakers. A verified input establishes access, never the reason for a reply.
+  const promptLinks = timed.flatMap(s => {
+    const w = s.line && wakeByLine.get(s.line);
+    if (!s.line || s.seq === undefined || !w || !w.heardLines || w.seq === undefined) return [];
+    const inputs = [...new Set(w.heardLines)].filter(id => {
+      const source = lines.get(id);
+      return !ambiguous.has(id) && source && later(w, source) && source.agent !== s.agent
+        && !source.receipts?.[s.agent]?.invalid && w.t >= availableTo(source, s.agent)
+        && verified.has(JSON.stringify([s.agent, w.seq, w.t, id]));
+    });
+    return [{ agent: s.agent, seq: s.seq, line: s.line, t: s.t, clock: s.clock, promptAt: w.clock, inputs }];
+  });
+  const linkedInputs = new Map(promptLinks.map(row => [row.line, row.inputs]));
   const switches = speakerSwitches(segments).map(s => {
     const both = [s.previous, s.speaker].map(agent => present(agent, s.room, s.start - s.onset, s.start));
-    const wake = s.id && wakeByLine.get(s.id);
-    const promptLinked = s.previousId && wake && wake.heardLines ? verified.has(JSON.stringify([s.speaker, wake.seq, wake.t, s.previousId])) : null;
+    const promptLinked = s.previousId && s.id ? linkedInputs.get(s.id)?.includes(s.previousId) ?? null : null;
     const heard = s.previousId ? lines.get(s.previousId)?.heardBy?.[s.speaker] ?? null : null;
     return { ...s, heard, promptLinked, continuousPresence: both.includes(false) ? false : both.includes(null) ? null : true };
   });
@@ -158,7 +173,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    prompts, sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null), duringTasks: taskConversation(trace, prompts),
+    prompts, promptLinks, sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null), duringTasks: taskConversation(trace, prompts),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,

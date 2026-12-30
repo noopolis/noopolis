@@ -79,6 +79,7 @@ export function timelineApp() {
       if (counts) row("CHiME-6", [counts[0] ?? 0, counts.reduce((a, b) => a + b, 0)]);
     }
   };
+  const inputs = get<HTMLInputElement>("inputs");
   let current = 0, priorRun: TimelineRun | undefined;
   const scrub = get<HTMLInputElement>("scrub"), query = get<HTMLInputElement>("query");
   const show = (i: number, focus = false, mark = "") => {
@@ -107,11 +108,15 @@ export function timelineApp() {
     const who = r.cast[person.selectedIndex - 1];
     const relevant = m.events.filter(e => !who || e.participants.includes(who));
     if (!relevant.length) transcript.append(el("p", "No matching event in this minute. Ongoing activity may continue.", "action"));
-    for (const { text: s } of relevant) {
+    for (const { text: s, received } of relevant) {
       const line = el("p", "", s.includes("(failed:") ? "fault" : s.includes("] *") ? "action" : "");
       line.append(el("time", s.slice(0, 8)), s.slice(9).replace(/\*$/u, "").replace("] *", "] "));
       if (mark && s.startsWith(mark)) line.classList.add("marked");
       transcript.append(line);
+      if (inputs.checked && received) {
+        const words = received.map(source => source.clock + " " + source.agent + (source.partial ? " (partial)" : "") + " “" + source.text + "”");
+        transcript.append(el("p", words.length ? "Prompt included " + words.join(" · ") : "No new spoken words verified for this prompt.", "heard"));
+      }
     }
     transcript.scrollTop = 0;
     const marked = transcript.querySelector(".marked");
@@ -120,6 +125,9 @@ export function timelineApp() {
   function load() {
     chart();
     const r = picked(), m = r.summary, names = get("names"), map = get("map"), items = get("goods");
+    const supported = r.minutes.some(row => row.events.some(event => event.received));
+    get("input-control").hidden = !supported;
+    get("input-note").hidden = !supported || !inputs.checked;
     const oldClock = priorRun?.minutes[current]?.clock;
     const match = oldClock ? r.minutes.findIndex(v => v.clock === oldClock) : -1;
     get("align").textContent = "";
@@ -207,6 +215,7 @@ export function timelineApp() {
   metrics.forEach(m => metric.add(new Option(m.title)));
   select.selectedIndex = runs.length - 1;
   scrub.oninput = () => show(Number(scrub.value) - 1);
+  inputs.onchange = () => { get("input-note").hidden = !inputs.checked; show(current); };
   select.onchange = load;
   metric.onchange = chart;
   person.onchange = () => show(current);

@@ -4,6 +4,12 @@ import { observableRows } from "./behavior-screenplay.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
 
+interface PublicEvent {
+  text: string;
+  participants: string[];
+  received?: { agent: string; clock: string; partial: boolean; text: string }[];
+}
+
 function actorMinute() {
   return { observed: 0, asleep: 0, walking: 0, stationary: 0, busy: 0, places: [] as string[], activities: [] as string[],
     lines: 0, words: 0, wakes: 0, refusals: 0, waits: 0 };
@@ -21,7 +27,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const cast = [...people].sort();
   const index = new Map(cast.map((name, i) => [name, i]));
   const minutes = audit.minutes.map(m => ({
-    ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as { text: string; participants: string[] }[],
+    ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as PublicEvent[],
   }));
   const minute = (time: number) => Math.floor((time - start) / 60);
   const actor = (e: { t: number; agent: string }) => minutes[minute(e.t)]?.actors[index.get(e.agent) ?? -1];
@@ -59,8 +65,20 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     if (!action.ok) row.refusals++;
     if (action.verb === "wait" && action.ok) row.waits++;
   }
-  for (const e of observableRows(trace)) minutes[minute(e.t)]?.events.push({ text: e.text, participants: e.participants.filter(Boolean) });
   const c = audit.conversation;
+  const sources = new Map(trace.speech.filter(s => s.kind === "say" && s.line).map(s => [s.line, s]));
+  const prompts = new Map(c.promptLinks.map(row => [row.seq, row]));
+  for (const e of observableRows(trace)) {
+    const prompt = e.spokenId ? prompts.get(e.seq) : undefined;
+    const received = prompt?.inputs.flatMap(id => {
+      const s = sources.get(id);
+      if (!s) return [];
+      const band = s.heardBy?.[prompt.agent];
+      const words = band === "clear" ? s.text : band === "partial" ? s.receipts?.[prompt.agent]?.words : undefined;
+      return words ? [{ clock: s.clock, agent: s.agent, partial: band === "partial", text: words }] : [];
+    });
+    minutes[minute(e.t)]?.events.push({ text: e.text, participants: e.participants.filter(Boolean), ...(received && { received }) });
+  }
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
     households: audit.review.households, roomChanges: audit.review.rooms,

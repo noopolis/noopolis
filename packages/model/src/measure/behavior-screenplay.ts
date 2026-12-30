@@ -50,7 +50,7 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
   const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
   const placeSet = slice.places?.length ? new Set(slice.places) : null;
-  const lines: { t: number; seq: number; place: string; text: string; participants: string[] }[] = [];
+  const lines: { t: number; seq: number; place: string; text: string; participants: string[]; spokenId?: string }[] = [];
   const inWindow = (t: number, place: string): boolean => {
     const mod = ((t % 86400) + 86400) % 86400;
     return mod >= fromSec && mod <= toSec && (!placeSet || placeSet.has(place));
@@ -186,7 +186,7 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
     }).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    lines.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
   return lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
