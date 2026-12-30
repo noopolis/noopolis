@@ -33,6 +33,8 @@ export const JUMP = 3;
 export const SIM_STEP = .5;
 const CELL = 9, CATCH_UP = 1.32, FOLLOW = .85, SWEEP = [.2, .4, .5, .6, .8] as const;
 const BRAKE_MPS2 = 3.4, PULL_AWAY_MPS2 = 2.4, GAP_M = 1.4, SIDE_M = .16, PASS_M = .32, PARKED_M = .1, BIKE_M = .4, MAX_SWERVE_M = 4.8, GIVE_WAY_M = 5.5, LOCKED = 5;
+/** Where a car may join a street, metres on and metres aside: at the junction first, the rest once it has waited. */
+const HOPS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1.5, 0], [2, 0], [2.5, 0], [0, -1.2], [0, 1.2], [0, -2.4], [0, 2.4]];
 
 export function roadDrivers(): RoadDrivers {
   const seen = new Map<string, Seen>();
@@ -290,11 +292,12 @@ export function roadDrivers(): RoadDrivers {
       if (open && car.dist + way >= length) {
         const nextHop = !warming ? hop?.(car.dist + way - length, car.x, car.z) : null;
         if (nextHop) {
-          // A car that has waited may also take the free lane a little further on, where the street it joins turns its way.
-          for (const ahead of car.stuck > 2 ? [0, 1, 1.5, 2, 2.5] : [0]) {
-            const to = ahead ? hop!(ahead, car.x, car.z)! : nextHop, [hx, hz, hc, hs, hh] = poseAt(to.spot, 0);
+          // A car that has waited may also take the free lane a little further on, where the street it joins turns its way,
+          // or beside something parked there.
+          for (const [ahead, sw] of car.stuck > 2 ? HOPS : HOPS.slice(0, 1)) {
+            const to = ahead ? hop!(ahead, car.x, car.z)! : nextHop, [hx, hz, hc, hs, hh] = poseAt(to.spot, sw * metre);
             if (Math.hypot(hx - car.x, hz - car.z) > (ahead ? 1.35 * pace * step : 5) || hitsAny(car, hx, hz, hc, hs, car.long, car.wide, car.stuck > 2 ? tight : satPad, car.x, car.z, car.cos, car.sin, car.stuck > 2 ? tight : movePad)) continue;
-            car.routeIdx = to.route; car.dist = to.dist; car.travel += way; car.swerve = 0; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
+            car.routeIdx = to.route; car.dist = to.dist; car.travel += way; car.swerve = sw * metre; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
             claims.delete(id); car.x = hx; car.z = hz; car.cos = hc; car.sin = hs; car.heading = hh; moveInGrid(car); return car;
           }
           way = Math.max(0, Math.min(way, length - .15 - car.dist));
