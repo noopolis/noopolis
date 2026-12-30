@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { blindFiles, clusteredTranscript, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
+import { blindFiles, individualFiles, clusteredTranscript, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
 
 test("only the words spoken aloud and comparable metadata survive a dialogue review", () => {
   const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 60, worldEvents: [
@@ -135,4 +135,14 @@ test("the handoff control changes two comparable receipts only, preserving obser
   if (!first) throw Error("Missing offer");
   first.item = "bread";
   expect(() => handoffProbe(original)).toThrow(/inconsistent/);
+});
+
+test("individual readers see one neutral file each and the source map keeps the replication counts", () => {
+  const entries = [{ source: "/old", text: "One" }, { source: "/new", text: "Two" }];
+  const rows = individualFiles(entries, n => n - 1);
+  expect(rows.map(x => x.source)).toEqual(["/new", "/new", "/old", "/old"]);
+  expect(rows.map(x => x.text)).toEqual(["Two", "Two", "One", "One"]);
+  expect(rows.map(x => x.name)).toEqual([1, 2, 3, 4].map(i => "reader-" + i + "/record.txt"));
+  expect(individualFiles(entries.slice(0, 1), () => 0)).toHaveLength(2);
+  expect(() => individualFiles(entries, n => n)).toThrow("Invalid draw");
 });

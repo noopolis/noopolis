@@ -95,3 +95,17 @@ export function blindFiles(entries: readonly Entry[], counterbalance: boolean) {
     ? [...order("first/", entries), ...order("second/", [...entries].reverse())]
     : order("", entries);
 }
+
+/** Each person reviews just one performance. Two copies per performance
+ * allow agreement to be checked without showing another version to a reader. */
+export function individualFiles(entries: readonly Entry[], pick: (count: number) => number) {
+  const copies = entries.flatMap(e => [e, e]);
+  if (!copies.length) throw Error("Missing performance.");
+  return Array.from({ length: copies.length }, (_, i) => {
+    const j = pick(copies.length);
+    if (!Number.isInteger(j) || j < 0 || j >= copies.length) throw Error("Invalid draw.");
+    const entry = copies.splice(j, 1)[0];
+    if (!entry) throw Error("Missing performance.");
+    return { ...entry, name: "reader-" + (i + 1) + "/record.txt" };
+  });
+}
