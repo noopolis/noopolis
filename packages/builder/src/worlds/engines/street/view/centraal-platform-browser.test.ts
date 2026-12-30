@@ -16,6 +16,7 @@ import { captureSimulationStep, readyTick } from "../../../../../scripts/time-dr
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { trackUnder } from "../layout/centraal-tracks-test-support.ts";
 import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
+import { analyzeStationManifestBalance, assertStationManifestBalance, type ManifestStep } from "./centraal-manifest-balance.ts";
 
 const viewport = { width: 1440, height: 900 };
 const startMinute = 7 * 60 + 45, ticksPerMinute = 4, lastTick = 160;
@@ -34,10 +35,11 @@ async function arrivals(project: Society): Promise<Arrival[]> {
   const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
   const input = sessionInput(compileProject(validateSociety(project), liveSessionFiles));
   input.settings.ticks = lastTick;
-  const run = createSession(input), found: Arrival[] = [];
+  const run = createSession(input), found: Arrival[] = [], steps: ManifestStep[] = [];
   for (let tick = 0; tick < lastTick && !run.done; tick++) {
     const off = new Map<string, Set<string>>();
     const step = run.step();
+    steps.push({ tick: step.frame.tick, bodies: step.sample.bodies, events: step.events });
     for (const { kind, payload, actor } of step.events) {
       const { body, stop: at } = payload as { body?: unknown; stop?: unknown };
       if (kind !== "service.alighted" || at !== "centraal-station" || typeof body !== "string" || !actor) continue;
@@ -47,6 +49,8 @@ async function arrivals(project: Society): Promise<Arrival[]> {
     }
     for (const [train, riders] of off) if (riders.size >= 3) found.push({ tick: step.frame.tick, train, riders });
   }
+  // Every Centraal arrival must balance inbound manifest = exits + genuine through-riders staying aboard.
+  assertStationManifestBalance(analyzeStationManifestBalance(steps, "centraal-station", lastTick), "Centraal arrivals", lastTick - 20);
   return found;
 }
 
