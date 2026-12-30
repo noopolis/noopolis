@@ -1,6 +1,7 @@
 // Real-mesh clearance auditor for transit stop furniture and waiting poses on real-city maps.
 // Used by unit tests and `pnpm city:verify`. Pure layout geometry (no three.js, no DOM).
 import type { CityMap } from "./city-map-data.ts";
+import { WALK_Y } from "./city-map-levels.ts";
 import { stopClearanceIndex, STOP_MAX_BOARDING_REACH, type ClearanceKind } from "./city-stop-clearance.ts";
 import { AT_WALL, PERSON_AT_WALL } from "./city-stop-placement.ts";
 import type { StreetScene } from "./street-scene.ts";
@@ -32,6 +33,8 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
     const reasons = new Set<ClearanceKind>();
     // A sign may stand flat at the wall of a narrow street, and its people beside it; a shelter or a platform may not.
     const sign = id.startsWith("@stop/"), atWall = sign ? AT_WALL - .005 : 0;
+    // One that hangs on the wall of a house, above the people, only has to be clear of the buses.
+    const hangs = sign && (owner.min[1] ?? 0) > WALK_Y + .5;
 
     for (const face of owner.faces) {
       const pts = face.points;
@@ -41,7 +44,7 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
         const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
-          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0, atWall)) reasons.add(kind);
+          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0, atWall)) if (!hangs || kind === "vehicle") reasons.add(kind);
         }
       }
     }

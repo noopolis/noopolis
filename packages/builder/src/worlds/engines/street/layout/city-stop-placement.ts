@@ -8,9 +8,11 @@ import {
   type LocalObstacles, type PlacedStopBox, type StopClearanceIndex, type StopForm,
 } from "./city-stop-clearance.ts";
 import {
-  localCrossesCorridor, localFootprintClear, localOnCycleway, localOnPlatform, localPointBlocked, localTreePenalty,
+  localCrossesCorridor, localFootprintClear, localInBuilding, localOnCycleway, localOnPlatform, localPointBlocked, localTreePenalty,
 } from "./city-stop-local.ts";
+import { projectOnSegment } from "./city-map-plane.ts";
 import { TRAM_BED_HALF } from "./city-map-way-width.ts";
+import { inTheWay } from "./city-stop-vehicle.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface StopPlacementRequest {
@@ -51,6 +53,8 @@ export interface PlacedStop {
 export const AT_WALL = -0.11, PERSON_AT_WALL = -0.045;
 /** Further than this from where it would stand without the buses and trams, a smaller form nearer by is better. */
 const STAND_BACK = 1.6;
+/** Still so much further away, a bus stop has its sign on the wall of a house at the stop, not further than this from it. */
+const HANG = 3.5, HANG_REACH = 3, HANG_BESIDE = -0.06;
 
 const ALONG_OFFSETS = [0, 1.0, -1.0, 2.2, -2.2, 3.6, -3.6, 5.2, -5.2, 7.0, -7.0];
 
@@ -275,6 +279,30 @@ function searchWall(local: LocalObstacles, req: StopPlacementRequest, [tx, tz]: 
   return best;
 }
 
+/** The place for a flat sign on a house wall at a bus stop where the buses leave no room to stand, clear beside them. */
+function hangOnWall(local: LocalObstacles, req: StopPlacementRequest, chosen: Candidate): Candidate | undefined {
+  const fp = stopFootprint(req.mode, "wall", req.scale), [rx, rz] = req.ride;
+  let best: Candidate | undefined;
+  for (const { rings: [ring] } of local.buildings) for (let i = 0; ring && i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]), end = fp.halfU + 0.1;
+    if (length < end * 2 || projectOnSegment(req.ride, a, b).distance > HANG_REACH) continue;
+    const tx = (b[0] - a[0]) / length, tz = (b[1] - a[1]) / length, toward = (rx - a[0]) * -tz + (rz - a[1]) * tx < 0 ? -1 : 1;
+    const facing: Point2 = [-tz * toward, tx * toward];
+    for (let at = end; at <= length - end; at += 0.1) {
+      const center: Point2 = [a[0] + tx * at, a[1] + tz * at], dist = Math.hypot(center[0] - rx, center[1] - rz);
+      // It shows its face to the stop, not only its edge.
+      if ((rx - center[0]) * facing[0] + (rz - center[1]) * facing[1] < dist * 0.4) continue;
+      if (dist > Math.min(HANG_REACH, (best?.dist ?? Infinity) - 1e-6)) continue;
+      const corners = [-fp.halfU, 0, fp.halfU].map((u): Point2 => [center[0] + tx * u + facing[0] * fp.frontV, center[1] + tz * u + facing[1] * fp.frontV]);
+      if (local.vehicles.some((vehicle) => corners.some(([x, z]) => inTheWay(vehicle, x, z, HANG_BESIDE)))) continue;
+      // In sight of the stop: no other house between them.
+      if ([0.1, 0.3, 0.5, 0.7, 0.9].some((t) => localInBuilding(local, corners[1]![0] + (rx - corners[1]![0]) * t, corners[1]![1] + (rz - corners[1]![1]) * t))) continue;
+      best = { center, facing, walkAt: chosen.walkAt, box: { id: req.id, center, facing, ...fp }, score: dist, dist };
+    }
+  }
+  return best;
+}
+
 /** Finds a clear sidewalk or boarding-island placement for a transit stop on a real-city map. */
 export function placeStopOnMap(
   map: CityMap,
@@ -300,6 +328,9 @@ export function placeStopOnMap(
     }
     const wall = !req.preferredForm && !(chosen && chosen.cand.dist <= most) && searchWall(local, req, tangent, nearPlaced);
     if (wall && wall.dist < (chosen?.cand.dist ?? Infinity) - 1) chosen = { form: "pole", cand: wall };
+    // The people still wait where there is room for them.
+    const hung = req.mode === "bus" && chosen && chosen.cand.dist > free.cand.dist + HANG && hangOnWall(local, req, chosen.cand);
+    if (hung) chosen = { form: "wall", cand: hung };
   }
   if (!chosen) return undefined;
 

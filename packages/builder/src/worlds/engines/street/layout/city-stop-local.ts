@@ -27,6 +27,9 @@ function distToRing(x: number, z: number, ring: readonly Point2[]): number {
   return best;
 }
 
+/** True if `(x, z)` lies inside a building in `local`. */
+export const localInBuilding = (local: LocalObstacles, x: number, z: number): boolean => local.buildings.some(({ rings }) => inRings(rings, x, z));
+
 /** True if `(x, z)` violates any clearance in `local`; `beside` is the extra margin to buildings and passing vehicles. */
 export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0, beside = extraMargin): boolean {
   const rClear = STOP_ROAD_CLEARANCE + extraMargin;

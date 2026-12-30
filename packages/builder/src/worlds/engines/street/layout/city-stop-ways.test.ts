@@ -1,15 +1,17 @@
 // The stop furniture of a whole city and the people who wait there stand beside its buses and trams, never in their way.
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { Society } from "@noopolis/model";
+import { CITY_UNIT, type Society } from "@noopolis/model";
+import { citySolids } from "../../../shared/layout/index.ts";
 import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "./city-map-data.ts";
-import { RESIDENT_SCALE } from "./city-map-levels.ts";
-import { STOP_MAX_BOARDING_REACH } from "./city-stop-clearance.ts";
+import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { stopClearanceIndex, STOP_MAX_BOARDING_REACH } from "./city-stop-clearance.ts";
 import { resolveRealTransitStops, type RealTransitPlacement } from "./city-stop-real.ts";
 import { inTheWay, unpackVehicles, STOP_VEHICLE_CLEARANCE, type PassingVehicle } from "./city-stop-vehicle.ts";
 import { vehiclesPassingStops } from "./city-stop-ways.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
+import { furnishPlacedStop } from "./street-transit-furniture.ts";
 
 /** The stops where a bus or a tram drives through the shelter, the sign or the waiting person. */
 function drivenThrough(placement: RealTransitPlacement, vehicles: readonly PassingVehicle[]): string[] {
@@ -36,5 +38,23 @@ describe("stops beside the buses and trams", () => {
       assert.ok(Math.hypot(center[0] - ride[0], center[1] - ride[1]) <= STOP_MAX_BOARDING_REACH, `${key} is near its stop`);
     // Recordings of older builds keep the places they were made with.
     assert.ok(drivenThrough(old, vehicles).length >= before, `${city}: ${drivenThrough(old, vehicles).join(", ")}`);
+  });
+
+  test("florence: where the buses fill the street the sign hangs on a house wall at the stop, clear of the buses", () => {
+    const map = cityMap("florence"), network = resolveCityTransit(florenceSociety());
+    assert.ok(network);
+    const hung = resolveRealTransitStops(map, network, RESIDENT_SCALE).stops.filter(({ placement }) => placement.form === "wall");
+    assert.deepEqual(hung.map(({ hubId }) => hubId), ["hub-olio-duomo"]);
+    const vehicles = [...unpackVehicles(vehiclesPassingStops(map, network, RESIDENT_SCALE))], index = stopClearanceIndex(map);
+    for (const { placement: { center: [x, z], facing: [fx, fz], ride, walkAt, box } } of hung) {
+      assert.ok(Math.hypot(ride[0] - x, ride[1] - z) < 1.5, "at the stop, not down the street");
+      assert.ok(index.inGroundBuilding(x - fx * .05, z - fz * .05) && !index.inGroundBuilding(x + fx * .05, z + fz * .05), "flat on the wall, facing the street");
+      assert.ok(!vehicles.some((vehicle) => inTheWay(vehicle, x + fx * box.frontV, z + fz * box.frontV, .05 - STOP_VEHICLE_CLEARANCE)), "a hand clear of the buses");
+      assert.ok(!vehicles.some((vehicle) => inTheWay(vehicle, walkAt[0], walkAt[1], -.05)), "its people stand where there is room");
+      const mesh = citySolids();
+      furnishPlacedStop(mesh, [x, z], [fx, fz], [walkAt[0], WALK_Y, walkAt[1]], [ride[0], WALK_Y, ride[1]], "bus", "wall", RESIDENT_SCALE, "@stop/hung");
+      const lowest = Math.min(...mesh.faces.flatMap(({ points }) => points.map((point) => point[1] ?? 0)));
+      assert.ok((lowest - WALK_Y) * CITY_UNIT > 2.35, `2.4 m up, over the heads (${((lowest - WALK_Y) * CITY_UNIT).toFixed(2)} m)`);
+    }
   });
 });
