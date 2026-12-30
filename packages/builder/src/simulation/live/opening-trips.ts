@@ -62,12 +62,12 @@ export function pick(places: Places, part: number): string {
 
 /** The bike rack nearest to the point `part` of the way between two places. */
 function racksBetween(world: LiveWorld): (from: string, to: string, part: number) => string | undefined {
-  const spot = (id: string): readonly number[] | undefined => world.navigation?.nodes[world.places[id]?.at as number];
+  const places = world.places ?? {}, spot = (id: string): readonly number[] | undefined => world.navigation?.nodes[places[id]?.at as number];
   let racks: [string, readonly number[]][] | undefined;
   return (from, to, part) => {
     const a = spot(from), b = spot(to);
     if (!a || !b) return undefined;
-    racks ??= Object.keys(world.places).filter((id) => world.places[id]!.classes?.includes("bike_parking")).flatMap((id) => spot(id) ? [[id, spot(id)!]] : []);
+    racks ??= Object.keys(places).filter((id) => places[id]!.classes?.includes("bike_parking")).flatMap((id) => spot(id) ? [[id, spot(id)!]] : []);
     const x = a[0]! + (b[0]! - a[0]!) * part, z = a[2]! + (b[2]! - a[2]!) * part;
     let best: string | undefined, nearest = Infinity;
     for (const [id, at] of racks) { const away = Math.hypot(at[0]! - x, at[2]! - z); if (away < nearest) { nearest = away; best = id; } }

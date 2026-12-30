@@ -23,7 +23,7 @@ test("a camera that turns over a paused city does not run the traffic in anew at
   let before = picture(1), moved = 0, kept = 0;
   for (let i = 2; i <= 16; i++) {
     const now = picture(i);
-    for (const [id, at] of now) if (before.has(id)) before.get(id) === at ? kept++ : moved++;
+    for (const [id, at] of now) if (before.get(id) === at) kept++; else if (before.has(id)) moved++;
     before = now;
   }
   assert.ok(kept > 100, `${kept} cars stay in view`);
