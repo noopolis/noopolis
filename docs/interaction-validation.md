@@ -89,3 +89,28 @@ At 10:29:48 Lucía told Diego both items were for Rosa. She explained the mix-up
 **Which mask?** At 10:36:28 Rosa moved one of two cotton masks from her sewing table to the doorway. At 10:36:33 Lucía, at the door, took the second one from the sewing table. At 10:36:38 Rosa moved the original one back. Both tools remained accounted for. The old handler chose the first entry in a list of reachable objects. Both surfaces belong to the same room. Only one of the first 27 completed recordings provided this exact choice between tracked objects.
 
 `audit.transfers.portable.choices` identifies pickups with a known position and an identically labelled tool there and on a different surface in the same room. Treat this as a review cue. Both are allowed by the reach model. At V35 (`c37a5086f`) the taker's position breaks ties. The [two-position test](../packages/builder/scripts/society-portable.test.ts) originally selected the object on the sewing table from both positions. It now follows the deposited item when the taker is at the doorway and the remaining one when the taker is at the sewing table.
+
+## A repeated discovery
+
+The V22 / V23 comparison on the older fixture runs 09:20–11:05, 6,300 frames each. The V22 retry completed using an 8 GiB heap. Both recordings were sealed and the frames and world files checked. V22 gave 637 verified prompt receipts, V23 gave 458. In V22 Julián and Lucía each got a full line of passing speech early at 09:33:39 and 09:33:42. At 10:00:20 Julián spoke from the living room with a body record of the open room. The latter involves the studio room model. V23 had no such conflicts and passed all eleven observed checks.
+
+Both panels split one vote each way. All four preferred the second file they saw. That order effect is a possible explanation, so there is no preference result. V22 observers praised the search for a missing receipt, Nico's price check and Rosa's acknowledgment of $147 by 10:31:51. That acknowledgment does not account for the other goods that ended up with Diego. V23 observers pointed to the interrupted project, two trips for groceries and the recovery of the drawing books by 11:02:11. Both groups flagged the unsupported photo and the exchange below in V23.
+
+- 09:50:28–41. Tomás tells Inés about his boss crying as they locked up. Inés asks whether the bistro is done for good. He confirms it. She reacts.
+- 10:34:54. Tomás mentions the crying again. The line stays in her recent experience. It contains a refusal. The program prioritizes those lines.
+- 11:03:58–11:04:08. Inés asks the closure question in different words. Tomás repeats the answer verbatim. She reacts almost identically. The two replies were present in her prompts at 09:50:41 and 11:04:08. There were 32 other prompts to her between the first answer and the second question. Her 11:03:58 prompt retained the crying detail and omitted the earlier answer. The answer was outside the 16-wake history. This establishes a gap in the supplied evidence, without establishing the model's beliefs. Reconfirmation can be reasonable.
+
+### Finding a return to an earlier exchange
+
+The original check inspects the last question between the same people for five minutes. The new [check](../packages/model/src/measure/repeated-exchanges.ts) looks across the recording. In one place two speakers alternate within 30 seconds. After at least five minutes the same ordered pair does that again, possibly elsewhere. Require the same reply of four or more tokens, ignoring case and punctuation but keeping numbers, and two distinct shared words of five letters or more in the preceding lines. A name can count. The timeline links the two openings. The audit separately verifies that the directed words were presented in time for each exchange. Adjacency and overlap alone cannot establish hearing, a question, agreement, or forgetting.
+
+Run `pnpm --silent eval:exchanges --reserved` on the existing [CHiME-6](https://www.chimechallenge.org/datasets/chime6) splits. Use location when available. The other sixteen dinners lack that distinction. These are exploratory controls using previously examined sessions. No transcript text is stored.
+
+| Sessions | Changes within 30s | Eligible | Exact answer returns | Also similar opening | Copies found / planted | Matched with different opening |
+|---|---:|---:|---:|---:|---:|---:|
+| Development | 34,226 | 6,785 | 2 | 0 | 6,785 / 6,785 | 7 / 6,547 |
+| Check | 37,167 | 6,562 | 2 | 0 | 6,562 / 6,562 | 13 / 6,327 |
+
+Each planting isolates a speaker change and repeats it ten minutes later. The second control replaces only the returning opening with a different eligible line by the same speaker at least five minutes later in the original recording. A recurring topic can still match. This tests a narrow pattern. It will miss most paraphrased answers. Fragmentation, room labels and rates of address differ across datasets. Do not apply the observed human count as a target.
+
+The V22, V23 and V25 long clips respectively had 93, 73 and 43 eligible speaker changes. Only the Inés exchange matched. All four presentations checked out. We chose this check after the judges noticed the example. Independent validation requires new examples.

@@ -1,3 +1,4 @@
+import { exchangeEvidence } from "./repeated-exchanges.ts";
 import { waitClocks } from "./wait-clocks.ts";
 import { repeatedDetails } from "./spoken-details.ts";
 import { checkoutWindows } from "./checkout-windows.ts";
@@ -251,6 +252,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
+      repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace),
       checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
