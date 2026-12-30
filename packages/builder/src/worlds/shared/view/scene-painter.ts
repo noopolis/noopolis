@@ -224,7 +224,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const lit = lightingOf(lighting);
       const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye;
       const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
-      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks);
+      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow);
       const rooms = split && roomFigures(opened, mesh.looks), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
