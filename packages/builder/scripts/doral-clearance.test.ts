@@ -12,6 +12,7 @@ import { LAYERS } from "../src/worlds/engines/street/three/city-ground-layers.ts
 import { BackdropSink, GroundSink } from "../src/worlds/engines/street/three/city-backdrop-sink.ts";
 import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "../src/worlds/engines/street/three/city-doral-detail.ts";
 import { POOL_SHADES } from "../src/worlds/engines/street/three/doral-umbrellas.ts";
+import { VILLAS, villaPaving } from "../src/worlds/engines/street/three/doral-villas.ts";
 import * as vehicles from "../src/worlds/engines/street/three/city-doral-vehicles.ts";
 
 type SurveyRoof = { idx: number; ring10: number[] };
@@ -25,7 +26,7 @@ type Ring = readonly Point2[];
 type Kind = "wall" | "water" | "bridge" | "arrival" | "stand-in" | "outside";
 interface Shape {
   id: string; kind: Kind; rings: readonly Ring[]; left: number; right: number; low: number; high: number;
-  crown?: Shape | undefined;
+  crown?: Shape | undefined; attached?: number;
 }
 
 function shape(id: string, kind: Kind, rings: readonly Ring[], crown?: Shape): Shape {
@@ -100,6 +101,12 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   }
   map.water.forEach((body, i) => obstructions.push(shape(`lake ${i}`, "water", body.map(r => r.map(metres)))));
   basins.forEach((ring, i) => obstructions.push(shape(`pool ${i}`, "water", [ring.map(([x, z]): Point2 => [x, z])])));
+  for (const villa of VILLAS) {
+    const [house, door, step] = villa, turn = Math.atan2(step[1] - door[1], step[0] - door[0]);
+    const center: Point2 = [door[0] + .68 * Math.cos(turn), door[1] + .68 * Math.sin(turn)];
+    add({ attached: house, ...shape(`porch ${house}`, "outside", [rect(center, turn, 1.36, 2.26)]) });
+    add({ attached: house, ...shape(`walk ${house}`, "outside", [villaPaving(villa).map(metres)]) });
+  }
   POOL_SHADES.forEach((p, i) => add(shape(`shade ${i}`, "outside", [disc(metres(p), 1.45)])));
   NETS.forEach((p, i) => add(shape(`net ${i}`, "outside", [rect(metres(p), 0, 10.8, .08)])));
   PINS.forEach((p, i) => add(shape(`pin ${i}`, "outside", [disc(metres(p), .06)])));
@@ -139,11 +146,13 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   for (const [i, a] of items.entries()) {
     for (const b of obstructions) {
       if (b.kind === "water" && a.kind === "bridge") continue; // deck spans the lagoon
+      if (a.attached && (b.id === `house ${a.attached}` || b.id === `roof ${a.attached}`)) continue;
       const footprint = b.kind === "wall" ? a.crown ?? a : a;
       if (overlaps(footprint, b)) hits.push(`${footprint.id} in ${b.id}`);
     }
     for (let j = 0; j < i; j++) {
       const b = items[j]!;
+      if (a.attached && a.attached === b.attached) continue; // steps meet the path
       if (a.kind === "arrival" && b.kind === "stand-in") continue; // mutually exclusive
       if (overlaps(a, b)) hits.push(`${a.id} on ${b.id}`);
     }

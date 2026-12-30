@@ -38,14 +38,19 @@ function direction(a: PlanPoint, b: PlanPoint): Point2 {
   return [x / length, z / length];
 }
 
-export function villaPorch(sink: BackdropSink, ground: GroundSink, villa: typeof VILLAS[number]): void {
-  const [id, door, step, path] = villa, [c, s] = direction(door, step), [u, v] = direction(step, path);
+export function villaPaving([, door, step, path]: typeof VILLAS[number]): Point2[] {
+  const [c, s] = direction(door, step), [u, v] = direction(step, path);
   // Mitre both edges where the walk meets the landing so there is no split in the paving.
   const cross = (p: PlanPoint, dx: number, dz: number, half: number): Point2[] =>
     [-half, half].map(k => villaPoint([p[0] - k * dz, p[1] + k * dx]));
   const start = cross(door, c, s, .76), bend = cross(step, c + u, s + v, .76 / (1 + c * u + s * v));
   const end = cross(path, u, v, .76);
-  ground.polygon(Layer.sidewalk, [[start[0]!, bend[0]!, end[0]!, end[1]!, bend[1]!, start[1]!]], WALK_Y, limestone, surfaceOf(Surface.tiles, 0));
+  return [start[0]!, bend[0]!, end[0]!, end[1]!, bend[1]!, start[1]!];
+}
+
+export function villaPorch(sink: BackdropSink, ground: GroundSink, villa: typeof VILLAS[number]): void {
+  const [id, door, step] = villa, [c, s] = direction(door, step);
+  ground.polygon(Layer.sidewalk, [villaPaving(villa)], WALK_Y, limestone, surfaceOf(Surface.tiles, 0));
 
   const turn = Math.atan2(s, c);
   function piece(out: number, h: number, side: number, depth: number, height: number, width: number, color: Rgb): void {
