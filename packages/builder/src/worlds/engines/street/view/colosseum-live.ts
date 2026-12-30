@@ -33,8 +33,8 @@ export type LiveGround = NonNullable<ShipsScene["groundCut"]>;
 export interface LiveColosseum {
   /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. */
   draw(camera: SceneCamera, moment: AwningMoment): { readonly models: LiveModels | undefined; readonly out: boolean; readonly moving: boolean; readonly ships: "ready" | "on" | "wait"; readonly groundCut?: LiveGround | undefined };
-  /** The carved stones for this eye, or undefined where the plain ones stand. They are fetched once somebody comes near. */
-  stones(camera: SceneCamera): OwnDraw | undefined;
+  /** What draws itself for this eye: the carved stones, fetched once somebody comes near, and the boats and the water of the show. */
+  own(camera: SceneCamera): OwnDraw | undefined;
   /** Its people for this camera; those under the cloth are left out unless the building lies `open`, which has none. */
   people(camera: SceneCamera, minute: number, open: boolean): DrawnStands;
   toggle(): void;
@@ -94,7 +94,10 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       if (out) { crew.toggle(); aside = true; }
       return { at: [ax, ay, az], yaw: Math.atan2(nx - ax, nz - az), tilt: 1, half: [ARENA_A / CITY_UNIT, ARENA_B / CITY_UNIT] };
     },
-    stones: nearStones,
+    own(camera) {
+      const parts = [nearStones(camera), began !== undefined && overRim(body, camera) ? ships?.show.own : undefined].filter((part) => part !== undefined);
+      return parts.length ? { emit: (stage) => { for (const part of parts) part.emit(stage); }, dispose: () => { for (const part of parts) part.dispose(); } } : undefined;
+    },
     toggle: () => { crew.toggle(); aside = false; },
     ships(again) {
       if (began !== undefined || wanted || !showIsOn(minute)) return;
@@ -123,7 +126,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       return { models: meshes.map((mesh) => ({ ...model(mesh), ...(wet && (mesh === body.part("cavea") ? { first: SAND_CORNERS } : mesh === body.part("masts") && ROPES)) })), out: awning.out, moving: awning.moving || t !== undefined, ships: word, groundCut: scene?.groundCut };
     },
     people: (camera, now, open) => {
-      const t = open ? undefined : second(), inShow = ships && t !== undefined ? ships.show.people(camera, t) : [], stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
+      const t = open ? undefined : second(), inShow = ships && t !== undefined ? ships.show.people(camera, t, out) : [], stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
       if (house && farHouse(camera)) return { poses: [], items: inShow };
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
       const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };

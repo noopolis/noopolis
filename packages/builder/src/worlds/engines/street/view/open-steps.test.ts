@@ -2,14 +2,15 @@
 // empty the seats of other cities.
 import { expect, it } from "vitest";
 import { validateSociety } from "@noopolis/model";
-import { projectFromTemplate, registryTemplate } from "../../../../simulation/catalog/index.ts";
+import { registryTemplate } from "../../../../simulation/catalog/index.ts";
 import { DOT_INSTANCE_FLOATS, sceneCamera } from "../../../shared/layout/index.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { outdoorAreas } from "./park-activity.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 
 it("keeps visitors on the red steps of Times Square in the evening as at noon", () => {
-  const project = validateSociety(projectFromTemplate(registryTemplate("society/new-york-times-square")));
+  // The preset itself: a copy gets an id by chance, and how many sit follows from the ids.
+  const project = validateSociety(structuredClone(registryTemplate("society/new-york-times-square")!.societyPreset!));
   const city = cityMapScene(project, false, false), walkers = createStreetWalkers(city, project), steps = city.bleachers ?? [];
   const area = outdoorAreas(city).find(({ seats }) => seats?.length);
   if (!area) throw new Error("no place has the red steps");
