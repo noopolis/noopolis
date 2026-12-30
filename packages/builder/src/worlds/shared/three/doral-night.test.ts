@@ -14,6 +14,8 @@ test("trunks and crowns share the same light and unlit surfaces dim separately",
   expect(trunk).toContain("towardsLamp");
   expect(trunk).toContain("nearLamp = 1.0 - smoothstep");
   expect(trunk).toContain("spot = nearLamp *");
+  expect(trunk).toContain("groupDistance");
+  expect(nightFinish("lion-fountain", "bowl", "fountain_stone")).toContain("dot(reliefN, normalize(toward))");
   const crown = nightFinish("date-palm", "palm_leaves", "foliage");
   expect(crown.endsWith(trunk)).toBe(true);
   expect(crown).toContain("transmitted");

@@ -31,7 +31,7 @@ export const CHECKPOINTS = [
 ] as const;
 export const NETS = [[-221.8, 58.5], [-213.4, 58.2], [-220.8, 74.7], [-212.4, 74.2]] as const;
 export const PINS = [[-216, -24], [-222, -32], [-234, -44], [-255, 22], [-282, 42]] as const;
-const LIMESTONE = "#ece5d5", TRIM = "#f7f3ea", TERRACOTTA = "#cfa882", BRONZE = "#2f2a24";
+const LIMESTONE = "#ece5d5", TRIM = "#f7f3ea", BRONZE = "#2f2a24";
 const WATER_TURQ = "#2db2cc", SPRAY = "#edf6fa", HEDGE = "#2f602b", FLOWER_RED = "#c8242e", FLOWER_PINK = "#d84a76";
 const CONCRETE = "#c8c5bc", FENCE_METAL = "#383e45", TENT_WHITE = "#f5f4f0", SIGN_GREEN = "#1a6840";
 
@@ -162,9 +162,30 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
   // Central Mediterranean guard pavilion with terracotta hipped roof + twin entry barriers.
   m.box(cx, y0, cz, u(5.2), u(3.4), u(3.6), LIMESTONE, yaw);
   m.box(cx, y0 + u(3.4), cz, u(6.2), u(0.3), u(4.4), TRIM, yaw);
-  m.box(cx, y0 + u(3.7), cz, u(4.8), u(1.2), u(3.2), TERRACOTTA, yaw);
-  m.box(cx, y0 + u(1.1), cz, u(3.6), u(1.4), u(3.65), illuminated("#466276", true), yaw);
-  // Flanking cream limestone resort monument walls + gold Doral plaque + lift-gate arms.
+  const at = (x: number, y: number, z: number): [number, number, number] =>
+    [cx + u(x * c - z * s), y0 + u(y), cz + u(x * s + z * c)];
+  const a = at(-3.16, 3.7, -2.27), b = at(3.16, 3.7, -2.27), d = at(-3.16, 3.7, 2.27), e = at(3.16, 3.7, 2.27);
+  const l = at(-1.04, 4.93, 0), r = at(1.04, 4.93, 0);
+  m.face([a, b, r, l], "#b46744", .72);
+  m.face([d, e, r, l], "#a85c40");
+  m.face([a, d, l], "#b96141", .84);
+  m.face([b, e, r], "#b2613e", .93);
+  m.box(cx, y0 + u(4.87), cz, u(2.26), u(.12), u(.16), "#bc7354", yaw);
+  for (const side of [-1, 1]) for (const end of [true, false]) {
+    const span = end ? 2.62 : 4.17, wall = end ? 2.6 : 1.8;
+    const frame = (across: number, h: number, depth: number, w: number, height: number, thick: number, colour: string) => {
+      const along = side * (wall + depth);
+      const [x, y, z] = end ? at(along, h, across) : at(across, h, along);
+      m.box(x, y, z, u(end ? thick : w), u(height), u(end ? w : thick), colour, yaw);
+    };
+    frame(0, .85, .022, span + .19, 1.97, .06, "#a59a89");
+    frame(0, .95, .058, span, 1.72, .04, "#354346");
+    frame(0, .8, .072, span + .32, .14, .21, TRIM);
+    frame(0, 2.71, .06, span + .25, .16, .18, TRIM);
+    for (const h of [1.01, 2.22, 2.66]) frame(0, h, .092, span, .047, .058, "#cabfae");
+    const count = end ? 3 : 5;
+    for (let i = 0; i <= count; i++) frame(span * (i / count - .5), .93, .108, .074, 1.82, .09, TRIM);
+  }
   for (const side of [-1, 1]) {
     const offset = u(side > 0 ? 10.5 : -19.5);
     const wx = cx - s * offset, wz = cz + c * offset;

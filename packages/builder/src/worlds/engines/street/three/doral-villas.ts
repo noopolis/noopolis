@@ -1,13 +1,13 @@
 // The small villas west of the courts have one portico turned to the footpath.
 // Door centre, end of the landing and tie-in to the path, in metres from the fountain.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, type Point2 } from "../../../shared/layout/index.ts";
 import { Surface, surfaceOf, type FacadeStyleId } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { WallStyle } from "../layout/facade-bays.ts";
 import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import type { PlatformRoof } from "./city-backdrop-roofs.ts";
-import { block } from "./city-detail-parts.ts";
+import { appendFaces, block } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 
 export const VILLAS = [
@@ -20,8 +20,8 @@ export const VILLAS = [
 ] as const;
 const plaster = ["#ffedcf", "#fff6e3", "#ffebca", "#fff1d2"].map(rgb);
 const tile = ["#be6547", "#ae5339", "#ce7754"].map(rgb);
-const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"), teak = rgb("#854a30");
-const gardenGlass = rgb("#263b3d"), brass = rgb("#c59852"), reveal = rgb("#443b31"), moulding = rgb("#c9976e");
+const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"), teak = rgb("#685046");
+const gardenGlass = rgb("#534f48"), brass = rgb("#c59852"), reveal = rgb("#443b31"), moulding = rgb("#937961");
 
 interface VillaSurface {
   platform?: PlatformRoof;
@@ -84,6 +84,11 @@ export function villaPorch(sink: BackdropSink, ground: GroundSink, villa: typeof
     piece(1.02, .09, .91 * side, .19, 2.92, .19, white);
     for (const h of [.09, 2.8]) piece(1.02, h, .91 * side, .27, .22, .27, limestone);
   }
+  const m = citySolids();
+  const [x, z] = villaPoint([door[0] + .73 * c, door[1] + .73 * s]);
+  m.box(x, WALK_Y + 2.96 / CITY_UNIT, z, .13, .02, .13, "#534533", turn);
+  m.box(x, WALK_Y + 2.91 / CITY_UNIT, z, .097, .027, .097, illuminated("#ffdba8"), turn);
+  appendFaces(sink, m.faces);
   piece(.66, 3, 0, 1.32, .22, 2.22, white);
   piece(.68, 3.22, 0, 1.36, .12, 2.26, tile[id % tile.length]!);
 }

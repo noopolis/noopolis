@@ -29,11 +29,13 @@ const PALM_LIGHT = `
   vec2 foot = (vDoralWorld.xz + vec2(151.5, 13.5)) * 2.4;
   vec2 lamp = abs(foot - vec2(-4.2, 0.1)) - vec2(0., 5.1);
   float nearLamp = 1.0 - smoothstep(0.65, 4.8, length(lamp));
+  float groupDistance = min(length(foot - vec2(-11., -16.8)), length(foot - vec2(-10.2, 16.4)));
+  nearLamp = max(nearLamp, .83 * (1. - smoothstep(.5, 2.8, groupDistance)));
   float heightM = max(0.0, (vDoralWorld.y - 0.30) * 2.4);
   vec3 worldN = inverseTransformDirection(normal, viewMatrix);
   vec3 towardsLamp = normalize(vec3(0.65, -0.5 - heightM * 0.15, 0.52));
   float facing = max(dot(worldN, towardsLamp), 0.0);
-  float spot = nearLamp * (0.09 + 0.56 * facing) / (1.0 + 0.25 * heightM * heightM);
+  float spot = nearLamp * (0.13 + 0.75 * facing) / (1.0 + 0.098 * heightM * heightM);
   gl_FragColor.rgb *= mix(1.0, 0.24, uDoralNight);
   gl_FragColor.rgb += uDoralNight * sqrt(clamp(diffuseColor.rgb, 0.0, 1.0)) * vec3(1.0, 0.68, 0.37) * spot;
 `;
@@ -57,6 +59,16 @@ const PLASTER = `
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.065, 0.095, 0.17), smoothstep(0.36, 0.98, uDoralNight));
 `;
 
+const BASIN = `
+  vec3 fountainM = (vDoralWorld - vec3(-151.5, .334, -13.5)) * 2.4;
+  vec3 reliefN = inverseTransformDirection(normal, viewMatrix);
+  vec2 nearest = vec2(3.8, 0.);
+  if(abs(fountainM.z)>abs(fountainM.x)) nearest = nearest.yx;
+  vec3 toward = vec3(nearest.x * sign(fountainM.x), .32, nearest.y * sign(fountainM.z)) - fountainM;
+  float gradient = (.055 + .65 * max(dot(reliefN, normalize(toward)), 0.)) / (1. + .24 * dot(toward, toward));
+  gl_FragColor.rgb += uDoralNight * vec3(1.,.61,.28) * gradient * sqrt(max(diffuseColor.rgb,vec3(0.)));
+`;
+
 export function nightFinish(part: string, name: string, mode: string): string {
   if (part === "miami-sky") return SKYLINE;
   if (part === "date-palm" && /trunk|wood/.test(name)) return FIBRE + PALM_LIGHT;
@@ -64,7 +76,8 @@ export function nightFinish(part: string, name: string, mode: string): string {
   if (/house_tile|proshop_terra/.test(name)) {
     return clayRows("vDoralWorld * 2.4", "normalize(cross(dFdx(vDoralWorld), dFdy(vDoralWorld)))", "gl_FragColor.rgb") + PLASTER;
   }
-  if (mode === "fountain_stone" || part === "golf-cart") return PLASTER;
+  if (mode === "fountain_stone") return PLASTER + BASIN;
+  if (part === "golf-cart") return PLASTER;
   if (mode === "paving" || mode === "arrival_road" || /tworowstone|granitekerb/.test(name)) return DRIVE;
   if (/house_(stucco|eave|tile|coral|trim)|proshop_(cream|terra|lime)/.test(name)) return PLASTER;
   return "";
