@@ -11,7 +11,7 @@ import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
 import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
-import { hasPhone, receiveTexts, sendText, type TextObserver } from "./society-phone.ts";
+import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
 
@@ -141,7 +141,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
           options.wake(to, "a message");
         }
         options.phoned?.(agentId, to, said);
-        return "Sent to " + world.nameOf(to) + " on " + MOLTNET + ".";
+        return "Sent to " + world.nameOf(to) + " on " + MOLTNET + TEXT_ONLY + ".";
       }
       if (on) {
         const nets = reach();

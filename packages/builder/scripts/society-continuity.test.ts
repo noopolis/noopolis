@@ -202,12 +202,13 @@ it("presents new messages once, after the sending tick, and keeps repeated words
     expect(await receiveTexts(world, transport, "q", { via: "read" })).toEqual([]);
     expect(learned).toHaveLength(tick === 0 ? 0 : 1);
     view.tick = tick + 1;
-    expect((await inbox()).join(" ")).toContain("I'm here");
+    expect((await inbox()).join(" ")).toContain("“I'm here” (text only, no attachments)");
     expect(await inbox()).toEqual([]);
   }
   const sent = world.record.filter(e => e.kind === "phone").map(e => e.messageId);
   expect(new Set(sent).size).toBe(2);
   expect(world.record.filter(e => e.kind === "phone-presented").map(e => e.messageId)).toEqual(sent);
+  expect(world.record.find(e => e.kind === "phone-presented")?.sender).toContain("Alex (@");
   expect(learned).toEqual(["p-q-I'm here", "p-q-I'm here"]);
   expect(recentExperience(world, "q", view.minute + 2)).toContain("saw text from Alex");
 });
@@ -333,7 +334,7 @@ it("retains an updated errand through a polite closing without exposing unheard 
   const past = recentExperience(world, "p", view.minute);
   expect(past).toContain("I'm fine for milk and bread. Just eggs.");
   expect(past).toContain("Thank you.");
-  expect(past).toContain("saw text from Pat “Get oat milk instead.”");
+  expect(past).toContain("saw text from Pat “Get oat milk instead.” (text only, no attachments)");
   expect(past).not.toMatch(/Different request|Distant voice|Private aside/);
   expect(recentExperience(world, "p", view.minute + 181)).not.toMatch(/milk|Thank you/);
 });

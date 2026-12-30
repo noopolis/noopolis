@@ -155,11 +155,11 @@ describe("the eight verbs in a cafe", () => {
 
   it("holds a Moltnet message until its recipient has a phone, with one presentation even on reread", async () => {
     const { call, world, woken } = cafe();
-    expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet.");
+    expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet (text only, no attachments).");
     expect(await call("gus", "read")).not.toContain("Running late");
     expect(woken).not.toContain("gus: a message");
     world.addItem("gus", { id: "g", kind: "tool", label: "phone", count: 1 });
-    expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late”");
+    expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late” (text only, no attachments)");
     expect(await call("gus", "read", { from: "phone" })).toContain("Running late");
     expect(world.record.filter(e => e.kind === "phone-presented")).toHaveLength(1);
   });

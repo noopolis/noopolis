@@ -8,6 +8,7 @@ export type TextObserver = (from: string, to: string, text: string) => void;
 export const hasPhone = (world: World, id: string) =>
   world.of(id).items.some(item => item.count > 0 && /\b(?:cell|smart|i)?phone\b/i.test(item.label));
 
+export const TEXT_ONLY = " (text only, no attachments)";
 const sending = new WeakMap<World, Set<string>>();
 
 /** A concurrent recipient must not read a transport write before its simulation event exists. */
@@ -58,8 +59,9 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
       const text = msg.parts.map(p => p.text ?? "").join("").trim();
       if (!text) continue;
       const name = world.nameOf(from);
-      lines.push(options.via === "read" ? name + ": “" + text + "”"
-        : "Text message from " + name + " (@" + (world.handles.get(from) ?? from) + "): “" + text + "”");
+      const sender = name + " (@" + (world.handles.get(from) ?? from) + ")";
+      const header = options.via === "read" ? name : "Text message from " + sender;
+      lines.push(header + ": “" + text + "”" + TEXT_ONLY);
       if (index < cursor) continue;
       if (!pending) {
         const shown = new Set(world.record.filter(e => e.kind === "phone-presented" && e.agent === id).map(e => e.messageId));
@@ -67,7 +69,7 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
       }
       const match = pending.findIndex(e => e.agent === from && e.text === text);
       const messageId = match >= 0 ? pending.splice(match, 1)[0]?.messageId : undefined;
-      world.log("phone-presented", { agent: id, from, via: options.via, text, ...(messageId ? { messageId } : {}) });
+      world.log("phone-presented", { agent: id, from, sender: options.via === "read" ? name : sender, via: options.via, text, ...(messageId ? { messageId } : {}) });
       options.onNew?.(from, id, text);
     }
     world.setCursor(id, room, page.messages.length);

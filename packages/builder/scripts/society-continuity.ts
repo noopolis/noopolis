@@ -1,3 +1,4 @@
+import { TEXT_ONLY } from "./society-phone.ts";
 import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { isGroceryItem } from "./society-home-rooms.ts";
@@ -35,8 +36,8 @@ function episodicNote(world: World, e: WorldEntry): string {
       return goods.length ? "put away " + goods.join(", ").slice(0, 140) + at : "";
     }
     case "poured": return "poured " + String(e.item) + at;
-    case "phone-presented": return typeof e.from === "string" ? "saw text from " + world.nameOf(e.from) + " “" + String(e.text).slice(0, 120) + "”" : "";
-    case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" : "";
+    case "phone-presented": return typeof e.from === "string" ? "saw text from " + world.nameOf(e.from) + " “" + String(e.text).slice(0, 120) + "”" + TEXT_ONLY : "";
+    case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" + TEXT_ONLY : "";
     case "arrive": return e.tick > 0 ? "arrived" + at : "";
     case "task_end": return e.status === "completed" && /wipe groceries|unpack|cook|make |wash hands/.test(String(e.action))
       ? "finished " + String(e.action) + at : "";

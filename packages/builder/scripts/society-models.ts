@@ -85,7 +85,7 @@ const supportsPromptCacheKey = (model: string): boolean => /^(?:gpt-|o[134](?:-|
 
 const COMPACT_DESC: Readonly<Record<string, string>> = {
   read: "Check older history (new speech, signs, texts, and Agora posts arrive in wakes automatically).",
-  say: "Speak aloud here (volume: shout across a distance, normal nearby), text (on:'phone', to:'@name'), or post (on:'Agora').",
+  say: "Speak aloud here (volume: shout across a distance, normal nearby), text (on:'phone', to:'@name', words only, no attachments), or post (on:'Agora').",
   go: "Walk to a listed place, spot, or transit line.",
   leave: "Step outside or get off transit.",
   wait: "Stay quiet/busy (optional 'for': time or event).",
