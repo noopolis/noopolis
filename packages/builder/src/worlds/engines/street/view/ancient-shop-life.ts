@@ -4,6 +4,7 @@
 import { visibleGroundBounds, type SceneCamera } from "../../../shared/layout/index.ts";
 import { renderLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { groundSurfaceY } from "../layout/city-ground-level.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import { ancientNight, type LitShop } from "../three/ancient-night.ts";
@@ -34,7 +35,7 @@ function people(map: CityMap, shop: LitShop, pick: number, index: number): reado
       // The point of a shop lies 0.4 before its wall.
       const px = x + nx * (out - 0.4) - nz * along, pz = z + nz * (out - 0.4) + nx * along;
       return { id: `shop.${index}.${k}`, mode: "walk", posture: "standing", moving: false, offstage: false, activity,
-        at: [px, WALK_Y + 0.08 + map.groundOffset(px, pz), pz], heading: inward + turn };
+        at: [px, map.hasTerrain ? groundSurfaceY(map, px, pz) : WALK_Y, pz], heading: inward + turn };
     });
     standing.set(shop, made);
   }

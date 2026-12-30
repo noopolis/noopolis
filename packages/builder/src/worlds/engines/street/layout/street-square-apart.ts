@@ -28,7 +28,7 @@ const APART = .56 / CITY_UNIT, FLOOR = .5, ROUNDS = 6;
 const AHEAD = 1.4 / CITY_UNIT;
 
 /** The same poses with nobody nearer to another than an arm's width. Whoever sits, and everyone `fixed` names, keeps their place. */
-export function keepApart<T extends Pose>(poses: readonly T[], fixed: (id: string) => boolean): T[] {
+export function keepApart<T extends Pose>(poses: readonly T[], fixed: (id: string) => boolean, heightAt?: (x: number, z: number) => number): T[] {
   const at = new Float64Array(poses.length * 2), order = poses.map((_, i) => i), still = poses.map((pose) => pose.activity === "sitting" || fixed(pose.id));
   poses.forEach((pose, i) => { at[i * 2] = pose.x; at[i * 2 + 1] = pose.z; });
   let moved = false;
@@ -64,7 +64,8 @@ export function keepApart<T extends Pose>(poses: readonly T[], fixed: (id: strin
       close = moved = true;
     }
   }
-  return moved ? poses.map((pose, i) => at[i * 2] === pose.x && at[i * 2 + 1] === pose.z ? pose : { ...pose, x: at[i * 2]!, z: at[i * 2 + 1]! }) : [...poses];
+  return moved ? poses.map((pose, i) => at[i * 2] === pose.x && at[i * 2 + 1] === pose.z ? pose
+    : { ...pose, x: at[i * 2]!, y: heightAt ? heightAt(at[i * 2]!, at[i * 2 + 1]!) : pose.y, z: at[i * 2 + 1]! }) : [...poses];
 }
 
 type Block = (x: number, z: number) => boolean;
@@ -80,7 +81,8 @@ const STEP = 1 / CROWD_CLOCK_SECONDS;
  *  Recheck the intervening ground on a walk: two clear ends can be on opposite sides of a kerb. */
 export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: string, scale: number, time: number,
   fixed: (id: string) => boolean, at: (tick: number) => SquarePose[], road?: Block, memory?: object): SquarePose[] {
-  const plan = (tick: number): SquarePose[] => clearObstacles(keepApart(at(tick), fixed), area, road);
+  const heightAt = area.rise ? (x: number, z: number): number => area.y + area.rise!(x, z) : undefined;
+  const plan = (tick: number): SquarePose[] => clearObstacles(keepApart(at(tick), fixed, heightAt), area, road);
   if (!area.obstructed || !memory) return plan(time);
   const tick = Math.floor(time / STEP);
   const known = paths.get(memory);
@@ -99,7 +101,8 @@ export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: 
     const dx = b.x - a.x, dz = b.z - a.z, x = a.x + dx * t, z = a.z + dz * t;
     if ((dx || dz) && (road?.(x, z) || area.obstructed!(x, z))) return t < .5 ? a : b;
     const turn = b.heading - a.heading;
-    return { ...a, x, z, y: a.y + (b.y - a.y) * t, heading: a.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) * t,
+    const y = a.activity === "sitting" || !heightAt ? a.y + (b.y - a.y) * t : heightAt(x, z);
+    return { ...a, x, z, y, heading: a.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) * t,
       stride: b.stride > a.stride ? a.stride + (b.stride - a.stride) * t : a.stride };
   });
 }

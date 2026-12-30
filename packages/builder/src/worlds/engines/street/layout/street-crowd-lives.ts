@@ -209,7 +209,7 @@ const availableGrids: Neighbours[] = [];
 
 function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours,
   room: ReturnType<typeof pavementRoom> | undefined, emit: (p: PersonPosition) => void,
-  wallBlocked?: (x: number, z: number) => boolean) {
+  wallBlocked?: (x: number, z: number) => boolean, groundAt?: (x: number, z: number) => number) {
   const { walk, segments, length } = group;
   let previousDistance = 0, previous: Obstacle | undefined;
   for (let i = 0; i < walk.members.length; i++) {
@@ -241,7 +241,8 @@ function queue(group: ReturnType<typeof route>, amount: number, time: number, sp
         braking = true;
         continue;
       }
-      const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
+      const px = u - s.dz * lane, pz = v + s.dx * lane;
+      const pose = { x: px, z: pz, y: groundAt ? groundAt(px, pz) : WALK_Y, id: person.id, to: walk.to,
         stride: length ? distance : 0, heading: s.heading, moving: length > 0, activity: length ? "walking" : "waiting" };
       previous = pose;
       space.add(pose);
@@ -312,10 +313,11 @@ export function occupants(day: PopulationDay, place: string, capacity: number): 
 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = [],
-  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean) {
+  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean,
+  groundAt?: (x: number, z: number) => number) {
   const space = availableGrids.pop() ?? new Neighbours();
   try {
-    placePeople(space, day, amount, bounds, areas, emit, blocked, tickSeconds, reserved, counts, room, wallBlocked);
+    placePeople(space, day, amount, bounds, areas, emit, blocked, tickSeconds, reserved, counts, room, wallBlocked, groundAt);
   } finally {
     space.reset();
     availableGrids.push(space);
@@ -324,7 +326,8 @@ export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds
 
 function placePeople(space: Neighbours, day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked: ((x: number, z: number) => boolean) | undefined, tickSeconds: number, reserved: readonly Obstacle[],
-  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean) {
+  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean,
+  groundAt?: (x: number, z: number) => number) {
   const [left, right, top, bottom] = bounds;
   for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
@@ -333,7 +336,7 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
   for (const packet of index.nearby(left, right, top, bottom)) {
     if (!index.intersects(packet, left, right, top, bottom)) continue;
     const group = packet.group ??= route(packet.walk, day.clock?.seed ?? "");
-    queue(group, progress, phase, space, room, emit, wallBlocked);
+    queue(group, progress, phase, space, room, emit, wallBlocked, groundAt);
   }
   for (const area of areas) {
     if (area.x + area.halfW < left || area.x - area.halfW > right || area.z + area.halfD < top || area.z - area.halfD > bottom) continue;

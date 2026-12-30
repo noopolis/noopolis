@@ -10,6 +10,7 @@ import { homeSite } from "./city-map-home-shape.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { groundSurfaceY } from "./city-ground-level.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 import { drawAncientDoor, drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
@@ -74,7 +75,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const at = stay ?? centre;
     const service = servicePlace(map.city,site.building,place.id);
     const staffStop = service && site.building ? pompeiiHouse(site.building)?.place?.staff : undefined;
-    const stayY = service ? shellBase + service.sill : WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
+    const stayY = service ? shellBase + service.sill : stay && map.hasTerrain ? groundSurfaceY(map, stay[0], stay[1]) : WALK_Y;
     const serviceStops = service && staffStop
       ? { stand: [service.stand[0], stayY, service.stand[1]] as Point3, staff: [staffStop[0], stayY, staffStop[1]] as Point3 }
       : undefined;
@@ -117,6 +118,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         culledSpans.push({
           box: [minX - pad, maxX + pad, minZ - pad, maxZ + pad],
           floor: minY - pad, ceiling: maxY + pad, first, end: building.shell.end,
+          ...(!site.building && map.hasTerrain && { hidden: true }),
           ...(place.district && { district: place.district }), ...(site.building && mapLandmark(map, site.building)?.seenFar && { skyline: true }),
         });
       }

@@ -8,7 +8,8 @@ import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import type { MapBox } from "../layout/city-map-buildings.ts";
 import { areasOn } from "../layout/city-map-area.ts";
 import { findCityById } from "../layout/city-registry.ts";
-import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
+import { bridgeOffset, partsFromGround, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
+import { terrainLayerLift } from "../layout/city-ground-level.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf, FacadeStyle, packFacade } from "../../../shared/three/index.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
@@ -68,7 +69,7 @@ export function vertexTerrainColor(h: number, n: readonly [number, number, numbe
 }
 
 /** Small monotonic vertical lift per ground layer on 3D terrain so depth testing resolves overlaps cleanly without z-fighting. */
-export const terrainLayerLift = (layer: number): number => 0.02 + layer * 0.009;
+export { terrainLayerLift };
 
 /** Ground elevation offset for a point along a way: smooth arched deck for bridges, DEM terrain height elsewhere. */
 export function wayOffsetAt(way: MapWay, x: number, z: number, tAlongWay: number, map: CityMap): number {
@@ -106,7 +107,7 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
 
 /** Adaptive smooth-shaded terrain land mesh built across yielded row bands so ground tiles respect frame slices. */
 export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP,
-  streets?: (box: MapBox) => boolean): WorkSteps<void> {
+  streets?: (box: MapBox) => boolean, squares?: (box: MapBox) => boolean): WorkSteps<void> {
   const [bl, br, bn, bf] = map.bounds;
   const l = Math.max(bl, box[0]), r = Math.min(br, box[1]);
   const n = Math.max(bn, box[2]), f = Math.min(bf, box[3]);
@@ -120,7 +121,7 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   const landmarks = (city ? areasOn(city, map) : []).filter((a) => a.role === "landmark").map((a) => a.at);
   const plateaus = map.terrainPlateaus;
   const hasWater = map.water.length > 0;
-  const byStreets = streets && streetCells(map, streets, l, n, dx, dz, cols, rows);
+  const byStreets = streets && streetCells(map, streets, l, n, dx, dz, cols, rows, squares);
   const wantFine = !!byStreets || (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;
 
   // Choose refinement level per base cell: 0 = 1x1, 1 = 2x2 (near landmarks/plateaus), 2 = 4x4 (across cliff rims & riverbanks).
@@ -302,7 +303,8 @@ export function drawTerrainPolygon(
 ): void {
   const lift = terrainLayerLift(layer);
   const tris: [Point2, Point2, Point2][] = [];
-  for (const [a, b, c] of triangulate(rings)) subdivideTriangle(a, b, c, COVER_STEP, tris);
+  const bend = (p: Point2, q: Point2): boolean => partsFromGround(p, q, map.groundOffset, 0.018);
+  for (const [a, b, c] of triangulate(rings)) subdivideTriangle(a, b, c, COVER_STEP, tris, 0, bend);
   for (const [a, b, c] of tris) {
     sink.triangle(
       layer,
