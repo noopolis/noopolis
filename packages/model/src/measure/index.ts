@@ -62,3 +62,4 @@ export { speakerSwitches, spokenWords, summarizeTiming, timingDistance, type Spe
 export { addressedDelivery, auditBehavior, conversationEvidence, decisionEvidence, questionDelivery, type BehaviorAudit } from "./behavior-audit.ts";
 export { observerTimeline, type ObserverTimeline } from "./observer-timeline.ts";
 export { SPEECH_UNDERWAY } from "./shared-replies.ts";
+export { APPLAUSE_CUE } from "./public-sound.ts";

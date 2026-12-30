@@ -92,6 +92,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...review.publicSound.events.map(e => pair({ earlier: e.t, t: Math.max(e.t, e.t + e.observedSec - (step ?? 1)) },
+      "Street applause · " + e.notices.filter(n => n.prompt).length + "/" + e.notices.length + " in range received a prompt")),
     ...c.sharedReplies.links.map(r => pair(r, r.first + " and " + r.next + " used the same " + r.words + " words"
       + (r.beforeAvailable ? " · second start before first line available" : ""))),
     ...c.rhythm.dense.map(r => pair(r, r.room + " · five starts in " + (r.t - r.earlier) + "s · " + r.speakers + " speakers"

@@ -13,9 +13,7 @@ import {
   type TransferEvent, type ActionEvent,
   type BehaviorTrace, type BehaviorTraceInput,
   type MindEvent, type ScreenplaySlice,
-  type SenseEvent,
-  type SpeechEvent,
-  type StateEvent,
+  type SenseEvent, type SpeechEvent, type StateEvent,
 } from "./behavior-types.ts";
 
 export {
@@ -23,9 +21,7 @@ export {
   type ActionEvent,
   type BehaviorTrace, type BehaviorTraceInput,
   type MindEvent, type ScreenplaySlice,
-  type SenseEvent,
-  type SpeechEvent,
-  type StateEvent,
+  type SenseEvent, type SpeechEvent, type StateEvent,
 };
 
 const ROBOTIC = /\b(?:(?:cannot|can['’]t)\s+confirm|without checking|paid by card|scheduled for \d{1,2}:\d{2}|as an ai|language model|simulation|my system prompt)\b/i;
@@ -90,6 +86,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const reception = indexHearing(rawEvents, step);
   const textPresentations: TextPresentation[] = [];
   const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
+  const publicSounds: NonNullable<BehaviorTrace["publicSounds"]> = [];
   const state: StateEvent[] = [];
   const sense: SenseEvent[] = [];
   const action: ActionEvent[] = [];
@@ -142,6 +139,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     const kind = str(ev.kind), agent = str(ev.agent), clock = formatClock(seconds);
     if (firstSec === undefined) firstSec = seconds;
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
+    if (kind === "street-sound") publicSounds.push({ agent, t: seconds, seq, clock, place: evPlace, key: str(ev.eventKey), phase: str(ev.phase) });
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
     // An encounter on the way happens at its own landing or street, never in the last building's room.
     const evRoom = evPlace.startsWith("passing:") ? evPlace.slice("passing:".length) : str(ev.room) || agentRoom.get(agent) || evSpot || "";
@@ -283,6 +281,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       sense.push({
         t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
         ...(typeof ev.text === "string" && { promptRecorded: true }),
+        ...(str(ev.heardApplause) && { heardApplause: str(ev.heardApplause) }),
         ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.visibleTasks) && { visibleTasks: ev.visibleTasks.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.heardLines) && { heardLines: ev.heardLines.map(str).filter(Boolean) }),
@@ -387,7 +386,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
     ...(parcels.length && { openingDeliveries: readDeliveryStock(parcels) }),
     ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)) }),
-    tasks, transfers, stockChanges, textPresentations, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    publicSounds, tasks, transfers, stockChanges, textPresentations, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

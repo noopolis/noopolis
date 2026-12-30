@@ -66,6 +66,7 @@ export interface SenseEvent {
   heardLines?: string[];
   visibleTasks?: string[];
   speakingLines?: string[];
+  heardApplause?: string;
   beat?: number;
   t: number; seq?: number; clock: string; agent: string; place: string; room: string;
   seenPeopleCount: number; sameRoomAwake: number; sleepersPresent: number;
@@ -158,7 +159,12 @@ export interface TextPresentation {
   t: number; seq: number; clock: string; agent: string; from: string; text: string; messageId: string; via: "read" | "prompt";
 }
 
+export interface PublicSound {
+  t: number; seq: number; clock: string; phase: string; key: string; agent: string; place: string;
+}
+
 export interface BehaviorTrace {
+  publicSounds?: PublicSound[];
   textPresentations?: TextPresentation[];
   openingAccountIds?: string[];
   openingDeliveries?: { owner: string; item: string; count: number; forAgent: string }[];
