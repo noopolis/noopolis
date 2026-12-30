@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
+import { auditBehavior, buildBehaviorTrace, evaluateBehaviorPack, observerTimeline, parseBehaviorPack } from "./index.ts";
 
 const at = (tick: number, kind: string, extra: Record<string, unknown> = {}) => ({ tick, agent: "shopper", place: "shop", kind, ...extra });
 const bread = at(5, "pick", { item: "bread", price: 3 });
@@ -67,4 +67,23 @@ it("preserves uncertainty about both interchangeable lots even after one has lef
   const result = auditBehavior(record([repeated, drop, take, { ...drop, tick: 25, transferId: "other" }]));
   expect(result.itemHistory.map(b => b.ambiguous)).toEqual([true, true]);
   expect(result.review.receivedCosts[0]?.sum).toBeNull();
+});
+
+it("fails a physically balanced cash transfer when the agent requested a different amount", () => {
+  const pack = parseBehaviorPack(`schema: noopolis.behavior-eval.v1
+id: custody
+name: Custody
+rules:
+  - { id: cash, name: money, stream: action, category: action, kind: distribution, metric: transfer-integrity, gate: true }
+`);
+  const take = (item: string) => at(21, "verb", { verb: "take", params: { item }, ok: true, result: "You take cash 9 from Pat." });
+  const test = (item: string) => evaluateBehaviorPack(pack, record([money, paid, take(item)])).passed;
+  expect(test("cash 9")).toBe(true);
+  expect(test("cash")).toBe(true);
+  expect(test("29 cash")).toBe(false);
+  const other = { ...paid, item: "cash 20", count: 20, transferId: "T" };
+  expect(auditBehavior(record([money, paid, take("cash 9"), other, take("cash 20")])).transfers.cash.records).toHaveLength(2);
+  const missing = auditBehavior(record([money, take("cash 9")])).transfers.cash;
+  expect(missing).toMatchObject({ records: [], errors: [], unknown: 1 });
+  expect(auditBehavior(record([{ ...money, count: 10 }])).transfers.cash.errors).toHaveLength(1);
 });
