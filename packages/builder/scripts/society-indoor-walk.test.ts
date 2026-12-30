@@ -89,3 +89,29 @@ it("a pause on approach preserves the arrival check, a specific wait replaces it
     expect(selected(24)).toBe(false);
   }
 });
+
+it("keeps the kitchen decision when leaving a running task, and leaves a refused movement alone", async () => {
+  const { world, where, clock, call, autonomy } = shopFixture();
+  where["lucia"] = { moving: false, place: "home-vega" };
+  world.settle(new Map());
+  world.of("lucia").spot = "living room";
+  const since = clock.simTimeSec;
+  autonomy.startTask("lucia", "read", 600, 0, { place: "home-vega", room: "living room", prop: "book", taskId: "chapter" });
+  autonomy.noteOutcome("lucia", 0, false, true);
+  expect(await call("lucia", "go", { to: "living room" })).toContain("already");
+  expect(autonomy.tasks.current("lucia")?.taskId).toBe("chapter");
+  clock.simTimeSec += 50;
+  const before = world.record.length;
+  await call("lucia", "go", { to: "kitchen" });
+  autonomy.recordTurn("lucia", 50, world.record.slice(before).filter(e => e.agent === "lucia"));
+  expect(autonomy.tasks.current("lucia")).toBeUndefined();
+  expect(world.record.filter(e => e.kind === "task_end")).toMatchObject([{ status: "interrupted" }]);
+  const selected = (after: number) => {
+    clock.simTimeSec = since + 50 + after;
+    return autonomy.selectWakes(50 + after, new Set()).some(a => a.id === "lucia");
+  };
+  expect(selected(9)).toBe(false);
+  expect(selected(23)).toBe(true);
+  expect(autonomy.wakeTiming("lucia", 73)?.source).toBe("signal");
+  expect(selected(24)).toBe(false);
+});

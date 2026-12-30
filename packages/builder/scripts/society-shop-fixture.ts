@@ -65,7 +65,7 @@ export function shopFixture(signs: string[] = []) {
   autonomyRef.current = autonomy;
   const tools = (id: string) => verbTools({
     mind, world, transport, networks: [], phoneRoom: (a, b) => [a, b].sort().join("--"),
-    goPlace: () => {}, board: () => {}, leave: () => {},
+    goPlace: () => {}, board: () => {}, leave: () => {}, interruptTask: autonomy.tasks.interrupt,
     acted: (who, text) => acted.push(who + " " + text),
     said: (who, place, text) => said.push(who + "@" + place + ": " + text),
     wake: (who, why) => { wakes.push(who + ":" + why); autonomy.wake(who, why, 0); },

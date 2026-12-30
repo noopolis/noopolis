@@ -247,7 +247,6 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.acted(agentId, "walks into the " + homeRoom);
         const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.zoneOf(other) === homeRoom);
         for (const other of present) if (!world.sleeping(other)) options.wake(other, "entered room");
-        options.wake(agentId, "moved room");
         const here = present.map((other) => world.nameOf(other) + (world.sleeping(other) ? " (asleep)" : ""));
         return "You walk into the " + homeRoom + "." + (here.length ? " Here: " + here.join(", ") + "." : " Nobody else is in here.");
       }
@@ -264,7 +263,6 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         }
         const outside = place.setup.spots.find((entry) => entry.name === spot)?.outside === true;
         Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
-        if (changedRoom) options.wake(agentId, "moved room");
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
         const room = world.roomOf(agentId);
         world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }), ...(changedRoom && { durationSec: ROOM_WALK_SECONDS }), ...entryObservation(world, agentId, priorRoom) });
@@ -308,7 +306,6 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       world.log("spot", { agent: agentId, place: place.id, spot: "outside", room: "outside" });
       options.onSpot?.(agentId, place.id, "outside");
       options.acted(agentId, "steps out of " + place.name);
-      options.wake(agentId, "moved room");
       return "You step out of " + place.name + " onto the street.";
     };
 
@@ -367,6 +364,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) {
         world.speech.advance();
         options.interruptTask?.(agentId, "moved or went to sleep");
+        // Register the arrival after the old work stops suppressing ordinary attention.
+        if (effects.some(e => e.kind === "spot" && (e.durationSec || e.spot === "outside"))) options.wake(agentId, "moved room");
       }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
       const waited = verb === "go" && ok && effects.some(e => e.kind === "wait") && !effects.some(e => ["spot", "go", "board", "leave"].includes(e.kind));
