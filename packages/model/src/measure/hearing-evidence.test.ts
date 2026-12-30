@@ -11,7 +11,8 @@ rules:
 `);
 const at = (tick: number, kind: string, fields: Record<string, unknown> = {}) =>
   ({ tick, kind, place: "home", room: "kitchen", agent: "b", ...fields });
-const said = at(1, "say", { agent: "a", line: "1", to: "b", text: "The keys are in the blue tin." });
+const utterance = "The keys are in the blue tin.";
+const said = at(1, "say", { agent: "a", line: "1", to: "b", text: utterance });
 const heard = at(1, "heard", { line: "1", band: "clear", as: "Anita" });
 const cue = "Anita said: “The keys are in the blue tin.”";
 const wake = at(3, "wake", { heardLines: ["1"], text: cue });
@@ -67,5 +68,43 @@ describe("content of speech received by a particular listener", () => {
     expect(check(heard, next, also, { ...both, text: cue + " | " + cue }).failedGates).toEqual([]);
     expect(check(heard, { ...wake, agent: "c" }).failedGates).toContain("delivery");
     expect(check(heard, { ...wake, heardLines: ["1", "1"] }).failedGates).toContain("delivery");
+  });
+});
+
+describe("speech spans and recording boundaries", () => {
+  const long = { ...said, estimatedSpeechSec: 6 };
+  const listening = at(1, "listening", { line: "1" });
+  const view = (durationSec: number, ...events: Record<string, unknown>[]) => buildBehaviorTrace({
+    worldEvents: [at(0, "arrive"), long, listening, ...events], simSecondsPerTick: 1, durationSec,
+  });
+  it("leaves word-level hearing unscored at cutoff but flags a missing receipt after the deadline", () => {
+    const short = view(7);
+    const seen = auditBehavior(short);
+    expect(seen.conversation.directed[0]).toMatchObject({ censored: true, status: "no-later-wake" });
+    expect(seen.conversation.noWords).toEqual([]);
+    expect(seen.conversation.unfinished).toHaveLength(1);
+    expect(seen.embodiment.errors).toEqual([]);
+    expect(evaluateBehaviorPack(pack, short).results[0]).toMatchObject({ status: "skipped", samples: 0 });
+    expect(auditBehavior(view(8)).embodiment.errors[0]?.summary).toContain("missing hearing receipt");
+    const finished = { ...heard, tick: 7 }, onTick = { ...wake, tick: 7 };
+    expect(auditBehavior(view(8, finished, onTick)).embodiment.errors).toEqual([]);
+    expect(auditBehavior(view(8, finished, onTick)).conversation.prompts.verified).toBe(1);
+    expect(auditBehavior(view(8, onTick, finished)).conversation.prompts.errors).toHaveLength(1);
+    expect(auditBehavior(view(6, wake)).conversation.prompts.errors).toHaveLength(1);
+  });
+
+  it("admits a departing listener's prefix only after the recorded cut, never the rest of the line", () => {
+    const cut = { ...heard, tick: 3, band: "partial", interrupted: true, text: "The keys ..." };
+    const shown = { ...wake, text: "Anita (partly heard) said: “The keys ...”" };
+    const seen = auditBehavior(view(10, cut, shown));
+    expect(seen.conversation.prompts.verified).toBe(1);
+    expect(seen.conversation.directed[0]).toMatchObject({ firstPrompt: true, presentedAfterSec: 2 });
+    expect(seen.embodiment.errors).toEqual([]);
+    expect(auditBehavior(view(10, { ...shown, tick: 2 }, cut)).embodiment.errors[0]?.summary).toContain("before modeled");
+    const late = { ...cut, text: "... blue tin." };
+    expect(auditBehavior(view(10, late)).conversation.prompts.errors[0]?.summary).toContain("incompatible");
+    expect(auditBehavior(view(10, { ...cut, band: "clear", text: utterance })).conversation.prompts.errors).toHaveLength(1);
+    const other = at(7, "heard", { ...heard, tick: 7, agent: "c" });
+    expect(auditBehavior(view(10, cut, { ...wake, agent: "c" }, other)).embodiment.errors[0]?.agent).toBe("c");
   });
 });

@@ -54,7 +54,7 @@ export function speechContinuity(trace: BehaviorTrace) {
   const last = new Map<string, SpeechEvent>(), prior = new Map<string, SpeechEvent>();
   const repetitions = [], simultaneous = [], unintelligible = [], sameSpeakerIntervals = [];
   const normalHearing = { clear: 0, partialOnly: 0, voiceOnly: 0, unheard: 0, unknown: 0 };
-  const noWords = [];
+  const noWords = [], unfinished = [];
   for (const line of trace.speech) {
     if (line.kind !== "say") continue;
     const { agent, clock, place, t, words, to } = line;
@@ -62,7 +62,9 @@ export function speechContinuity(trace: BehaviorTrace) {
     if (line.volume === "normal") {
       const band = !line.line ? "unknown" : line.heardClear ? "clear" : line.heardPartial ? "partialOnly"
         : line.hearingUnknown ? "unknown" : line.heardGist ? "voiceOnly" : "unheard";
-      normalHearing[band]++;
+      if (band === "unknown" && Object.values(line.heardBy ?? {}).includes("pending")
+          && !Object.values(line.heardBy ?? {}).includes("unknown")) unfinished.push({ agent, clock, t, place });
+      else normalHearing[band]++;
       if (band === "voiceOnly" || band === "unheard") noWords.push({ agent, clock, t, place, band, to: to ?? null, faint: line.heardGist });
     }
     const previous = last.get(agent);
@@ -78,9 +80,9 @@ export function speechContinuity(trace: BehaviorTrace) {
     prior.set(key, line);
     if (!to || !line.line) continue;
     const heard = line.heardBy?.[to];
-    if (heard !== "clear" && heard !== "partial") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
+    if (heard !== "clear" && heard !== "partial" && heard !== "pending") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
   }
-  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, noWords };
+  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, noWords, unfinished };
 }
 
 

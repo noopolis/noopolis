@@ -17,6 +17,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...conversation.lengthProfiles.map(p => `  One to three words ${p.all.counts[0]}/${p.all.samples} ${p.joinWithinSec === null ? "segments" : "after joining same-speaker fragments within " + p.joinWithinSec + "s"} | CHiME-6 length distribution distance ${p.distance?.toFixed(3) ?? "unavailable"}`),
     `  First speech to the other person after ≥30s, near task completion ${conversation.duringTasks.delayedAtCompletion.length}/${conversation.duringTasks.delayed} cues | ${conversation.duringTasks.groups.atCompletion.distinctUtterances}/${conversation.duringTasks.groups.delayed.distinctUtterances} distinct utterances`,
     `  Normal speech, strongest hearing per line ${JSON.stringify(conversation.normalHearing)}`,
+    ...(conversation.unfinished.length ? [`  Still pending at recording end or missing receipt — ${conversation.unfinished.length}`] : []),
     ...conversation.noWords.slice(0, 4).map(l => `    ${l.clock} ${l.agent} at ${l.place} — ${l.faint ? "voice only for " + l.faint + " listeners" : "no recorded listener"}`),
     `  Prompt wording verified ${conversation.prompts.verified}/${conversation.prompts.rows.length} | unknown ${conversation.prompts.unknown} | conflicts ${conversation.prompts.errors.length}`,
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,

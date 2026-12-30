@@ -2,13 +2,12 @@
 // using 4 declarative primitives (`invariant`, `distribution`, `sequence`, `rubric`) — zero code edits per rule.
 import { parse as parseYaml } from "yaml";
 import { auditBehavior, interactionEvidence } from "./behavior-audit.ts";
-import { isTraceMetric, TRACE_METRICS, type MetricOptions, type TraceMetric } from "./behavior-invariants.ts";
+import { isTraceMetric, observedForInvariant, TRACE_METRICS, type MetricOptions, type TraceMetric } from "./behavior-invariants.ts";
 import { buildBehaviorTrace, renderScreenplay, type BehaviorTrace, type BehaviorTraceInput, type ScreenplaySlice } from "./behavior-trace.ts";
 
 export type StreamName = "state" | "sense" | "action" | "mind" | "speech";
 export type RuleCategory = "spatial" | "temporal" | "epistemic" | "action" | "speech" | "mind";
 export type RuleSeverity = "critical" | "major" | "minor";
-
 export type FieldMatcher =
   | string | number | boolean
   | readonly (string | number | boolean)[]
@@ -260,9 +259,10 @@ const noEvidence = (rule: Exclude<BehaviorRule, RubricRule>, samples: number, wh
   resultOf(rule, { status: "skipped", score: 0, samples, violations: 0, reason: `NO EVIDENCE (${why})`, evidence: [] });
 
 function evalInvariant(rule: InvariantRule, trace: BehaviorTrace): RuleResult {
-  const rows = trace[rule.stream].filter((row) => matchesWhere(row, rule.when));
+  const observed = trace[rule.stream].filter(row => observedForInvariant(rule, row));
+  const rows = observed.filter(row => matchesWhere(row, rule.when));
   const bad = rule.forbid ? rows : rule.require ? rows.filter((row) => !matchesWhere(row, rule.require)) : [];
-  const total = rule.forbid ? trace[rule.stream].length : rows.length;
+  const total = rule.forbid ? observed.length : rows.length;
   if (!total) return noEvidence(rule, 0, `0 ${rule.stream} samples checked`);
   const rate = bad.length / total;
   const maxCount = rule.maxCount ?? (rule.maxRate !== undefined ? Infinity : 0);

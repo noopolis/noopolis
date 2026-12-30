@@ -11,6 +11,14 @@ import { embodimentAudit } from "./embodiment-audit.ts";
 import { transferEvidence } from "./interaction-continuity.ts";
 import { addressedDelivery, decisionEvidence, questionDelivery } from "./behavior-audit.ts";
 
+/** Unknown hearing cannot pass or fail a rule about whether anyone caught words.
+ * A confirmed word-level receipt from another listener still resolves that question. */
+export function observedForInvariant(rule: { when?: object; require?: object }, row: object) {
+  if (!(rule.require && "isSolo" in rule.require) && !(rule.when && "isSolo" in rule.when)) return true;
+  return !("hearingUnknown" in row && row.hearingUnknown && "heardClear" in row && !row.heardClear
+    && "heardPartial" in row && !row.heardPartial);
+}
+
 export interface MetricOptions {
   min?: number;
   max?: number;

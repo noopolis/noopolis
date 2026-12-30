@@ -83,7 +83,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
-  const reception = indexHearing(rawEvents);
+  const reception = indexHearing(rawEvents, step);
   const textPresentations: TextPresentation[] = [];
   const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
   const state: StateEvent[] = [];
@@ -332,7 +332,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       lastRoomSpeaker.set(roomKey, { agent, t: seconds });
       const turnNo = (roomTurnCount.get(roomKey) ?? 0) + 1;
       roomTurnCount.set(roomKey, turnNo);
-      const heard = reception(str(ev.line), agent, text);
+      const heard = reception(str(ev.line), agent, text, tick, finite(ev.estimatedSpeechSec) ? ev.estimatedSpeechSec : undefined);
       const sensed = lastSense.get(agent);
       // A prior glance cannot establish intelligibility. A gist records only a voice, even when someone is present.
       const heardHere = heard.heardClear + heard.heardPartial, recorded = str(ev.line) !== "";

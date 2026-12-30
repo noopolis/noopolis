@@ -1,7 +1,7 @@
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
-import { promptEvidence } from "./hearing-evidence.ts";
+import { availableTo, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
 import { followItems } from "./item-follow-through.ts";
@@ -41,11 +41,11 @@ export function addressedDelivery(trace: BehaviorTrace, content = promptEvidence
     return (line.to ? [line.to] : line.called ?? []).map(person => {
       const id = line.line, band = line.heardBy?.[person];
       const turns = wakes.get(person) ?? [];
-      const available = line.endSec ?? line.t + (line.estimatedSpeechSec ?? 0);
+      const available = availableTo(line, person);
       const next = turns.find(t => later(t, line) && t.t >= available);
       const delivered = id ? turns.find(t => later(t, line) && t.heardLines?.includes(id)) : undefined;
       const words = delivered && receipts.get(JSON.stringify([person, delivered.seq, delivered.t, id]));
-      const status = !id || band === "unknown" || words === "unknown" ? "unknown" : !band || band === "gist" ? "not-intelligible"
+      const status = band === "pending" ? "no-later-wake" : !id || band === "unknown" || words === "unknown" ? "unknown" : !band || band === "gist" ? "not-intelligible"
         : words === "mismatch" || words === "unsupported" ? "wrong-content"
         : delivered ? "presented" : !next ? "no-later-wake" : !next.heardLines ? "unknown" : "omitted";
       const verified = status === "presented" ? delivered : undefined;

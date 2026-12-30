@@ -19,37 +19,54 @@ function possibleMask(spoken: string, caught: string) {
 
 /** Keep acoustic presence separate from evidence of words, including old traces in
  * which a partial acoustic band allowed every word to be masked. */
-export function indexHearing(events: readonly Raw[]) {
+export function indexHearing(events: readonly Raw[], step?: number) {
   const index = new Map<string, Map<string, Raw>>();
-  for (const e of events) {
-    if (e.kind !== "heard" || !chars(e.line) || !chars(e.agent)) continue;
+  for (const [indexInLog, e] of events.entries()) {
+    if ((e.kind !== "heard" && e.kind !== "listening") || !chars(e.line) || !chars(e.agent)) continue;
     const people = index.get(chars(e.line)) ?? new Map<string, Raw>();
-    people.set(chars(e.agent), e);
+    const person = chars(e.agent);
+    if (e.kind === "heard" || !people.has(person)) {
+      const timed = people.get(person)?.kind === "listening";
+      people.set(person, timed ? { ...e, receivedSeq: indexInLog + 1 } : e);
+    }
     index.set(chars(e.line), people);
   }
-  return (line: string, speaker: string, text: string) => {
+  return (line: string, speaker: string, text: string, tick?: number, estimate?: number) => {
     const heardBy = new Map<string, string>(), called: string[] = [];
-    const receipts = new Map<string, { words?: string; as?: string; invalid?: boolean; masked?: boolean }>();
+    const receipts = new Map<string, NonNullable<SpeechEvent["receipts"]>[string]>();
     for (const [person, e] of index.get(line) ?? []) {
       if (person === speaker) continue;
+      if (e.kind === "listening") { heardBy.set(person, "pending"); continue; }
       const raw = chars(e.band);
       const caught = typeof e.text === "string" ? e.text : raw === "clear" ? text : undefined;
       const voice = raw === "gist" || e.voiceOnly === true;
       const masked = !voice && caught !== undefined && !/[\p{L}\p{N}]/u.test(caught);
+      const cut = e.interrupted === true && step && tick !== undefined && typeof e.tick === "number" ? (e.tick - tick) * step : 0;
+      const early = cut > 0 && estimate !== undefined && cut < estimate;
+      const possible = early ? tokens(text).slice(0, Math.floor(tokens(text).length * cut / estimate)).join(" ") : text;
       const invalid = !voice && !masked && caught !== undefined &&
-        (raw === "clear" ? caught !== text : raw === "partial" && !possibleMask(text, caught));
+        (raw === "clear" ? caught !== text || early : raw === "partial" && !possibleMask(possible, caught));
       const band = voice || masked ? "gist" : invalid || caught === undefined || (raw !== "clear" && raw !== "partial") ? "unknown" : raw;
       if (e.called === true) called.push(person);
       heardBy.set(person, band);
       receipts.set(person, { ...(band === "partial" && caught && { words: caught }),
+        ...(typeof e.receivedSeq === "number" && { receivedSeq: e.receivedSeq }),
+        ...(early && band === "partial" && { interruptedAfterSec: cut }),
         ...(chars(e.as) && { as: chars(e.as) }), ...(masked && { masked }), ...(invalid && { invalid }) });
     }
     const bands = [...heardBy.values()];
     return { line, called, heardBy: Object.fromEntries(heardBy), receipts: Object.fromEntries(receipts),
       heardClear: bands.filter(b => b === "clear").length, heardPartial: bands.filter(b => b === "partial").length,
-      heardGist: bands.filter(b => b === "gist").length, hearingUnknown: bands.includes("unknown") };
+      heardGist: bands.filter(b => b === "gist").length, hearingUnknown: bands.includes("unknown") || bands.includes("pending") };
   };
 }
+
+/** A partial receipt can end before the speaker finishes. Never use a truncated duration for
+ * the speaker or any other listener. */
+export const availableTo = (s: SpeechEvent, agent: string) => {
+  const cut = s.receipts?.[agent]?.interruptedAfterSec;
+  return cut !== undefined ? s.t + cut : s.endSec ?? s.t + (s.estimatedSpeechSec ?? 0);
+};
 
 const heardWords = (s: SpeechEvent, person: string) =>
   s.heardBy?.[person] === "clear" ? s.text : s.receipts?.[person]?.words;
@@ -78,7 +95,9 @@ export function promptEvidence(trace: BehaviorTrace) {
       const quote = prefix + "“" + words + "”";
       let offset = words ? w.text.indexOf(quote, after) : -1;
       while (offset > 0 && as && /[\p{L}\p{N}]/u.test(w.text[offset - 1] ?? "")) offset = w.text.indexOf(quote, offset + 1);
-      const status = !s || !band || band === "gist" || seen.has(id) ? "unsupported"
+      const receipt = s?.receipts?.[w.agent]?.receivedSeq;
+      const outOfOrder = w.seq !== undefined && receipt !== undefined && w.seq <= receipt;
+      const status = outOfOrder || !s || !band || band === "gist" || band === "pending" || seen.has(id) ? "unsupported"
         : !words || (!w.text && !w.promptRecorded) ? "unknown" : offset < 0 ? "mismatch" : "verified";
       if (status === "verified") after = offset + quote.length;
       if (status === "unsupported" || status === "mismatch") {

@@ -1,3 +1,4 @@
+import { availableTo } from "./hearing-evidence.ts";
 import { formatClock } from "./trace-clock.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, SpeechEvent, StateEvent } from "./behavior-types.ts";
@@ -53,6 +54,9 @@ export function embodimentAudit(trace: BehaviorTrace) {
     if (line.kind !== "say") continue;
     if (check(line, line.place, line.room, "speech")) checked++;
     for (const [agent, band] of Object.entries(line.heardBy ?? {})) {
+      if (band === "pending" && line.t + Math.ceil((line.estimatedSpeechSec ?? 0) / step) * step < end) {
+        errors.push({ agent, clock: line.clock, place: line.place, summary: "missing hearing receipt for " + line.line });
+      }
       if (band !== "clear" && band !== "partial") continue;
       if (check({ ...line, agent }, line.place, "", "hearing")) checked++;
     }
@@ -62,7 +66,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
     }
     if (line.estimatedSpeechSec && line.line) {
       checked++;
-      for (const p of prompts.get(line.line) ?? []) if (p.t < line.t + line.estimatedSpeechSec) {
+      for (const p of prompts.get(line.line) ?? []) if (p.t < availableTo(line, p.agent)) {
         errors.push({ agent: p.agent, clock: p.clock, place: p.place, summary: "full line in prompt before modeled availability of " + line.line });
       }
     }
