@@ -44,7 +44,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
-    ...(activity.workSessions.starts ? [`  Flexible activities ${activity.workSessions.starts} starts · ${activity.workSessions.excluded} unverified · ${activity.workSessions.joined} touching periods joined into ${activity.workSessions.sessions.length} sessions`] : []),
+    ...(activity.workSessions.starts ? [
+      `  Flexible activities ${activity.workSessions.starts} starts · ${activity.workSessions.excluded} unverified · ${activity.workSessions.joined} touching periods joined into ${activity.workSessions.sessions.length} sessions`,
+      `  During work ${activity.workSessions.attention.prompted}/${activity.workSessions.attention.periods.length} periods with a further wake · ${activity.workSessions.attention.routine} with a routine wake · ${activity.workSessions.attention.missingSource} with missing source`,
+    ] : []),
     ...(activity.timing.choice || activity.timing.remaining ? [`  Activity durations ${JSON.stringify(activity.timing)}`] : []),
     ...activity.durations.filter(r => /^eat\b/.test(r.label) || r.default.commonCount >= 3).map(r =>
       `  ${r.label} · ${r.starts} starts by ${r.people} people · ${r.default.n ? r.default.commonCount + "/" + r.default.n + " defaults at " + r.default.commonSec + "s" : "no recorded defaults"} · ${r.choice.n} chosen · ${r.remaining.n} resumed · ${r.completedActive.n} complete${r.completedActive.n ? " (median active " + r.completedActive.p50 + "s)" : ""} · ${r.interrupted.n} interrupted · ${r.censored} cut off · ${r.excluded} unverified`),

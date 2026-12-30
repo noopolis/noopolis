@@ -41,3 +41,17 @@ it("uses the same clock cutoff for a short stop and a long censored session", ()
     { seconds: 900, eligible: 1, tooLate: 5, endedAt: 1, continued: 0 },
   ]);
 });
+
+it("counts decisions during actual work, separating signals, waiting, unrecorded sources and renewals", () => {
+  const wake = (tick: number, source?: string) => ({ tick, agent: "ada", kind: "wake", text: "here",
+    ...(source && { timing: { source, lateSec: 0, delaySec: 60 } }) });
+  const { attention } = check(wake(0, "initial"), start, wake(50, "signal"), { ...wake(81), agent: "bea" },
+    wake(100, "waiting"), done, wake(180, "signal"), more, wake(200), wake(240, "routine"), wake(400)).workSessions;
+  expect(attention).toMatchObject({ prompted: 2, routine: 1, missingSource: 1, periods: [
+    { recordedAtStart: true, longestSec: 80, timing: "default", wakes: [{ source: "signal" }, { source: "waiting" }] },
+    { recordedAtStart: true, longestSec: 160, timing: "choice", wakes: [{ source: "unknown" }, { source: "routine" }] },
+  ] });
+  expect(check(start, wake(180), done, more).workSessions.attention).toMatchObject({
+    prompted: 0, periods: [{ longestSec: 180, recordedAtStart: false }, { longestSec: 220 }],
+  });
+});
