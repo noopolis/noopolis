@@ -1,0 +1,45 @@
+# What the readers caught next
+
+Keep the [repeated scenes](interaction-repeats.md) and the [original comparisons](interaction-results.md) as separate evidence. A new check can change an assessment of an older recording. It cannot make that recording better.
+
+## Following the groceries for 45 minutes
+
+Both runs follow the [allocation plan](interaction-followup.md#new-observations-to-collect) from 09:17 to 10:02, seed `almagro-allocation-31`. The recordings have 2,700 one-second frames each. The world records and frames passed the integrity checks. Both have complete decision outcomes.
+
+| Observation | V51 | V52 |
+|---|---:|---:|
+| Decisions with an explicit result | 622 | 573 |
+| Spoken starts | 247 | 213 |
+| Product mentions linked to purchases | 3 | 4 |
+| Purchase paths | 4 | 5 |
+| Linked mentions where a buyer echoed the product | 0 | 3 |
+| Paths with the relevant words at both payment and release | 1 | 2 |
+| Task boundary errors | 5 | 8 |
+| Normal speech with no word-level listener | 1 | 2 |
+
+The task errors comprise four and seven conflicts while Rosa sewed, and one carton accounting error on each side. Each scene failed both applicable checks. The later fixes for [contents of packages](interaction-followup.md#packages-and-contents) and [two-handed work](interaction-repeats.md#new-transfer-checks) are absent from both.
+
+- **V51.** Rosa received milk and bread from Lucía and flour from Julián. Nico's errand involved a mask, a payment and an exchange of jokes. A buyer can carry out a request even without repeating it.
+- **V52.** Diego asked Lucía for flour, yeast and bread at 09:18:22. She repeated the list 14 seconds later. The new memory cue surfaced this exchange at 09:38:13. This was its only appearance. She kept flour and bread at home and reported the missing yeast. Rosa also asked Lucía for flour. Tomás brought flour to Rosa, and Lucía delivered milk and bread. Matching by product alone would confuse the two requests.
+
+**Judges.** Two fresh readers saw the activity records, two saw the spoken exchanges. The order reversed within each view. Each chose the second file. Each version therefore got one preference in each view. We cannot attribute the choices to the new reminder. Four more readers, each seeing just one scene after the doorway clarification, highlighted the same episodes within each version. These are reviewers from one model family looking at the same two recordings.
+
+## Where a visitor stood
+
+In V52, Martín and Bruno reached Nico's home at 09:51:01 and 09:51:04 while he was away. The display showed the shared room and the living area, making their visits look like entry into an empty apartment. The underlying record puts them at the doorway. Neither moved inside.
+
+Across the first 57 recordings with the available household information, [arrival checks](../packages/model/src/measure/home-arrivals.ts) counted 110 visits. Of these, 104 had a recorded doorway and 105 had someone home. Five visitors arrived with nobody home. None of those five moved inside. Five visits included a move inside, all with someone home. The [observable record](../packages/model/src/measure/behavior-screenplay.ts) now separates an arrival spot from the area used for hearing. Missing movement evidence cannot prove that an occupant invited someone in.
+
+## A desk without a laptop
+
+Both single-scene readers of V51 noticed Bruno working at a computer at 09:33:12–09:36:12. Vale had the household's laptop out shopping. She set it down on the desk at 09:36:37. The interaction had passed the old transfer checks. The executable desk action could create laptop use independently of the inventory.
+
+**Scope.** We matched starting scenes by their complete comparison digest after opening the design, hydrating its side files and enabling the language-model bodies. Thirty-two of 57 recordings matched. Twenty-seven of those contained 134 starts. Leave another 72 starts in 25 recordings outside this inference. In these particular designs Mara, Lucía and Vale each start with one laptop.
+
+For each matched start, reconstruct possession from the opening stock and every preceding laptop offer, take and deposit in event order. An offer leaves ownership with the giver. In 26 cases no device was available to the worker (Inés 22, Alma two, Julián one and Bruno one). In two others Lucía had left a laptop in the living room without picking it up or putting it on a work surface. These 28 starts occurred in 17 recordings. Access here means access under the simulation's physical rules. The recordings cannot establish what a real household would own.
+
+**Isolated replay.** Rebuild each of the 134 starting situations independently. Apply the earlier laptop transfers through the actual handoff code, using the recorded people and locations for each transfer. This reuses 21 distinct transfers 107 times. Ask for a default work session in the recorded area. All 106 reachable starts completed with verified identities. All 28 other attempts were refused. No other person acted during these short tests. The replay cannot say what the workers would have chosen instead.
+
+**Change and controls.** V63 (`1eca69448`) restricts the option and execution to the [specific devices in reach](../packages/builder/scripts/society-portable.ts). A second worker can use another device. Writing remains possible without one. Handing out the current device stops that work. Starting work withdraws a pending offer of that laptop. [Regression cases](../packages/builder/scripts/society-laptop.test.ts) include unsuccessful reaches and attempts to resume on a substitute. [The evaluator](../packages/model/src/measure/portable-evidence.ts) checks availability through completion. Old runs without device identities have missing evidence even when the replay found a possible laptop.
+
+**Plan before collecting V63.** Reuse the [box and tape scene](interaction-repeats.md#new-transfer-checks) with seed `almagro-basket-33`, 09:20–09:58 and the same settings. Compare the first sealed V63 run with V61. Check every laptop start, who uses the desk without a device, what else the people with previously unsupported attempts do, mistakes in the rest of the household, and whether a conversation or task resumes. Have two fresh readers see activity and two see speech, reversing order in each pair. V63 also includes the intervening decision recording fix. One comparison cannot isolate its effects.

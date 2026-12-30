@@ -2,6 +2,8 @@
 
 Use the [comparison specified before sampling](interaction-validation.md#plan-before-collecting-repeats). Keep the original check results alongside any newer findings. Each pair uses the same 13-person scene, seed and clock. Repeating a seed holds the starting conditions fixed. Model calls can still produce different events. The four readers per pair see different orderings or views of the same sample and use the same model family.
 
+See [what readers caught next](interaction-audit.md) for longer grocery runs, doorway observations and the laptop check.
+
 ## First breakfast, 07:17–07:42
 
 | Evidence | Original | V33 |
