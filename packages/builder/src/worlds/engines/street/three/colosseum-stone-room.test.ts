@@ -81,7 +81,14 @@ describe("a beast at the foot of a balustrade", () => {
     const seats = colosseumSeating(map, b), people = new Map<string, { readonly id: string; readonly at: V; readonly ahead: number; readonly up: number }>(), stood = new Set<string>();
     // Through a wild show nearly everybody is on their feet once.
     for (let beat = 0; beat < 40; beat++) colosseumPeople(map, b, (ROME_SHOW.full + ROME_SHOW.leave) / 2, ({ at, posture }, { id }) => { if (posture !== "seated") stood.add(id); people.set(`${id} ${posture ?? "up"}`, { id, at: at as unknown as V, ahead: posture === "seated" ? .45 : 0, up: posture === "seated" ? .95 : 1.75 }); }, undefined, beat ? { level: 1, beat } : undefined);
-    expect(new Set([...people.values()].map(({ id }) => id)).size).toBe(seats.length); expect(stood.size).toBeGreaterThan(seats.length * .9);
+    const few = seats.filter((seat) => seat.few);
+    expect(new Set([...people.values()].map(({ id }) => id)).size).toBe(few.length); expect(stood.size).toBeGreaterThan(few.length * .9);
+    // The dressed house fills the other places too: each of them seated, and on their feet a step ahead.
+    for (const { id, at: [x, y, z], step, heading } of seats) {
+      people.set(`${id} seated`, { id, at: [x, y, z], ahead: .45, up: .95 });
+      for (const ahead of [0, .3 / M]) people.set(`${id} up ${ahead}`, { id, at: [x + Math.cos(heading) * ahead, y - step, z + Math.sin(heading) * ahead], ahead: 0, up: 1.75 });
+    }
+    expect(people.size).toBeGreaterThan(seats.length * 3 - 1);
     const BODY = .24, touches: string[] = [];
     cuttings.forEach((cutting, i) => {
       const door = CUTTINGS[i]!, { first, rise, deep } = slopeBeside(door), end = deep * cutting.deep, stones = beasts.slice(i * 2, i * 2 + 2).map((beast) => ({ middle: own(cutting, beast.at), box: boxes.get(beast.name)!, size: beast.size }));
