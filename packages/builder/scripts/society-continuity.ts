@@ -2,7 +2,7 @@ import { handoffRecall } from "./society-handoff-recall.ts";
 import { purchaseRecall } from "./society-purchase-recall.ts";
 import { recentCustomers } from "./society-counter-memory.ts";
 import { earlierText } from "./society-earlier-text.ts";
-import { earlierExchange } from "./society-earlier-exchange.ts";
+import { earlierExchange, ownQuestion } from "./society-earlier-exchange.ts";
 import { TEXT_ONLY } from "./society-phone.ts";
 import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
@@ -76,7 +76,7 @@ function episodicNote(world: World, e: WorldEntry): string {
 }
 
 /** Remember only speech already heard clearly and presented. A voice in passing does not prove a joint trip. */
-function conversations(world: World, id: string, minute: number, errand: boolean, presenting: readonly HeardLine[]) {
+function conversations(world: World, id: string, minute: number, errand: boolean, presenting: readonly HeardLine[], remarks: readonly string[]) {
   const known = world.of(id).heard.filter(e => e.read && e.band === "clear" && ago(minute, e.minute) <= (errand && e.called ? 180 : 60));
   const replies = known.filter(e => e.called && ago(minute, e.minute) > 0
     && (agreement.test(e.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(e.text))).slice(-2);
@@ -95,8 +95,13 @@ function conversations(world: World, id: string, minute: number, errand: boolean
     if (encounters.length === (errand ? 6 : 4)) break;
   }
   const linked = earlierExchange(world.of(id), replies, world.seconds(), presenting);
-  return [...(linked ? [linked] : []), ...replies.map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”"),
-    ...encounters.reverse()];
+  const paired = replies.flatMap(e => {
+    const question = ownQuestion(world, id, e);
+    const quote = clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”";
+    if (!question || linked.includes(question.note) || remarks.some(r => r.includes("“" + question.text + "”"))) return [quote];
+    return [question.note, quote];
+  });
+  return [...(linked ? [linked] : []), ...paired, ...encounters.reverse()];
 }
 
 /** Re-anchor across long pauses, changes of room, and compressed model history. Common to both clients.
@@ -155,7 +160,7 @@ export function recentExperience(world: World, id: string, minute: number, prese
     const quote = earlier.time + " " + episodicNote(world, earlier);
     if (!messages.includes(quote) && !physical.includes(quote)) messages.push(quote);
   }
-  const past = [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
+  const past = [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting, remarks), ...messages.reverse()].join(" | ");
   const remembered = (errand && purchaseRecall(world, id, past, minute)) || handoffRecall(world, id, minute, past);
   return remembered ? past + (past ? " | " : "") + remembered : past;
 }
