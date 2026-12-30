@@ -9,7 +9,8 @@ const notice = "Inés is using the cello case to play.";
 const seen = at(4, "wake", { visibleTasks: ["practice"], text: notice });
 const choice = at(4, "verb", { verb: "wait", ok: true, params: { for: "Cello case." } });
 const release = { ...task, kind: "task_end", tick: 10, status: "completed" };
-const next = at(18, "wake", { text: "Inés stopped using the cello case.", visibleTasks: [] });
+const ended = "Inés stopped using the cello case.";
+const next = at(18, "wake", { text: ended, visibleTasks: [] });
 const observe = (...events: Record<string, unknown>[]) => equipmentWaits(buildBehaviorTrace({
   simSecondsPerTick: 1, durationSec: 22, worldEvents: [at(0, "arrive"), task, ...events],
 }));
@@ -20,7 +21,7 @@ it("checks the next prompt against a named shared object, without treating its r
   expect(observe(seen, choice, release, active, conflict)).toMatchObject({ named: 1, rows: [{
     status: "after-release", other: "b", prop: "cello case", afterSec: 8, inUse: true, saysFree: true, saysStopped: false,
   }] });
-  expect(observe(seen, choice, release, active, { ...conflict, text: next.text + " " + notice }).rows[0])
+  expect(observe(seen, choice, release, active, { ...conflict, text: ended + " " + notice }).rows[0])
     .toMatchObject({ inUse: true, saysFree: false, saysStopped: true });
   expect(observe(seen, choice, release, { ...next, tick: 10 }).rows[0]).toMatchObject({ afterSec: 0, inUse: false });
   expect(observe(seen, choice, { ...next, tick: 10 }, release).rows[0]).toMatchObject({ status: "intervening", afterSec: null });

@@ -1,4 +1,4 @@
-import { pantryStaple, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
+import { pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 
 export type { Staple };
@@ -101,9 +101,10 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     if (!stock) return;
     for (const entry of items) {
       const raw = typeof entry === "string" ? entry : entry.label;
-      const qty = typeof entry === "string" ? 1 : Math.max(1, entry.count ?? 1);
+      const packages = typeof entry === "string" ? 1 : entry.count ?? 1;
+      const qty = packages * pantryUnitsPerPackage(raw);
       const item = pantryStaple(raw);
-      if (!item) continue;
+      if (!item || !Number.isSafeInteger(packages) || packages <= 0 || !Number.isSafeInteger(stock[item] + qty)) continue;
       stock[item] += qty;
       log?.("pantry-restocked", { homeId, item, added: qty, remaining: stock[item], ...(task && { ...task, sourceLabel: raw }) });
     }

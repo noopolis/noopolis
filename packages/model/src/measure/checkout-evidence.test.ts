@@ -66,7 +66,8 @@ it("keeps transaction details out of the aggregate checkout and storage counts",
   const t = record(bread, milk, bill, pay);
   const audit = auditBehavior(t);
   audit.storage.rows.push({ t: 5, clock: "00:00:05", taskId: "private-task", agent: "personal-name", place: "flat",
-    required: true, status: "conflict", unpackedUnits: 2, pantryUnits: 0 });
+    required: true, status: "conflict", unpackedUnits: 2, pantryUnits: 0, expectedUnits: 12,
+    conversions: [{ label: "private-item", packages: 2, expected: 12, credited: 0 }] });
   audit.storage.errors.push({ clock: "00:00:05", agent: "personal-name", place: "flat", summary: "personal-details" });
   const { checkout, storage } = observerTimeline(t, audit).summary;
   expect(checkout).toEqual({ openingAccounts: null, statuses: { verified: 1 }, errors: 0 });

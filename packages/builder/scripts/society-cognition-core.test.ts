@@ -216,6 +216,20 @@ describe("cognition bridge", () => {
     ]);
   });
 
+  test("unpacking two cartons credits twelve eggs once without changing the count of packages moved", async () => {
+    const { cognition, logs, me, at } = await bridge("");
+    const label = "half-dozen eggs";
+    Object.assign(at, { id: "flat", name: "Flat", kind: "home" });
+    me.items = [{ label, kind: "goods", count: 2 }];
+    cognition.onUse("a", "table", "unpack groceries", "first");
+    cognition.onUse("a", "table", "unpack groceries", "again");
+    expect(me.items).toEqual([]);
+    expect(logs).toMatchObject([
+      { kind: "pantry", fields: { action: "pantry-restocked", item: "eggs", sourceLabel: label, added: 12, taskId: "first" } },
+      { kind: "unpacked", fields: { taskId: "first", tracksStock: true, goods: [{ label, count: 2 }] } },
+    ]);
+  });
+
   test("groceries stay in hand at the door and reach the pantry when unpacked", async () => {
     const { cognition, logs, me, at } = await bridge("");
     const phone = { label: "phone", kind: "tool", count: 1 };
