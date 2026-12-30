@@ -105,3 +105,14 @@ test("a leaf keeps its size whatever the size of the bush, from 3 to 7 cm, and t
     }
   }
 });
+
+test("bush leaves keep a shade floor high enough to stay visible in daytime shadow", () => {
+  for (const model of BUSHES) {
+    let minShade = Infinity;
+    for (const [, y = 0, , shade = 0, , kind = 0] of corners(yardPlantModel(model, true))) {
+      if (kind < 2 || Math.abs(y - 0.012) < 1e-4) continue;
+      minShade = Math.min(minShade, -shade);
+    }
+    expect(minShade, model).toBeGreaterThanOrEqual(0.85);
+  }
+});

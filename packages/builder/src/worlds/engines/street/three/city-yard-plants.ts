@@ -22,10 +22,10 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 // and 2.4 m wide, and a tall shrub, whose leaves are larger.
 const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8, 3] as const;
 // Pixels a unit must span for the near models and for any: a bush is smaller than a hedge.
-const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [52, 9] as const;
-const CORE = 0.32;
+const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [64, 9] as const;
+const CORE = 0.72;
 // Evergreen leaves are old and dark in winter.
-const WINTER = 0.5;
+const WINTER = 0.56;
 // A bush stands within this of a wall, a fence or a hedge, in units, or in a group that touches.
 const BORDER = 0.4, GROUP = 3;
 
@@ -41,8 +41,8 @@ class Leaves {
     const r = this.random, [fx, fy, fz] = unit([front[0] + (r() - 0.5) * tilt, front[1] + (r() - 0.5) * tilt, front[2] + (r() - 0.5) * tilt]);
     const side = Math.abs(fy) > 0.9 ? unit([1, 0, -fx / (fz || 1e-3)]) : unit([fz, 0, -fx]);
     const up: Point = [fy * side[2] - fz * side[1], fz * side[0] - fx * side[2], fx * side[1] - fy * side[0]];
-    // The leaves near the ground stand in the shade of those above them, and those further in in the shade of the outer ones.
-    const shade = (0.42 + 0.6 * Math.min(1, at[1] / 0.8)) * (0.78 + 0.34 * r()) * deep;
+    // Keep leaf shade on a floor matching tree crowns so shaded bushes stay legible under ACES tone mapping.
+    const shade = (1.04 + 0.16 * Math.min(1, at[1] / 0.8)) * (0.94 + 0.14 * r()) * deep;
     const n = Math.min(15, Math.max(3, Math.round(Math.max(wide, high) * this.metres / LEAF))), seed = -16 * (2 + Math.floor(r() * 20) * 3 + (this.planes++ % 2 ? 1 : 2));
     // The shadow pass takes the planes whose number divides by three (tree-material.ts): every second one here.
     const corner = (u: number, v: number): number[] => {
@@ -61,7 +61,7 @@ class Leaves {
 
   /** Dark leaves flat on the ground, thinner toward the edge: the contact of the plant with the lawn. */
   litter(): void {
-    for (const [x, z] of [[0, 0], [0.27, 0.2], [-0.27, 0.22], [0.2, -0.28], [-0.24, -0.24]] as const) this.plane([x, 0.012, z], [0, 1, 0], 0.48, 0.48, 0, 0.3);
+    for (const [x, z] of [[0, 0], [0.27, 0.2], [-0.27, 0.22], [0.2, -0.28], [-0.24, -0.24]] as const) this.plane([x, 0.012, z], [0, 1, 0], 0.48, 0.48, 0, 0.68);
   }
 
   /** A stem of three sides in the bark of the plant. */
@@ -102,7 +102,7 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
   const turns = near ? 3 : 2, levels = near ? 2 : 1;
   for (const [x, y, z, wide, high] of bulges) for (let i = 0; i < turns * levels; i++) {
     const u = start + x * 9 + i * Math.PI / turns, tip = y + high * 0.78, side = i % 2 ? 0.05 : -0.05, part = tip / levels;
-    s.plane([x + Math.cos(u) * side, part * (Math.floor(i / turns) + 0.5), z + Math.sin(u) * side], [Math.cos(u), 0.1, Math.sin(u)], wide * 1.72, part * (near ? 1.35 : 1.12), 0.2, 0.62);
+    s.plane([x + Math.cos(u) * side, part * (Math.floor(i / turns) + 0.5), z + Math.sin(u) * side], [Math.cos(u), 0.1, Math.sin(u)], wide * 1.72, part * (near ? 1.35 : 1.12), 0.2, 0.94);
   }
   const within = ([x, y, z]: Point, but: Bulge): boolean => bulges.some((b) => b !== but && Math.hypot((x - b[0]) / b[3], (y - b[1]) / b[4], (z - b[2]) / b[3]) < 0.72);
   const each = near ? tall ? 11 : 9 : 3, size = near ? tall ? 0.3 : 0.36 : 0.56;
@@ -114,7 +114,7 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
       if (!within(at, bulge)) {
         // Two planes lie along the bulge and the third stands out of it: shoots that break the edge.
         const shoot = i % 3 === 1, front: Point = shoot ? [-Math.sin(u), 0.3, Math.cos(u)] : [Math.cos(u) * flat, up * 0.8 + 0.25, Math.sin(u) * flat];
-        s.plane(at, front, size * (0.95 + 0.3 * r()), size * 1.05, near ? 0.9 : 0.4, 0.55 + 1.5 * (out - 0.68));
+        s.plane(at, front, size * (0.95 + 0.3 * r()), size * 1.05, near ? 0.9 : 0.4, 0.94 + 0.35 * (out - 0.68));
       }
     }
   }
@@ -122,7 +122,7 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
   const low = near ? 7 : 3;
   for (let i = 0; i < low; i++) {
     const u = start + i / low * 6.2832, reach = Math.max(...bulges.map(([x, , z, wide]) => x * Math.cos(u) + z * Math.sin(u) + wide * 0.86));
-    s.plane([Math.cos(u) * reach, size * 0.36, Math.sin(u) * reach], [Math.cos(u), 0.35, Math.sin(u)], size * (near ? 1.15 : 1.5), size, near ? 0.35 : 0, 0.75);
+    s.plane([Math.cos(u) * reach, size * 0.36, Math.sin(u) * reach], [Math.cos(u), 0.35, Math.sin(u)], size * (near ? 1.15 : 1.5), size, near ? 0.35 : 0, 0.96);
   }
   if (near) s.litter();
   if (near) for (const [x, y, z] of bulges) s.stem([x * 0.12, -0.02, z * 0.12], [x * 1.1, y, z * 1.1], tall ? 0.016 : 0.012);
@@ -145,10 +145,10 @@ export function yardPlantModel(model: Model, near: boolean): Float32Array {
 interface Plant { model: Model; x: number; z: number; height: number; wide: number; turn: number; summer: Rgb; winter: Rgb }
 
 // Yew, laurel, box, privet and hydrangea; and a hornbeam or beech hedge, which holds its brown leaves through the winter.
-const GREENS = ["#2f4a22", "#3d5a29", "#4a6630", "#2a4024", "#5f7038", "#3b5638", "#6b7a3e"].map(treeColor), HEDGE_GREEN = ["#3f5c2c", "#48662f"].map(treeColor);
+const GREENS = ["#3f5d2e", "#466632", "#4f6e36", "#3d5932", "#5f7038", "#466341", "#6b7a3e"].map(treeColor), HEDGE_GREEN = ["#456432", "#4d6d35"].map(treeColor);
 const BEECH = ["#567334", "#5f7c38"].map(treeColor), BEECH_WINTER = treeColor("#80603f");
 // Lilac, hazel and elder are a lighter, warmer green than the clipped evergreens.
-const TALL_GREENS = ["#4a6630", "#5f7038", "#6b7a3e", "#567334"].map(treeColor);
+const TALL_GREENS = ["#557439", "#62783e", "#6b7c40", "#5b7a3b"].map(treeColor);
 const inked = (ink: Rgb, k: number): Rgb => [ink[0] * k, ink[1] * k, ink[2] * k];
 
 function* along(points: readonly Point2[], piece: number): Generator<{ x: number; z: number; turn: number; long: number }> {
