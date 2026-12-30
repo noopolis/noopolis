@@ -6,41 +6,91 @@ import type { GrownTree } from "../../../shared/three/index.ts";
 import { TWIG_FLOATS } from "../../../shared/three/index.ts";
 import type { LeafStage } from "../layout/city-tree-plan.ts";
 
-/** The pictures of a kind in trees/grown/foliage.ktx2, and the share of its height after which its bark repeats. All kinds share the bare
- *  twigs. In blossom a cherry wears `flowers`, and `farFlowers` in the distance. `of`: the kind whose
- *  trees it borrows. `open`: the least share of the sky a twig sees, for a kind with an airy crown. */
-export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: number; bark: number; far: number; repeat: number; flowers?: number; farFlowers?: number; of?: string; open?: number }>> = {
-  elm: { leaves: 0, twigs: 1, bark: 2, far: 3, repeat: .032 },
-  linden: { leaves: 4, twigs: 1, bark: 5, far: 6, repeat: .04 },
-  plane: { leaves: 7, twigs: 1, bark: 8, far: 9, repeat: .07, open: .18 },
-  cherry: { leaves: 0, twigs: 1, bark: 5, far: 10, repeat: .08, flowers: 11, farFlowers: 12 },
-  blossom: { leaves: 0, twigs: 1, bark: 5, far: 10, repeat: .08, flowers: 11, farFlowers: 12, of: "cherry" },
-  chestnut: { leaves: 13, twigs: 1, bark: 5, far: 14, repeat: .045 },
-  oak: { leaves: 15, twigs: 1, bark: 2, far: 16, repeat: .032 },
-  birch: { leaves: 17, twigs: 1, bark: 18, far: 19, repeat: .05 },
+/** A picture of twigs in trees/grown/foliage.ktx2 and the metres it shows where its leaves have their real size. */
+type Twigs = readonly [picture: number, metres: number];
+interface Look {
+  /** The pictures of its leaves: a twig for the trees beside the eye, and a whole bough for tall and farther ones. */
+  leaves: Twigs; bough?: Twigs;
+  bark: number; far: number;
+  /** The share of its height after which its bark repeats. */
+  repeat: number;
+  /** What a cherry wears in blossom, near and in the distance. */
+  flowers?: number; farFlowers?: number;
+  /** The kind whose trees it borrows. */
+  of?: string;
+  /** The least share of the sky a twig sees, for a kind with an airy crown. */
+  open?: number;
+}
+const ELM: Twigs = [0, .64], ELM_BOUGH: Twigs = [20, 1.3], LIME_BOUGH: Twigs = [21, 1.2];
+// All kinds share the bare twigs and the twigs of April, whose leaves are half as long.
+const BARE = 1, YOUNG: Twigs = [23, .9];
+export const GROWN_KINDS: Readonly<Record<string, Look>> = {
+  elm: { leaves: ELM, bough: ELM_BOUGH, bark: 2, far: 3, repeat: .032 },
+  linden: { leaves: [4, .62], bough: LIME_BOUGH, bark: 5, far: 6, repeat: .04 },
+  plane: { leaves: [7, 1.4], bark: 8, far: 9, repeat: .07, open: .18 },
+  // A cherry leaf is half as long again as an elm's.
+  cherry: { leaves: [0, .92], bark: 5, far: 10, repeat: .08, flowers: 11, farFlowers: 12 },
+  blossom: { leaves: [0, .92], bark: 5, far: 10, repeat: .08, flowers: 11, farFlowers: 12, of: "cherry" },
+  chestnut: { leaves: [13, 1.35], bark: 5, far: 14, repeat: .045 },
+  oak: { leaves: [15, .64], bough: [22, 1.3], bark: 2, far: 16, repeat: .032 },
+  birch: { leaves: [17, .85], bark: 18, far: 19, repeat: .05 },
+  // The leaf of a street maple has the form of a plane's and three quarters of its length.
+  maple: { leaves: [7, 1.05], bark: 2, far: 14, repeat: .04, of: "chestnut" },
+  beech: { leaves: ELM, bough: ELM_BOUGH, bark: 5, far: 14, repeat: .045, of: "chestnut" },
+  ash: { leaves: ELM, bough: ELM_BOUGH, bark: 2, far: 3, repeat: .032, of: "elm", open: .15 },
+  robinia: { leaves: ELM, bough: ELM_BOUGH, bark: 2, far: 3, repeat: .032, of: "elm", open: .15 },
 };
 
-// Far twigs are fewer and larger; the crown keeps its cover.
-export interface Step { twigs: number; grow: number; thinnest: number; sides: readonly [number, number, number] }
-const CLOSE: Step = { twigs: .9, grow: 1, thinnest: 0, sides: [14, 6, 3] };
-const NEAR: Step = { twigs: .33, grow: 1.55, thinnest: .0032, sides: [8, 4, 3] };
-const INSET = .004;
+// A leaf keeps its size in metres, so a young tree wears fewer twigs than an old one: a kind is built for these heights.
+const HEIGHTS = [5.2, 8.6, 13.5, 21, 29] as const;
+/** The height in metres for which a tree of `metres` is built: no leaf is then a third larger or smaller than its kind's. */
+export const grownHeight = (metres: number): number => HEIGHTS.find((h, i) => metres < Math.sqrt(h * (HEIGHTS[i + 1] ?? Infinity))) ?? HEIGHTS[4];
 
-export function grownModel(tree: GrownTree, kind: string, stage: LeafStage, close: boolean, blooming = false): Float32Array {
-  const look = GROWN_KINDS[kind]!, step = close ? CLOSE : NEAR, out: number[] = [];
+export interface Step { share: number; bough: boolean; thinnest: number; sides: readonly [number, number, number] }
+// The share of the twigs of its file that a tree wears at most in this step. Past it they grow, and the crown keeps its cover.
+const CLOSE: Step = { share: 1, bough: false, thinnest: 0, sides: [14, 6, 3] };
+const NEAR: Step = { share: .33, bough: true, thinnest: .0032, sides: [8, 4, 3] };
+const INSET = .004;
+export type GrownStage = LeafStage | "young";
+
+/** The picture a crown of this cover wears, how many twigs it takes and how long one is, in shares of the height. */
+export function twigsOf(look: Look, step: Step, stage: GrownStage, metres: number, cover: number, all: number): { picture: number; count: number; long: number } {
+  const need = ([, shown]: Twigs): number => cover * (metres / shown) ** 2;
+  const most = Math.floor(all * step.share);
+  let twigs = stage === "young" ? YOUNG : look.leaves;
+  if (stage !== "young" && look.bough && (step.bough || need(look.leaves) > most)) twigs = look.bough;
+  const count = Math.min(most, Math.round(need(twigs)));
+  return { picture: twigs[0], count, long: Math.sqrt(cover / count) };
+}
+
+export function grownModel(tree: GrownTree, kind: string, stage: GrownStage, close: boolean, blooming = false, metres = 13.5): Float32Array {
+  const look = GROWN_KINDS[kind]!, step = close ? CLOSE : NEAR, out: number[] = [], t = tree.twigs, all = t.length / TWIG_FLOATS;
   woodOf(tree, look, step, out);
-  const count = Math.floor(tree.twigs.length / TWIG_FLOATS * step.twigs * (stage === "sparse" && !blooming ? .45 : 1));
-  const open = look.open ?? 0, layer = blooming ? 768 + 2 * look.flowers! : 512 + 2 * (stage === "bare" ? look.twigs : look.leaves), t = tree.twigs;
+  let area = 0, lowest = 1;
+  for (let i = 0; i < t.length; i += TWIG_FLOATS) {
+    area += t[i + 9]! ** 2;
+    lowest = Math.min(lowest, t[i + 1]!, t[i + 1]! + t[i + 4]! * t[i + 9]!);
+  }
+  const usual = Math.sqrt(area / all), own = blooming || stage === "bare";
+  // Flowers and bare twigs are drawn at the size the file gives them.
+  const dress = own ? { picture: blooming ? look.flowers! : BARE, count: Math.floor(all * (close ? .9 : .33)), long: usual * (close ? 1 : 1.55) } : twigsOf(look, step, stage, metres, area, all);
+  const count = stage === "sparse" && !blooming ? Math.floor(dress.count * .45) : dress.count, grow = dress.long / usual;
+  const open = look.open ?? 0, layer = (blooming ? 768 : 512) + 2 * dress.picture;
   const order = Array.from({ length: count }, (_, i) => i * TWIG_FLOATS);
   // The crown's skin first: it hides what lies behind it from the graphics card.
   const out2 = (i: number): number => Math.hypot(t[i]! + t[i + 3]! * .03, t[i + 1]! - .62, t[i + 2]! + t[i + 5]! * .03);
   order.sort((a, b) => out2(b) - out2(a));
   for (const i of order) {
-    const [px, py, pz, dx, dy, dz, nx, ny, nz] = t.subarray(i, i + 9), long = t[i + 9]! * step.grow, sky = -open - (1 - open) * t[i + 10]!;
+    const [px, py, pz, dx, dy, dz, nx, ny, nz] = t.subarray(i, i + 9), long = t[i + 9]! * grow, sky = -open - (1 - open) * t[i + 10]!;
+    // A larger twig starts deeper in the crown: the outline stays.
+    const foot = own ? 0 : -.7 * Math.max(0, long - t[i + 9]!);
     const sx = (dy! * nz! - dz! * ny!) * long / 2, sy = (dz! * nx! - dx! * nz!) * long / 2, sz = (dx! * ny! - dy! * nx!) * long / 2;
+    // It hangs no lower than the lowest of the file: nobody walks into it.
+    const lift = own ? 0 : Math.max(0, lowest - py! - Math.min(dy! * foot, dy! * (foot + long)) + Math.abs(sy));
     const cell = i / TWIG_FLOATS % 4, u0 = (cell % 2) / 2 + INSET, v0 = (cell >> 1) / 2 + INSET, wide = .5 - 2 * INSET;
     const corner = (side: number, up: number): void => {
-      out.push(px! + dx! * long * up + sx * side, py! + dy! * long * up + sy * side, pz! + dz! * long * up + sz * side,
+      const along = foot + long * up;
+      out.push(px! + dx! * along + sx * side, py! + lift + dy! * along + sy * side, pz! + dz! * along + sz * side,
         sky, u0 + wide * (side + 1) / 2, layer + v0 + wide * (1 - up));
     };
     corner(-1, 0); corner(1, 0); corner(1, 1);
@@ -58,7 +108,7 @@ function packed(x: number, y: number, z: number): number {
 }
 
 /** Round limbs with bark: a line of nodes each, the bole first. `heavy`: how much thicker the boughs become than the file says. */
-export function woodOf(tree: GrownTree, { bark: picture, repeat }: { bark: number; repeat: number }, step: Step, out: number[], heavy = .4): void {
+export function woodOf(tree: GrownTree, { bark: picture, repeat }: { bark: number; repeat: number }, step: Pick<Step, "thinnest" | "sides">, out: number[], heavy = .4): void {
   let from = 0;
   tree.chains.forEach((length, chain) => {
     let nodes = Array.from({ length }, (_, i) => tree.nodes.subarray((from + i) * 4, (from + i) * 4 + 4) as ArrayLike<number>);

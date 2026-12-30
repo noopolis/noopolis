@@ -33,6 +33,8 @@ The leaves and barks are CC0 scans of [ambientCG](https://ambientcg.com) (1K PNG
 | cherry, blossom | LeafSet014, the picture of the elm; flowers drawn by `flower()` and `cluster()` | Bark012, the picture of the linden |
 | chestnut | LeafSet022 | Bark012, the picture of the linden |
 | oak | LeafSet016 | Bark001, the picture of the elm |
+| maple | LeafSet010, the picture of the plane | Bark001, the picture of the elm |
+| beech, ash, robinia | LeafSet014, the picture of the elm | the pictures of the linden and the elm |
 | birch | LeafSet014 | drawn by `birch()`, its furrows from Bark001 |
 
 From packages/builder, with numpy, scipy, Pillow and Basis Universal 2.50 on PATH:
@@ -40,6 +42,9 @@ From packages/builder, with numpy, scipy, Pillow and Basis Universal 2.50 on PAT
 ```sh
 python3 blender/build_crowns.py /path/to/scans src/worlds/shared/three/trees/grown elm,linden,plane,cherry,chestnut,oak,birch
 ```
+
+After the kinds come `BOUGHS`: whole boughs of elm, linden and oak for tall and farther trees, and the half grown leaves of
+April that all kinds wear. `GROWN_KINDS` says how many metres each picture shows, so a leaf keeps its size on every tree.
 
 The build also leaves the layers as l*.png beside its results. Do not commit those. A new kind needs its measurements,
 its row here, and its layers and bark length in `GROWN_KINDS`.
