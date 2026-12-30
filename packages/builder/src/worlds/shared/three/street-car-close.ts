@@ -166,6 +166,18 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   if (vCarPart == ${row("car_tyre")}) diffuseColor.rgb *= 1. - .75 * smoothstep(.30, .38, abs(fract(abs(vCarAt.x) / .031) - .5)) * smoothstep(.75, .5, abs(dot(normalize(vNormal), normalize(vCarTurn[0]))));
   float carDark = `);
   if (!clear) f = put(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  if (carTint.a > .5 && gl_FrontFacing) {
+    // Smooth only the broad face of the door. Corners around handle recesses
+    // otherwise steer a whole triangle of the reflection into the trees.
+    vec4 belt = carBelt[vCarBody];
+    vec3 n = normal * vCarTurn;
+    float h = (vCarAt.y - belt.x) / (belt.y - belt.x);
+    float across = smoothstep(.78, .91, abs(n.x)) * smoothstep(belt.w-.02, belt.w+.02, abs(vCarAt.x));
+    float face = across * (1.-smoothstep(1.06,1.69,abs(vCarAt.z))) * (1.-smoothstep(.93,1.04,h));
+    float slope = -.18 + .24*smoothstep(-.17,.54,h) + .36*smoothstep(.57,.94,h);
+    vec3 sheet = vCarTurn * normalize(vec3(sign(n.x), slope, .036*vCarAt.z));
+    normal = normalize(mix(normal, sheet, .95*face*(1.-uCarLight.w)));
+  }
   if (vCarPart == ${row("car_plastic")} || vCarPart == ${row("car_dash")} || vCarPart == ${row("car_stone")} || vCarPart == ${row("car_hide")}) normal = normalize(normal - vCarTurn * carGrain(vCarAt, vCarPart == ${row("car_dash")} ? .0021 : .0016) * .55);`);
   f = put(f, "#include <lights_fragment_begin>", ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= carSees(directLight.direction);"));
   f = put(f, "#include <lights_fragment_maps>", `#include <lights_fragment_maps>
@@ -202,11 +214,15 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     vec4 belt = carBelt[vCarBody];
     float height = (vCarAt.y - belt.x) / (belt.y - belt.x);
     float side = smoothstep(.66, .91, abs(dot(normal, vCarTurn[0]))) * smoothstep(belt.w-.04, belt.w, abs(vCarAt.x));
-    float carShoulder = smoothstep(.48, .82, height);
-    float roll = mix(.51, 1., smoothstep(-.08, .73, height)) + .065 * carShoulder;
+    float carShoulder = smoothstep(.59, .87, height);
+    float ridge = smoothstep(.70, .83, height) * (1. - smoothstep(.83, .91, height));
+    float roll = mix(.44, .86, smoothstep(-.04, .74, height)) + .20 * carShoulder + .065 * ridge;
     float shadeSide = mix(1., roll, side * (1. - uCarLight.w));
     reflectedLight.indirectDiffuse *= shadeSide;
     reflectedLight.directDiffuse *= shadeSide;
+    // Keep the windows and lamp streaks at their real strength after dark.
+    float sheen = mix(.76, 1.16, carShoulder);
+    reflectedLight.indirectSpecular *= mix(1., sheen, side * (1.-uCarLight.w));
     reflectedLight.directSpecular *= .05; clearcoatSpecularDirect = vec3(0.);
     #if NUM_DIR_LIGHTS > 0
       vec3 half1 = normalize(directionalLights[0].direction + geometryViewDir), along = normalize(vCarTurn[2] - normal * dot(vCarTurn[2], normal)); float near = max(dot(half1, normal), .05);

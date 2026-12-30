@@ -96,6 +96,29 @@ function join(meshes: readonly Piece[], width?: TrueWidth): BufferGeometry {
   return out;
 }
 
+// These five shells have round strips along the openings at the coarser
+// levels. Remove only triangles wholly inside a 3.6 mm strip at a measured
+// station. Retain the handles, sills, mirror supports and every painted face.
+function omitDoorTubes(body: BufferGeometry, id: StreetCarId, trim: number): void {
+  const edges: Partial<Record<StreetCarId, readonly number[]>> = {
+    "saloon-mid": [-.245, .74, -1.288], "box-city": [-.241, .711, -1.203],
+    "hatch-classic": [-.375, .608, -1.17], "suv-large": [-.157, .923, -1.307],
+    "pickup-crew": [.106, 1.148, -1.675],
+  };
+  const cuts = edges[id];
+  if (!cuts) return;
+  const p = body.getAttribute("position"), rows = body.getAttribute("carPart"), tri = body.getIndex()!;
+  const near = (i: number, z: number) => Math.abs(p.getZ(i) - z) < .004 && Math.abs(p.getX(i)) > .58;
+  let end = 0;
+  for (let k = 0; k < tri.count; k += 3) {
+    const a = tri.getX(k), b = tri.getX(k + 1), c = tri.getX(k + 2);
+    if (rows.getX(a) === trim && cuts.some(z => near(a, z) && near(b, z) && near(c, z))) continue;
+    if (k !== end) tri.setXYZ(end, a, b, c);
+    end += 3;
+  }
+  body.setIndex(new BufferAttribute(tri.array.subarray(0, end), 1));
+}
+
 /** `right` seats the driver of a close car on the right. */
 export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boolean, right = false): Promise<CarModel> {
   const [bytes, { GLTFLoader }, { MeshoptDecoder }, more] = await Promise.all([
@@ -135,6 +158,7 @@ export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boo
   }
   const model = { body: join(body, width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
   if (more) {
+    omitDoorTubes(model.body, id, streetCarPart("car_trim"));
     // The paint takes light from the street like the ordinary shell. Its first
     // spare light byte selects the door profile, including after a crash cut.
     const light = model.body.getAttribute("carLight"), parts = model.body.getAttribute("carPart");

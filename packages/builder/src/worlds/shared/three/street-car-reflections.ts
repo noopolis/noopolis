@@ -150,9 +150,14 @@ vec3 carMirror(vec3 p, vec3 ray, float day, float blur){
     float t=dot(centre,ray);
     if(t<=0. || t>range) continue;
     vec3 q=(centre-ray*t)/tree.w;
-    float leaves=sin(21.*q.x+12.*q.z)*sin(19.*q.y+4.*q.z);
-    float crown=1.-smoothstep(.64,1.08,dot(q,q)+.23*leaves);
-    result=mix(result,vec3(.045,.065,.044)*(.18+.82*day),crown*(.89+.10*leaves));
+    // A broad lacquer lobe sees part of the crown, not a row of individual
+    // leaves. Integrate its silhouette over the cone at the tree, as at a wall.
+    float spread=min(1.,blur*t/tree.w);
+    float detail=1.-smoothstep(.015,.13,spread);
+    float leaves=sin(21.*q.x+12.*q.z)*sin(19.*q.y+4.*q.z)*detail;
+    float crown=1.-smoothstep(.64-.60*spread,1.08+1.6*spread,dot(q,q)+.23*leaves);
+    float cover=1.-smoothstep(range-.01-spread*tree.w,range,t);
+    result=mix(result,vec3(.045,.065,.044)*(.18+.82*day),cover*crown*(.89+.10*leaves)/(1.+spread));
   }
   if(lightOn>0. && day<.9 && ray.y>.04){
     float toLamp=(lightFloor+lightSources.x-p.y)/ray.y;

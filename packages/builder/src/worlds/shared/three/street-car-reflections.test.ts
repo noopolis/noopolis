@@ -64,6 +64,8 @@ test("glass and body use the city's shade, weather and lamp positions at both di
     assert.match(shader.fragmentShader, /sunShadowAt\(max\(dot\(normal,sunDir/);
     assert.match(shader.fragmentShader, /sourcesAt\(p.xz/);
     assert.match(shader.fragmentShader, /smoothstep\(0., .08 \+ blur \* t, level\)/, "the eave softens with its distance from the paint");
+    assert.match(shader.fragmentShader, /blur\*t\/tree.w/, "filter reflected leaves over the paint footprint");
+    if (close && !glass) assert.match(shader.fragmentShader, /mix\(normal, sheet,/, "the reflection follows the pressed panel around a handle");
     assert.match(shader.fragmentShader, /carSky.w\*carSurface.z/);
     if (glass && close) {
       assert.match(shader.fragmentShader, /float fresnel = mix\(\.04, \.94, carEdge\)/);

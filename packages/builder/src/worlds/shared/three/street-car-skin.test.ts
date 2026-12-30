@@ -176,3 +176,22 @@ function checkLining(body: BufferGeometry) {
     }
   }
 }
+
+// The five pressed bodies have round trim on the distant models. A painted
+// opening must not have a second, seven millimetre black line beside it.
+for (const [id, centre] of [
+  ["saloon-mid", -.245], ["box-city", -.241], ["hatch-classic", -.375], ["suv-large", -.157], ["pickup-crew", .106],
+] as const) test(id + " has no tube along the centre door edge", async () => {
+  const { body } = await loadCarModel(id, "close", false);
+  try {
+    const p = body.getAttribute("position"), rows = body.getAttribute("carPart"), tri = body.getIndex()!;
+    const trim = streetCarPart("car_trim");
+    for (let k = 0; k < tri.count; k += 3) {
+      const i = tri.getX(k);
+      if (rows.getX(i) !== trim || Math.abs(p.getX(i)) < .61) continue;
+      const points = [i, tri.getX(k + 1), tri.getX(k + 2)];
+      if (points.every(v => p.getY(v) < .48) || points.every(v => p.getY(v) > .84)) continue;
+      assert.ok(points.some(v => Math.abs(p.getZ(v) - centre) > .004), "duplicate trim");
+    }
+  } finally { body.dispose(); }
+});
