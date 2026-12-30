@@ -5,6 +5,8 @@ import type { BodyTraffic, RobotBody } from "../body-parts.ts";
 import { clipOf } from "./figure.ts";
 import type { Library } from "./frame.ts";
 import { loadedPeople, requestLibrary } from "./gate.ts";
+import { loadPeopleFile } from "./files-node.ts";
+import { BONES, readPeople } from "./pack.ts";
 import { splitFigures } from "./split.ts";
 
 let romans: Library;
@@ -36,6 +38,23 @@ describe("the streets of the Romans", () => {
     for (const outfit of ["tunica-poor", "toga", "tunica-femina", "stola-palla", "tunica-opifex", "worker-cloak"] as const) for (let i = 0; i < 20; i++) {
       const one = romans.dress!("crowd." + i, outfit)!, { clips } = one.person;
       for (const [act, clip] of [["walk", "walk"], ["stand", "stand"], ["talk", "stand"], ["phone", "stand"], ["sit", "sit"], ["type", "sit"]] as const) expect(clipOf(one, act), one.person.id + " " + act).toBe(clips[clip]);
+    }
+  });
+  it("let the arms hang while they stand and walk: spread arms pull a toga apart", async () => {
+    const { persons, shape, motion, span: [low, reach] } = await readPeople((await loadPeopleFile("romans"))!);
+    for (const { id, clips, levels: [[first, count]] } of persons) for (const clip of ["stand", "walk"]) {
+      const [from, frames] = clips[clip]!; let wide = 0;
+      for (let f = from; f < from + frames; f += 3) for (let c = first; c < first + count; c += 5) {
+        const k = c * 8, half = (n: number): number => low + (shape[k + (n >> 1)]! >>> (n & 1) * 16 & 65535) / 65535 * reach, x = half(0), y = half(1), z = half(2);
+        let across = 0;
+        for (let n = 0; n < 4; n++) {
+          const by = (shape[k + 4]! >>> n * 8 & 255) / 255; if (!by) continue;
+          const at = (f * BONES + (shape[k + 3]! >>> n * 8 & 255)) * 8, [qx, qy, qz, qw, move] = [0, 1, 2, 3, 4].map((i) => motion[at + i]! / 32767) as [number, number, number, number, number];
+          across += by * (x * (1 - 2 * (qy * qy + qz * qz)) + y * 2 * (qx * qy - qz * qw) + z * 2 * (qx * qz + qy * qw) + move * 4);
+        }
+        wide = Math.max(wide, Math.abs(across));
+      }
+      expect(wide, `${id} ${clip}`).toBeLessThan(.46);
     }
   });
 });
