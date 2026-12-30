@@ -151,16 +151,18 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
   return skyTint(max(c,0.)+pow(1.-face,3.)*.05*ink);
 }`;
 
-// Compression breaks very dark cloth into blocks of slightly different hues. Take only the
-// chroma from the smaller picture, keeping seams and the weave at full resolution.
-const fabric = `vec3 clothColour(vec3 fine,float mask){
-  if(mask<=.01) return fine;
+// ETC1S compression breaks very dark cloth into blocks of slightly different hues. Take only the
+// chroma from the smaller picture on ETC1S packs; UASTC packs set clothSmooth to 0 and pass fine through.
+const fabric = `uniform float clothSmooth;
+vec3 clothColour(vec3 fine,float mask){
+  float m=mask*clothSmooth;
+  if(m<=.01) return fine;
   const vec3 luma=vec3(.2126,.7152,.0722);
   vec3 soft=textureLod(picture,vUv,3.).rgb;
   vec3 clean=soft+dot(fine-soft,luma);
   float grey=1.-smoothstep(.025,.11,max(soft.r,max(soft.g,soft.b))-min(soft.r,min(soft.g,soft.b)));
   clean=mix(clean,vec3(dot(fine,luma)),grey*.8);
-  return mix(fine,clamp(clean,0.,1.),mask);
+  return mix(fine,clamp(clean,0.,1.),m);
 }`;
 
 export const crowdFragment = (near: boolean): string => `${cityChunk}
