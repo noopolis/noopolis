@@ -7,6 +7,7 @@ import {
 } from "three";
 import type { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { loadVenueModel } from "#venue-models";
+import { requestLibrary } from "./library/index.ts";
 import { renderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting } from "./scene-frame.ts";
@@ -137,6 +138,7 @@ export class VenueGlbLayer {
   /** Do not clear the canvas between the first indoor frame and the arrival of the last chair. */
   hold(view: AxisView): boolean {
     if (!hallSpot(view)) return false;
+    requestLibrary();
     const hall = this.zones.get("plenary")!;
     this.ensureZoneLoaded(hall, view.w < 640);
     return !hall.failed && hall.readyCount < hall.spec.assets.length;

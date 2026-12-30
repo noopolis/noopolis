@@ -1,5 +1,5 @@
 import { eyeCamera } from "../layout/index.ts";
-import { groundsInView } from "./doral-entrance-host.ts";
+import * as library from "./library/index.ts";
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { Group, Raycaster, Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
@@ -7,7 +7,7 @@ import { DoralAerialGround } from "./doral-aerial-ground.ts";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { DoralEntranceLayer } from "./doral-entrance-layer.ts";
 import { CourtView } from "./doral-textures.ts";
-import { DoralSceneHost } from "./doral-entrance-host.ts";
+import { DoralSceneHost, groundsInView } from "./doral-entrance-host.ts";
 import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
 import { hallSpot } from "./venue-zones.ts";
@@ -159,4 +159,20 @@ test("the porch hides the site maps until the eye turns or rises", () => {
   expect(groundsInView(approach)).toBe(false);
   expect(groundsInView({ ...approach, front: [0, 0, 1] })).toBe(true);
   expect(groundsInView({ ...approach, perspective: { ...approach.perspective!, eye: [-140.875, 9.5, -12.75] } })).toBe(true);
+});
+
+test("the fitted city defers the air maps and the hall loads its seated figures independently of street walkers", () => {
+  const flat = { ...view };
+  delete flat.perspective;
+  expect(groundsInView(flat)).toBe(false);
+  expect(groundsInView({ ...flat, scale: 6 })).toBe(true);
+  const libraryLoad = vi.spyOn(library, "requestLibrary").mockImplementation(() => {});
+  const layer = new VenueGlbLayer({} as WebGLRenderer);
+  try {
+    layer["ensureZoneLoaded"] = () => {};
+    layer.hold(flat);
+    expect(libraryLoad).not.toHaveBeenCalled();
+    layer.hold(view);
+    expect(libraryLoad).toHaveBeenCalledOnce();
+  } finally { libraryLoad.mockRestore(); layer.dispose(); }
 });
