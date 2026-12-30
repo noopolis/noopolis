@@ -1,8 +1,8 @@
-import { pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
+import { initialPantryStaples, pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 
 export type { Staple };
-export type PantryStock = Record<Staple, number>;
+export type PantryStock = Record<typeof initialPantryStaples[number], number> & Partial<Record<Staple, number>>;
 
 interface Options {
   homes: Iterable<string | { id: string }>;
@@ -18,7 +18,7 @@ function initialStock(key: string): PantryStock {
     yerba: portions("yerba", 14), coffee: portions("coffee", 12), tea: portions("tea", 12), vegetables: portions("vegetables", 5),
     lentils: portions("lentils", 6), fruit: portions("fruit", 5),
   };
-  const ranked = staples.filter(item => item !== "tea").sort((a, b) => hash(key + "/rank/" + a) - hash(key + "/rank/" + b));
+  const ranked = initialPantryStaples.filter(item => item !== "tea").sort((a, b) => hash(key + "/rank/" + a) - hash(key + "/rank/" + b));
   const count = 1 + hash(key + "/count") % 2;
   for (const item of ranked.slice(0, count)) stock[item] = hash(key + "/low/" + item) % 2;
   return stock;
@@ -37,10 +37,10 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     const label = itemOrAction.toLowerCase().replaceAll("_", " ");
     if (/\bboil water\b/.test(label)) return false;
     const available = (...choices: Staple[]) => choices.find((item) => free(homeId, item) > 0);
-    const item = pantryStaple(label) ?? (/\bsnack\b/.test(label) ? available("fruit", "bread")
+    const item = pantryStaple(label) ?? (/\bsnack\b/.test(label) ? available("fruit", "bread", "crackers", "yogurt")
       : /\b(cook|cooking|heat food)\b/.test(label) ? available("vegetables", "lentils", "flour") : undefined);
     if (!item || free(homeId, item) <= 0) return false;
-    stock[item] -= 1;
+    stock[item] = (stock[item] ?? 0) - 1;
     log?.("pantry-consumed", { homeId, item, remaining: stock[item] });
     return true;
   }
@@ -50,8 +50,8 @@ export function createPantrySystem({ homes, seed, log }: Options) {
   const pending = new Map<string, { homeId: string; ingredient: Staple | "prepared"; action: string }>();
   const ingredients: Record<string, readonly (Staple | "prepared")[]> = {
     "make mate": ["yerba"], "make coffee": ["coffee"], "make tea": ["tea"],
-    "get snack": ["fruit", "bread", "milk"], cook: ["vegetables", "lentils", "pasta", "eggs", "flour"],
-    "heat food": ["vegetables", "lentils", "pasta"], eat: ["prepared", "bread", "fruit", "milk"],
+    "get snack": ["fruit", "bread", "milk", "crackers", "yogurt"], cook: ["vegetables", "lentils", "pasta", "eggs", "flour"],
+    "heat food": ["vegetables", "lentils", "pasta"], eat: ["prepared", "bread", "fruit", "milk", "crackers", "yogurt"],
   };
   // A held portion is still in physical stock until settlement. Do not offer it twice.
   function free(homeId: string, item: Staple | "prepared") {
@@ -87,7 +87,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     } else {
       const stock = kitchens.get(homeId);
       if (!stock) return;
-      stock[ingredient]--;
+      stock[ingredient] = (stock[ingredient] ?? 0) - 1;
       log?.("pantry-consumed", { homeId, item: ingredient, remaining: stock[ingredient], taskId });
       if (action === "get snack" || action === "cook" || action === "heat food") {
         prepared.set(homeId, (prepared.get(homeId) ?? 0) + 1);
@@ -104,8 +104,8 @@ export function createPantrySystem({ homes, seed, log }: Options) {
       const packages = typeof entry === "string" ? 1 : entry.count ?? 1;
       const qty = packages * pantryUnitsPerPackage(raw);
       const item = pantryStaple(raw);
-      if (!item || !Number.isSafeInteger(packages) || packages <= 0 || !Number.isSafeInteger(stock[item] + qty)) continue;
-      stock[item] += qty;
+      if (!item || !Number.isSafeInteger(packages) || packages <= 0 || !Number.isSafeInteger((stock[item] ?? 0) + qty)) continue;
+      stock[item] = (stock[item] ?? 0) + qty;
       log?.("pantry-restocked", { homeId, item, added: qty, remaining: stock[item], ...(task && { ...task, sourceLabel: raw }) });
     }
   }
@@ -115,7 +115,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     if (room !== "kitchen" || !stock) return "";
     const empty = staples.filter((item) => stock[item] === 0);
     const low = staples.filter((item) => free(homeId, item) === 1);
-    const busy = staples.filter((item) => stock[item] > 0 && free(homeId, item) === 0);
+    const busy = staples.filter((item) => (stock[item] ?? 0) > 0 && free(homeId, item) === 0);
     const needs = [];
     if (empty.length) needs.push("out of " + empty.join(", "));
     if (low.length) needs.push("low on " + low.join(", "));
@@ -129,7 +129,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     consume, restock, describe, reserve, claim, settle,
     contents(homeId: string) {
       const stock = kitchens.get(homeId);
-      return stock ? "In the kitchen (available portions): " + staples.map(item => item + " " + free(homeId, item)).join(", ") + ", prepared " + free(homeId, "prepared") + "." : "";
+      return stock ? "In the kitchen (available portions): " + staples.filter(item => stock[item] !== undefined).map(item => item + " " + free(homeId, item)).join(", ") + ", prepared " + free(homeId, "prepared") + "." : "";
     },
     stockOf(homeId: string) {
       const stock = kitchens.get(homeId);
