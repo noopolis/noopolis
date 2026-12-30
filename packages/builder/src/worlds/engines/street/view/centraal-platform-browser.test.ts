@@ -166,17 +166,28 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
     await dock(page, false);
   };
   // Doors open over DOOR_TICKS and riders rise and walk the aisle before stepping out onto the platform mid-dwell.
-  let chosen: Arrival | undefined;
+  // With working multi-mode transfers, Sprinter tick 26 alightings rise from 840 to 1,081, raising secondsScale so
+  // alighting starts and completes earlier in the dwell; scan from tick + 1 for the first mid-alighting pair.
+  const scanPoints: readonly [number, number][] = [[1, 0.25], [1, 0.5], [1, 0.75], [2, 0.25]];
+  let chosen: Arrival | undefined, firstPoint: [number, number] | undefined;
   for (const candidate of candidates) {
-    await settle(candidate.tick + 2, 0.25);
-    if (await standing(page, candidate)) { chosen = candidate; break; }
-    await dock(page, true);
+    for (const [offset, fraction] of scanPoints) {
+      const targetTick = candidate.tick + offset;
+      const currentTick = Number(await readyTick(page).getAttribute("data-capture-ready-tick"));
+      if (targetTick < currentTick) continue;
+      await settle(targetTick, fraction);
+      if (await standing(page, candidate)) { chosen = candidate; firstPoint = [offset, fraction]; break; }
+      await dock(page, true);
+    }
+    if (chosen) break;
   }
-  assert.ok(chosen, `a train must set riders down at the platform by ${clockAt(lastTick)} (${candidates.map(c => c.train + "@" + c.tick + ": " + c.riders.size).join(", ")})`);
+  assert.ok(chosen && firstPoint, `a train must set riders down at the platform by ${clockAt(lastTick)} (${candidates.map(c => c.train + "@" + c.tick + ": " + c.riders.size).join(", ")})`);
+  const [firstOffset, firstFraction] = firstPoint;
+  const secondPoint: [number, number] = firstFraction + 0.25 < 1 ? [firstOffset, firstFraction + 0.25] : [firstOffset + 1, 0];
   const shots: { picture: PNG; riders: string[] }[] = [];
-  for (const [fraction, name] of [[0.25, "a"], [0.5, "b"]] as const) {
-    if (name === "b") await settle(chosen.tick + 2, fraction);
-    const proven = await proveFrame(page, cdp, chosen, `frame ${name} (${chosen.train} at ${clockAt(chosen.tick + 2)})`);
+  for (const [point, name] of [[firstPoint, "a"], [secondPoint, "b"]] as const) {
+    if (name === "b") await settle(chosen.tick + point[0], point[1]);
+    const proven = await proveFrame(page, cdp, chosen, `frame ${name} (${chosen.train} at ${clockAt(chosen.tick + point[0])})`);
     await dock(page, true);
     await writeFile(path.join(outDir, `centraal-platform-${name}.png`), PNG.sync.write(proven.picture));
     shots.push(proven);
