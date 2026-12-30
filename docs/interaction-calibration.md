@@ -260,3 +260,20 @@ Select a run or a comparison bar. A dash indicates no applicable observations. T
 The shipped packs set `requireInteraction: true`. Missing decision evidence, lack of an audible interaction, a wholly censored task history or missing body coverage leaves the aggregate score and grade null. Independent violations still appear. A pass verifies only the applicable consistency checks.
 
 Run the [offline regression tests](../packages/model/src/measure/behavior-audit.test.ts) for changes that affect time, evidence or censoring. Do not optimize the simulator to match the number of spoken lines or tool calls in these recordings.
+
+## When two people pass each other indoors
+
+One tick can contain two decisions followed by two changes of room. Both people can act on a view from before either move. Settled body frames cannot recover which move happened first. The [crossing check](../packages/model/src/measure/room-crossings.ts) requires uninterrupted adjacent frames for each actor, two awake indoor moves at the same location, exactly one matching spot event per person and the order of those events. A swap across the same boundary counts once. Arrivals from outside and moves to the doorstep are outside this measure. A crossing on a coarse tick need not have been simultaneous.
+
+The order distinguishes a room that briefly held both people from an arrival after the exit. With the new instrumentation, the entry record names who could see that move and a later prompt can carry a matching note. The audit shows whether both decision prompts predated the moves, whether the entrant crossed the observer's line of sight and whether both the entry ID and wording occurred at the observer's next decision. There is no requirement to react. An older trace does not establish whether the event was seen. The simulator retains up to four such sightings for one turn, at most two minutes, for an awake observer still at that home who no longer sees the entrant. These bounds are modeling choices.
+
+### Household presence
+
+`eval` and `eval:timeline` accept `--scene` for the original project. With a matching review background, the [household check](../packages/model/src/measure/household-presence.ts) uses explicit child roles and household membership. A sibling counts as another resident. Each observed interval for that child is one of the following.
+
+- The child is inside with at least one other resident. They may be asleep or in separate rooms.
+- The child is inside with no other resident inside. At least one other resident is recorded at the threshold.
+- The child is inside with all other residents away. The report lists any other people recorded inside during the interval and preserves intervals still in progress at the cutoff.
+- The child is elsewhere, including at the threshold, or the evidence is insufficient. Missing bodies and unlocated motionless actors leave holes in coverage.
+
+A visitor could be absent from the cast. A position at the entrance can be represented in a living room. The measure says who was recorded in the unit, without assigning responsibility or deciding whether a child was supervised. It has no effect on the consistency score. Omit `--scene` for a run without a matching background.
