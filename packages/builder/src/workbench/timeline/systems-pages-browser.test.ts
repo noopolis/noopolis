@@ -51,7 +51,7 @@ describe.skipIf(!driver)("V33 Systems overview, Services and Interventions", () 
     await roles.nth(1).click();
     await page.locator('[data-systems-page="services"]').waitFor();
     const names = await page.locator('[data-systems-page="services"] .activity-system-meta strong').allInnerTexts();
-    assert.deepEqual(names, ["Weather", "Daylight cycle", "Public transport", "Chat rooms", "Agent memory"]);
+    assert.deepEqual(names, ["Weather", "Daylight cycle", "Public transport", "Road traffic", "Chat rooms", "Agent memory"]);
     await page.locator('[data-system="weather"] button.activity-system-row').click();
     const form = page.getByRole("group", { name: "Weather settings" });
     await form.getByLabel("Weather", { exact: true }).selectOption("scripted");

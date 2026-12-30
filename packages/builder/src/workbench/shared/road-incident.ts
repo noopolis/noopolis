@@ -17,5 +17,5 @@ export function seesIncident(at: number[] | undefined, value: unknown): boolean 
 }
 
 export function findIncident([x, z]: readonly [number, number]): void {
-  window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: { cityAnchor: [x, .32, z], zoom: 50, tilt: .8 } }));
+  window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: { cityAnchor: [x, .32, z], ground: true, zoom: 50, tilt: .8 } }));
 }

@@ -76,13 +76,18 @@ export function SessionSystemsTab({
     { id: "daylight", name: "Daylight cycle", active: Boolean(daylight), detail: daylight ? `${daylight.phase.charAt(0).toUpperCase() + daylight.phase.slice(1)} · ${Math.round(daylight.light * 100)}% light` : "Off", settings: section("daylight") },
     { id: "transit", name: "Public transport", active: transitActive, detail: transitActive ? `${bodies.length} active vehicle${bodies.length === 1 ? "" : "s"}` : "Off",
       ...(hasTransitSettings(project, input) ? { settings: section("transit") } : {}) },
+    ...(input.settings.vehiclesByHour ? [{
+      id: "traffic", name: "Road traffic", active: Boolean(project.liveSession?.accidents),
+      detail: project.liveSession?.accidents ? "Accidents · On" : "Accidents · Off",
+      settings: section("traffic"),
+    }] : []),
     { id: "moltnet", name: technical ? "Moltnet rooms" : "Chat rooms", active: rooms.length > 0, detail: roomCount ? `${roomCount} room${roomCount === 1 ? "" : "s"}` : rooms.length ? `${rooms.length} network${rooms.length === 1 ? "" : "s"}` : "None configured",
       ...(owners.length ? { settings: <EditorLinks note="Rooms are set on the group that owns them." ids={owners} project={project} /> } : {}) },
     { id: "mneme", name: technical ? "Memory (Mneme)" : "Agent memory", active: remembering.length > 0, detail: remembering.length ? `${remembering.length} agent${remembering.length === 1 ? "" : "s"} linked` : "Standby",
       ...(remembering.length ? { settings: <EditorLinks note="Memory is set in each agent's Mind tab." ids={remembering.map((p) => p.id)} project={project} tab="memory" /> } : {}) },
   ];
   const services = serviceRows(systems.map((row) => ({ ...row, configurable: !!row.settings })));
-  const street = !!document.querySelector(MAP + " .city-intervene-toggle");
+  const street = typeof document !== "undefined" && !!document.querySelector(MAP + " .city-intervene-toggle");
   const interventions = interventionRows(street);
   const go = (next: SystemsPage): void => {
     setOpen("");

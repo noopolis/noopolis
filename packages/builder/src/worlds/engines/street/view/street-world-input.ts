@@ -6,6 +6,8 @@ import { zoomAt } from "../../../shared/three/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
 import { bindOrbitInput, placeAt, bindStreetDrop } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "../layout/street-scene.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import { cityMapLoaded } from "../layout/city-map-data.ts";
 import type { StreetOverlay } from "./city-floor-view.ts";
 import { insideCutaway } from "./city-floor-view.ts";
 import { pivotForOrbit } from "./street-pivot.ts";
@@ -234,6 +236,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     if (!(event instanceof CustomEvent) || !event.detail || typeof event.detail !== "object") return;
     const pose = event.detail as {
       cityAnchor?: readonly number[] | null;
+      ground?: boolean;
       yaw?: number;
       tilt?: number;
       zoom?: number;
@@ -245,7 +248,9 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     flight.cancel();
     if (pose.cityAnchor === null) ui.cityAnchor = null;
     else if (Array.isArray(pose.cityAnchor) && pose.cityAnchor.length >= 3 && pose.cityAnchor.every((n) => typeof n === "number" && Number.isFinite(n))) {
-      ui.cityAnchor = [pose.cityAnchor[0]!, pose.cityAnchor[1]!, pose.cityAnchor[2]!];
+      const map = pose.ground && city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
+      const lift = map?.hasTerrain ? map.groundOffset(pose.cityAnchor[0]!, pose.cityAnchor[2]!) : 0;
+      ui.cityAnchor = [pose.cityAnchor[0]!, pose.cityAnchor[1]! + lift, pose.cityAnchor[2]!];
     }
     if (typeof pose.yaw === "number" && Number.isFinite(pose.yaw)) ui.yaw = pose.yaw;
     if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) ui.tilt = Math.max(0.14, clampTilt(pose.tilt));
