@@ -44,6 +44,7 @@ import { cityTreeField } from "./city-tree-field.ts";
 import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
+import { yardLook } from "./city-yards-late.ts";
 import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
@@ -216,8 +217,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     }
     const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city)));
     const yard = cityYardTreeField(map);
-    const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
-    return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);
+    const look = yardLook(map), sources = [street, yard, look?.cityYardPlants(map) ?? null].filter((s): s is NonNullable<typeof s> => s !== null);
+    const joined = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null;
+    return (trees = look && joined ? look.withTileYards(map, joined, cityYardTreeField) : joined);
   };
   return {
     tiles,
@@ -320,6 +322,11 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
   if (sheds?.length) {
     yield;
     yield* drawYardStructuresInSteps(sink, map, sheds, [], []);
+    const extensions = yardLook(map)?.yardExtensions(map, sheds);
+    if (extensions?.length) {
+      const around = extensions.flatMap(({ box }) => index.housesIn([box[0] - 0.1, box[1] + 0.1, box[2] - 0.1, box[3] + 0.1]));
+      yield* drawBuildingsInSteps(sink, { facades, red: index.red }, extensions, [...new Set(around)], index.outlineOf, options, map);
+    }
   }
   const flats = detailedRome(map.city) ? laySlopes(sink.result()) : sink.result();
   return { flats, ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };

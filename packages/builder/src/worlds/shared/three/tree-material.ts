@@ -170,9 +170,11 @@ void main(){
   sunShadowSoft=leaf ? .38 : .08;
   vec3 base=ink;
   if(detailed && leaf){
-    vec2 reach=mix(crownReach(card),vec2(1.),nightGlow);
-    base=mix(crownInk(ink),ink,nightGlow)*reach.y;
-    light=(card ? .8 : .42+.42*abs(ndl))*reach.x/reach.y;
+    float fine=card ? top*amsterdamWater : 0.;
+    vec2 reach=mix(crownReach(card,fine),vec2(1.),nightGlow);
+    vec3 leafInk=fine>0. ? ink*mix(1.,.82,fine) : ink;
+    base=mix(crownInk(leafInk),leafInk,nightGlow)*reach.y;
+    light=(card ? mix(.8,.6,fine) : .42+.42*abs(ndl))*reach.x/reach.y;
     sunShadowSoft=.2;
   }
   vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
