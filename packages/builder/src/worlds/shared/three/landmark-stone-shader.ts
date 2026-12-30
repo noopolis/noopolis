@@ -279,12 +279,12 @@ void main(){
   bool hall=floodBands[1].x<25.,hf=hall&&kind==PLASTER&&vKind.y==255,gf=kind==RELIEF&&vKind.y==(hall?255:248),gable=gf||hf;
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
   if(gf){float ao=abs(vCastTangent.w)>.5?clamp(abs(vCastTangent.w)-1.,.25,1.):clamp(vOpen,.25,1.);ink*=mix(.28,1.,smoothstep(.25,.95,ao));}else if(vKind.z==254&&abs(vCastTangent.w)>.5)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
-  if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85); if(!niche&&!gable&&kind==RELIEF)ink*=.88;
+  if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85); if(hall&&!niche&&!gable&&kind==RELIEF)ink*=.88;
   vec3 lit=sunShade(ink,N,false,shadowVis);
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
   if(hall&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE||(kind==RELIEF&&vOwn.x>29.5)))open=.24+.76*open;
-  if(gable)open=.88;else if(kind==RELIEF&&!niche&&!hall)open=.55+.45*open; // A carved front sees the sky of its wall, not of the gap behind it.
+  if(gable)open=.88;
   if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;

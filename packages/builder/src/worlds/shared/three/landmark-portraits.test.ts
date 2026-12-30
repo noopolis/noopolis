@@ -324,7 +324,7 @@ it("binds sculpted gable stone strictly to portrait slots with zero height check
   expect(gableLine).not.toMatch(/vOwn\.y\s*[<>]/);
   expect(gableLine).toContain("vKind.y==(hall?255:248)");
   expect(stoneFragmentShader).toContain("clamp(vOpen,.25,1.)");
-  expect(stoneFragmentShader).toContain("if(gable)open=.88;else if(kind==RELIEF&&!niche&&!hall)open=.55+.45*open;");
+  expect(stoneFragmentShader).toContain("if(gable)open=.88;");
 });
 
 it("keeps every non-gable relief uniform foot to head", async () => {

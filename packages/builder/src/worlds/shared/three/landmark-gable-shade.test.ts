@@ -69,3 +69,21 @@ it.each([
   };
   for (const [name, shade] of Object.entries(others)) expect(Math.abs(shade - near), `${name} against near`).toBeLessThan(.012);
 });
+
+it.each(["deutscher-dom-near", "franzoesischer-dom-near"])("gives the reliefs on the walls of %s the sky of their wall from foot to head", async (building) => {
+  const [base] = await meshes(building), c = base!.geometry.getAttribute("color"), p = base!.geometry.getAttribute("position");
+  const sites = new Map<number, { sky: number[]; top: number }>();
+  for (let i = 0; i < c.count; i++) {
+    const id = Math.round(c.getW(i) * 255);
+    // The sculpted gable carries its own baked hollows.
+    if (Math.round(c.getX(i) * 255) !== 13 || id === 255 || Math.round(c.getZ(i) * 255) === 248) continue;
+    const site = sites.get(id) ?? { sky: [], top: 0 };
+    site.sky.push(c.getY(i));
+    site.top = Math.max(site.top, p.getY(i));
+    sites.set(id, site);
+  }
+  // The figures low down stand inside real niches and stay in their shade.
+  const walls = [...sites.values()].filter(({ top }) => top > 8.2);
+  expect(walls.length).toBeGreaterThan(10);
+  for (const { sky } of walls) expect(Math.min(...sky)).toBeGreaterThan(.4);
+});
