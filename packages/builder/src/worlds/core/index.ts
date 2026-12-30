@@ -22,3 +22,4 @@ export * from "./world-debug.ts";
 export * from "./world-engine.ts";
 export * from "./frame-budget.ts";
 export * from "./load-retry.ts";
+export * from "./retry-pause.ts";

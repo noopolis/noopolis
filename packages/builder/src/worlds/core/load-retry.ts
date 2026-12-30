@@ -121,7 +121,3 @@ export function installLoadRetry(options: LoadRetryOptions = {}): void {
   if (nativeFetch) host.fetch = createRetryFetch(nativeFetch, opts);
   host.__nImp = createRetryImport((url) => import(/* @vite-ignore */ url), nativeFetch, opts);
 }
-
-/** Cooldown gate so a layer whose load still failed can ask again later without looping every frame. */
-export const LAYER_RETRY_MS = 5_000;
-export const nowMs = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());

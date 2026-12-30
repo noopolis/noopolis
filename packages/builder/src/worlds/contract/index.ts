@@ -86,15 +86,4 @@ export {
   type SentimentTracker, type SentimentTrackerInput, type SentimentTrackerOptions, type SentimentVitalsLike,
 } from "../core/index.ts";
 export { finishSteps, inOneStep, type Steps, type WorkSteps } from "../core/index.ts";
-export {
-  createRetryFetch,
-  createRetryImport,
-  installLoadRetry,
-  isHashedAssetPath,
-  LAYER_RETRY_MS,
-  nowMs,
-  ownHttpUrl,
-  RETRY_DELAYS,
-  withRetryParam,
-  type LoadRetryOptions,
-} from "../core/index.ts";
+export { installLoadRetry, type LoadRetryOptions } from "../core/index.ts";
