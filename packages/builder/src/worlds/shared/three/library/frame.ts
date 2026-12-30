@@ -4,7 +4,9 @@ import type { AxisView, Point, SceneCamera } from "../../layout/index.ts";
 import type { ProfileLook } from "../../../core/index.ts";
 import type { PeopleData } from "./pack.ts";
 
-export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit";
+/** On a bike whose saddle is high or low, behind the box of a cargo bike, or on a scooter. */
+export type Ride = "ride" | "ridelow" | "ridebox" | "scooter";
+export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit" | "type" | Ride;
 
 export interface Figure {
   id: string;
@@ -14,10 +16,14 @@ export interface Figure {
   /** World units a metre. */
   unit: number;
   act: Act;
-  /** The way walked so far, world units. */
+  /** The way walked or rolled so far, world units. */
   stride: number;
   /** Lit as a body in a room (1) instead of the street (0). */
   room: number;
+  /** How far a rider leans to their right with the bike, radians. */
+  lean?: number;
+  /** A child: with a body of their own (child.ts). */
+  child?: boolean;
   /** What the profile of a named agent gives their look; none for the crowd. */
   profile?: ProfileLook | undefined;
 }

@@ -171,9 +171,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const pixelsAt = (size: number, depth: number): number =>
         eye && Number.isFinite(depth) ? size * scale * eye.focal / Math.max(eye.near, -depth) : size * scale * camera.scale;
       const namedLod = walkerLod(robotPx), crowdLod = walkerLod(robotPx, true);
-      const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
+      const groupFades = eye && city.mapCity === "rome" && renderLook() === "detailed";
+      const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale), dotLift = 0.55 * scale;
       const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
-      const dotLift = 0.55 * scale;
       const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
       let dotCount = 0;
       let drawnWalkers = 0;
@@ -196,10 +196,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
-        const marked = named || guide || id === selectedId, small = library && !marked && tall < SMALL_PX && library.wears(id);
-        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit * (child ? .7 : 1), stride: at[4]!, room: existing?.windowLit ? 1 : 0,
+        const marked = named || guide || id === selectedId, small = library && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
+        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
             act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
-        const { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        let { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        const distant = groupFades && !marked && robotAlpha > 0 && dotAlpha > 0;
+        if (distant) { robotAlpha = (Math.floor(robotAlpha * 32) + .5) / 32; dotAlpha = 1 - robotAlpha; }
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS;
@@ -215,7 +217,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           if (dog) robots.push(parkDog(id, at, scale, robotAlpha));
           if (existing) {
             const baseAlpha = typeof existing.alpha === "number" ? existing.alpha : 1;
-            robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha } : existing);
+            robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha, distant } : existing);
           } else {
             robots.push({
               id,
@@ -229,7 +231,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               ...(guide && { guide: true }),
               ...(activity && { activity }),
               ...(activity === "sitting" && { posture: "seated" }),
-              ...(robotAlpha < 1 && { alpha: robotAlpha }),
+              ...(robotAlpha < 1 && { alpha: robotAlpha, distant }),
             });
           }
         }

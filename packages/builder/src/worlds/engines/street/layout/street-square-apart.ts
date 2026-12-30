@@ -1,8 +1,28 @@
 // People who stay on a square choose their places on their own, and those who cross it walk straight: two could end up
 // inside each other. Whoever comes too close makes room, more the closer they are, so nobody jumps.
 import { CITY_UNIT } from "@noopolis/model";
+import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
+import { pointInRing } from "./city-map-plane.ts";
+import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 
-interface Pose { readonly id: string; readonly x: number; readonly y: number; readonly z: number; readonly activity: string; readonly heading: number; readonly moving: boolean }
+// What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
+export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting" | "smoking";
+
+export interface SquarePose {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly dog?: boolean;
+  readonly moving: boolean;
+  readonly stride: number;
+  readonly activity: SquareActivity;
+  // People in the gathering this person stands in (1 when alone or walking).
+  readonly groupSize: number;
+}
+
+type Pose = Pick<SquarePose, "id" | "x" | "y" | "z" | "heading" | "moving"> & { readonly activity: string };
 const APART = .56 / CITY_UNIT, FLOOR = .5, ROUNDS = 6;
 /** From how far ahead somebody who walks begins to go round another. */
 const AHEAD = 1.4 / CITY_UNIT;
@@ -45,4 +65,61 @@ export function keepApart<T extends Pose>(poses: readonly T[], fixed: (id: strin
     }
   }
   return moved ? poses.map((pose, i) => at[i * 2] === pose.x && at[i * 2 + 1] === pose.z ? pose : { ...pose, x: at[i * 2]!, z: at[i * 2 + 1]! }) : [...poses];
+}
+
+type Block = (x: number, z: number) => boolean;
+interface Walk {
+  area: CrowdPlaceArea; road: Block | undefined; seed: string; scale: number; tick: number;
+  from: SquarePose[]; to: SquarePose[];
+}
+const paths = new WeakMap<object, Walk>();
+// One second of the crowd clock. Between two choices only the feet and the turn advance.
+const STEP = 1 / CROWD_CLOCK_SECONDS;
+
+/** Keep the free places and the next step of each walk until somebody arrives or the plan changes.
+ *  Recheck the intervening ground on a walk: two clear ends can be on opposite sides of a kerb. */
+export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: string, scale: number, time: number,
+  fixed: (id: string) => boolean, at: (tick: number) => SquarePose[], road?: Block, memory?: object): SquarePose[] {
+  const plan = (tick: number): SquarePose[] => clearObstacles(keepApart(at(tick), fixed), area, road);
+  if (!area.obstructed || !memory) return plan(time);
+  const tick = Math.floor(time / STEP);
+  const known = paths.get(memory);
+  const same = known && known.area === area && known.seed === seed && known.scale === scale && known.road === road
+    && known.from.length === ids.length && known.from.every((p, i) => p.id === ids[i]);
+  let walk = same && known.tick === tick ? known : undefined;
+  if (!walk) {
+    const from = same && known.tick + 1 === tick ? known.to : plan(tick * STEP);
+    walk = { area, road, seed, scale, tick, from, to: plan((tick + 1) * STEP) };
+    paths.set(memory, walk);
+  }
+  const { from, to } = walk, t = time / STEP - tick;
+  return from.map((a, i) => {
+    const b = to[i]!;
+    if (!t || (a.x === b.x && a.z === b.z && a.heading === b.heading)) return a;
+    const dx = b.x - a.x, dz = b.z - a.z, x = a.x + dx * t, z = a.z + dz * t;
+    if ((dx || dz) && (road?.(x, z) || area.obstructed!(x, z))) return t < .5 ? a : b;
+    const turn = b.heading - a.heading;
+    return { ...a, x, z, y: a.y + (b.y - a.y) * t, heading: a.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) * t,
+      stride: b.stride > a.stride ? a.stride + (b.stride - a.stride) * t : a.stride };
+  });
+}
+
+/** The last step of a group or the line between two groups can reach an obstacle even when both centres are clear. */
+function clearObstacles<T extends Pose>(poses: T[], area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): T[] {
+  const { obstructed, ring } = area;
+  if (!obstructed || !ring) return poses;
+  for (const [i, pose] of poses.entries()) {
+    if (pose.activity === "sitting" || !(blocked?.(pose.x, pose.z) || obstructed(pose.x, pose.z))) continue;
+    // A small step clears a chair. Widen the search quickly across a garden or a pond.
+    search: for (let radius = APART / 2; radius <= 2 * Math.hypot(area.halfW, area.halfD); radius *= 1.5) {
+      for (let j = 0; j < 8; j++) {
+        const angle = j * Math.PI / 4, x = pose.x + radius * Math.cos(angle), z = pose.z + radius * Math.sin(angle);
+        if (!pointInRing([x, z], ring) || blocked?.(x, z) || obstructed(x, z)) continue;
+        if (poses.some((p) => p !== pose && (p.x - x) ** 2 + (p.z - z) ** 2 < APART ** 2)) continue;
+        poses[i] = { ...pose, x, z, y: area.y + (area.rise?.(x, z) ?? 0) };
+        break search;
+      }
+    }
+  }
+  return poses;
 }
