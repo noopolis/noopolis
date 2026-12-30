@@ -1,8 +1,5 @@
-import type { BehaviorEvalReport, ObserverTimeline } from "@noopolis/model";
-import { timelineApp } from "./timeline-app.ts";
-
-export type TimelineRun = ObserverTimeline & { name: string } &
-  Pick<BehaviorEvalReport, "packId" | "passed" | "coverage" | "failedGates" | "missingEvidence">;
+import { timelineApp, type TimelineRun } from "./timeline-app.ts";
+export type { TimelineRun } from "./timeline-app.ts";
 
 /** Text from speech, names and scene descriptions must never be parsed as page markup or executable code. */
 export function timelineHtml(runs: TimelineRun[]) {

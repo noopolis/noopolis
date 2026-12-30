@@ -43,6 +43,8 @@ const ENTRY_POINTS = [
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
   "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills|pages-release-marker|ci-plan|ci-ffmpeg|commit-policy|summarize-nightly|run-nightly-shard|vitest-software-gl)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
+  "^packages/model/scripts/interaction-controls/(turns|reuse)\\.ts$", // eval:turns and eval:reuse
+  "^packages/noopolis/scripts/interaction-(timeline|review|replies|mutations)\\.ts$", // local recording review commands
   "^packages/noopolis/scripts/(check-simulation|agent-smoke)\\.ts$", // the skill's check and the agent smoke run, run with node
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",

@@ -55,12 +55,21 @@ export interface AgentMindSpec {
   stationary?: boolean;
 }
 
+/** Where the other body is, seen by the walker: at its side, a step ahead or behind on the same way, or going past. */
+export type EncounterRelation = "together" | "ahead" | "behind" | "passing";
+export interface NearbyEncounter {
+  id: string;
+  where: string;
+  relation?: EncounterRelation | undefined;
+  distanceM?: number | undefined;
+}
+
 export interface Whereabouts {
   sleeping?: boolean; activity?: string | undefined; place?: string; from?: string; to?: string; progress?: number; moving: boolean;
   /** Current 3D vertical elevation (scene units), used for cross-floor stairwell rendezvous. */
   y?: number | undefined;
   riding?: Riding | undefined;
-  nearby?: readonly { id: string; where: string; relation?: "together" | "ahead" | "behind" | "passing" | undefined; distanceM?: number | undefined }[] | undefined;
+  nearby?: readonly NearbyEncounter[] | undefined;
 }
 
 /** What a body sees of the live world: the clock, the places and where each agent is. */

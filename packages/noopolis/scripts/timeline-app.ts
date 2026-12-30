@@ -1,4 +1,7 @@
-import type { TimelineRun } from "./timeline-page.ts";
+import type { BehaviorEvalReport, ObserverTimeline } from "@noopolis/model";
+
+export type TimelineRun = ObserverTimeline & { name: string } &
+  Pick<BehaviorEvalReport, "packId" | "passed" | "coverage" | "failedGates" | "missingEvidence">;
 
 // Serialized as one isolated function for offline review. Keep all dependencies inside.
 export function timelineApp() {

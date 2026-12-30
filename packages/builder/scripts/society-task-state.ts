@@ -1,0 +1,28 @@
+/** The physical task and the reason to pay attention have independent lifetimes. */
+export interface HomeTask {
+  agent: string;
+  taskId: string;
+  place: string;
+  room: string;
+  prop: string;
+  action: string;
+  startedSec: number;
+  durationSec: number;
+}
+
+export const EXCLUSIVE = new Set(["kettle", "stove", "shower", "sewing table", "cello case"]);
+
+/** An observer can see occupied equipment in the same room, without seeing another person's plan. */
+export function visibleWork(active: ReadonlyMap<string, HomeTask>, id: string, place: string | undefined, room: string | undefined,
+  nameOf: (who: string) => string, now: number) {
+  const exclusive = new Set<string>(), notes: string[] = [];
+  for (const task of active.values()) {
+    if (!room || !place || task.room !== room || task.place !== place || task.agent === id) continue;
+    const busy = EXCLUSIVE.has(task.prop);
+    if (busy) exclusive.add(task.prop);
+    const remaining = Math.max(1, Math.ceil((task.startedSec + task.durationSec - now) / 10)) * 10;
+    notes.push(`${nameOf(task.agent)} is using the ${task.prop} to ${task.action}.`
+      + (busy ? ` It is occupied for about ${remaining}s. You can wait for the ${task.prop}.` : ""));
+  }
+  return { exclusive, notes };
+}

@@ -1,19 +1,12 @@
 // Decoupled proximity & route-overlap encounter detection and passing speech for stairs, hallways, and streets.
 // Works both with live 3D coordinates (browser) and route-progress fallbacks (headless runs).
 import { bodyHearing, hear, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
-import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import type { AgentMindSpec, EncounterRelation, NearbyEncounter, WorldView } from "./society-bodies.ts";
 import { clockSec } from "./society-walking-party.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import type { AgentState } from "./society-world-types.ts";
 
-/** Where the other body is, seen by the walker: at its side, a step ahead or behind on the same way, or going past. */
-export type EncounterRelation = "together" | "ahead" | "behind" | "passing";
-export interface NearbyEncounter {
-  id: string;
-  where: string;
-  relation?: EncounterRelation | undefined;
-  distanceM?: number | undefined;
-}
+export type { EncounterRelation, NearbyEncounter } from "./society-bodies.ts";
 
 export interface PassingBody {
   id: string;

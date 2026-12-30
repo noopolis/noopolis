@@ -1,5 +1,4 @@
-import type { WorldView } from "./society-bodies.ts";
-import type { NearbyEncounter } from "./society-encounters.ts";
+import type { NearbyEncounter, WorldView } from "./society-bodies.ts";
 
 /** The world's clock in seconds that only ever count up: the live clock when known, else tick duration or day/minute. */
 export const clockSec = (view: Pick<WorldView, "simTimeSec" | "simSecondsPerTick" | "tick" | "day" | "minute">): number =>
