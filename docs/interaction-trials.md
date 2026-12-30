@@ -63,3 +63,20 @@ House A is the development home. Before opening B we chose these tests for each 
 3. Describe all within-day runs of each uninterrupted meal label, excluding those touching midnight. Keep quartiles, the 90th percentile, and the counts at and below the simulator's 180 s setting. Retain long intervals. They may include unmarked gaps or other activity. The label alone does not establish a common room, conversation, attention or continuous chewing.
 
 The initial six short comparisons had 17 eating tasks. All 17 lasted exactly 180 s. In House A, only one of 33 complete breakfast labels lasted 180 s or less. This motivated a check of the simulator's fixed durations. Two homes cannot set a population target, and the simulation's short window censors longer tasks.
+
+Both homes passed every day and both clock resolutions, including the separate-room and gap controls. The original one-second observations were as follows.
+
+| Home | Days | Breakfast labels | 25th / median / 75th percentile, seconds | At most 180 s | Seconds with a meal label for either resident | Seconds with meal labels for both | Days with overlap | Seconds removed by gaps |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| A, development | 30 | 33 | 1,042 / 1,614 / 2,057 | 1 | 98,862 | 17,076 | 13 | 780 |
+| B, check | 30 | 42 | 519 / 643 / 809 | 0 | 27,256 | 15,685 | 19 | 1,140 |
+
+The overlap columns cover all three meal labels. They do not measure shared eating in one room. The two homes have different rhythms. Prolonging every simulated breakfast to hit a single median could make short individual meals less realistic.
+
+### A test of longer meals
+
+V27 (`940f49519`) is the frozen full candidate for the long delivery comparison. V28 (`23136c712`) is a development candidate for `almagro-tool-01`. Compare it to V25 on the same fixture. V28 includes the changes between those versions, so it cannot attribute a difference to any one of them. Check time budgets and completed, interrupted and censored activities separately. For each diner, report time with others, time with another eater, and chances to act in company. Inspect departures and remaining food. More shared seconds alone are insufficient evidence of an improvement.
+
+In the earlier Gemini breakfasts, the Vega family had three 180 s intervals with company in each version. V22 gave none of the three a prompt inside those intervals. V23 gave Diego one prompt and he spoke. A controlled test showed another loss of attention. When all three came due on the same tick, only Alma got a turn. The scheduler advanced Diego’s and Lucía’s clocks even though they had yet to act. Each now receives a separate turn when the room is available.
+
+The new assumptions are an individual default of 8–15 minutes, shortened for an upcoming departure to a minimum of three minutes, and a choice of 1–60 whole minutes. The default is stable for an individual within a seed. These are modeling choices. ARAS provides too little evidence to estimate them. A meal in company allows ordinary opportunities to act. Talking or waiting leaves it running. An interrupted diner has 30 minutes to resume at the same table. Eating even part of a serving takes it out of the pantry. Hunger is adjusted at interruption and completion in proportion to time spent. Starting another explicitly timed serving replaces that plan.
