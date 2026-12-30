@@ -95,6 +95,8 @@ const ATHENIAN = ["chiton", "himation", "exomis"] as const satisfies readonly Ou
 export function looksFor(id: string, outfit: OutfitId | undefined, presents?: ProfileLook["presents"]): readonly RomanLook[] | undefined {
   const woman = (): boolean => (presents ?? personOf(id, false).presents) === "woman";
   if (!outfit || GREEK.has(outfit)) return STREET[woman() ? "peplos" : !outfit || outfit === "peplos" ? pick(ATHENIAN, unitOf(id, 90)) : outfit];
+  // Behind the officials in the orchestra of a theatre one in four of those who could keeps the toga; the others came in the tunic.
+  if (outfit === "toga" && /^theatre\.(ima|media|summa)\./.test(id) && unitOf(id, 89) > .25) outfit = "tunica-citizen";
   // A grown figure in a child's tunic is a woman or a man of small means.
   return STREET[outfit === "tunica-puer" ? woman() ? "tunica-femina" : "tunica-citizen" : outfit];
 }

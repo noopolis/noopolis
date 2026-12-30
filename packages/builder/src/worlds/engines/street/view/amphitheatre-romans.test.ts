@@ -15,7 +15,7 @@ const map = cityMap("pompeii"), b = venueBuilding(map, AMPHITHEATRE)!, none = ()
 // High over the middle of the house, looking down: every range lies in the picture.
 const [x, , z] = amphitheatreSeats(map, b).reduce(([u, v, w], { at }, _, { length }) => [u + at[0] / length, v + at[1] / length, w + at[2] / length], [0, 0, 0] as [number, number, number]);
 const camera = { right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale: 1, ox: 0, oy: 0, w: 4000, h: 4000, perspective: { eye: [x, 200, z], focal: 1200, near: .1, far: 2000 } } as unknown as SceneCamera;
-const houseAt = (minute: number): HouseFrame | undefined => { guest.now = undefined; seatAmphitheatre(map, minute, camera, none as never, () => {}); return guest.now && framesOf.get(guest.now.figures as HouseFrame["walkers"]); };
+const houseAt = (minute: number): HouseFrame | undefined => { guest.now = undefined; seatAmphitheatre(map, minute, camera, none as never, () => {}); const { now } = guest as { now?: { figures: HouseFrame["walkers"] } }; return now && framesOf.get(now.figures); };
 beforeAll(async () => { setRenderLook("detailed"); while (!romansIn(() => {})) await new Promise((ok) => setTimeout(ok, 10)); }, 60_000);
 
 describe("the house of the amphitheatre", () => {

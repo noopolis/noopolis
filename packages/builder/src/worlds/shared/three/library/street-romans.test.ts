@@ -43,6 +43,10 @@ describe("the streets of the Romans", () => {
     }
     expect(split("scythian-archer", item("crowd.1")).figures, "the archers of the city").toHaveLength(0);
   });
+  it("leave the toga to the officials and few others in a theatre", () => {
+    const togas = (seat: string): number => Array.from({ length: 200 }, (_, i) => romans.dress!(`theatre.${seat}.${i}`, "toga")!).filter(({ person }) => person.id.startsWith("roman-toga-")).length;
+    expect(togas("orchestra.1")).toBe(200); expect(togas("ima.1")).toBeGreaterThan(25); expect(togas("ima.1")).toBeLessThan(80);
+  });
   it("dress a priest of Isis in linen, not in a toga", () => {
     for (let i = 0; i < 40; i++) expect(romans.dress!("crowd." + i, "sacerdos-linen")!.person.id).toMatch(/^roman-belted-/);
   });
