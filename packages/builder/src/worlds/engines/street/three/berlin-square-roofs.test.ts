@@ -140,3 +140,38 @@ it("closes every roof over the square with slopes or windowed setback walls", ()
   expect([...new Set(blank)]).toEqual([]);
   expect([...new Set(loose)]).toEqual([]);
 });
+
+it("meets the curved nave of the French church at one eave without dropping to the porch roof", () => {
+  const church = map.buildings[3261]!, roof = shellOf(church, church, "berlin").model!;
+  const ring = church.rings[0]!, heights: number[] = [];
+  for (const [i, a] of ring.entries()) {
+    const b = ring[(i + 1) % ring.length]!;
+    for (let j = 0; j < 10; j++) {
+      const x = a[0] + (b[0] - a[0]) * j / 10, z = a[1] + (b[1] - a[1]) * j / 10;
+      const [east, south] = onSquare(x, z);
+      if (east < -2 || (east < 0 && south > -89 && south < -83)) continue;
+      heights.push(roofHeight(roof, x, z) * CITY_UNIT);
+    }
+  }
+  expect(Math.min(...heights)).toBeGreaterThan(12.45);
+  expect(Math.max(...heights)).toBeLessThan(13.15);
+  expect(roofHeight(roof, ...position(12, -86)) * CITY_UNIT).toBeGreaterThan(23);
+  expect(roofHeight(roof, ...position(-5, -86)) * CITY_UNIT).toBeLessThan(5);
+});
+
+it("keeps the square's pitched clay roofs in a muted red brown range", () => {
+  for (const id of [3259, 3261, 3273, 3276, 3294, 3655, 3659]) {
+    const building = map.buildings[id]!;
+    const roof = shellOf(building, building, "berlin").model!;
+    const tiles = roof.pieces.filter(piece => piece.paint?.cover === 1);
+    expect(tiles.length, String(id)).toBeGreaterThan(0);
+    for (const tile of tiles) {
+      const [red, green, blue] = tile.paint!.color;
+      expect(red).toBeLessThan(.36);
+      expect(red - green).toBeGreaterThan(.035);
+      expect(red - green).toBeLessThan(.13);
+      expect(green - blue).toBeGreaterThan(0);
+      expect(green - blue).toBeLessThan(.05);
+    }
+  }
+});

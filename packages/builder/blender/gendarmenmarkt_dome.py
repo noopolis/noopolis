@@ -57,11 +57,11 @@ def course(side: Side, s0: float, s1: float) -> None:
     side.box(s0, s1, 8.62, 8.90, 0, 0.17)
 
 
-def niche(side: Side, figures: Figures, s: float, figure: str = "book") -> tuple:
+def niche(side: Side, figures: Figures, s: float, figure: str = "book", detailed=False) -> tuple:
     """A niche with a standing figure; returns its opening."""
     crowned(side, s, 2.75, 1.5, 3.45)
-    u, v, _ = side.point(s, 0, -0.335 if figure in ("reader", "mantle") else -0.42)
-    figures.put(figure, u, v, 2.75, math.atan2(side.out[1], side.out[0]), 2.86, "relief", 280 if figure == "book" else 2130)
+    u, v, _ = side.point(s, 0, -0.805 if figure in ("reader", "mantle") else -0.42)
+    figures.put(figure, u, v, 2.75, math.atan2(side.out[1], side.out[0]), 2.86, "relief", 2130 if detailed else 280)
     return (s, 2.75, 1.5, 3.45, 0.85, "plaster", True)
 
 
@@ -75,7 +75,7 @@ def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool) -> None:
             block = Side(m, (FRONT, way * RECESS if way > 0 else -HALF), (FRONT, HALF if way > 0 else -RECESS))
             mid = block.length / 2 + 0.05 * way
             pose = "reader" if way < 0 else "mantle"
-            hole = niche(block, figures, mid, pose if tower is FRENCH else "book")
+            hole = niche(block, figures, mid, pose, tower is FRENCH)
             frame(block, mid, 9.45, 2.3, 1.85)
             figures.put("seated", *block.point(mid - 0.45, 0, 0.02)[:2], 9.5, 0.3, 1.6, "relief", 150, 1.1, 0.3)
             figures.put("book", *block.point(mid + 0.5, 0, 0.02)[:2], 9.5, -0.3, 1.7, "relief", 150, 1.1, 0.3)
@@ -147,10 +147,12 @@ def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool) -> None:
         a, b = sorted((way * 8.0, way * (HALF + 0.1)))
         m.box(18.3, 19.75, a, b, EAVE, tower.attic - 0.25)
         m.box(18.2, 19.88, a - 0.1, b + 0.12, tower.attic - 0.25, tower.attic, bottom=True)
-        figures.put("book", 19.1, way * 11.5, tower.attic, way * 0.35, 3.65)
+        pose = "book" if (way < 0) == (tower is FRENCH) else "mantle"
+        figures.put(pose, 19.1, way * 11.5, tower.attic, way * .35, 3.65, "statue", 285, 1.08, .96)
     m.box(18.35, 19.5, -0.58, 0.58, APEX - 1.0, 23.0 + tower.lift)
     m.box(18.2, 19.65, -0.72, 0.72, 23.0 + tower.lift, 23.2 + tower.lift, bottom=True)
-    figures.put("book", 18.9, 0, 23.2 + tower.lift, 0.0, 3.9)
+    figures.put("mantle" if tower is FRENCH else "reader", 18.9, 0, 23.2 + tower.lift, 0., 3.9,
+                "statue", 330, 1.05, .96)
 
 
 def block(m: Masonry, figures: Figures, lift: float) -> None:
@@ -203,7 +205,8 @@ def drum(m: Masonry, figures: Figures, lift: float) -> None:
             crowned(wall, s, 29.1, 1.2, 3.35, 0.8)
             holes.append((s, 29.1, 1.2, 3.35, 0.7, "plaster", True))
             q = math.radians(30 * k)
-            figures.put("book", 6.45 * math.cos(q), 6.45 * math.sin(q), 29.15, q, 2.65, "relief", 280)
+            kind = "book" if round(q * 12 / math.pi) % 4 else "mantle"
+            figures.put(kind, 6.45 * math.cos(q), 6.45 * math.sin(q), 29.15, q, 2.65, "relief", 235, 1.1, .9)
         else:
             crowned(wall, s, 29.1, 1.35, 3.35, 0.8)
             holes.append((s, 29.1, 1.35, 3.35, 0.35, "glass", False))
