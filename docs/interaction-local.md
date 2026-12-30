@@ -154,3 +154,49 @@ All 19 cases with no further prompt or competing event in the window followed an
 The time between the prior local onset and the resumed farewell was 233 seconds in V71. The first three lines each reached the other person in time. Six of 13 V71 hits have all three links verified. Four of four in V70 do. None of the six-minute human windows offered a comparable return after a minute without an onset in this screen. Dinner and household rhythms differ, and 16 of 20 dinner transcripts lack rooms. The four with locations had zero hits in 3,527 opportunities over their whole recordings. The 63 earlier simulations had zero hits in 1,035 opportunities across 7,203 lines. These observations describe wording and exposure. They do not estimate an acceptable rate.
 
 The [exchange controls](../packages/model/scripts/interaction-controls/exchanges.ts) reproduced all 23,324 eligible human pairs in isolation at the five-minute boundary with extra words. No hits remained across 93,296 variants that changed a voice, moved the return elsewhere, delayed it by one second, or replaced one side with unrelated words. Paraphrases, speaker-role reversals and very short turns can still escape this test. Ordinary rituals or repairs can trigger it.
+
+## V72 and V73, development only
+
+All four readings preferred V70 in each comparison. Two readers saw activity and two saw speech, with the order reversed inside each pair. The same family of judges reviewed each clip. The repeated V70 recording is a single baseline observation.
+
+| Six-minute observation | V72 | V73 |
+| --- | ---: | ---: |
+| Decisions, including waits and observations | 74 | 72 |
+| Waits, observations | 8, 1 | 10, 2 |
+| Rejected commands / explicit results | 2 / 79 | 2 / 78 |
+| Spoken lines | 59 | 56 |
+| Normal speech with clear, partial only, voice only, or no receipt | 48, 6, 2, 2 | 48, 4, 1, 2 |
+| Long lines with a previous opportunity | 40 / 53 | 44 / 55 |
+| Reused wording, including whole lines | 19 | 22 |
+| Whole lines | 10 | 16 |
+| Repeated pairs / opportunities | 6 / 26 | 9 / 29 |
+| Pairs with all three earlier lines shown | 5 | 2 |
+| Possible self-addresses, spoken handles | 0, 0 | 1, 0 |
+| Open-ended work starts | 1 | 2 |
+
+- In V72, Alma writes between 09:21:26 and 09:24:26. No one speaks at 09:23. After writing she again uses the adults' shopping language. The judges credited Tomás disagreeing at 09:24:53. They criticized three members of one household using nearly the same words. Martín turns off the television at 09:25:46–51. Both versions failed the solo speech check.
+- In V73 (`5277ee8a5`), Lucía, Alma and Diego use the same offer to buy milk in succession. At 09:21:18 Diego repeats a line that addresses Diego. Vale writes at 09:21:31 and starts again at 09:24:31. There is no observed speech at 09:23. At 09:25:44 Alma asks for help drawing and Lucía agrees ten seconds later. Hearing of that answer is still pending at the boundary. The missing next action is censored.
+- A separate transport check found that the endpoint could drop the room description before the next scheduled refresh. With four wakes of history and the same room, requests 5, 6, 11, 12, 17 and 18 of 18 lacked the description. The refresh now fits the shortest retained history. Tests cover 324 requests across histories and modes. Reconstructing four-wake windows from the recorded observations, 21 of 114 in V70, 25 of 120 in V71, 14 of 74 in V72 and zero of 72 in V73 lacked an exit list. This reconstruction excludes transport overhead. The changed room information did not resolve the repetition.
+
+## When one person uses another person's words
+
+[Shared wording](../packages/model/src/measure/shared-wording.ts) counts each later line once. Require six consecutive normalized words from another speaker in the same channel, strictly earlier and at most 30 seconds before the current start. The opportunity count requires six words on both sides even when none match. Preserve multiple potential sources. Report simultaneous starts separately. For simulations, check that at least one matching sequence appeared together in a valid receipt and a verified cue before the later line. The cue can establish access, not motive or understanding. Quoting, confirming and asking for clarification can be perfectly ordinary.
+
+| Six-minute windows | Matches / opportunities | Whole lines | Matches with prior cue | Joined matches / opportunities |
+| --- | ---: | ---: | ---: | ---: |
+| CHiME-6 development, 236 windows | 43 / 16,287 | 1 | unavailable | 45 / 15,557 |
+| CHiME-6 check, 247 windows | 50 / 17,699 | 2 | unavailable | 51 / 16,572 |
+| V70 | 1 / 58 | 0 | 1 | 1 / 55 |
+| V71 | 16 / 64 | 4 | 12 | 16 / 63 |
+| V72 | 11 / 33 | 2 | 11 | 11 / 31 |
+| V73 | 17 / 41 | 8 | 16 | 15 / 38 |
+
+In the dinner data, 16 of the 20 recordings lack room labels and use one channel per recording. Time is rounded down to whole seconds. The samples have different topics, relationships, boundaries and time of day. Do not treat this as a target rate. In the 63 earlier simulation recordings, across their full durations, there were 3 matches in 2,317 opportunities, including one whole line and two with prior cues. The local development result is specific to these clips.
+
+Run `pnpm --silent eval:exchanges --reserved`. In isolation, every one of 36,808 eligible dinner lines was recovered both as an exact copy and with an extra word at 30 seconds. No detections in 147,232 controls changing speaker identity back to the original, moving rooms, advancing to second 31 or aligning both onsets. Tests with a lost middle, a late cue and multiple candidate sources cover evidence that transcripts alone cannot provide.
+
+## What V74 changes
+
+V74 (`7e45b4451`) keeps the same one-decision protocol. A buyer previously had zero of the 23 stocked fixture products available through that protocol. Each can now be chosen from its own shelf and placed in the basket. A clerk can name a product and person for a reservation. A request to go together can include a nearby companion and still requires the usual agreement. These are controlled world checks. They do not show a simulated buyer made a purchase.
+
+The same mode previously described combining actions and gave a duration example unavailable on some objects. General instructions with the name Ada and no extra profile fields shrank from 4,826 to 828 characters. The person's role, goal, story, voice, inner tensions, contacts and cognition hint stay in place. The profile age, if supplied, is explicit. Native tool sessions use the earlier instructions.
