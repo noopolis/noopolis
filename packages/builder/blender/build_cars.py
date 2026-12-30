@@ -12,9 +12,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import car_cockpit  # noqa: E402
 import car_dash  # noqa: E402
 import car_fit  # noqa: E402
 import car_outside  # noqa: E402
+import car_skin  # noqa: E402
 import car_seats  # noqa: E402
 import car_trim  # noqa: E402
 from car_mesh import Mesh, join, normals  # noqa: E402
@@ -29,7 +31,11 @@ GROUND, UNDER = .38, .04    # what the street gives back beside the sky's 1, and
 def cabin(c):
     """What stands once inside, and what stands on the left and again, mirrored, on the right."""
     single, pair = car_trim.lining(c)
-    return [*car_seats.front_seat(c, 1), *pair], [*car_seats.bench(c), *car_dash.dashboard(c), *car_dash.steering(c), *car_dash.console(c), *single]
+    bench = car_seats.bench(c) if getattr(c, "rear", True) else []
+    dash = car_cockpit.dashboard(c) if hasattr(c, "style") else car_dash.dashboard(c)
+    if not hasattr(c, "style"):
+        dash += car_cockpit.outlets(c.stack[0][0] - .03, c.stack[0][1] + .057, .033)
+    return [*car_seats.front_seat(c, 1), *pair], [*bench, *dash, *car_dash.steering(c), *car_dash.console(c), *single]
 
 
 def read_body(path):
@@ -40,6 +46,10 @@ def read_body(path):
 def parts_of(c, path):
     body, clear, wheel = car_outside.outside(c, read_body(path))
     pair, whole = cabin(c)
+    skin = next(m for m in body if m.name == "body")
+    if hasattr(c, "style"):
+        car_skin.line_inside(c, pair, skin)
+    body += car_skin.shuts(c, skin, [*body, *clear])
     return pair, whole, body, clear, wheel
 
 
@@ -97,7 +107,7 @@ def blender_clear(meshes):
     return clear
 
 
-def lay_out(meshes, clear):
+def lay_out(meshes, clear=None):
     """All corners of the parts by material: places, normals, light and triangles."""
     by = {}
     for m in meshes:
@@ -109,8 +119,20 @@ def lay_out(meshes, clear):
         p, n = np.vstack([a for a, _ in by[k]]), np.vstack([b for _, b in by[k]])
         _, first, back = np.unique(np.c_[np.round(p * 50000), np.round(n * 60)].astype(np.int64), axis=0, return_index=True, return_inverse=True)
         p, n = p[first], n[first]
-        side, much = light(p, n, clear)
-        out[k] = {"p": p.round(6).ravel().tolist(), "n": n.round(4).ravel().tolist(), "l": np.c_[side, much].round(3).ravel().tolist(), "i": back.ravel().tolist()}
+        out[k] = {"p": p.round(6).ravel().tolist(), "n": n.round(4).ravel().tolist(), "i": back.ravel().tolist()}
+        if k == "car_gap":
+            side = car_skin.across_gap(p, back.reshape(-1, 3))
+            out[k]["l"] = np.c_[side, np.ones(len(side))].round(3).ravel().tolist()
+        elif clear:
+            side, much = light(p, n, clear)
+            # The chrome handle may cover a corner shared by an entire door. The shade under it
+            # belongs to the recess, never to the full triangle. The same applies behind a clear lens.
+            if k in ("car_paint", "car_taillight", "car_reverse"):
+                floor = .75 if k == "car_paint" else .85
+                dark = much < floor
+                side[dark] = n[dark]
+                much[dark] = floor
+            out[k]["l"] = np.c_[side, much].round(3).ravel().tolist()
     return out
 
 
@@ -125,6 +147,13 @@ def build(name, body_path, sight=blender_clear, meet=car_fit.blender_meet):
     for m in right:
         every.setdefault(f"right {m.name.replace('left ', '')}", []).append(m)
     cut = car_fit.clashes({name: join(own) for name, own in every.items()}, meet)
+    # The upper sheet is visible on both sides. A seat lining can meet an inner wheel tub,
+    # but must never come out through the metal above the arches.
+    skin = next(m for m in body if m.name == "body")
+    coat = car_outside.pick(skin, skin.v[skin.f, 1].min(1) > c.tyre_r * 2 + .05)
+    for m in (*pair, *right):
+        if m.name in ("rear pillar", "side panel", "middle pillar", "door card") and meet(m, coat):
+            cut.append((m.name, "outer sheet"))
     if cut:
         raise ValueError(f"Parts of {name} cut into each other: {cut}")
     clear_way = sight([*whole, *body, *pair, *right, *(w for w, _ in wheel)])

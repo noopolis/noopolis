@@ -175,6 +175,7 @@ export interface BackdropDraw {
   facadeMode?: number;
   ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
