@@ -28,10 +28,12 @@ export const itemText = (item: Pick<Item, "kind" | "label" | "count" | "delivery
 /** "cash 4" or "2 flat white" or "flat white": a label and how many, for hand and take. */
 export function readItemRef(text: string): { label: string; count: number } {
   const t = norm(text);
+  // Multi-zero product grades are labels. Splitting "000 flour" as
+  // zero packages of generic flour can select a different grade.
   const after = /^(.*?)\s+x?(\d+)$/.exec(t);
-  if (after?.[1]) return { label: after[1], count: Number(after[2]) };
+  if (after?.[1] && !/\s0{2,}$/u.test(t)) return { label: after[1], count: Number(after[2]) };
   const before = /^(\d+)\s+(.*)$/.exec(t);
-  if (before?.[2]) return { label: before[2], count: Number(before[1]) };
+  if (before?.[2] && !/^0{2,}\s/u.test(t)) return { label: before[2], count: Number(before[1]) };
   return { label: t, count: 1 };
 }
 

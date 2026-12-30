@@ -83,15 +83,19 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
   return floor;
 }
 
+// A category can be shorthand for the label, but cannot override
+// a missing brand, grade or subtype. Match entire words, including digits.
+const words = (text: string) => norm(text).match(/[\p{L}\d]+/gu) ?? [];
 function matchesItem(item: ShelfItem, query: string): boolean {
-  const label = norm(item.label);
-  return !!query && (label.includes(query) || query.includes(label) || query === norm(item.category));
+  const requested = words(query.replace(/^(?:(?:an?|one) )?(?:(?:bag|bottle|box|pack|loaf|carton) of )?/u, ""));
+  const listed = new Set(words([item.label, item.brand, item.category].join(" ")));
+  return requested.length > 0 && requested.every(w => listed.has(w) || (w.length > 2 && listed.has(w + "s")));
 }
 
 function reservationItem(floor: ShopFloor, itemQuery: string): ShelfItem | undefined {
   const query = norm(itemQuery);
   const items = floor.sections.flatMap((section) => section.items);
-  const matches = items.filter((i) => matchesItem(i, query) || query.includes(norm(i.category)));
+  const matches = items.filter((i) => matchesItem(i, query));
   return matches.find((i) => norm(i.label) === query)
     ?? matches.find((i) => query.includes(norm(i.brand)))
     ?? matches.find((i) => i.stock > 0) ?? matches[0];
@@ -136,10 +140,16 @@ export function collectHold(floor: ShopFloor, agentId: string, agentName: string
 /** Staff hands a behind-the-till reservation to a proxy customer at checkout, or reassigns it for pickup. */
 export function releaseHoldTo(floor: ShopFloor, query: string, toAgentId: string, toName: string, atCheckout: boolean): { ok: boolean; text: string; picked?: ShelfItem } {
   const pending = floor.holds.filter((h) => !h.collected);
-  const want = norm(query.replace(/\b(?:release|hand|give|reserved|put by|set aside|for|to)\b/gi, ""));
-  const hold = !want
-    ? (pending.length === 1 ? pending[0] : undefined)
-    : pending.find((h) => matchesItem(h.item, want) || want.includes(norm(h.forName).split(" ")[0]!));
+  const want = norm(query.replace(/\b(?:release|hand|give|reserved|put by|set aside)\b/gi, ""));
+  const [item, forName] = want.split(/\s+for\s+/u);
+  const matches = pending.filter(h => {
+    const who = norm(h.forName);
+    const named = (s: string) => s === who || s === who.split(" ")[0];
+    return !want || (forName === undefined && named(want))
+      || ((forName === undefined || named(forName)) && matchesItem(h.item, item ?? ""));
+  });
+  if (matches.length > 1) return { ok: false, text: "Say which reserved item and for whom." };
+  const hold = matches[0];
   if (!hold) return { ok: false, text: "No matching reserved item behind the till." };
   if (!atCheckout) { hold.forName = toName.trim(); return { ok: true, text: "You reassign reserved " + hold.item.label + " to " + hold.forName + "." }; }
   hold.collected = true;
@@ -223,8 +233,7 @@ export function pickShelfItem(floor: ShopFloor, agentId: string, section: ShopSe
   const want = norm(query);
   if (!want) return { ok: false, text: "Name which item from this shelf you want to take." };
   const exact = section.items.filter((item) => norm(item.label) === want);
-  const partial = exact.length ? exact : section.items.filter((item) =>
-    norm(item.label).includes(want) || norm(item.brand).includes(want) || norm(item.category) === want || want.includes(norm(item.category)));
+  const partial = exact.length ? exact : section.items.filter(item => matchesItem(item, want));
   if (!partial.length) {
     return { ok: false, text: "There is no " + query + " on the shelves here in " + section.name + "." };
   }
@@ -264,7 +273,7 @@ export function returnBasketItem(floor: ShopFloor, agentId: string, query: strin
   const reserved = /^reserved\s+/i.test(query.trim());
   const want = norm(query.trim().replace(/^reserved\s+/i, "").replace(/\s*\(for [^)]+\)$/i, ""));
   if (!want) return { ok: false, text: "Name the item you want to return." };
-  const matches = basket.filter(e => (!reserved || e.reserved) && (norm(e.item.label).includes(want) || norm(e.item.category) === want));
+  const matches = basket.filter(e => (!reserved || e.reserved) && matchesItem(e.item, want));
   const exact = matches.filter(e => norm(e.item.label) === want);
   const options = exact.length ? exact : matches;
   const regular = options.filter(entry => !entry.reserved);

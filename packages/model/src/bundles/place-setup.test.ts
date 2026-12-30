@@ -89,6 +89,11 @@ describe("bundles", () => {
 describe("items", () => {
   it("reads item references, moves counts and stacks money", () => {
     expect(readItemRef("cash 4")).toEqual({ label: "cash", count: 4 });
+    expect(readItemRef("000 flour")).toEqual({ label: "000 flour", count: 1 });
+    expect(readItemRef("flour 0000")).toEqual({ label: "flour 0000", count: 1 });
+    expect(readItemRef("2 000 flour")).toEqual({ label: "000 flour", count: 2 });
+    expect(readItemRef("000 flour x2")).toEqual({ label: "000 flour", count: 2 });
+    expect(readItemRef("0 flour")).toEqual({ label: "flour", count: 0 });
     expect(readItemRef("Flat White")).toEqual({ label: "flat white", count: 1 });
     const wallet = [{ id: "c", kind: "money" as const, label: "cash", count: 12 }];
     const { items, taken } = removeItem(wallet, "cash", 4);
