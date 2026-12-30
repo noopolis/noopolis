@@ -92,7 +92,7 @@ At 10:29:48 Lucía told Diego both items were for Rosa. She explained the mix-up
 
 ## A repeated discovery
 
-The V22 / V23 comparison on the older fixture runs 09:20–11:05, 6,300 frames each. The V22 retry completed using an 8 GiB heap. Both recordings were sealed and the frames and world files checked. V22 gave 637 verified prompt receipts, V23 gave 458. In V22 Julián and Lucía each got a full line of passing speech early at 09:33:39 and 09:33:42. At 10:00:20 Julián spoke from the living room with a body record of the open room. The latter involves the studio room model. V23 had no such conflicts and passed all eleven observed checks.
+The V22 / V23 comparison on the older fixture runs 09:20–11:05, 6,300 frames each. The V22 retry completed using an 8 GiB heap. Both recordings were sealed and the frames and world files checked. The first audit counted 637 V22 prompt receipts. On rechecking the timing of the words, 635 were verified and two were early. V23 gave 458 verified receipts. In V22 Julián and Lucía each got a full line of passing speech early at 09:33:39 and 09:33:42. At 10:00:20 Julián spoke from the living room with a body record of the open room. The latter involves the studio room model. V23 had no such conflicts and passed all eleven observed checks.
 
 Both panels split one vote each way. All four preferred the second file they saw. That order effect is a possible explanation, so there is no preference result. V22 observers praised the search for a missing receipt, Nico's price check and Rosa's acknowledgment of $147 by 10:31:51. That acknowledgment does not account for the other goods that ended up with Diego. V23 observers pointed to the interrupted project, two trips for groceries and the recovery of the drawing books by 11:02:11. Both groups flagged the unsupported photo and the exchange below in V23.
 
@@ -152,3 +152,39 @@ Floor each segment end to a second. Overlapping actions are allowed. Counting st
 
 - At 09:40:54 in the V23 long clip Lucía put five purchases on one table together. In the V26 short shop clip she deposited four at the door at 09:36:16. Both could describe setting down a bag.
 - At 09:27:04 in the V25 shop clip Lucía put a laptop and a book on a desk and took spray and a tote from the doorway. At 10:36:38 in the V25 long clip Rosa collected bread, milk and $53, picked up her mask and returned it to the sewing table. The change of surface and tracked object make the second example worth closer review. The simulation records commands within a turn without measuring each hand motion.
+
+## What a skeptical second reading changed
+
+Two read-only reviewers looked for failures the checks could pass. Reproductions included a full sentence received during an interval of sleep, an unheard ending quoted alongside a valid partial receipt, and an extra listener with no recorded body. Overlapping spans could also compensate numerically for missing activity samples. The checks now consider intervals, identities and the actual words. The two early V22 receipts above were already flagged by another timing check. Counting them twice would exaggerate the error rate.
+
+The next checks use 31 sealed development recordings through V25's 09:22 validation run. Twenty-seven have speech duration estimates. These runs span different models, versions and start times. A count here describes examples and possible blind spots, with no treatment effect implied.
+
+- **Quiet work.** V37 (`4cc3ace6e`) lets the first clear remark to a shared room after a minute of quiet reach people doing other things. In a controlled greeting, both listeners got an opportunity to respond. Neither had to respond or stop the task. A later remark did not trigger repeated prompts. Calls and the bathroom have separate rules.
+- **Sleep.** In a parallel batch, an actor could go to bed, leave a phone behind, walk into the kitchen and go outside. `7c2cc58b5` checks every command at execution, recording a rejected attempt without waking the actor. The check on completed commands while asleep found no instances in the 31 recordings. A queued text delivered automatically is a separate event.
+- **Room changes.** Of 2,211 clear listener receipts for normal speech estimated to take over one second, 90 had different home rooms at an interior sample, 25 involving a bedroom or bathroom. These are review cues. Acoustics, bodies and open-plan settings differ. At 09:36:16 in the V26 shop run, one second into Alma's three-second sentence, Lucía was in the bathroom and still received the whole sentence. At 07:20:39 in V30, Lucía's one-word greeting and departure shared a tick. That boundary alone gives no evidence that a word was missed.
+- **Interruption.** V38 (`fd494cf77`) rechecks range as either person moves. At the first observed loss it keeps the prefix of initially clear speech, using the modeled pace. A masked line without word positions can fall back to voice only. Read, hearing log and memory agree. No interpolation of mouth movements is possible. A shout that still carries, a one-second farewell on departure and a move on the final boundary keep the full line.
+- **Handoffs.** V39 (`ecbd6ecc2`) retires offers after consumption, competing transfers, depositing, payment or unpacking makes them impossible. An earlier version kept showing a cup after the giver drank it. Drinking a marked cup could remove an unmarked one instead. Direct transfers require both people awake. A second offered item now appears even when a person is already holding something out. Tests distinguish an available spare from an exhausted supply.
+
+## How quickly one person speaks twice
+
+Run `pnpm --silent eval:pace --reserved`. Use the 20 English [CHiME-6 dinner sessions](interaction-calibration.md#calibration-design) already used for timing and turn length, keeping speakers within sessions. Count word-bearing, positive-duration segments followed by another start by that speaker. The next start can be a continuation, regardless of who else spoke. Count each segment separately. Compare original millisecond times to flooring both starts on a one-second grid, repeating with a half-second shift.
+
+| Set | Five-word segments | Next start within 1 s | On grid | Shifted grid | Median segment length |
+|---|---:|---:|---:|---:|---:|
+| Development | 3,403 | 19 | 179 | 197 | 1.53 s |
+| Check | 3,956 | 40 | 328 | 341 | 1.43 s |
+
+Nico's greeting in the V30 breakfast was the only such close start among 201 five-word starts followed by the same person in the 27 runs with speech estimates. It was also the only one among 1,573 with five or more words. Only starts are comparable. A transcript segment need not be a complete turn and the simulation's estimated duration cannot measure actual speech. The timeline links both starts after five or more words on the one-second clock. No speed penalty or new pause follows from this example.
+
+## Following Mara and Julián in new runs
+
+Before sampling, select two more comparisons of the original (`75cf9f59c`) and V39 (`ecbd6ecc2`) using the newer V33 home export, with the Gemini settings above. Use the first sealed sample in each cell, record provider failures, and keep null and incomplete outcomes. Preserve both launch records because the original lacks the scene fingerprint.
+
+| Seed | Local time | What to watch |
+|---|---|---|
+| `almagro-partners-13` | 07:51–08:26 | Waking, making mate, the 08:00 breakfast opportunity, accounting for an earlier offer |
+| `almagro-partners-14` | 20:50–21:25 | An interruption at the window, the 21:15 dinner opportunity, returning to a prior activity |
+
+Use the couple view first, two fresh readers per view in reversed order. Retain the whole recording for checking factual objections. Inspect what each individual could hear, what they could see the other doing, and the minutes when both were awake at home. Check for missing responses, repetitions, dialogue that ignores a partner, wordless activity and unexplained gaps. A shared meal, a disclosure and a reaction to the applause are possibilities, not requirements. Different acoustics, authored cue support and event coverage are part of this comparison. Do not treat an unmeasured old feature as a pass or a failure.
+
+Also run V36 and V39 on `almagro-crossings-15`, 09:22–09:52, on that same design. Use whole-cast action and speech readings, and inspect interior samples for room changes during speech, partial lines at the next prompt, direct transfers and whether any participant responds to information unavailable to them. These three changes to hearing, sleep and inventory share one trial. Do not attribute a preference to any one change.

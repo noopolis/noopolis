@@ -118,6 +118,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...c.sameSpeakerIntervals.filter(r => step === 1 && r.words >= 5 && r.untilNextSec <= 1 && r.untilNextSec >= 0)
+      .map(r => pair(r, r.agent + " began speaking again " + r.untilNextSec + "s after starting " + r.words + " words")),
     ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"
       + (r.surfaces.length > 1 ? " · " + r.surfaces.length + " named surfaces" : "")
       + (r.sameObject ? " · same object picked up and put down" : ""))),

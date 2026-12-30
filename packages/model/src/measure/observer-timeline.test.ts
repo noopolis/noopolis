@@ -90,3 +90,19 @@ it("shows real transfers once with both participants, including a deposit with n
   expect(events[2]?.participants).toEqual(["p", "q"]);
   expect(events[3]?.participants).toEqual(["q", "p"]);
 });
+
+it("links one speaker's close starts across minutes without treating them as an impossible gap", () => {
+  const start = (tick: number, agent: string, text: string) => ({ tick, agent, text, kind: "say", place: "park" });
+  const sample = (step: number, tick: number, phrase: string) => {
+    const t = buildBehaviorTrace({ simSecondsPerTick: step, durationSec: 180, worldEvents: [
+      { tick: 0, agent: "p", kind: "arrive", place: "park" },
+      start(59, "p", phrase), start(59, "q", "Hi!"), start(tick, "p", "What?"),
+    ] });
+    return observerTimeline(t).pairs.filter(r => r.label.includes("began speaking again"));
+  };
+  const five = "Wait, did we get milk?";
+  expect(sample(1, 60, five)).toMatchObject([{ first: { index: 0 }, last: { index: 1 } }]);
+  expect(sample(1, 60, "Did we get milk?")).toEqual([]);
+  expect(sample(1, 61, five)).toEqual([]);
+  expect(sample(2, 59, five)).toEqual([]);
+});

@@ -90,7 +90,7 @@ export function speechContinuity(trace: BehaviorTrace) {
     if (previous) {
       const timing = { agent, clock: previous.clock, place: previous.place, words: previous.words, untilNextSec: t - previous.t };
       if (t === previous.t) simultaneous.push(timing);
-      sameSpeakerIntervals.push(timing);
+      sameSpeakerIntervals.push({ ...timing, earlier: previous.t, t });
     }
     last.set(agent, line);
     const key = [agent, line.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()].join("|");
