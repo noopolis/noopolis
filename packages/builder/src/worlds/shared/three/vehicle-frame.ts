@@ -195,10 +195,14 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
 
 interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
 
-/** The light the room of a tram or a bus throws on the road. */
-function throwLight(glows: RoadGlow[], { at, turn, scale }: Draw, { unit }: FleetPart, { room }: VehicleAsset): void {
-  const metre = unit * scale;
+/** The light a vehicle throws on the road: a lit room, and the lamps of what drives. Its length is known by its room or its reach. */
+function throwLight(glows: RoadGlow[], item: Draw, { section, unit, tail }: FleetPart, { room, body }: VehicleAsset): void {
+  const metre = unit * item.scale, { at, turn } = item;
   if (room) glows.push({ at, turn, kind: "cabin", from: room.from * metre, to: room.to * metre, side: room.side * metre });
+  const nose = room ? room.nose * metre : (body.radius ?? 0) * item.scale, side = room ? .85 * metre : .75 * metre;
+  if (!nose || section === "middle" || !room && !["car", "taxi", "van"].includes(item.model ?? "")) return;
+  if (!tail) glows.push({ at, turn, kind: "head", from: -nose, to: nose, side });
+  if (tail || !room) glows.push({ at, turn: tail ? turn.map((n) => -n) : turn, kind: "tail", from: -nose, to: nose, side, power: item.fleet?.braking ? 2 : 1 });
 }
 
 function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates, lighting?: SceneLighting): BodyTraffic {
@@ -207,7 +211,7 @@ function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates
   if (lighting) throwLight(lighting.glows ??= [], item, part, asset);
   const state = item.fleet;
   const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
-    canopy: asset.glass ? { mesh: asset.glass, alpha: asset.room ? .39 - .25 * lighting!.glow : .39 } : undefined,
+    canopy: asset.glass ? { mesh: asset.glass, alpha: asset.room ? .39 - .07 * lighting!.glow : .39 } : undefined,
     riders: state && asset.seats.length ? passengers(item, state, part, asset) : undefined };
   if (asset.wheels) {
     drawn.travel ??= 0;

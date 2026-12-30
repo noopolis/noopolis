@@ -216,6 +216,7 @@ export class StreetCarLayer {
       this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
       this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
       if (car.plain) plain.add(car);
+      if (car.moving && lighting.glow > 0) this.lamps(car, widthM, lengthM, lighting);
       drawn++;
     }
     this.drivers.vehicles.clear();
@@ -223,6 +224,12 @@ export class StreetCarLayer {
     if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls, trees); this.finish(this.batches, lighting, target); }
     if (lighting.glows?.length) this.glows.emit(lighting.glows, this.uniforms.eye.value, lighting, target);
     return drawn;
+  }
+
+  // The head and tail lamps of a driving car on the road, among those of the trams and buses (vehicle-frame.ts).
+  private lamps({ at, yaw, scale, braking }: StreetCarPlacement, widthM: number, lengthM: number, lighting: SceneLighting): void {
+    const to = lengthM * scale / 2, turn = [Math.cos(yaw + Math.PI / 2), Math.sin(yaw + Math.PI / 2)], piece = { at, turn, from: -to, to, side: widthM * scale * .4 };
+    (lighting.glows ??= []).push({ ...piece, kind: "head" }, { ...piece, kind: "tail", power: braking ? 2 : 1 });
   }
 
   private keep(plain: ReadonlySet<StreetCarPlacement>): void {
