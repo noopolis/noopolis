@@ -238,3 +238,11 @@ test("neither a driver already on screen nor a new arrival can take a recorded s
   draw(.5, reserved);
   assert.ok(hit.cars.every(car => !drivers.has(car.id)));
 });
+
+test("a driver waiting by a diagonal lane keeps the same room at a passing car's corner", () => {
+  const h = Math.PI / 4, u = 1 / CITY_UNIT;
+  const person = { mode: "walk", at: [0, .33, 0] };
+  const car = { mode: "car", heading: h, scale: PEOPLE_SCALE,
+    at: [(3.02 - 1.57) * Math.cos(h) * u, .316, (3.02 + 1.57) * Math.sin(h) * u] };
+  assert.ok(!clearOfAccident(car, [person], PEOPLE_SCALE));
+});

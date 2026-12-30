@@ -43,7 +43,11 @@ function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
   const x = b.at![0]! - a.at![0]!, z = b.at![2]! - a.at![2]!;
   if (Math.abs(x) > 14 || Math.abs(z) > 14 || Math.abs(a.at![1]! - b.at![1]!) > 1.6) return Infinity;
   const axis = (p: RoadTrafficPose) => {
-    if (p.mode === "walk") return { c: 1, s: 0, l: .8 / U, w: .8 / U };
+    if (p.mode === "walk") {
+      // The path check expands the passing vehicle along its own axes, including its corners.
+      const h = (p === a ? b : a).heading ?? 0;
+      return { c: Math.cos(h), s: Math.sin(h), l: .8 / U, w: .8 / U };
+    }
     const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
       : p.tow ? { length: .45, width: .65 }
       : p.mode === "bus" || p.mode === "tram" ? VEHICLE_SIZES[p.mode] : roadVehicleSize(p.mode);
