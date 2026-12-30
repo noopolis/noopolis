@@ -1,7 +1,7 @@
 import { auditBehavior, exchangesInvolving, observableRows, renderScreenplay, followedScreenplay, formatClock, type BehaviorTrace } from "@noopolis/model";
 
 const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
-function spokenLine(s: BehaviorTrace["speech"][number]) {
+export function spokenLine(s: BehaviorTrace["speech"][number]) {
   const where = [s.place, s.room].filter(Boolean).map(clean).join("/") || "location unknown";
   const to = s.to ? " to " + clean(s.to) : "";
   const volume = s.volume && s.volume !== "normal" ? " (" + clean(s.volume) + ")" : "";
