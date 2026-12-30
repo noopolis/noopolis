@@ -12,6 +12,8 @@ test("trunks and crowns share the same light and unlit surfaces dim separately",
   expect(nightFinish("miami-sky", "horizonflatcanopy", "base")).toContain("uDoralNight");
   const trunk = nightFinish("royal-palm-a", "palm_bark", "base");
   expect(trunk).toContain("towardsLamp");
+  expect(trunk).toContain("nearLamp = 1.0 - smoothstep");
+  expect(trunk).toContain("spot = nearLamp *");
   expect(nightFinish("date-palm", "palm_leaves", "foliage")).toEqual(trunk);
   expect(nightFinish("doral-arrival-details", "arrival_palmbark", "arch")).toEqual(trunk);
   expect(nightFinish("doral-arrival-details", "arrival_stampedconcrete", "arrival_road")).toContain("nightMix");
