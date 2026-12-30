@@ -48,11 +48,14 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       .replace("ivec4 j=bones();", `ivec4 j=bones();
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
-        ${tall ? "" : `if(inBed>.5 && j.x==3 && p.y>1.348 && p.y<1.451){
+        ${tall ? "" : `if(inBed>.5 && j.x==3 && p.y>1.31 && p.y<1.47){
           // Fold down the two collar points where they rise beside the neck.
           float lapel=smoothstep(.031,.058,abs(p.x))*(1.-smoothstep(.085,.133,abs(p.x)));
           p.y=mix(p.y,min(p.y,1.364+.12*(p.y-1.348)),lapel);
           p.z-=lapel*max(0.,p.z-.042)*.84;
+          // Smooth the beads against the shirt at the front of the neck.
+          float band=smoothstep(1.314,1.35,p.y)*(1.-smoothstep(1.383,1.405,p.y));
+          p.z-=band*max(0.,p.z-.049)*.82;
         }`}
         if(j.x==61 || j.x==64){
       // The soft sock follows the ankle and rounds off at the toes.
@@ -90,15 +93,17 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
   }
   // A cotton crew neck replaces the day clothes and jewellery below the throat.
-  if(inBed>.5 && vKind!=3 && local.y>.823 && local.y<${tall ? "1.495" : "1.45"}){
-    float neck=length(vec2(local.x,local.y-${tall ? "1.485" : "1.391"}));
-    float edge=local.z>0.?.092:.057;
-    float seam=1.-smoothstep(.004,.008,abs(neck-edge-.005));
+  if(inBed>.5 && vKind!=3 && local.y>.823 && local.y<${tall ? "1.495" : "1.469"}){
+    float neck=length(vec2(local.x,local.y-${tall ? "1.485" : "1.421"}));
+    float opening=mix(.052,.073,smoothstep(-.018,.054,local.z));
+    float seam=1.-smoothstep(.004,.008,abs(neck-opening-.005));
     float knit=.017*cos(321.*local.x+local.y*13.)*(1.-smoothstep(.002,.009,fwidth(local.x)));
     vec3 cloth=${tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)"};
     if(abs(local.x)<.235 || skin<.15){
-      vec3 neckSkin=mix(vec3(.48,.231,.151),c,smoothstep(.18,.58,skin));
-      float shirt=smoothstep(edge-.002,edge+.002,neck);
+      float flesh=smoothstep(.015,.102,c.r-c.b)*smoothstep(.18,.58,skin);
+      vec3 neckSkin=mix(vec3(.48,.231,.151),c,flesh);
+      float shirt=smoothstep(opening-.002,opening+.002,neck);
+      N=mix(normalize(vNormal),N,flesh*(1.-shirt));
       c=mix(neckSkin,cloth*(1.+knit-.31*seam),shirt);
     }
   }
