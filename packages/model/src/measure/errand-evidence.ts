@@ -144,3 +144,36 @@ export function receivedCosts(trace: BehaviorTrace, history: History, transfers:
     return { ...g, sum, question: line(question), nextLine: line(answer), cash, observedSec: until - t };
   });
 }
+
+// A retrospective "I dropped bread by her door" is an account, not a
+// receipt. Match the product and actor, keeping alternative places,
+// other carriers and the absence of a recorded pickup visible.
+const past = /(?:(?:^|[,.!;:—]\s*|\band\s+)(i(?:['’]ve| have)?\s+)(?:just |already |also )?|^(?:[\p{L}-]+,\s*)?)(left|dropped(?: off)?|delivered|put)\s+([^.!?;:]{1,96})\b(?:by|at|on|inside|outside)\s+(?:the |your |her |his |their |our )?(?:door(?:way|step)?|mat)\b/iu;
+const staple = (name: string) => name.replace(/^(egg|lentil|orange|apple)s$/u, "$1");
+
+export function doorstepAccounts(trace: BehaviorTrace, transfers: Transfers) {
+  const rows = [];
+  for (const s of trace.speech) {
+    if (s.kind === "post") continue;
+    for (const sentence of s.text.split(/(?<=[.!?;])\s+/u)) {
+      const match = past.exec(sentence);
+      if (!match || sentence.trimEnd().endsWith("?") || (!match[1] && match[2]?.toLowerCase() === "put")
+        || /\b(?:if|unless|yesterday|last|normally|usually|before|would|wish)\b/iu.test(sentence)
+        || /\b(?:no|not|without|except)\b/iu.test(match[3] ?? "")) continue;
+      for (const product of products(match[3] ?? "")) {
+        const drops = transfers.records.filter(r => r.kind === "leave-item" && r.spot === "doorway"
+          && (r.t < s.t || (r.t === s.t && r.seq < (s.seq ?? 0)))
+          && products(r.item).some(name => staple(name) === staple(product))
+          && !transfers.inconsistent.some(x => x.seq === r.seq || (r.transferId && r.transferId === x.transferId)))
+          .map(r => ({ agent: r.agent, clock: r.clock, t: r.t, place: r.place, item: r.item,
+            receivedBy: r.receivedBy, receiptAfterSec: r.afterSec }));
+        const actors = [...new Set(drops.map(e => e.agent))];
+        const status = !actors.length ? "unobserved" : actors.length > 1 ? "multiple-carriers"
+          : actors[0] === s.agent ? "same-carrier" : "other-carrier";
+        rows.push({ agent: s.agent, place: s.place, to: s.to || null, clock: s.clock, t: s.t,
+          explicit: !!match[1], product, status, drops });
+      }
+    }
+  }
+  return rows;
+}

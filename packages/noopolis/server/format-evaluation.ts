@@ -112,6 +112,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       const last = r.laterMentions.at(-1);
       return `    ${r.item} requested at ${r.clock} · ${r.firstAddressBack?.clock} ${r.firstAddressBack?.agent} “${r.firstAddressBack?.text.slice(0, 100)}” · ${last?.clock} ${last?.agent} “${last?.text.slice(0, 130)}”`;
     }),
+    ...review.doorstepAccounts.map(r => `    ${r.clock} ${r.agent} reported leaving ${r.product} · ${r.status}`
+      + r.drops.map(d => ` · ${d.clock} ${d.agent} at ${d.place} (${d.receivedBy ? "pickup by " + d.receivedBy : "pickup unseen"})`).join("")),
     ...review.afterMeals.map(r => `    ${r.clock} ${r.agent} said “${r.phrase}” · ${r.participants.map(p =>
       p.agent + " " + (p.finished ? "finished " + p.finished + ", next prompt " + (p.prompt ?? "unseen") + ", next speech " + (p.spoken ?? "unseen") : p.status)).join(" · ")}`),
     ...review.taskMentions.slice(0, 5).map(r => `    ${r.clock} ${r.agent} mentioned ${r.activity} — ${r.attempts.map(a => a.start + " " + a.status + " " + (a.terminal ?? "")).join(", ") || "no related task in " + r.observedAfterSec + "s"}`),

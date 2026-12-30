@@ -22,7 +22,7 @@ import { roomCrossings } from "./room-crossings.ts";
 import { publicSound } from "./public-sound.ts";
 import { sharedReplies } from "./shared-replies.ts";
 import { speechRhythm } from "./speech-rhythm.ts";
-import { groceryMentions, receivedCosts } from "./errand-evidence.ts";
+import { doorstepAccounts, groceryMentions, receivedCosts } from "./errand-evidence.ts";
 import { mediaReferences, outgoingMedia } from "./media-references.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
@@ -278,7 +278,7 @@ export function auditBehavior(input: BehaviorTrace) {
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), equipmentWaits: equipmentWaits(trace), drinks: afterDrinks(trace),
       counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
-      receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
+      doorstepAccounts: doorstepAccounts(trace, transfers), receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,
     transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,

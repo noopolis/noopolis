@@ -143,3 +143,34 @@ These are event counts across different versions and settings. A handoff can pro
 **Plan before either reference household is sampled.** Keep the [V52 comparisons](interaction-followup.md#new-observations-to-collect) intact. Also run V59 (`0fcf12cbb`) on the two seeds `almagro-household-32` and `almagro-basket-33`, in the same exported V33 homes as the original and V52. Use the same comparison settings and retain the first sealed sample on each side. Read these with evaluator `4ed277dfc`. Preserve the readings if a later check changes a conclusion. Use the same original recording in both comparisons, with separate fresh readers. These are two sampled scenes, with one original per scene. They do not provide four independent tests.
 
 Check complete minutes, body contradictions and coverage, prior frames, speech delivery, receipts, checkout, exact pantry contents, failed actions and missed decisions. Inspect the couple's shared or separate activities and attention, whether a last line has consequences beyond the exchange, and whether anybody gets stranded, rushed or left without a chance to respond. Give two readers the action and dialogue record and two the dialogue alone in each comparison, reversing order within view. Retain splits, ties and objections in either direction. Use the observed counts alongside the readings. A missing shopper, task or conversation does not count as success.
+
+## Second grocery, 09:21–09:46
+
+**Both views favored V33 again.** All four readers admired Diego carrying a greeting home. They also identified two searches that appear to go nowhere. The original's strongest exchange was Martín and Bruno solving a design problem together.
+
+| Evidence | Original | V33 |
+|---|---:|---:|
+| One-second body frames | 1,500 | 1,500 |
+| Body contradictions / affected minutes | 0 / 0 | 0 / 0 |
+| Spoken starts / up to three words | 117 / 6 | 133 / 46 |
+| First listener prompts above 300 words/min / readable | 19 / 145 | 0 / 174 |
+| Recorded refusals | 3 | 1 |
+| Transfers with identified receipt / offers | 0 / 5 | 11 / 18 |
+| Checks with coverage at registration | 5 of 11 | 11 of 11 |
+| Readers choosing the recording, activity / speech only | 0 / 0 | 2 / 2 |
+
+**Original.** At 09:37:15–36 the father and son negotiate the width of a car, the risk that a wall will fold and who gets to cut it. Earlier, Tomás answers a question about Inés two seconds into Rosa's 26-word line at 09:26:52. At 09:33:48 Nico answers about trucks a second into Tomás's 25-word turn. Both listeners already had the final word in a prompt. The minimum rates are 520 and 750 words/min. The run has 244 inferred decisions and 63 unverified tasks. Of 79 spoken starts at homes, 61 had comparable settled rooms, nine had prior frames only and nine lacked room evidence. None of the five deposits at homes had a comparable settled room.
+
+**The wrong carrier.** Rosa asks Tomás for eggs, milk and bread at 09:26:50. He relays the list to Lucía at 09:28:06. At 09:34:46 she says it was just milk and bread, although she did get eggs. Lucía deposits the bread and milk at 09:37:21, then eggs at her own home at 09:38:45. At 09:39:48 Tomás says he dropped the bread at Rosa's. The speaker and recorded carrier differ. The absence of a pickup cannot tell us what happened after cutoff.
+
+The [account check](../packages/model/src/measure/errand-evidence.ts) now links narrow first-person reports of leaving groceries by a door to every earlier doorway deposit of each named staple. Report carrier, site and any later pickup independently. Ignore future offers, questions and direct handoffs. Keep multiple carriers and missing evidence visible. In the first 55 recordings it selected five lines with nine staples, six with just the speaker as carrier, two with several possible carriers and one with just another carrier, Tomás's claim. This is a small development sample. Unobserved history, ambiguous pronouns and other deliveries prevent a hard rule.
+
+**V33.** Diego incorrectly tells Alma her mother has left. She finds Lucía and gets a correction at 09:22:19–47. Rosa leaves $400 at 09:24:33. Lucía picks it up three seconds later and hands off milk, eggs, bread and $143 change to Diego at 09:39:32–38. He places all four at Rosa's at 09:40:42. No pickup by Rosa is recorded. She asks him to say hello at 09:40:52. At 09:43:26 Alma asks about a fragment of conversation. He passes on the greeting two seconds later. All three payments reconcile ($500, $519, $309). The three subsequent departures begin after 44, four and four seconds. Both unpackings reconcile, with no carton unpacked. None of the 373 decisions lacked an outcome.
+
+## What repeated
+
+Across the eight recordings, 12,000 body frames and all eight world logs passed integrity verification. The original had two identified contradictions affecting two minutes out of 100, both in the first repetition. V33 had zero in 100. The [room evidence](#which-rooms-can-be-verified) explains why zero cannot establish perfect coverage. Of 1,059 explicit V33 decisions none were unresolved. The 839 original decisions were inferred. The registered checks passed in all four revisions. The later pantry check changes one to a failure. Early access above 300 words/min appeared in 41 of 427 readable original listener prompts and zero of 401 in V33. The older unique-quote measure and newer verified IDs differ.
+
+- **Groceries** received eight of eight preferences for V33 across two pairs. Its advantage survives order reversal and the removal of activity, within these samples.
+- **Breakfast** split by recording. All four readers in each pair agreed, yet they chose opposite versions. Stronger physical routines did not consistently produce a more convincing exchange.
+- **Uncertainty** remains substantial. There are two samples per setting. Readers of different views of one scene are not new replications. No preference here estimates how a human population would vote.

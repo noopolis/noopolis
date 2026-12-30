@@ -262,6 +262,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       ...(r.later ? [pair({ earlier: r.t, t: r.later.t }, r.name + " · " + r.later.stance + " after purchase of " + r.item)] : []),
       pair({ earlier: r.t, t: r.last }, r.item + " for " + r.name + " · " + r.outcome + (r.storedAt ? " · stored at " + r.storedAt : "")),
     ]),
+    ...review.doorstepAccounts.flatMap(r => r.drops.map(d => pair({ earlier: d.t, t: r.t },
+      r.agent + " reported leaving " + r.product + " · " + d.agent + " placed " + d.item + " at " + d.place
+      + (d.receivedBy ? " · pickup by " + d.receivedBy : " · pickup unseen")))),
     ...review.groceryMentions.flatMap(r => [
       pair({ earlier: r.mention.t, t: r.t },
         r.mention.from + " · " + r.mention.stance + " " + r.mention.product + " · " + r.agent + " bought " + r.item
