@@ -10,6 +10,7 @@ import { AMSTERDAM_WATER } from "../layout/skin-amsterdam.ts";
 import { PARIS_ROAD, PARIS_WALK, PARIS_WATER, PARIS_WATER_DEEP } from "../layout/skin-paris.ts";
 import { Surface, type SurfaceId } from "../../../shared/three/index.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
+import { realDoral } from "./doral-look.ts";
 
 export const Layer = {
   // The land under everything, then the canals with the shadow of their quay walls.
@@ -350,6 +351,12 @@ export function groundPalette(city?: string): GroundPalette {
     built.footway = look(g.footway, Surface.vereda);
     built.land = look(g.land, Surface.vereda);
     built.pedestrian = look(g.pedestrian, Surface.adoquines);
+  }
+  if (realDoral(city)) {
+    // Resort drives and parking aisles are sun-bleached asphalt, and the land between the paths and houses is mown lawn.
+    built.service = look(g.service, Surface.asphalt);
+    built.clinker = look(g.clinker, Surface.asphalt);
+    built.land = look(g.land, Surface.grass);
   }
   derivedGround.set(city, built);
   return built;

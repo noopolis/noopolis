@@ -21,16 +21,24 @@ export function chunkFactory(code: string, name: string): string {
   return "(function(){" + split.body + "\nreturn" + split.exports + "})()";
 }
 
+/** The single file lays out the plain Doral only (city-data-choice.ts): its workers do without the measured one, which
+ *  shares modules with the worker and so stands in no function of its own. */
+const leftOut = /^doral-venue-/;
+
 /** A module worker's code as a classic script, each chunk it imports inlined; throws when the result is no script. */
 export async function classicWorker(source: string, name: string, read: (chunk: string) => string,
   engineUrl: (chunk: string) => Promise<string | null>): Promise<string> {
   const inlined = new Map<string, string>();
   for (const [, chunk = ""] of source.matchAll(chunkImport)) {
     if (inlined.has(chunk)) continue;
+    if (leftOut.test(chunk)) {
+      inlined.set(chunk, "Promise.reject(Error(\"" + chunk + " is not in the single file.\"))");
+      continue;
+    }
     const url = await engineUrl(chunk);
     inlined.set(chunk, url ? 'import("' + url + '")' : "Promise.resolve().then(()=>" + chunkFactory(read(chunk), chunk) + ")");
   }
-  const classic = source.replace(chunkImport, (_, chunk: string) => inlined.get(chunk)!).replaceAll("import.meta.url", "self.location.href");
+  const classic = (exportList(source)?.body ?? source).replace(chunkImport, (_, chunk: string) => inlined.get(chunk)!).replaceAll("import.meta.url", "self.location.href");
   if (classic.includes("import.meta")) throw Error("The offline worker " + name + " reads import.meta beyond its URL.");
   new Script(classic, { filename: name });
   return classic;
