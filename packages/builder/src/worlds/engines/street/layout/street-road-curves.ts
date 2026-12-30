@@ -20,6 +20,9 @@ export interface SmoothedLaneCurve {
 
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Scene units of half a carriageway in one step of the session road data's `halves`. */
+export const HALF_STEP = .1;
+
 /**
  * Computes the unsigned lateral offset (in scene units) from a carriageway's centreline to the
  * driving lane centre for a motor vehicle at `scale`. Single-lane one-way streets stay centred (0);
@@ -153,6 +156,7 @@ export function buildSmoothedLaneCurve(
   driveSide: CurveDriveSide,
   kerbRadiusU = 1.875,
   mergeTaperRatio = 4.5,
+  nodesByLength = false,
 ): SmoothedLaneCurve | null {
   const n = nodeCoords.length;
   if (n < 2) return null;
@@ -326,10 +330,11 @@ export function buildSmoothedLaneCurve(
     }
 
     const segEndDist = runningDist;
-    // Fill nodeDist linearly for any coalesced interior nodes on this straight segment.
+    // Fill nodeDist (evenly for old recordings, else where each node lies) for any coalesced interior nodes on this straight segment.
     const spanNodes = Math.max(1, seg.endNode - seg.startNode);
     for (let ni = seg.startNode + 1; ni < seg.endNode; ni++) {
-      nodeDist[ni] = segStartDist + ((segEndDist - segStartDist) * (ni - seg.startNode)) / spanNodes;
+      const [px, pz] = nodeCoords[ni]!, along = (px - sx) * seg.ux + (pz - sz) * seg.uz;
+      nodeDist[ni] = segStartDist + (nodesByLength ? Math.max(0, Math.min(segEndDist - segStartDist, along)) : ((segEndDist - segStartDist) * (ni - seg.startNode)) / spanNodes);
     }
 
     if (nextCorner) {
@@ -377,4 +382,16 @@ export function sampleSmoothedLaneCurve(
   const d0 = cumLen[lo]!, d1 = cumLen[lo + 1]!, t = Math.max(0, Math.min(1, (distance - d0) / Math.max(1e-6, d1 - d0)));
   const ax = points[lo * 2]!, az = points[lo * 2 + 1]!, bx = points[(lo + 1) * 2]!, bz = points[(lo + 1) * 2 + 1]!;
   return [ax + (bx - ax) * t, ROAD_Y, az + (bz - az) * t, headings[lo]! + wrapAngle(headings[lo + 1]! - headings[lo]!) * t];
+}
+
+/** Where a car is drawn a share `f` of the way between two steps: round a corner on a curve, so it goes where it points. */
+export function betweenSteps(car: Readonly<Record<"prevX" | "prevZ" | "prevCos" | "prevSin" | "x" | "z" | "cos" | "sin", number>>, f: number): readonly [x: number, z: number, heading: number] {
+  const { prevX, prevZ, prevCos, prevSin, cos, sin } = car, dx = car.x - prevX, dz = car.z - prevZ, far = Math.hypot(dx, dz), turn = prevCos * cos + prevSin * sin;
+  if (turn > .985 || turn < -.85 || dx * prevCos + dz * prevSin < -.2 * far || dx * cos + dz * sin < -.8 * far || far < 1e-3) {
+    const flip = turn < -.85 ? -1 : 1;
+    return [prevX + dx * f, prevZ + dz * f, Math.atan2(prevSin * flip + (sin - prevSin * flip) * f, prevCos * flip + (cos - prevCos * flip) * f)];
+  }
+  // A tight curve, so it does not swing out into what stands beside the corner.
+  const g = 1 - f, pull = far * .3, a = pull * f * g * g, b = -pull * f * f * g, on = f * f * (3 - 2 * f), va = pull * g * (1 - 3 * f), vb = pull * f * (3 * f - 2), v = 6 * f * g;
+  return [prevX + dx * on + prevCos * a + cos * b, prevZ + dz * on + prevSin * a + sin * b, Math.atan2(dz * v + prevSin * va + sin * vb, dx * v + prevCos * va + cos * vb)];
 }
