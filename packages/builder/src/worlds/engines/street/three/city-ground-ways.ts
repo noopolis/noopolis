@@ -4,6 +4,7 @@
 // later layer covers the earlier: a crossing street's carriageway cuts through the sidewalks, and the kerbs run on
 // round the corner. The outer corner where two ways meet at an angle is filled with a mitre, its sidewalk and kerb
 // with it.
+import { doralDrawing } from "./doral-parts.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/city-map-format.ts";
@@ -244,6 +245,11 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   const wayIndex = detail.map.ways.indexOf(way);
   const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, streetIndex(detail.map.city)?.waySurfaces), { half, y } = profile;
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
+  const approaches = way.kind === "service" && doralDrawing(detail.map.city)?.lagoonRoad(sink, line, half, y, look.color);
+  if (approaches) {
+    for (const points of approaches) carriageway(sink, detail, { ...way, points }, coverAt, palette, map);
+    return;
+  }
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
   if (way.name && way.name === cityStreetscape(detail.map.city)?.paintedStreet) {
