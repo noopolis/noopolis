@@ -14,7 +14,7 @@ import { seatedRobotMesh } from "./robot-stand-in.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { personalSaddles } from "./personal-vehicle-models.ts";
 import { fleetPart, vehicleAsset, type FleetPart, type VehicleAsset } from "./vehicle-assets.ts";
-import { vehicleSeatWorld } from "./vehicle-interiors.ts";
+import { vehicleSeatWorld, vehicleSpot } from "./vehicle-interiors.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 
 const aliases: Record<string, string> = {
@@ -195,14 +195,24 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
 
 interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
 
+// One body from end to end: a tram has its rear lamps on its last car.
+const LAMPS_BEHIND: ReadonlySet<string> = new Set([...LIT_CABINS].filter((name) => /bus|colectivo/.test(name)));
 /** The light a vehicle throws on the road: a lit room, and the lamps of what drives. Its length is known by its room or its reach. */
-function throwLight(glows: RoadGlow[], item: Draw, { section, unit, tail }: FleetPart, { room, body }: VehicleAsset): void {
+function throwLight(glows: RoadGlow[], item: Draw, { name, section, unit, tail }: FleetPart, { room, body }: VehicleAsset): void {
   const metre = unit * item.scale, { at, turn } = item;
   if (room) glows.push({ at, turn, kind: "cabin", from: room.from * metre, to: room.to * metre, side: room.side * metre });
   const nose = room ? room.nose * metre : (body.radius ?? 0) * item.scale, side = room ? .85 * metre : .75 * metre;
   if (!nose || section === "middle" || !room && !["car", "taxi", "van"].includes(item.model ?? "")) return;
   if (!tail) glows.push({ at, turn, kind: "head", from: -nose, to: nose, side });
-  if (tail || !room) glows.push({ at, turn: tail ? turn.map((n) => -n) : turn, kind: "tail", from: -nose, to: nose, side, power: item.fleet?.braking ? 2 : 1 });
+  if (room) {
+    // The lamps themselves, two before and two behind, at the same height in all these models (metres).
+    const back = turn.map((n) => -n), lamp = (kind: "front" | "rear", way: readonly number[], along: number, up: number, cross: number): void => {
+      for (const hand of [-1, 1]) glows.push({ at: vehicleSpot(at, turn, metre, along, up, hand * cross * room.side), turn: way, from: 0, to: 0, side: 0, kind, power: kind === "rear" && item.fleet?.braking ? 1.8 : 1 });
+    };
+    lamp(tail ? "rear" : "front", turn, room.nose, .62, .5);
+    if (LAMPS_BEHIND.has(name)) lamp("rear", back, -room.nose, .88, .9);
+  }
+  if (tail || !room || LAMPS_BEHIND.has(name)) glows.push({ at, turn: tail ? turn.map((n) => -n) : turn, kind: "tail", from: -nose, to: nose, side, power: item.fleet?.braking ? 2 : 1 });
 }
 
 function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates, lighting?: SceneLighting): BodyTraffic {

@@ -109,9 +109,11 @@ export interface Atmosphere {
 }
 
 /** Light a vehicle throws on the road: from its room or its lamps. It stands from `from` to `to` along its way, in units, `side` to each hand. */
+/** A lit lamp itself, white before a vehicle and red behind it: `at` is its middle and `turn` the way it shines. */
+export type LampKind = "front" | "rear";
 export interface RoadGlow {
   readonly at: readonly number[]; readonly turn: readonly number[]; readonly from: number; readonly to: number; readonly side: number;
-  readonly kind: "cabin" | "head" | "tail"; readonly power?: number;
+  readonly kind: "cabin" | "head" | "tail" | LampKind; readonly power?: number;
 }
 
 export interface SceneLighting {

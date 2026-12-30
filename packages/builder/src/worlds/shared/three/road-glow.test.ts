@@ -49,6 +49,23 @@ it("lays the light of a room beside the vehicle, on both hands", () => {
 it("draws the nearest lights first when a street has more than it can lay", () => {
   const row = Array.from({ length: 200 }, (_, i): RoadGlow => ({ ...piece, at: [200 - i, 0, 0], kind: "cabin" }));
   const { box, count } = laid(row);
-  expect(count).toBe(64);
-  expect(box.max.x).toBeLessThan(70);
+  expect(count).toBe(128);
+  expect(box.max.x).toBeLessThan(134);
+});
+
+it("lets the lamps of a bus or a tram glare at who stands before them, white in front and red behind", () => {
+  const cab = thrown("detailed", 1)!, last = thrown("detailed", 1, true)!;
+  expect(cab.filter(({ kind }) => kind === "front")).toHaveLength(2);
+  expect(cab.some(({ kind }) => kind === "rear")).toBe(false);
+  expect(last.filter(({ kind }) => kind === "rear")).toHaveLength(2);
+  for (const { at } of cab.filter(({ kind }) => kind === "front")) expect(at[0]).toBeGreaterThan(3);
+  const lamp: RoadGlow = { at: [0, 1, 0], turn: [1, 0], from: 0, to: 0, side: 0, kind: "front" }, power = (eye: Vector3): number => {
+    const layer = new RoadGlows({ value: [1, 0, 0] }), target: Object3D[] = [];
+    layer.emit([lamp], eye, lighting(1), target);
+    const way = (target[0] as InstancedMesh).geometry.getAttribute("glow").getY(0);
+    layer.dispose();
+    return way;
+  };
+  expect(power(new Vector3(20, 1, 0))).toBeCloseTo(1);
+  expect(power(new Vector3(-20, 1, 0))).toBe(0);
 });

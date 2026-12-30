@@ -78,6 +78,8 @@ const inks: Record<string, Vec3> = {
   glass: [.17,.31,.41], cabglass: [.09,.14,.18], head: [1,.934,-1.72], railhead: [2.4,2.17,-3.71],
 };
 
+// After dusk the head lamps of a tram or a bus burn white in place of the cream of a street lamp.
+const HEAD_LIT: Vec3 = [1,.934,-3.72];
 // A part's colour. After dusk a part marked `!` stays lit in its own colour, one marked `*` turns to lamplight.
 function pigment(paint: string): Vec3 {
   const known = inks[paint];
@@ -94,13 +96,13 @@ class Shell {
   private readonly plates: number[] = [];
   private reach = 0;
 
-  append(model: GlbMesh, unit: number, glass: boolean, tail: boolean | "coupled", offset: Vec3 = [0,0,0], turn = 1, faces?: CabinFaces): void {
+  append(model: GlbMesh, unit: number, glass: boolean, tail: boolean | "coupled", offset: Vec3 = [0,0,0], turn = 1, faces?: CabinFaces, dark = false): void {
     const { positions, indices, partOf, fields } = model;
     const vertices = this.mesh.vertices;
     const parts = model.parts.map(label => {
       const [paint = "", tile = "0"] = label.split("|");
       const lamp = paint === "head" || paint === "railhead";
-      const tint: Vec3 = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : pigment(paint);
+      const tint: Vec3 = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : dark && paint === "head" ? HEAD_LIT : pigment(paint);
       return { plate: paint === PLATE_PAINT, glass: paint === "glass" || paint === "cabglass", pane: farPane(paint), tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
     });
     // Keep the GLB's vertex sharing, including the splits at paint and UV seams.
@@ -152,7 +154,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
   const model = file.meshes.get(section)!;
   // An open leaf is a piece of its own: it hangs in the light of the car and has no room to light the road with.
   const leaf = section === "door", room = lit && !leaf ? cabinRoom(model, sheet.width, sheet.floor) : undefined;
-  shell.append(model, unit, false, coupled ? "coupled" : !!tail, undefined, undefined, lit && (room || leaf) ? cabinFaces(model, room) : undefined);
+  shell.append(model, unit, false, coupled ? "coupled" : !!tail, undefined, undefined, lit && (room || leaf) ? cabinFaces(model, room) : undefined, lit);
   const lamplit = lit && (room || leaf) ? ((): CabinFace => 4) : undefined;
   glazing?.append(model, unit, true, false, undefined, undefined, lamplit);
   if (!near) shell.append(model, unit, true, false);

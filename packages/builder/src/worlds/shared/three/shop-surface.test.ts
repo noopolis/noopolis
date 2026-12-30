@@ -73,10 +73,15 @@ test("a shop window keeps the hours of its kind after dusk, with no two of a kin
   assert.ok(lit.length > rows.length * .9);
 });
 
-test("the shader reads the clock after dusk alone: the shops of the day stay as they were", () => {
-  const surface = new ShopSurface(), frame = (glow: number): SceneFrame => ({ backdrop: {}, lighting: { glow, minute: 1330 } }) as unknown as SceneFrame;
-  surface.update(frame(1), "detailed");
+test("the shader reads the clock by night alone: the program of the day knows no hours, no boards and no new shop light", () => {
+  const surface = new ShopSurface();
+  surface.update({ backdrop: {}, lighting: { glow: 1, minute: 1330 } } as unknown as SceneFrame, "detailed");
   assert.equal(surface.uniforms.shopClock.value, 1330);
-  surface.update(frame(0), "detailed");
-  assert.equal(surface.uniforms.shopClock.value, -1);
+  // The night's own text goes; what follows its #else stays.
+  const day = facadeDetailedFragmentShader.replace(/#ifdef NIGHT_LAMPS\n((?:(?!#(?:else|endif|if))[^])*)(?:#else\n?((?:(?!#(?:endif|if))[^])*))?#endif/g, (_, _night: string, other = "") => other);
+  for (const own of ["shopClock", "SHOP_HOURS", "signNight", "1.7:", "smoothstep(.1,.9,open)"]) {
+    assert.ok(facadeDetailedFragmentShader.includes(own), own);
+    assert.ok(!day.includes(own), own);
+  }
+  assert.match(day, /draw<\.68\?\.42/);
 });
