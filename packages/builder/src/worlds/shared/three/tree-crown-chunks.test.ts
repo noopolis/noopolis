@@ -3,7 +3,7 @@ import { RawShaderMaterial, Texture, type WebGLRenderer } from "three";
 import { test, vi } from "vitest";
 import { crownLightChunk } from "./tree-crown-chunks.ts";
 import { TreeLayer, treeFragmentShader } from "./tree-material.ts";
-import type { TreeFrame } from "./tree-field.ts";
+import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 
 const loadFoliage = vi.hoisted(() => vi.fn());
 vi.mock("./tree-atlas.ts", () => ({
@@ -31,7 +31,7 @@ test("TreeLayer defers grown foliage texture at city overview and disposes it wh
   const layer = new TreeLayer(sceneMat);
   const renderer = {} as WebGLRenderer;
   const frame: TreeFrame = {
-    source: { cells: [], count: 0, stride: 28, model: () => ({ position: new Float32Array(), color: new Float32Array() }), instances: () => new Float32Array() },
+    source: { cells: [], count: 0, stride: 28, model: () => TREE_CARD, instances: () => new Float32Array() },
     day: 180, instances: new Float32Array(), fading: false, groups: [],
   };
   layer.emit(renderer, frame, () => {}, [], "detailed", true);
