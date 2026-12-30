@@ -32,6 +32,7 @@ const ENTRY_POINTS = [
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
   `${SRC}worlds/shared/three/library/files-browser\\.ts$`, // #library-people under the browser condition
   `${SRC}worlds/shared/three/landmark-files-browser\\.ts$`, // #landmark-models under the browser condition
+  `${SRC}worlds/engines/street/three/stone-files-browser\\.ts$`, // #colosseum-stones under the browser condition
   `${SRC}.+/[a-z0-9-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/

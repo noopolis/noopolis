@@ -3,7 +3,7 @@
 // all the other cities carry of it.
 import { renderLook } from "../../../core/index.ts";
 import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
-import type { CityMesh, Span } from "../../../shared/three/index.ts";
+import type { CityMesh, OwnDraw, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
 import type { ArenaView, LiveColosseum, LiveGround, LiveModels } from "./colosseum-live.ts";
@@ -44,7 +44,7 @@ export interface ColosseumScene {
   readonly square?: Place | undefined;
   again(): void;
 }
-export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readonly standIns: LiveModels; readonly groundCut?: LiveGround }
+export interface ColosseumDraw { readonly replacedSpans?: readonly Span[]; readonly standIns?: LiveModels; readonly groundCut?: LiveGround; readonly own?: OwnDraw }
 
 /** What to draw for the building this frame, or undefined where the plain body stays. Tells the pane how the awning is. */
 export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) => ColosseumScene): ColosseumDraw | undefined {
@@ -64,9 +64,11 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (pane.dataset["ships"] !== show) pane.dataset["ships"] = show;
   // The upper floor of the opened building is the seats, with everyone in them.
   if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
-  if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
+  const own = models && live.stones(camera), stones = own && { own };
+  if (opened) return instead && (open?.inside?.index ?? 0) > 0 ? stones : undefined;
+  if (!models || end <= first || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = instead = true;
-  return { replacedSpans: [[first, end], ...(groundCut ? [spanOf(square)] : [])], standIns: models, ...(groundCut && { groundCut }) };
+  return { ...stones, replacedSpans: [[first, end], ...(groundCut ? [spanOf(square)] : [])], standIns: models, ...(groundCut && { groundCut }) };
 }
 
 interface OpenFloor {
