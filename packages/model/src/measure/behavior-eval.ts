@@ -1,7 +1,7 @@
-// Decoupled, data-driven behavioral evaluation engine (`noopolis.behavior-eval.v1`).
 // Evaluates arbitrary YAML/JSON rule packs over the 5 canonical streams (`state`, `sense`, `action`, `mind`, `speech`)
 // using 4 declarative primitives (`invariant`, `distribution`, `sequence`, `rubric`) — zero code edits per rule.
 import { parse as parseYaml } from "yaml";
+import { auditBehavior, interactionEvidence } from "./behavior-audit.ts";
 import { isTraceMetric, TRACE_METRICS, type MetricOptions, type TraceMetric } from "./behavior-invariants.ts";
 import { buildBehaviorTrace, renderScreenplay, type BehaviorTrace, type BehaviorTraceInput, type ScreenplaySlice } from "./behavior-trace.ts";
 
@@ -77,6 +77,7 @@ export interface RubricRule extends BaseRule {
   prompt: string;
   criteria: readonly RubricCriterion[];
   minimum?: number;
+  minimumRating?: number;
 }
 
 export type BehaviorRule = InvariantRule | DistributionRule | SequenceRule | RubricRule;
@@ -88,6 +89,7 @@ export interface BehaviorEvalPack {
   passScore?: number;
   /** The least share of deterministic rules (0..1) that must have had something to check. */
   minCoverage?: number;
+  requireInteraction?: boolean;
   rules: readonly BehaviorRule[];
 }
 
@@ -116,6 +118,7 @@ export interface PreparedRubric {
   category: RuleCategory;
   weight: number;
   minimum: number;
+  minimumRating?: number;
   prompt: string;
   criteria: readonly RubricCriterion[];
   screenplay: string;
@@ -124,8 +127,9 @@ export interface PreparedRubric {
 export interface BehaviorEvalReport {
   packId: string;
   packName: string;
-  score: number;
-  grade: "A" | "B" | "C" | "D" | "F";
+  missingEvidence: string[];
+  score: number | null;
+  grade: null | "A" | "B" | "C" | "D" | "F";
   passed: boolean;
   failedGates: string[];
   durationSec: number;
@@ -151,6 +155,7 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
   if (typeof doc.id !== "string" || !doc.id.trim()) throw Error("Eval pack requires a non-empty id.");
   if (typeof doc.name !== "string" || !doc.name.trim()) throw Error("Eval pack requires a non-empty name.");
   if (!Array.isArray(doc.rules) || !doc.rules.length) throw Error("Eval pack requires a non-empty rules array.");
+  if (doc.requireInteraction !== undefined && typeof doc.requireInteraction !== "boolean") throw Error("Invalid requireInteraction.");
   if (doc.minCoverage !== undefined && (typeof doc.minCoverage !== "number" || !(doc.minCoverage >= 0 && doc.minCoverage <= 1))) throw Error("Invalid minCoverage.");
   if (doc.passScore !== undefined && (typeof doc.passScore !== "number" || !(doc.passScore >= 0 && doc.passScore <= 100))) throw Error("Invalid passScore.");
   const seen = new Set<string>();
@@ -177,6 +182,7 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
     }
     if (r.kind === "rubric") {
       if (typeof r.prompt !== "string" || !Array.isArray(r.criteria) || !r.criteria.length) throw Error(`Invalid rubric ${r.id}.`);
+      if (r.minimumRating !== undefined && (typeof r.minimumRating !== "number" || ![1, 2, 3, 4, 5].includes(r.minimumRating))) throw Error("Invalid minimum rating.");
       const ids = new Set<string>();
       for (const entry of r.criteria as unknown[]) {
         if (!entry || typeof entry !== "object" || !("id" in entry) || typeof entry.id !== "string" || !entry.id || ids.has(entry.id)
@@ -191,6 +197,7 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
     id: doc.id.trim(),
     name: doc.name.trim(),
     ...(typeof doc.passScore === "number" ? { passScore: doc.passScore } : {}),
+    ...(doc.requireInteraction === true && { requireInteraction: true }),
     ...(typeof doc.minCoverage === "number" ? { minCoverage: doc.minCoverage } : {}),
     rules,
   };
@@ -332,7 +339,6 @@ export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrac
   const trace = "state" in input && "speech" in input ? input : buildBehaviorTrace(input);
   const results: RuleResult[] = [];
   const rubrics: PreparedRubric[] = [];
-
   for (const rule of pack.rules) {
     if (rule.kind === "invariant") results.push(evalInvariant(rule, trace));
     else if (rule.kind === "distribution") results.push(evalDistribution(rule, trace));
@@ -341,7 +347,7 @@ export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrac
       rubrics.push({
         id: rule.id, name: rule.name, category: rule.category,
         weight: rule.weight ?? 1, minimum: rule.minimum ?? 70,
-        prompt: rule.prompt, criteria: rule.criteria,
+        prompt: rule.prompt, criteria: rule.criteria, minimumRating: rule.minimumRating ?? 1,
         screenplay: renderScreenplay(trace, rule.slice),
       });
     }
@@ -378,11 +384,12 @@ export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrac
   const ratio = results.length ? Math.round((checkedRules / results.length) * 100) / 100 : 0;
   if (results.length && checkedRules / results.length < (pack.minCoverage ?? 0)) failedGates.push(`coverage ${checkedRules}/${results.length}`);
 
-  const score = wTotal ? Math.round(wSum / wTotal) : 0;
-  const grade: BehaviorEvalReport["grade"] = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
-  const passed = wTotal > 0 && failedGates.length === 0 && wSum / wTotal >= (pack.passScore ?? 75);
+  const missingEvidence = pack.requireInteraction ? interactionEvidence(trace, auditBehavior(trace)) : [];
+  const score = missingEvidence.length ? null : wTotal ? Math.round(wSum / wTotal) : 0;
+  const grade: BehaviorEvalReport["grade"] = score === null ? null : score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
+  const passed = !missingEvidence.length && wTotal > 0 && failedGates.length === 0 && wSum / wTotal >= (pack.passScore ?? 75);
   return {
-    packId: pack.id, packName: pack.name, score, grade, passed, failedGates,
+    packId: pack.id, packName: pack.name, score, grade, passed, failedGates, missingEvidence,
     durationSec: trace.durationSec,
     coverage: { checkedRules, totalRules: results.length, ratio, noEvidence: skipped },
     counts: { state: trace.state.length, sense: trace.sense.length, action: trace.action.length, mind: trace.mind.length, speech: trace.speech.length },

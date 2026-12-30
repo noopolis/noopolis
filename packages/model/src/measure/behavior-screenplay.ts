@@ -132,7 +132,9 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
   for (const sp of trace.speech) {
     if (!inWindow(sp.t, sp.place)) continue;
     const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
-    const meta = [tag, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
+    const heard = Object.entries(sp.heardBy ?? {}).map(([who, band]) => who + " " + band).join(", ");
+    const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
+    const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
     lines.push({ t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
@@ -145,7 +147,7 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     if (prevT !== undefined && row.t - prevT >= 120) {
       out.push(`--- ${Math.round((row.t - prevT) / 60)}m quiet ---`);
     }
-    out.push(row.text);
+    out.push(row.text.replace(/[\r\n\u2028\u2029]+/g, " "));
     prevT = row.t;
   }
   if (capped.length < lines.length) out.push(`--- ${lines.length - capped.length} later lines cut at ${capped.at(-1)?.text.slice(0, 8) ?? "the start"} ---`);

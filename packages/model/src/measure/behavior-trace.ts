@@ -1,9 +1,11 @@
 // Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
 // `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
+import { spokenWords } from "./conversation-timing.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
 import {
   type TaskEvent,
+  type TransferEvent,
   type ActionEvent,
   type BehaviorTrace,
   type BehaviorTraceInput,
@@ -89,6 +91,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
   // First pass: index heard bands by line id so speech events know exact acoustic reception.
+  const called = new Map<string, string[]>();
   const listeners = new Map<string, Map<string, string>>();
   const heardByLine = new Map<string, { clear: number; partial: number; gist: number }>();
   for (const ev of rawEvents) {
@@ -96,6 +99,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     const line = str(ev.line), band = str(ev.band);
     if (!line) continue;
     const people = listeners.get(line) ?? new Map<string, string>();
+    if (ev.called === true && str(ev.agent)) called.set(line, [...(called.get(line) ?? []), str(ev.agent)]);
     if (str(ev.agent)) people.set(str(ev.agent), band);
     listeners.set(line, people);
     const stats = heardByLine.get(line) ?? { clear: 0, partial: 0, gist: 0 };
@@ -105,7 +109,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     heardByLine.set(line, stats);
   }
 
-  const tasks: TaskEvent[] = [];
+  const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [];
   const state: StateEvent[] = [];
   const sense: SenseEvent[] = [];
   const action: ActionEvent[] = [];
@@ -137,6 +141,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
 
   for (const ev of rawEvents) {
     seq += 1;
+    if (ev.kind === "opening") continue; // Accounting snapshot at a synthetic midnight.
     const min = minuteOf(ev);
     if (min !== undefined) {
       if (lastMinute !== undefined && min < lastMinute - 720) day += 86400;
@@ -145,14 +150,16 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     const clockBase = min === undefined ? seconds : day + min * 60;
     const tick = finite(ev.tick) ? ev.tick : undefined;
     if (step && tick !== undefined) {
-      if (lastTick === undefined || tick <= lastTick) {
-        seconds = Math.max(seconds, clockBase, tick * step);
-        tickBase = seconds - tick * step;
-      } else seconds = Math.max(seconds, tickBase + tick * step);
+      if (lastTick === undefined) {
+        // Clocks report a whole minute. The first event can be several ticks into the recording.
+        tickBase = min === undefined ? 0 : clockBase - Math.floor(tick * step / 60) * 60;
+        if (tickBase < 0 && min !== undefined) { tickBase += 86400; day += 86400; }
+        if (firstSec === undefined) firstSec = tickBase;
+      } else if (tick < lastTick) tickBase = Math.max(seconds, clockBase) - tick * step;
+      seconds = Math.max(seconds, tickBase + tick * step);
       lastTick = tick;
     } else seconds = Math.max(seconds, clockBase);
     const kind = str(ev.kind), agent = str(ev.agent), clock = formatClock(seconds);
-    if (kind === "opening") continue;
     if (firstSec === undefined) firstSec = seconds;
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
@@ -165,6 +172,10 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
 
     if (agent && (kind === "home-action" || kind === "task_end" || (kind === "used" && ev.instant !== true && (finite(ev.durationSec) || str(ev.room))))) {
       tasks.push(taskEvent(ev, { agent, place: evPlace, room: evRoom, clock, seq, t: seconds }));
+    }
+    if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
+      transfers.push({ kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item),
+        from: str(ev.from), to: str(ev.to), transferId: str(ev.transferId) });
     }
     if (kind === "arrive" && agent) {
       const p = str(ev.place);
@@ -336,11 +347,11 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const heardHere = heard.clear + heard.partial, recorded = str(ev.line) !== "";
       const sameRoomAwake = recorded && !heardHere ? 0 : Math.max(sensed?.sameRoomAwake ?? 0, heardHere);
       const volume = str(ev.volume) || "normal";
-      const words = (text.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
+      const words = spokenWords(text);
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
-        line: str(ev.line), to: str(ev.to), heardBy: Object.fromEntries(listeners.get(str(ev.line)) ?? []),
+        called: [...new Set(called.get(str(ev.line)))], line: str(ev.line), to: str(ev.to), heardBy: Object.fromEntries(listeners.get(str(ev.line)) ?? []),
         ...(finite(ev.endSec) && ev.endSec >= seconds && { endSec: ev.endSec }),
         volume, text, words, sameRoomAwake, isSolo: kind === "say" && volume === "normal" && sameRoomAwake === 0,
         sleepersPresent: sensed?.sleepers ?? 0,
@@ -352,7 +363,10 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       });
     }
   }
-  if (firstSec !== undefined && finite(input.durationSec)) seconds = Math.max(seconds, firstSec + input.durationSec);
+  if (finite(input.durationSec) && input.durationSec >= 0) {
+    firstSec ??= 0;
+    seconds = Math.max(seconds, firstSec + input.durationSec);
+  }
   for (const [agent, prev] of agentDwell) {
     if (seconds > prev.t) {
       state.push({ t: seconds, clock: formatClock(seconds), agent, kind: "dwell", place: prev.place, room: prev.room, spot: prev.spot, activity: prev.activity, dwellSec: Math.round(seconds - prev.t) });
@@ -367,7 +381,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     mind.push({ t, clock: formatClock(t), agent, kind: "council", place: str(row.place), winner: str(row.winner), pushesCount: pushes, text: str(row.said) });
   }
   return {
-    tasks, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    tasks, transfers, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

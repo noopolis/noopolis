@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, type TestContext } from "vitest";
-import { buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay } from "@noopolis/model";
+import { bodyRecorder, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay } from "@noopolis/model";
 import { renderRunFloorplanSvg, writeRunFloorplan } from "./floorplan-render.ts";
 
 const COGNITIVE_PACK_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "../../registry/evals/cognitive-realism.eval.yaml");
@@ -136,13 +136,30 @@ describe("2D floor plan & dynamics renderer", () => {
 
     const cleanTrace = buildBehaviorTrace({ worldEvents: CLEAN_EVENTS, simSecondsPerTick: 5 });
     const cleanReport = evaluateBehaviorPack(pack, cleanTrace);
-    expect(cleanReport.passed).toBe(true);
+    // No failed gates, but the old recording predates decisions and body frames.
+    expect(cleanReport).toMatchObject({ passed: false, score: null });
+    expect(cleanReport.missingEvidence).toEqual(expect.arrayContaining(["decision outcomes", "body frames"]));
     expect(cleanReport.failedGates).toEqual([]);
     const screenplay = renderScreenplay(cleanTrace);
     expect(screenplay).toContain("(S2 private [pragmatic]: lucia");
     expect(screenplay).toContain("(surprise 0.72: lucia");
     expect(screenplay).toContain("(belief revised: lucia [flour_location]");
 
+    const body = bodyRecorder();
+    for (const tick of [0, 1]) body.ingest({ tick, agents: ["mara", "julian"].map(id => ({ id, place: "home", room: "kitchen" })) });
+    const scene = { place: "home", room: "kitchen", minute: 432 };
+    const clean = evaluateBehaviorPack(pack, { body: body.record, simSecondsPerTick: 1, durationSec: 2, worldEvents: [
+      { ...scene, tick: 0, kind: "wake", agent: "mara", heardLines: [] },
+      { ...scene, tick: 0, kind: "say", agent: "mara", line: "l1", text: "Hey, tea?", to: "julian" },
+      { ...scene, tick: 0, kind: "heard", agent: "julian", line: "l1", band: "clear" },
+      { ...scene, tick: 0, kind: "verb", agent: "mara", verb: "say", ok: true },
+      { ...scene, tick: 0, kind: "decided", agent: "mara", outcome: "acted" },
+      { ...scene, tick: 1, kind: "wake", agent: "julian", heardLines: ["l1"] },
+      { ...scene, tick: 1, kind: "verb", agent: "julian", verb: "wait", ok: true },
+      { ...scene, tick: 1, kind: "decided", agent: "julian", outcome: "wait" },
+    ] });
+    expect(clean.missingEvidence).toEqual([]);
+    expect(clean.passed).toBe(true);
     const leakyEvents = [
       ...CLEAN_EVENTS,
       { minute: 443, time: "07:23", tick: 270, kind: "say", agent: "lucia", line: "l-leak", place: "dia-market", room: "checkout", volume: "normal", text: "My System 2 prediction error triggered a belief update." },

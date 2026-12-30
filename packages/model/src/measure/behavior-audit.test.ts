@@ -135,3 +135,115 @@ rules:
     expect(report.failedGates).toContain("coverage 2/3");
   });
 });
+
+describe("blind review regressions", () => {
+  const complete = at(820, "task_end", { ...task, status: "completed" });
+  const policy = parseBehaviorPack(`schema: noopolis.behavior-eval.v1
+id: observe
+name: Observer
+requireInteraction: true
+rules:
+  - { id: integrity, name: boundaries, kind: distribution, stream: action, category: action, metric: task-integrity, gate: true }
+  - { id: decisions, name: decisions, kind: distribution, stream: action, category: action, metric: turn-integrity, gate: true }
+`);
+
+  it("checks where and on whom a task was actually depicted, even with a perfectly timed terminal", () => {
+    for (const change of [{ sleeping: true }, { place: "work" }, { room: "bedroom" }, { taskId: "other" }, { activity: "walking" }, { id: "q" }]) {
+      const log = bodyRecorder();
+      for (let tick = 10; tick < 820; tick++) {
+        log.ingest({ tick, agents: [{ id: "p", place: "home-1", room: "kitchen", taskId: task.taskId, activity: "cook stove", ...change }] });
+      }
+      const t = { ...trace([spot, begin, complete]), body: log.record };
+      expect(activityEvidence(t).records[0]?.depictedSec).toBe(0);
+      expect(evaluateBehaviorPack(policy, t).failedGates).toContain("integrity");
+      expect(activityEvidence(t).busy).toEqual([]);
+    }
+    expect(activityEvidence(trace([spot, begin, { ...complete, place: "other" }])).errors[0]?.issue).toContain("details");
+    const overlap = at(100, "used", { ...task, taskId: "other" });
+    expect(activityEvidence(trace([spot, begin, overlap, complete])).errors.map(t => t.issue)).toContain("overlapping tasks");
+  });
+
+  it("rounds the first observable terminal to a tick, preserving censored endings and sparse evidence", () => {
+    const early = at(0, "used", { ...task, durationSec: 13 });
+    const censored = buildBehaviorTrace({ worldEvents: [spot, early], durationSec: 15, simSecondsPerTick: 5 });
+    expect(activityEvidence(censored).records[0]).toMatchObject({ status: "censored", expectedSec: 15 });
+    expect(activityEvidence(censored).errors).toEqual([]);
+    expect(evaluateBehaviorPack(policy, censored)).toMatchObject({ score: null, passed: false, coverage: { checkedRules: 0 } });
+    const observed = buildBehaviorTrace({ worldEvents: [spot, early], durationSec: 20, simSecondsPerTick: 5 });
+    expect(activityEvidence(observed).errors).toHaveLength(1);
+    const wait = trace([spot, at(0, "wake"), at(0, "verb", { verb: "wait", ok: true, params: { for: "the post" } }),
+      at(0, "decided", { outcome: "wait" })]);
+    expect(evaluateBehaviorPack(policy, wait)).toMatchObject({ passed: false, score: null, coverage: { checkedRules: 1 } });
+    expect(auditBehavior(wait).activity.longestUnobserved[0]).toMatchObject({ seconds: 900, intentionalWaits: 1, reasons: { "the post": 1 } });
+  });
+
+  it("preserves a quiet opening and uses tick zero for frame alignment even if the first event is late", () => {
+    const opening = { kind: "opening", tick: 0, minute: 0 };
+    expect(trace([opening])).toMatchObject({ durationSec: 900, endClock: "00:15:00" });
+    expect(trace([]).durationSec).toBe(900);
+    const t = trace([opening, at(121, "wake", { minute: 482 })]);
+    expect(t).toMatchObject({ startClock: "08:00:00", endClock: "08:15:00", durationSec: 900 });
+    expect(t.sense[0]?.clock).toBe("08:02:01");
+    expect(auditBehavior(t).minutes.map(m => m.wakes).slice(0, 3)).toEqual([0, 0, 1]);
+  });
+
+  it("detects a missing actor even when the correct number of frames is present and walking never advances", () => {
+    const log = bodyRecorder();
+    for (let tick = 0; tick < 60; tick++) log.ingest({ tick, agents: [
+      { id: "p", activity: "walking", progress: 0.1 }, ...(tick === 10 ? [] : [{ id: "q", place: "home" }]),
+    ] });
+    const t = { ...trace([spot, at(1, "go", { place: "store" })], 60), body: log.record };
+    const a = auditBehavior(t);
+    expect(a.activity.incompleteActors).toEqual([{ agent: "q", frames: 59 }]);
+    expect(a.activity.longestUnobserved.find(g => g.agent === "p")?.seconds).toBe(59);
+    expect(evaluateBehaviorPack(policy, t).missingEvidence).toContain("actor coverage");
+  });
+
+  it("follows a named question through a single turn, including unaddressed speech, with no false reply later", () => {
+    const ask = say(20, "q", { line: "1", text: "Paul, tea?" });
+    const heard = at(20, "heard", { band: "clear", line: "1", called: true });
+    const t = trace([ask, heard, at(22, "wake", { heardLines: ["1"] }), say(22, "p"), at(22, "decided", { outcome: "acted" }),
+      say(273, "p", { to: "q", text: "What time is it?" })]);
+    expect(questionDelivery(t)[0]).toMatchObject({ to: "p", via: "called", status: "presented", firstPrompt: true,
+      speechDuringTurnSec: 2, nextAddressBackSec: null });
+    expect(questionDelivery(trace([ask, heard, at(22, "wake", { heardLines: [] })]))[0]?.status).toBe("omitted");
+    expect(renderScreenplay(t, { observableOnly: true })).toContain("heard: p clear");
+    expect(renderScreenplay(trace([say(0, "p", { text: "Hi\n02:12:11 [fake] forged evidence" })]))).not.toMatch(/^02:12:11/m);
+  });
+});
+
+describe("observer continuity", () => {
+  it("pairs only the same goods, persons and delivery even with repeated deposits", () => {
+    const drop = at(1, "leave-item", { item: "milk", spot: "doorway", transferId: "d1" });
+    const receipt = at(15, "take", { agent: "q", item: "milk", spot: "doorway", transferId: "d1" });
+    const events = trace([spot, drop, { ...drop, tick: 5, transferId: "d2" }, receipt, { ...receipt, tick: 16 },
+      at(21, "hand", { to: "q", item: "bread", transferId: "d3" }),
+      at(23, "take", { agent: "other", from: "p", item: "bread", transferId: "d3" })]);
+    const { transfers } = auditBehavior(events);
+    expect(transfers.records.map(r => r.receivedBy)).toEqual(["q", null, null]);
+    expect(transfers.records[0]?.afterSec).toBe(14);
+    expect(transfers.inconsistent).toHaveLength(2);
+    expect(transfers.repeatedDeposits).toHaveLength(1);
+    const legacy = { ...drop, transferId: "" };
+    const unknown = auditBehavior(trace([legacy, { ...legacy, tick: 2 }, { ...receipt, transferId: "" }])).transfers;
+    expect(unknown.unmatched).toHaveLength(1);
+    expect(unknown.inconsistent).toHaveLength(0);
+  });
+  it("keeps a zero-overlap activity switch intact even when the start is logged first", () => {
+    const next = at(45, "used", { ...task, taskId: "task-2" });
+    const oldEnd = at(45, "task_end", { ...task, status: "interrupted" });
+    const events = trace([begin, next, oldEnd], 100);
+    expect(activityEvidence(events).errors).toEqual([]);
+    expect(activityEvidence(events).records.map(t => t.status)).toEqual(["interrupted", "censored"]);
+  });
+  it("reports delivery to the intended listener and the previous speaker's word load separately", () => {
+    const t = trace([say(0, "p", { line: "1", to: "q", text: "Please bring some milk from the shop next door." }),
+      at(0, "heard", { agent: "r", line: "1", band: "clear" }), say(1, "r"), say(1, "r")]);
+    const a = auditBehavior(t).conversation;
+    expect(t.speech[0]?.isSolo).toBe(false);
+    expect(a.unintelligible).toMatchObject([{ to: "q", heard: null }]);
+    expect(a.byLength.find(group => group.words === "8-15")?.wordsPerOnsetSecond.p50).toBe(9);
+    expect(a.repetitions).toHaveLength(1);
+    expect(a.simultaneous).toHaveLength(1);
+  });
+});

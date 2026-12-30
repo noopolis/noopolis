@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { speakerSwitches, summarizeTiming, timingDistance } from "../src/measure/conversation-timing.ts";
+import { speakerSwitches, summarizeTiming, switchLoad, timingDistance } from "../src/measure/conversation-timing.ts";
 import { activityChecks } from "./interaction-controls/activity.ts";
 import { sessions, type Session, type Interval } from "./interaction-controls/sources.ts";
 
@@ -55,7 +55,7 @@ function compare(s: Session) {
     pause2s: delay(rows, 2000),
     pause15s: delay(rows, 15000),
     stalls: delay(rows, 180000, 5),
-    compressed: rows.map((r) => ({ ...r, start: r.start / 4, end: r.end / 4 })),
+    compressed: rows.map((r) => ({ ...r, start: first.start + (r.start - first.start) / 4, end: first.start + (r.end - first.start) / 4 })),
   };
   const pairs = Object.entries(variants);
   const distances = (limit: number) =>
@@ -76,10 +76,23 @@ function compare(s: Session) {
   const discrete = [1000, 5000].map((grid) => {
     const ref = others.flatMap((r) => onset(sorted(r), grid));
     const starts = onset(rows, grid);
+    const byLength = (list: Interval[]) => switchLoad(speakerSwitches(list.map(r => ({
+      room: r.room, speaker: r.speaker, start: Math.floor(r.start / grid) * grid / 1000,
+      ...(r.words !== undefined && { words: r.words }),
+    }))));
+    // For a paired short trial, transform exactly the same original events, including long gaps.
+    const paired = (n: number) => Object.fromEntries(pairs.map(([name, list]) => {
+      const sample = onset(list.slice(0, n), grid);
+      return [name, { n: sample.length, distance: timingDistance(ref, sample) }];
+    }));
+    const shortCount = rows.filter(row => row.start < first.start + 720000).length;
     return {
       grid,
       ...summarizeTiming(starts),
       distance: timingDistance(ref, starts),
+      ...(s.source === "CHiME-6" && { byLength: byLength(rows), compressedByLength: byLength(variants.compressed) }),
+      matchedFull: paired(rows.length),
+      matchedFirst12: paired(shortCount),
       slowed: timingDistance(ref, onset(variants.pause15s, grid)),
       stalled: timingDistance(ref, onset(variants.stalls, grid)),
     };
@@ -90,7 +103,11 @@ function compare(s: Session) {
     excluded: s.excluded,
     intervals: rows.length,
     spanSec: (rows.reduce((max, x) => Math.max(max, x.end), 0) - first.start) / 1000,
-    sha256: createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+    sha256: createHash("sha256").update(JSON.stringify(rows.map(({ speaker, room, start, end }) => ({ speaker, room, start, end })))).digest("hex"),
+    ...(s.source === "CHiME-6" && {
+      articulation: summarizeTiming(rows.flatMap(r => r.words && r.words >= 8 ? [1000 * r.words / (r.end - r.start)] : [])),
+      wordCountsSha256: createHash("sha256").update(JSON.stringify(rows.map(r => r.words))).digest("hex"),
+    }),
     referenceCount: others.length,
     signedMs: summarizeTiming(switches),
     full,

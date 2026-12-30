@@ -3,6 +3,7 @@
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
 
+import { transferEvidence } from "./interaction-continuity.ts";
 import { decisionEvidence, questionDelivery } from "./behavior-audit.ts";
 
 export interface MetricOptions {
@@ -106,10 +107,10 @@ function integrity(samples: number, evidence: MetricReading["evidence"], label: 
 }
 
 function taskIntegrity(trace: BehaviorTrace): MetricReading {
-  const { errors } = activityEvidence(trace);
-  const samples = trace.tasks?.filter(task => task.taskId && task.kind === "start").length ?? 0;
+  const { records, errors } = activityEvidence(trace);
+  const samples = records.filter(t => t.taskId && (t.status === "completed" || t.status === "interrupted")).length;
   return integrity(Math.max(samples, errors.length), errors.map(t => ({ clock: t.clock, agent: t.agent,
-    place: t.place, summary: `${t.taskId} ${t.kind} ${t.label} — missing or inconsistent task boundary` })), "tracked tasks");
+    place: t.place, summary: `${t.taskId} ${t.kind} ${t.label} — ${t.issue}` })), "tracked tasks");
 }
 
 function turnIntegrity(trace: BehaviorTrace): MetricReading {
@@ -125,7 +126,15 @@ function questionIntegrity(trace: BehaviorTrace): MetricReading {
     summary: `${t.line} heard by ${t.to} but absent from their prompts` })), "audible addressed questions with a later prompt");
 }
 
+function transferIntegrity(trace: BehaviorTrace): MetricReading {
+  const { records, inconsistent } = transferEvidence(trace);
+  const receipts = records.filter(r => r.transferId && r.status === "received");
+  return integrity(receipts.length + inconsistent.length, inconsistent.map(r => ({ ...r,
+    summary: `${r.transferId} — duplicate source or receipt without matching item and participants` })), "identified transfers");
+}
+
 export const TRACE_METRICS = {
+  "transfer-integrity": transferIntegrity,
   "task-integrity": taskIntegrity,
   "turn-integrity": turnIntegrity,
   "question-delivery": questionIntegrity,

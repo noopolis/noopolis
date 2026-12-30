@@ -7,6 +7,7 @@ const str = (v: unknown) => typeof v === "string" ? v : "";
 export function bodyRecorder() {
   const record: BodyRecord = { frames: 0, spans: [] };
   const last = new Map<string, BodySpan>();
+  const progress = new Map<string, number>();
   let previousTick = -1;
   return {
     record,
@@ -24,12 +25,17 @@ export function bodyRecorder() {
         const prev = last.get(a.id);
         if (prev && prev.end > tick) throw Error("Duplicate body in frame");
         const place = str(a.place), room = str(a.room), activity = str(a.activity), sleeping = a.sleeping === true, taskId = str(a.taskId);
-        if (prev && prev.end === tick && prev.place === place && prev.room === room && prev.activity === activity
+        const fraction = typeof a.progress === "number" ? a.progress : undefined;
+        const advancing = activity === "walking" && prev?.end === tick && fraction !== undefined
+          && fraction > (progress.get(a.id) ?? fraction);
+        if (fraction !== undefined) progress.set(a.id, fraction);
+        else progress.delete(a.id);
+        if (prev && prev.end === tick && prev.advancing === advancing && prev.place === place && prev.room === room && prev.activity === activity
             && prev.sleeping === sleeping && prev.taskId === taskId) {
           prev.end++;
           continue;
         }
-        const span = { agent: a.id, place, room, activity, sleeping, taskId, begin: tick, end: tick + 1 };
+        const span = { agent: a.id, place, room, activity, sleeping, taskId, advancing, begin: tick, end: tick + 1 };
         record.spans.push(span);
         last.set(a.id, span);
       }
@@ -47,56 +53,115 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
   };
 }
 
-export const traceStart = (trace: BehaviorTrace): number => trace.startSec ?? Math.min(
-  trace.state[0]?.t ?? Infinity, trace.sense[0]?.t ?? Infinity, trace.action[0]?.t ?? Infinity,
-  trace.speech[0]?.t ?? Infinity, trace.mind[0]?.t ?? Infinity,
-);
+export const traceStart = (trace: BehaviorTrace): number => {
+  if (trace.startSec !== undefined) return trace.startSec;
+  const first = Math.min(
+    trace.state[0]?.t ?? Infinity, trace.sense[0]?.t ?? Infinity, trace.action[0]?.t ?? Infinity,
+    trace.speech[0]?.t ?? Infinity, trace.mind[0]?.t ?? Infinity, trace.tasks?.[0]?.t ?? Infinity,
+  );
+  return Number.isFinite(first) ? first : 0;
+};
 
 export const ATTEMPT_VERBS: ReadonlySet<string> = new Set(["take", "hand", "use", "go", "say"]);
 export interface IdleGap { agent: string; place: string; clock: string; fromSec: number; seconds: number }
 
+/** Body frames cover the whole cast at each tick in headless society runs. */
+export function bodyCoverage(trace: BehaviorTrace) {
+  const ticks = trace.simSecondsPerTick ? Math.ceil(trace.durationSec / trace.simSecondsPerTick) : null;
+  const agents = new Map<string, number>();
+  for (const stream of [trace.state, trace.sense, trace.action, trace.speech, trace.tasks ?? []]) {
+    for (const row of stream) agents.set(row.agent, 0);
+  }
+  for (const span of trace.body?.spans ?? []) {
+    const width = Math.max(0, Math.min(ticks ?? span.end, span.end) - Math.max(0, span.begin));
+    agents.set(span.agent, (agents.get(span.agent) ?? 0) + width);
+  }
+  return { ticks, cast: agents.size, incomplete: Array.from(agents, ([agent, frames]) => ({ agent, frames }))
+    .filter(a => ticks !== null && a.frames !== ticks) };
+}
+
+type TaskError = TaskEvent & { issue: string };
+
 export function activityEvidence(trace: BehaviorTrace) {
   const start = traceStart(trace), end = start + trace.durationSec, step = trace.simSecondsPerTick ?? 1;
   const origins = new Map<string, TaskEvent>(), finishes = new Map<string, TaskEvent>();
-  const tasks = trace.tasks ?? [], errors: TaskEvent[] = [];
+  const tasks = trace.tasks ?? [], errors: TaskError[] = [];
+  const error = (row: TaskEvent, issue: string) => {
+    if (!errors.some(e => e.seq === row.seq && e.issue === issue)) errors.push({ ...row, issue });
+  };
   for (const task of tasks) {
-    if (!task.taskId) continue;
+    if (!task.taskId) {
+      if (task.kind !== "start") error(task, "terminal without a task id");
+      continue;
+    }
     const map = task.kind === "start" ? origins : finishes;
-    if (map.has(task.taskId) || (task.kind !== "start" && origins.get(task.taskId)?.agent !== task.agent)) errors.push(task);
-    else map.set(task.taskId, task);
+    if (map.has(task.taskId)) { error(task, "duplicate task boundary"); continue; }
+    if (task.kind !== "start" && origins.get(task.taskId)?.agent !== task.agent) {
+      error(task, "no matching start for this actor");
+      continue;
+    }
+    map.set(task.taskId, task);
+  }
+  // A switch may log the replacement first. Compare half-open lifetimes after pairing both boundaries.
+  const occupiedUntil = new Map<string, number>();
+  for (const task of origins.values()) {
+    const until = finishes.get(task.taskId)?.t ?? Math.min(end, task.t + (task.durationSec ?? Infinity));
+    const prev = occupiedUntil.get(task.agent) ?? -Infinity;
+    if (until > task.t && prev > task.t) error(task, "overlapping tasks");
+    occupiedUntil.set(task.agent, Math.max(prev, until));
   }
   const spans = new Map<string, BodySpan[]>();
   for (const span of trace.body?.spans ?? []) {
-    if (!span.activity || span.sleeping || span.activity === "walking") continue;
-    const key = span.taskId || [span.agent, span.place, span.room, span.activity].join("|");
-    const prev = spans.get(key) ?? [];
-    prev.push(span);
-    spans.set(key, prev);
+    const list = spans.get(span.agent) ?? [];
+    list.push(span);
+    spans.set(span.agent, list);
+    const origin = origins.get(span.taskId);
+    if (!origin) continue;
+    const until = finishes.get(span.taskId)?.t ?? end;
+    if (span.agent !== origin.agent || start + span.begin * step < origin.t || start + span.end * step > until) {
+      error(origin, "task id depicted on another body or outside its lifetime");
+    }
   }
   const busy: { agent: string; from: number; to: number; place: string }[] = [];
-  const starts = tasks.filter(t => t.kind === "start");
-  const records = starts.map(task => {
+  const records = tasks.filter(t => t.kind === "start").map(task => {
     const finish = task.taskId ? finishes.get(task.taskId) : undefined;
-    const due = task.durationSec === undefined ? undefined : task.t + task.durationSec;
-    const key = task.taskId || [task.agent, task.place, task.room, task.label].join("|");
-    const expectedEnd = Math.min(end, finish?.t ?? Infinity, due === undefined ? Infinity : task.t + Math.ceil((due - task.t) / step) * step);
+    const due = task.durationSec === undefined ? undefined : task.t + Math.ceil(task.durationSec / step) * step;
+    const expectedEnd = Math.min(end, finish?.t ?? Infinity, due ?? Infinity);
+    const status = finish?.kind ?? (due !== undefined && due >= end ? "censored" : task.taskId && due !== undefined ? "missing-end" : "unverified");
+    if (status === "missing-end") error(task, "missing terminal");
+    if (finish) {
+      if (finish.t < task.t || (due !== undefined && (finish.t > due || (finish.kind === "completed" && finish.t !== due)))) {
+        error(finish, "terminal time inconsistent with duration");
+      }
+      if ((finish.place && task.place && finish.place !== task.place) || (finish.room && task.room && finish.room !== task.room)
+          || (finish.label && finish.label !== task.label) || (finish.durationSec !== undefined && finish.durationSec !== task.durationSec)) {
+        error(finish, "task details changed at terminal");
+      }
+    }
     let depictedSec = 0;
-    for (const span of spans.get(key) ?? []) {
+    for (const span of spans.get(task.agent) ?? []) {
       const begin = start + span.begin * step, stop = start + span.end * step;
-      if (span.agent !== task.agent || span.place !== task.place || span.room !== task.room || (!task.taskId && (begin > task.t || stop <= task.t))) continue;
       const from = Math.max(begin, task.t), to = Math.min(stop, expectedEnd);
       if (to <= from) continue;
+      if (!task.taskId && (begin > task.t || stop <= task.t)) continue;
+      const incompatible = span.sleeping || span.activity === "walking" || (span.place && task.place && span.place !== task.place)
+        || (span.room && task.room && span.room !== task.room) || (span.taskId && span.taskId !== task.taskId)
+        || (task.taskId && span.activity && span.activity !== task.label);
+      if (incompatible) {
+        if (task.taskId) error(task, "body contradicts task");
+        continue;
+      }
+      if (!span.activity || span.activity !== task.label || (task.taskId && span.taskId !== task.taskId)
+          || span.place !== task.place || span.room !== task.room) continue;
       busy.push({ agent: task.agent, from, to, place: task.place });
       depictedSec += to - from;
     }
-    if (finish && (finish.t < task.t || (due !== undefined && (finish.t >= due + step || (finish.kind === "completed" && finish.t < due))))) errors.push(finish);
-    if (finish && finish.t > task.t && finish.agent === task.agent && due !== undefined && !errors.includes(finish)) {
-      busy.push({ agent: task.agent, from: task.t, to: Math.min(finish.t, end), place: task.place });
+    // Event-only recordings provide weaker support. Never fill holes in an actual frame stream.
+    if (!trace.body?.frames && finish && due !== undefined && !errors.some(e => e.taskId === task.taskId)) {
+      busy.push({ agent: task.agent, from: task.t, to: expectedEnd, place: task.place });
     }
-    const status = finish?.kind ?? (due !== undefined && due >= end ? "censored" : task.taskId && due !== undefined ? "missing-end" : "unverified");
-    if (status === "missing-end") errors.push(task);
-    return { agent: task.agent, clock: task.clock, label: task.label, status, depictedSec,
-      declaredSec: task.durationSec ?? null, elapsedSec: finish ? finish.t - task.t : null };
+    return { agent: task.agent, clock: task.clock, label: task.label, status, depictedSec, taskId: task.taskId,
+      expectedSec: Math.max(0, expectedEnd - task.t), declaredSec: task.durationSec ?? null, elapsedSec: finish ? finish.t - task.t : null };
   });
   return { records, busy, errors };
 }
@@ -114,6 +179,13 @@ export function awakeIdleGaps(trace: BehaviorTrace): IdleGap[] {
   const start = traceStart(trace), end = start + trace.durationSec;
   for (const row of trace.state) if (row.kind !== "dwell" && row.kind !== "encounter") add(row, row.kind);
   for (const row of trace.sense) add(row, "perception");
+  const step = trace.simSecondsPerTick ?? 1;
+  for (const span of trace.body?.spans ?? []) {
+    const t = start + span.begin * step;
+    const mark = { agent: span.agent, place: span.place, t, clock: "" };
+    if (span.sleeping || span.advancing) add(mark, "active", Math.min(end, start + span.end * step));
+    else add(mark, "perception");
+  }
   for (const row of trace.action) if (row.ok && ["use", "take", "hand", "pick", "bank"].includes(row.verb)) add(row, "act");
   for (const row of trace.speech) add(row, "act");
   for (const row of trace.tasks ?? []) if (row.kind === "start") add(row, "act");
@@ -122,18 +194,24 @@ export function awakeIdleGaps(trace: BehaviorTrace): IdleGap[] {
   for (const [agent, rows] of byAgent) {
     if (rows.every(row => row.kind === "arrive" || row.kind === "sleep")) continue;
     rows.sort((a, b) => a.t - b.t);
-    let asleep = trace.asleepAtStart?.includes(agent) ?? false, moving = false, since = start, place = rows[0]?.place ?? "";
+    // For event-only archives a recorded arrival supports the trip. A departure alone cannot prove progress.
+    if (!trace.body?.frames) {
+      let trip: Mark | undefined;
+      for (const row of rows) {
+        if (row.kind === "go") trip = row;
+        if (row.kind === "arrive" && trip) { trip.until = row.t; trip = undefined; }
+      }
+    }
+    let asleep = trace.asleepAtStart?.includes(agent) ?? false, since = start, place = rows[0]?.place ?? "";
     let best: IdleGap | undefined;
     for (const row of [...rows, { t: end, place: "", clock: "", kind: "end", until: end }]) {
       if (row.kind === "perception") continue;
-      if (!asleep && !moving && row.t - since > (best?.seconds ?? 0)) {
+      if (!asleep && row.t - since > (best?.seconds ?? 0)) {
         const clock = new Date(((since % 86400 + 86400) % 86400) * 1000).toISOString().slice(11, 19);
         best = { agent, place, clock, fromSec: since, seconds: row.t - since };
       }
       if (row.kind === "sleep") asleep = true;
       if (row.kind === "wake-up") asleep = false;
-      if (row.kind === "go") moving = true;
-      if (row.kind === "arrive") moving = false;
       since = Math.max(since, row.until ?? row.t);
       place = row.place;
     }

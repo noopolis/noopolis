@@ -297,7 +297,7 @@ async function evaluate(argv: string[]): Promise<number> {
     const { conversation, actions, activity, decisions, questions } = report.audit;
     const onset = conversation.onsetSec;
     const lines = [
-      `Checks ${ev.packId} ${!ev.passed ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : "PASS"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
+      `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
       ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
       `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
       `  Directed questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,

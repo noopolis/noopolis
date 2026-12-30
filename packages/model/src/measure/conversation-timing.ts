@@ -1,5 +1,3 @@
-import reference from "./onset-reference.json" with { type: "json" };
-
 /** Same-channel speech only. Adjacent speaker changes are not evidence of replies. */
 export interface SpeechInterval {
   speaker: string;
@@ -7,12 +5,14 @@ export interface SpeechInterval {
   start: number;
   /** Omit when only the onset is observed. Never synthesize this from a word count. */
   end?: number;
+  words?: number;
 }
 
 export interface SpeakerSwitch {
   room: string;
   speaker: string;
   previous: string;
+  previousWords?: number;
   start: number;
   onset: number;
   /** Signed end-to-start interval. Negative values indicate overlapping annotations. */
@@ -33,6 +33,7 @@ export function speakerSwitches(intervals: readonly SpeechInterval[]): SpeakerSw
       switches.push({
         speaker: row.speaker, previous: prev.speaker, start: row.start, room: row.room,
         onset: row.start - prev.start,
+        ...(prev.words !== undefined && { previousWords: prev.words }),
         ...(prev.end !== undefined && { gap: row.start - prev.end }),
       });
     }
@@ -63,12 +64,17 @@ export function summarizeTiming(values: readonly number[]) {
     negative: sorted.filter(v => v < 0).length, tied: sorted.filter(v => v === 0).length };
 }
 
-/** Grids are fixed at annotation extraction time. No pooling across corpora or resolutions.
- * References contain only aggregate counts from development recordings. See docs/interaction-calibration.md. */
-export function compareOnsets(onsets: number[], resolutionSec: number | undefined) {
-  return reference.filter(ref => ref.stepSec === resolutionSec).map(ref => {
-    const observed = Object.entries(ref.counts).flatMap(([value, count]) => Array<number>(count).fill(Number(value)));
-    return { source: ref.source, recordings: ref.recordings, stepSec: ref.stepSec, reference: summarizeTiming(observed),
-      distance: timingDistance(observed, onsets) };
+export function spokenWords(text: string) {
+  return (text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
+}
+
+/** Word counts divided by the time to the next onset. Concurrent speech can legitimately exceed an articulation rate. */
+export function switchLoad(switches: readonly SpeakerSwitch[]) {
+  return [[1, 3], [4, 7], [8, 15], [16, Infinity]].map(([lo = 1, hi = Infinity]) => {
+    const subset = switches.filter(s => s.previousWords !== undefined && s.previousWords >= lo && s.previousWords <= hi);
+    const onsets = subset.map(s => s.onset);
+    const rates = subset.flatMap(s => s.onset > 0 && s.previousWords ? [s.previousWords / s.onset] : []);
+    return { words: lo + (hi === Infinity ? "+" : "-" + hi), onsetSec: summarizeTiming(onsets),
+      wordsPerOnsetSecond: summarizeTiming(rates) };
   });
 }

@@ -1,9 +1,10 @@
 // Noopolis local diagnostic. Retain timing and anonymized speaker labels in memory only.
 // See docs/interaction-calibration.md for the sources, attributions, exclusions, and intended scope.
+import { spokenWords } from "../../src/measure/conversation-timing.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
-export type Interval = { speaker: string; room: string; start: number; end: number };
+export type Interval = { speaker: string; room: string; start: number; end: number; words?: number };
 export type Session = { id: string; source: "Ameresco" | "CHiME-6"; intervals: Interval[]; excluded: number };
 const selectedBA = [
   "001_03_19",
@@ -61,8 +62,9 @@ function chime(reserved: boolean): Session[] {
           typeof r.words === "string" &&
           typeof r.speaker === "string",
       );
-      if (!/[\p{L}\p{N}]/u.test(r.words.replace(/\[[^\]]*\]/g, ""))) continue;
-      intervals.push({ speaker: r.speaker, room: r.location, start: millis(r.start_time), end: millis(r.end_time) });
+      const words = spokenWords(r.words.replace(/\[[^\]]*\]/g, ""));
+      if (!words) continue;
+      intervals.push({ speaker: r.speaker, room: r.location, start: millis(r.start_time), end: millis(r.end_time), words });
     }
     return { id, source: "CHiME-6", intervals, excluded: data.length - intervals.length };
   });

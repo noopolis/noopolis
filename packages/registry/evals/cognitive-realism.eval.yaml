@@ -2,6 +2,7 @@ schema: noopolis.behavior-eval.v1
 id: cognitive-realism-v2
 name: Embodied interaction and cognition checks
 passScore: 100
+requireInteraction: true
 
 # Only consistency checks are scored. Timing distributions, silence, refusals,
 # evidence coverage and per-minute counts live in the audit alongside the checks.
@@ -59,6 +60,14 @@ rules:
     metric: task-integrity
     gate: true
 
+  - id: physical-transfer
+    name: A recorded receipt matches one deposit or direct offer
+    kind: distribution
+    category: action
+    stream: action
+    metric: transfer-integrity
+    gate: true
+
   - id: no-thought-leak
     name: No private cognition jargon in public speech
     kind: invariant
@@ -73,6 +82,7 @@ rules:
     kind: rubric
     category: action
     minimum: 70
+    minimumRating: 3
     slice: { observableOnly: true }
     prompt: |
       Review the recorded behavior as a continuous scene. Track individuals by room and time.

@@ -2,6 +2,7 @@ schema: noopolis.behavior-eval.v1
 id: everyday-human-v2
 name: Everyday interaction checks
 passScore: 100
+requireInteraction: true
 
 # Only consistency checks are scored. Timing distributions, silence, refusals,
 # evidence coverage and per-minute counts live in the audit alongside the checks.
@@ -59,11 +60,29 @@ rules:
     metric: task-integrity
     gate: true
 
+  - id: physical-transfer
+    name: A recorded receipt matches one deposit or direct offer
+    kind: distribution
+    category: action
+    stream: action
+    metric: transfer-integrity
+    gate: true
+
+  - id: no-thought-leak
+    name: No private cognition jargon in public speech
+    kind: invariant
+    category: mind
+    stream: speech
+    gate: true
+    when: { hasThoughtLeak: true }
+    forbid: true
+
   - id: observed-interaction
     name: Observable behavior review
     kind: rubric
     category: action
     minimum: 70
+    minimumRating: 3
     slice: { observableOnly: true }
     prompt: |
       Review the recorded behavior as a continuous scene. Track individuals by room and time.

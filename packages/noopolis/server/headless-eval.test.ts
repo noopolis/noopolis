@@ -71,12 +71,20 @@ test("a judge cannot pass by inventing an aggregate score, evidence or missing r
     criteria: [{ id: "voice", name: "Voice", description: "Natural" },
       { id: "time", name: "Timing", description: "Plausible", weight: 3 }],
   };
-  const input = { overallScore: 100, ratings: { voice: 5, time: 1 }, bestMoments: [], fixes: [],
-    worstMoments: [{ clock: "07:12:30", quote: "Tea?", why: "Example" }] };
+  const line = { clock: "07:12:30", quote: "Tea?", why: "Example" };
+  const input = { overallScore: 100, ratings: { voice: 5, time: 1 }, bestMoments: [{ ...line, criterion: "voice" }], fixes: [],
+    worstMoments: [{ ...line, criterion: "time" }] };
   expect(parseJudgeVerdict(input, rubric)).toMatchObject({ passed: false, overallScore: 40 });
-  expect(parseJudgeVerdict({ ...input, ratings: { voice: 5, time: null } }, rubric)).toMatchObject({ passed: false, overallScore: null });
+  expect(parseJudgeVerdict({ ...input, ratings: { voice: 5, time: null }, worstMoments: [] }, rubric)).toMatchObject({ passed: false, overallScore: null });
   expect(() => parseJudgeVerdict({ ...input, ratings: { voice: 5 } }, rubric)).toThrow("missing judge rating");
   expect(() => parseJudgeVerdict({ ...input, ratings: { voice: 5, time: 7 } }, rubric)).toThrow("rating");
+  expect(() => parseJudgeVerdict({ ...input, bestMoments: [] }, rubric)).toThrow("Unsupported");
+  for (const quote of ["[", "home", "invented praise"]) {
+    expect(() => parseJudgeVerdict({ ...input, bestMoments: [{ ...line, criterion: "voice", quote }] }, rubric)).toThrow("quotation");
+  }
+  expect(parseJudgeVerdict({ ...input, ratings: { voice: 1, time: 5 },
+    bestMoments: input.worstMoments, worstMoments: input.bestMoments }, { ...rubric, minimumRating: 3 }))
+    .toMatchObject({ passed: false, overallScore: 80 });
   expect(() => parseJudgeVerdict(input, { ...rubric, screenplay: '07:12:31 [home] p: "Tea?"' })).toThrow("quotation");
 });
 
@@ -94,6 +102,6 @@ test("the default pack reports missing telemetry and retains the unobserved tail
   expect(r.evaluation.packId).toBe("everyday-human-v2");
   expect(r.audit.durationSec).toBe(800);
   expect(r.audit.activity.longestUnobserved[0]?.seconds).toBe(785);
-  expect(r.missingEvidence).toEqual(["decision outcomes", "task boundaries", "body frames"]);
+  expect(r.missingEvidence).toEqual(["decision outcomes", "task boundaries", "audible interaction", "body frames"]);
   expect(r.passed).toBe(false);
 });
