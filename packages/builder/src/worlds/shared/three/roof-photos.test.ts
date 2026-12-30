@@ -310,4 +310,32 @@ describe("roof photos", () => {
     bodyGeo.dispose();
     vi.doUnmock("./surface.ts");
   });
+
+  it("gates ROOF_PHOTOS behind a shader define on static exterior roofs only when active", async () => {
+    expect(roofCoverChunk).toContain("#ifdef ROOF_PHOTOS");
+    const { SceneMaterials } = await import("./scene-material.ts");
+    const materials = new SceneMaterials();
+    expect(materials.model(false, "solid").defines?.["ROOF_PHOTOS"]).toBeUndefined();
+    materials.setRoofPhotos(true);
+    const withPhotos = materials.model(false, "solid");
+    expect(withPhotos.defines?.["ROOF_PHOTOS"]).toBe(1);
+    expect(materials.model(true, "solid").defines?.["ROOF_PHOTOS"]).toBeUndefined();
+    expect(materials.model(false, "solid", 1, true).defines?.["ROOF_PHOTOS"]).toBeUndefined();
+    expect(materials.model(false, "blend", 0.5).defines?.["ROOF_PHOTOS"]).toBeUndefined();
+    materials.setRoofPhotos(false);
+    expect(materials.model(false, "solid").defines?.["ROOF_PHOTOS"]).toBeUndefined();
+    expect(materials.model(false, "solid")).not.toBe(withPhotos);
+    materials.dispose();
+
+    stubStorage();
+    const canal = new CanalSurface();
+    setQualityChoice("high");
+    vi.stubGlobal("innerWidth", 1280);
+    expect(canal.roofPhotos.active(frameAt("amsterdam", 20), "detailed")).toBe(true);
+    expect(canal.roofPhotos.active(frameAt("amsterdam", 20), "current")).toBe(false);
+    expect(canal.roofPhotos.active({ ...frameAt("berlin", 20), backdrop: { tiles: [], released: [], ghosts: null } }, "detailed")).toBe(false);
+    setQualityChoice("low");
+    expect(canal.roofPhotos.active(frameAt("amsterdam", 20), "detailed")).toBe(false);
+    canal.dispose();
+  });
 });
