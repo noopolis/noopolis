@@ -58,7 +58,18 @@ vec3 sampleWallSurface(
     else if (style < 2.5 || style > 4.5) { layer = 3.0; tile = 2.4; bump = 0.3; }
   }
   // Resort houses use rendered plaster, including garden-facing walls.
+#ifdef VILLA_WINDOW
+  if (facadeMode < -0.5) {
+    // A lime finish over the render. Only the fine sand catches the light.
+    vec2 coat = vec2(along * bay, up) * 2.6;
+    vec2 sand = texture(detailNrm, vec3(coat, 3.)).xy - .5;
+    outN = normalize(frame * vec3(sand * .068 * obs, 1.));
+    outRough = .93;
+    return baseAlbedo * (1. + .034 * sand.x * obs);
+  }
+#else
   if (facadeMode < -0.5) { layer = 3.0; tile = 2.4; bump = 0.26; }
+#endif
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
   // The colour of a photo is that of its bricks and stones already: they give light and dark, stones a thin joint.

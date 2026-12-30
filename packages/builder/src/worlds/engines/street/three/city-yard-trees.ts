@@ -1,19 +1,19 @@
 // Private backyard trees (from yards.json) as an instanced TreeSource reusing the shared branching GLBs,
 // distant crown cards and seasonal leaf calendar (city-tree-field.ts + tree-material.ts).
+import { renderLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
 import type { TrunkGrid } from "../layout/city-yards-walls.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { YardTree } from "../layout/city-map-yards.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { seeded, treeId, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
+import { seeded, treeId, TREE_VARIANTS, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
 import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
-import { inBlossom, TREE_CELL, treeInstance } from "./city-tree-field.ts";
+import { inBlossom, STAGES, TREE_CELL, treeInstance } from "./city-tree-field.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { yardLook } from "./city-yards-late.ts";
 
-const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
 const BROADLEAF_FALLBACK = ["elm", "maple", "linden", "plane"] as const;
 const YARD_TREE_REPLACE_RADIUS = 2.2;
 const YARD_GRID_CELL = 4;
@@ -134,12 +134,12 @@ export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yar
     }
     cells.push({ box: [x0, x1, z0, z1], floor, ceiling, trees });
   }
-  let day = NaN;
+  let day = NaN, look = "";
   let stages: Uint8Array;
   let instances: Float32Array;
   const settle = (on: number): void => {
-    if (on === day) return;
-    day = on;
+    if (on === day && look === renderLook()) return;
+    [day, look] = [on, renderLook()];
     stages = new Uint8Array(count);
     instances = new Float32Array(count * trafficInstanceFloats);
     planted.forEach((tree, i) => {
@@ -153,7 +153,7 @@ export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yar
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant, inBlossom(instances, tree));
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant, inBlossom(instances, tree), t.height * CITY_UNIT);
     },
     instances(on) {
       settle(on);

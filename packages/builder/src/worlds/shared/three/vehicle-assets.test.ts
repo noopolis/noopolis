@@ -287,3 +287,28 @@ it("keeps the mounted cart axle inside both stepping-stone wheel slots", async (
   const floor = cart.body.vertices.filter((_, i, points) => i % 6 === 1 && points[i - 1]! < -.1);
   expect(Math.min(...floor)).toBeGreaterThan(.35);
 });
+
+it("encloses low-floor bus wheels in cabin boxes and seats axle seats on top", async () => {
+  for (const name of ["bus", "double-decker-bus", "at-bus", "at-minibus", "ratp-bus"] as const) {
+    await loadVehicleFile(name + "-near");
+    const asset = vehicleAsset({ name, section: "cab", unit: 1 }, true)!;
+    const wheels = vehicleParts(asset.body)!.wheels;
+    expect(wheels.length, name).toBeGreaterThanOrEqual(4);
+    const verts = asset.body.vertices;
+    for (const { spec } of wheels) {
+      const sign = Math.sign(spec.z), innerWheel = Math.abs(spec.z) - spec.depth * .56;
+      let covered = false;
+      for (let i = 0; i < verts.length; i += 6) {
+        const x = verts[i]!, y = verts[i + 1]!, z = verts[i + 2]!;
+        if (Math.abs(x - spec.x) < .6 && y > 1.0 && y < 1.04 && z * sign > 0 && Math.abs(z) < innerWheel) {
+          covered = true; break;
+        }
+      }
+      expect(covered, `${name} axle ${spec.x}`).toBe(true);
+    }
+    const axles = [...new Set(wheels.map(({ spec }) => spec.x))];
+    const lowerOverAxle = asset.seats.filter(([along, level]) => level < 1.5 && axles.some((a) => Math.abs(along - a) < .76));
+    expect(lowerOverAxle.length, name).toBeGreaterThan(0);
+    for (const [, level] of lowerOverAxle) expect(level, name).toBeGreaterThanOrEqual(1.1);
+  }
+});

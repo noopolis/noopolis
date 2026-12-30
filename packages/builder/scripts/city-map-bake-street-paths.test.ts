@@ -46,7 +46,7 @@ afterAll(() => { resetStreetTiles(); pinLook(null); });
 
 it("sweeps every bus and tram line and the lanes of the road traffic", () => {
   for (const line of ["line-bus-18", "line-bus-22", "line-bus-42", "line-tram-2", "line-tram-19"]) expect(swept.lines).toContain(line);
-  expect(swept.lanes).toBeGreaterThan(50);
+  expect(swept.lanes).toBeGreaterThan(40); // whole streets: pieces that follow each other are one lane
 });
 for (const what of ["bicycle", "car", "street-bike-rack", "street-bench", "street-bin"]) {
   it(`stands no ${what} in the way of a moving vehicle`, () => { expect(inWay[what] ?? []).toEqual([]); });

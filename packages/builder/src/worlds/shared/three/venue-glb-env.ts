@@ -15,8 +15,6 @@ export interface VenueShaderUniforms {
   readonly light: { value: Color };
 }
 /**
- * Patches Three.js PBR shaders so they match both render looks without double-tonemapping, and optionally
- * multiplies baked Cycles multi-bounce GI lightmaps (TEXCOORD_1):
  * - Current look (detailed=0): applies ACES filmic tone curve + sRGB output directly to canvas.
  * - Detailed look (detailed=1): encodes linear HDR via pow(L, 1/2.2) into sceneRT so DetailedPostPass's
  *   toLinear() recovers exact physical radiance before its single ACES + bloom + FXAA pass.
@@ -73,6 +71,13 @@ export function applyFilmicPbr(
     shader.uniforms["uVenueLight"] = uniforms.light;
     if (uniforms.exterior) {
       shader.uniforms["uDoralNight"] = doralNight;
+      shader.uniforms["uRoomFinish"] = { value: /^Lodge_(Glass|Curtain|Room)/.test(material.name) ? 2 : /^Lodge_/.test(material.name) ? 1 : 0 };
+      shader.vertexShader = "varying vec3 vCourtM;\n" + shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 courtVertex = vec4(transformed, 1.);
+        #ifdef USE_INSTANCING
+          courtVertex = instanceMatrix * courtVertex;
+        #endif
+        vCourtM = ((modelMatrix * courtVertex).xyz - vec3(-182., .335, 16.)) * 2.4;`);
       shader.fragmentShader = COURT_SKY + shader.fragmentShader;
     }
     if (useLm && lmTex) {
@@ -295,7 +300,6 @@ export function buildGlassReflectionEnv(renderer: WebGLRenderer, equirectTex: Te
     return null;
   }
 }
-
 /** Replaces clearcoat/UV-less wet-stone materials on Welcome fountain with clean light-grey limestone matching Cycles. */
 export function calibrateFountainMaterial(m: MeshStandardMaterial, hasUv0: boolean): MeshStandardMaterial {
   const n = m.name.toLowerCase();
@@ -325,7 +329,6 @@ export function calibrateFountainMaterial(m: MeshStandardMaterial, hasUv0: boole
   m.side = DoubleSide;
   return m;
 }
-
 /** Ensures G20 sign reads as lit warm orange-gold letters with crisp red & white double-stripe swoosh. */
 export function calibrateLettersMaterial(m: MeshStandardMaterial, nodeName: string): MeshStandardMaterial {
   if (/wave_white/i.test(nodeName)) {
@@ -352,7 +355,6 @@ export function calibrateLettersMaterial(m: MeshStandardMaterial, nodeName: stri
   }
   return m;
 }
-
 /** Synthesizes a 4x2 varied architectural window glass texture: dark interior depth, soft side curtains, warm room glow & sky/palm reflections. */
 export function buildClubhouseGlassTex(): DataTexture {
   const W = 256, H = 128;

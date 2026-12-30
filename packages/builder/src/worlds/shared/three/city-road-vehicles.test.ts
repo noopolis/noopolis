@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cityCar, cityTaxi, cityVan } from "./city-road-vehicles.ts";
+import { cityCar, cityTaxi, cityVan, DEFAULT_ROAD_VEHICLE_STYLE as city } from "./city-road-vehicles.ts";
+import { trafficInstances } from "./traffic-models.ts";
 import { cityMesh } from "./city-mesh.ts";
 import type { MeshSink } from "./city-mesh.ts";
 
@@ -29,5 +30,20 @@ describe("road vehicle lamps", () => {
     expect(right.length).toBeGreaterThan(0);
     expect(right.every(({ z }) => z > 0)).toBe(true);
     expect(bright(lamps((m) => cityCar(m, "#c04050", undefined, false, 0)), amber)).toBe(0);
+  });
+});
+
+describe("vans of one depot", () => {
+  const vans = (ids: readonly string[]) => trafficInstances(ids.map((id, i) => ({ id, mode: "van", at: [i * 3, 0, 0], parked: true })), "modern", {}, city);
+
+  it("never look like the van one or two places ahead, whatever else is on the road", () => {
+    const ids = Array.from({ length: 6 }, (_, i) => `parked/depot-0/van/${i}`), row = vans(ids), paints = row.map((v) => v.fleet!.road!.van.main);
+    for (let i = 1; i < row.length; i++) for (const ahead of [i - 1, i - 2]) if (ahead >= 0) {
+      expect(paints[i]).not.toBe(paints[ahead]);
+      expect(row[i]!.mesh).not.toBe(row[ahead]!.mesh);
+    }
+    expect(paints).toContain(city.van.main);
+    expect(ids.map((id) => vans([id])[0]!.fleet!.road)).toEqual(row.map((v) => v.fleet!.road));
+    expect(new Set([...row, ...vans(ids)].map((v) => v.mesh)).size).toBe(3);
   });
 });

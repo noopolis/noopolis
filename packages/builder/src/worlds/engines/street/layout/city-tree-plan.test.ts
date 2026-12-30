@@ -45,6 +45,17 @@ test("leaves follow the year: an elm is bare in winter, full in summer and turns
   for (const day of [1, 100, 200, 300, 365]) assert.equal(leafState(pine, day).stage, "full");
 });
 
+test("the finer year opens the limes early and lets a green leaf get old before it turns; the plain year keeps its days", () => {
+  const lime = { ...plantTree(mapOf([[0, 0, "linden", 14]]), 0), phase: 0 }, elm = { ...plantTree(mapOf([[0, 0, "elm", 14]]), 0), phase: 0 };
+  const fine = { fresh: "#94b545", early: 12 }, warm = ([r, g]: readonly number[]): number => r! / g!;
+  assert.equal(leafState(lime, 100).stage, "bare");
+  assert.notEqual(leafState(lime, 100, fine).stage, "bare");
+  assert.equal(leafState(lime, 100, fine).young, true);
+  assert.deepEqual(leafState(elm, 285).leaf, leafState(elm, 200).leaf);
+  assert.deepEqual(leafState(elm, 200, fine).leaf, leafState(elm, 200).leaf);
+  assert.ok(warm(leafState(elm, 285, fine).leaf) > warm(leafState(elm, 200, fine).leaf) * 1.1);
+});
+
 test("register names and height classes read as kinds and metres", () => {
   assert.equal(treeKindOf("Ulmus hollandica 'Vegeta'"), "elm");
   assert.equal(treeKindOf("Platanus x hispanica"), "plane");

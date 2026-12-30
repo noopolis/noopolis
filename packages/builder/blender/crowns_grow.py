@@ -12,20 +12,25 @@ LINDEN = dict(height=15., reach=4.55, low=3., bare=3.3, top=7.6, clumps=118, bol
               twig=dict(metres=.62, leaf=.095, gap=(.033, .025), full=1., tone=.84), scan="LeafSet004", bark="Bark012")
 # A London plane opens from a few heavy limbs into a wide airy dome of big leaves.
 PLANE = dict(height=17., reach=7.2, low=4.1, bare=4.6, top=7.4, clumps=112, bole=.3, card=(.8, 1.2), cards=1950, droop=.3, shape=(.19, .74, .55, 1.), forks=5, rise=(.7, .08), pipe=.47, seeds=(4, 9, 31),
-             twig=dict(metres=.95, leaf=.18, gap=(.066, .053), full=.9, tone=.86), scan="LeafSet010", bark="Bark009", patches=True)
+             twig=dict(metres=1.4, leaf=.17, gap=(.08, .065), full=.9, tone=.86), scan="LeafSet010", bark="Bark009", patches=True)
 # A horse chestnut is a heavy closed dome of hands of seven leaflets, its boughs sweeping low.
 CHESTNUT = dict(height=15., reach=6.2, low=2.9, bare=3.3, top=7.4, clumps=112, bole=.3, card=(.8, 1.16), cards=2050, droop=.55, shape=(.24, .74, .6, .9), forks=7, rise=(.6, .06), pipe=.47, seeds=(7, 19, 33),
-                twig=dict(metres=1., leaf=.15, gap=(.1, .13), full=1., hand=7, tone=.86), scan="LeafSet022", bark="Bark012")
+                twig=dict(metres=1.35, leaf=.15, gap=(.1, .13), full=1., hand=7, tone=.86), scan="LeafSet022", bark="Bark012")
 # An oak: a few crooked heavy boughs and a broad crown of separate lumps.
 OAK = dict(height=15., reach=6.9, low=3.4, bare=3.9, top=6.4, clumps=74, bole=.31, card=(.58, .9), cards=1980, droop=.2, shape=(.2, .75, .5, 1.), forks=5, rise=(.45, .04), pipe=.475, seeds=(6, 15, 28), crook=.3,
            twig=dict(metres=.64, leaf=.095, gap=(.036, .025), full=1.), scan="LeafSet016", bark="Bark001")
 # A birch: a slim straight leader, fine boughs that rise and let their long twigs hang.
 BIRCH = dict(height=14., reach=2.5, low=3.2, bare=3.6, top=7., clumps=78, bole=.15, card=(.48, .65), cards=2700, droop=2.4, shape=(.2, .79, .8, .8), forks=7, rise=(1.4, .16), pipe=.42, seeds=(8, 17, 26),
-             twig=dict(metres=.6, leaf=.044, gap=(.02, .016), full=.3, tone=.84), scan="LeafSet014", bark="birch")
+             twig=dict(metres=.85, leaf=.044, gap=(.02, .016), full=.3, tone=.84), scan="LeafSet014", bark="birch")
 # A cherry: short bole, wide low vase. It is measured at twice its size, so its clumps and twigs are half as large.
 # Its leaves are the elm's picture; in April it wears flowers instead (bloom: metres of a cluster).
 CHERRY = dict(height=14., reach=6.3, low=3., bare=3.4, top=5.6, clumps=80, bole=.38, thin=.028, card=(1., 1.5), cards=1050, droop=.25, shape=(.24, .7, .5, 1.05), forks=5, rise=(.5, .08), pipe=.54, seeds=(2, 13, 21),
               twig=dict(metres=.64, leaf=.07, gap=(.03, .0185), full=1.), flowers=dict(metres=.62, leaf=.07, gap=(.05, .04), bloom=.1), scan="LeafSet014", bark="Bark012", leaves_of="elm")
+# Pictures of whole boughs, for tall trees and for the distance, then the half grown leaves of April that all kinds wear.
+BOUGHS = [("LeafSet014", dict(metres=1.3, leaf=.075, gap=(.075, .024), full=1., bough=.05)),
+          ("LeafSet004", dict(metres=1.2, leaf=.085, gap=(.075, .03), full=1., bough=.055, tone=.84)),
+          ("LeafSet016", dict(metres=1.3, leaf=.1, gap=(.08, .032), full=1., bough=.06)),
+          ("LeafSet014", dict(metres=.9, leaf=.036, gap=(.05, .02), full=1., bough=.07))]
 KINDS = dict(elm=ELM, linden=LINDEN, plane=PLANE, chestnut=CHESTNUT, oak=OAK, birch=BIRCH, cherry=CHERRY)
 
 
