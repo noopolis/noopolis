@@ -85,3 +85,31 @@ There were 221 accepted offers in the first 57 recordings. Twenty pairs matched 
 An isolated replay reconstructed the two people's public speech, direct receipts, handoffs and recorded prompts, holding the partners visible. It checked 96 later prompt opportunities across the five exchanges, including turns when the person would not actually have seen the partner. One reminder appeared, at 10:01:41 in Diego's exchange. It contained both earlier lines. Marking the answer unread and checking a bystander produced no cue. [Tests](../packages/builder/scripts/society-handoff-recall.test.ts) also cover two prompt formats, lost receipts, elapsed time and changes in the conversation. Reproducing a cue in the motivating case does not establish behavioral improvement.
 
 **Plan before the next sample.** Use the exact V52 home design, 09:17–10:02, `almagro-allocation-31`, the same model and comparison settings and first sealed V64 recording. This returns to a known setting. Compare with V52 and inspect the rest of the scene, including interrupted work, device custody, draft claims, returns, subsequent behavior and any new failure. Ask two blind readers per view in opposite orders. Report whether each opportunity recurred. V64 includes several changes since V52. This is a comparison of the combined behavior, with no single change identifiable.
+
+## Interruptions, V60 and V61
+
+We used [the prespecified comparison](interaction-repeats.md#new-transfer-checks) from 09:20 to 09:58 with the box and tape fixture, seed `almagro-basket-33`. Both world records and all 2,280 frames per run passed verification. All 11 original checks passed on both recordings. The new device identity requirement makes both results incomplete.
+
+| Observation | V60 | V61 |
+|---|---:|---:|
+| Decisions, all resolved | 479 | 515 |
+| Spoken starts | 183 | 182 |
+| Completed tasks | 90 | 95 |
+| Interrupted tasks | 3 | 5 |
+| Resumed from an interrupted balance | 2 | 5 |
+| Still underway at the boundary | 7 | 6 |
+| Invalid work while handling objects | 0 | 0 |
+| Real interruptions for handling an object | 0 | 1 |
+| Cardboard cuts | 4 | 0 |
+| Laptop starts | 7 | 4 |
+| Starts unavailable in isolated inventory replay | 3 | 1 |
+
+**One relevant opportunity.** Inés chose 30 minutes of practice in V61 at 09:48:59. At 09:49:56 she put down her phone. The simulation interrupted the task after 57 seconds. She tuned for a minute, then chose practice again at 09:50:56. It resumed with 1,743 seconds remaining. The scene ended before completion. Alma also finished reading after two interruptions and Tomás completed a delayed meal. In V60 Rosa resumed sewing after texting, with 1,078 seconds left, and finished at 09:46:50. No matched problem occurred on the V60 side. These events show the mechanism works in live use. They cannot estimate a change in frequency.
+
+Reconstructing the two opening designs and applying all relevant laptop transfers gave seven verified completions. In V60, Alma, Inés and Julián had no device in reach. In V61, Vale's laptop lay in the living room without a pickup. V61 also had one line during a draft, without an apparent claim of sending.
+
+**All four comparison readers preferred V60.** Both readers in the activity view highlighted the late grocery text. Lucía went back inside for produce, Tomás noticed her absence, and they changed who would wait. Both speech readers cited the practical search for string, ending in a rubber band substitution. Martín and Bruno coordinating their garage while Vale needed the table stood out in both views. In V61 Bruno substituted a drawing book for a truck and passed the tape. The observed actions do not establish that the garage was finished.
+
+**What else four single-record readers found.** Both V60 readers questioned Inés losing the context of her own bistro question. One flagged Lucía responding about Tomás when Alma asked what Valeria had said. At 09:45:11 Lucía had been talking to Diego about a link. Alma heard only part, then asked Diego at 09:46:37 and Lucía at 09:50:28. There was another conversation with Valeria about Tomás. A plausible misunderstanding survives both records. In V61 Diego told Alma that Lucía went to Rosa's 18 seconds after her return. He was in the kitchen, heard only a voice on her return, and had earlier caught the fragment about running Rosa's things up. A false report can be consistent with the person's observations. Other leads include an apparent second drawing of the same man, a report omitting masks from shortages, and extended waits at Elena's workplace. These do not prove an inaccessible thought or an impossible act.
+
+**Interpretation.** The preferred scene had more unsupported laptop sessions. An unsent photo is an open intention, and this text channel cannot carry attachments. These are concrete reasons to retain physical checks, access to information, the rated interaction and the unresolved intentions separately.
