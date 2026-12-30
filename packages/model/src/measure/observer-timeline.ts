@@ -381,6 +381,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + (r.next.completionInPrompt === null ? " · prompt unknown" : r.next.completionInPrompt ? " · completion in prompt" : " · completion absent from prompt")
       + " · " + (r.prompts.notices + r.prompts.reminders) + "/" + r.prompts.recorded + " recorded prompts with cue")] : []),
     ...review.taskRepetition.restarts.map(r => pair(r, r.agent + (r.linked ? " resumed " : " restarted ") + r.label + " after " + r.spentSec + "s of work and a " + r.breakSec + "s break")),
+    ...audit.activity.workSessions.sessions.filter(r => r.periods.length > 1).map(r => pair({ earlier: r.earlier, t: Math.max(r.earlier, r.t - (step ?? 1)) },
+      r.agent + " · " + r.label + " · " + r.periods.length + " adjoining periods, " + r.observedSec + "s · " + r.status)),
     ...review.taskRepetition.series.map(r => pair(r, r.agent + " began " + r.label + " " + r.starts + " times · start gaps " + r.startIntervals.join(", ") + "s")),
     ...review.visibleText.rows.map(r => pair({ earlier: r.t, t: r.t }, r.agent + " · " + r.kind + " · " + r.issue)),
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),

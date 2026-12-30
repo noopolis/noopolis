@@ -1,3 +1,4 @@
+import { workSessions } from "./work-sessions.ts";
 import { drinkReadiness } from "./drink-readiness.ts";
 import { shelfSequence } from "./shelf-sequence.ts";
 import { passingHearing } from "./passing-hearing.ts";
@@ -315,7 +316,7 @@ export function auditBehavior(input: BehaviorTrace) {
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
     },
     activity: {
-      durations: taskDurations(tasks), meals: sharedMeals(trace), timing: tally(tasks.records.map(t => t.timing ?? "unrecorded")),
+      workSessions: workSessions(trace, tasks), durations: taskDurations(tasks), meals: sharedMeals(trace), timing: tally(tasks.records.map(t => t.timing ?? "unrecorded")),
       frames: body?.frames ?? null,
       expectedFrames: coverage.ticks, cast: coverage.cast, incompleteActors: coverage.incomplete,
       tasks: tasks.records, typing: tasks.typing, handling: tasks.handling, orphanTaskIds: tasks.orphanTaskIds, outcomes: tally(tasks.records.map(t => t.status)), errors: tasks.errors,

@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { unzipSync } from "fflate";
 import { householdPairs } from "../../src/measure/household-presence.ts";
+import { checkPeriods, followPeriods } from "./work-periods.ts";
 import { checkRoutines } from "./routines.ts";
 import { sharedMeals } from "../../src/measure/shared-meals.ts";
 import type { BodySpan } from "../../src/measure/behavior-types.ts";
@@ -143,6 +144,7 @@ function report(house: string) {
   assert(dictionary);
   const codebook = Buffer.from(dictionary).toString("utf8");
   assert(/^14\s+Having Shower\s*$/mu.test(codebook) && /^21\s+Brushing Teeth\s*$/mu.test(codebook));
+  assert(/^12\s+Watching TV\s*$/mu.test(codebook) && /^18\s+Reading Book\s*$/mu.test(codebook));
   const files = unzipSync(archive, { filter: f => f.name.startsWith(dir) && /^DAY_\d+\.txt$/u.test(f.name.slice(dir.length))
     && f.originalSize < 5_000_000 });
   assert.equal(Object.keys(files).length, 30);
@@ -150,6 +152,12 @@ function report(house: string) {
     const data = files[dir + "DAY_" + (i + 1) + ".txt"];
     assert(data);
     return labels(data);
+  });
+  const periods = ([["read", 18], ["watch", 12]] as const).map(([action, code]) => {
+    const windows = days.flatMap(pair => pair.map(person => durations(person, code)));
+    const closed = windows.flatMap(r => r.closed);
+    return { action, ...summarize(closed), boundary: windows.reduce((n, r) => n + r.boundary, 0),
+      check: checkPeriods(closed, action), windows: followPeriods(days.flat(), code) };
   });
   const types = names.map(id => {
     const outcomes = days.flatMap(pair => pair.map(person => durations(person, id)));
@@ -166,7 +174,7 @@ function report(house: string) {
       longestContinuousSec: Math.max(...observations.map(r => r.longest)),
       sameMealCodeSec: observations.reduce((s, d) => s + d.same, 0), maskedSec: observations.reduce((s, d) => s + d.lost, 0) };
   });
-  return { split: house === "A" ? "development" : "check", types, tests, routines: checkRoutines(days.flat()) };
+  return { split: house === "A" ? "development" : "check", types, tests, periods, routines: checkRoutines(days.flat()) };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
