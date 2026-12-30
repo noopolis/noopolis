@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { prepareSession } from "../../../../simulation/live/index.ts";
-import { throughStreets } from "../../../../simulation/live/live-through-traffic.ts";
-import type { SimSample } from "../../../../simulation/live/live-types.ts";
+import { prepareSession, type SimSample } from "../../../../simulation/live/index.ts";
+import { throughStreets } from "../../../../simulation/live/live-through-traffic-test-support.ts";
 import { STREET_CAR_IDS } from "../../../shared/three/index.ts";
 import { drivingType, vehicleBounds } from "../../../shared/three/street-car-test-support.ts";
 import { boxOverlap } from "../layout/street-car-following.ts";
@@ -18,7 +17,9 @@ for (const city of ["new-york", "berlin"]) for (const hour of [13, 18]) {
   test(`${city} at ${hour}:00 keeps moving bodies and mirrors apart for 95 ticks`, async () => {
     const sizes = await bounds, project = registryDocument(`society/${city}`);
     project.liveSession = { ...project.liveSession, seed: 42, speed: 1, startMinute: hour * 60 };
-    const { input } = prepareSession(project), s = input.settings;
+    const { input } = prepareSession(project);
+    assert.ok(input);
+    const s = input.settings;
     const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad });
     assert.ok(view);
     const sample: SimSample = { tick: 0, sim_time: 0, variables: {}, occupancy: {}, transit: [], flows: { byProfile: { car: 0, van: 0, taxi: 0 }, byCorridor: {} } };
@@ -31,7 +32,7 @@ for (const city of ["new-york", "berlin"]) for (const hour of [13, 18]) {
     let frames = 0, bodies = 0, mirrors = 0;
     for (let step = 0; step < 100; step++) {
       const road = clock({ renderTick: step * .4, tickSeconds: input.minutesPerTick! * 60, playbackSecondsPerTick: 1, flows: sample.flows });
-      const poses = appendRoadTrafficPoses<RoadTrafficPose & { alpha?: number }>(view, [], {
+      const poses: readonly (RoadTrafficPose & { alpha?: number })[] = appendRoadTrafficPoses(view, [], {
         crowdAt: {}, parkedAt, flowsByProfile: sample.flows?.byProfile, seed: project.id, residentScale: RESIDENT_SCALE, ...road,
       }, [-450, 450, -450, 450], road.tick, PEOPLE_SCALE, "modern");
       if (step < 5) continue; // Allow the road clock to settle.
