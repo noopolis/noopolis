@@ -5,6 +5,7 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RGBAFormat, SrcAlphaFactor, UnsignedByteType,
   type Texture, type WebGLRenderer,
 } from "three";
+import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
 import { buildInscriptionAtlas, type PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import { paintingFragmentShader, paintingVertexShader } from "./painting-shader.ts";
 
@@ -53,6 +54,7 @@ export class PaintingSurfaces {
   private textKey = "";
   private loadingArt = false;
   private artAttempted = false;
+  private artRetryAt = 0;
   private disposed = false;
 
   readonly uniforms = {
@@ -74,7 +76,7 @@ export class PaintingSurfaces {
   /** Lazily kicks off KTX2 atlas decoding (only when opaque frescoes are drawn) and builds the inscription texture. */
   ensure(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void {
     if (this.disposed) return;
-    if (needsArt && !this.artAttempted) {
+    if (needsArt && !this.artAttempted && nowMs() >= this.artRetryAt) {
       this.artAttempted = true;
       this.loadingArt = true;
       void import("./ancient-paintings-atlas.ts")
@@ -86,7 +88,8 @@ export class PaintingSurfaces {
           this.uniforms.paintingArtReady.value = 1;
         })
         .catch(() => {
-          // Graceful fallback keeps warm mineral plaster tint if KTX2 worker is unavailable.
+          this.artAttempted = false;
+          this.artRetryAt = nowMs() + LAYER_RETRY_MS;
         })
         .finally(() => {
           this.loadingArt = false;

@@ -1,4 +1,5 @@
 // The frame and wheels keep their own scale. The two arms share an axle, and each shoe keeps its platform level.
+import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
 import { crankAngle, MODEL_PER_METRE, RigKind } from "../../layout/index.ts";
 import type { BodyTraffic } from "../body-parts.ts";
 import { cityMesh, materialRgb, type CityMesh } from "../city-mesh.ts";
@@ -66,16 +67,16 @@ const paint = [
   "#111213", "#151616", "#101112", "#161616", "#121415", "#151616", "#141515", "#151515",
   "#111212", "#0f1d16", "#0e1b14", "#0f1720", "#10161f", "#101c17", "#373737", "#91351f",
 ].map(hex => materialRgb(hex));
-let asked: Promise<void> | undefined, fitted: ((height: number, level: number) => Roadster) | undefined, waiting = false;
+let asked: Promise<void> | undefined, fitted: ((height: number, level: number) => Roadster) | undefined, waiting = false, retryAt = 0;
 export const waitingForBike = () => waiting;
 
 export function requestRoadster(): Promise<void> {
-  if (!asked) {
+  if (!asked && nowMs() >= retryAt) {
     waiting = true;
     asked = import("./roadster.ts").then(module => module.loadRoadster()).then(make => { fitted = make; })
-      .catch(() => {}).finally(() => { waiting = false; });
+      .catch(() => { asked = undefined; retryAt = nowMs() + LAYER_RETRY_MS; }).finally(() => { waiting = false; });
   }
-  return asked;
+  return asked ?? Promise.resolve();
 }
 
 // Nested discs in one translucent batch. No light, shadow map or per-rider material.

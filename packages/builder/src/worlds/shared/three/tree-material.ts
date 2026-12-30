@@ -1,7 +1,7 @@
 // One city material for the baked trees and their cards. The depth pass uses the same moving
 // branches, leaf cutouts and complementary coverage, with the cards turned toward the sun.
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -248,6 +248,8 @@ export class TreeLayer extends TreeDraws {
   private growing = false;
   private started = false;
   private disposed = false;
+  private atlasRetryAt = 0;
+  private foliageRetryAt = 0;
   readonly colour: RawShaderMaterial;
   readonly depth: RawShaderMaterial;
 
@@ -275,25 +277,33 @@ export class TreeLayer extends TreeDraws {
   }
 
   private prepare(renderer: WebGLRenderer): void {
-    if (this.started) return;
+    if (this.started || nowMs() < this.atlasRetryAt) return;
     this.started = true;
     void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadTreeAtlas(renderer))).then(texture => {
       if (this.disposed) return texture.dispose();
       this.atlas.value = texture;
       this.baked.value = true;
       this.generation++; // Refresh the shadow map even if the camera never moved.
-    }, (error: unknown) => console.error("Tree atlas failed to load", error));
+    }, (error: unknown) => {
+      this.started = false;
+      this.atlasRetryAt = nowMs() + LAYER_RETRY_MS;
+      console.error("Tree atlas failed to load", error);
+    });
   }
 
   private prepareGrown(renderer: WebGLRenderer): void {
-    if (this.growing) return;
+    if (this.growing || nowMs() < this.foliageRetryAt) return;
     this.growing = true;
     void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadFoliage(renderer))).then(texture => {
       if (this.disposed) return texture.dispose();
       this.foliage.value = texture;
       this.grown.value = true;
       this.generation++;
-    }, (error: unknown) => console.error("Leaf pictures failed to load", error));
+    }, (error: unknown) => {
+      this.growing = false;
+      this.foliageRetryAt = nowMs() + LAYER_RETRY_MS;
+      console.error("Leaf pictures failed to load", error);
+    });
   }
 
   override dispose(): void {

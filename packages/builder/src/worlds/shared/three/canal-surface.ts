@@ -4,7 +4,7 @@ import {
   Camera, Color, DepthTexture, Matrix4, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
   type BufferGeometry, type InstancedBufferGeometry, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { Bounds3, Occlusion } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
@@ -73,14 +73,14 @@ class LazyRoofPhotos {
   readonly uniforms: RoofPhotoUniforms = createRoofPhotoUniforms<Texture>();
   private surface: RoofPhotoSurface | null = null;
   private loading = false;
-  private failed = false;
+  private retryAt = 0;
   private disposed = false;
 
   get generation(): number { return this.surface?.generation ?? 0; }
   bodyFade(): number { return this.surface?.bodyFade() ?? 0; }
   bodies(): readonly BufferGeometry[] { return this.surface?.bodies() ?? EMPTY_BODIES; }
   pending(): boolean { return this.loading || !!this.surface?.pending(); }
-  active(frame: SceneFrame, look: RenderLook): boolean { return !this.failed && !this.disposed && look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" && !!frame.backdrop?.roofPhotos; }
+  active(frame: SceneFrame, look: RenderLook): boolean { return nowMs() >= this.retryAt && !this.disposed && look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" && !!frame.backdrop?.roofPhotos; }
 
   update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
     if (this.surface) { this.surface.update(frame, look, renderer); return; }
@@ -92,7 +92,7 @@ class LazyRoofPhotos {
         this.surface = new RoofPhotoSurface(this.uniforms);
         this.surface.update(frame, look, renderer);
       })
-      .catch(() => { this.failed = true; })
+      .catch(() => { this.retryAt = nowMs() + LAYER_RETRY_MS; })
       .finally(() => { this.loading = false; });
   }
 

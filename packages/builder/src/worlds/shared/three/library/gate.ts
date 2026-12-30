@@ -1,11 +1,11 @@
 // Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
 // after the first picture of such a city; until it is in, everybody stays as they were.
-import { renderLook } from "../../../core/index.ts";
+import { LAYER_RETRY_MS, nowMs, renderLook } from "../../../core/index.ts";
 import { holding, type Figure, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
-let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
+let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false, retryAt = 0;
 
 /** Who a building of its own puts into the next picture of a city without the library people; the painter takes them out. */
 export const guest: { now?: { readonly library: Library; readonly figures: readonly Figure[] } | undefined } = {};
@@ -22,12 +22,12 @@ export const libraryWaiting = (): boolean => waiting || !!library?.waitingForBik
 
 /** Asks for the file, once. A page without it keeps the people it has. */
 export function requestLibrary(): void {
-  if (asked) return;
+  if (asked || nowMs() < retryAt) return;
   waiting = true;
   asked = (async () => {
     const bytes = await (await import("#library-people")).loadPeopleFile("people");
     if (!bytes) return;
     const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals, waitingForBike }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
     library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals, waitingForBike };
-  })().catch(() => {}).finally(() => { waiting = false; });
+  })().catch(() => { asked = undefined; retryAt = nowMs() + LAYER_RETRY_MS; }).finally(() => { waiting = false; });
 }

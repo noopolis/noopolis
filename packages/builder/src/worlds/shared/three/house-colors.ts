@@ -2,7 +2,7 @@
 // Loads zero bytes in Default and Pixel looks and in cities without house-colors.json.
 // Disposes both GPU textures cleanly when leaving the city or Detailed look.
 import { CanvasTexture, ClampToEdgeWrapping, NearestFilter, type Texture } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
 import type { HouseColorSpec, SceneFrame } from "./scene-frame.ts";
 
 interface HouseColorsPayload {
@@ -99,7 +99,7 @@ export class HouseColorSurface {
 
   private city = "";
   private loading = false;
-  private failed = false;
+  private retryAt = 0;
   private wallTex: CanvasTexture | null = null;
   private trimTex: CanvasTexture | null = null;
 
@@ -122,7 +122,7 @@ export class HouseColorSurface {
       return;
     }
     this.uniforms.houseColorOn.value = 0;
-    if (!this.loading && !this.failed) this.load(spec);
+    if (!this.loading && nowMs() >= this.retryAt) this.load(spec);
   }
 
   pending(): boolean {
@@ -136,7 +136,7 @@ export class HouseColorSurface {
   private clear(): void {
     this.city = "";
     this.loading = false;
-    this.failed = false;
+    this.retryAt = 0;
     this.wallTex?.dispose();
     this.trimTex?.dispose();
     this.wallTex = null;
@@ -148,7 +148,7 @@ export class HouseColorSurface {
 
   private load(spec: HouseColorSpec): void {
     const url = cityFileUrl(spec.city, "house-colors.json");
-    if (!url || typeof fetch !== "function") { this.failed = true; return; }
+    if (!url || typeof fetch !== "function") { this.retryAt = Infinity; return; }
     const targetCity = spec.city;
     this.loading = true;
     fetch(url)
@@ -160,7 +160,7 @@ export class HouseColorSurface {
         const trimBytes = decodeRgbBase64(payload.trim);
         this.wallTex = rasterizeAtlas(spec, wallBytes, WALL_SIZE);
         this.trimTex = rasterizeAtlas(spec, trimBytes, TRIM_SIZE);
-        if (!this.wallTex || !this.trimTex) { this.failed = true; return; }
+        if (!this.wallTex || !this.trimTex) { this.retryAt = Infinity; return; }
         const [minX, maxX, minZ, maxZ] = spec.bounds;
         this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
         this.uniforms.houseWallMap.value = this.wallTex;
@@ -170,7 +170,7 @@ export class HouseColorSurface {
       .catch(() => {
         if (this.city !== targetCity) return;
         this.loading = false;
-        this.failed = true;
+        this.retryAt = nowMs() + LAYER_RETRY_MS;
       });
   }
 }

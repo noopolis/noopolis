@@ -1,6 +1,7 @@
 // Fetches a city's surveyed streets (city-map-survey.ts) as its detail tiles come near: the index once, then each
 // tile's file when the tile is first wanted. Only the detailed look asks, so the other looks request nothing. The
 // tiles used last are kept, and with them where walkers and trams draw (city-survey-shift.ts).
+import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
 import {
   decodeSurveyIndex, decodeSurveyTile, EMPTY_SURVEY_TILE, FAR, FAR_TILES,
   type CitySurveyIndex, type CitySurveyIndexFile, type CitySurveyTile, type CitySurveyTileFile,
@@ -12,7 +13,7 @@ import { cityAssetUrl } from "./city-page-files-browser.ts";
 interface Kept { tile: CitySurveyTile; since: number; used: number; drawn: boolean }
 /** How many tiles stay, how long an unused one does, and how long a shift takes to come in (ms). */
 const KEEP = 140, IDLE = 20_000, EASE = 1200;
-const indexes = new Map<string, CitySurveyIndex | null>(), tiles = new Map<string, Kept>(), loading = new Set<string>();
+const indexes = new Map<string, CitySurveyIndex | null>(), tiles = new Map<string, Kept>(), loading = new Set<string>(), retryAt = new Map<string, number>();
 const tileName = (column: number, row: number, far = false): string => (far ? FAR : "") + column + "_" + row;
 const tileKey = (city: string, column: number, row: number, far = false): string => city + ":" + tileName(column, row, far);
 const decode = (file: CitySurveyTileFile, index: CitySurveyIndex, column: number, row: number, far = false): CitySurveyTile =>
@@ -22,7 +23,9 @@ async function read<T>(relative: string): Promise<T | undefined> {
   const url = cityAssetUrl(relative);
   if (!url) return undefined;
   const response = await fetch(url);
-  return response.ok ? await response.json() as T : undefined;
+  if (response.status === 404) return undefined;
+  if (!response.ok) throw Error("HTTP " + response.status);
+  return await response.json() as T;
 }
 
 let changes = 0;
@@ -44,18 +47,22 @@ function start(key: string, load: () => Promise<void>, failed: () => void): void
 export function requestSurveyTile(city: string, column: number, row: number, far = false): boolean {
   const index = indexes.get(city);
   if (index === undefined) {
+    if ((retryAt.get(city) ?? 0) > nowMs()) return false;
     start(city, async () => {
       const file = await read<CitySurveyIndexFile>("cities/" + city + "/street.json");
+      retryAt.delete(city);
       indexes.set(city, file ? decodeSurveyIndex(file) : null);
-    }, () => indexes.set(city, null));
+    }, () => retryAt.set(city, nowMs() + LAYER_RETRY_MS));
     return true;
   }
   const key = tileKey(city, column, row, far), name = tileName(column, row, far);
   if (!index?.tiles.has(name) || tiles.has(key)) return false;
+  if ((retryAt.get(key) ?? 0) > nowMs()) return false;
   start(key, async () => {
     const file = await read<CitySurveyTileFile>("cities/" + city + "/street/" + name + ".json");
+    retryAt.delete(key);
     keep(key, file ? decode(file, index, column, row, far) : EMPTY_SURVEY_TILE);
-  }, () => keep(key, EMPTY_SURVEY_TILE));
+  }, () => retryAt.set(key, nowMs() + LAYER_RETRY_MS));
   return true;
 }
 
@@ -135,4 +142,5 @@ export function provideSurvey(city: string, file: CitySurveyIndexFile, parts: Re
 export function resetSurvey(): void {
   indexes.clear();
   tiles.clear();
+  retryAt.clear();
 }

@@ -2,6 +2,7 @@
 // a file is in, and beyond the few that are held, the full far body stands there.
 import { BufferAttribute, CustomBlending, DoubleSide, GLSL3, IntType, LessEqualDepth, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type IUniform, type Object3D } from "three";
 import { loadPeopleFile } from "#library-people";
+import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
@@ -55,6 +56,7 @@ export class NearPeople {
   private readonly pixel = { value: .001 };
   private readonly asked = new Set<string>();
   private readonly held: number; private readonly most: number;
+  private readonly retryAt = new Map<string, number>();
   private loading = false; private gone = false; private drawn = 0;
 
   constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader, joints: readonly string[],
@@ -89,7 +91,7 @@ export class NearPeople {
     }
     for (const [id, body] of this.bodies) if (body && performance.now() - body.worn > KEPT * 1000) this.drop(id);
     if (this.loading) return;
-    for (const id of this.asked) if (!this.bodies.has(id)) { void this.load(id); return; }
+    for (const id of this.asked) if (!this.bodies.has(id) && (this.retryAt.get(id) ?? 0) <= nowMs()) { void this.load(id); return; }
   }
 
   private async load(id: string): Promise<void> {
@@ -100,13 +102,13 @@ export class NearPeople {
       for (const old of this.bodies.keys()) if (this.bodies.size >= this.held && !this.asked.has(old)) this.drop(old);
       const made = body ? new Body(body, this.uniforms, this.reader) : null;
       if (made) await this.build(made.rows.mesh);
-      if (this.gone) made?.dispose(); else this.bodies.set(id, made);
-    } catch { this.bodies.set(id, null); } finally { this.loading = false; }
+      if (this.gone) made?.dispose(); else { this.retryAt.delete(id); this.bodies.set(id, made); }
+    } catch { this.retryAt.set(id, nowMs() + LAYER_RETRY_MS); } finally { this.loading = false; }
   }
 
   private drop(id: string): void { this.bodies.get(id)?.dispose(); this.bodies.delete(id); }
   /** Is a file of somebody near still on its way? Then the next picture will differ, also while nobody moves. */
-  waiting(): boolean { return this.loading || [...this.asked].some((id) => { const body = this.bodies.get(id); return body === undefined || body?.ready() === false; }); }
+  waiting(): boolean { return this.loading || [...this.asked].some((id) => { const body = this.bodies.get(id); return (body === undefined && (this.retryAt.get(id) ?? 0) <= nowMs()) || body?.ready() === false; }); }
   bytes(): number { let all = 0; for (const body of this.bodies.values()) all += body?.bytes() ?? 0; return all; }
   dispose(): void { this.gone = true; for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
 }

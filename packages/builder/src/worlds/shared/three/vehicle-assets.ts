@@ -1,5 +1,5 @@
 import { loadModelFile } from "#body-models";
-import { renderLook } from "../../core/index.ts";
+import { LAYER_RETRY_MS, nowMs, renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 import { br481Destination, mountDestination, nsSngDestination, type DisplayMount } from "./br481-display.ts";
 import type { CityPlates } from "@noopolis/model";
@@ -43,7 +43,7 @@ export interface VehicleAsset {
 }
 
 const sources = new WeakMap<CityMesh, FleetPart>();
-const files = new Map<string, GlbModels>(), loading = new Map<string, Promise<void>>();
+const files = new Map<string, GlbModels>(), loading = new Map<string, Promise<void>>(), retryAt = new Map<string, number>();
 interface AssetCache { parts: Map<string, VehicleAsset>; windows: Map<string, CityMesh> }
 const built = new WeakMap<GlbModels, AssetCache>();
 const wheelsByShape = new Map<string, CityMesh>();
@@ -58,14 +58,21 @@ export const fleetPart = (mesh: CityMesh): FleetPart | undefined => sources.get(
 export function loadVehicleFile(key: string): Promise<void> {
   const request = loading.get(key);
   if (request) return request;
-  const load = (): Promise<Uint8Array> => loadModelFile("vehicles/" + key), job = load().catch(load).then(async bytes => { files.set(key, await readGlbSliced(bytes)); });
+  const load = (): Promise<Uint8Array> => loadModelFile("vehicles/" + key), job = load().catch(load).then(async bytes => {
+    retryAt.delete(key);
+    files.set(key, await readGlbSliced(bytes));
+  }).catch((error: unknown) => {
+    loading.delete(key);
+    retryAt.set(key, nowMs() + LAYER_RETRY_MS);
+    throw error;
+  });
   loading.set(key, job);
   return job;
 }
 
 function source(name: string, near: boolean): GlbModels | undefined {
   const key = name + (near ? "-near" : "-far");
-  if (!loading.has(key)) void loadVehicleFile(key).catch((error: unknown) => console.error("Vehicle model failed:", key, error));
+  if (!loading.has(key) && (retryAt.get(key) ?? 0) <= nowMs()) void loadVehicleFile(key).catch((error: unknown) => console.error("Vehicle model failed:", key, error));
   return files.get(key);
 }
 
