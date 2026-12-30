@@ -6,10 +6,11 @@ const tokens = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’']/g
 const contains = (text: string, phrase: string) => (" " + tokens(text).join(" ") + " ").includes(" " + phrase + " ");
 
 /** One hit per later utterance, even when a longer passage recurs. Choose
- * the most recent earlier utterance by this speaker sharing a six-word span.
- * Keep the conversation moving across a change of room. */
+ * the most recent whole-line match if possible, otherwise the latest
+ * six-word match. A change of room need not end a conversation. */
 export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
-  const index = new Map<string, { row: T; all: string }>();
+  const index = new Map<string, T>();
+  const exact = new Map<string, T>();
   const rows: { first: T; next: T; phrase: string; identical: boolean }[] = [];
   const recent = new Map<string, number>();
   let eligible = 0, opportunities = 0, spans = 0, last = -Infinity;
@@ -24,7 +25,8 @@ export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
       spans += words.length - 5;
     }
     recent.set(next.speaker, next.start);
-    const all = words.join(" ");
+    const full = JSON.stringify([next.speaker, words]);
+    const copy = exact.get(full);
     const pieces = [];
     let hit;
     for (let i = 5; i < words.length; i++) {
@@ -32,11 +34,14 @@ export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
       const key = JSON.stringify([next.speaker, phrase]);
       pieces.push(key);
       const candidate = index.get(key);
-      if (candidate && next.start - candidate.row.start <= 300 && (!hit || hit.first.start < candidate.row.start))
-        hit = { first: candidate.row, next, phrase, identical: candidate.all === all };
+      if (candidate && next.start - candidate.start <= 300 && (!hit || hit.first.start < candidate.start))
+        hit = { first: candidate, next, phrase, identical: false };
     }
-    if (hit) rows.push(hit);
-    for (const key of pieces) index.set(key, { row: next, all });
+    if (copy && next.start - copy.start <= 300) {
+      rows.push({ first: copy, next, phrase: words.slice(0, 6).join(" "), identical: true });
+    } else if (hit) rows.push(hit);
+    exact.set(full, next);
+    for (const key of pieces) index.set(key, next);
   }
   return { eligible, opportunities, spans, rows };
 }

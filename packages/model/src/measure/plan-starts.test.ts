@@ -28,3 +28,12 @@ it("keeps unmapped work, deferral and a cut-off observation distinct", () => {
   expect(observe(work, { ...work, kind: "task_end", status: "interrupted", tick: 59 }, { ...say, tick: 60 })?.current).toBeNull();
   for (const s of ["I'll be ready.", "He said I'll make tea.", "I'll never boil water.", "I'll make tea?", "Can I help?"]) expect(planWording(s)).toBeUndefined();
 });
+
+it("requires the last eligible tick to have been recorded", () => {
+  const plan = { ...say, tick: 300 }, last = { ...boil, tick: 600 };
+  const inspect = (durationSec: number, start = false) => observerTimeline(buildBehaviorTrace({ durationSec, simSecondsPerTick: 1,
+    worldEvents: [{ kind: "wake", agent: "ann", tick: 0 }, plan, ...(start ? [last] : [])] })).summary.continuity.plans;
+  expect(inspect(600)).toMatchObject({ immediateNextTask: 0, immediateCutShort: 1 });
+  expect(inspect(601)).toMatchObject({ immediateNextTask: 0, immediateCutShort: 0 });
+  expect(inspect(601, true)).toMatchObject({ immediateNextTask: 1, immediateCutShort: 0 });
+});

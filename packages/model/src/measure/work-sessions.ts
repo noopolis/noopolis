@@ -45,13 +45,23 @@ export function workSessions(trace: BehaviorTrace, activity: ReturnType<typeof a
     row.status = status;
     row.t = end?.t ?? until;
     row.observedSec = Math.max(0, row.t - row.earlier);
-    periods.push(workAttention(trace, task, row.t));
+    periods.push(workAttention(trace, task, until, end));
     previous.set(agent, { task, row });
   }
   const followup = [...new Set(sessions.map(r => r.label))].map(label => ({
     label, windows: sessionWindows(sessions.filter(r => r.label === label)),
   }));
+  const cohort = periods.flatMap(p => p.onset ? [p.onset] : []);
   const attention = { periods,
+    onset: {
+      horizonSec: 440, eligible: cohort.length, tooLate: periods.filter(p => (p.plannedSec ?? 0) > 440 && !p.onset).length,
+      unknownPlan: periods.filter(p => p.plannedSec === null).length,
+      routine: cohort.filter(p => p.routine !== null).length,
+      absentEvidence: cohort.filter(p => p.routine === null && p.unknown).length,
+      stopped: cohort.filter(p => p.stopped).length,
+      stoppedOnRoutineTick: cohort.filter(p => p.stoppedOnRoutineTick).length,
+      continuedAfterRoutine: cohort.filter(p => p.routine !== null && !p.stopped).length,
+    },
     prompted: periods.filter(r => r.wakes.length > 0).length,
     routine: periods.filter(r => r.wakes.some(w => w.source === "routine")).length,
     missingSource: periods.filter(r => r.wakes.some(w => w.source === "unknown")).length,
@@ -73,10 +83,12 @@ export function sessionWindows(rows: readonly { observedSec: number; windowSec: 
 /** A wake is an opportunity, not evidence of what a person thought or
  * an obligation to speak. Exclude both boundary ticks, including renewals.
  * A signal is kept separate from a person's own routine and chosen waits. */
-function workAttention(trace: BehaviorTrace, task: TaskEvent, end: number) {
+function workAttention(trace: BehaviorTrace, task: TaskEvent, until: number, terminal?: TaskEvent) {
   const { t: earlier, agent, taskId, label, clock } = task;
-  const same = trace.sense.filter(w => w.agent === agent && w.t >= earlier && w.t < end);
-  const wakes = same.filter(w => w.t > earlier).map(w => ({
+  const end = terminal?.t ?? until;
+  const same = trace.sense.filter(w => w.agent === agent && w.t >= earlier && w.t <= end);
+  const recordedAtStart = same.some(w => w.t === earlier && w.seq !== undefined && w.seq < task.seq);
+  const wakes = same.filter(w => w.t > earlier && w.t < end).map(w => ({
     t: w.t, clock: w.clock, source: w.timing?.source ?? "unknown", lateSec: w.timing?.lateSec ?? null,
   }));
   let last = earlier, longestSec = 0;
@@ -84,7 +96,18 @@ function workAttention(trace: BehaviorTrace, task: TaskEvent, end: number) {
     longestSec = Math.max(longestSec, w.t - last);
     last = w.t;
   }
+  // Separate onset cohort. A decision before an interruption on the same
+  // tick still counts, even if the person stopped before the first 440s.
+  // The order establishes a decision opportunity, never its causal effect.
+  const deadline = earlier + 440, plannedSec = task.durationSec ?? null;
+  const during = same.filter(w => w.t > earlier && w.t <= deadline && (w.t < end
+    || (terminal?.kind === "interrupted" && w.seq !== undefined && w.seq < terminal.seq)));
+  const stopped = terminal?.kind === "interrupted" && end <= deadline;
+  const onset = plannedSec !== null && plannedSec > 440 && until > deadline ? {
+    routine: during.find(w => w.timing?.source === "routine")?.clock ?? null,
+    unknown: !recordedAtStart || during.some(w => !w.timing) || (stopped && same.some(w => w.t === end && w.seq === undefined)),
+    stopped, stoppedOnRoutineTick: stopped && during.some(w => w.t === end && w.timing?.source === "routine"),
+  } : null;
   return { agent, taskId, label, clock, earlier, t: end, observedSec: end - earlier, timing: task.timing ?? "unspecified",
-    recordedAtStart: same.some(w => w.t === earlier && w.seq !== undefined && w.seq < task.seq),
-    longestSec: Math.max(longestSec, end - last), wakes };
+    plannedSec, onset, recordedAtStart, longestSec: Math.max(longestSec, end - last), wakes };
 }

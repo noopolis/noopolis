@@ -44,6 +44,9 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refused ${actions.commands.explicit.refused}/${actions.commands.explicit.total} explicit · ${actions.commands.inferred.refused}/${actions.commands.inferred.total} inferred`,
+    ...(activity.workSessions.attention.onset.eligible ? [
+      `  Routine wake by 440s · ${activity.workSessions.attention.onset.routine}/${activity.workSessions.attention.onset.eligible} eligible plans · ${activity.workSessions.attention.onset.stopped} early stops · ${activity.workSessions.attention.onset.absentEvidence} uncertain`,
+    ] : []),
     ...(activity.workSessions.starts ? [
       `  Flexible activities ${activity.workSessions.starts} starts · ${activity.workSessions.excluded} unverified · ${activity.workSessions.joined} touching periods joined into ${activity.workSessions.sessions.length} sessions`,
       `  During work ${activity.workSessions.attention.prompted}/${activity.workSessions.attention.periods.length} periods with a further wake · ${activity.workSessions.attention.routine} with a routine wake · ${activity.workSessions.attention.missingSource} with missing source`,

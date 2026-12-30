@@ -55,3 +55,20 @@ it("counts decisions during actual work, separating signals, waiting, unrecorded
     prompted: 0, periods: [{ longestSec: 180, recordedAtStart: false }, { longestSec: 220 }],
   });
 });
+
+it("counts an early decision to stop work in the same cohort as a decision to continue", () => {
+  const task = { ...start, tick: 1, durationSec: 540 };
+  const stop = { ...task, tick: 300, kind: "task_end", status: "interrupted" };
+  const wake = { tick: 300, agent: "ada", kind: "wake", timing: { source: "routine", delaySec: 299, lateSec: 0 } };
+  const see = (durationSec: number, ...extra: Record<string, unknown>[]) => auditBehavior(buildBehaviorTrace({
+    durationSec, simSecondsPerTick: 1, worldEvents: [{ ...wake, tick: 1 }, task, ...extra] })).activity.workSessions.attention;
+  const stopped = see(500, wake, stop);
+  expect(stopped.onset).toMatchObject({ eligible: 1, stopped: 1, stoppedOnRoutineTick: 1, routine: 1, continuedAfterRoutine: 0 });
+  expect(stopped.routine).toBe(0);
+  expect(see(500, wake).onset).toMatchObject({ eligible: 1, stopped: 0, routine: 1, continuedAfterRoutine: 1 });
+  expect(see(500, stop, wake).onset).toMatchObject({ eligible: 1, stopped: 1, routine: 0 });
+  expect(see(441, wake, stop).onset).toMatchObject({ eligible: 0, tooLate: 1 });
+  expect(see(442, { ...wake, tick: 441 }).onset).toMatchObject({ eligible: 1, routine: 1 });
+  expect(see(500, { ...wake, tick: 442 }).onset.routine).toBe(0);
+  expect(see(500, { ...wake, timing: undefined }).onset.absentEvidence).toBe(1);
+});

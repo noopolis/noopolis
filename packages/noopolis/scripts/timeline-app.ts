@@ -68,8 +68,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.continuity.unresolved, s.continuity.decisions] },
     { title: "Refused attempts", note: "A decision can include a rejected attempt and a successful retry. Counts each explicit command result, including reads and waits. Inferred outcomes and separate effects are excluded.",
       values: (s: Summary) => [s.continuity.commands.explicit.refused, s.continuity.commands.explicit.total] },
-    { title: "Routine attention during long work", note: "Work periods over 440 seconds with a routine decision before the end. Requires a wake at onset and known sources for later wakes. Calls and chosen reminders are separate.",
-      values: (s: Summary) => [s.continuity.work.withRoutine, s.continuity.work.known] },
+    { title: "Routine attention in planned work", note: "Verified routine wake by 440s for work planned longer, with recording through that tick. Early stops stay in the count, including a decision just before an interruption. Missing sources can hide wakes.",
+      values: (s: Summary) => [s.continuity.work.onset.routine, s.continuity.work.onset.eligible] },
   );
   const roster = new Map(runs.flatMap(r => r.summary.householdPairs.map(p => [pairKey(p), p] as const)));
   for (const [key, p] of roster) occupants.add(new Option(p.first + " & " + p.second + " · " + p.home, key));

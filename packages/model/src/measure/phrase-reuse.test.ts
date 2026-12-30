@@ -53,3 +53,12 @@ it("reports the opportunities to repeat even when no words match", () => {
   expect(phraseReuse([one, { ...different, speaker: "b" }, { ...different, start: 301 }])).toMatchObject({
     eligible: 3, opportunities: 0, spans: 0, rows: [] });
 });
+
+it("retains a whole-line repeat when a newer near-copy shares every span", () => {
+  const first = { ...one, text: "Please bring the box over here" };
+  const middle = { ...first, text: "Yes, " + first.text, start: 10 };
+  const later = (start: number) => phraseReuse([first, middle, { ...first, start }]).rows;
+  expect(later(20)).toMatchObject([{ identical: false }, { first: { start: 0 }, identical: true }]);
+  expect(later(300)[1]?.identical).toBe(true);
+  expect(later(301)[1]).toMatchObject({ first: { start: 10 }, identical: false });
+});

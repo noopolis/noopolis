@@ -97,18 +97,21 @@ function check(id: string, lines: readonly ContextLine[]) {
   assert(handles === lines.length && greetings === lines.length && !subjects && !emails);
   const visible = { lines: lines.length, originals, damaged, fragments, handles, emails, greetings, subjects, originalHandles };
   const natural = phraseReuse(lines);
-  let foundPhrases = 0, otherSpeakers = 0, afterWindow = 0;
+  let foundPhrases = 0, exactAfterVariant = 0, otherSpeakers = 0, afterWindow = 0;
   for (const line of lines) {
     const copy = { ...line, text: "Yes, " + line.text, start: line.start + 300 };
     foundPhrases += phraseReuse([line, copy]).rows.length;
+    const recovered = phraseReuse([line, { ...copy, start: line.start + 10 }, { ...line, start: copy.start }]);
+    if (recovered.rows.at(-1)?.identical) exactAfterVariant++;
     otherSpeakers += phraseReuse([line, { ...copy, speaker: "other/" + line.speaker }]).rows.length;
     afterWindow += phraseReuse([line, { ...copy, start: copy.start + 1 }]).rows.length;
   }
   assert.equal(natural.eligible, foundPhrases);
+  assert.equal(natural.eligible, exactAfterVariant);
   assert(!otherSpeakers && !afterWindow);
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
-    joined: joinedPhraseProfile(lines), foundPhrases, otherSpeakers, afterWindow };
+    joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
   return { id, visible, phrases, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 

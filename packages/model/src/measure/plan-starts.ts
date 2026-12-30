@@ -49,7 +49,7 @@ export function planStarts(trace: BehaviorTrace) {
     const other = event(later.find(s => place && s.place === place && s.agent !== agent && matching(s)));
     const nextWake = trace.sense.find(w => w.agent === agent && eligible(w));
     return [{ agent, clock, earlier, t: Math.max(earlier, first?.t ?? 0, related?.t ?? 0, other?.t ?? 0),
-      line: line.line ?? null, ...phrase, observedAfterSec: Math.max(0, until - earlier), current: event(current ?? undefined),
+      line: line.line ?? null, ...phrase, fullWindow: end > earlier + 300, observedAfterSec: Math.max(0, until - earlier), current: event(current ?? undefined),
       first, related, other, nextWakeSec: nextWake ? nextWake.t - earlier : null }];
   });
 }
