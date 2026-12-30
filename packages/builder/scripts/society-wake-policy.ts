@@ -19,7 +19,7 @@ export function speechAttention(reason: string, heard: { text: string; startedSe
 }
 
 export function reactionSeconds(reason: string, priority: number, greeting: boolean, h: number): number {
-    if (reason === "chosen wait elapsed") return 0;
+    if (reason === "chosen wait elapsed" || reason.startsWith("at ")) return 0;
     if (reason === "blocked action") return 2 + h % 5;
     const [minSec, maxSec] = greeting ? [2, 6] : /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
       ? [2, 5]

@@ -24,7 +24,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
 
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
-const MED_WAKE = /^(?:blocked action|bathroom door opened|shared table|arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
+const MED_WAKE = /^(?:blocked action|bathroom door opened|shared table|arrived|neighbor arrived|.+ is (?:ready|free)|it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
 
@@ -115,7 +115,7 @@ export function createAutonomy(options: AutonomyOptions) {
         && (task.action === "eat" || peersIn(view.where(id).place, id).length === 1)));
     const noticed = task && reason === "heard" && task.room !== "bathroom" && task.action !== "call"
       && breaksQuiet(world.of(id), task.startedSec);
-    const interrupt = conversation || noticed || (task && reason === "schedule") || /^(?:it is |chosen wait elapsed$)/i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
+    const interrupt = conversation || noticed || (task && reason === "schedule") || /^(?:at |it is |chosen wait elapsed$)/i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
     const now = nowSec(atBeat);

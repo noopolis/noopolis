@@ -16,7 +16,13 @@ export function attentionQueue(world: World, view: WorldView) {
   // prompt can consume that reminder without selecting a second turn. Keep
   // a fresh sensory signal separate so retiring the clock never swallows it.
   const alarms = new Map<string, { goal: NonNullable<AgentState["clockWait"]>; signal: WakeSignal }>();
+  // Riders remain in motion in the movement model while the doors are open.
+  // A requested stop is an immediate opportunity that expires on departure.
+  const stops = new Map<string, WakeSignal>();
   const get = (id: string) => {
+    const stop = stops.get(id);
+    if (stop && world.stopNow(id) === stop.reason.slice(3)) return stop;
+    stops.delete(id);
     const alarm = alarms.get(id);
     if (alarm && alarm.goal !== world.of(id).clockWait) alarms.delete(id);
     const timer = alarms.get(id)?.signal, cue = incoming.get(id), pending = follow.get(id);
@@ -31,7 +37,9 @@ export function attentionQueue(world: World, view: WorldView) {
   };
   const add = (id: string, signal: WakeSignal) => {
     const goal = world.of(id).clockWait;
-    if (goal?.signaled && (signal.reason === "chosen wait elapsed" || signal.reason === "it is " + goal.time)) {
+    if (signal.reason.startsWith("at ") && world.stopNow(id) === signal.reason.slice(3)) {
+      stops.set(id, signal);
+    } else if (goal?.signaled && (signal.reason === "chosen wait elapsed" || signal.reason === "it is " + goal.time)) {
       alarms.set(id, { goal, signal });
     } else if (followsMovement.has(signal.reason)) {
       follow.set(id, { signal, place: view.where(id).place, spot: world.of(id).spot, interrupted: false });
@@ -41,6 +49,7 @@ export function attentionQueue(world: World, view: WorldView) {
     const chosen = get(id), pending = follow.get(id);
     if (pending?.signal === chosen) follow.delete(id);
     else if (pending) pending.interrupted = true;
+    stops.delete(id);
     incoming.delete(id);
     alarms.delete(id);
   };
@@ -58,6 +67,6 @@ export function attentionQueue(world: World, view: WorldView) {
     get, add, consume, settled,
     forgetMovement: (id: string) => follow.delete(id),
     forgetSignal: (id: string) => incoming.delete(id),
-    clear: () => { follow.clear(); incoming.clear(); alarms.clear(); },
+    clear: () => { follow.clear(); incoming.clear(); alarms.clear(); stops.clear(); },
   };
 }

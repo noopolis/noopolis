@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { wakeText } from "@noopolis/model";
+import { createAutonomy } from "./society-autonomy.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { societyModule } from "./society-payload.ts";
@@ -19,7 +20,15 @@ function corner() {
   const places = [worldPlace({ id: "corner", name: "Corner", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] }),
     worldPlace({ id: "depot", name: "Depot", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] })];
   const acts: string[] = [], woken: string[] = [];
-  const world = createWorld({ seed: "ride", agents: [agent("dev", "Dev Rao"), agent("gus", "Gus Hale")], places, view, wake: (id, why) => woken.push(id + ": " + why) });
+  const agents = [agent("dev", "Dev Rao"), agent("gus", "Gus Hale")];
+  const link: { current?: ReturnType<typeof createAutonomy> } = {};
+  const world = createWorld({ seed: "ride", agents, places, view, wake: (id, why) => {
+    woken.push(id + ": " + why);
+    link.current?.wake(id, why);
+  } });
+  const autonomy = createAutonomy({ mind, world, view, agents, seed: "ride", startDate: "2020-03-25",
+    transport: { roomMessages: async () => ({ messages: [] }) }, track: p => p });
+  link.current = autonomy;
   const tools = (id: string) => verbTools({
     mind, world, transport: { roomMessages: async () => ({ messages: [] }), send: async () => undefined }, networks: [], phoneRoom: (a, b) => a + "--" + b,
     goPlace: () => {}, board: (who, line) => acts.push(who + " boards " + line), leave: (who, stop, to) => acts.push(who + " off at " + stop + (to ? " (" + to + ")" : "")),
@@ -33,7 +42,8 @@ function corner() {
     world.settle(before);
   };
   world.settle(new Map());
-  return { world, call, frame, acts, woken };
+  const selected = (...busy: string[]) => autonomy.selectWakes(0, new Set(busy)).map(a => a.id);
+  return { world, call, frame, acts, woken, selected, view, autonomy };
 }
 
 describe("riding the city's bus", () => {
@@ -65,4 +75,35 @@ describe("riding the city's bus", () => {
     expect(woken).toContain("gus: at Stop 2");
     expect(wakeText(world.wakeInput("gus", { reach: [], posts: [], messages: 0 }))).toContain("Exits: Stop 2 (leave).");
   });
+});
+
+it("allows a rider to decide at the requested stop even though the ride is still moving", async () => {
+  const { call, frame, selected, view } = corner();
+  view.simTimeSec = 100;
+  frame("s1");
+  await call("gus", "wait", { for: "Stop 2" });
+  expect(selected()).toEqual([]);
+  frame();
+  view.simTimeSec = 115;
+  expect(selected()).toEqual([]);
+  frame("s2");
+  expect(selected()).toEqual(["gus"]);
+  view.simTimeSec = 116;
+  frame("s2");
+  expect(selected()).toEqual([]);
+});
+
+it("drops the missed stop when the vehicle leaves but keeps unrelated sensory cues", async () => {
+  for (const incoming of [true, false]) {
+    const { call, frame, selected, view, autonomy } = corner();
+    view.simTimeSec = 100;
+    frame();
+    await call("gus", "wait", { for: "Stop 2" });
+    if (incoming) autonomy.wake("gus", "a message");
+    frame("s2");
+    expect(selected("gus")).toEqual([]);
+    view.simTimeSec = 130;
+    frame();
+    expect(selected()).toEqual(incoming ? ["gus"] : []);
+  }
 });
