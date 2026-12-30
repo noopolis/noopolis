@@ -111,7 +111,7 @@ function bindMissingPlaces(world: LowerTrafficWorld, session: LowerTrafficSessio
 export function installCityRoadTraffic(
   project: Society, world: LowerTrafficWorld, session: LowerTrafficSession,
   behavior: BehaviorSettings | undefined, residentScale: number, streets?: TrafficLocate,
-  gatewayAliases?: ReadonlyMap<string, string>,
+  gatewayAliases?: ReadonlyMap<string, string>, legacyOpening = false,
 ): boolean {
   const city = cityOfProject(project);
   // The personal transport package decides which private vehicles run and how; vans and taxis always do.
@@ -378,6 +378,7 @@ export function installCityRoadTraffic(
     world, map, cycling: city.definition.traffic?.cycling, vehicles, driveSide: plan.profile.driveSide,
     signals: plan.signals.map((sig) => ({ ...sig, node: roadOffset + sig.node })), walkNodes: walkAttachNodes,
     speedScale, residentScale, addLink: (from, to, options) => addLink(nav.links!, linked, from, to, options),
+    ...(legacyOpening && { legacyOpening: true }),
   });
   if (cycle) session.trafficCycle = cycle;
   tagBoundaryWalkLinks(nav, homeCurbNodes);

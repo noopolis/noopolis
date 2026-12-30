@@ -44,6 +44,7 @@ export interface CycleLowerInput {
   readonly speedScale: number;
   readonly residentScale: number;
   readonly addLink: (from: number, to: number, options: { classes: string[] }) => void;
+  readonly legacyOpening?: boolean | undefined;
 }
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -189,12 +190,13 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     return (access?.profile ?? "walk") === "walk" && policy?.kind === "goal_seeker" && (cohort.count ?? 0) >= 40;
   };
   const hasFlowDemand = nav["flow_demand"] !== undefined;
+  const legacy = !!input.legacyOpening;
   const riders: [string, SimCohort][] = [];
   const portalRiders: [string, SimCohort][] = [];
   for (const [id, cohort] of Object.entries(world.cohorts ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
     if (!walking(cohort)) continue;
     const startPlaces = startPlacesOf(cohort);
-    const portalStart = startPlaces.length > 0 && startPlaces.every((place) => place.startsWith("map-portal-"));
+    const portalStart = !legacy && startPlaces.length > 0 && startPlaces.every((place) => place.startsWith("map-portal-"));
     if (portalStart && !hasFlowDemand) continue;
     const total = cohort.count ?? 0;
     for (const vehicle of vehicles) {

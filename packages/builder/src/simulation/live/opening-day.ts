@@ -136,7 +136,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
     else days.push(dayOf(world, id, cohort, ways, perTick));
   }
   const all = [...days, ...days.flatMap((day) => outingsOf(world, day, now, perTick))];
-  const packets = followDay(world, all, nowTick, secondsPerTick);
+  const packets = followDay(world, all, nowTick, secondsPerTick, legacyOpening);
   const byCohort = groupBy(packets.filter((packet) => !packet.cohort.outing), (packet) => packet.cohort.id);
   const counted = world.navigation?.["flow_demand"] !== undefined;
   const latency = Math.max(0, ...Object.values(world.instruments ?? {})

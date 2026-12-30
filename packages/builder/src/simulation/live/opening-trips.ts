@@ -54,7 +54,7 @@ export function pick(places: Places, part: number): string {
   return last;
 }
 
-export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: number, secondsPerTick: number): Packet[] {
+export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: number, secondsPerTick: number, legacyOpening = false): Packet[] {
   const total = cohorts.reduce((sum, cohort) => sum + cohort.people, 0), patience = PATIENCE / secondsPerTick;
   const room = seats(world, now), pavement = walkers(world, secondsPerTick), queue = new Heap(), all: Walker[] = [];
   for (const cohort of cohorts) {
@@ -120,7 +120,7 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
     walker.next = { goal, to, leaves, ends: (by ?? opens!) + rule.giveUp };
     if (leaves > walker.time) { walker.time = Math.min(leaves, change); queue.push(walker); return; }
     const onFoot = way.rides[0]?.walk ?? way.walk;
-    if (onFoot > 0 && !cohort.id.endsWith("-riders") && !pavement(walker.time, onFoot, walker.people)) {
+    if (onFoot > 0 && (legacyOpening || !cohort.id.endsWith("-riders")) && !pavement(walker.time, onFoot, walker.people)) {
       walker.time += (300 + 420 * spread(walker.n, walker.draws + goal)) / secondsPerTick; // They try again soon.
       queue.push(walker);
       return;
