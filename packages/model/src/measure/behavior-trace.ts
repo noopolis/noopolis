@@ -379,7 +379,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     mind.push({ t, clock: formatClock(t), agent, kind: "council", place: str(row.place), winner: str(row.winner), pushesCount: pushes, text: str(row.said) });
   }
   return {
-    ...(accounts && typeof accounts === "object" && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
+    ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
     tasks, transfers, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),

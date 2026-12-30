@@ -55,10 +55,15 @@ export function taskConversation(trace: BehaviorTrace) {
         const spoken = speech.get(task.agent)?.find(s => s.t >= cue.t && s.t < limit && s.place === task.place && s.room === task.room
           && (!s.to || s.to === person.agent) && s.heardBy?.[person.agent] === "clear"
           && (cue.kind === "arrival" || s.t > cue.t || (s.seq ?? 0) > (line?.seq ?? 0)));
+        const available = cue.kind === "arrival" ? cue.t : (line?.endSec ?? cue.t + (line?.estimatedSpeechSec ?? 0));
+        const opportunity = trace.sense.find(w => w.agent === task.agent && w.t >= available && w.t < until
+          && (cue.kind === "arrival" || (!!line?.line && w.heardLines?.includes(line.line))));
+        const spokeDuringTask = speech.get(task.agent)?.some(s => s.t >= available && s.t < until
+          && s.place === task.place && s.room === task.room) ?? false;
         const afterSec = spoken ? spoken.t - cue.t : null;
         const offsetSec = spoken && terminal ? spoken.t - stop : null;
         events.push({ kind: cue.kind, agent: task.agent, other: person.agent, task: task.label, taskId: task.taskId, place: task.place,
-          room: task.room, cue: formatClock(cue.t), firstSpeech: spoken?.clock ?? null, afterSec, offsetSec,
+          room: task.room, cue: formatClock(cue.t), promptDuringTask: opportunity?.clock ?? null, spokeDuringTask, firstSpeech: spoken?.clock ?? null, afterSec, offsetSec,
           observedSec: until - cue.t, terminal: terminal?.kind ?? "censored",
           atCompletion: terminal?.kind === "completed" && offsetSec !== null && Math.abs(offsetSec) <= step });
       }

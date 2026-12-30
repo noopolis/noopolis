@@ -110,13 +110,14 @@ export function activityEvidence(trace: BehaviorTrace) {
     if (until > task.t && prev > task.t) error(task, "overlapping tasks");
     occupiedUntil.set(task.agent, Math.max(prev, until));
   }
+  const orphanTaskIds = new Set<string>();
   const spans = new Map<string, BodySpan[]>();
   for (const span of trace.body?.spans ?? []) {
     const list = spans.get(span.agent) ?? [];
     list.push(span);
     spans.set(span.agent, list);
     const origin = origins.get(span.taskId);
-    if (!origin) continue;
+    if (!origin) { if (span.taskId) orphanTaskIds.add(span.taskId); continue; }
     const until = finishes.get(span.taskId)?.t ?? end;
     if (span.agent !== origin.agent || start + span.begin * step < origin.t || start + span.end * step > until) {
       error(origin, "task id depicted on another body or outside its lifetime");
@@ -163,7 +164,7 @@ export function activityEvidence(trace: BehaviorTrace) {
     return { agent: task.agent, clock: task.clock, label: task.label, status, depictedSec, taskId: task.taskId,
       expectedSec: Math.max(0, expectedEnd - task.t), declaredSec: task.durationSec ?? null, elapsedSec: finish ? finish.t - task.t : null };
   });
-  return { records, busy, errors };
+  return { records, busy, errors, orphanTaskIds: [...orphanTaskIds] };
 }
 
 /** Longest awake span without observed movement, speech, action or a supported task.

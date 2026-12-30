@@ -1,7 +1,9 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
+import { actionRecovery } from "./action-recovery.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
 import { reviewOpportunities } from "./interaction-review.ts";
+import { sharedMeals } from "./shared-meals.ts";
 import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
 import { checkoutEvidence, reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
@@ -32,7 +34,8 @@ export function addressedDelivery(trace: BehaviorTrace) {
     return (line.to ? [line.to] : line.called ?? []).map(person => {
       const id = line.line, band = line.heardBy?.[person];
       const turns = wakes.get(person) ?? [];
-      const next = turns.find(t => later(t, line));
+      const available = line.endSec ?? line.t + (line.estimatedSpeechSec ?? 0);
+      const next = turns.find(t => later(t, line) && t.t >= available);
       const delivered = id ? turns.find(t => later(t, line) && t.heardLines?.includes(id)) : undefined;
       const status = !id ? "unknown" : !band || band === "gist" ? "not-intelligible"
         : delivered ? "presented" : !next ? "no-later-wake" : !next.heardLines ? "unknown" : "omitted";
@@ -44,7 +47,7 @@ export function addressedDelivery(trace: BehaviorTrace) {
       const spoken = during[0], back = during.find(s => s.to === line.agent);
       const followUpSec = end - line.t;
       const step = trace.simSecondsPerTick ?? 1;
-      const censored = status === "no-later-wake" && followUpSec <= Math.max(1, Math.ceil((line.estimatedSpeechSec ?? 0) / step)) * step;
+      const censored = status === "no-later-wake" && followUpSec <= Math.max(1, Math.ceil((available - line.t) / step)) * step;
       const completion = delivered && trace.tasks?.some(t => t.agent === person && t.t === delivered.t && t.kind === "completed");
       return { agent: line.agent, to: person, question: /[?¿？]/u.test(line.text), via: line.to ? "explicit" : "called", clock: line.clock, place: line.place,
         line: id ?? "", heard: band ?? null, status, firstPrompt: delivered ? delivered === next : null,
@@ -206,12 +209,14 @@ export function auditBehavior(trace: BehaviorTrace) {
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
     },
     activity: {
+      meals: sharedMeals(trace),
       frames: body?.frames ?? null,
       expectedFrames: coverage.ticks, cast: coverage.cast, incompleteActors: coverage.incomplete,
-      tasks: tasks.records, outcomes: tally(tasks.records.map(t => t.status)), errors: tasks.errors,
+      tasks: tasks.records, orphanTaskIds: tasks.orphanTaskIds, outcomes: tally(tasks.records.map(t => t.status)), errors: tasks.errors,
       longestUnobserved: gaps, scheduleConflicts: scheduleConflicts(trace.sense),
     },
     actions: {
+      recovery: actionRecovery(trace),
       attempted: attempted.length, inferred: attempted.filter(a => a.outcomeSource !== "explicit").length,
       refused: trace.action.filter(a => !a.ok).map(a => ({
         agent: a.agent, clock: a.clock, verb: a.verb, item: a.item, result: a.result, source: a.outcomeSource,
@@ -229,12 +234,13 @@ export function interactionEvidence(trace: BehaviorTrace, audit: BehaviorAudit) 
   const closed = activity.tasks.some(t => !!t.taskId && (t.status === "completed" || t.status === "interrupted"));
   const missing = [
     ...(!decisions.total || decisions.total !== decisions.explicit ? ["decision outcomes"] : []),
-    ...(activity.outcomes.unverified ? ["task boundaries"] : []),
+    ...(activity.outcomes.unverified || activity.orphanTaskIds.length ? ["task boundaries"] : []),
     ...(activity.outcomes.censored && !closed ? ["observable task endings"] : []),
     ...(questions.unknown ? ["question delivery"] : []),
     ...(conversation.directed.some(d => d.status === "unknown" && !d.question) ? ["other addressed speech"] : []),
     ...(conversation.directed.some(d => d.status === "no-later-wake" && !d.censored) ? ["listener attention after address"] : []),
     ...(audit.embodiment.noProgress.length ? ["travel progress"] : []),
+    ...(audit.embodiment.unseenTravel.length ? ["travel depiction"] : []),
     ...(!observedExchange ? ["audible interaction"] : []),
     ...(conversation.missingLocation ? ["speech locations"] : []),
     ...(activity.expectedFrames === null || activity.frames !== activity.expectedFrames || !activity.cast ? ["body frames"]

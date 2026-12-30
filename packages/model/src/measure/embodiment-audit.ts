@@ -26,7 +26,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
   };
   const settledLater = (row: Point) => atTick.get(row.t)?.some(s => same(s, row)
     && (s.seq ?? -1) > (row.seq ?? 0) && ["spot", "go", "arrive", "sleep"].includes(s.kind));
-  const check = (row: Point, location: string, room: string, kind: "arrival" | "speech" | "hearing") => {
+  const check = (row: Point, location: string, room: string, kind: "arrival" | "speech" | "hearing" | "transfer") => {
     const body = frame(row.agent, row.t);
     if (!body || settledLater(row)) return false;
     const walking = location.startsWith("passing:");
@@ -67,13 +67,28 @@ export function embodimentAudit(trace: BehaviorTrace) {
     }
     previous.set(line.agent, line);
   }
+  // A direct handoff needs both bodies at the offer AND at acceptance. Deposits need only the actor.
+  for (const transfer of trace.transfers ?? []) {
+    const other = transfer.kind === "hand" ? transfer.to : transfer.kind === "take" ? transfer.from : "";
+    if (check(transfer, transfer.place, "", "transfer")) checked++;
+    if (!other) continue;
+    const partner = { ...transfer, agent: other };
+    if (check(partner, transfer.place, "", "transfer")) checked++;
+    if (settledLater(transfer) || settledLater(partner)) continue;
+    const giver = frame(other, transfer.t), actor = frame(transfer.agent, transfer.t);
+    if (giver?.place && giver.place === actor?.place && giver.room && actor.room && giver.room !== actor.room) {
+      errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
+        summary: "direct transfer across rooms " + actor.room + " and " + giver.room + " with " + other });
+    }
+  }
   const open = new Map<string, StateEvent>();
   const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "unexpected-arrival" | "censored") => {
-    let walkingSec = 0, advancingSec = 0, staticSec = 0, longestStaticSec = 0, measuredSec = 0;
+    let observedSec = 0, walkingSec = 0, advancingSec = 0, staticSec = 0, longestStaticSec = 0, measuredSec = 0;
     let previousEnd = -1;
     for (const span of spans.get(departure.agent) ?? []) {
       const seconds = Math.min(until, start + step * span.end) - Math.max(departure.t, start + step * span.begin);
       if (seconds <= 0) continue;
+      observedSec += seconds;
       if (span.begin !== previousEnd || !span.progressObserved || span.advancing || span.activity !== "walking") staticSec = 0;
       previousEnd = span.end;
       if (span.activity !== "walking") continue;
@@ -85,7 +100,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
       longestStaticSec = Math.max(longestStaticSec, staticSec);
     }
     return { agent: departure.agent, clock: departure.clock, from: departure.from ?? "", destination: departure.place, status,
-      seconds: until - departure.t, walkingSec, measuredSec, advancingSec, longestStaticSec };
+      seconds: until - departure.t, observedSec, walkingSec, measuredSec, advancingSec, longestStaticSec };
   };
   const trips = [];
   for (const row of trace.state) {
@@ -105,5 +120,8 @@ export function embodimentAudit(trace: BehaviorTrace) {
   }
   for (const pending of open.values()) trips.push(trip(pending, end, "censored"));
   const noProgress = trips.filter(t => t.measuredSec > 0 && t.advancingSec === 0);
-  return { checked, errors, trips, noProgress };
+  // No inference for reroutes, uncompleted journeys or cases whose entire motion can fit between samples.
+  const unseenTravel = trips.filter(t => t.status === "arrived" && t.from && t.destination && t.from !== t.destination
+    && t.seconds > step && t.observedSec === t.seconds && t.walkingSec === 0);
+  return { checked, errors, trips, noProgress, unseenTravel };
 }
