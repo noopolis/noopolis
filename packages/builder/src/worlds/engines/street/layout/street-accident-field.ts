@@ -370,19 +370,27 @@ export function parkedClearNudge(
     if (surveyChanges() > 0) {
       shiftOut[0] = shiftOut[1] = 0;
       surveyShift(map.city, "roadShift", x, z, shiftOut, performance.now() + 5000);
-      const sx = x + shiftOut[0], sz = z + shiftOut[1], tile = surveyAt(map.city, sx, sz);
-      if (tile) for (const o of tile.objects) if (o.kind === "car" && Math.abs(o.at[0] - sx) <= 6 && Math.abs(o.at[1] - sz) <= 6) {
-        const spec = PARKED_CARS[o.detail % 8] ?? PARKED_CARS[0];
-        near.push({ x: o.at[0] - shiftOut[0], z: o.at[1] - shiftOut[1], fx: Math.cos(o.yaw), fz: Math.sin(o.yaw), hl: spec.length * .5 * UNIT, hw: (spec.model === "van" ? 2.04 : 1.90) * .5 * UNIT, survey: true });
+      const sx = x + shiftOut[0], sz = z + shiftOut[1], seen = new Set<object>();
+      for (const ox of [-6, 6]) for (const oz of [-6, 6]) {
+        const tile = surveyAt(map.city, sx + ox, sz + oz);
+        if (!tile || seen.has(tile)) continue;
+        seen.add(tile);
+        for (const o of tile.objects) if (o.kind === "car" && Math.abs(o.at[0] - sx) <= 6 && Math.abs(o.at[1] - sz) <= 6) {
+          const spec = PARKED_CARS[o.detail % 8] ?? PARKED_CARS[0];
+          near.push({ x: o.at[0] - shiftOut[0], z: o.at[1] - shiftOut[1], fx: Math.cos(o.yaw), fz: Math.sin(o.yaw), hl: spec.length * .5 * UNIT, hw: (spec.model === "van" ? 2.04 : 1.90) * .5 * UNIT, survey: true });
+        }
       }
     }
   }
   if (!near.length) return 0;
-  const hits = (off: number): boolean => {
-    const cx = x - s * off, cz = z + c * off;
-    return near.some(b => boxOverlap(cx, cz, c, s, hl, hw, b.x, b.z, b.fx, b.fz, b.hl, b.hw, pad) > 0);
-  };
-  if (!hits(0)) return 0;
-  for (const m of [.18, .35, .55, .80, 1.05, 1.40, 1.85, 2.30]) for (const sg of [passSign, -passSign]) if (!hits(sg * m * UNIT)) return sg * m * UNIT;
-  return 0;
+  const maxOv = (off: number, p: number): number => near.reduce((m, b) => Math.max(m, boxOverlap(x - s * off, z + c * off, c, s, hl, hw, b.x, b.z, b.fx, b.fz, b.hl, b.hw, p)), 0);
+  if (maxOv(0, pad) <= 0) return 0;
+  let bestOff = 0, bestOv = maxOv(0, 0);
+  for (const m of [.18, .35, .55, .80, 1.05, 1.40, 1.85, 2.30]) for (const sg of [passSign, -passSign]) {
+    const off = sg * m * UNIT, ov = maxOv(off, pad);
+    if (ov <= 0) return off;
+    const raw = maxOv(off, 0);
+    if (raw < bestOv) { bestOv = raw; bestOff = off; }
+  }
+  return bestOff;
 }

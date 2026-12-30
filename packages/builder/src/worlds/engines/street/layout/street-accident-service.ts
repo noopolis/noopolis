@@ -142,11 +142,11 @@ export function dynamicHoldOnCurve(
   if (check(rawD)) return rawD;
   for (let back = 1.5; back <= 55; back += 1.5) {
     const cand = rawD - back * UNIT;
-    if (cand < minD) return minD;
     if (cand < 0) return -1;
+    if (cand < minD) return minD;
     if (check(cand)) return cand;
   }
-  return Math.max(minD, rawD);
+  return minD;
 }
 
 /** Slight lateral nudge when a wide service or queued vehicle glides past a kerb-parked car on the straight lane. */

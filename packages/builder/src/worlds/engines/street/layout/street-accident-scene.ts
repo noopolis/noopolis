@@ -41,11 +41,10 @@ function tracks(a: RoadAccident) {
 
 const recent = new Map<string, ReturnType<typeof tracks>>();
 function replay(a: RoadAccident) {
-  const key = a.motion;
-  let value = recent.get(key);
+  let value = recent.get(a.motion);
   if (!value) {
     value = tracks(a);
-    recent.set(key, value);
+    recent.set(a.motion, value);
     if (recent.size > 6) recent.delete(recent.keys().next().value!);
   }
   return value;
@@ -277,11 +276,8 @@ export function accidentScene(
       if (!isDepartOwned(drivers, policeId) && (t < policeLeave || !drivers)) {
         const polLat = (dd: number) => !policeBehind && t < POLICE ? lateralAt(dd, policeCor.in0, policeCor.in1, policeCor.out0, policeCor.out1, policeCor.shift) : { lat: 0, slope: 0 };
         const rawD = t < POLICE ? policeStop - approachDist(POLICE - t, polApp.cruiseMps) / U : t < policeLeave ? policeStop : policeStop + run(t - policeLeave, 8.0) / U;
-        const minD = t < POLICE ? (highs?.get(policeId) ?? 0) : 0;
-        const liveQueue: ObstacleBox[] | undefined = t < POLICE && a.queue.length ? poses.filter(p => p.at && a.queue.some(q => q.id === p.id)).map(p => {
-          const sz = roadVehicleSize(p.mode), ph = p.heading ?? 0;
-          return { id: p.id, kind: "queue", x: p.at![0]!, z: p.at![2]!, fx: Math.cos(ph), fz: Math.sin(ph), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT };
-        }) : undefined;
+        const minD = t < POLICE ? (highs?.get(policeId) ?? -1) : -1;
+        const liveQueue: ObstacleBox[] | undefined = t < POLICE && a.queue.length ? poses.filter(p => p.at && a.queue.some(q => q.id === p.id)).map(p => { const sz = roadVehicleSize(p.mode), ph = p.heading ?? 0; return { id: p.id, kind: "queue", x: p.at![0]!, z: p.at![2]!, fx: Math.cos(ph), fz: Math.sin(ph), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT }; }) : undefined;
         const d = t < POLICE && (transit?.length || liveQueue?.length) ? dynamicHoldOnCurve(route, rawD, polLat, 2.35, .95, view.driveSide, scale, baseObs, t, minD, liveQueue) : rawD;
         if (t < POLICE && d > minD) highs?.set(policeId, d);
         const { lat: rawLat, slope } = polLat(d), lat = approachParkedNudge(route, d, rawLat, slope, 2.35, .95, view.driveSide, scale, map, parked);
@@ -304,16 +300,18 @@ export function accidentScene(
       if (!isDepartOwned(drivers, towId) && (t < towLeave || !drivers)) {
         const towLat = (dd: number) => towMode === "pass" && t < TOW_PULL ? lateralAt(dd, towCor.in0, towCor.in1, towCor.out0, towCor.out1, towCor.shift) : { lat: 0, slope: 0 };
         let d = towStopD, lat = 0, slope = 0, moving = false;
+        const depBoxes: ObstacleBox[] | undefined = t < TOW_PULL && drivers ? emitAccidentDepart(drivers, [a.at[0] - 80, a.at[0] + 80, a.at[1] - 80, a.at[1] + 80], map, t)
+          .map(p => { const sz = roadVehicleSize(p.mode), ph = p.heading ?? 0; return { id: p.id, kind: "flow", x: p.at![0]!, z: p.at![2]!, fx: Math.cos(ph), fz: Math.sin(ph), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT }; }) : undefined;
         if (towMode !== "pass") {
           const rawD = t < TOW_PULL ? towTarget - approachDist(TOW_PULL - t, towApp.cruiseMps) / U : t < towLeave ? towTarget : towTarget + run(t - towLeave, 5.5) / U;
-          const minD = t < TOW_PULL ? (highs?.get(towId) ?? 0) : 0;
-          d = t < TOW_PULL ? dynamicHoldOnCurve(route, rawD, towLat, 4.5, 1.15, view.driveSide, scale, towObs, t, minD) : rawD;
+          const minD = t < TOW_PULL ? (highs?.get(towId) ?? -1) : -1;
+          d = t < TOW_PULL ? dynamicHoldOnCurve(route, rawD, towLat, 4.5, 1.15, view.driveSide, scale, towObs, t, minD, depBoxes) : rawD;
           if (t < TOW_PULL && d > minD) highs?.set(towId, d);
           lat = approachParkedNudge(route, d, 0, 0, 4.5, 1.15, view.driveSide, scale, map, parked);
           moving = (t < TOW_PULL && d === rawD) || t >= towLeave;
         } else if (t < TOW_PULL) {
-          const rawD = dPull - approachDist(TOW_PULL - t, towApp.cruiseMps) / U, minD = highs?.get(towId) ?? 0;
-          d = transit?.length ? dynamicHoldOnCurve(route, rawD, towLat, 4.5, 1.15, view.driveSide, scale, towObs, t, minD) : rawD;
+          const rawD = dPull - approachDist(TOW_PULL - t, towApp.cruiseMps) / U, minD = highs?.get(towId) ?? -1;
+          d = transit?.length || depBoxes?.length ? dynamicHoldOnCurve(route, rawD, towLat, 4.5, 1.15, view.driveSide, scale, towObs, t, minD, depBoxes) : rawD;
           if (d > minD) highs?.set(towId, d);
           const l = towLat(d); slope = l.slope; lat = approachParkedNudge(route, d, l.lat, slope, 4.5, 1.15, view.driveSide, scale, map, parked); moving = d === rawD;
         } else if (t < TOW_REV0) { d = dPull; } else if (t < TOW_REV1) { d = dPull + (dLoad - dPull) * ease((t - TOW_REV0) / (TOW_REV1 - TOW_REV0)); moving = true; }
