@@ -47,7 +47,14 @@ vec3 sampleWallSurface(
     layer = cut ? 1.0 : (brick ? 2.0 : 3.0); tile = cut ? 1.9 : (brick ? 1.45 : 2.4); bump = 0.36;
   }
   // Resort houses use rendered plaster, including garden-facing walls.
-  if (facadeMode < -0.5) { layer = 3.0; tile = 2.4; bump = 0.26; }
+  if (facadeMode < -0.5) {
+    // A lime finish over the render. Only the fine sand catches the light.
+    vec2 coat = vec2(along * bay, up) * 2.6;
+    vec2 sand = texture(detailNrm, vec3(coat, 3.)).xy - .5;
+    outN = normalize(frame * vec3(sand * .068 * obs, 1.));
+    outRough = .93;
+    return baseAlbedo * (1. + .034 * sand.x * obs);
+  }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
   vec4 nrm = texture(detailNrm, vec3(uv, layer));

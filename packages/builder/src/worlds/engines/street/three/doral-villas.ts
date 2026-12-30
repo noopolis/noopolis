@@ -21,7 +21,7 @@ export const VILLAS = [
 const plaster = ["#ffedcf", "#fff6e3", "#ffebca", "#fff1d2"].map(rgb);
 const tile = ["#be6547", "#ae5339", "#ce7754"].map(rgb);
 const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"), teak = rgb("#854a30");
-const gardenGlass = rgb("#263b3d"), brass = rgb("#c59852");
+const gardenGlass = rgb("#263b3d"), brass = rgb("#c59852"), reveal = rgb("#443b31"), moulding = rgb("#c9976e");
 
 interface VillaSurface {
   platform?: PlatformRoof;
@@ -64,15 +64,23 @@ export function villaPorch(sink: BackdropSink, ground: GroundSink, villa: typeof
     block(sink, x, WALK_Y + h / CITY_UNIT, z, depth / CITY_UNIT, height / CITY_UNIT, width / CITY_UNIT, color, turn);
   }
   // Coral stone surround, dark glazed transom and paired panelled doors.
-  piece(.64, 0, 0, 1.28, .09, 2.12, limestone);
+  piece(.64, 0, 0, 1.28, .07, 2.12, limestone);
+  piece(.44, .07, 0, .86, .075, 1.86, white);
+  piece(.38, .145, 0, .38, .028, 1.62, reveal);
   piece(.075, .09, 0, .15, 3.25, 2.04, white);
   piece(.17, .09, 0, .09, 2.81, 1.68, bronze);
+  piece(.29, 2.83, 0, .27, .09, 1.93, reveal);
+  piece(.29, 2.92, 0, .32, .07, 2.04, limestone);
   piece(.22, 2.47, 0, .04, .35, 1.48, gardenGlass);
   for (const side of [-1, 1]) {
-    piece(.23, .14, .39 * side, .05, 2.22, .745, teak);
+    piece(.3, .145, .87 * side, .3, 2.68, .15, limestone);
+    piece(.455, .145, .87 * side, .045, 2.68, .19, white);
+    piece(.23, .17, .39 * side, .05, 2.19, .745, teak);
     piece(.26, .27, .39 * side, .03, .52, .57, bronze);
     piece(.26, .94, .39 * side, .03, 1.28, .57, gardenGlass);
-    piece(.29, 1, .12 * side, .045, .35, .038, brass);
+    for (const h of [.84, 1.58, 2.2]) piece(.292, h, .39 * side, .046, .044, .605, moulding);
+    for (const offset of [.094, .686]) piece(.289, .91, offset * side, .04, 1.327, .039, moulding);
+    piece(.297, 1, .12 * side, .057, .35, .038, brass);
     piece(1.02, .09, .91 * side, .19, 2.92, .19, white);
     for (const h of [.09, 2.8]) piece(1.02, h, .91 * side, .27, .22, .27, limestone);
   }

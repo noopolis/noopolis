@@ -60,3 +60,16 @@ test("the day and night shaders of the drive can share a scope", () => {
   expect(shader.fragmentShader).not.toContain("float court =");
   mat.dispose();
 });
+
+test("the cream finish has little relief and the tile courses follow each pitch", () => {
+  const plaster = surface("doral-arrival-houses", "House_Stucco");
+  const roof = surface("doral-arrival-houses", "House_Tile");
+  expect(plaster.normalScale.x).toBeLessThan(.08);
+  expect(plaster.aoMapIntensity).toBeLessThan(.65);
+  expect(roof.customProgramCacheKey()).not.toBe(plaster.customProgramCacheKey());
+  const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <dithering_fragment>" };
+  roof.onBeforeCompile(shader as Parameters<typeof roof.onBeforeCompile>[0], {} as Parameters<typeof roof.onBeforeCompile>[1]);
+  expect(shader.fragmentShader).toContain("downTile");
+  plaster.dispose();
+  roof.dispose();
+});

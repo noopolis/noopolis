@@ -112,6 +112,24 @@ vec3 interiorWindow(
   float tx=(sign(rd.x)*hx-ro.x)/rd.x,ty=((rd.y>0.?h:0.)-ro.y)/rd.y,tz=D/(-rd.z);
   float th=min(min(tx,ty),tz);
   vec3 hp=ro+rd*th;
+  if(facadeMode<-.5){
+    // The curtain hangs behind the reveal. Its folds slide across the back wall as the eye moves.
+    vec2 clothAt=pin+rd.xy*(.083/-rd.z);
+    float width=abs(clothAt.x)/hf.x;
+    float fold=.81+.12*cos(63.*clothAt.x)+.05*cos(106.*clothAt.x+.7);
+    float draw=smoothstep(.03+.69*h2,.11+.69*h2,width);
+    float blind=step(.73,h4)*smoothstep(hf.y*(.18-h3),hf.y*(.25-h3),clothAt.y);
+    float slat=.82+.12*sin(119.*clothAt.y);
+    float lamp=length((hp-vec3((h3-.5)*hx,.47*h,-D))*vec3(1.,1.4,1.));
+    float pool=lit?exp(-lamp*lamp*8.):0.;
+    vec3 back=vec3(.074,.067,.057)*(.65+.3*h2)*(.72+.28*hp.y/h);
+    vec3 cotton=vec3(.37,.329,.261)*fold;
+    vec3 room=mix(mix(back,cotton,draw),vec3(.295,.263,.223)*slat,blind);
+    room*=mix(vec3(.86),lit?vec3(.87,.64,.41):vec3(.054,.064,.08),nightGlow);
+    room+=warm*pool*(1.-max(draw,blind))*(.21+1.25*nightGlow);
+    float edge=pow(1.-clamp(vt.z,0.,1.),3.);
+    return mix(room,dayGlass,.14+.39*edge);
+  }
 
   // Paper and floor by the skin: Amsterdam's papers and dark planks, Berlin's white walls and pale parquet, Buenos
   // Aires' limewash and tiles.

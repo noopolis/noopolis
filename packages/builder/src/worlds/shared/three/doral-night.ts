@@ -1,3 +1,4 @@
+import { clayRows } from "./doral-clay.ts";
 // The surveyed canopy, terrain and props have daylight baked into their colour.
 // Convert the common sky gain to a display scale and let the sky fade at dusk.
 export function outdoorGain(mean: number, glow: number): number {
@@ -42,6 +43,9 @@ const PLASTER = `
 export function nightFinish(part: string, name: string, mode: string): string {
   if (part === "miami-sky") return SKYLINE;
   if (part.includes("palm") || /palm_?bark/.test(name)) return PALM_LIGHT;
+  if (/house_tile|proshop_terra/.test(name)) {
+    return clayRows("vDoralWorld * 2.4", "normalize(cross(dFdx(vDoralWorld), dFdy(vDoralWorld)))", "gl_FragColor.rgb") + PLASTER;
+  }
   if (mode === "fountain_stone" || part === "golf-cart") return PLASTER;
   if (mode === "paving" || mode === "arrival_road" || /tworowstone|granitekerb/.test(name)) return DRIVE;
   if (/house_(stucco|eave|tile|coral|trim)|proshop_(cream|terra|lime)/.test(name)) return PLASTER;

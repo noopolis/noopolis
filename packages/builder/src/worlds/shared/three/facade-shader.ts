@@ -282,7 +282,8 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
+  float touch=facadeMode<-.5 ? mix(.86,1.,smoothstep(.0,.065,up))*mix(.65,1.,smoothstep(.0,.12,roof-up)) : facadeContactFactor(up,roof,style,seed);
+  vec3 base=color*touch+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
   if(classical&&!pompeii${detailed ? "&&ancientMaterial>1.5" : ""}){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -297,6 +298,7 @@ ${windowFade}
     float contact=1.;
     if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
     if(house&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
+    if(facadeMode<-.5&&shows)contact*=1.-.24*span(x,-hw-.045,hw+.045,wx)*span(y,hi,hi+.033,wy);
     base*=mix(1.,contact,obs);
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
