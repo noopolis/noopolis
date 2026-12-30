@@ -37,12 +37,19 @@ describe("direct sun on skin and hair", () => {
   });
 });
 
-it("keeps cloth detail while taking its colour from a broader patch before dyeing", () => {
+it("smooths cloth chroma on ETC1S packs and passes full colour through on UASTC packs", async () => {
   const shader = crowdFragment(true);
+  expect(shader).toContain("uniform float clothSmooth;");
+  expect(shader).toContain("float m=mask*clothSmooth;");
+  expect(shader).toContain("if(m<=.01) return fine;");
   expect(shader).toContain("textureLod(picture,vUv,3.)");
   expect(shader).toContain("dot(fine-soft,luma)");
   expect(shader.indexOf("clothColour(s.rgb")).toBeGreaterThan(0);
   expect(shader.indexOf("clothColour(s.rgb")).toBeLessThan(shader.indexOf("c*=mix(vec3(1.),vInk"));
+  const modern = await readNear((await loadPeopleFile("delegate-1"))!);
+  const legacy = await readNear((await loadPeopleFile("roman-toga-1"))!);
+  expect(modern.clean).toBe(true);
+  expect(legacy.clean).toBe(false);
 });
 
 it("shades both eye surfaces separately from the skin and lashes on every near body", async () => {
@@ -93,10 +100,10 @@ describe("the people files", () => {
   });
 });
 
-it("the folds of a near body are laid by the size of its picture, 1856 by 1024 for everybody of a modern city", async () => {
+it("the folds of a near body are laid by the size of its picture, 1408 by 896 for everybody of a modern city", async () => {
   for (const { id } of data.persons) {
     const { picture } = await readNear((await loadPeopleFile(id))!), v = new DataView(picture.buffer, picture.byteOffset);
-    expect([v.getUint32(20, true), v.getUint32(24, true)], id).toEqual([1856, 1024]);
+    expect([v.getUint32(20, true), v.getUint32(24, true)], id).toEqual([1408, 896]);
   }
 });
 

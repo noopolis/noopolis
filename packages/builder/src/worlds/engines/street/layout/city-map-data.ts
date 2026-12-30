@@ -23,6 +23,7 @@ import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 import { decodeYardsInSteps, type CityYards, type CityYardsFile } from "./city-map-yards.ts";
 import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 import { patchPompeiiHinterlandTrees } from "./pompeii-hinterland.ts";
+import { patchRomeAreaColossei } from "./rome-area-colossei.ts";
 
 export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -284,6 +285,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
     return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));
   }, 8)).flat();
+  if (id === "rome") patchRomeAreaColossei(cover);
   liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),

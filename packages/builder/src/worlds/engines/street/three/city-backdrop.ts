@@ -42,7 +42,7 @@ import { drawBlocksInSteps } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
-import { cityTreeField } from "./city-tree-field.ts";
+import { cityTreeField, remapReplanted } from "./city-tree-field.ts";
 import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
@@ -59,6 +59,7 @@ import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
+import { attachGroundTriangles, releaseOtherGroundTriangles } from "./city-ground-triangles.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
@@ -154,12 +155,19 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const hasRoofModels = map.buildings.some((b) => Boolean(b.roofModel)), plainBlocks = !chosenLook() && phoneTier();
   const splitViaduct = map.city === "berlin" && !chosenLook() && renderLook() === "detailed";
   const streetGen = (): number => streetDataEnabled(map.city) ? index.syncStreet() + amsterdamStreetAssetMask() * 4 : 0;
+  let streaming = false;
+  const groundTriangles = map.hasTerrain
+    ? attachGroundTriangles(map, index, (key) => groundOnly(map, index, key), () => streaming)
+    : (releaseOtherGroundTriangles(map), undefined);
   const levels: TileLevel[] = [
       {
         keepOnRoofChange: true, size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
-        build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row), !splitViaduct)),
-        buildInSteps: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row), !splitViaduct),
+        build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row), column, row, groundTriangles, !splitViaduct)),
+        buildInSteps: (column, row) => {
+          streaming = true;
+          return groundTile(map, index, index.keyAt(GROUND_TILE, column, row), column, row, groundTriangles, !splitViaduct);
+        },
         ...(hasStreet && { drawnFrom: () => streetDataEnabled(map.city) && Boolean(streetIndex(map.city)) }),
       },
       {
@@ -250,7 +258,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
       return (trees = joinedTrees(sources));
     }
-    const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city)));
+    const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), remapReplanted(map, () => surveyedTrees(map.city))));
     const yard = cityYardTreeField(map);
     const look = yardLook(map), sources = [street, yard, look?.cityYardPlants(map) ?? null].filter((s): s is NonNullable<typeof s> => s !== null);
     const joined = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null;
@@ -325,7 +333,16 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   };
 }
 
-function* groundTile(map: CityMap, index: BackdropIndex, key: number, withViaduct = true): WorkSteps<TileData> {
+function* groundOnly(map: CityMap, index: BackdropIndex, key: number): WorkSteps<{ ground: Float32Array; layers: number[] } | undefined> {
+  const items = index.ground.get(key);
+  if (!items || !index.detail) return undefined;
+  return yield* drawGroundInSteps(map, index.detail, items, index.coverAt);
+}
+
+function* groundTile(
+  map: CityMap, index: BackdropIndex, key: number, column: number, row: number,
+  groundTriangles?: ReturnType<typeof attachGroundTriangles>, withViaduct = true,
+): WorkSteps<TileData> {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
   const spans = new Map<number, TileSpan>();
@@ -335,7 +352,9 @@ function* groundTile(map: CityMap, index: BackdropIndex, key: number, withViaduc
   drawBridgeArches(sink, map, items.ways);
   drawBridgeStructures(sink, map, items.ways);
   yield;
-  return { flats: sink.result(), props: sink.props, ...(spans.size && { spans }), ...(yield* drawGroundInSteps(map, index.detail, items, index.coverAt)) };
+  const drawn = yield* drawGroundInSteps(map, index.detail, items, index.coverAt);
+  groundTriangles?.ingest(column, row, drawn.ground, drawn.layers);
+  return { flats: sink.result(), props: sink.props, ...(spans.size && { spans }), ...drawn };
 }
 
 function viaductTile(map: CityMap, index: BackdropIndex, key: number, detailed: boolean): TileData {

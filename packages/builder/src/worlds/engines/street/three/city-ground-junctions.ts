@@ -3,6 +3,7 @@
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { RAISED_KERB_EXTRA, RAISED_KERB_SCALE, RAISED_SIDEWALK_LIFT } from "../layout/city-ground-level.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import type { GroundSink, Rgb } from "./city-backdrop-sink.ts";
@@ -197,9 +198,9 @@ function drawInnerFillet(
   }
 
   if (!kerbedReturn(detail, a, b, fillet)) return;
-  const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
-  const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
-  const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+  const walkY = palette.raisedSidewalks ? SIDEWALK_Y + RAISED_SIDEWALK_LIFT : SIDEWALK_Y;
+  const kerbW = palette.raisedSidewalks ? KERB_WIDTH * RAISED_KERB_SCALE : KERB_WIDTH;
+  const kerbY = walkY + (palette.raisedSidewalks ? RAISED_KERB_EXTRA : 0);
   const band = (layer: number, bandW: number, height: number, part: Look): void => {
     const inside = filletArc(fillet, FILLET_STEPS, Math.max(0.02, fillet.r - bandW));
     const surf = surfaceOf(part.surface, a.angle);
@@ -239,9 +240,9 @@ export function* drawSmoothJunctions(
           const { tip } = outerMitre(at, a, b, SIDEWALK_WIDTH);
           const probe = tip ?? at;
           if (a.mapped || b.mapped || !detail.nearQuay(probe[0], probe[1], 0.9)) {
-            const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
-            const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
-            const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+            const walkY = palette.raisedSidewalks ? SIDEWALK_Y + RAISED_SIDEWALK_LIFT : SIDEWALK_Y;
+            const kerbW = palette.raisedSidewalks ? KERB_WIDTH * RAISED_KERB_SCALE : KERB_WIDTH;
+            const kerbY = walkY + (palette.raisedSidewalks ? RAISED_KERB_EXTRA : 0);
             drawOuterCorner(sink, at, a, b, gap, Layer.sidewalk, SIDEWALK_WIDTH, walkY, palette.sidewalk, terrain, map);
             drawOuterCorner(sink, at, a, b, gap, Layer.kerb, kerbW, kerbY, palette.kerb, terrain, map);
           }
