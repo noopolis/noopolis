@@ -319,3 +319,5 @@ In the 13 numbered comparisons 14–26, there were 26 pairs of judges. Each pair
 | 105 minutes | Both found both drink swaps | Neither alleged a drink swap |
 
 Other objections included instant replies, a child visiting a neighboring apartment and whether a photo was sent. Keep those separate from the test key. These checks only establish detection of two conspicuous changes on two known source recordings. They give no assurance that a single reader can detect a subtle problem without a comparison.
+
+The [follow-up](interaction-followup.md) reports the couple readings and tests choices during quiet time.
