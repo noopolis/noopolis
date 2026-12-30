@@ -14,6 +14,20 @@ import { CITY_UNIT } from "@noopolis/model";
 export const Front = { none: 0, old: 1, slab: 2, grid: 3, plain: 4, palace: 5, open: 6, shops: 8, arches: 16, balconies: 32, bays: 64, stone: 128, last: 256,
   pilasters: 512, colonnade: 1024, rounds: 2048, railing: 4096 } as const;
 
+/** What photos show of the upper windows and the wall between them, in the bits of a front's number over its parts. Zero in
+ *  a field leaves it as the shader draws any front. `wide`: the window's share of its column, `high`: its share of the
+ *  storey (PANE_WIDE, PANE_HIGH in shared/three/front-kind-chunks.ts), `panes`: a cross, one pane, two, three with a
+ *  crossbar, or a crossbar alone, then a round head, dark frames, a band at each floor, a cornice, and a wall of bare brick. The wall's vertices carry them beside their colour, as an old house's stucco. */
+export const Pane = { wide: 1, high: 8, panes: 32, round: 256, dark: 512, bands: 1024, cornice: 2048, brick: 4096 } as const;
+const PANE_FROM = 8192;
+export const paneOf = (front: number): number => Math.floor(front / PANE_FROM);
+export const withPane = (front: number, pane: number): number => (front % PANE_FROM) + PANE_FROM * pane;
+
+/** How balconies are closed, in bits over the floors they hang on: iron bars without any, else a parapet of the house's own
+ *  plaster, white or red, or a pane of glass. `round`: they swing out in a curve. `flush`: only the rail, in the plane of
+ *  the wall, before a tall window or a loggia. */
+export const Rail = { plaster: 256, white: 512, red: 1024, round: 2048, glass: 4096, flush: 8192 } as const;
+
 export const frontOf = (front: number): number => front & 7;
 export const hasPart = (front: number, part: number): boolean => (front & part) !== 0;
 

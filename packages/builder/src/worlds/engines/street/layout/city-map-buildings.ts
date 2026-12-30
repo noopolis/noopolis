@@ -50,6 +50,9 @@ export interface MapBuilding {
   stucco?: number;
   arch?: PassageArch;
   grid?: FrontGrid;
+  /** Where a photo shows balconies, wall by wall: the edge of its first ring, and as bits the window columns from that edge's first corner
+   *  and the floors from the first floor up. */
+  balconies?: readonly { edge: number; columns: number; floors: number }[];
   // The colour of its walls in that photo.
   paint?: readonly [number, number, number];
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).
