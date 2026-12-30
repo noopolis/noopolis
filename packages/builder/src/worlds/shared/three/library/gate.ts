@@ -1,16 +1,13 @@
 // Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
 // after the first picture of such a city; until it is in, everybody stays as they were.
 import { renderLook } from "../../../core/index.ts";
-import { holding, type Figure, type Library } from "./frame.ts";
+import { guest, holding, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 /** The cities of the Romans (romans.ts), whose dress follows the period. */
 const roman: ReadonlySet<string> = new Set(["rome"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
-
-/** The Romans once their file is in, and who a building of theirs puts into the next picture; the painter takes those out. */
-export const guest: { library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[] } | undefined } = {};
 
 /** Whether a city wears the library people in the look drawn now. */
 export const wearsLibrary = (city: string | undefined): boolean => city !== undefined && (cities.has(city) || roman.has(city)) && renderLook() === "detailed";

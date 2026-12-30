@@ -4,9 +4,8 @@ import type { OutfitId } from "@noopolis/model";
 import { unitOf } from "../look-kit.ts";
 import { personOf } from "../look-person-traits.ts";
 import { packInk } from "./choice.ts";
-import type { Choice, Figure, Library } from "./frame.ts";
+import { guest, type Choice, type Figure, type Library } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
-import { guest } from "./gate.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
 import type { Puppet } from "./puppet.ts";
 
