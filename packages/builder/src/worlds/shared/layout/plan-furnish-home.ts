@@ -42,11 +42,16 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
       fridge(sink, left + .35, back + .06, .7, 1.7, .7);
       kitchenRun(sink, { x: left + .8 + length / 2, back: back + .06, length, sink: true, hob: true, carcass: "#85a39a", worktop: "#eddfc5" });
       const z = area.d / 2 - .72;
+      sink.figure("galley/table");
       table(sink, 0, z, .84, .85, .77, "#bc936c");
+      sink.figure("galley/setting");
       tableThings(sink, 0, z, .77, slot.index);
+      sink.figure(null);
       return [-1, 1].map(side => {
         const seat = side * .72, facing = side > 0 ? Math.PI : 0;
+        sink.figure("galley/chairs");
         diningChair(sink, seat, z, facing, "#7a5236", "#b5875b");
+        sink.figure(null);
         return homeSeat(seat, .52, z, facing, .22, seat, { kind: "table" });
       });
     // Step straight into the clear centre aisle between the counter and the dining table.

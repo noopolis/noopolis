@@ -25,7 +25,8 @@ export function hamper(state: LinenState, half: number): [number, number] {
 
 export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number): void {
   const { straight, gather } = state, half = width * .5;
-  const left = people[0]!, right = people[1] ?? left, edge = state.plan.keeper.cover.edge;
+  const left = people.find(p => p.side < 0) ?? people[0]!;
+  const right = people.find(p => p.side > 0) ?? left, edge = state.plan.keeper.cover.edge;
   const [bx, bz] = hamper(state, half);
   const scrunch = smooth(.05, .61, gather), release = smooth(.7, .97, gather);
   const draw = Math.sin(Math.PI * straight), tuck = state.stage === "fresh" ? 1 - straight : 0;
@@ -51,17 +52,17 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const turning = Math.abs(turn);
     const rib = Math.max(support(left, .012, .132, .144), support(right, .012, .132, .144));
     const hands = Math.max(support(left, .032, .195 - .107 * turning, .123), support(right, .032, .195 - .107 * turning, .123));
-    const knees = Math.max(support(left, .12, .105, .11), support(right, .12, .105, .11));
-    const feet = Math.max(support(left, .067, .097, .097), support(right, .067, .097, .097));
-    const elbows = Math.max(support(left, 0, .216, .15), support(right, 0, .216, .15));
-    const high = rib * (.236 + .056 * turning);
+    const knees = Math.max(support(left, .12, .157, .139), support(right, .12, .157, .139));
+    const feet = Math.max(support(left, .067, .15, .12), support(right, .067, .15, .12));
+    const elbows = Math.max(support(left, 0, .265, .17), support(right, 0, .265, .17));
+    const high = rib * (.314 + .06 * turning);
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, fine = creases[k++]!, deep = creases[k++]!, ridge = creases[k++]!;
       const z = lerp(hem, 1.852, t) + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);
-      const envelope = Math.max(high * (1 - smooth(.53, .9, z)), hands * (.256 + .068 * turning) * bell((z - .466) / .274),
-        elbows * (.244 + .01 * turning) * bell((z - .375) / .162),
-        knees * (.235 + .067 * turning) * bell((z - .775) / .358),
-        feet * (.219 - .036 * turning) * bell((z - 1.146 + .121 * turning) / .28));
+      const envelope = Math.max(high * (1 - smooth(.79, 1.18, z)), hands * (.303 + .083 * turning) * bell((z - .626) / .318),
+        elbows * (.286 + .041 * turning) * bell((z - .503) / .312),
+        knees * (.284 + .108 * turning) * bell((z - 1.072) / .51),
+        feet * (.272 + .016 * turning) * bell((z - 1.575 + .06 * turning) / .45));
       const breathing = .005 * rib * (1 - smooth(.48, .73, z));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;

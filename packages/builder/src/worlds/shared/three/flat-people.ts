@@ -2,10 +2,11 @@ import type { BodyTraffic } from "./body-parts.ts";
 import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type IUniform, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
 import { loadResidentBody } from "./library/index.ts";
 import { clothes, Spectacles } from "./flat-apparel.ts";
-import { poseResident, tuckedIn } from "./flat-rig.ts";
+import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
+import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { smooth } from "../../core/index.ts";
-import type { BedMotion, OpenFlat, PersonCharacterDraw } from "../layout/index.ts";
+import type { BedMotion, OpenFlat } from "../layout/index.ts";
 
 interface Build { file: string; tall: boolean; day: number; night: number }
 // Bind to the assigned character, never a person's display name or their order on the floor.
@@ -26,6 +27,10 @@ class Resident {
   private readonly sleeping = { value: 0 };
   private readonly glasses = new Spectacles();
   private size = 0;
+  private readonly props = new HeldProps();
+  private held?: { item: TrafficItem; draw: ResidentDraw; floor: number };
+  private readonly requested = performance.now();
+  failed = false;
   private wearing: TrafficItem | undefined;
   readonly build: Build;
 
@@ -39,13 +44,21 @@ class Resident {
       else if (body) {
         clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids);
         this.body = body;
-      }
-    }, () => { /* Keep the assigned character when a page cannot load its close body. */ });
+      } else this.failed = true;
+    }, () => { this.failed = true; });
   }
 
-  show(item: TrafficItem, draw: PersonCharacterDraw, sleeping: boolean, seconds: number): Object3D | undefined {
+  ready(): boolean {
+    if (this.body?.ready()) return true;
+    if (performance.now() - this.requested > 15000) this.failed = true;
+    return false;
+  }
+
+  show(item: TrafficItem, draw: ResidentDraw, sleeping: boolean, seconds: number, floor: number): Object3D | undefined {
     if (!this.body?.ready()) return;
     const { at, turn, scale } = item;
+    if (draw.prop) this.held = { item, draw, floor };
+    else delete this.held;
     this.wearing = !this.build.tall && !sleeping ? item : undefined;
     this.sleeping.value = Number(sleeping);
     this.eyelids.value = Number(draw.blink);
@@ -63,49 +76,69 @@ class Resident {
   }
 
   accessories(list: Object3D[], material: RawShaderMaterial): void {
+    if (this.held) {
+      const { item, draw, floor } = this.held;
+      const prop = draw.prop!, unit = item.scale * draw.metre!;
+      const seat = prop === "book" ? .304 : .409;
+      const mesh = this.props.get(prop, material);
+      placeProp(mesh, item, unit, floor, propFrame(prop, draw.time, seat));
+      list.push(mesh);
+    }
     if (this.wearing) this.glasses.show(list, material, this.wearing, this.data, this.size);
   }
 
-  dispose(): void { this.glasses.dispose(); this.gone = true; this.motion.dispose(); this.body?.dispose(); }
+  dispose(): void { this.props.dispose(); this.glasses.dispose(); this.gone = true; this.motion.dispose(); this.body?.dispose(); }
 }
 
 export class FlatPeople {
   private readonly worn = new Map<string, Resident>();
-  private readonly requested = new Map<string, Build>();
-  private readonly shown = new Map<string, Object3D>();
+  private readonly shown = new Map<string, { body: Object3D; resident: Resident }>();
+
+  load(material: RawShaderMaterial, renderer: WebGLRenderer): void {
+    for (const [key, build] of wardrobe) if (!this.worn.has(key))
+      this.worn.set(key, new Resident(build, material.uniforms, renderer));
+  }
+
+  get ready(): boolean {
+    return this.worn.size === wardrobe.size && [...this.worn.values()].every(resident => resident.ready());
+  }
+
+  get failed(): boolean { return [...this.worn.values()].some(resident => resident.failed); }
+  showing(id: string): boolean { return this.shown.has(id); }
 
   update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, BedMotion>, seconds: number, flat: OpenFlat): readonly TrafficItem[] {
-    this.requested.clear(); this.shown.clear();
+    this.shown.clear();
     return items.filter(item => {
       const draw = item.character;
       if (!((item.roomLight ?? 0) & 4)) return true;
-      // Props share the fallback skin and its grip, not the resident's joints.
+      // The close body carries its own props.
       if (!draw) return !this.shown.has((item as BodyTraffic).id ?? "");
       if (this.shown.has(draw.id)) return false;
       const build = wardrobe.get(draw.character);
       if (!build) return true;
-      this.requested.set(draw.id, build);
+
       const sleep = sleeping.get(draw.id);
       // A person occupies their own lane, without the inward offset of the smaller fallback.
       const shift = sleep?.cover.offset ? .125 * item.scale * sleep.side * (1 - smooth(.43, .69, sleep.exit)) : 0;
       const bed = flat.beds[0]!.plan.keeper;
-      if (draw.surfaces) draw.surfaces.floor = (bed.at[1] - bed.cover.height - item.at[1]!) / item.scale;
-      const body = this.worn.get(draw.id)?.show(shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
-        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep || !!flat.pyjamas?.has(draw.id), seconds);
+
+      const body = this.worn.get(draw.character)?.show(shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
+        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep || !!flat.pyjamas?.has(draw.id), seconds, bed.at[1] - bed.cover.height);
       if (!body) return true;
-      this.shown.set(draw.id, body);
+      this.shown.set(draw.id, { body, resident: this.worn.get(draw.character)! });
       return false;
     });
   }
 
-  emit(list: Object3D[], material: RawShaderMaterial, renderer: WebGLRenderer): void {
-    for (const [id, build] of this.requested) if (!this.worn.has(id)) this.worn.set(id, new Resident(build, material.uniforms, renderer));
-    list.push(...this.shown.values());
-    for (const id of this.shown.keys()) this.worn.get(id)!.accessories(list, material);
+  emit(list: Object3D[], material: RawShaderMaterial): void {
+    for (const { body, resident } of this.shown.values()) {
+      list.push(body);
+      resident.accessories(list, material);
+    }
   }
 
   dispose(): void {
     for (const person of this.worn.values()) person.dispose();
-    this.worn.clear(); this.requested.clear(); this.shown.clear();
+    this.worn.clear(); this.shown.clear();
   }
 }

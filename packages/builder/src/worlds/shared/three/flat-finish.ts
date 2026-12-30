@@ -1,4 +1,5 @@
 import { GLSL3, RawShaderMaterial, Vector3, Vector4 } from "three";
+import { lodFadeChunk } from "./shader-chunks.ts";
 import { linenFrame, type PlacedBed } from "../layout/index.ts";
 
 // Work in the room's own coordinates. Derivatives fade the grain and threads before they alias.
@@ -96,7 +97,9 @@ export function waterMaterial(base: RawShaderMaterial): RawShaderMaterial {
 in vec3 lightPoint, smoothNormal;
 uniform vec4 flatEye;
 out vec4 fragColor;
-void main(){
+${lodFadeChunk}
+      void main(){
+        if(lodHidden()) discard;
   vec3 V=flatEye.w>.5 ? normalize(flatEye.xyz-lightPoint) : normalize(vec3(1.,.55,1.));
   vec3 N=normalize(smoothNormal);
   float edge=pow(1.-clamp(abs(dot(N,V)),0.,1.),1.8);

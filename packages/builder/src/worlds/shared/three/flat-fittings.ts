@@ -99,6 +99,8 @@ export function stoveControls(on: boolean): Pieces {
   const p = new Pieces();
   if (on) {
     p.ring(0xb04822, workingBurner.x, .0021, workingBurner.z, .064, .0019);
+    // Warm light reflected around the foot of the pan, beyond the element.
+    p.ring(0xf69542, workingBurner.x, .002, workingBurner.z, .111, .0024);
     p.ring(0xfc7f2a, workingBurner.x, .0027, workingBurner.z, .051, .0018);
   }
   for (let i = 0; i < 5; i++) {

@@ -14,7 +14,7 @@ export function tendBed(item: TrafficItem, state: LinenState, seconds: number): 
   const fold = Math.sin(t * Math.PI), pat = take ? 0 : smooth(.79, .99, t);
   const facing = keeper.heading - edge * Math.PI / 2, yaw = facing + edge * drop * 1.12;
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const at = item.at, pose = restPose(item.character!.rest);
+  const at = item.at, pose = restPose(item.character?.rest ?? item.mesh.skin!.rest);
   const lower = (take ? 1 - fold * .5 : 1 - fold * .35) * (1 - .25 * drop);
   pose.pelvis[0] = -.49 * lower;
   pose.chest[0] = -.62 * lower;

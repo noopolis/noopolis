@@ -58,10 +58,10 @@ export function washing(seconds: number, dishes: boolean): Hands {
   const soap = pulse(t, 0, .9, 2.45, 3.3), dry = pulse(t, 12, 13.16, 16.9, 18);
   const pressure = .016 * soap * Math.max(0, Math.sin(t * 5));
   const hand: Triple = [0, .031, -.039];
-  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.178, .059, .086 + .026 * rub], dry);
-  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.219, .087, .09], dry);
+  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.164, .055, .086 + .015 * rub], dry);
+  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.204, .081, .09], dry);
   const tools: Placement[] = [{ name: "soap", at: [-.163, .004, -.048] },
-    { name: "towel", at: [.201, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
+    { name: "towel", at: [.196, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
   return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .35], left, right, tools };
 }
@@ -97,12 +97,15 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
 }
 
 export function withHands(item: TrafficItem, pose: BodyPose, goals: readonly Triple[]): TrafficItem {
-  const draw = item.character!;
+  const draw = item.character;
+  const rest = draw?.rest ?? item.mesh.skin!.rest;
   for (const i of [0, 1] as const) {
     const side = i ? 1 : -1, [x, y, z] = goals[i]!;
     pose.hands[i] = { at: [x - .058, y + .039, z + .025 * side], pole: [-.45, -.85, side * .9] };
   }
-  const skin = skinMatrices(draw.rest, solvePose(draw.rest, pose)), targets = rigTargets(draw.rest, skin);
+  const skin = skinMatrices(rest, solvePose(rest, pose));
+  if (!draw) return { ...item, pose: skin };
+  const targets = rigTargets(rest, skin);
   for (const i of [0, 1] as const) {
     const arm = targets.arms[i], goal = goals[i]!;
     arm.tip = move(arm.end, goal, 1.37);

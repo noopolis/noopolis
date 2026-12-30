@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { test, vi } from "vitest";
+import { setRenderLook } from "../../core/index.ts";
+import { Mesh, RawShaderMaterial, type Object3D, type WebGLRenderer } from "three";
+import { bedMotion, linenAt, restSkeleton, type OpenFlat, type PlacedBed } from "../layout/index.ts";
+import type { BodyTraffic } from "./body-parts.ts";
+import type { TrafficItem } from "./scene-input.ts";
+import { FlatTasks } from "./flat-tasks.ts";
+import { FlatLayer } from "./flat-detail.ts";
+import { poseResident, type ResidentDraw } from "./flat-rig.ts";
+import { diningHeight } from "./flat-furniture.ts";
+import { handProp, makeProp } from "./flat-props.ts";
+import { loadResidentBody } from "./library/index.ts";
+
+vi.mock("./library/index.ts", async importOriginal => ({
+  ...await importOriginal<typeof import("./library/index.ts")>(), loadResidentBody: vi.fn(),
+}));
+
+const bed: PlacedBed = { id: "sleeper", at: [0, .31, -.34], heading: 0, scale: 1,
+  cover: { id: "sleeper", edge: -1, length: 1.81, width: 1.84, height: .31, offset: -.34 } };
+
+test("both residents are ready together, even off camera, and survive rebuilding the same floor", async () => {
+  setRenderLook("detailed");
+  const ready = new Set<string>(), released = new Set<string>();
+  const load = vi.mocked(loadResidentBody);
+  load.mockImplementation(async file => ({
+    ready: () => ready.has(file), rows: { mesh: new Mesh() }, dispose: () => released.add(file),
+  } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>));
+  const plan = { keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" as const };
+  const flat: OpenFlat = { beds: [linenAt(plan, 460)], fixtures: [], near: true, lockdown: true };
+  const layer = new FlatLayer(), base = new RawShaderMaterial(), objects: Object3D[] = [];
+  const step = () => layer.prepare(flat, [], { pending: false }, 0);
+  const oldPad = () => layer.visible(null, true)?.has("bedding/sleeper/pad");
+  try {
+    await vi.waitFor(() => assert.ok(step()));
+    const room = step()!;
+    room.emit(objects, base, {} as WebGLRenderer);
+    assert.deepEqual(load.mock.calls.map(args => args[0]).sort(), ["jumper-beige", "jumper-white"]);
+    ready.add("jumper-white");
+    await Promise.resolve();
+    step();
+    assert.ok(layer.pending && !oldPad() && !objects.length);
+    ready.add("jumper-beige");
+    await vi.waitFor(() => assert.ok(step()?.ready));
+    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 251);
+    assert.equal(step(), room);
+    assert.ok(oldPad() && !layer.pending);
+    flat.fixtures = [];
+    flat.beds = structuredClone(flat.beds);
+    assert.equal(step(), room);
+    room.emit(objects, base, {} as WebGLRenderer);
+    assert.ok(objects.length && oldPad() && room.ready);
+    assert.equal(load.mock.calls.length, 2);
+    assert.equal(released.size, 0);
+    flat.near = false;
+    step();
+    assert.ok(layer.pending);
+    clock.mockReturnValue(performance.now() + 251);
+    assert.equal(step(), undefined);
+    assert.ok(!layer.pending && !oldPad());
+    assert.equal(released.size, 2);
+  } finally { layer.dispose(); base.dispose(); vi.restoreAllMocks(); setRenderLook("current"); }
+});
+
+test("one head size from bed to chair to standing, and both idle soles planted", () => {
+  const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+  const data = new Int16Array(67 * 8);
+  for (const tall of [true, false]) {
+    const sizes = [];
+    for (const [kind, size] of [["standing", 1.47], ["seated", 1.44], ["standing", 1.19]] as const) {
+      const draw: ResidentDraw = { id: bed.id, character: "", measures, rest: restSkeleton(kind, measures),
+        legs: .385, metre: 1 / size, time: 0, blink: false, talk: 0,
+        ...(kind === "seated" && { surfaces: { floor: -.01, seat: .305, top: .56 } }),
+        ...(size === 1.19 && { sleep: bedMotion(bed.cover, bed.id, 420) }) };
+      const scale = poseResident(data, draw, tall) * size;
+      sizes.push(scale * Math.hypot(...data.slice(54 * 8, 54 * 8 + 4)) / 32767);
+      if (size === 1.47) for (const joint of [61, 64])
+        assert.ok(Math.abs((data[joint * 8 + 5]! * 4 / 32767 - (tall ? .003 : 0)) * scale) < .005);
+    }
+    assert.ok(Math.max(...sizes) / Math.min(...sizes) <= 1.01);
+  }
+  assert.equal(diningHeight("galley/chairs", .38), .45);
+  assert.equal(diningHeight("galley/table", .63), .75);
+  assert.ok(diningHeight("galley/table", .5305) >= .62);
+});
+
+test("each held activity has its own solid object", () => {
+  const material = new RawShaderMaterial();
+  for (const [kind, act, target] of [["chair", "read", "book"], ["desk", undefined, "laptop"],
+    ["table", "tinker", "lamp"], ["sofa", "scroll", "phone"], ["sofa", "game", "controller"]] as const) {
+    const name = handProp({ kind, act });
+    assert.equal(name, target);
+    const mesh = makeProp(name).mesh(material);
+    assert.ok(mesh.geometry.getAttribute("position").count > 50);
+    mesh.geometry.dispose();
+  }
+  material.dispose();
+});
+
+test("a keeper without a custom character bends all body parts together for the sheet", () => {
+  const plan = { keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" as const };
+  const flat: OpenFlat = { beds: [linenAt(plan, 454)], fixtures: [], near: true, lockdown: false };
+  const rest = restSkeleton("standing", { armZ: .118, legZ: .051, legR: .049, tune: .095 });
+  const part = { id: bed.id, at: [0, 0, 0], scale: 1, mesh: { skin: { rest } } } as unknown as TrafficItem;
+  const keeper = { body: { id: bed.id, rest: { kind: "stand", act: "linen" } } } as BodyTraffic;
+  const tasks = new FlatTasks();
+  const poses = tasks.update(flat, [keeper], [part, part], 1);
+  assert.ok(tasks.tending.has(bed.id));
+  assert.ok(poses[0]!.pose);
+  assert.equal(poses[0]!.pose, poses[1]!.pose);
+  tasks.update(flat, [], [part], 2);
+  assert.equal(tasks.tending.size, 0);
+});

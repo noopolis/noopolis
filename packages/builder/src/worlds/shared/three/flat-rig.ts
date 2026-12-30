@@ -4,6 +4,14 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { smooth } from "../../core/index.ts";
 import { rigTargets, type BedMotion, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
 
+import { propFrame, type HandProp } from "./flat-props.ts";
+
+export interface ResidentDraw extends PersonCharacterDraw {
+  metre?: number;
+  prop?: HandProp | undefined;
+  sleep?: BedMotion;
+}
+
 const toBody = ([x, y, z]: Triple) => new Vector3(-z, y, x);
 const axes = ({ right, up, forward }: PartFrame) => new Quaternion().setFromRotationMatrix(
   new Matrix4().makeBasis(toBody(right).negate(), toBody(up), toBody(forward)));
@@ -55,7 +63,7 @@ function curlHand(dst: Int16Array, base: number, side: number, taller: boolean, 
 
 // The standing foot has a second constraint at the sole. In bed that plane turns
 // away from the floor. Rest the toes on their side and the upper palm against the chest.
-export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): PersonCharacterDraw {
+export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): ResidentDraw {
   const targets = rigTargets(draw.rest, draw.pose, draw.surfaces);
   const rest = 1 - smooth(.08, .35, sleep.exit), curl = Math.abs(sleep.roll);
   // Keep the outside thigh above the rounded edge until both heels have landed.
@@ -77,18 +85,22 @@ export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): PersonCha
     leg.tip[1] = shift(leg.tip[1], leg.end[1] + .072 - .066 * curl);
     leg.tip[2] = shift(leg.tip[2], leg.end[2] + sleep.roll * .082);
   }
-  return { ...draw, targets };
+  return { ...draw, targets, sleep };
 }
 
 /** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
-export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller: boolean): number {
+export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolean): number {
   const bind = taller ? tall : small;
   const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces);
-  // The fallback chair pose is scaled to its bounds. The resident keeps two
-  // rigid links. A deep sofa needs enough calf length to reach the floor.
+  // The incoming look uses a different coordinate system for each posture.
+  // Undo that change before placing any joint on the resident's skeleton.
+  const metre = draw.metre ?? 1 / 1.2;
+  const scale = metre * (taller ? 1.01 : 1);
   const cushion = targets.sofa !== undefined || targets.front !== undefined;
   const mattress = !cushion && (targets.floor ?? 0) > 0;
-  const scale = targets.kind === "seated" ? (cushion && !taller ? .9 : 1 / 1.2) : draw.legs / (bind.hip.y - bind.heel.y);
+  const seat = cushion ? .409 : mattress ? .304 : .45;
+  const floor = (targets.floor ?? 0) / scale;
+  const prop = draw.prop && propFrame(draw.prop, draw.time, seat);
   const point = (p: Triple) => toBody(p).divideScalar(scale);
   const hips = point(targets.pelvis), pelvis = axes(targets.pelvisFrame), chest = axes(targets.chestFrame), head = axes(targets.headFrame);
   const root = joint(0, bind.hip.y, bind.hip.z);
@@ -98,10 +110,10 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
   if (targets.kind === "seated") {
     // Heights from the hip joint to the underside of the bent thigh. The
     // support plane is offset from the old seated skeleton on each fixture.
-    const support = cushion ? (taller ? .143 : .115) : mattress ? (taller ? .102 : .075) : (taller ? .116 : .079);
-    hips.y = (targets.seat ?? 0) / scale + support;
+    const support = cushion ? (taller ? .143 : .115) : mattress ? (taller ? .122 : .091) : (taller ? .134 : .143);
+    hips.y = (draw.metre ? floor + seat * metre / scale : (targets.seat ?? 0) / scale) + support;
     const front = (targets.front ?? targets.sofa?.front ?? 0) / scale;
-    hips.z = cushion ? front - (taller ? .30 : .286) : mattress ? -.025 : -.118;
+    hips.z = cushion ? front - (taller ? .30 : .286) : mattress ? -.025 : -.095;
     if (targets.stand && targets.facing) {
       const at = point(targets.stand);
       at.y = (targets.floor ?? 0) / scale + bind.hip.y;
@@ -109,6 +121,13 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
       turn.setFromUnitVectors(joint(0, 0, 1), toBody(targets.facing).normalize());
       for (const q of [pelvis, chest, head]) q.slerp(turn, leaving);
     }
+  }
+  if (draw.sleep) {
+    const rest = 1 - smooth(.08, .55, draw.sleep.exit);
+    hips.z += (taller ? -.252 : -.21) * rest;
+    hips.y += (.022 + .019 * Math.abs(draw.sleep.roll)) * rest + .047 * (smooth(.34, .58, draw.sleep.exit) - smooth(.83, .98, draw.sleep.exit));
+  } else if (targets.kind !== "seated") {
+    hips.y += bind.hip.y - .45 / scale;
   }
   const place = (p: Vector3, pivot: Vector3, turn: Quaternion, at: Vector3) => p.clone().sub(pivot).applyQuaternion(turn).add(at);
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
@@ -131,6 +150,45 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
       w.add(shift).lerp(hang(.068, -.455), leaving);
       tip.add(shift).lerp(hang(.068, -.563), leaving);
     }
+    const toe = point(leg.tip);
+    if (draw.sleep) {
+      const rest = 1 - smooth(.08, .55, draw.sleep.exit);
+      e.z -= .145 * rest;
+      w.z -= .174 * rest;
+      tip.z -= .174 * rest;
+      const roll = Math.abs(draw.sleep.roll) * rest;
+      k.y += .043 * roll;
+      const swing = smooth(.32, .405, draw.sleep.exit) - smooth(.46, .52, draw.sleep.exit);
+      const heelLift = .021 * roll + .008 * rest + .03 * swing;
+      f.y += heelLift;
+      toe.y += heelLift;
+      k.y += .02 * swing;
+      k.z -= (taller ? .436 : .385) * rest;
+      f.z -= (taller ? .615 : .551) * rest;
+      toe.z -= (taller ? .615 : .551) * rest;
+    } else if (prop && (draw.prop !== "fork" || i) && !leaving) {
+      const { x, y, z, lift, reach, width, tilt } = prop;
+      const tap = draw.prop === "laptop" ? .004 * Math.sin(draw.time * 8 + sign) : 0;
+      const c = Math.cos(tilt), t = Math.sin(tilt);
+      const contact = joint(sign * width - x, y + c * lift - t * reach + tap, z + t * lift + c * reach)
+        .multiplyScalar(metre / scale);
+      contact.y += floor;
+      const keys = draw.prop === "laptop";
+      const axis = joint(-sign * (keys ? .25 : .4), keys ? -.34 : .05, 1).normalize();
+      w.copy(contact).addScaledVector(axis, keys ? -.119 : -.091);
+      tip.copy(w).add(axis);
+      e.copy(s).lerp(w, .48).add(joint(.078 * sign, -.118, -.116));
+    } else if (targets.kind === "seated" && !leaving) {
+      // Unoccupied hands rest on the thighs, above the edge of the chair.
+      w.copy(h).add(joint(.024 * sign, .15, .108));
+      tip.copy(w).add(joint(-.035 * sign, -.048, .128));
+      e.copy(s).lerp(w, .6).add(joint(.075 * sign, -.097, -.127));
+    } else if (!draw.held && targets.kind !== "seated") {
+      const lift = bind.hip.y - .45 / scale;
+      e.y += lift;
+      w.y += lift;
+      tip.y += lift;
+    }
     const upper = aim(shoulder, elbow, s, e), lower = aim(elbow, wrist, e, w);
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     const fingers = aim(wrist, wrist.clone().add(knuckles), w, tip);
@@ -152,8 +210,8 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
     }
     // Place a planted sole before solving the two rigid links. The seated look has
     // different rest proportions, so copying its knee directly would stretch the shin.
-    let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));
-    if (targets.kind === "seated" || targets.kind === "standing" && draw.held) {
+    let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);
+    if (targets.kind === "seated" || !draw.sleep) {
       if (targets.kind === "seated") {
         f.z = h.z + thigh.distanceTo(knee) + (mattress ? .045 : cushion ? -.046 : .006);
         f.x = h.x + sign * .032;

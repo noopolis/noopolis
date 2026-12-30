@@ -136,8 +136,9 @@ export function streetLinen(project: Society, schedule: Schedule) {
           spot = before;
       }
       if (!spot) return pose;
-      const placed = { ...pose, ...spot, moving: false, seated: false };
-      delete placed.sit;
+      const placed: StreetPose = { ...pose, ...spot, moving: false, seated: false };
+      if (spot.rest?.act === "linen") delete placed["activity"];
+    delete placed.sit;
       delete placed.bed;
       return placed;
     },

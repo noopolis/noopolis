@@ -57,6 +57,7 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
   // Throws no sun shadow.
   shadeless?: boolean;
   // Changes when the model is another one, so the sun's shadows are drawn again.
@@ -67,6 +68,7 @@ export interface BodyBatch {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
 }
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
@@ -257,9 +259,8 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
-  flatFade?: { paint(renderer: WebGLRenderer): void } | undefined;
   flat?: {
-    readonly surface: RawShaderMaterial;
+    mask(id: string, holder: Object3D): void;
     emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;
   } | undefined;
   view: AxisView;

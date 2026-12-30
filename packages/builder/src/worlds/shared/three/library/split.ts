@@ -31,7 +31,7 @@ const wearsNamed = (id: string, looks: LiveLooks | undefined): boolean => !!look
 const shows = (body: RobotBody): boolean => (!body.activity || body.activity in acts || body.activity === "browsing") && !outside.has(body.rest?.act ?? "");
 const dresses = (body: RobotBody | undefined, id: string | undefined, looks?: LiveLooks): boolean =>
   !!id && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
-  && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
+  && body.rest?.act !== "linen" && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
 
 export const actOf = (moving: boolean, activity: string | undefined, seated = false): Act => seated ? "sit" : moving ? "walk" : acts[activity ?? ""] ?? "stand";
 

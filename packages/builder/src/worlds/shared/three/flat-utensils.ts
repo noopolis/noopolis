@@ -115,7 +115,7 @@ export function utensil(name: Utensil): Pieces {
       break;
     case "towel":
       for (let i = -12; i <= 12; i++) {
-        const x = .0032 * i, lift = .004 * Math.cos(i * .6);
+        const x = .0024 * i, lift = .004 * Math.cos(i * .6);
         p.round(Math.abs(i) === 9 ? blue : cotton, x, .005 + lift, 0, .006, .01, .072 + lift);
       }
       break;

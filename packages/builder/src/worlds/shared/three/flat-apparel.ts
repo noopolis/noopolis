@@ -1,5 +1,5 @@
 import { BufferAttribute, Matrix4, Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
-import { indoorChunk } from "./shader-chunks.ts";
+import { indoorChunk, lodFadeChunk } from "./shader-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -39,6 +39,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
     if (!(material instanceof RawShaderMaterial)) continue;
     paintHands(mesh, tall, material);
+    material.uniforms["lodFade"] ??= { value: 1 };
     material.uniforms["inBed"] = sleeping;
     material.uniforms["eyelids"] = eyelids;
     material.uniforms["lather"] = foam;
@@ -50,7 +51,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     // These residents are inside the cutaway. Use the same light as the
     // adjacent plaster, even when the missing wall faces the rising sun.
     material.fragmentShader = material.fragmentShader
-      .replace("void main(){", indoorChunk + roomLightChunk + "void main(){")
+      .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + "void main(){ if(lodHidden()) discard;")
       .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
   if(eyelids>.5 && local.z>.056 && vKind!=3){
@@ -80,11 +81,12 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       c=mix(thread*(.7+dot(c,vec3(.36))*.65),c,.18);
     }
   }
-  ${tall ? `if(vKind==0 && skin>.3 && local.z>.03 && local.y>1.515 && local.y<1.6){
+  ${tall ? `if(vKind==0 && skin>.3 && local.z>.03 && local.y>1.481 && local.y<1.6){
     float jaw=1.-smoothstep(1.553,1.565+abs(local.x)*.59,local.y);
     float lip=1.-smoothstep(.006,.011,abs(local.y-1.566));
     float stubble=fract(sin(dot(floor(local.xy*760.),vec2(23.9,71.3)))*4573.);
-    c*=1.-jaw*(.51+stubble*.27)*(1.-lip*(1.-smoothstep(.017,.029,abs(local.x))));
+    float throat=smoothstep(1.488,1.53,local.y+.23*abs(local.x)+.011*stubble);
+    c*=1.-throat*jaw*(.51+stubble*.27)*(1.-lip*(1.-smoothstep(.017,.029,abs(local.x))));
   }` : ""}
   fragColor=vec4(cityLight`)
       .replace("cityLight(toScreen(c),N,vRoom)", "skyTint(toScreen(c)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
@@ -112,6 +114,7 @@ export class Spectacles {
 
   show(list: Object3D[], material: RawShaderMaterial, item: Pick<TrafficItem, "at" | "turn">, data: Int16Array, size: number): void {
     const frame = this.frame ??= roundFrames(material), head = 54 * 8;
+    frame.material = material;
     this.turn.fromArray(data, head).normalize();
     this.shift.fromArray(data, head + 4).multiplyScalar(4 / 32767);
     const c = item.turn[1]! * size, s = item.turn[0]! * size;

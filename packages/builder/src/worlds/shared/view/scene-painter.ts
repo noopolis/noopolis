@@ -19,6 +19,7 @@ import { waterFrame } from "./water-frame.ts";
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
 export interface PaintInput {
+  again?: () => void;
   camera: SceneCamera;
   ratio: number;
   mesh: SceneMesh;
@@ -203,7 +204,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, groundCut: openGround, people }) {
+    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, groundCut: openGround, people }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -251,6 +252,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       }
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
+      if (flat && home.outgoing.length) moving.push({
+        alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value,
+      });
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
@@ -259,8 +263,17 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
-        const detail = bodies.layers.get(part);
-        layers.push({ vertices: vertices(model), alpha, spans: spans(model, home.visible(detail?.hidden ?? part.hidden ?? overlay?.hidden, part.indoor), first, end),
+        const detail = bodies.layers.get(part), hidden = detail?.hidden ?? part.hidden ?? overlay?.hidden;
+        const kept = spans(model, home.visible(hidden, part.indoor), first, end);
+        if (flat && part.indoor && overlay?.flat && flat.fade.near.value) {
+          flat.dining.add(vertices(model), model.figures, overlay.flat);
+          if (flat.fade.active) {
+            const outgoing = subtractSpans(spans(model, home.visible(hidden, true, true), first, end), kept);
+            if (outgoing.length) layers.push({ vertices: vertices(model), alpha, spans: outgoing, indoor: true,
+              fade: flat.fade.far.value, bodies: [] });
+          }
+        }
+        layers.push({ vertices: vertices(model), alpha, spans: kept,
           bodies: instances(detail?.parts, c), ...(part.indoor && { indoor: true }) });
       }
       if (!overlay?.replaceAll && fadedSpans?.length) {
@@ -284,7 +297,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
           focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
-        flat, flatFade: home.fade, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
+        flat, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }),
@@ -297,6 +310,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         return f && worn.library.crown(f, worn.library.data, worn.seconds, c);
       };
       renderer.paint(frame);
+      if (home.pending) again?.();
       if (people && !loaded) requestLibrary();
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.

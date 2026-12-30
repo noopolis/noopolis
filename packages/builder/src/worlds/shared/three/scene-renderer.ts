@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { beginTileRanges, castLayerSpans, castTile, fresh, layerSpanSig, layersSig, modelLayout, NightLight, paintTile, paintTilePaintings, paintTilePhotoFacades, paintingLayout, photoFacadeLayout, prepareObject, releaseTileRanges, renderList, type TileRanges } from "./scene-renderer-parts.ts";
+import { districtPainter, beginTileRanges, castLayerSpans, castTile, fresh, layerSpanSig, layersSig, modelLayout, NightLight, paintTile, paintTilePaintings, paintTilePhotoFacades, paintingLayout, photoFacadeLayout, prepareObject, releaseTileRanges, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
@@ -21,7 +21,7 @@ import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
+import type { BodyInstance, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
 import { TileOrder } from "./tile-order.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
@@ -79,7 +79,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
-  let room: SceneFrame["flat"], streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
+  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
@@ -185,19 +185,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock, true)) : tileReflect);
     }
   }
-  // The hovered district's wash blends over the ground, its line and every title draw solid.
-  const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
-  function districts({ highlight, titles }: DistrictDraw, titlesTarget: Object3D[]): void {
-    if (highlight) { emit(whole(highlight.wash), materials.wash(highlight.alpha)); emit(whole(highlight.line), materials.model(false, "solid")); }
-    titles.forEach((title, i) => {
-      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
-      for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
-        const material = materials.model(false, pass, alpha);
-        emitTo(titlesTarget, whole(title.letters), material, false, place);
-        if (title.accent) emitTo(titlesTarget, whole(title.accent), material, false, place);
-      }
-    });
-  }
+  const districts = districtPainter(materials, whole, emit, emitTo);
   const part = (buffer: Vertices, from: number, count: number): BufferGeometry => models.get(buffer).range(from, count);
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
   function layer(draw: LayerDraw, base = false): void {
@@ -208,20 +196,21 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       return;
     }
     if (base && canal.reflectsBanks && draw.alpha >= 1) for (const p of parts) mirror(p, materials.model(false, "solid"));
-    opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor, draw.shadeless);
+    opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor, draw.shadeless, draw.fade);
     if (draw.alpha >= 1 && draw.shadowSpans?.length) castLayerSpans(floors.ranges(draw.vertices, draw.shadowSpans, part), casters);
   }
   const pool = (cavity: Vertices, { vertices, lift, clear = 0 }: Pool, steep: number): void => { emit(whole(cavity), materials.stencilMask(0)); emit(models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats), materials.pool(detailedLook, clear * Math.min(1, Math.max(0, steep * 1.5 - .15))), false, street.makeTranslation(0, lift, 0)); };
-  function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(people.others(items))); }
-  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false, shadeless = false): void {
+  function moving(alpha: number, items: readonly BodyInstance[], fade?: number): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(people.others(items)), false, false, fade); }
+  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false, shadeless = false, fade = 1): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
       if (parts.length) {
-        const material = room && indoor && pass === "solid" ? room.surface : materials.model(false, pass, alpha, indoor);
+        const material = materials.faded(materials.model(false, pass, alpha, indoor), fade);
         for (const part of parts) emit(part, material);
       }
       if (instanced.length) {
-        const material = materials.instances(pass, alpha, compressed);
+        const instance = materials.instances(pass, alpha, compressed);
+        const material = (g: BufferGeometry) => materials.faded(instance(g), fade);
         if (canal.reflectsBanks && pass === "solid" && !indoor)
           for (const part of instanced) if (canal.reflectsHull(part)) mirror(part, material(part));
         if (far.active && !instances.active && !indoor) for (const part of instanced) far.draw(part, material(part), emit);
@@ -303,10 +292,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.districts) districts(frame.districts, overlay);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
       if (frame.people) frame.people.moving = (library ??= new frame.people.library.Crowd(frame.people.library.data, materials.cityUniforms(), renderer, camera)).emit(frame.people.figures, frame.view, frame.people.seconds, list, castTraffic ? casters : null);
-      for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
+      for (const batch of frame.traffic) moving(batch.alpha, batch.bodies, batch.fade);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
-      (room = frame.flat)?.emit(list, materials.model(false, "solid", 1, true), renderer);
+      frame.flat?.emit(list, materials.model(false, "solid", 1, true), renderer);
       for (const section of frame.layers) layer(section);
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
@@ -322,7 +311,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       surfaceCount = list.length; // Pick through weather and sky.
       if (frame.backdrop && (isAmsDetail || detailedLook && frame.backdrop.tiles.some(({ tile }) => tile.cars.length))) { (streetCars ??= new StreetCarLayer(renderer, camera.eyeDepth, materials.cityUniforms())).emit(frame.backdrop.tiles, frame.view, frame.lighting, list, frame.backdrop.plates); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
-      people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1);
+      people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1, frame.flat);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, true, people.drawn() > 0);
       if (frame.backdrop) light.link(materials, frame.backdrop, (list) => { const probes = new Scene(); for (const material of list) probes.add(fresh(new Mesh(empty, material))); return renderer.compileAsync(probes, camera); },
         (geometry, material) => { emit(geometry, material); if (canal.reflectsBanks) mirror(geometry, material); });
@@ -348,7 +337,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       renderList(renderer, camera, scene, list); canal.water.count(renderer, camera);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
-      frame.flatFade?.paint(renderer);
       models.end(); bodies.end();
     },
     surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
@@ -389,7 +377,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),
     dispose() {
-      room = undefined; scene.clear(); models.dispose();
+      scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();

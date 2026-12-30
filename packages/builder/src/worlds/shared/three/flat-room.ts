@@ -1,5 +1,5 @@
 import type { Object3D, RawShaderMaterial, WebGLRenderer } from "three";
-import { linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
+import { linenAt, linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { Fittings } from "./flat-fittings.ts";
@@ -45,9 +45,15 @@ class Bed {
   dispose(): void { this.sheet.dispose(); this.pad.dispose(); this.basket.dispose(); }
 }
 
-export { RoomFade } from "./flat-fade.ts";
+import { RoomFade } from "./flat-fade.ts";
+import { DiningSet, dining } from "./flat-furniture.ts";
 
 export class FlatRoom {
+  readonly fade = new RoomFade();
+  readonly dining = new DiningSet();
+  readonly replaced = new Set<string>();
+
+
   surface!: RawShaderMaterial;
   private cotton?: RawShaderMaterial;
   private trim!: RawShaderMaterial;
@@ -60,9 +66,31 @@ export class FlatRoom {
   private flat!: OpenFlat;
   private seconds = 0;
 
-  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
-    if (this.flat && this.flat.beds[0]?.plan.keeper !== flat.beds[0]?.plan.keeper) this.dispose();
+  prepare(flat: OpenFlat): void {
+    if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
     this.flat = flat;
+    this.replaced.clear();
+    for (const { plan } of flat.beds) {
+      this.replaced.add("bedding/" + plan.keeper.cover.id + "/pad");
+      this.replaced.add("bedding/" + plan.keeper.cover.id + "/sheet");
+    }
+    if (!flat.lockdown) return;
+    for (const name of dining) this.replaced.add(name);
+    for (const f of flat.fixtures) {
+      if (!f.id || (f.name !== "cooker-60" && f.name !== "basin" && f.name !== "sink-60")) continue;
+      this.replaced.add(f.id + "/trim");
+      this.replaced.add(f.id + "/on");
+    }
+  }
+
+  get ready(): boolean { return !this.flat.lockdown || this.people.ready; }
+
+  mask(id: string, holder: Object3D): void {
+    if (this.fade.active && this.people.showing(id)) this.fade.mask(holder);
+  }
+
+  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
+    if (this.flat !== flat) this.prepare(flat);
     this.seconds = seconds;
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
@@ -74,9 +102,13 @@ export class FlatRoom {
       this.surface = flatMaterial(base, keeper, false);
       this.trim = flatMaterial(base, keeper, false, true);
       this.cotton = flatMaterial(base, keeper, true);
+      for (const m of [this.surface, this.trim, this.cotton]) m.uniforms["lodFade"] = this.fade.near;
       if (this.flat.lockdown) this.ornaments = keepsakes(this.flat, this.surface);
     }
-    if (renderer) this.people.emit(list, this.surface, renderer);
+    if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
+    if (renderer && !this.fade.near.value) return;
+    this.people.emit(list, this.surface);
+    this.dining.emit(list, this.surface);
     list.push(...this.ornaments);
     if (this.flat.lockdown) for (const f of this.flat.fixtures) {
       if (f.id && (f.name === "cooker-60" || f.name === "basin" || f.name === "sink-60")) this.fittings.emit(list, f, this.tasks.using(f), this.seconds, this.trim);
@@ -86,15 +118,25 @@ export class FlatRoom {
       const id = state.plan.keeper.cover.id;
       let bed = this.beds.get(id);
       if (!bed) this.beds.set(id, bed = new Bed(state, this.cotton));
-      bed.emit(list, state, this.asleep, this.seconds);
+      const { plan, stage } = state;
+      const waiting = (stage === "making" || stage === "fresh" || stage === "stripping") && !this.tasks.tending.has(plan.keeper.id);
+      const still = waiting ? linenAt(plan, (stage === "fresh" ? plan.replace : plan.start) - .1) : state;
+      bed.emit(list, still, this.asleep, this.seconds);
     }
   }
-  dispose(): void {
+  private releaseFixtures(): void {
+    this.dining.dispose();
     for (const bed of this.beds.values()) bed.dispose();
     for (const mesh of this.ornaments) mesh.geometry.dispose();
     this.ornaments = [];
-    this.beds.clear(); this.people.dispose(); this.tasks.dispose();
+    this.beds.clear(); this.tasks.dispose();
     this.fittings.dispose(); this.trim?.dispose();
     this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
+  }
+
+  dispose(): void {
+    this.fade.dispose();
+    this.people.dispose();
+    this.releaseFixtures();
   }
 }
