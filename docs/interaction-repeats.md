@@ -137,3 +137,9 @@ With `--scene`, [compare the recorded rooms](../packages/model/src/measure/house
 | Explicit, direct handoff | 359 | 352 (0) | 5 (0) | 2 |
 
 These are event counts across different versions and settings. A handoff can produce an offer and an acceptance. Some disagreements also occur in the body checks. Do not add them or interpret the difference as a treatment effect.
+
+## Testing the combined changes
+
+**Plan before either reference household is sampled.** Keep the [V52 comparisons](interaction-followup.md#new-observations-to-collect) intact. Also run V59 (`0fcf12cbb`) on the two seeds `almagro-household-32` and `almagro-basket-33`, in the same exported V33 homes as the original and V52. Use the same comparison settings and retain the first sealed sample on each side. Read these with evaluator `4ed277dfc`. Preserve the readings if a later check changes a conclusion. Use the same original recording in both comparisons, with separate fresh readers. These are two sampled scenes, with one original per scene. They do not provide four independent tests.
+
+Check complete minutes, body contradictions and coverage, prior frames, speech delivery, receipts, checkout, exact pantry contents, failed actions and missed decisions. Inspect the couple's shared or separate activities and attention, whether a last line has consequences beyond the exchange, and whether anybody gets stranded, rushed or left without a chance to respond. Give two readers the action and dialogue record and two the dialogue alone in each comparison, reversing order within view. Retain splits, ties and objections in either direction. Use the observed counts alongside the readings. A missing shopper, task or conversation does not count as success.
