@@ -192,9 +192,9 @@ test("a project started from the couple card activates detailed flat mode by ass
     const almagroHome = [...almagroCity.places.values()].find(p => p.floor !== undefined && floorInWorld(p.building, p.floor).beds.length);
     assert.ok(almagroHome);
     const almagroSchedule = streetLocator(almagroCity, otherCity, streetNavigation(almagroCity, otherCity).resolve);
-    const almagroFloor = floorInWorld(almagroHome.building, almagroHome.floor!);
-    const almagroCut: StreetCut = { layers: [], inside: { index: almagroHome.floor!, ...almagroFloor } };
-    streetLinen(otherCity, almagroSchedule).open(almagroCut, eyeCamera(almagroFloor.beds[0]!.at, 0, .45, 54, 640, 480), frame);
+    const { beds: almagroBeds, fixtures: almagroFixtures } = floorInWorld(almagroHome.building, almagroHome.floor!);
+    const almagroCut: StreetCut = { layers: [], inside: { index: almagroHome.floor!, beds: almagroBeds, fixtures: almagroFixtures } };
+    streetLinen(otherCity, almagroSchedule).open(almagroCut, eyeCamera(almagroBeds[0]!.at, 0, .45, 54, 640, 480), frame);
     assert.equal(almagroCut.flat?.lockdown, false);
   } finally {
     setRenderLook("current");
