@@ -71,7 +71,7 @@ export function keepApart<T extends Pose>(poses: readonly T[], fixed: (id: strin
 type Block = (x: number, z: number) => boolean;
 interface Walk {
   area: CrowdPlaceArea; road: Block | undefined; seed: string; scale: number; tick: number;
-  from: SquarePose[]; to: SquarePose[];
+  ids: readonly string[]; from: SquarePose[]; to: SquarePose[]; toById: Map<string, SquarePose>;
 }
 const paths = new WeakMap<object, Walk>();
 // One second of the crowd clock. Between two choices only the feet and the turn advance.
@@ -87,17 +87,18 @@ export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: 
   const tick = Math.floor(time / STEP);
   const known = paths.get(memory);
   const same = known && known.area === area && known.seed === seed && known.scale === scale && known.road === road
-    && known.from.length === ids.length && known.from.every((p, i) => p.id === ids[i]);
+    && known.ids.length === ids.length && known.ids.every((id, i) => id === ids[i]);
   let walk = same && known.tick === tick ? known : undefined;
   if (!walk) {
     const from = same && known.tick + 1 === tick ? known.to : plan(tick * STEP);
-    walk = { area, road, seed, scale, tick, from, to: plan((tick + 1) * STEP) };
+    const to = plan((tick + 1) * STEP);
+    walk = { area, road, seed, scale, tick, ids: [...ids], from, to, toById: new Map(to.map((p) => [p.id, p])) };
     paths.set(memory, walk);
   }
-  const { from, to } = walk, t = time / STEP - tick;
-  return from.map((a, i) => {
-    const b = to[i]!;
-    if (!t || (a.x === b.x && a.z === b.z && a.heading === b.heading)) return a;
+  const { from, toById } = walk, t = time / STEP - tick;
+  return from.map((a) => {
+    const b = toById.get(a.id);
+    if (!b || !t || (a.x === b.x && a.z === b.z && a.heading === b.heading)) return a;
     const dx = b.x - a.x, dz = b.z - a.z, x = a.x + dx * t, z = a.z + dz * t;
     if ((dx || dz) && (road?.(x, z) || area.obstructed!(x, z))) return t < .5 ? a : b;
     const turn = b.heading - a.heading;
@@ -108,21 +109,56 @@ export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: 
 }
 
 /** The last step of a group or the line between two groups can reach an obstacle even when both centres are clear. */
-function clearObstacles<T extends Pose>(poses: T[], area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): T[] {
+export function clearObstacles<T extends Pose>(poses: T[], area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): T[] {
   const { obstructed, ring } = area;
   if (!obstructed || !ring) return poses;
+  const maxR = 2 * Math.hypot(area.halfW, area.halfD);
+  const dropped = new Set<number>();
+  const clearAt = (x: number, z: number, self: T): boolean => {
+    if (!pointInRing([x, z], ring) || blocked?.(x, z) || obstructed(x, z)) return false;
+    return !poses.some((p, k) => p !== self && !dropped.has(k) && (p.x - x) ** 2 + (p.z - z) ** 2 < APART ** 2);
+  };
+  const unresolved: number[] = [];
   for (const [i, pose] of poses.entries()) {
     if (pose.activity === "sitting" || !(blocked?.(pose.x, pose.z) || obstructed(pose.x, pose.z))) continue;
-    // A small step clears a chair. Widen the search quickly across a garden or a pond.
-    search: for (let radius = APART / 2; radius <= 2 * Math.hypot(area.halfW, area.halfD); radius *= 1.5) {
+    let found = false;
+    // Pass 1: original 8-direction expanding rings (keeps cleared positions bit-identical on existing squares).
+    search: for (let radius = APART / 2; radius <= maxR; radius *= 1.5) {
       for (let j = 0; j < 8; j++) {
         const angle = j * Math.PI / 4, x = pose.x + radius * Math.cos(angle), z = pose.z + radius * Math.sin(angle);
-        if (!pointInRing([x, z], ring) || blocked?.(x, z) || obstructed(x, z)) continue;
-        if (poses.some((p) => p !== pose && (p.x - x) ** 2 + (p.z - z) ** 2 < APART ** 2)) continue;
+        if (!clearAt(x, z, pose)) continue;
         poses[i] = { ...pose, x, z, y: area.y + (area.rise?.(x, z) ?? 0) };
+        found = true;
         break search;
       }
     }
+    if (!found) unresolved.push(i);
   }
-  return poses;
+  for (const i of unresolved) {
+    const pose = poses[i]!;
+    let found = false;
+    // Pass 2: finer and wider search across the full square, then around the square centre.
+    wider: for (let radius = APART / 2; radius <= Math.max(4, maxR * 1.5); radius *= 1.35) {
+      for (let j = 0; j < 16; j++) {
+        const angle = (j * Math.PI * 2) / 16, x = pose.x + radius * Math.cos(angle), z = pose.z + radius * Math.sin(angle);
+        if (!clearAt(x, z, pose)) continue;
+        poses[i] = { ...pose, x, z, y: area.y + (area.rise?.(x, z) ?? 0) };
+        found = true;
+        break wider;
+      }
+    }
+    if (found) continue;
+    center: for (let radius = 0; radius <= Math.max(4, maxR * 0.75); radius = radius === 0 ? APART : radius * 1.4) {
+      const spokes = radius === 0 ? 1 : 12;
+      for (let j = 0; j < spokes; j++) {
+        const angle = (j * Math.PI * 2) / spokes, x = area.x + radius * Math.cos(angle), z = area.z + radius * Math.sin(angle);
+        if (!clearAt(x, z, pose)) continue;
+        poses[i] = { ...pose, x, z, y: area.y + (area.rise?.(x, z) ?? 0) };
+        found = true;
+        break center;
+      }
+    }
+    if (!found) dropped.add(i);
+  }
+  return dropped.size ? poses.filter((_, i) => !dropped.has(i)) : poses;
 }

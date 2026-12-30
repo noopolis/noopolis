@@ -216,32 +216,38 @@ function drawVenusRomaEastWall(m: CitySolids, map: CityMap, f: LandmarkFrame, te
     const bayCenter = (spanV * (i + 0.5)) / bays;
     opening(m, eastEdge, {
       at: bayCenter, y: squareY + metres(2.3), width: metres(4.2), height: Math.min(metres(5.6), midY - squareY - metres(3.1)),
-      head: "round", glass: dark, frame: shade, arcSteps: 4,
+      head: "round", glass: dark, frame: shade, arcSteps: 14,
     });
   }
 
-  // Twin recessed double-flight staircases at the NE (side=-1) and SE (side=+1) corners, staying clear of roads/sidewalks.
+  // Twin recessed double-flight staircases at the NE (side=-1) and SE (side=+1) corners, open at step 1 to the square.
   const outerU0 = f.halfU - metres(1.05), outerU1 = f.halfU + metres(0.45);
   const innerU0 = recessU, innerU1 = f.halfU - metres(1.05);
+  const entrySpan = metres(2.8);
   for (const side of [-1, 1] as const) {
     const cornerV = side * f.halfV;
     const vAt = (d: number): number => cornerV - side * d;
     const vSpan = (d0: number, d1: number): [number, number] => [Math.min(vAt(d0), vAt(d1)), Math.max(vAt(d0), vAt(d1))];
-    // Back retaining wall behind the stairwell + outer corner pier + mid-level landing at the inner turn.
+    // Back retaining wall behind stairwell + inner corner pier (only behind upper flight so foot of stairs stays open).
     const [allV0, allV1] = vSpan(0, stairSpan);
     prism(m, subRect(f, recessU - metres(0.3), recessU + metres(0.05), allV0, allV1), footY, terraceH, shade, dress);
     const [pierV0, pierV1] = vSpan(0, metres(1.0));
-    prism(m, subRect(f, recessU, outerU1, pierV0, pierV1), footY, terraceH + metres(1.15), dress, dress);
+    prism(m, subRect(f, recessU, innerU1, pierV0, pierV1), footY, terraceH + metres(1.15), dress, dress);
+    // Open marble entry landing at the foot of the stairs (open directly onto the square and corner, zero parapet blocking step 1).
+    const [entryV0, entryV1] = vSpan(0, entrySpan);
+    prism(m, subRect(f, outerU0, outerU1, entryV0, entryV1), footY, squareY + metres(0.2), trav, stepMat);
+    prism(m, subRect(f, outerU1, outerU1 + metres(0.55), entryV0, entryV1), footY, squareY + metres(0.1), trav, stepMat);
     const [landV0, landV1] = vSpan(stairSpan - metres(2.6), stairSpan);
     prism(m, subRect(f, recessU, outerU1, landV0, landV1), footY, midY, trav, stepMat);
     prism(m, subRect(f, outerU1 - metres(0.35), outerU1, landV0, landV1), midY, midY + metres(1.05), dress, dress);
-    // Lower outer flight: 10 marble steps climbing from outer corner (squareY) inward to mid-landing (midY).
-    const steps = 10, run0 = metres(1.0), run1 = stairSpan - metres(2.6);
+    // Lower outer flight: 10 marble steps climbing from open entry landing (squareY + 0.2 m) inward to mid-landing (midY).
+    const steps = 10, run0 = entrySpan, run1 = stairSpan - metres(2.6);
     for (let s = 0; s < steps; s++) {
       const d0 = run0 + ((run1 - run0) * s) / steps, d1 = run0 + ((run1 - run0) * (s + 1)) / steps;
-      const [sv0, sv1] = vSpan(d0, d1), topY = squareY + ((midY - squareY) * (s + 1)) / steps;
-      prism(m, subRect(f, outerU0, outerU1 - metres(0.3), sv0, sv1), footY, topY, trav, stepMat);
-      prism(m, subRect(f, outerU1 - metres(0.3), outerU1, sv0, sv1), footY, topY + metres(0.95), dress, dress);
+      const [sv0, sv1] = vSpan(d0, d1), topY = squareY + metres(0.2) + ((midY - squareY - metres(0.2)) * (s + 1)) / steps;
+      const openFoot = s < 2;
+      prism(m, subRect(f, outerU0, openFoot ? outerU1 : outerU1 - metres(0.3), sv0, sv1), footY, topY, trav, stepMat);
+      if (!openFoot) prism(m, subRect(f, outerU1 - metres(0.3), outerU1, sv0, sv1), footY, topY + metres(0.85), dress, dress);
     }
     // Upper inner flight: 10 marble steps returning from mid-landing (midY) outward to terrace (terraceH).
     for (let s = 0; s < steps; s++) {
@@ -249,6 +255,25 @@ function drawVenusRomaEastWall(m: CitySolids, map: CityMap, f: LandmarkFrame, te
       const [sv0, sv1] = vSpan(d0, d1), topY = midY + ((terraceH - midY) * (s + 1)) / steps;
       prism(m, subRect(f, innerU0, innerU1, sv0, sv1), footY, topY, shade, stepMat);
     }
+  }
+
+  // Travertine terrace retaining wing north of the NE corner aligned with innerU1 so the NE stair foot stays wide open.
+  const wingLen = metres(22), wingBays = 5, wingDepth = metres(12);
+  for (let i = 0; i < wingBays; i++) {
+    const v1 = -f.halfV - (wingLen * i) / wingBays, v0 = -f.halfV - (wingLen * (i + 1)) / wingBays;
+    const vm = (v0 + v1) * 0.5;
+    let maxHillY = squareY + metres(1.8);
+    if (map.hasTerrain) {
+      for (const du of [recessU - wingDepth, recessU - wingDepth * 0.5, recessU, innerU1]) {
+        const [hx, hz] = f.at(du, vm);
+        const hy = GROUND_Y + map.groundOffset(hx, hz);
+        if (hy > maxHillY) maxHillY = hy;
+      }
+    }
+    const wallTop = Math.min(terraceH - metres(1.5), maxHillY + metres(0.9));
+    prism(m, subRect(f, recessU - wingDepth, innerU1, v0, v1), footY, wallTop, trav, dress);
+    prism(m, subRect(f, innerU1 - metres(0.2), innerU1 + metres(0.32), v0, v1), footY, squareY + metres(1.05), trav, dress);
+    prism(m, subRect(f, innerU1 - metres(0.25), innerU1 + metres(0.25), v0, v1), wallTop - metres(0.55), wallTop + metres(0.25), dress, dress);
   }
 }
 

@@ -6,20 +6,24 @@ import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { pinLook } from "../../../core/index.ts";
 import { citySolids, inFootprint } from "../../../shared/layout/index.ts";
+import { surfaceOf } from "../../../shared/three/index.ts";
 import { romeSociety } from "../../../../simulation/cities/index.ts";
-import { cityMap } from "./city-map-data.ts";
+import { cityMap, loadCityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import { GROUND_Y } from "./city-map-levels.ts";
+import { GROUND_Y, coverY } from "./city-map-levels.ts";
 import { cityMapScene } from "./city-map-scene.ts";
-import { groundSurfaceY } from "./city-ground-level.ts";
+import { groundSurfaceY, terrainLayerLift } from "./city-ground-level.ts";
 import { colosseumArrivals, colosseumSeating } from "./colosseum-crowd.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
 import { drawTempleVenusRoma } from "./rome-landmark-temples.ts";
 import { placeVisibleCrowd } from "./street-crowd-placement.ts";
 import { applyGroupFormations } from "./street-group-formation.ts";
+import { clearObstacles } from "./street-square-apart.ts";
 import { carriagewayBlock, squareOccupants } from "./street-square-life.ts";
 import { cityBackdrop } from "../three/city-backdrop.ts";
-import { Layer } from "../three/city-ground-layers.ts";
+import { GroundSink } from "../three/city-backdrop-sink.ts";
+import { drawTerrainPolygon } from "../three/city-backdrop-terrain.ts";
+import { LAYERS, Layer, groundPalette } from "../three/city-ground-layers.ts";
 import { shopLife } from "../view/ancient-shop-life.ts";
 import { crowdRoom } from "../view/crowd-ground.ts";
 import { outdoorAreas, withoutShowSeats } from "../view/park-activity.ts";
@@ -253,4 +257,90 @@ test("Area Colossei is flat paved travertine between Temple of Venus and Roma ea
     }
   }
   assert.ok(eastFootFaces >= 20, `Temple east wall and corner stairs must reach the 14.0 m square (got ${eastFootFaces} foot faces)`);
+
+  // East wall arches must be smooth round arches with >= 12 segments (>= 14 vertices on each arch opening face).
+  const eastArches = solids.faces.filter((face) => face.points.length >= 14 && face.points.every((p) => {
+    const du = (p[0]! - f.cx) * f.u[0] + (p[2]! - f.cz) * f.u[1];
+    return du >= f.halfU - 0.15;
+  }));
+  assert.ok(eastArches.length >= 7, `expected >= 7 round east-wall arches with >= 12 segments, got ${eastArches.length}`);
+
+  // Foot of both NE and SE staircases (d = 0..2.0 m, outer flight lane) stays open to the square (no blocking wall).
+  const outerU0 = f.halfU - 1.05 / CITY_UNIT, outerU1 = f.halfU + 0.45 / CITY_UNIT;
+  for (const side of [-1, 1] as const) {
+    const blockers = solids.faces.filter((face) => {
+      let minU = Infinity, maxU = -Infinity, minD = Infinity, maxD = -Infinity, maxY = -Infinity;
+      for (const p of face.points) {
+        const du = (p[0]! - f.cx) * f.u[0] + (p[2]! - f.cz) * f.u[1];
+        const dv = (p[0]! - f.cx) * f.v[0] + (p[2]! - f.cz) * f.v[1];
+        const d = side * (side * f.halfV - dv);
+        if (du < minU) minU = du; if (du > maxU) maxU = du;
+        if (d < minD) minD = d; if (d > maxD) maxD = d;
+        if (p[1]! > maxY) maxY = p[1]!;
+      }
+      return maxU > outerU0 + 0.05 && minU < outerU1 - 0.05 && minD < 1.9 / CITY_UNIT && maxD > 0.05 && maxY > squareY + 0.35 / CITY_UNIT;
+    });
+    assert.equal(blockers.length, 0, `TVR ${side < 0 ? "NE" : "SE"} stair foot must be open to the square`);
+  }
+});
+
+test("drawTerrainPolygon subdivides sloped terrain covers within 5 cm of the ground (fails without adaptive bend)", async () => {
+  await loadCityMap("athens");
+  const athens = cityMap("athens");
+  const agora = athens.cover.find((c) => c.name === "Athenian Agora")!;
+  const look = groundPalette("athens").cover[agora.kind];
+  const sink = new GroundSink(LAYERS, 1 << 12, athens.groundNormal);
+  const baseY = coverY(agora.kind);
+  drawTerrainPolygon(sink, Layer.cover, agora.rings, baseY, look.color, surfaceOf(look.surface, Math.PI / 4), athens);
+  const { ground, layers } = sink.result();
+  const stride = ground.length / layers.at(-1)!;
+  const lift = terrainLayerLift(Layer.cover);
+  let checked = 0;
+  for (let gx = 0; gx < 6; gx++) {
+    for (let gz = 0; gz < 6; gz++) {
+      const x = agora.box[0] + ((agora.box[1] - agora.box[0]) * (gx + 0.5)) / 6;
+      const z = agora.box[2] + ((agora.box[3] - agora.box[2]) * (gz + 0.5)) / 6;
+      if (!inFootprint([x, z], agora.rings)) continue;
+      let hitY = -Infinity;
+      for (let i = layers[Layer.cover]!; i < layers[Layer.cover + 1]!; i += 3) {
+        const a = i * stride, b = (i + 1) * stride, c = (i + 2) * stride;
+        const ax = ground[a]!, ay = ground[a + 1]!, az = ground[a + 2]!;
+        const bx = ground[b]!, by = ground[b + 1]!, bz = ground[b + 2]!;
+        const cx = ground[c]!, cy = ground[c + 1]!, cz = ground[c + 2]!;
+        const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+        if (Math.abs(d) < 1e-12) continue;
+        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+        const w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+        if (u < -1e-5 || w < -1e-5 || u + w > 1 + 1e-5) continue;
+        hitY = Math.max(hitY, u * ay + w * by + (1 - u - w) * cy);
+      }
+      assert.ok(Number.isFinite(hitY), `drawTerrainPolygon missed (${x.toFixed(1)},${z.toFixed(1)})`);
+      const cm = Math.abs(hitY - (baseY + lift + athens.groundOffset(x, z))) * CITY_UNIT * 100;
+      assert.ok(cm < 10, `drawTerrainPolygon bowed by ${cm.toFixed(1)} cm at (${x.toFixed(1)},${z.toFixed(1)})`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 10, `expected >= 10 Agora cover checks, got ${checked}`);
+});
+
+test("clearObstacles drops unplaceable poses and Colosseum arrivals walk round Meta Sudans", () => {
+  const blocked = clearObstacles(
+    [{ id: "p.0", x: 0, y: 0.33, z: 0, heading: 0, moving: false, activity: "browsing" }],
+    { id: "sq", x: 0, y: 0.33, z: 0, halfW: 2, halfD: 2, ring: [[-2, -2], [2, -2], [2, 2], [-2, 2]], obstructed: () => true },
+  );
+  assert.equal(blocked.length, 0, "unplaceable pose must be omitted from the square");
+
+  const map = cityMap("rome");
+  const col = map.buildings.find((b) => b.name === "Amphitheatrum Flavium")!;
+  const meta = map.buildings.find((b) => b.name === "Meta Sudans")!;
+  const seats = colosseumSeating(map, col);
+  const there = new Uint8Array(seats.length);
+  let checked = 0;
+  colosseumArrivals(map, col, 465, there, (sp) => {
+    if (sp.walled || !sp.at) return;
+    checked++;
+    assert.ok(!inFootprint([sp.at[0], sp.at[2]], meta.rings), `Colosseum arrival ${sp.index} entered Meta Sudans ring`);
+    assert.ok(Math.hypot(sp.at[0] - meta.centre[0], sp.at[2] - meta.centre[1]) * CITY_UNIT >= 8.0, `Colosseum arrival ${sp.index} entered Meta Sudans water basin`);
+  });
+  assert.ok(checked > 50, `expected > 50 Colosseum arrivals checked, got ${checked}`);
 });

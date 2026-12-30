@@ -57,6 +57,7 @@ import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
+import { attachGroundTriangles, releaseOtherGroundTriangles } from "./city-ground-triangles.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
@@ -149,6 +150,10 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const doral = doralDrawing(map.city);
   const paintings = ancientPaintingSpec(map);
   const usesPhotoFacades = hasPhotoFacades(map.city);
+  let streaming = false;
+  const groundTriangles = map.hasTerrain
+    ? attachGroundTriangles(map, index, (key) => groundOnly(map, index, key), () => streaming)
+    : (releaseOtherGroundTriangles(map), undefined);
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
@@ -168,8 +173,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       {
         size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
-        build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row))),
-        buildInSteps: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
+        build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row), column, row, groundTriangles)),
+        buildInSteps: (column, row) => {
+          streaming = true;
+          return groundTile(map, index, index.keyAt(GROUND_TILE, column, row), column, row, groundTriangles);
+        },
       },
       {
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
@@ -294,7 +302,20 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   };
 }
 
-function* groundTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {
+function* groundOnly(map: CityMap, index: BackdropIndex, key: number): WorkSteps<{ ground: Float32Array; layers: number[] } | undefined> {
+  const items = index.ground.get(key);
+  if (!items || !index.detail) return undefined;
+  return yield* drawGroundInSteps(map, index.detail, items, index.coverAt);
+}
+
+function* groundTile(
+  map: CityMap,
+  index: BackdropIndex,
+  key: number,
+  column: number,
+  row: number,
+  groundTriangles?: ReturnType<typeof attachGroundTriangles>,
+): WorkSteps<TileData> {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
   const spans = new Map<number, TileSpan>();
@@ -304,7 +325,9 @@ function* groundTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps
   drawBridgeArches(sink, map, items.ways);
   drawBridgeStructures(sink, map, items.ways);
   yield;
-  return { flats: sink.result(), props: sink.props, ...(spans.size && { spans }), ...(yield* drawGroundInSteps(map, index.detail, items, index.coverAt)) };
+  const drawn = yield* drawGroundInSteps(map, index.detail, items, index.coverAt);
+  groundTriangles?.ingest(column, row, drawn.ground, drawn.layers);
+  return { flats: sink.result(), props: sink.props, ...(spans.size && { spans }), ...drawn };
 }
 
 function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {

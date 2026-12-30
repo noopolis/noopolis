@@ -4,7 +4,7 @@
 import { visibleGroundBounds, type SceneCamera } from "../../../shared/layout/index.ts";
 import { renderLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { groundSurfaceY } from "../layout/city-ground-level.ts";
+import { groundSurfaceY, groundTrianglesVersion } from "../layout/city-ground-level.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import { ancientNight, type LitShop } from "../three/ancient-night.ts";
@@ -26,20 +26,21 @@ function company(pick: number): readonly (readonly [out: number, along: number, 
   return [[0.55, -0.28, Math.PI / 2 + 0.4, "listening"], [0.6, 0.28, -Math.PI / 2 - 0.4, "talking"], [1.02, 0.02 * side, 0, "listening"]];
 }
 
-const standing = new WeakMap<LitShop, readonly NightPose[]>();
+const standing = new WeakMap<LitShop, { version: number; poses: readonly NightPose[] }>();
 function people(map: CityMap, shop: LitShop, pick: number, index: number): readonly NightPose[] {
-  let made = standing.get(shop);
-  if (!made) {
+  const version = map.hasTerrain ? groundTrianglesVersion(map) : 0;
+  let cached = standing.get(shop);
+  if (!cached || cached.version !== version) {
     const { at: [x, z], out: [nx, nz] } = shop, inward = Math.atan2(-nz, -nx);
-    made = company(pick).map(([out, along, turn, activity], k): NightPose => {
+    const poses = company(pick).map(([out, along, turn, activity], k): NightPose => {
       // The point of a shop lies 0.4 before its wall.
       const px = x + nx * (out - 0.4) - nz * along, pz = z + nz * (out - 0.4) + nx * along;
       return { id: `shop.${index}.${k}`, mode: "walk", posture: "standing", moving: false, offstage: false, activity,
         at: [px, map.hasTerrain ? groundSurfaceY(map, px, pz) : WALK_Y, pz], heading: inward + turn };
     });
-    standing.set(shop, made);
+    standing.set(shop, (cached = { version, poses }));
   }
-  return made;
+  return cached.poses;
 }
 
 /** The people at the shops this camera sees. */

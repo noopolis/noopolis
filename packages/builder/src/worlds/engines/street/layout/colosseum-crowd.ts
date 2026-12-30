@@ -114,9 +114,68 @@ const takenBelow = (share: number): number => 1 - Math.sqrt(2 * .35 * .65 * (1 -
 const inBox = (rank: Rank, row: number, along: number, wide: number): boolean =>
   rowAt(rank, row).radius < 31.6 && [GATE.emperor, GATE.giver].some((gate) => apart(gate, along) * wide < BOX.half + .9);
 
+const outsideRings = new WeakMap<CityMap, readonly (readonly [x: number, z: number, r: number])[]>();
+function colosseumOutsideObstacles(map: CityMap, site: ColosseumSite): readonly (readonly [x: number, z: number, r: number])[] {
+  let list = outsideRings.get(map);
+  if (!list) {
+    const found: [number, number, number][] = [];
+    for (const b of map.buildings) {
+      if (b.hidden || b.outline || b.name === "Amphitheatrum Flavium" || !b.rings[0]?.length) continue;
+      if (Math.hypot(b.centre[0] - site.frame.cx, b.centre[1] - site.frame.cz) > 75) continue;
+      let maxR = 0;
+      for (const p of b.rings[0]) {
+        const d = Math.hypot(p[0] - b.centre[0], p[1] - b.centre[1]);
+        if (d > maxR) maxR = d;
+      }
+      if (b.name === "Meta Sudans") maxR = Math.max(maxR, 8 / M);
+      found.push([b.centre[0], b.centre[1], maxR + 0.7]);
+    }
+    outsideRings.set(map, (list = found));
+  }
+  return list;
+}
+
+/** Routes a Colosseum square approach smoothly around any nearby fountain ring or monument (e.g. Meta Sudans). */
+function detourOutside(raw: Point3[], site: ColosseumSite, map: CityMap): Point3[] {
+  const obstacles = colosseumOutsideObstacles(map, site);
+  if (!obstacles.length || raw.length < 2) return raw;
+  const cx = site.frame.cx, cz = site.frame.cz;
+  const deflect = (p: Point3, ox: number, oz: number, r: number, side: number): Point3 => {
+    const dx = p[0] - ox, dz = p[2] - oz, d = Math.hypot(dx, dz);
+    if (d >= r) return p;
+    // Push smoothly along the chosen side of the fountain ring so nobody crosses through the basin or outer kerb.
+    const rx = ox - cx, rz = oz - cz, rLen = Math.hypot(rx, rz) || 1;
+    const tx = (-rz / rLen) * side, tz = (rx / rLen) * side;
+    const ux = d > 1e-4 ? dx / d : tx, uz = d > 1e-4 ? dz / d : tz;
+    const bx = ux + tx * 0.45, bz = uz + tz * 0.45, bLen = Math.hypot(bx, bz) || 1;
+    const nx = ox + (bx / bLen) * (r + 0.08), nz = oz + (bz / bLen) * (r + 0.08);
+    return [nx, map.hasTerrain ? groundSurfaceY(map, nx, nz) : p[1], nz];
+  };
+  let pts = raw;
+  for (const [ox, oz, r] of obstacles) {
+    const touches = pts.some((p) => (p[0] - ox) ** 2 + (p[2] - oz) ** 2 < r * r);
+    if (!touches) continue;
+    const start = pts[0]!;
+    const cross = (ox - cx) * (start[2] - cz) - (oz - cz) * (start[0] - cx);
+    const side = cross >= 0 ? 1 : -1;
+    const curved: Point3[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const cur = deflect(pts[i]!, ox, oz, r, side);
+      if (curved.length) {
+        const prev = curved[curved.length - 1]!;
+        const mx = (prev[0] + cur[0]) * 0.5, mz = (prev[2] + cur[2]) * 0.5;
+        if ((mx - ox) ** 2 + (mz - oz) ** 2 < r * r) curved.push(deflect([mx, (prev[1] + cur[1]) * 0.5, mz], ox, oz, r, side));
+      }
+      curved.push(cur);
+    }
+    pts = curved;
+  }
+  return pts;
+}
+
 /** The whole way of one place, from the square to the row. */
 export function wayOfSeat(site: ColosseumSite, seat: ColosseumSeat, map?: CityMap): Way {
-  const { arch } = seat, outside: Point3[] = [], lane = (hash01(seat.id, 9) - .5) * .22;
+  const { arch } = seat, rawOutside: Point3[] = [], lane = (hash01(seat.id, 9) - .5) * .22;
   const seatGround = (bay: number, out: number, h: number): Point3 => {
     const p = site.at(bay, -out, h);
     if (!map?.hasTerrain) return p;
@@ -124,7 +183,8 @@ export function wayOfSeat(site: ColosseumSite, seat: ColosseumSeat, map?: CityMa
     // Inside the Colosseum's own 10 cm apron (out <= PAVING) step on the higher of apron and paving; outside stand on groundSurfaceY.
     return [p[0], out <= PAVING && site.free(bay, -out) ? Math.max(surface, p[1] + 0.1 / M) : surface, p[2]];
   };
-  for (let out = SQUARE; out > 6; out -= 1) outside.push(seatGround(arch + lane, out, site.ground(arch, -out)));
+  for (let out = SQUARE; out > 6; out -= 1) rawOutside.push(seatGround(arch + lane, out, site.ground(arch, -out)));
+  const outside = map ? detourOutside(rawOutside, site, map) : rawOutside;
   // Up the steps at the foot of the wall, as many as there are.
   const low = Math.min(0, site.ground(arch, -5)), run = Math.max(.1, -low / .3 * .42);
   outside.push(seatGround(arch + lane, 1.5 + run, low), site.at(arch + lane, -1.5, 0), site.at(arch + lane, PASSAGE, 0));

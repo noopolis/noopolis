@@ -7,7 +7,7 @@ import { ancientFinishes } from "./ancient-finishes.ts";
 import type { CityMap, MapCover } from "./city-map-data.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "./city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, WALK_Y, WAY_Y, coverY } from "./city-map-levels.ts";
-import { bridgeOffset } from "./city-map-terrain.ts";
+import { bridgeOffset, subdivideLine } from "./city-map-terrain.ts";
 import { SIDEWALK_WIDTH, deckWidth, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-width.ts";
 import { findCityById } from "./city-registry.ts";
 import { drawnPoints, isCarriageway } from "./city-way-drawn.ts";
@@ -18,7 +18,8 @@ export const GROUND_LAYER = {
 } as const;
 
 /** Small monotonic vertical lift per ground layer on 3D terrain so depth testing resolves overlaps cleanly without z-fighting. */
-export const terrainLayerLift = (layer: number): number => 0.02 + layer * 0.009;
+export const terrainLayerLift = (layer: number): number =>
+  layer === GROUND_LAYER.pit ? 0.070 : layer === GROUND_LAYER.kerb ? 0.072 : 0.02 + layer * 0.009;
 
 /** Per-kind carriageway vertical ordering matching wayProfile in city-detail-streets.ts. */
 export const WAY_SURFACE_LIFT: Readonly<Record<WayKind, number>> = {
@@ -71,8 +72,8 @@ interface IndexedSeg {
   readonly gateKerbY: number;
   readonly startPt?: Point2;
   readonly endPt?: Point2;
-  readonly cumStart: number;
-  readonly invTotalLen: number;
+  readonly tStart: number;
+  readonly tSpan: number;
 }
 
 interface GroundIndex {
@@ -88,6 +89,24 @@ interface GroundIndex {
 const cellKey = (gx: number, gz: number): number => (gx + 32768) * 65536 + gz + 32768;
 const nodeKey = (x: number, z: number): number => (Math.round(x * 10) + 131072) * 262144 + Math.round(z * 10) + 131072;
 const groundCache = new WeakMap<CityMap, GroundIndex>();
+export type GroundTriangleSampler = (x: number, z: number) => number | undefined;
+const triangleSamplers = new WeakMap<CityMap, GroundTriangleSampler>();
+const triangleVersions = new WeakMap<CityMap, number>();
+
+/** Registers or clears the exact drawn-ground triangle sampler for a terrain city. */
+export function registerGroundTriangles(map: CityMap, sampler: GroundTriangleSampler | undefined): void {
+  if (sampler) triangleSamplers.set(map, sampler);
+  else triangleSamplers.delete(map);
+  bumpGroundTrianglesVersion(map);
+}
+
+/** Advances the cached ground-triangle version when new terrain tiles finish building. */
+export function bumpGroundTrianglesVersion(map: CityMap): void {
+  triangleVersions.set(map, (triangleVersions.get(map) ?? 0) + 1);
+}
+
+/** Monotonic version counter for cached drawn-ground triangles on `map`. */
+export const groundTrianglesVersion = (map: CityMap): number => triangleVersions.get(map) ?? 0;
 
 function inRingXY(x: number, z: number, ring: readonly Point2[]): boolean {
   let inside = false;
@@ -154,8 +173,9 @@ function buildGroundIndex(map: CityMap): GroundIndex {
     const path = PATH_KINDS.has(way.kind);
     if (!carriageway && !path) continue;
     const bridge = !!(way.flags & WAY_BRIDGE);
-    const points = carriageway ? drawnPoints(map.ways, way) : way.points;
-    if (points.length < 2) continue;
+    const rawPoints = carriageway ? drawnPoints(map.ways, way) : way.points;
+    if (rawPoints.length < 2) continue;
+    const points = bridge ? subdivideLine(rawPoints, 6) : rawPoints;
     const half = wayHalfWidth(way);
     const deckHalf = bridge ? deckWidth(way) / 2 : half;
     const footStreet = !bridge && way.kind === "pedestrian" && !!way.name && !!lavaFoot?.includes(way.name);
@@ -173,14 +193,9 @@ function buildGroundIndex(map: CityMap): GroundIndex {
     const reach = Math.max(half, deckHalf, kerbs[0] || kerbs[1] ? walkReach : gateKerbReach) + 0.15;
     const squareSkip = !bridge && (way.kind === "pedestrian" || way.kind === "footway");
 
-    let totalLen = 0;
-    if (bridge) {
-      for (let i = 1; i < points.length; i++) totalLen += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]);
-      if (totalLen <= 0) totalLen = 1;
-    }
     const startPt = bridge ? points[0]! : undefined;
     const endPt = bridge ? points[points.length - 1]! : undefined;
-    let cum = 0;
+    const nSeg = Math.max(1, points.length - 1);
     const lastSeg = points.length - 2;
     for (let i = 0; i <= lastSeg; i++) {
       const a = points[i]!, b = points[i + 1]!;
@@ -195,9 +210,8 @@ function buildGroundIndex(map: CityMap): GroundIndex {
         hasLeftKerb: kerbs[0], hasRightKerb: kerbs[1], carriageway, path, bridge, squareSkip, roadBaseY,
         gateKerbReach2: gateKerbReach * gateKerbReach, gateKerbY,
         ...(startPt && { startPt }), ...(endPt && { endPt }),
-        cumStart: cum, invTotalLen: bridge ? 1 / totalLen : 0,
+        tStart: i / nSeg, tSpan: 1 / nSeg,
       };
-      cum += len;
       const x0 = Math.floor((Math.min(a[0], b[0]) - reach) / WAY_CELL);
       const x1 = Math.floor((Math.max(a[0], b[0]) + reach) / WAY_CELL);
       const z0 = Math.floor((Math.min(a[1], b[1]) - reach) / WAY_CELL);
@@ -245,10 +259,18 @@ export function onBridgeDeck(map: CityMap, x: number, z: number): boolean {
 
 /**
  * Exact drawn ground surface elevation at `(x, z)` in world units.
- * Matches depth-tested terrain tiles (`city-ground.ts`, `city-ground-ways.ts`, `city-ground-walk-cut.ts`):
- * bare land, land cover, footpaths, carriageways (and bridge decks), raised or flush sidewalks and kerbs.
+ * Queries the shared drawn-ground tile triangles when registered (matching WebGL ground tiles identically),
+ * falling back to `groundSurfaceYFast` in workers or before tiles build.
  */
 export function groundSurfaceY(map: CityMap, x: number, z: number): number {
+  if (!map.hasTerrain) return WALK_Y;
+  const sampled = triangleSamplers.get(map)?.(x, z);
+  if (sampled !== undefined) return sampled;
+  return groundSurfaceYFast(map, x, z);
+}
+
+/** Analytical terrain ground surface elevation matching drawn ground layers without building tile meshes. */
+export function groundSurfaceYFast(map: CityMap, x: number, z: number): number {
   if (!map.hasTerrain) return WALK_Y;
   const index = groundIndexOf(map);
   const baseH = map.groundOffset(x, z);
@@ -291,9 +313,12 @@ export function groundSurfaceY(map: CityMap, x: number, z: number): number {
 
     if (s.bridge) {
       if (d2 > s.deckHalf2) continue;
-      const tAlong = (s.cumStart + s.len * t) * s.invTotalLen;
-      const arch = bridgeOffset(s.startPt!, s.endPt!, tAlong, map.groundOffset, 0.55);
-      const h = index.hasStreetStep ? Math.max(arch, baseH) : arch;
+      // Match city-ground-ways emitRibbon linear interpolation between vertex heights at segment endpoints.
+      const ha = bridgeOffset(s.startPt!, s.endPt!, s.tStart, map.groundOffset, 0.55);
+      const hb = bridgeOffset(s.startPt!, s.endPt!, s.tStart + s.tSpan, map.groundOffset, 0.55);
+      const h0 = index.hasStreetStep ? Math.max(ha, map.groundOffset(s.ax, s.az)) : ha;
+      const h1 = index.hasStreetStep ? Math.max(hb, map.groundOffset(s.ax + s.dx, s.az + s.dz)) : hb;
+      const h = h0 + (h1 - h0) * t;
       const deckY = BRIDGE_Y + 0.002 + terrainLayerLift(GROUND_LAYER.minor) + h;
       if (s.carriageway && d2 <= s.half2) {
         onCarriageway = true;

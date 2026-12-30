@@ -4,11 +4,12 @@ import type { MapBox, MapRings } from "./city-map-buildings.ts";
 import { boxOf } from "./city-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-// Bounded on the west strictly along the Temple of Venus and Roma east retaining wall ([185.0, 71.7] -> [170.9, 106.5]),
-// tucked 0.2 u under the wall plinth so no bare earth shows and never entering the elevated temple podium interior.
+// Bounded on the west along the Temple of Venus and Roma east wall ([185.0, 71.7] -> [170.9, 106.5])
+// and its north-east terrace retaining wing ([188.6, 62.6] -> [185.0, 71.7]), strictly on the flat 14.0 m floor.
 export const AREA_COLOSSEI_RING: readonly Point2[] = [
   [184.8, 71.7],
-  [193.5, 67.2],
+  [188.6, 63.0],
+  [196.0, 64.5],
   [216.0, 73.0],
   [234.0, 74.0],
   [238.5, 106.5],

@@ -1,10 +1,13 @@
 import type { TrafficPose } from "../../../shared/three/index.ts";
-import { inFootprint } from "../../../shared/layout/index.ts";
-import { cityMap } from "../layout/city-map-data.ts";
+import { boxCells, inFootprint } from "../../../shared/layout/index.ts";
+import { cityMap, type CityMap } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { groundSurfaceY } from "../layout/city-ground-level.ts";
-import { nearestOnRing } from "../layout/city-map-plane.ts";
+import { boxOf, nearestOnRing } from "../layout/city-map-plane.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CrowdPlaceArea } from "../layout/street-crowd-index.ts";
+import { ancientNight } from "../three/ancient-night.ts";
+import { hasAncientNight } from "../three/ancient-props.ts";
 import { squareObstacles } from "./crowd-ground.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 
@@ -52,12 +55,66 @@ const riseFrom = (city: string, baseY: number) => (px: number, pz: number): numb
 export const withoutShowSeats = (areas: readonly CrowdPlaceArea[]): CrowdPlaceArea[] =>
   areas.map((area) => area.seats?.some((seat) => seat.shell) ? { ...area, seats: area.seats.filter((seat) => !seat.shell) } : area);
 
-/** Whether a group standing here would reach a house, or the steps round the foot of the Colosseum: spots keep clear of both. */
+/** Whether a group standing here would reach a house, the steps round the Colosseum, a fountain basin, water, tree or brazier. */
 const GROUP = 2, STEPS = 5;
-const beside = (city: string) => (x: number, z: number): boolean => {
+type SpotObstacle = readonly [x: number, z: number, r2: number];
+const spotGridCache = new WeakMap<CityMap, (x: number, z: number) => readonly SpotObstacle[]>();
+
+function ancientSpotObstacles(map: CityMap): (x: number, z: number) => readonly SpotObstacle[] {
+  let grid = spotGridCache.get(map);
+  if (!grid) {
+    const items: SpotObstacle[] = [];
+    const push = (x: number, z: number, rM: number): void => {
+      const r = rM / CITY_UNIT;
+      items.push([x, z, r * r]);
+    };
+    for (const t of map.trees) push(t[0], t[1], 0.75);
+    for (const f of map.furniture) if (f.kind !== "crossing") push(f.at[0], f.at[1], 0.85);
+    if (hasAncientNight(map.city)) {
+      for (const l of ancientNight(map).lamps) if (l.kind === "fire-basket") push(l.at[0], l.at[1], 0.9);
+    }
+    const meta = map.buildings.find((b) => b.name === "Meta Sudans");
+    if (meta) push(meta.centre[0], meta.centre[1], 8.8);
+    grid = boxCells(items, ([x, z, r2]) => { const r = Math.sqrt(r2); return [x - r, x + r, z - r, z + r]; }, 8);
+    spotGridCache.set(map, grid);
+  }
+  return grid;
+}
+
+const waterBoxCache = new WeakMap<CityMap, readonly { box: readonly [number, number, number, number]; rings: CityMap["water"][number] }[]>();
+function boxedWater(map: CityMap) {
+  let list = waterBoxCache.get(map);
+  if (!list) {
+    list = map.water.filter((r) => r[0]?.length).map((rings) => ({ box: boxOf(rings[0]!), rings }));
+    waterBoxCache.set(map, list);
+  }
+  return list;
+}
+
+const beside = (city: string) => {
   const map = cityMap(city);
-  return map.buildingsNear(x, z, STEPS).some((b) => !b.outline && !b.hidden && !!b.rings[0]
-    && (inFootprint([x, z], b.rings) || nearestOnRing([x, z], b.rings[0]).distance < (b.name === "Amphitheatrum Flavium" ? STEPS : GROUP)));
+  const ancient = hasAncientNight(city);
+  const waters = ancient ? boxedWater(map) : undefined;
+  const spots = ancient ? ancientSpotObstacles(map) : undefined;
+  return (x: number, z: number): boolean => {
+    if (map.buildingsNear(x, z, STEPS).some((b) => !b.outline && !b.hidden && !!b.rings[0]
+      && (inFootprint([x, z], b.rings) || nearestOnRing([x, z], b.rings[0]).distance < (b.name === "Amphitheatrum Flavium" ? STEPS : GROUP)))) {
+      return true;
+    }
+    if (waters) {
+      for (let i = 0; i < waters.length; i++) {
+        const { box, rings } = waters[i]!;
+        if (x >= box[0] && x <= box[1] && z >= box[2] && z <= box[3] && inFootprint([x, z], rings)) return true;
+      }
+    }
+    if (spots) {
+      for (const [ox, oz, r2] of spots(x, z)) {
+        const dx = x - ox, dz = z - oz;
+        if (dx * dx + dz * dz < r2) return true;
+      }
+    }
+    return false;
+  };
 };
 
 function wallsOf(city: string): (x: number, z: number) => boolean {

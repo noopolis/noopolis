@@ -19,11 +19,26 @@ import { streetCells } from "./city-terrain-streets.ts";
 const PLINTH_STONE: Rgb = rgb("#9d917e");
 const BASE_STEP = 6;
 const COVER_STEP = 6;
-const RIVERBED_DROP = 1.4;
+const RIVERBED_DROP = 0.7;
+const DATUM_WATER_MAX_OFFSET = 0.35;
 
-function inMapWater(map: CityMap, x: number, z: number): boolean {
-  for (const rings of map.water) {
-    if (inFootprint([x, z], rings)) return true;
+/** Water polygons that sit at the map's water datum (rivers/lakes at WATER_Y, excluding elevated hillside streams). */
+function datumWatersOf(map: CityMap): readonly (readonly (readonly Point2[])[])[] {
+  return map.water.filter((rings) => {
+    const outer = rings[0];
+    if (!outer?.length) return false;
+    let minH = Infinity;
+    for (let i = 0; i < outer.length; i++) {
+      const h = map.groundOffset(outer[i]![0], outer[i]![1]);
+      if (h < minH) minH = h;
+    }
+    return minH < DATUM_WATER_MAX_OFFSET;
+  });
+}
+
+function inWaterList(waters: readonly (readonly (readonly Point2[])[])[], x: number, z: number): boolean {
+  for (let i = 0; i < waters.length; i++) {
+    if (inFootprint([x, z], waters[i]!)) return true;
   }
   return false;
 }
@@ -120,7 +135,8 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   const city = findCityById(map.city);
   const landmarks = (city ? areasOn(city, map) : []).filter((a) => a.role === "landmark").map((a) => a.at);
   const plateaus = map.terrainPlateaus;
-  const hasWater = map.water.length > 0;
+  const datumWater = datumWatersOf(map);
+  const hasWater = datumWater.length > 0;
   const byStreets = streets && streetCells(map, streets, l, n, dx, dz, cols, rows, squares);
   const wantFine = !!byStreets || (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;
 
@@ -134,11 +150,11 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
         const x0 = l + col * dx, cx = x0 + 0.5 * dx;
         let lvl = 0;
         if (hasWater) {
-          const w00 = inMapWater(map, x0, z0);
-          const w10 = inMapWater(map, x0 + dx, z0);
-          const w01 = inMapWater(map, x0, z0 + dz);
-          const w11 = inMapWater(map, x0 + dx, z0 + dz);
-          const wc = inMapWater(map, cx, cz);
+          const w00 = inWaterList(datumWater, x0, z0);
+          const w10 = inWaterList(datumWater, x0 + dx, z0);
+          const w01 = inWaterList(datumWater, x0, z0 + dz);
+          const w11 = inWaterList(datumWater, x0 + dx, z0 + dz);
+          const wc = inWaterList(datumWater, cx, cz);
           const anyWet = w00 || w10 || w01 || w11 || wc;
           const allWet = w00 && w10 && w01 && w11 && wc;
           if (anyWet && !allWet) lvl = 2;
@@ -180,7 +196,7 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   }
 
   const sample = (x: number, z: number): SampledVertex => {
-    const wet = hasWater && inMapWater(map, x, z);
+    const wet = hasWater && inWaterList(datumWater, x, z);
     const h = wet ? -RIVERBED_DROP : map.groundOffset(x, z);
     const normal = wet ? ([0, 1, 0] as const) : map.groundNormal(x, z);
     return { x, y: GROUND_Y + h, z, color: vertexTerrainColor(Math.max(0, h), normal, colorSpec, look.color), normal };
@@ -274,8 +290,9 @@ export function drawTerrainFallbackLand(sink: BackdropSink, map: CityMap, color:
   const cols = Math.max(1, Math.ceil((r - l) / step));
   const rows = Math.max(1, Math.ceil((f - n) / step));
   const dx = (r - l) / cols, dz = (f - n) / rows;
-  const hasWater = map.water.length > 0;
-  const landY = (x: number, z: number): number => GROUND_Y + (hasWater && inMapWater(map, x, z) ? -RIVERBED_DROP : map.groundOffset(x, z));
+  const datumWater = datumWatersOf(map);
+  const hasWater = datumWater.length > 0;
+  const landY = (x: number, z: number): number => GROUND_Y + (hasWater && inWaterList(datumWater, x, z) ? -RIVERBED_DROP : map.groundOffset(x, z));
   for (let row = 0; row < rows; row++) {
     const z0 = n + row * dz, z1 = n + (row + 1) * dz;
     for (let col = 0; col < cols; col++) {

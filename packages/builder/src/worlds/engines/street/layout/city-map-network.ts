@@ -5,7 +5,7 @@ import { StreetGraph, type StreetNode } from "../../../shared/layout/index.ts";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./city-map-levels.ts";
-import { groundSurfaceY } from "./city-ground-level.ts";
+import { groundSurfaceYFast } from "./city-ground-level.ts";
 import { bridgeOffset, subdivideLine } from "./city-map-terrain.ts";
 import { wayHalfWidth } from "./city-map-way-width.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
@@ -125,13 +125,13 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
   const terrain = !!elevAt;
-  const walkY = (p: Point2): number => map?.hasTerrain ? groundSurfaceY(map, p[0], p[1]) : WALK_Y + (elevAt ? elevAt(p[0], p[1]) + 0.06 : 0);
+  const walkY = (p: Point2): number => map?.hasTerrain ? groundSurfaceYFast(map, p[0], p[1]) : WALK_Y + (elevAt ? elevAt(p[0], p[1]) + 0.06 : 0);
   const walkPointAt = (p: Point2): Point3 => at(p, walkY(p));
   const roadY = (p: Point2): number => ROAD_Y + (elevAt ? elevAt(p[0], p[1]) + 0.08 : 0);
   const wayLift = (way: MapWay, points: readonly Point2[], idx: number, baseY: number): number => {
     const p = points[idx]!;
     if (!elevAt) return baseY;
-    if (baseY === WALK_Y && map?.hasTerrain) return groundSurfaceY(map, p[0], p[1]);
+    if (baseY === WALK_Y && map?.hasTerrain) return groundSurfaceYFast(map, p[0], p[1]);
     if ((way.flags & WAY_BRIDGE) && points.length >= 2) {
       return baseY + 0.08 + bridgeOffset(points[0]!, points.at(-1)!, idx / Math.max(1, points.length - 1), elevAt, 0.55);
     }

@@ -79,9 +79,11 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
   const seen = (): boolean => {
     const x = at[0]!, z = at[2]!;
     if (placed >= most || at[5] || x < minX || x > maxX || z < minZ || z > maxZ || (view && !inGroundView(view, x, z))) return false;
-    if (crowd.room.wall(x, z)) return false;
     const gy = crowd.room.groundY(x, z);
-    if (gy !== undefined) at[1] = gy;
+    if (gy !== undefined) {
+      if (crowd.room.wall(x, z)) return false;
+      at[1] = gy;
+    }
     return true;
   };
   for (let lane = 0; lane < lanes; lane++) {
