@@ -5,7 +5,7 @@ import { earlierExchange } from "./society-earlier-exchange.ts";
 import { TEXT_ONLY } from "./society-phone.ts";
 import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
-import { isGroceryItem } from "./society-home-rooms.ts";
+import { isGroceryItem, walkingSecondsLeft } from "./society-home-rooms.ts";
 import type { HeardLine, World, WorldEntry } from "./society-world.ts";
 
 const agreement = /\b(?:I['’]ll|we['’]ll|I(?: am|['’]m) going to|agreed|promise|deal|I won['’]t|we won['’]t|let['’]s)\b/i;
@@ -190,11 +190,12 @@ export function physicalContext(world: World, id: string, view: WorldView) {
   const place = world.placeOf(id);
   if (!place) return "";
   const spot = world.of(id).spot ?? world.roomOf(id);
+  const remaining = walkingSecondsLeft(world, id);
   const hot = place.kind === "home" && world.zoneOf(id) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
     ? world.homeProps.drink(place.id) : undefined;
   const { near, far } = audibleRange(world, id, "normal");
   return [
-    spot ? "Here: " + spot + "." : "",
+    remaining ? "Walking into the " + spot + ". About " + Math.ceil(remaining) + "s before you can reach things or move on." : spot ? "Here: " + spot + "." : "",
     world.roomOf(id) === "open room" ? "The kitchen, bed and living area share one open room. You can see and talk across it. Walk to the same area to pass something." : "",
     ...(place?.kind === "home" && world.zoneOf(id) === "kitchen" && world.of(id).items.some(isGroceryItem)
       ? [world.propContext(id).marked ? "Unpack groceries keeps packages marked for others in your hands. Unpack all groceries puts even those in this pantry."

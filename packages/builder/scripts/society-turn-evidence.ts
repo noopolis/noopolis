@@ -1,3 +1,4 @@
+import { walkingSecondsLeft } from "./society-home-rooms.ts";
 import { addressCue } from "./society-speech-delivery.ts";
 import { clockReceipt } from "./society-wait-clock.ts";
 import { briefEntries } from "./society-room-contacts.ts";
@@ -67,15 +68,16 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const contacts = phone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
   const past = recentExperience(world, id, view.minute, audibleFor(world, id, view.minute).selected);
   const atHome = world.placeOf(id)?.kind === "home";
+  const walking = walkingSecondsLeft(world, id) > 0;
   const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
-  const pickups = atHome ? (reachable?.length ? "Within reach to take now: " + reachable.join(", ") + "."
+  const pickups = atHome ? (reachable?.length ? (walking ? "In sight ahead: " : "Within reach to take now: ") + reachable.join(", ") + "."
     : "Nothing is laid out or held out for you to take.") : "";
   const paused = atHome ? world.workProgress.describe(id, world.placeOf(id)?.id ?? "", world.roomOf(id) ?? "", world.seconds()) : [];
   const ongoing = world.speech.inProgress(id).length ? SPEECH_UNDERWAY : "";
   const context = [physicalContext(world, id, view), ...briefEntries(world, id).map(e => e.note), applauseInRange(view, world, id) ? APPLAUSE_CUE : "", ongoing, pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
-    parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",
+    parts.things.length ? (walking ? "Visible ahead: " : "Available here: ") + parts.things.join(", ") + "." : "",
     parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
     contacts.length ? "Phone contacts: " + contacts.join(", ") + "." : "",
     view.where(id).moving ? "Already travelling. Wait for arrival before acting at the destination." : "",

@@ -4,6 +4,17 @@ import { workHint, workPeriod } from "./society-work-progress.ts";
 import { HOME_SURFACES, householdSurfaceArea, pantryStaple } from "@noopolis/model";
 import type { PlaceKind } from "./society-bodies.ts";
 
+export const ROOM_WALK_SECONDS = 10;
+
+/** The entrance is already within sight and earshot. Finish approaching before
+ * changing destination or handling things there. Both drivers use this clock. */
+export function walkingSecondsLeft(world: { seconds(): number; roomWalks: ReadonlyMap<string, number> }, id: string) {
+  const began = world.roomWalks.get(id);
+  if (began === undefined) return 0;
+  const elapsed = world.seconds() - began;
+  return elapsed < 0 ? 0 : Math.max(0, ROOM_WALK_SECONDS - elapsed);
+}
+
 export const HOME_ROOMS = ["kitchen", "living room", "bedroom", "bathroom"] as const;
 export type HomeRoom = (typeof HOME_ROOMS)[number];
 

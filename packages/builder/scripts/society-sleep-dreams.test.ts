@@ -192,6 +192,9 @@ describe("circadian sleep physiology, arousal, habits, and Jungian dreaming", ()
     expect(sleep.stateOf("mara")!.caffeineUntilMin).toBeGreaterThan(23 * 60 + 10);
 
     await call("go", { to: "bedroom" });
+    expect(await call("use", { thing: "bed", action: "sleep" })).toContain("still walking");
+    expect(sleep.isAsleep("mara")).toBe(false);
+    view.simTimeSec = world.seconds() + 10;
     expect(await call("use", { thing: "bed", action: "sleep" })).toContain("fall asleep");
     expect(sleep.isAsleep("mara")).toBe(true);
     expect(world.sleeping("mara")).toBe(true);

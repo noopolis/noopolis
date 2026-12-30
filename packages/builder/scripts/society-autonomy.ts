@@ -1,3 +1,4 @@
+import { walkingSecondsLeft } from "./society-home-rooms.ts";
 import { decisionClock } from "./society-decision-clock.ts";
 import { remainingWait, withClockWait } from "./society-wait-clock.ts";
 import { applauseInRange, streetSound } from "./society-public-sound.ts";
@@ -151,6 +152,7 @@ export function createAutonomy(options: AutonomyOptions) {
     // Only a clock reset invalidates due times. Busy agents and rooms already limit outstanding work.
     if (now < prevNowSec - 5) {
       signals.clear();
+      world.roomWalks.clear();
       for (const agent of world.state.values()) { agent.waitingFor = undefined; delete agent.clockWait; }
       quietUntilSec.clear();
       clock.reset();
@@ -179,13 +181,11 @@ export function createAutonomy(options: AutonomyOptions) {
       const me = world.of(spec.id);
       // A speaker finishes their own line. Listeners can still react to independent events.
       if ((me.said.at(-1)?.untilSec ?? 0) > now) continue;
-      const walked = world.seconds() - (world.roomWalks.get(spec.id) ?? -Infinity);
-      if (walked >= 0 && walked <= 10) continue;
       checkScheduleLegs(spec, at);
       if (signals.get(spec.id)?.reason === "shared table" && !table.stillVisible(spec.id, now)) signals.forgetSignal(spec.id);
       const signal = signals.get(spec.id);
-      // Do not interrupt an agent mid-walk unless an urgent signal (text, emergency, health) arrived.
-      if (here.moving && (!signal || signal.priority < 3)) continue;
+      // A call can reach a walker. Movement still constrains what the body can do.
+      if ((here.moving || walkingSecondsLeft(world, spec.id) > 0) && (!signal || signal.priority < 3)) continue;
       const roomKey = roomKeyOf(spec.id, here.place);
       if (signal) {
         if (now < signal.readySec) continue;

@@ -8,7 +8,7 @@ import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-paylo
 import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
-import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
+import { homeRoomOf, resolveHomeRoom, ROOM_WALK_SECONDS, walkingSecondsLeft } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
 import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
@@ -173,10 +173,6 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       return speechFeedback(world, agentId, volume);
     };
 
-  const walking = () => {
-    const elapsed = world.seconds() - (world.roomWalks.get(agentId) ?? -Infinity);
-    return elapsed >= 0 && elapsed < 10;
-  };
   const go: Handler = (params) => {
       const asked = parseCompanionGo(str(params, "to"), who), to = asked.placeQuery;
       const companionIds = (asked.companionIds ?? []).filter((id) => id !== agentId), [companionId] = companionIds;
@@ -241,13 +237,12 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (place && homeRoom && !sameRoomSpot) {
         const agent = me();
         if (world.zoneOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
-        if (walking()) return "You are still walking to the " + agent.spot + ".";
         const blocked = homeRoom === "bathroom" && world.bathroomRefusal(agentId);
         if (blocked) return blocked;
         world.roomWalks.set(agentId, world.seconds());
         Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: world.roomOf(agentId), durationSec: 10,
+        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: world.roomOf(agentId), durationSec: ROOM_WALK_SECONDS,
           ...entryObservation(world, agentId, priorRoom) });
         options.onSpot?.(agentId, place.id, homeRoom);
         options.acted(agentId, "walks into the " + homeRoom);
@@ -260,12 +255,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const spot = sameRoomSpot?.name ?? (place && !followed && world.find(place.setup.spots.map((entry) => entry.name), to));
       if (place && spot) {
         const agent = me();
-        if (sameRoomSpot && walking()) return "You are still walking to the " + agent.spot + ".";
         if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
         const zone = homeRoomOf(place.kind, spot);
         const changedRoom = zone && zone !== world.zoneOf(agentId);
         if (changedRoom) {
-          if (walking()) return "You are still walking to the " + agent.spot + ".";
           const blocked = zone === "bathroom" && world.bathroomRefusal(agentId);
           if (blocked) return blocked;
           world.roomWalks.set(agentId, world.seconds());
@@ -275,7 +268,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (changedRoom) options.wake(agentId, "moved room");
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
         const room = world.roomOf(agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }), ...entryObservation(world, agentId, priorRoom) });
+        world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }), ...(changedRoom && { durationSec: ROOM_WALK_SECONDS }), ...entryObservation(world, agentId, priorRoom) });
         options.onSpot?.(agentId, place.id, world.zoneOf(agentId) ?? spot);
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
@@ -364,8 +357,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       const start = world.record.length;
       const staged: (() => void)[] = [], readId = "inbox-" + agentId + "-" + start;
-      const { result, readStatus } = verb === "read"
-        ? await read(params, readId, show => staged.push(show)) : { result: await handlers[verb](params), readStatus: undefined };
+      const approaching = walkingSecondsLeft(world, agentId) > 0 && ["go", "leave", "use", "hand", "take"].includes(verb);
+      const { result, readStatus } = verb === "read" ? await read(params, readId, show => staged.push(show))
+        : { result: approaching ? "You are still walking to the " + spot + "." : await handlers[verb](params), readStatus: undefined };
       // A later mailbox can fail or answer on another tick. Commit first displays with the result.
       for (const show of staged) show();
       const effects = world.record.slice(start).filter(e => e.agent === agentId);

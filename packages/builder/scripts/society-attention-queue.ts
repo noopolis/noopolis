@@ -1,3 +1,4 @@
+import { walkingSecondsLeft } from "./society-home-rooms.ts";
 import type { AgentState } from "./society-world-types.ts";
 import type { WorldView } from "./society-bodies.ts";
 import type { World, WorldEntry } from "./society-world.ts";
@@ -56,6 +57,13 @@ export function attentionQueue(world: World, view: WorldView) {
   const settled = (id: string, events: readonly WorldEntry[], now: number, waitingFor?: string) => {
     const pending = follow.get(id);
     if (!pending?.interrupted) return;
+    // An unqualified pause while approaching cannot stand in for the first
+    // decision within reach. A specific wait still overrides that check.
+    if (pending.signal.reason === "moved room" && !waitingFor && walkingSecondsLeft(world, id)
+      && events.some(e => e.kind === "wait") && !events.some(e => e.kind === "wait" && e.for)) {
+      pending.interrupted = false;
+      return;
+    }
     // The handler for a new location installs a fresh timer before this callback runs.
     const conversed = events.some(e => ["say", "phone", "post"].includes(e.kind));
     const chose = events.some(e => ["wait", "go", "spot", "leave", "board", "used", "take", "hand", "pick", "bank", "leave-item"].includes(e.kind));

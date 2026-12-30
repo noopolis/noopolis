@@ -177,6 +177,7 @@ describe("shared kitchen", () => {
       where[id] = { place: "home-vega", moving: false };
       await call(id, "go", { to: "kitchen" });
     }
+    clock.simTimeSec += 10;
     await call("lucia", "use", { thing: "kettle", action: "make mate" });
     expect(world.homeProps.kettleNote("home-rosa", clock.minute)).toBeUndefined();
     expect(world.homeProps.kettleNote("home-vega", clock.minute)).toContain("just made mate");
@@ -201,9 +202,10 @@ describe("shared kitchen", () => {
   });
 
   it("gates unpacking on carried goods in perception, grammar and execution", async () => {
-    const { world, where, call } = shopFixture();
+    const { world, where, call, clock } = shopFixture();
     where.lucia = { place: "home-vega", moving: false };
     await call("lucia", "go", { to: "kitchen" });
+    clock.simTimeSec += 10;
     const unpack = () => call("lucia", "use", { thing: "table", action: "unpack groceries" });
     const actions = () => world.targets("lucia").dependent?.["use.action"]?.options.table;
     expect(world.wakeInput("lucia", extra).things.join()).not.toContain("unpack groceries");
