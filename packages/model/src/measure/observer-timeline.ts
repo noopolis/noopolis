@@ -140,6 +140,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   });
   const review = audit.review;
   const pairs = [
+    ...review.householdTiming?.episodes.matches.map(({ first: a, second: b }) =>
+      pair({ earlier: Math.min(a.t, b.t), t: Math.max(a.task.t, b.task.t) }, a.agent + " and " + b.agent
+        + " · parallel exchanges in separate homes then " + a.task.label + " for " + a.task.duration + "s")) ?? [],
     ...review.drinks.flatMap(r => r.nextSec === null ? [] : [pair({ earlier: r.earlier, t: r.earlier + r.nextSec },
       r.agent + " · drink " + (r.timed ? r.status + " " + (r.elapsedSec ?? "?") + "s" : "instant") + " · next decision after "
       + r.nextSec + "s (" + r.source + ")" + (r.nextTaskSec === null ? "" : " · next task after " + r.nextTaskSec + "s"))]),

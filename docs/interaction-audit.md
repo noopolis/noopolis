@@ -135,3 +135,21 @@ At 09:38:12 in V52, Bruno asked about biscuits and Alma about cookies in differe
 **Plan for retrospective screening.** Use the first 59 recordings. Count tasks initiated at home by residents within one second of the same label and duration starting in a different household. Separately identify a resident addressing another, a direct return in one to five seconds, then the first speaker starting a timed task within five seconds of the return. Compare these sequences across homes, requiring aligned starts and equal delays, task labels and durations. Keep word access, movement, arrival, clock source and child status as observations. No lexical matching or assumption that an action was caused by the reply.
 
 For a time-shift comparison, order each pair of homes by identifier. Keep the first home's clock fixed. Shift the other home's whole sequence by each integer offset of 5 to 60 seconds in either direction. For the comparison, allow an anchor in the first home only if its full search range is observable. Show edge cases separately. The clocks share calendar events and schedules. The 112 offsets are sensitivity checks on the same recordings. They cannot supply independent trials or a calibrated significance level. The original example was selected after inspection.
+
+**Findings.** [Household timing](../packages/model/src/measure/household-timing.ts) uses the allocation scene's roster as a common reference across these recordings. Earlier variants need not match that exact scene. There were 3,806 resident starts, 165,975 cross-home pairs and 248 starts within a second of each other. Of those 248, 39 matched on label and duration, in 21 recordings. Seventeen coincided to the second. Excluding edge anchors leaves 32 matches across 19 recordings. The 112 clock shifts gave 6 to 30, averaging 17.24.
+
+| Retrospective sensitivity check | Starts | Matches away from edges | Range after shifts | Average after shifts |
+| --- | ---: | ---: | ---: | ---: |
+| Each person's duration explicitly chosen | 640 | 2 | 0–2 | 0.21 |
+| Both durations supplied by default | 2,237 | 28 | 5–25 | 13.94 |
+| Omit pouring | 3,341 | 19 | 3–22 | 9.21 |
+| Omit window actions | 3,403 | 21 | 4–28 | 14.84 |
+| Omit first five minutes, reset edge calculation | 2,773 | 14 | 0–13 | 6.16 |
+| Omit both first five minutes and windows | 2,416 | 3 | 0–10 | 4.01 |
+| Retain first recording per seed in the study list | 1,672 | 17 | 2–16 | 8.13 |
+
+Thirteen of the 32 interior matches were pours, 12 within five minutes of the start on the anchor clock. In nine pairs both people began pouring the second another task ended. Twelve pairs had at least one such start. The two pairs with explicitly chosen durations were the children's drawings and public applause. There were 23 distinct seeds. Settings, models and recording lengths differ.
+
+Of 2,053 direct exchanges, 317 were followed by the first speaker starting a timed activity. Four of 1,407 cross-home pairs began within a second of each other. Only the selected children's sequence matched both delays, the task and its duration. Of 1,336 pairs with interior anchors, no shifted comparison produced a match. Verify the exact speaker, receipt and room before inferring any shared behavior. The measure tests timing, not equivalent meaning. The schedule, communal cues and default durations explain much of the clustering. There is no general penalty or added random delay.
+
+**Handling in the same recordings.** Among 753 pickups and deposits there were 126 actor-seconds with several records. Twenty-one mixed both directions and ten included the same label. All eight groups with the same tracked object moving both ways involved Rosa's masks. Her sewing table and the doorway share the modeled living room. In V60 at 09:44:50 Lucía took three groceries at the doorway and put two labels back. The quantity and intended recipient are recorded, but the items have no individual copy identifiers. Log order within a second cannot establish hand motion or distance. The [handling control](interaction-validation.md#several-pickups-in-one-second) explains why these remain visible for review.
