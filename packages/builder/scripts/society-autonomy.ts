@@ -1,3 +1,4 @@
+import { decisionClock } from "./society-decision-clock.ts";
 import { withClockWait } from "./society-wait-clock.ts";
 import { applauseInRange, streetSound } from "./society-public-sound.ts";
 import { attentionQueue } from "./society-attention-queue.ts";
@@ -47,7 +48,7 @@ export function createAutonomy(options: AutonomyOptions) {
   });
   const signals = attentionQueue(world, view);
   const quietUntilSec = new Map<string, number>();
-  const nextOrganicSec = new Map<string, number>();
+  const clock = decisionClock();
   const lastSpokeSec = new Map<string, number>();
   const lastPeers = new Map<string, { place?: string | undefined; ids: Set<string>; minute: number }>();
   const firedLegs = new Set<string>();
@@ -143,8 +144,7 @@ export function createAutonomy(options: AutonomyOptions) {
   };
 
   /** Picks which autonomous LLM agents wake at `at` using pure physical stimuli + staggered organic intervals.
-   * Serializes wakes to at most one agent per physical room per beat so roommates never talk over each other,
-   * while separate rooms and buildings still run freely in parallel. */
+   * Select at most one person per room per beat. Utterances can still overlap. */
   const selectWakes = (at: number, busy: ReadonlySet<string>): AgentMindSpec[] => {
     const now = nowSec(at);
     world.speech.advance();
@@ -154,7 +154,7 @@ export function createAutonomy(options: AutonomyOptions) {
       signals.clear();
       for (const agent of world.state.values()) { agent.waitingFor = undefined; delete agent.clockWait; }
       quietUntilSec.clear();
-      nextOrganicSec.clear();
+      clock.reset();
       firedLegs.clear();
       table.reset();
       street.reset();
@@ -171,7 +171,7 @@ export function createAutonomy(options: AutonomyOptions) {
     for (const spec of agents) {
       if (spec.body !== "llm") continue;
       const here = view.where(spec.id);
-      if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); signals.forgetMovement(spec.id); continue; }
+      if (world.sleeping(spec.id)) { clock.forget(spec.id); signals.forgetMovement(spec.id); continue; }
       if (street.first(world, view, spec.id) && !signals.get(spec.id)) {
         signals.add(spec.id, { priority: 1, reason: "street applause", readySec: now + 1 + hash(seed + "/street/" + spec.id) % 8 });
       }
@@ -204,13 +204,13 @@ export function createAutonomy(options: AutonomyOptions) {
       // Organic independent wake when no sensory stimulus arrived, honoring voluntary `wait` silences.
       const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
       if (now < restUntil) continue;
-      let due = nextOrganicSec.get(spec.id);
+      let due = clock.due(spec.id);
       if (due === undefined) {
         const peers = peersIn(here.place, spec.id);
         const initialSpan = peers.length ? 75 : 210;
         const initialOffset = 15 + (hash(seed + "/init/" + spec.id) % initialSpan);
         due = now + initialOffset;
-        nextOrganicSec.set(spec.id, due);
+        clock.schedule(spec.id, now, initialOffset, "initial");
       }
       if (now >= due) {
         candidates.push({ spec, roomKey, priority: 0, fromSignal: false });
@@ -226,8 +226,9 @@ export function createAutonomy(options: AutonomyOptions) {
       if (item.roomKey && pickedRooms.has(item.roomKey)) continue;
       if (item.roomKey) pickedRooms.add(item.roomKey);
       // A busy room defers everyone else. Only the chosen person had a turn.
+      clock.select(item.spec.id, at, now, item.fromSignal ? signals.get(item.spec.id)?.readySec : undefined);
       if (item.fromSignal) signals.consume(item.spec.id);
-      else nextOrganicSec.set(item.spec.id, now + organicIntervalSec(item.spec.id));
+      else clock.schedule(item.spec.id, now, organicIntervalSec(item.spec.id));
       world.of(item.spec.id).waitingFor = undefined;
       quietUntilSec.delete(item.spec.id);
       chosen.push(item.spec);
@@ -241,13 +242,13 @@ export function createAutonomy(options: AutonomyOptions) {
     world.of(id).waitingFor = waitingFor;
     if (!waitingFor && (spoke || acted)) {
       quietUntilSec.delete(id);
-      nextOrganicSec.set(id, now + organicIntervalSec(id));
+      clock.schedule(id, now, organicIntervalSec(id));
       return;
     }
     const baseSec = waitingFor ? 4 * 60 : organicIntervalSec(id);
     const jitterSec = waitingFor ? hash(seed + "/rest/" + id + "/" + at) % 121 : 0;
     quietUntilSec.set(id, now + baseSec + jitterSec);
-    nextOrganicSec.set(id, now + baseSec + jitterSec);
+    clock.schedule(id, now, baseSec + jitterSec, waitingFor ? "waiting" : "routine");
   };
 
   const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = [], phoneLines: readonly string[] = []) => {
@@ -394,5 +395,5 @@ export function createAutonomy(options: AutonomyOptions) {
     signals.settled(id, own, nowSec(at), waitingFor);
     record(id, at, own, waitingFor);
   };
-  return { wake, tasks, startTask, advanceTasks, selectWakes, noteOutcome, recordTurn, enrichWake, formatDeltaWake };
+  return { wake, tasks, startTask, advanceTasks, selectWakes, wakeTiming: clock.timing, noteOutcome, recordTurn, enrichWake, formatDeltaWake };
 }

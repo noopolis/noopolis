@@ -1,3 +1,4 @@
+import { observedTiming } from "./decision-pauses.ts";
 import { entrySight } from "./room-crossings.ts";
 import { readDeliveryStock } from "./delivery-evidence.ts";
 // Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
@@ -278,12 +279,11 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const parsedPeople = parsePeopleLine(peopleLine, parsedRoom);
       lastSense.set(agent, { sameRoomAwake: parsedPeople.sameRoomAwake, sleepers: parsedPeople.sleepers, peopleLine });
       sense.push({
-        t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
+        t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom, ...observedTiming(ev.timing),
         ...(typeof ev.text === "string" && { promptRecorded: true }),
         ...(typeof ev.waitClock === "string" && { waitClock: ev.waitClock }),
         ...(str(ev.heardApplause) && { heardApplause: str(ev.heardApplause) }),
-        ...(Array.isArray(ev.sightIds) && { sightIds: ev.sightIds.map(str).filter(Boolean) }),
-        ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
+        ...(Array.isArray(ev.sightIds) && { sightIds: ev.sightIds.map(str).filter(Boolean) }), ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.visibleTasks) && { visibleTasks: ev.visibleTasks.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.heardLines) && { heardLines: ev.heardLines.map(str).filter(Boolean) }),
         ...(finite(ev.beat) && { beat: ev.beat }),

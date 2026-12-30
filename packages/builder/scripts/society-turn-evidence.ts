@@ -2,7 +2,7 @@ import { addressCue } from "./society-speech-delivery.ts";
 import { clockReceipt } from "./society-wait-clock.ts";
 import { briefEntries } from "./society-room-contacts.ts";
 import { applauseInRange } from "./society-public-sound.ts";
-import { APPLAUSE_CUE, SPEECH_UNDERWAY, type WakeParts } from "@noopolis/model";
+import { APPLAUSE_CUE, SPEECH_UNDERWAY, type WakeParts, type WakeTiming } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { hasPhone } from "./society-phone.ts";
@@ -10,13 +10,13 @@ import type { HeardLine } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 /** A sight line is not a receipt. Only count a task cue actually included in this decision. */
-export function logWake(world: World, agent: string, beat: number, text: string, presented: readonly HeardLine[], view?: WorldView) {
+export function logWake(world: World, agent: string, beat: number, text: string, presented: readonly HeardLine[], view?: WorldView, timing?: WakeTiming) {
   const visibleTasks = world.workInSight(agent).entries.filter(e => text.includes(e.text)).map(e => e.taskId);
   const speakingLines = text.includes(SPEECH_UNDERWAY) ? world.speech.inProgress(agent) : [];
   const sound = view && applauseInRange(view, world, agent) && text.includes(APPLAUSE_CUE)
     ? { heardApplause: (view.day ?? 0) + "/" + view.applause } : {};
   const sightIds = briefEntries(world, agent).filter(e => text.includes(e.note)).map(e => e.id);
-  world.log("wake", { agent, beat, text, ...clockReceipt(world.of(agent)), ...sound, sightIds, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
+  world.log("wake", { agent, beat, text, ...(timing && { timing }), ...clockReceipt(world.of(agent)), ...sound, sightIds, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
 }
 
 export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";

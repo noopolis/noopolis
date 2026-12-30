@@ -268,7 +268,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
-      logWake(world, spec.id, at, ask, presented, view);
+      logWake(world, spec.id, at, ask, presented, view, autonomy.wakeTiming(spec.id, at));
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;

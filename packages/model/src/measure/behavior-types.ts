@@ -62,7 +62,11 @@ export interface StateEvent {
   sight?: { id: string; by: string[]; note: string };
 }
 
+export type WakeTiming = { source: "signal"; lateSec: number } |
+  { source: "initial" | "routine" | "waiting"; delaySec: number; lateSec: number };
+
 export interface SenseEvent {
+  timing?: WakeTiming;
   promptRecorded?: boolean;
   waitClock?: string;
   heardLines?: string[];

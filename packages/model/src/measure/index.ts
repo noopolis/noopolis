@@ -65,3 +65,4 @@ export { observerTimeline, type ObserverTimeline } from "./observer-timeline.ts"
 export { SPEECH_UNDERWAY } from "./shared-replies.ts";
 export { APPLAUSE_CUE } from "./public-sound.ts";
 export { overheardClips } from "./overheard-address.ts";
+export type { WakeTiming } from "./behavior-types.ts";

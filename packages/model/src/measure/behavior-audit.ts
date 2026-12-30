@@ -1,3 +1,4 @@
+import { decisionPauses } from "./decision-pauses.ts";
 import { overheardAddress } from "./overheard-address.ts";
 import { roomSpeech } from "./room-speech.ts";
 import { exchangeEvidence } from "./repeated-exchanges.ts";
@@ -253,7 +254,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
+    review: { ...reviewOpportunities(trace), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace),
