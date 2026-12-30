@@ -118,18 +118,19 @@ test("the Phone tab mirrors the held phone and browses Moltnet chats, the Agora 
   await shot(page, "04-mara-call-world");
   await closeUp(page, "mara", shots, "05-mara-call-close");
 
-  // Mara on the sofa at 20:00: the mirror shows a 1:1 thread, which opens directly in Chats.
+  // Mara scrolling at 19:06: the mirror shows a 1:1 thread, which opens directly in Chats.
   await page.close();
-  page = await openPhone(browser, project, "Mara", 20 * 60);
+  page = await openPhone(browser, project, "Mara", 19 * 60 + 6);
   mirror = page.locator(".phone-mirror");
-  const sofaRoom = await mirror.getAttribute("data-room");
+  assert.equal(await mirror.getAttribute("data-hold"), "hand", "Mara is scrolling before the evening TV slot");
+  const directRoom = await mirror.getAttribute("data-room");
   assert.equal(await mirror.getAttribute("data-view"), "thread", "Mara's screen shows a chat thread");
-  assert.ok(sofaRoom && sofaRoom.includes("--"), `expected a 1:1 thread room, got ${String(sofaRoom)}`);
+  assert.ok(directRoom && directRoom.includes("--"), `expected a 1:1 thread room, got ${String(directRoom)}`);
   assert.equal(await mirror.getAttribute("data-screen"), await worldScreen(page, project, "mara"), "tab and world paint one screen");
   await follow(page, "Mara");
-  await shot(page, "06-mara-sofa-thread-world");
+  await shot(page, "06-mara-scroll-thread-world");
   await page.getByRole("button", { name: "Open this chat" }).click();
-  await page.locator(`.moltnet-thread[data-room='${sofaRoom}'] .moltnet-messages li`).first().waitFor();
+  await page.locator(`.moltnet-thread[data-room='${directRoom}'] .moltnet-messages li`).first().waitFor();
   assert.deepEqual(await axeViolations(page), [], "1:1 thread passes axe-core");
   await shot(page, "07-chats-one-to-one", true);
   await page.getByRole("button", { name: "All chats" }).click();
