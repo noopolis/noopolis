@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,9 +9,7 @@ import { test } from "vitest";
 import { LANDING_SHOTS } from "./landing-shots.ts";
 import {
   analyzeTrafficTrace,
-  checkPosterMedia,
   checkVideoEncoding,
-  decodeGrayFrames,
   needsTrafficTrace,
   runWithConcurrency,
   verifyShotMedia,
@@ -38,63 +36,101 @@ test("every landing clip used on the website passes encoding, picture, pair pari
   const check = (ok: boolean, source: string, reason: string): void => {
     if (!ok) failures.push(`${source}: ${reason}`);
   };
-  await runWithConcurrency(LANDING_SHOTS, 4, async (shot) => {
+  await runWithConcurrency(LANDING_SHOTS, 2, async (shot) => {
     await verifyShotMedia(shot, goodMedia, check);
   });
   assert.deepEqual(failures, [], `Landing media failures:\n${failures.join("\n")}`);
 });
 
-test("check-landing-media passes good current flyover footage and rejects mismatched clips, broken posters and wrong encoding", { timeout: 60000 }, async (t) => {
+async function copyShotFiles(dir: string, shotId: string): Promise<void> {
+  await Promise.all(["webm", "mp4", "avif", "webp"].map((ext) =>
+    copyFile(path.join(goodMedia, `${shotId}.${ext}`), path.join(dir, `${shotId}.${ext}`)),
+  ));
+}
+
+async function zeroNonKeyPacket(mp4File: string): Promise<void> {
+  const { stdout } = await exec("ffprobe", [
+    "-v", "error", "-show_entries", "packet=pos,size,flags", "-of", "json", mp4File,
+  ]);
+  const packets = (JSON.parse(stdout) as { packets?: { pos?: string; size?: string; flags?: string }[] }).packets ?? [];
+  const target = packets.slice(25, 35).find((packet) => !(packet.flags ?? "").includes("K"));
+  assert.ok(target?.pos && target.size, "expected a non-key packet between frames 25 and 35");
+  const handle = await open(mp4File, "r+");
+  try {
+    await handle.write(Buffer.alloc(Number(target.size)), 0, Number(target.size), Number(target.pos));
+  } finally {
+    await handle.close();
+  }
+}
+
+test("check-landing-media passes good current flyover footage and rejects mismatched clips, broken posters, wrong encoding and damaged packets", { timeout: 90000 }, async (t) => {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "noopolis-check-media-"));
   t.onTestFinished(async () => {
     await rm(scratch, { recursive: true, force: true });
   });
 
-  // Combined negative CLI fixture avoids re-decoding the same 1080p clip four times in separate subprocesses.
-  const badCliDir = await mkdtemp(path.join(scratch, "bad-cli-"));
-  await Promise.all([
-    copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(badCliDir, "paris-eiffel.webm")),
-    copyFile(path.join(goodMedia, "amsterdam-canals.mp4"), path.join(badCliDir, "paris-eiffel.mp4")),
-    writeFile(path.join(badCliDir, "paris-eiffel.avif"), "XXXX"),
-    copyFile(path.join(goodMedia, "amsterdam-canals.webp"), path.join(badCliDir, "paris-eiffel.webp")),
+  const [badPairDir, badPostersDir, wrongPostersDir, damagedDir] = await Promise.all([
+    mkdtemp(path.join(scratch, "bad-pair-")),
+    mkdtemp(path.join(scratch, "bad-posters-")),
+    mkdtemp(path.join(scratch, "wrong-posters-")),
+    mkdtemp(path.join(scratch, "damaged-packet-")),
   ]);
-  const corruptWebp = path.join(scratch, "corrupt.webp");
   const corruptVideo = path.join(scratch, "corrupt.mp4");
-  await Promise.all([writeFile(corruptWebp, "YYYY"), writeFile(corruptVideo, "ZZZZ")]);
-
-  const paris = LANDING_SHOTS.find((s) => s.id === "paris-eiffel")!;
-  const [good, badCli, parisFrame0List] = await Promise.all([
-    runChecker(["--shot=paris-eiffel,amsterdam-canals", `--media=${goodMedia}`, `--scratch=${scratch}`]),
-    runChecker(["--shot=paris-eiffel", `--media=${badCliDir}`, `--scratch=${scratch}`]),
-    decodeGrayFrames(path.join(goodMedia, "paris-eiffel.webm"), 1, 1),
+  await Promise.all([
+    copyShotFiles(badPairDir, "paris-eiffel").then(() =>
+      copyFile(path.join(goodMedia, "amsterdam-canals.mp4"), path.join(badPairDir, "paris-eiffel.mp4")),
+    ),
+    copyShotFiles(badPostersDir, "paris-eiffel").then(() => Promise.all([
+      writeFile(path.join(badPostersDir, "paris-eiffel.avif"), "XXXX"),
+      writeFile(path.join(badPostersDir, "paris-eiffel.webp"), "YYYY"),
+    ])),
+    copyShotFiles(wrongPostersDir, "paris-eiffel").then(() => Promise.all([
+      copyFile(path.join(goodMedia, "amsterdam-canals.avif"), path.join(wrongPostersDir, "paris-eiffel.avif")),
+      copyFile(path.join(goodMedia, "amsterdam-canals.webp"), path.join(wrongPostersDir, "paris-eiffel.webp")),
+    ])),
+    copyShotFiles(damagedDir, "paris-eiffel").then(() => zeroNonKeyPacket(path.join(damagedDir, "paris-eiffel.mp4"))),
+    writeFile(corruptVideo, "ZZZZ"),
   ]);
+
+  // Run multi-shot good check first (<= 4 decoders), then isolated negative CLI checks two at a time (<= 4 decoders).
+  const good = await runChecker(["--shot=paris-eiffel,amsterdam-canals", `--media=${goodMedia}`, `--scratch=${scratch}`]);
   assert.equal(good.exit, 0, `Expected good footage to pass, stderr: ${good.stderr}`);
   assert.match(good.stdout, /paris-eiffel:.*posters .*pair diff /);
   assert.match(good.stdout, /amsterdam-canals:.*posters .*pair diff /);
 
-  assert.notEqual(badCli.exit, 0);
-  assert.match(badCli.stderr, /WebM and MP4 frames diverge/);
-  assert.match(badCli.stderr, /undecodable avif poster/);
-  assert.match(badCli.stderr, /poster differs from clip frame 0/);
+  const [badPair, badPosters, wrongPosters] = await runWithConcurrency(
+    [badPairDir, badPostersDir, wrongPostersDir],
+    2,
+    (dir) => runChecker(["--shot=paris-eiffel", `--media=${dir}`, `--scratch=${scratch}`]),
+  );
+  assert.notEqual(badPair!.exit, 0);
+  assert.match(badPair!.stderr, /WebM and MP4 frames diverge/);
 
-  // Cover corrupt WebP poster, wrong-city AVIF poster, and wrong encoding directly without extra full-clip decodes.
-  const frame0 = parisFrame0List[0];
-  assert.ok(frame0, "decoded frame 0 of paris-eiffel.webm");
-  const posterErrors: string[] = [];
-  const encodingErrors: string[] = [];
+  assert.notEqual(badPosters!.exit, 0);
+  assert.match(badPosters!.stderr, /undecodable avif poster/);
+  assert.match(badPosters!.stderr, /ffmpeg failed to decode webp poster pixels|undecodable webp poster/);
+
+  assert.notEqual(wrongPosters!.exit, 0);
+  assert.match(wrongPosters!.stderr, /paris-eiffel\.avif: poster differs from clip frame 0/);
+  assert.match(wrongPosters!.stderr, /paris-eiffel\.webp: poster differs from clip frame 0/);
+
+  const paris = LANDING_SHOTS.find((s) => s.id === "paris-eiffel")!;
   const record = (list: string[]) => (ok: boolean, source: string, reason: string): void => {
     if (!ok) list.push(`${source}: ${reason}`);
   };
-  await Promise.all([
-    checkPosterMedia(corruptWebp, "webp", frame0, record(posterErrors)),
-    checkPosterMedia(path.join(goodMedia, "amsterdam-canals.avif"), "avif", frame0, record(posterErrors)),
-    // berlin-alexanderplatz.mp4 has 216 frames instead of paris-eiffel's expected 240.
-    checkVideoEncoding(path.join(goodMedia, "berlin-alexanderplatz.mp4"), paris, record(encodingErrors)),
-  ]);
-  assert.match(posterErrors.join("\n"), /ffmpeg failed to decode webp poster pixels|undecodable webp poster/);
-  assert.match(posterErrors.join("\n"), /poster differs from clip frame 0/);
+  const encodingErrors: string[] = [];
+  await checkVideoEncoding(path.join(goodMedia, "berlin-alexanderplatz.mp4"), paris, record(encodingErrors));
   assert.match(encodingErrors.join("\n"), /unexpected frame count 216 \(expected 240\)/);
   await assert.rejects(() => checkVideoEncoding(corruptVideo, paris, record(encodingErrors)));
+
+  // A zeroed non-key packet leaves all 240 packet timestamps intact, so full decode must still catch the missing frame.
+  const packetHeaderErrors: string[] = [];
+  await checkVideoEncoding(path.join(damagedDir, "paris-eiffel.mp4"), paris, record(packetHeaderErrors));
+  assert.deepEqual(packetHeaderErrors, [], "packet header probe alone still sees 240 packet timestamps");
+  const damagedErrors: string[] = [];
+  await verifyShotMedia(paris, damagedDir, record(damagedErrors));
+  assert.match(damagedErrors.join("\n"), /decoded 239 frames \(expected 240\)/);
+  assert.match(damagedErrors.join("\n"), /WebM \(240\) and MP4 \(239\) frame counts differ/);
 });
 
 test("check-landing-media requires traffic trace for berlin-alexanderplatz and uses world travel for moving cameras", { timeout: 30000 }, async (t) => {

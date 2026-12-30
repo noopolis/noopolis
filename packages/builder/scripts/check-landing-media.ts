@@ -76,7 +76,7 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
   return analyzeTrafficTrace(frames, shot, crossing, check);
 }
 
-const lines = await runWithConcurrency(selectedShots, 4, async (shot) => {
+const lines = await runWithConcurrency(selectedShots, 2, async (shot) => {
   try {
     const { webmSize, mp4Size, avif, webp, pairDiff, pictures } = await verifyShotMedia(shot, media, check);
     const traffic = needsTrafficTrace(shot) ? `, ${await checkTraffic(shot)}` : "";

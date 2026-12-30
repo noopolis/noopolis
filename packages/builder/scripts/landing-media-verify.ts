@@ -51,10 +51,11 @@ export function meanDifference(a: Uint8Array, b: Uint8Array, offset = 0): number
 }
 
 export async function decodeGrayFrames(file: string, expectedFrames: number, maxFrames?: number): Promise<Uint8Array[]> {
-  const args = ["-v", "error", "-i", file, "-vf", `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:flags=area`, "-pix_fmt", "gray"];
+  // Passthrough keeps every decoded picture one-for-one so ffmpeg cannot duplicate a neighbor to hide a dropped frame.
+  const args = ["-v", "error", "-i", file, "-fps_mode", "passthrough", "-vf", `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:flags=area`, "-pix_fmt", "gray"];
   if (maxFrames !== undefined) args.push("-frames:v", String(maxFrames));
   args.push("-f", "rawvideo", "pipe:1");
-  const { stdout } = await exec("ffmpeg", args, {
+  const { stdout, stderr } = await exec("ffmpeg", args, {
     encoding: "buffer",
     maxBuffer: FRAME_BYTES * Math.max(expectedFrames + 4, 16),
   });
@@ -62,6 +63,10 @@ export async function decodeGrayFrames(file: string, expectedFrames: number, max
     throw Error(`unable to decode ${FRAME_WIDTH}x${FRAME_HEIGHT} frames (${stdout.length} bytes)`);
   }
   const count = stdout.length / FRAME_BYTES;
+  const decodeError = stderr.toString("utf8").trim();
+  if (decodeError && count === expectedFrames) {
+    throw Error(`decoder reported errors while decoding ${file}: ${decodeError.split("\n")[0]}`);
+  }
   return Array.from({ length: count }, (_, i) => stdout.subarray(i * FRAME_BYTES, (i + 1) * FRAME_BYTES));
 }
 
@@ -69,21 +74,6 @@ export function paritySampleIndices(frameCount: number): number[] {
   if (frameCount <= 0) return [];
   const last = frameCount - 1;
   return [...new Set([0, Math.floor(last * 0.25), Math.floor(last * 0.5), Math.floor(last * 0.75), last])];
-}
-
-export async function decodeSampledGrayFrames(file: string, indices: readonly number[], fps: number): Promise<Uint8Array[]> {
-  return Promise.all(indices.map(async (idx) => {
-    const ts = Math.max(0, idx / fps - 0.0005).toFixed(6);
-    const { stdout } = await exec(
-      "ffmpeg",
-      ["-v", "error", "-ss", ts, "-i", file, "-frames:v", "1", "-vf", `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:flags=area`, "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"],
-      { encoding: "buffer", maxBuffer: FRAME_BYTES * 4 },
-    );
-    if (stdout.length !== FRAME_BYTES) {
-      throw Error(`unable to decode ${FRAME_WIDTH}x${FRAME_HEIGHT} frame ${idx} (${stdout.length} bytes)`);
-    }
-    return stdout;
-  }));
 }
 
 export async function checkVideoEncoding(file: string, shot: LandingShot, check: CheckFn): Promise<number> {
@@ -166,25 +156,6 @@ export async function checkPosterMedia(
   return { size: info.size, diff };
 }
 
-export function checkSampledVideoPairParity(
-  webmSamples: readonly Uint8Array[],
-  mp4Samples: readonly Uint8Array[],
-  shotId: string,
-  check: CheckFn,
-): number {
-  if (webmSamples.length === 0 || webmSamples.length !== mp4Samples.length) {
-    check(false, shotId, `WebM (${webmSamples.length}) and MP4 (${mp4Samples.length}) frame counts differ`);
-    return Infinity;
-  }
-  const maxDiff = Math.max(...webmSamples.map((frame, i) => meanDifference(frame, mp4Samples[i]!)));
-  check(
-    maxDiff <= MAX_VIDEO_PAIR_LUMA_DIFF,
-    shotId,
-    `WebM and MP4 frames diverge by ${maxDiff.toFixed(2)} luma (max ${MAX_VIDEO_PAIR_LUMA_DIFF})`,
-  );
-  return maxDiff;
-}
-
 export function checkVideoPairParity(
   webmFrames: readonly Uint8Array[],
   mp4Frames: readonly Uint8Array[],
@@ -196,12 +167,13 @@ export function checkVideoPairParity(
     return Infinity;
   }
   const sampleIndices = paritySampleIndices(webmFrames.length);
-  return checkSampledVideoPairParity(
-    sampleIndices.map((idx) => webmFrames[idx]!),
-    sampleIndices.map((idx) => mp4Frames[idx]!),
+  const maxDiff = Math.max(...sampleIndices.map((idx) => meanDifference(webmFrames[idx]!, mp4Frames[idx]!)));
+  check(
+    maxDiff <= MAX_VIDEO_PAIR_LUMA_DIFF,
     shotId,
-    check,
+    `WebM and MP4 frames diverge by ${maxDiff.toFixed(2)} luma (max ${MAX_VIDEO_PAIR_LUMA_DIFF})`,
   );
+  return maxDiff;
 }
 
 export async function runWithConcurrency<T, R>(
@@ -237,21 +209,16 @@ export async function verifyShotMedia(shot: LandingShot, mediaDir: string, check
     checkVideoEncoding(file("webm"), shot, check),
     checkVideoEncoding(file("mp4"), shot, check),
   ]);
-  const sampleIndices = paritySampleIndices(expectedFrames);
-  // Locked shots without a lighting check do not inspect every frame; MP4 only needs the sampled parity frames.
-  const decodeAllWebm = !shot.lockedCamera || Boolean(shot.expectLightChange);
-  const [webmFrames, mp4Samples] = await Promise.all([
-    decodeAllWebm
-      ? decodeGrayFrames(file("webm"), expectedFrames)
-      : decodeSampledGrayFrames(file("webm"), sampleIndices, shot.fps),
-    decodeSampledGrayFrames(file("mp4"), sampleIndices, shot.fps),
+  // Decode every frame of both clips once in parallel so damaged packets cannot hide behind intact headers.
+  const [webmFrames, mp4Frames] = await Promise.all([
+    decodeGrayFrames(file("webm"), expectedFrames),
+    decodeGrayFrames(file("mp4"), expectedFrames),
   ]);
+  check(webmFrames.length === expectedFrames, file("webm"), `decoded ${webmFrames.length} frames (expected ${expectedFrames})`);
+  check(mp4Frames.length === expectedFrames, file("mp4"), `decoded ${mp4Frames.length} frames (expected ${expectedFrames})`);
   const pictures = checkPictureSequence(webmFrames, shot, check);
-  const webmSamples = decodeAllWebm
-    ? sampleIndices.map((idx) => webmFrames[idx]).filter((frame): frame is Uint8Array => frame !== undefined)
-    : webmFrames;
-  const pairDiff = checkSampledVideoPairParity(webmSamples, mp4Samples, shot.id, check);
-  const frame0 = webmSamples[0];
+  const pairDiff = checkVideoPairParity(webmFrames, mp4Frames, shot.id, check);
+  const frame0 = webmFrames[0];
   if (!frame0) throw Error(`${shot.id}: decoded zero frames from webm clip`);
   const [avif, webp] = await Promise.all([
     checkPosterMedia(file("avif"), "avif", frame0, check),
