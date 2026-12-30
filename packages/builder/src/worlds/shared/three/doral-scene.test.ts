@@ -127,3 +127,27 @@ test("a phone drops the court behind the eye and restores it on the return", () 
   expect(part.visible).toBe(true);
   part.geometry.dispose();
 });
+
+test("the foyer is covered over the full approach to the hall", () => {
+  const mesh = foyerFloor(), up = new Vector3(0, 1, 0);
+  for (const z of [172, 181, 190, 195, 199, 215, 228, 249]) {
+    const ceiling = new Raycaster(new Vector3(60.88, 1.6, z), up).intersectObject(mesh)[0];
+    expect(ceiling?.distance).toBeGreaterThan(2);
+    expect(ceiling?.distance).toBeLessThan(7);
+  }
+  mesh.geometry.dispose();
+});
+
+test("the entrance cannot start the welcome court behind the clubhouse", () => {
+  const layer = new VenueGlbLayer({} as WebGLRenderer);
+  const court = layer["zones"].get("welcome")!;
+  court.requested = true;
+  const load = vi.spyOn(layer as unknown as { ensureZoneLoaded(): void }, "ensureZoneLoaded");
+  for (const w of [390, 1280]) {
+    layer.emit([], {} as SceneLighting, { ...view, w, perspective: { ...view.perspective!, eye: [-140.875, 1.063, -12.75] } }, false);
+  }
+  expect(load).not.toHaveBeenCalled();
+  layer.emit([], {} as SceneLighting, { ...view, perspective: { ...view.perspective!, eye: [-182, 1, 21] } }, false);
+  expect(load).toHaveBeenCalledTimes(1);
+  layer.dispose();
+});

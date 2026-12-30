@@ -36,7 +36,7 @@ export interface VenueZoneSpec {
 // clubhouse, porch, lodges 1, 2, 3, 9 and 10 and the plenary hall.
 export const COURT_BUILDINGS: ReadonlySet<number> = new Set([128, 183, 126, 127, 119, 118, 120, 3]);
 // How far from the court its houses are drawn, in Builder units of 2.4 m.
-export const COURT_SEEN = 125;
+export const COURT_SEEN = 33;
 /** The outside of the plenary hall, which gives way while someone looks into the opened building. */
 export const HALL_OUTSIDE = "hall-outside";
 
