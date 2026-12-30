@@ -137,6 +137,9 @@ def windows(body, spec, start, end, hand, levels):
             if step>.63 and seat>.27:
                 for seat_along in ((centre, centre+.61) if step>1.64 else (centre,)):
                     over_wheel = spec.get("bus") and not index and floor < .98 and any(abs(seat_along - axle) < .76 for axle in spec["axles"])
+                    # A raised seat right behind a door would hang its rider's feet over the opening.
+                    if over_wheel and hand>0 and any(door-spec["doorWidth"]/2-.6 < seat_along < door for door in spec["doorways"]):
+                        continue
                     seat_y = min(1.13, ceiling-.93) if over_wheel else seat
                     body.seat(seat_along,seat_y,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
             if bay%2==0:
