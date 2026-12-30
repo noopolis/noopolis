@@ -14,7 +14,7 @@ bool foliageVertex(inout vec4 mask,inout vec2 uv,inout vec3 paint){
   paint=wood || mask.z<.5 ? unpackInk(itemPaletteA.x) : itemInk;
   return true;
 }
-// Leaves: the sunlight left at the twig and its share of the sky. Bark: the normal of its round limb.
+// Leaves: the sunlight left at the twig, its share of the sky and a chance of its own. Bark: the normal of its round limb.
 void foliageLight(vec2 turn){
   if(color.b>1023.){
     float v=color.r-1.;
@@ -28,7 +28,7 @@ void foliageLight(vec2 turn){
   float r=length(q);
   if(r>1.) q/=r;
   float a=dot(sun,sun), b=dot(q,sun), c=min(0.,dot(q,q)-1.);
-  crown=vec3(exp(-.11*(-b+sqrt(max(0.,b*b-a*c)))/a*crownSpan.z),-color.r,0.);
+  crown=vec3(exp(-.11*(-b+sqrt(max(0.,b*b-a*c)))/a*crownSpan.z),-color.r,fract(-color.r*913.7+dot(itemAtScale.xz,vec2(3.7,9.1))));
 }
 // A far tree is a picture of itself: a sheet of 4 by 4 holds four sides and the view from above of each variant. The
 // other four sides are the same outlines mirrored. xy: this side's place in the sheet, zw: the one from above.
@@ -54,14 +54,24 @@ vec4 foliageAt(vec2 at,vec4 mask){
   vec4 picture=texture(foliage,vec3(at,mask.y));
   if(mask.x<3.5){
     // Bare twigs are thinner than a point of the picture from a few metres on: they keep their cover there.
-    vec2 wide=512.*max(abs(dFdx(at)),abs(dFdy(at)));
-    float level=log2(max(1.,max(wide.x,wide.y)));
-    if(picture.a<(mask.z<.5 ? max(.12,.5-.09*level) : .5)) discard;
+    vec2 right=512.*dFdx(at), up=512.*dFdy(at);
+    float most=max(dot(right,right),dot(up,up)), level=.5*log2(max(1.,most));
+    // A twig seen along its flat side would draw its leaves out into strokes: it thins out instead.
+    float turned=abs(right.x*up.y-right.y*up.x)/max(most,1.e-6);
+    if(picture.a<(mask.z<.5 ? max(.12,.5-.09*level) : .5+.5*smoothstep(.34,.14,turned))) discard;
   }
   return picture;
 }`;
 
 export const foliageLightChunk = `
+float leafGreen(vec3 paint){ return clamp((paint.g-paint.r)*10.,0.,1.); }
+// Each twig has its own tone. In autumn some are still green and some brown already.
+vec3 leafInk(vec3 paint){
+  vec3 ink=crownInk(paint);
+  float own=crown.z, turning=1.-leafGreen(paint);
+  ink=mix(ink,dot(ink,vec3(.3,.59,.11))*mix(vec3(.8,1.12,.5),vec3(1.35,.9,.5),step(.5,own)),turning*smoothstep(.28,.5,abs(own-.5)));
+  return ink*(1.+vec3(.2,.1,.16)*(own-.5));
+}
 vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   vec2 lean=picture.rg*2.-1.;
   float tone=picture.b*2.;
@@ -69,9 +79,9 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   vec3 n=wood ? normalize(crown) : flat_;
   vec3 side=normalize(cross(wood ? vec3(.02,1.,.01) : vec3(.31,.9,.2),n)), up=cross(n,side);
   n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
-  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : crown.y*1.75, left=wood ? 1. : crown.x;
+  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.1+1.9*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
-  vec3 ink=wood || twig ? mix(vec3(dot(paint,vec3(.3,.59,.11))),paint,.55)*(wood ? 1.15*tone : .8) : crownInk(paint)*tone;
+  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.3)*(wood ? 1.1*tone : .8) : leafInk(paint)*tone;
   if(!wood && !twig) ink*=1.+vec3(.16,.03,-.1)*lean.x+.1*lean.y;
   if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
   vec3 c=sunShadeWithN(ink*sky,0.,1.,n);
@@ -79,7 +89,7 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   sunShadowSoft=0.;
   float lit=mix(1.,sunShadowAt(wood ? max(d,0.) : .7),sunGrade.x)*left;
   // A leaf lit from behind glows yellow-green: the light has passed through it.
-  vec3 through=wood || twig ? vec3(0.) : ink*vec3(1.9,2.1,.6)*max(-d,0.);
+  vec3 through=wood || twig ? vec3(0.) : ink*mix(vec3(2.05,1.75,.85),vec3(1.75,2.,1.05),leafGreen(paint))*max(-d,0.);
   return c+sunToneGrade(sunColor*sunGrade.w*lit*(ink*max(d,0.)+through));
 }
 // The light on the picture of a far tree: the mean of what its near leaves send on.

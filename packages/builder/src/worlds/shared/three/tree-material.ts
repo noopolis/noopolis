@@ -130,6 +130,8 @@ ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${crownLightChunk}
 ${foliageLightChunk}
+// More than 1: the picture pass keeps the dark tones between the leaves as they are (detailed-post-shaders.ts).
+#define LEAF_TONES 1.8
 #endif
 void main(){
   bool card=mask.x<0.;
@@ -146,7 +148,7 @@ void main(){
       c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
       c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
-    fragColor=vec4(skyTint(c),1.);
+    fragColor=vec4(skyTint(c),mask.x<3.5 ? LEAF_TONES : 1.);
 #endif
     return;
   }
@@ -165,7 +167,7 @@ void main(){
       c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
       c+=(leaf ? paint*picture.b : bark*wood)*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
-    fragColor=vec4(skyTint(c),1.);
+    fragColor=vec4(skyTint(c),leaf ? LEAF_TONES : 1.);
 #endif
     return;
   }

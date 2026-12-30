@@ -13,8 +13,8 @@ export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: numbe
 interface Step { twigs: number; grow: number; thinnest: number; sides: readonly [number, number, number] }
 const CLOSE: Step = { twigs: 1, grow: 1, thinnest: 0, sides: [14, 6, 3] };
 const NEAR: Step = { twigs: .36, grow: 1.6, thinnest: .0032, sides: [8, 4, 3] };
-// Bark repeats every so many shares of the height: 60 cm on a street elm.
-const BARK = .042, INSET = .004;
+// Bark repeats every so many shares of the height: half a metre on a street elm.
+const BARK = .032, INSET = .004;
 
 export function grownModel(tree: GrownTree, kind: string, stage: LeafStage, close: boolean): Float32Array {
   const look = GROWN_KINDS[kind]!, step = close ? CLOSE : NEAR, out: number[] = [];
