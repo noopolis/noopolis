@@ -4,6 +4,23 @@ import { hash } from "./society-bodies.ts";
 
 export interface StructuredActions { actor?: string; seed: string; targets: () => DecisionTargets }
 
+/** A past attempt is part of the person's observations. It is neither
+ * proof of success nor a demonstration of how to answer a new turn. Keep
+ * names, text and tool feedback in order, including in-turn failures. */
+function observedHistory(messages: readonly ChatMessage[]): ChatMessage[] {
+  const current = messages.findLastIndex(m => m.role === "user");
+  return messages.map((m, i) => {
+    if (m.role === "user") return { role: "user", content: (i === current ? "\nCurrent observation\n" : "\nEarlier observation\n") + m.content };
+    if (m.role !== "assistant") return m;
+    const attempts = (m.tool_calls ?? []).map(c => {
+      const fields = JSON.parse(c.function.arguments || "{}") as Record<string, unknown>;
+      const values = Object.entries(fields).map(([name, value]) => name + "=" + JSON.stringify(value)).join(", ");
+      return "You tried " + c.function.name + (values ? " (" + values + ")" : "") + ".";
+    });
+    return { role: "user", content: [m.content && "Your earlier response: " + JSON.stringify(m.content), ...attempts].filter(Boolean).join("\n") };
+  });
+}
+
 /** Optional single-action protocol for endpoints that can constrain JSON
  * but struggle to emit tool calls. Leave ordinary chat, memory and
  * deliberation requests untouched. The world still executes each choice. */
@@ -13,11 +30,9 @@ export function actionFormat(config: StructuredActions | undefined, tools: ChatT
     ((f.options?.length === 1 && f.options[0] === "none") || (f.by && !Object.keys(f.by.options).length))));
   if (!actions.some(a => a.name === "wait")) throw Error("The structured decision needs a voluntary wait action.");
   const description = decisionPrompt(actions) + " Fields marked ? are optional. Omit unused fields. You may wait without specifying a duration.";
-  const chat = decisionMessages(messages, description);
+  const chat = decisionMessages(observedHistory(messages), description);
   const last = chat.at(-1);
   if (last?.role === "user") {
-    // The history can contain several agents' words and examples of our
-    // earlier calls. Keep the actor and the meaning of those calls clear.
     if (config.actor) last.content += "\nYou are " + config.actor + ". Check the results of your own earlier choices."
       + " What did you actually do? What can you do here now? Waiting lets current work continue."
       + " For speech, use natural names in text. Leave the to field out for the room, or put one contact in it. Contacts may be elsewhere.";

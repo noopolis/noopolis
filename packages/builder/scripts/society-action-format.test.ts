@@ -103,3 +103,23 @@ it("shows other uses of an occupied object but never invites restarting an ongoi
   autonomy.tasks.interrupt("lucia", "changed plans");
   expect(menu()).toContain("boil water");
 });
+
+it("treats past decisions as observations while retaining errors, fresh evidence and each person's words", () => {
+  const speak: ChatMessage = { role: "assistant", content: "", tool_calls: [
+    { type: "function", id: "2", function: { name: "say", arguments: JSON.stringify({ text: 'Wait, "here"?', to: "@pat" }) } },
+  ] };
+  const input: ChatMessage[] = [...messages.slice(0, 2), speak, { role: "tool", tool_call_id: "2", content: "Said aloud." },
+    { role: "user", content: "Pat said no." }, { role: "assistant", content: "", tool_calls: [
+      { type: "function", id: "3", function: { name: "go", arguments: '{"to":"cafe"}' } }] },
+    { role: "tool", tool_call_id: "3", content: "The cafe is closed." }];
+  const original = structuredClone(input);
+  const turns = actionFormat(config, tools, input, 3)?.request.messages;
+  expect(input).toEqual(original);
+  expect(turns?.map(e => e.role)).toEqual(["system", "user"]);
+  const text = turns?.at(-1)?.content ?? "";
+  expect(text).toContain('text=' + JSON.stringify('Wait, "here"?'));
+  expect(text).toContain('to="@pat"');
+  const order = ["Earlier observation", "Earlier.", "You tried say", "Result: Said aloud.", "Current observation", "Pat said no.",
+    "You tried go", "Result: The cafe is closed.", "Choose one action now."].map(s => text.indexOf(s));
+  expect(order.every((i, n) => i >= 0 && i > (order[n - 1] ?? -1))).toBe(true);
+});
