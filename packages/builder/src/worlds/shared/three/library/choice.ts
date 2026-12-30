@@ -5,22 +5,8 @@ import { unitOf } from "../look-kit.ts";
 import type { ProfileLook } from "../../../core/index.ts";
 import { personOf, type Person } from "../look-person-traits.ts";
 import { CHILD } from "./child.ts";
-import type { Figure } from "./frame.ts";
+import type { Carry, Choice, Figure } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
-
-export type Carry = "none" | "bag" | "case" | "stick" | "back";
-
-export interface Choice {
-  readonly person: LibraryPerson;
-  /** What each colour of the picture is multiplied by: skin, hair, upper and lower clothes, three packed bytes each. The
-   *  fourth bytes of skin, upper and lower hold the hue of their hair as made, or 0 for hats. */
-  readonly inks: readonly [number, number, number, number];
-  readonly carry: Carry;
-  /** A little taller or shorter than the scan. */
-  readonly size: number;
-  /** Seconds into a standing motion, so neighbours never move together. */
-  readonly offset: number;
-}
 
 const linear = (v: number): number => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
 const each = (of: (i: 0 | 1 | 2) => number): Triple => [of(0), of(1), of(2)];

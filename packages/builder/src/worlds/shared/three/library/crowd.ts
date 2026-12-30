@@ -6,9 +6,8 @@ import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group, Insta
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
-import type { Choice } from "./choice.ts";
 import { clipOf, Motions, onRide, showClip, type Shown } from "./figure.ts";
-import { holding, type Figure } from "./frame.ts";
+import { holding, type Figure, type Choice } from "./frame.ts";
 import { NearPeople } from "./near.ts";
 import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
 import { Rows } from "./rows.ts";
@@ -66,7 +65,7 @@ export class LibraryCrowd {
   private readonly shown: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
   private built = false; private ready = false; private lastPx = -1; private lastGrown = 1;
 
-  constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer)) {
+  constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer), near?: readonly [held: number, most: number]) {
     // Compiles what a mesh draws with, beside the page's own work.
     const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
@@ -87,14 +86,14 @@ export class LibraryCrowd {
       uniforms: { eyeDepth: city["eyeDepth"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
     this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
-    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints);
+    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near);
     const all = new Group();
     all.add(this.sizes[0]!.mesh.clone(), new Mesh(this.under.geometry, this.shade), ...this.spots.map((m) => m.clone()));
     void build(all).then(() => { this.built = true; }, () => { this.built = true; });
   }
 
   /** The person an id is, the same all day. */
-  who(f: Pick<Figure, "id" | "profile" | "child">): Choice { return this.cast.who(f); }
+  who(f: Pick<Figure, "id" | "profile" | "child" | "wears">): Choice { return f.wears ?? this.cast.who(f); }
 
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */
@@ -116,7 +115,7 @@ export class LibraryCrowd {
     // The nearest first: they take the larger bodies until those are given out.
     const { had } = this, has = new Map<string, 1 | 2>(), kept = (id: string, body: 1 | 2): number => (had.get(id) ?? 0) >= body ? BUFFER : 1;
     large.sort((a, b) => b.px * kept(b.f.id, 1) - a.px * kept(a.f.id, 1));
-    this.cast.settle(large.slice(0, MOST_LIGHT).map(({ f }) => f));
+    this.cast.settle(large.slice(0, MOST_LIGHT).filter(({ f }) => !f.wears).map(({ f }) => f));
     large.forEach(({ f, px }, place) => {
       if (place >= MOST_LIGHT) return this.smallest(f, px, above, seconds);
       const c = this.who(f), { now, before, left } = this.motions.show(f, c, seconds, clock), size = c.size * grown(px, above);
@@ -146,6 +145,8 @@ export class LibraryCrowd {
     this.near.emit(list, casters);
     return large.length > 0;
   }
+
+  waiting(): boolean { return !this.ready || this.near.waiting(); }
 
   private rows(): readonly Rows[] { return [...this.sizes, this.things, this.under]; }
 

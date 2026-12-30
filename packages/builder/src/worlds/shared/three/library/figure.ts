@@ -2,8 +2,7 @@
 // motion they show. The way walked sets the walk, so feet stay where they are put; a change of motion runs over a third
 // of a second. Nothing here moves anybody.
 import { pedalAngle } from "./pedals.ts";
-import type { Carry, Choice } from "./choice.ts";
-import type { Act, Figure, Ride } from "./frame.ts";
+import type { Act, Carry, Choice, Figure, Ride } from "./frame.ts";
 import type { Clip, Held } from "./pack.ts";
 
 /** What a motion shows now: two frames and the way between them, and what is held. */
