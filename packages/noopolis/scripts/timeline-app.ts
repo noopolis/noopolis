@@ -81,7 +81,9 @@ export function timelineApp() {
     const detail = p ? " Selected recording · " + p.seconds.sleeping + "s at least one asleep · " + p.seconds.outsideHome
       + "s outside or at the door · " + p.seconds.differentRooms + "s in different rooms · " + p.seconds.missing
       + "s unknown. In the same room, both show activity for " + p.sameRoom.bothActive + "s, one for " + p.sameRoom.oneActive
-      + "s and neither for " + p.sameRoom.neitherShown + "s." : "";
+      + "s and neither for " + p.sameRoom.neitherShown + "s. After a minute together without either starting a line, "
+      + p.afterQuietMinute.length + " prompts, " + p.afterQuietMinute.filter(w => w.waited).length + " recorded waits and "
+      + p.afterQuietMinute.filter(w => w.spoke).length + " spoken starts. Other people may be talking." : "";
     get("guide").textContent = choice.note + detail;
     const row = (label: string, [num = 0, den = 0]: number[], i?: number) => {
       const r = el(i === undefined ? "div" : "button", "", i === undefined ? "metric reference" : "metric");

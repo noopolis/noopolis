@@ -91,3 +91,40 @@ it("uses only observed seconds in a partial tick and cannot treat missing frames
     seconds: { missing: 30, sameRoom: 0 }, visits: 0, longestTogether: null, longestNoActivity: null,
   });
 });
+
+it("counts choices after a minute together, including a departure decision and simultaneous starts", () => {
+  const run = buildBehaviorTrace({ simSecondsPerTick: 2, durationSec: 184, worldEvents: [
+    { tick: 0, kind: "arrive", agent: "p", place: "flat" },
+    { tick: 29, kind: "wake", agent: "p", text: "Too soon." },
+    { tick: 30, kind: "wake", agent: "p", text: "Eating.", visibleTasks: ["lunch"], heardLines: [] },
+    { tick: 30, kind: "verb", agent: "p", verb: "wait", ok: true },
+    { tick: 31, kind: "wake", agent: "q", text: "Yes." },
+    { tick: 31, kind: "say", agent: "q", to: "p", text: "Hey." },
+    { tick: 31, kind: "wake", agent: "p", text: "Yes." },
+    { tick: 31, kind: "say", agent: "p", to: "q", text: "So." },
+    { tick: 60, kind: "wake", agent: "p", text: "Only fifty-eight seconds." },
+    { tick: 61, kind: "wake", agent: "p", text: "Leaving." },
+    { tick: 62, kind: "wake", agent: "p", text: "Gone." },
+  ], body: { frames: 92, spans: [
+    span("p", 0, 61), span("p", 61, 92, "office"), { ...span("q", 0, 30, "flat", "bedroom", "eat"), taskId: "lunch" },
+    span("q", 30, 92),
+  ] } });
+  const choices = auditBehavior({ ...run, households }).review.householdPairs[0]?.afterQuietMinute;
+  expect(choices).toMatchObject([
+    { t: 60, earlier: 0, seconds: 60, waited: true, spoke: false, otherTaskShown: true, heardLineCount: 0 },
+    { t: 62, agent: "q", spoke: true, addressedPartner: true, simultaneous: true },
+    { t: 62, agent: "p", spoke: true, addressedPartner: true, simultaneous: true },
+    { t: 122, earlier: 62, spoke: false, waited: false, otherTaskShown: null, heardLineCount: null },
+  ]);
+});
+
+it("resets the minute at a room or coverage change and excludes ambiguous double decisions", () => {
+  const run = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 200, worldEvents: [
+    { tick: 0, kind: "arrive", agent: "p", place: "flat" },
+    ...[60, 104, 105, 105, 106, 163, 164, 200].map(tick => ({ tick, kind: "wake", agent: "p", text: "Hello" })),
+  ], body: { frames: 200, spans: [
+    span("p", 0, 108), span("p", 108, 200, "flat", "dining"),
+    span("q", 0, 44), span("q", 45, 108), span("q", 108, 200, "flat", "dining"),
+  ] } });
+  expect(auditBehavior({ ...run, households }).review.householdPairs[0]?.afterQuietMinute.map(w => w.t)).toEqual([106]);
+});

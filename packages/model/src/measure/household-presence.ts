@@ -85,6 +85,43 @@ function add(list: Visit[], from: number, until: number, room: string, active: b
   } else list.push({ from, until, room, withActivitySec: seconds });
 }
 
+/** Decision prompts after at least a minute together in one room since
+ * either person last started speaking. Previous frames describe the position
+ * before this decision, even when it immediately ends the visit. Two people
+ * can make separate choices on the same tick. This is not a count of silences
+ * or obligations to start a conversation. Other people can be speaking. */
+function afterQuietMinute(trace: BehaviorTrace, first: string, second: string, visits: Visit[]) {
+  const start = traceStart(trace), step = trace.simSecondsPerTick;
+  if (!step) return [];
+  const isMember = (e: { agent: string }) => e.agent === first || e.agent === second;
+  const spoken = trace.speech.filter(e => isMember(e) && e.kind === "say");
+  const spans = trace.body?.spans.filter(isMember) ?? [];
+  const times = new Map<string, number>();
+  for (const w of trace.sense.filter(isMember)) {
+    const key = JSON.stringify([w.agent, w.t]);
+    times.set(key, (times.get(key) ?? 0) + 1);
+  }
+  return trace.sense.filter(isMember).flatMap(w => {
+    const offset = w.t - start;
+    if (offset >= trace.durationSec || times.get(JSON.stringify([w.agent, w.t])) !== 1) return [];
+    const visit = visits.find(v => v.from + 60 <= offset && offset <= v.until);
+    if (!visit) return [];
+    const latest = spoken.findLast(e => e.t < w.t);
+    const earlier = Math.max(start + visit.from, latest?.t ?? start);
+    if (w.t - earlier < 60) return [];
+    const before = (id: string) => spans.find(b => b.agent === id && b.begin * step < offset && b.end * step >= offset);
+    const own = before(w.agent), other = before(w.agent === first ? second : first);
+    const ownLine = spoken.find(e => e.t === w.t && e.agent === w.agent);
+    const commands = trace.action.filter(e => e.t === w.t && e.agent === w.agent && e.ok && e.outcomeSource);
+    return [{ earlier, t: w.t, clock: w.clock, agent: w.agent, room: visit.room, seconds: w.t - earlier,
+      activity: own?.activity ?? "", otherActivity: other?.activity ?? "",
+      otherTaskShown: w.promptRecorded && w.visibleTasks && other?.taskId ? w.visibleTasks.includes(other.taskId) : null,
+      heardLineCount: w.promptRecorded ? w.heardLines?.length ?? null : null, source: w.timing?.source ?? "unknown",
+      waited: commands.some(e => e.verb === "wait"), spoke: !!ownLine, addressedPartner: !!other && ownLine?.to === other.agent,
+      simultaneous: !!ownLine && spoken.some(e => e.t === w.t && e.agent !== w.agent) }];
+  });
+}
+
 /** Physical opportunity to interact at home, counted once per pair. A shared
  * room need not imply shared attention. An empty activity can be quiet time. */
 export function householdPairs(trace: BehaviorTrace) {
@@ -131,6 +168,7 @@ export function householdPairs(trace: BehaviorTrace) {
           startsAtOpening: v.from === 0, reachesCutoff: v.until === trace.durationSec, first: events(first), second: events(second) };
       }
       return { home, first, second, seconds, sameRoom, visits: visits.length,
+        afterQuietMinute: afterQuietMinute(trace, first, second, visits),
         longestTogether: longest(visits), longestNoActivity: longest(withoutActivity) };
     })));
 }
