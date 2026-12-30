@@ -31,6 +31,7 @@ import type { FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
 import { isOpenFront } from "./city-backdrop-open-front.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { wearFront } from "./city-backdrop-worn-front.ts";
 import { detailedRome, drawRomanRoof } from "./rome-roofs.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
@@ -51,7 +52,6 @@ import { drawHull } from "./city-houseboat-hull.ts";
 import { domeOf, drawDome, TOWER_STONE, type Dome } from "./city-backdrop-domes.ts";
 import { laidAs, plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
 import { FacadeStyle, LEDGE, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
-
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; dome?: Dome; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
@@ -136,6 +136,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const paint = outline.paint ?? building.paint;
   if (paint) shell.wall = paint;
   wearFront(shell, outline, building);
+  doralDrawing(city)?.villaFinish(shell);
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -156,7 +157,6 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   return { ...real, model, ...(plots && { plots }), top: GROUND_Y + roofRange(model, building.rings)[1],
     roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof, shell.roof, laid?.cover) };
 }
-
 function guessedShell(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
   const seed = hashOf(outline.index), boat = building.use === "houseboat", part = outline !== building;
   const floor = boat ? cabinFloor(city) : GROUND_Y + building.base, capped = maxTop !== undefined && !boat && building.top > maxTop;

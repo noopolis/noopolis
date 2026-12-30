@@ -109,7 +109,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
   const detailCeiling = streetDetailCeiling(map);
   const streetscape = cityStreetscape(map.city), classical = streetscape?.buildingDressing === "classical-masonry";
-  const facadeMode = classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
+  const facadeMode = realDoral(map.city) ? -1 : classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
   const ancientMaterial = ancientFinishes(map.city)?.profile;
   const buildingDetail = classical || streetscape?.portenoPavement;
   const effectiveDetailCeiling = buildingDetail ? GROUND_Y + top : detailCeiling;

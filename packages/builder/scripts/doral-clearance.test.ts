@@ -20,7 +20,7 @@ const survey = JSON.parse(readFileSync(new URL("../public/doral-scene/lidar-site
   cars: number[]; carKinds: number[]; bays: number[]; lamps: number[];
 };
 const rows = (items: number[], stride: number) => Array.from({ length: items.length / stride }, (_, i) => items.slice(i * stride, (i + 1) * stride));
-const metres = ([x, z]: Point2): Point2 => [(x + 151.5) * 2.4, (z + 13.5) * 2.4];
+const metres = ([x, z]: readonly [number, number]): Point2 => [(x + 151.5) * 2.4, (z + 13.5) * 2.4];
 type Ring = readonly Point2[];
 type Kind = "wall" | "water" | "bridge" | "arrival" | "stand-in" | "outside";
 interface Shape {
@@ -54,7 +54,7 @@ function overlaps(a: Shape, b: Shape): boolean {
 }
 
 function parking(add: (s: Shape) => void): void {
-  const bodies = [[4.9, 1.84], [5.6, 2.1], [5.9, 2.1], [12, 2.56]] as const;
+  const bodies: readonly (readonly [number, number])[] = [[4.9, 1.84], [5.6, 2.1], [5.9, 2.1], [12, 2.56]] as const;
   const place = (id: string, x: number, z: number, yaw: number, kind: number) =>
     add(shape(id, "outside", [rect(metres([x, z]), Math.PI / 2 - yaw * Math.PI / 180, ...bodies[kind - 1]!)]));
   rows(survey.cars, 6).forEach(([x, z, a], i) => place(`car ${i}`, x! / 100, z! / 100, a!, survey.carKinds[i]!));
@@ -99,7 +99,7 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
     if (b.idx !== 183) obstructions.push(shape(`roof ${b.idx}`, "wall", [rows(b.ring10, 2).map(([x, z]) => metres([x! / 10, z! / 10]))]));
   }
   map.water.forEach((body, i) => obstructions.push(shape(`lake ${i}`, "water", body.map(r => r.map(metres)))));
-  basins.forEach((ring, i) => obstructions.push(shape(`pool ${i}`, "water", [ring])));
+  basins.forEach((ring, i) => obstructions.push(shape(`pool ${i}`, "water", [ring.map(([x, z]): Point2 => [x, z])])));
   POOL_SHADES.forEach((p, i) => add(shape(`shade ${i}`, "outside", [disc(metres(p), 1.45)])));
   NETS.forEach((p, i) => add(shape(`net ${i}`, "outside", [rect(metres(p), 0, 10.8, .08)])));
   PINS.forEach((p, i) => add(shape(`pin ${i}`, "outside", [disc(metres(p), .06)])));
@@ -132,7 +132,7 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   for (const { key, part, pos: [x, , z], rotY, crownOnly } of DORAL_PLACEMENTS) {
     const body = sizes[part];
     if (body) add(shape(key, "arrival", [rect([x, z], Math.PI / 2 - rotY, ...body)]));
-    if (part.includes("palm") && !crownOnly || part.includes("urn")) add(shape(key, "arrival", [disc([x, z], part.includes("urn") ? .48 : .22)]));
+    if ((part.includes("palm") && !crownOnly) || part.includes("urn")) add(shape(key, "arrival", [disc([x, z], part.includes("urn") ? .48 : .22)]));
   }
   expect(items.length).toBeGreaterThan(3800);
   const hits: string[] = [];

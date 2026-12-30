@@ -5,6 +5,7 @@ import type { MapBuilding, MapWay } from "../layout/city-map-data.ts";
 import { WAY_CYCLE_LANE, WAY_ONEWAY } from "../layout/city-map-format.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { Rgb } from "./city-backdrop-sink.ts";
+import { villaFinish } from "./doral-villas.ts";
 import { drawDoralDetail } from "./city-doral-detail.ts";
 import { doralLawnGround } from "./city-doral-lawn.ts";
 import { doralHall } from "./doral-hall-people.ts";
@@ -54,7 +55,7 @@ const venueSpans = (venues: ReadonlyMap<string, StreetBuilding>, taken: readonly
 export async function doralParts() {
   const { DoralScene, hallSpot } = await loadDoralScene();
   return {
-    detail: drawDoralDetail, detailFrom: DETAIL_FROM, halfWidth, markings, lawns: doralLawnGround, venueSpans, hall: doralHall(hallSpot),
+    villaFinish, detail: drawDoralDetail, detailFrom: DETAIL_FROM, halfWidth, markings, lawns: doralLawnGround, venueSpans, hall: doralHall(hallSpot),
     nightGlows(glow: (x: number, z: number, reach: number, peak: number) => void): void { for (const g of GLOWS) glow(...g); },
     scene: (renderer: ConstructorParameters<typeof DoralScene>[0]) => new DoralScene(renderer),
   };

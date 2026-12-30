@@ -12,6 +12,7 @@ import { appendFaces } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
+import { VILLAS, villaPoint, villaPorch } from "./doral-villas.ts";
 import { POOL_SHADES, poolShade } from "./doral-umbrellas.ts";
 import { drawDoralCarParks } from "./city-doral-parking.ts";
 import {
@@ -334,6 +335,7 @@ export function drawDoralDetail(
     drawVipHelicopter(sink, -268, yRoad + 0.03, -72, 0.52);
   }
 
+  for (const villa of VILLAS) if (inTile(sq, ...villaPoint(villa[1]))) villaPorch(sink, ground, villa);
   drawPoolAndTennis(sink, ground, sq);
   drawGolfCourseDetail(sink, ground, sq);
   drawDoralCarParks(sink, ground, sq);
