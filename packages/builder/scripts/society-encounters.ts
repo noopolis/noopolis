@@ -197,7 +197,7 @@ export function speakPassing(args: {
     const called = walksWith(entry) || to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
     listener.heard.push({ ...got, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel });
     if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-    log("heard", { agent: entry.id, line: lineId, band: got.band, text: got.text, called });
+    log("heard", { agent: entry.id, line: lineId, band: got.band, text: got.text, as: got.speaker ?? got.who, called, ...(spec?.senses?.body === "dog" && { voiceOnly: true }) });
     heardBy.push(entry.id);
     heardDetails.push({ agent: entry.id, ...got, speaker: got.speaker ?? undefined });
     if (got.band !== "gist") wake(entry.id, got.text.includes("?") ? "called?" : "called");

@@ -41,6 +41,12 @@ describe("hearing", () => {
     expect(maskWords("a b c d e f g h", 0.4, "x")).toMatch(/\.\.\./);
   });
 
+  it("retains a voice when a partial mask removes the last word", () => {
+    const voice = hear(line({ text: "Tea?", id: "line-1", at: { room: "kitchen", outside: false } }),
+      listener({ id: "b", at: { room: "living room", outside: false } }), 1, "probe2");
+    expect(voice).toMatchObject({ band: "gist", text: "someone talking" });
+  });
+
   it("runs the same rule for a dog and a robot with their own numbers", () => {
     const dog = listener({ name: "Rex", knows: (who) => who === "Ana", hearing: bodyHearing({ body: "dog" }), at: { spot: "terrace 1", outside: true } });
     expect(hear(line({ text: "Rex, come here", speaker: "Ana" }), dog, 1, "run")?.text).toBe("Ana calls your name, calm voice");

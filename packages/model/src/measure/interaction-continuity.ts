@@ -61,7 +61,7 @@ export function speechContinuity(trace: BehaviorTrace) {
     // Strongest evidence at any listener. The addressed recipient can have heard less.
     if (line.volume === "normal") {
       const band = !line.line ? "unknown" : line.heardClear ? "clear" : line.heardPartial ? "partialOnly"
-        : line.heardGist ? "voiceOnly" : "unheard";
+        : line.hearingUnknown ? "unknown" : line.heardGist ? "voiceOnly" : "unheard";
       normalHearing[band]++;
       if (band === "voiceOnly" || band === "unheard") noWords.push({ agent, clock, t, place, band, to: to ?? null, faint: line.heardGist });
     }

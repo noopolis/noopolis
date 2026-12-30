@@ -104,13 +104,15 @@ export function hear(line: Utterance, listener: Listener, quiet: number, seed: s
   const named = band === "clear" || listener.knows(line.speaker);
   const who = named ? line.speaker : line.stranger ?? "someone";
   const place = line.at.spot ? " at the " + line.at.spot : "";
-  if (band === "gist") return { band, text: who + " " + DOING[line.volume] + place, speaker: named ? line.speaker : null, who };
+  const voice = (): Heard => ({ band: "gist", text: who + " " + DOING[line.volume] + place, speaker: named ? line.speaker : null, who });
+  if (band === "gist") return voice();
   if (listener.hearing.body === "dog") {
     const called = new RegExp("(^|\\W)@?" + listener.name.split(" ")[0]?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\W|$)", "i").test(line.text);
     return { band, text: who + (called ? " calls your name" : " speaks") + ", " + TONE[line.volume], speaker: named ? line.speaker : null, who };
   }
   if (band === "clear") return { band, text: line.text, speaker: line.speaker, who };
-  return { band, text: maskWords(line.text, keptShare(distance / reach), seed + "/" + line.id + "/" + listener.id), speaker: named ? line.speaker : null, who };
+  const text = maskWords(line.text, keptShare(distance / reach), seed + "/" + line.id + "/" + listener.id);
+  return /[\p{L}\p{N}]/u.test(text) ? { band, text, speaker: named ? line.speaker : null, who } : voice();
 }
 
 /** Gist lines from one spot within a minute, as one: "two people talking at the counter". */

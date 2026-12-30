@@ -175,7 +175,11 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
   for (const sp of trace.speech) {
     if (!inWindow(sp.t, sp.place)) continue;
     const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
-    const heard = Object.entries(sp.heardBy ?? {}).map(([who, band]) => who + " " + band).join(", ");
+    const heard = Object.entries(sp.heardBy ?? {}).map(([who, band]) => {
+      const record = sp.receipts?.[who];
+      const detail = record?.words ? " “" + clipText(record.words, 180) + "”" : record?.masked ? " (all words masked)" : "";
+      return who + " " + band + detail;
+    }).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
     lines.push({ participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });

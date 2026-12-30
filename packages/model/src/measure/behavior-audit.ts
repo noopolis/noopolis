@@ -1,4 +1,5 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
+import { promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
 import { followItems } from "./item-follow-through.ts";
@@ -28,7 +29,8 @@ const later = (a: At, b: At) => a.t > b.t || (a.t === b.t && (a.seq ?? 0) > (b.s
 const minute = (sec: number) => Math.floor(sec / 60);
 
 /** Track perception through an actual prompt. A response is optional. No inference from the next speaker. */
-export function addressedDelivery(trace: BehaviorTrace) {
+export function addressedDelivery(trace: BehaviorTrace, content = promptEvidence(trace)) {
+  const receipts = new Map(content.rows.map(r => [JSON.stringify([r.agent, r.seq, r.t, r.line]), r.status]));
   const wakes = byAgent(trace.sense), speech = byAgent(trace.speech);
   const decisions = byAgent(trace.mind.filter(t => t.kind === "decision"));
   const end = traceStart(trace) + trace.durationSec;
@@ -40,21 +42,24 @@ export function addressedDelivery(trace: BehaviorTrace) {
       const available = line.endSec ?? line.t + (line.estimatedSpeechSec ?? 0);
       const next = turns.find(t => later(t, line) && t.t >= available);
       const delivered = id ? turns.find(t => later(t, line) && t.heardLines?.includes(id)) : undefined;
-      const status = !id ? "unknown" : !band || band === "gist" ? "not-intelligible"
+      const words = delivered && receipts.get(JSON.stringify([person, delivered.seq, delivered.t, id]));
+      const status = !id || band === "unknown" || words === "unknown" ? "unknown" : !band || band === "gist" ? "not-intelligible"
+        : words === "mismatch" || words === "unsupported" ? "wrong-content"
         : delivered ? "presented" : !next ? "no-later-wake" : !next.heardLines ? "unknown" : "omitted";
-      const nextWake = delivered && turns.find(t => later(t, delivered));
-      const decision = delivered && decisions.get(person)?.find(d => later(d, delivered) && (!nextWake || later(nextWake, d))
-        && (delivered.beat === undefined || d.beat === delivered.beat));
-      const during = delivered && decision ? speech.get(person)?.filter(s => s.kind === "say" && later(s, delivered)
+      const verified = status === "presented" ? delivered : undefined;
+      const nextWake = verified && turns.find(t => later(t, verified));
+      const decision = verified && decisions.get(person)?.find(d => later(d, verified) && (!nextWake || later(nextWake, d))
+        && (verified.beat === undefined || d.beat === verified.beat));
+      const during = verified && decision ? speech.get(person)?.filter(s => s.kind === "say" && later(s, verified)
         && later(decision, s)) ?? [] : [];
       const spoken = during[0], back = during.find(s => s.to === line.agent);
       const followUpSec = end - line.t;
       const step = trace.simSecondsPerTick ?? 1;
       const censored = status === "no-later-wake" && followUpSec <= Math.max(1, Math.ceil((available - line.t) / step)) * step;
-      const completion = delivered && trace.tasks?.some(t => t.agent === person && t.t === delivered.t && t.kind === "completed");
+      const completion = verified && trace.tasks?.some(t => t.agent === person && t.t === verified.t && t.kind === "completed");
       return { agent: line.agent, to: person, question: /[?¿？]/u.test(line.text), via: line.to ? "explicit" : "called", clock: line.clock, place: line.place,
-        line: id ?? "", heard: band ?? null, status, firstPrompt: delivered ? delivered === next : null,
-        presentedAfterSec: delivered ? delivered.t - line.t : null, turnOutcome: decision?.outcome ?? null,
+        line: id ?? "", heard: band ?? null, content: words ?? null, status, firstPrompt: verified ? verified === next : null,
+        presentedAfterSec: verified ? verified.t - line.t : null, turnOutcome: decision?.outcome ?? null,
         speechDuringTurnSec: spoken ? spoken.t - line.t : null,
         nextAddressBackSec: back ? back.t - line.t : null, heardBack: (back ?? spoken)?.heardBy?.[line.agent] ?? null,
         sameLocation: spoken ? spoken.place === line.place && spoken.room === line.room : null,
@@ -112,10 +117,10 @@ export function conversationEvidence(trace: BehaviorTrace) {
     }
     return through > to ? true : null;
   }
-  const prompts = byAgent(trace.sense);
+  const promptTurns = byAgent(trace.sense);
   const ended = byAgent(trace.mind.filter(m => m.kind === "decision"));
   const wakeByLine = new Map(timed.flatMap(s => {
-    const wake = prompts.get(s.agent)?.findLast(w => later(s, w));
+    const wake = promptTurns.get(s.agent)?.findLast(w => later(s, w));
     if (!s.line || !wake || ended.get(s.agent)?.some(d => later(d, wake) && later(s, d))) return [];
     return [[s.line, wake] as const];
   }));
@@ -125,19 +130,21 @@ export function conversationEvidence(trace: BehaviorTrace) {
     room: [s.place, s.room || s.spot].join("/"), speaker: s.agent, start: s.t, words: s.words,
     ...(s.endSec !== undefined && { end: s.endSec }),
   }));
+  const prompts = promptEvidence(trace);
+  const verified = new Set(prompts.rows.filter(r => r.status === "verified").map(r => JSON.stringify([r.agent, r.seq, r.t, r.line])));
   const switches = speakerSwitches(segments).map(s => {
     const both = [s.previous, s.speaker].map(agent => present(agent, s.room, s.start - s.onset, s.start));
     const wake = s.id && wakeByLine.get(s.id);
-    const promptLinked = s.previousId && wake && wake.heardLines ? wake.heardLines.includes(s.previousId) : null;
+    const promptLinked = s.previousId && wake && wake.heardLines ? verified.has(JSON.stringify([s.speaker, wake.seq, wake.t, s.previousId])) : null;
     const heard = s.previousId ? lines.get(s.previousId)?.heardBy?.[s.speaker] ?? null : null;
     return { ...s, heard, promptLinked, continuousPresence: both.includes(false) ? false : both.includes(null) ? null : true };
   });
   const continuous = switches.filter(s => s.continuousPresence).map(s => s.onset);
   const linked = switches.filter(s => s.promptLinked);
-  const directed = addressedDelivery(trace);
+  const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    duringTasks: taskConversation(trace),
+    prompts, duringTasks: taskConversation(trace, prompts),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
@@ -246,6 +253,8 @@ export function interactionEvidence(trace: BehaviorTrace, audit: BehaviorAudit) 
     ...(!decisions.total || decisions.total !== decisions.explicit ? ["decision outcomes"] : []),
     ...(activity.outcomes.unverified || activity.orphanTaskIds.length ? ["task boundaries"] : []),
     ...(activity.outcomes.censored && !closed ? ["observable task endings"] : []),
+    ...(conversation.prompts.unknown ? ["prompt wording"] : []),
+    ...(conversation.normalHearing.unknown ? ["word-level hearing"] : []),
     ...(questions.unknown ? ["question delivery"] : []),
     ...(conversation.directed.some(d => d.status === "unknown" && !d.question) ? ["other addressed speech"] : []),
     ...(conversation.directed.some(d => d.status === "no-later-wake" && !d.censored) ? ["listener attention after address"] : []),

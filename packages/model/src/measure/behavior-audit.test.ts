@@ -104,7 +104,7 @@ describe("perception, integrity and public review", () => {
     expect(status()?.status).toBe("no-later-wake");
     expect(status(at(21, "wake"))?.status).toBe("unknown");
     expect(status(at(21, "wake", { heardLines: [] }))?.status).toBe("omitted");
-    expect(status(at(21, "wake", { heardLines: ["1"] }), say(22, "r"))).toMatchObject({
+    expect(status(at(21, "wake", { heardLines: ["1"], text: "Q said: “Tea?”" }), say(22, "r"))).toMatchObject({
       status: "presented", presentedAfterSec: 1, nextAddressBackSec: null,
     });
     expect(questionDelivery(trace([directed, { ...heard, band: "gist" }]))[0]?.status).toBe("not-intelligible");
@@ -202,7 +202,7 @@ rules:
   it("follows a named question through a single turn, including unaddressed speech, with no false reply later", () => {
     const ask = say(20, "q", { line: "1", text: "Paul, tea?" });
     const heard = at(20, "heard", { band: "clear", line: "1", called: true });
-    const t = trace([ask, heard, at(22, "wake", { heardLines: ["1"] }), say(22, "p"), at(22, "decided", { outcome: "acted" }),
+    const t = trace([ask, heard, at(22, "wake", { heardLines: ["1"], text: "Q said: “Paul, tea?”" }), say(22, "p"), at(22, "decided", { outcome: "acted" }),
       say(273, "p", { to: "q", text: "What time is it?" })]);
     expect(questionDelivery(t)[0]).toMatchObject({ to: "p", via: "called", status: "presented", firstPrompt: true,
       speechDuringTurnSec: 2, nextAddressBackSec: null });

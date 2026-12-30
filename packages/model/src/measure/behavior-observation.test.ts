@@ -17,7 +17,7 @@ const views = (change: (tick: number, id: string) => Record<string, unknown>, ti
 const spot = at(0, "spot", { spot: "kitchen" });
 const say = at(1, "say", { to: "b", text: "The milk is yours.", line: "1" });
 const heard = at(1, "heard", { agent: "b", band: "clear", line: "1" });
-const wake = at(3, "wake", { agent: "b", heardLines: ["1"] });
+const wake = at(3, "wake", { agent: "b", heardLines: ["1"], text: "A said: “The milk is yours.”" });
 const policy = parseBehaviorPack(`schema: noopolis.behavior-eval.v1
 id: observations
 name: Observer
@@ -80,7 +80,7 @@ describe("hearing, action, reply and censorship are different observations", () 
   });
   it("tracks replies across sections and excludes unrelated later speech from prompt linkage", () => {
     const answer = at(3, "say", { line: "2", agent: "b", to: "a", text: "Great.", room: "counter" });
-    const back = at(3, "heard", { line: "2", band: "partial" });
+    const back = at(3, "heard", { line: "2", band: "partial", text: "Great." });
     const end = at(3, "decided", { agent: "b", outcome: "acted" });
     const t = seen([spot, say, heard, wake, answer, back, end]);
     expect(addressedDelivery(t)[0]).toMatchObject({ status: "presented", nextAddressBackSec: 2, heardBack: "partial", sameLocation: false });
@@ -126,6 +126,17 @@ describe("task timing and social attention", () => {
     at(12, "heard", { agent: "a", band: "clear", line: "2" })];
   const during = (events: Record<string, unknown>[], body = joined()) =>
     auditBehavior(seen([spot, start, ...events], 70, body)).conversation.duringTasks;
+
+  it("tracks later questions after a greeting, grouping several cues that share one prompt and one utterance", () => {
+    const ask = (tick: number, text: string) => [at(tick, "say", { agent: "b", line: String(tick), to: "a", text }),
+      at(tick, "heard", { agent: "a", band: "clear", line: String(tick), text })];
+    const result = during([...cue, ...reply(13), ...ask(15, "Where are the keys?"), ...ask(16, "The blue ones?"),
+      at(18, "wake", { heardLines: ["15", "16"], text: "B said: “Where are the keys?” | B said: “The blue ones?”" }),
+      ended(), { ...say, tick: 60, line: "answer" }, { ...heard, tick: 60, line: "answer" }]);
+    expect(result.events.map(r => r.afterSec)).toEqual([3, 1, 45, 44]);
+    expect(result.delayedAtCompletion).toMatchObject([{ line: "15", promptDuringTask: "00:00:18" }, { line: "16" }]);
+    expect(result.groups.atCompletion).toEqual({ cues: 2, distinctPrompts: 1, distinctUtterances: 1 });
+  });
 
   it("keeps a visitor and their audible greeting distinct while finding speech tied to completion", () => {
     expect(during([...cue, ended(), ...reply(60)]).delayedAtCompletion).toMatchObject([
@@ -221,7 +232,7 @@ it("checks paid baskets against distinct ledger entries and distinguishes ordina
 it("surfaces a follow-up after contact and preserves a partially heard response to a repeated question", () => {
   const speech = (tick: number, who: string, to: string, text: string, band: string) => [
     at(tick, "say", { agent: who, to, line: String(tick), text }),
-    at(tick, "heard", { agent: to, band, line: String(tick), called: true }),
+    at(tick, "heard", { agent: to, band, line: String(tick), called: true, text }),
   ];
   const { review } = auditBehavior(seen([
     ...speech(1, "a", "b", "Any deliveries?", "clear"),
@@ -290,7 +301,7 @@ it("counts errors before or after the recorded wake, and never counts two choice
 
 it("distinguishes catching a voice from hearing words and from missing the recipient", () => {
   const t = seen([spot, say, { ...heard, band: "gist" }, { ...say, line: "2" }, { ...say, line: "3" },
-    { ...heard, agent: "r", line: "3", band: "partial" }, { ...say, line: "4" }, { ...heard, line: "4" },
+    { ...heard, agent: "r", line: "3", band: "partial", text: "The milk ..." }, { ...say, line: "4" }, { ...heard, line: "4" },
     at(2, "say", { text: "Legacy line" })]);
   const c = auditBehavior(t).conversation;
   expect(c.normalHearing).toEqual({ clear: 1, partialOnly: 1, voiceOnly: 1, unheard: 1, unknown: 1 });

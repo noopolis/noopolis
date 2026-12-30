@@ -16,6 +16,22 @@ const edits: Edit[] = [
       return true;
     },
   })),
+  ...[true, false].map((drop): Edit => ({
+    name: drop ? "remove rendered words" : "substitute rendered words", gate: "prompt-delivery",
+    change(t) {
+      for (const w of t.sense) {
+        for (const id of w.heardLines ?? []) {
+          const s = t.speech.find(s => s.line === id && s.heardBy?.[w.agent] === "clear");
+          if (!s) continue;
+          const quote = "said: “" + s.text + "”";
+          if (!w.text.includes(quote)) continue;
+          w.text = w.text.replace(quote, drop ? "" : "said: “Unrelated new statement.”");
+          return true;
+        }
+      }
+      return false;
+    },
+  })),
   { name: "early text", gate: "text-receipt", change(t) {
     const seen = t.textPresentations?.find(e => e.messageId && t.speech.some(s => s.messageId === e.messageId));
     const sent = seen && t.speech.find(s => s.messageId === seen.messageId);

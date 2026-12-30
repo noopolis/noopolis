@@ -21,9 +21,9 @@ describe("controls from observer review", () => {
     expect(questionDelivery(cutoff)[0]).toMatchObject({ status: "no-later-wake", censored: true });
     const missed = record([line, heard, empty, at(3, "wake", { heardLines: [] })], []);
     expect(questionDelivery(missed)[0]?.status).toBe("omitted");
-    const received = record([line, heard, empty, at(3, "wake", { heardLines: ["1"] })], []);
+    const received = record([line, heard, empty, at(3, "wake", { heardLines: ["1"], text: "Other said: “Tea with milk?”" })], []);
     expect(questionDelivery(received)[0]).toMatchObject({ status: "presented", firstPrompt: true });
-    const leaked = record([line, heard, at(2, "wake", { heardLines: ["1"] })], []);
+    const leaked = record([line, heard, at(2, "wake", { heardLines: ["1"], text: "Other said: “Tea with milk?”" })], []);
     expect(auditBehavior(leaked).embodiment.errors[0]?.summary).toMatch(/before modeled availability/);
   });
 

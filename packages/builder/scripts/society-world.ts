@@ -248,7 +248,7 @@ export function createWorld(options: WorldOptions) {
       const called = got.band !== "gist" && (to ? to === listenerId : new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
       listener.heard.push({ ...got, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
       if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text, called });
+      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text, as: got.speaker ?? got.who, called, ...(spec?.senses?.body === "dog" && { voiceOnly: true }) });
       heardBy.push(listenerId);
       heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));

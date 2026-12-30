@@ -56,6 +56,7 @@ export interface StateEvent {
 }
 
 export interface SenseEvent {
+  promptRecorded?: boolean;
   heardLines?: string[];
   beat?: number;
   t: number; seq?: number; clock: string; agent: string; place: string; room: string;
@@ -99,6 +100,8 @@ export interface SpeechEvent {
   messageId?: string;
   line?: string;
   to?: string;
+  hearingUnknown?: boolean;
+  receipts?: Record<string, { words?: string; as?: string; invalid?: boolean; masked?: boolean }>;
   heardBy?: Record<string, string>;
   called?: string[];
   endSec?: number;

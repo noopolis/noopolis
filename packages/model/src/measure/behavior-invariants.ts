@@ -1,5 +1,6 @@
 // Whole-run measures a single-row filter cannot express: failure rates, stillness, room hops and System 2 share.
 // Eval packs name them as a distribution rule's `metric`.
+import { promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
@@ -125,9 +126,15 @@ function turnIntegrity(trace: BehaviorTrace): MetricReading {
 }
 
 function deliveryIntegrity(trace: BehaviorTrace, onlyQuestions: boolean): MetricReading {
-  const asked = (onlyQuestions ? questionDelivery(trace) : addressedDelivery(trace)).filter(t => t.status === "omitted" || t.status === "presented");
-  return integrity(asked.length, asked.filter(t => t.status === "omitted").map(t => ({ ...t,
-    summary: `${t.line} heard by ${t.to} but absent from their prompts` })), onlyQuestions ? "audible addressed questions with a later prompt" : "audible addressed lines with a later prompt");
+  const prompts = promptEvidence(trace);
+  const asked = (onlyQuestions ? questionDelivery(trace) : addressedDelivery(trace, prompts)).filter(t =>
+    t.status === "omitted" || t.status === "presented" || t.status === "wrong-content");
+  const absent = asked.filter(t => t.status === "omitted").map(t => ({ ...t,
+    summary: `${t.line} heard by ${t.to} but absent from their prompts` }));
+  const errors = onlyQuestions ? prompts.errors.filter(e => asked.some(a => e.agent === a.to && e.summary.startsWith(a.line + " "))) : prompts.errors;
+  const checks = onlyQuestions ? asked.length : Math.max(asked.length, prompts.verified + errors.length + absent.length);
+  return integrity(Math.max(checks, errors.length + absent.length), [...absent, ...errors],
+    onlyQuestions ? "audible addressed questions with a later prompt" : "speech deliveries checked against prompt wording");
 }
 
 function transferIntegrity(trace: BehaviorTrace): MetricReading {

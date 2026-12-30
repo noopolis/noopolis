@@ -89,6 +89,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · itemized " + r.unpackedUnits + ", inventory added " + r.pantryUnits)),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
+    ...c.duringTasks.delayedAtCompletion.flatMap(r => r.nextSpeech === null ? [] : [pair({ earlier: r.from, t: r.nextSpeech },
+      r.agent + " spoke to " + r.other + " near task completion, " + r.afterSec + "s after " + r.kind + " cue")]),
     ...review.taskMentions.flatMap(r => r.attempts.map(a => pair({ earlier: r.t, t: a.t },
       r.agent + " mentioned " + r.activity + " · " + a.status + (a.active ? " (already active)" : "")))),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),

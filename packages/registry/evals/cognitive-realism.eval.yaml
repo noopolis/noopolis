@@ -37,7 +37,7 @@ rules:
     require: { inspectedBeforePick: true }
 
   - id: prompt-delivery
-    name: A directed line the recipient understood reaches a later prompt when one exists
+    name: Prompts preserve the words each listener caught and include directed lines at a later opportunity
     kind: distribution
     category: speech
     stream: speech

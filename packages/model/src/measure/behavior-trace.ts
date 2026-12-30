@@ -2,6 +2,7 @@
 // `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
 import { formatClock } from "./trace-clock.ts";
 import { spokenWords } from "./conversation-timing.ts";
+import { indexHearing } from "./hearing-evidence.ts";
 import { stockChange } from "./item-follow-through.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
@@ -82,25 +83,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
-  // First pass: index heard bands by line id so speech events know exact acoustic reception.
-  const called = new Map<string, string[]>();
-  const listeners = new Map<string, Map<string, string>>();
-  const heardByLine = new Map<string, { clear: number; partial: number; gist: number }>();
-  for (const ev of rawEvents) {
-    if (ev.kind !== "heard") continue;
-    const line = str(ev.line), band = str(ev.band);
-    if (!line) continue;
-    const people = listeners.get(line) ?? new Map<string, string>();
-    if (ev.called === true && str(ev.agent)) called.set(line, [...(called.get(line) ?? []), str(ev.agent)]);
-    if (str(ev.agent)) people.set(str(ev.agent), band);
-    listeners.set(line, people);
-    const stats = heardByLine.get(line) ?? { clear: 0, partial: 0, gist: 0 };
-    if (band === "clear") stats.clear += 1;
-    else if (band === "partial") stats.partial += 1;
-    else if (band === "gist") stats.gist += 1;
-    heardByLine.set(line, stats);
-  }
-
+  const reception = indexHearing(rawEvents);
   const textPresentations: TextPresentation[] = [];
   const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
   const state: StateEvent[] = [];
@@ -292,6 +275,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       lastSense.set(agent, { sameRoomAwake: parsedPeople.sameRoomAwake, sleepers: parsedPeople.sleepers, peopleLine });
       sense.push({
         t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
+        ...(typeof ev.text === "string" && { promptRecorded: true }),
         ...(Array.isArray(ev.heardLines) && { heardLines: ev.heardLines.map(str).filter(Boolean) }),
         ...(finite(ev.beat) && { beat: ev.beat }),
         seenPeopleCount: parsedPeople.total, sameRoomAwake: parsedPeople.sameRoomAwake, sleepersPresent: parsedPeople.sleepers,
@@ -343,23 +327,22 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       lastRoomSpeaker.set(roomKey, { agent, t: seconds });
       const turnNo = (roomTurnCount.get(roomKey) ?? 0) + 1;
       roomTurnCount.set(roomKey, turnNo);
-      const heard = heardByLine.get(str(ev.line)) ?? { clear: 0, partial: 0, gist: 0 };
+      const heard = reception(str(ev.line), agent, text);
       const sensed = lastSense.get(agent);
       // A prior glance cannot establish intelligibility. A gist records only a voice, even when someone is present.
-      const heardHere = heard.clear + heard.partial, recorded = str(ev.line) !== "";
+      const heardHere = heard.heardClear + heard.heardPartial, recorded = str(ev.line) !== "";
       const sameRoomAwake = recorded && !heardHere ? 0 : Math.max(sensed?.sameRoomAwake ?? 0, heardHere);
       const volume = str(ev.volume) || "normal";
       const words = spokenWords(text);
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
-        called: [...new Set(called.get(str(ev.line)))], line: str(ev.line), to: str(ev.to), heardBy: Object.fromEntries(listeners.get(str(ev.line)) ?? []),
+        ...heard, to: str(ev.to),
         ...(kind === "phone" && str(ev.messageId) && { messageId: str(ev.messageId) }),
         ...(finite(ev.estimatedSpeechSec) && ev.estimatedSpeechSec > 0 && { estimatedSpeechSec: ev.estimatedSpeechSec }),
         ...(finite(ev.endSec) && ev.endSec >= seconds && { endSec: ev.endSec }),
-        volume, text, words, sameRoomAwake, isSolo: kind === "say" && volume === "normal" && sameRoomAwake === 0,
+        volume, text, words, sameRoomAwake, isSolo: kind === "say" && volume === "normal" && !heard.hearingUnknown && sameRoomAwake === 0,
         sleepersPresent: sensed?.sleepers ?? 0,
-        heardClear: heard.clear, heardPartial: heard.partial, heardGist: heard.gist,
         replyLagSec, sinceFirstWakeSec: Math.round(seconds - firstWake),
         isConflict: CONFLICT.test(text), isRobotic: ROBOTIC.test(text),
         isSeedDump: turnNo <= 2 && SEED_DUMP.test(text),
