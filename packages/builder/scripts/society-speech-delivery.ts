@@ -84,7 +84,14 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
       if (h.band !== "gist") remember(h.agent, (h.speaker ?? h.who) + ' said "' + h.text + '"');
     });
   }
-  return { advance, receive, whenHeard, dialogue };
+  /** An unrelated wake may happen mid-sentence. The listener can perceive a
+   * voice, without getting the words, identity, destination or future end time. */
+  function inProgress(id: string) {
+    const now = clockSec(view);
+    return [...pending.values()].flatMap(item => item.id === id && (item.line.startedSec ?? now) < now &&
+      now < item.end && item.inRange() ? [item.line.line] : []);
+  }
+  return { advance, receive, whenHeard, dialogue, inProgress };
 }
 export type SpeechDelivery = ReturnType<typeof speechDelivery>;
 

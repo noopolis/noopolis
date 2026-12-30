@@ -1,4 +1,4 @@
-import type { WakeParts } from "@noopolis/model";
+import { SPEECH_UNDERWAY, type WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { hasPhone } from "./society-phone.ts";
@@ -8,7 +8,8 @@ import type { World, WorldEntry } from "./society-world.ts";
 /** A sight line is not a receipt. Only count a task cue actually included in this decision. */
 export function logWake(world: World, agent: string, beat: number, text: string, presented: readonly HeardLine[]) {
   const visibleTasks = world.workInSight(agent).entries.filter(e => text.includes(e.text)).map(e => e.taskId);
-  world.log("wake", { agent, beat, text, heardLines: presented.map(e => e.line), visibleTasks });
+  const speakingLines = text.includes(SPEECH_UNDERWAY) ? world.speech.inProgress(agent) : [];
+  world.log("wake", { agent, beat, text, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
 }
 
 export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";
@@ -54,7 +55,8 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const pickups = atHome ? (reachable?.length ? "Within reach to take now: " + reachable.join(", ") + "."
     : "Nothing is laid out or held out for you to take.") : "";
   const paused = atHome ? world.workProgress.describe(id, world.placeOf(id)?.id ?? "", world.roomOf(id) ?? "", world.seconds()) : [];
-  const context = [physicalContext(world, id, view), pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
+  const ongoing = world.speech.inProgress(id).length ? SPEECH_UNDERWAY : "";
+  const context = [physicalContext(world, id, view), ongoing, pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",

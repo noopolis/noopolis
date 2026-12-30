@@ -190,7 +190,7 @@ export function speakPassing(args: {
     const handle = handles.get(entry.id) ?? "";
     const called = walksWith(entry) || to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
     const detail = speech.receive({ id: entry.id, listener, voiceOnly: spec?.senses?.body === "dog",
-      inRange: () => view.where(entry.id).moving && !view.where(entry.id).sleeping,
+      inRange: () => view.where(entry.id).moving && view.where(speaker).moving && !view.where(entry.id).sleeping && !view.where(speaker).sleeping,
       line: { ...got, startedSec: untilSec - estimatedSpeechSec, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel },
       why: got.band === "gist" ? undefined : got.text.includes("?") ? "called?" : "called" });
     heardBy.push(entry.id);

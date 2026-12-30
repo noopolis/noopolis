@@ -266,7 +266,7 @@ export function createWorld(options: WorldOptions) {
       const why = called ? (got.text.includes("?") ? "called?" : "called") : awaited ? "heard " + listener.waitingFor : audible ? (got.text.includes("?") ? "heard?" : "heard") : undefined;
       const line: HeardLine = { ...got, startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
       deliveries.push({ id: listenerId, listener, line, voiceOnly: spec?.senses?.body === "dog", why, ambient,
-        inRange: () => placeOf(listenerId) === place && !isSleeping(listenerId) });
+        inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker) });
     }
     for (const delivery of deliveries) heardDetails.push(speech.receive(delivery, someoneCalled));
     return { heardBy, heardDetails };

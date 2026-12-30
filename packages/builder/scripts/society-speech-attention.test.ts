@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { wakeParts } from "@noopolis/model";
+import { logWake, sensedSituation } from "./society-turn-evidence.ts";
+import { SPEECH_UNDERWAY, wakeParts } from "@noopolis/model";
 import { verbTools } from "./society-verbs.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
 
@@ -132,4 +133,51 @@ it("orders concurrent voices by completion when the tick skips ahead, and clears
   view.tick = 20;
   world.clock(20);
   expect(world.of("diego").heard.map(e => e.text)).toEqual(["Right.", sentence]);
+});
+
+it("exposes only an ongoing voice to an independent wake, without changing memory or forcing silence", async () => {
+  const { world, agents, view, autonomy, wakes } = setup();
+  const diego = agents.find(a => a.id === "diego");
+  if (!diego) throw Error("missing listener");
+  view.simTimeSec = 300;
+  world.clock(1);
+  world.speak("lucia", sentence, "normal", "alma");
+  const first = world.of("lucia").said.at(-1);
+  if (!first?.untilSec) throw Error("missing line");
+  expect(world.speech.inProgress("diego")).toEqual([]);
+  view.simTimeSec++;
+  world.clock(2);
+  expect(world.speech.inProgress("diego")).toEqual([first.line]);
+  expect(world.speech.inProgress("nico")).toEqual([]);
+  expect(world.speech.inProgress("lucia")).toEqual([]);
+  const parts = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+  const situation = sensedSituation(parts, world, diego, view);
+  expect(situation.situation).toContain(SPEECH_UNDERWAY);
+  expect(situation.heardLines).toEqual([]);
+  const delivered = await autonomy.enrichWake(diego, parts, "", "");
+  const prompt = autonomy.formatDeltaWake(diego, parts, "", true);
+  logWake(world, diego.id, 2, prompt, delivered);
+  expect(prompt).toContain(SPEECH_UNDERWAY);
+  expect(prompt).not.toContain("cupboard");
+  expect(world.record.at(-1)).toMatchObject({ kind: "wake", speakingLines: [first.line], heardLines: [] });
+  expect(world.of("diego").heard).toHaveLength(0);
+  expect(wakes).toEqual([]);
+  world.speak("diego", "Wait!", "normal");
+  expect(world.of("diego").said.at(-1)?.text).toBe("Wait!");
+  view.simTimeSec = first.untilSec;
+  world.clock(3);
+  expect(world.speech.inProgress("diego")).toEqual([]);
+  expect(world.of("diego").heard.at(-1)?.text).toBe(sentence);
+});
+
+it("drops the unheard tail when the speaker leaves, even if the listener stays", () => {
+  const { world, view, where } = setup();
+  view.simTimeSec = 300;
+  world.speak("lucia", sentence, "normal", "diego");
+  view.simTimeSec += 2;
+  where.lucia = { moving: true, to: "shop" };
+  expect(world.speech.inProgress("diego")).toEqual([]);
+  world.clock(2);
+  expect(world.of("diego").heard.at(-1)).toMatchObject({ band: "partial", text: expect.stringMatching(/^My mother .* \.\.\.$/) });
+  expect(world.of("diego").heard.at(-1)?.text).not.toContain("cupboard");
 });
