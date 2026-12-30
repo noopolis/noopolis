@@ -1,12 +1,14 @@
+import { RawShaderMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
-import { boundsRound, FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, layPart, type LampField, type LitFront } from "./lamp-field.ts";
+import { boundsRound, FIELD_REACH, FIELD_TEXEL, groundGlowChunk, groundLampChunk, lampFall, lampFieldChunk, lampFieldInSteps, lampShare, layPart, type LampField, type LitFront } from "./lamp-field.ts";
 import { photoFacadeFragmentShader } from "./photo-facade-shader.ts";
 import type { LightMap } from "./light-map.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 import { NightLight } from "./scene-renderer-parts.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
+import { TreeLayer } from "./tree-material.ts";
 import type { Point2 } from "../layout/index.ts";
 
 const run = (steps: Generator<void, LampField>): LampField => {
@@ -137,5 +139,30 @@ describe("lamp field", () => {
     for (const shader of [facadeFragmentShader, groundFragmentShader, sceneFragmentShader, facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader])
       expect(/lampField|lampsNear|night(Wall|Knee|Model)|NIGHT_GROUND|groundLamp/.test(without(shader))).toBe(false);
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);
+  });
+
+  it("a lamp-lit street has pools: the ground under a lamp has 1.5 to 7.5 times the light of the ground between two, as in photos", () => {
+    const read = (from: string, what: RegExp): number => Number(what.exec(from)?.[1]);
+    const pool = read(groundGlowChunk, /nightLamp\*lamp\.x\*([\d.]+)\+/), moonlight = read(groundGlowChunk, /mix\(1\.,([\d.]+),nightGlow\)/);
+    const street = read(lampFieldChunk, /NIGHT_STREET=([\d.]+)/), share = read(groundLampChunk, /groundLamp\(world\.xz\)\*([\d.]+)/);
+    // The grey of a paving (dark asphalt, clinker, light slabs) as the shader lights it, then as the screen shows it.
+    const shown = (grey: number, lamp: number): number => {
+      const lamplit = 0.83, sum = grey * 0.42 * moonlight + Math.sqrt(grey) * lamplit * (lamp * share * pool + street);
+      const v = (sum / (1 + Math.max(0, sum - 0.35) * 1.2)) ** 2.2 * 1.6;
+      return v / (v + 0.85);
+    };
+    for (const grey of [0.2, 0.4, 0.6]) {
+      const ratio = shown(grey, lampFall(0.5)) / shown(grey, lampFall(6));
+      expect(ratio).toBeGreaterThan(1.5);
+      expect(ratio).toBeLessThan(7.5);
+    }
+    // White lines and kerbs stay readable on the darkest road.
+    expect(shown(0.85, 0) / shown(0.2, 0)).toBeGreaterThan(3);
+  });
+
+  it("crowns over a lamp-lit street lose the moon's blue, the others keep it to the last digit", () => {
+    const tint = /mix\(vec3\(\.56,\.65,\.76\),vec3\(([\d.,]+)\),streetNight\)/.exec(new TreeLayer(new RawShaderMaterial()).colour.fragmentShader)?.[1]?.split(",").map(Number) ?? [];
+    expect(tint).toHaveLength(3);
+    expect(tint[2]!).toBeLessThan(tint[0]!);
   });
 });

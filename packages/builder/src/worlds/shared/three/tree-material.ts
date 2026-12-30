@@ -110,6 +110,7 @@ ${crownFragmentChunk}
 #ifndef TREE_DEPTH
 uniform vec3 daylightGain;
 uniform float nightGlow;
+uniform float streetNight;
 ${sunFragmentChunk()}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -179,8 +180,8 @@ void main(){
   }
   vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
   // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
-  // green in it. Lamps still light the leaves next to them.
-  if(detailed && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+  // green in it; over a lamp-lit street (streetNight) it is grey and not the moon's blue. Lamps still light the leaves next to them.
+  if(detailed && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight) : c*.6,nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif

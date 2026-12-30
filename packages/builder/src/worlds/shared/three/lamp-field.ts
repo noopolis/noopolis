@@ -180,19 +180,18 @@ float nightLuma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 // keeps the tone of its own paint in the city's dim glow.
 vec3 nightWall(vec3 c,vec3 paint){
   float tone=nightLuma(paint);
-  return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*(lampRise>0.?.18:.26)+vec3(.015),nightGlow);
+  return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*(lampRise>0.?.18:.3)+vec3(.015),nightGlow);
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
-vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*(lampRise>0.?4.2:2.)*nightGlow);}
+vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*(lampRise>0.?4.2:2.4)*nightGlow);}
 // The lamps of an old city are weak: what is built there as a model shows a little brighter than a plain wall.
 float nightModelGain(){return lampRise>0.?1.5:1.;}
 // The glow of the city sky and of all the lamps together on the paving between them: one can still walk there.
 const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
-// Worn faces and pale grit draw dark asphalt and light slabs together under a lamp, and all the lamps of a lit street
-// keep its darkest paving out of the black: in photos the ground between two lamps has a half to an eighth of the light
-// under one.
-const vec3 NIGHT_GRIT=vec3(.42);
-const float NIGHT_STREET=.1;
+// Pale grit in dark asphalt answers a lamp nearly as well as a light slab: at night the root of a paving's colour counts,
+// which keeps its joints and its white lines. All the lamps of a lit street together keep the ground between two of them
+// out of the black: in photos it has a half to an eighth of the light under one.
+const float NIGHT_STREET=.25;
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
 const float NIGHT_SHEEN=.15;
@@ -210,7 +209,7 @@ vec3 nightSheen(highp vec3 p,vec3 N,float gloss){
   float graze=pow(1.-clamp(V.y,0.,1.),4.),streak=pow(max(dot(N,normalize(V+L)),0.),mix(24.,70.,gloss));
   return nightLamp*s.z*streak*(.08+.5*graze)/(1.+dot(s.xy,s.xy)*.08)+SHOP_SPILL*groundShop(p.xz)*graze*.35;
 }
-vec3 nightSpill(highp vec3 p,vec3 N){return (nightLamp*wallLamp(p,N)*(lampRise>0.?4.4:10.)+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
+vec3 nightSpill(highp vec3 p,vec3 N){return (nightLamp*wallLamp(p,N)*(lampRise>0.?4.4:6.)+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
 #endif`;
 
 /** What the lamps change in the facade shader once its wall colour is known. */
@@ -254,9 +253,9 @@ export const groundGlowChunk = `
 #ifdef NIGHT_LAMPS
   if(code!=1.&&lightRise>0.)lit=oldLampKnee(lit,nightGlow);
   else if(code!=1.){
-    vec3 worn=mix(c,NIGHT_GRIT,.45),pool=worn*(nightLamp*lamp.x*1.5+SHOP_SPILL*groundShop(world.xz)*.7);
-    lit=(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow)*mix(1.,.72,nightGlow);
-    lit+=(pool+mix(vec3(nightLuma(nightLamp)),nightLamp,.5)*max(1.-1.2*nightLuma(c),0.)*NIGHT_STREET)*nightGlow;
+    vec3 worn=sqrt(max(c,0.)),pool=worn*(nightLamp*lamp.x*.9+SHOP_SPILL*groundShop(world.xz)*.42);
+    lit=(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow)*mix(1.,.4,nightGlow);
+    lit+=(pool+mix(vec3(nightLuma(nightLamp)),nightLamp,.5)*worn*NIGHT_STREET)*nightGlow;
     lit/=1.+max(0.,nightLuma(lit)-.35)*1.2*nightGlow;
     lit+=nightSheen(world,normalize(groundN+surfN-vec3(0.,1.,0.)),1.-surfRough)*nightGlow;
   }
@@ -286,7 +285,7 @@ export const streetNightChunk = `
   bool streetBody=streetNight>0. && isTraffic<1.5 && smoothLit<.5 && abs(indoorLit)<.5 && roomLampDir.y<.1 && (abs(lampFlag)<.5 || lampFlag>3.5);
   if(streetBody){
     float moon=dot(c,vec3(.299,.587,.114)),paint=dot(ink,vec3(.299,.587,.114));
-    vec3 lit=mix(vec3(moon),c,.35)*.62+mix(vec3(paint),ink,.75)*vec3(.29,.268,.249)+vec3(.012);
+    vec3 lit=mix(vec3(moon),c,.35)*.62+mix(vec3(paint),ink,.75)*vec3(.34,.314,.292)+vec3(.012);
     c=mix(c,lit,streetNight*nightGlow);
   }
 #endif`;
