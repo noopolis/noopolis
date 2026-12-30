@@ -60,7 +60,8 @@ export class LibraryCrowd {
   /** Who had the full (1) or the near body (2) in the last frame. */
   private had = new Map<string, 1 | 2>();
   private readonly motions = new Motions();
-  private readonly solid: RawShaderMaterial; private readonly shade: RawShaderMaterial;
+  /** For the largest size, which may sit in a shape of its own (pack.ts), and for all the rest. */
+  private readonly solids: readonly RawShaderMaterial[]; private readonly shades: readonly RawShaderMaterial[];
   private readonly spotMaterials: readonly RawShaderMaterial[];
   readonly sizes: readonly Rows[]; private readonly things: Rows; private readonly spots: readonly Mesh[]; private readonly under: Rows; private readonly marks = new InstancedBufferGeometry();
   readonly near: NearPeople; private readonly arms: NearPeople; private readonly live: LiveFrames;
@@ -75,12 +76,14 @@ export class LibraryCrowd {
     this.textures = peopleTextures(data, reader);
     const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
-    this.solid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
-    this.shade = makeDepthMaterial(shadowVertex(false), { sunLightMatrix: city["sunLightMatrix"]!, ...own });
+    const solid = (seats: boolean): RawShaderMaterial => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false, seats), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
+    const kinds = data.persons.some((p) => p.seats) ? [true, false] : [false];
+    this.solids = kinds.map(solid);
+    this.shades = kinds.map((seats) => makeDepthMaterial(shadowVertex(false, seats), { sunLightMatrix: city["sunLightMatrix"]!, ...own }));
     const most = (level: 0 | 1 | 2 | 3): number => Math.max(...data.persons.map((p) => p.levels[level][1]));
-    this.sizes = ([0, 1, 2, 3] as const).map((level) => new Rows(most(level), this.solid, level > 1 ? sharedCorners(data, level, most(level)) : undefined));
-    this.things = new Rows(Math.max(...data.things.map(([, n]) => n)), this.solid);
-    this.under = new Rows(4, this.solid);
+    this.sizes = ([0, 1, 2, 3] as const).map((level) => new Rows(most(level), this.solids.at(level ? -1 : 0)!, level > 1 ? sharedCorners(data, level, most(level)) : undefined));
+    this.things = new Rows(Math.max(...data.things.map(([, n]) => n)), this.solids.at(-1)!);
+    this.under = new Rows(4, this.solids.at(-1)!);
     for (const geometry of [this.under.geometry, this.marks]) {
       geometry.setAttribute("corner", new Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
       geometry.setDrawRange(0, 6);
@@ -92,7 +95,7 @@ export class LibraryCrowd {
     this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near); this.arms = new NearPeople(own.motionMap, city, build, reader, data.joints, ARMS);
     this.live = new LiveFrames(data, this.textures.motion);
     const all = new Group();
-    all.add(this.sizes[0]!.mesh.clone(), new Mesh(this.under.geometry, this.shade), ...this.spots.map((m) => m.clone()));
+    all.add(this.sizes[0]!.mesh.clone(), this.sizes[1]!.mesh.clone(), ...this.shades.map((m) => new Mesh(this.under.geometry, m)), ...this.spots.map((m) => m.clone()));
     void build(all).then(() => { this.built = true; }, () => { this.built = true; });
   }
 
@@ -145,7 +148,7 @@ export class LibraryCrowd {
     this.marks.instanceCount = count;
     for (const rows of [...this.sizes, this.things]) if (rows.send()) {
       list.push(rows.mesh);
-      casters?.push({ geometry: rows.geometry, instanced: true, material: this.shade });
+      casters?.push({ geometry: rows.geometry, instanced: true, material: this.shades.at(rows === this.sizes[0] ? 0 : -1)! });
     }
     this.near.emit(list, casters); this.arms.emit(list, casters); this.live.send();
     return large.length > 0;
@@ -182,6 +185,6 @@ export class LibraryCrowd {
   dispose(): void {
     if (holding.get(this.canvas) === this.data) holding.delete(this.canvas);
     for (const rows of this.rows()) rows.dispose();
-    for (const part of [this.solid, this.shade, ...this.spotMaterials, this.marks, this.textures, this.near, this.arms, this.reader]) part.dispose();
+    for (const part of [...this.solids, ...this.shades, ...this.spotMaterials, this.marks, this.textures, this.near, this.arms, this.reader]) part.dispose();
   }
 }

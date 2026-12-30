@@ -54,16 +54,18 @@ void body(vec3 p,vec3 n,ivec4 joints,vec4 weights,out vec3 P,out vec3 N){
   P=personAt.xyz+placed(P)*personAt.w*personTurn.w; N=normalize(placed(N));
 }`;
 
-const farChunk = `uniform highp usampler2D shapeMap; uniform vec2 shapeSpan;
+/** `seats`: also reads the largest seated size, whose corners lend everything but their place from the standing ones (pack.ts). */
+const farChunk = (seats: boolean): string => `uniform highp usampler2D shapeMap; uniform vec2 shapeSpan;
 in vec3 personPart;  // the first corner or minus the first texel of a seated size (pack.ts), how many, the size of a thing
 vec4 bytes(uint v){ return vec4(v&255u,v>>8&255u,v>>16&255u,v>>24); }
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
 uvec4 shapeAt(int i){ return texelFetch(shapeMap,ivec2(i%${SHAPE_WIDTH},i/${SHAPE_WIDTH}),0); }
 bool corner(out vec3 p,out vec3 n,out vec2 uv,out ivec4 joints,out vec4 weights,out uvec4 more){
   if(float(gl_VertexID)>=personPart.y) return false;
-  int first=int(personPart.x),sat=-first; uvec4 a;
+${seats ? `  int first=int(personPart.x),sat=-first; uvec4 a;
   if(sat>0){ first=int(shapeAt(sat).x); a=shapeAt(sat+1+gl_VertexID/2); if((gl_VertexID&1)>0) a.xy=a.zw; } // as they sit: the place is their own
-  uvec4 rest=shapeAt((first+gl_VertexID)*2); more=shapeAt((first+gl_VertexID)*2+1); if(sat>0) rest.xy=a.xy; a=rest;
+  uvec4 rest=shapeAt((first+gl_VertexID)*2); more=shapeAt((first+gl_VertexID)*2+1); if(sat>0) rest.xy=a.xy; a=rest;` : `  int i=(int(personPart.x)+gl_VertexID)*2;
+  uvec4 a=shapeAt(i); more=shapeAt(i+1);`}
   p=vec3(a.x&65535u,a.x>>16,a.y&65535u)/65535.*shapeSpan.y+shapeSpan.x;
   ivec2 e=ivec2(int(a.y<<8)>>24,int(a.y)>>24); n=unfold(vec2(e)/127.);
   uv=vec2(a.z&65535u,a.z>>16)/65535.; joints=ivec4(bytes(a.w)); weights=bytes(more.x)/255.;
@@ -72,8 +74,8 @@ bool corner(out vec3 p,out vec3 n,out vec2 uv,out ivec4 joints,out vec4 weights,
 }
 const vec4 AWAY=vec4(2.,2.,2.,1.);`;
 
-export const crowdVertex = (near: boolean): string => `${poseChunk}
-${near ? nearChunk : farChunk}
+export const crowdVertex = (near: boolean, seats = false): string => `${poseChunk}
+${near ? nearChunk : farChunk(seats)}
 in uvec4 personInks;
 uniform mat4 projectionMatrix;
 ${eyeDepthUniform}
@@ -94,8 +96,8 @@ ${near ? `  vec3 p,n; atRest(p,n); ivec4 j=bones(); body(p,n,j,weights,P,N); vUv
   skyVertex(P); sunVertex(P);
 }`;
 
-export const shadowVertex = (near: boolean): string => `${poseChunk}
-${near ? nearChunk : farChunk}
+export const shadowVertex = (near: boolean, seats = false): string => `${poseChunk}
+${near ? nearChunk : farChunk(seats)}
 ${near ? nearShadowChunk : ""}
 uniform highp mat4 sunLightMatrix;
 void main(){
