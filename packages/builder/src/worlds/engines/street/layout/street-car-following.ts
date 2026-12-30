@@ -242,7 +242,7 @@ export function roadDrivers(): RoadDrivers {
       let nextSwerve = car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve));
       const sx = bx - bs * nextSwerve, sz = bz + bc * nextSwerve;
 
-      const satPad = .11 * metre, movePad = .26 * metre, tight = .02 * metre;
+      const satPad = .11 * metre, movePad = .26 * metre, tight = .11 * metre;
       if (hasOthers) {
         const [fx, fz, fc, fs] = poseAt(at((car.dist + .5 * metre) % length), nextSwerve);
         for (let i = 0; i < nearby.length; i++) {

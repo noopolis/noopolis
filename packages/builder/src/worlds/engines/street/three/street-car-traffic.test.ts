@@ -6,7 +6,7 @@ import { prepareSession, type SimSample } from "../../../../simulation/live/inde
 import { throughStreets } from "../../../../simulation/live/live-through-traffic-test-support.ts";
 import { STREET_CAR_IDS } from "../../../shared/three/index.ts";
 import { drivingType, vehicleBounds } from "../../../shared/three/street-car-test-support.ts";
-import { boxOverlap } from "../layout/street-car-following.ts";
+import { boxOverlap } from "../layout/street-box-overlap.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE } from "../layout/city-map-levels.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "../layout/street-traffic-placement.ts";
 
