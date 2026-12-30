@@ -1,6 +1,6 @@
 # Testing everyday behavior in Almagro
 
-This experiment asks whether we can trust the records of what people did, whether events make sense together and where a person watching might still find something odd. The instruments answer different questions. A correct receipt cannot compensate for an implausible conversation.
+This experiment asks whether we can trust the records of what people did, whether events make sense together and where a person watching might still find something odd. The instruments answer different questions. See the [follow-up experiments and plans](interaction-trials.md) for the later simulations. A correct receipt cannot compensate for an implausible conversation.
 
 See [methods, source credits, limitations and commands](interaction-calibration.md). Keep the recordings local. The tables below use aggregate observations and brief examples from the simulation.
 

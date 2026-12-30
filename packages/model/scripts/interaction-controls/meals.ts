@@ -1,0 +1,122 @@
+// In-memory control for the duration and intersection of meal labels. No person,
+// address, transcript, sensor value or individual day is emitted. See docs/interaction-calibration.md.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
+import { unzipSync } from "fflate";
+import { sharedMeals } from "../../src/measure/shared-meals.ts";
+import type { BodySpan } from "../../src/measure/behavior-types.ts";
+import { buildBehaviorTrace } from "../../src/measure/behavior-trace.ts";
+import { load } from "./sources.ts";
+
+const version = "d54bcc8c065ca12222d53e3805751cdd15de8409";
+const archive = load(`https://codeload.github.com/funzi-son/mdm/zip/${version}`, 6_000_000);
+const sha256 = createHash("sha256").update(archive).digest("hex");
+assert.equal(sha256, "2c6a76463ea6d35bc9d39b1fa174939134469c380773cf7d701fd5f073c19bea");
+const day = 86400;
+const names = [4, 6, 8] as const;
+function labels(contents: Uint8Array) {
+  const first = new Uint8Array(day), second = new Uint8Array(day);
+  let i = 0;
+  for (const [line] of Buffer.from(contents).toString("utf8").matchAll(/[^\r\n]+/g)) {
+    const parts = line.trim().split(/\s+/u);
+    const a = Number(parts[20]), b = Number(parts[21]);
+    assert(parts.length === 22 && [a, b].every(v => Number.isInteger(v) && v >= 1 && v <= 27));
+    first[i] = a;
+    second[i++] = b;
+  }
+  assert.equal(i, day);
+  return [first, second] as const;
+}
+
+const meal = (v: number) => v === 4 || v === 6 || v === 8;
+function durations(values: Uint8Array, target: number) {
+  const closed: number[] = [];
+  let boundary = 0, start = -1;
+  for (let i = 0; i <= day; i++) {
+    if (values[i] === target) { if (start === -1) start = i; continue; }
+    if (start !== -1) {
+      if (start === 0 || i === day) boundary++;
+      else closed.push(i - start);
+      start = -1;
+    }
+  }
+  return { closed, boundary };
+}
+
+function summarize(durations: number[]) {
+  const sorted = durations.toSorted((a, b) => a - b);
+  const at = (q: number) => sorted[Math.ceil(sorted.length * q) - 1] ?? null;
+  return { n: sorted.length, seconds: { p25: at(0.25), p50: at(0.5), p75: at(0.75), p90: at(0.9) },
+    atMost180: sorted.filter(n => n <= 180).length, exactly180: sorted.filter(n => n === 180).length };
+}
+
+// No room annotations. Assign artificial common or distinct rooms for controlled tests only.
+function spans(values: Uint8Array, agent: string, step: number, room: string) {
+  const result: BodySpan[] = [];
+  for (let i = 0; i < day; i += step) {
+    const tag = values[i];
+    if (!tag || !meal(tag)) continue;
+    const tick = i / step, prev = result.at(-1), activity = "eat " + tag;
+    if (prev?.activity === activity && prev.end === tick) prev.end++;
+    else result.push({ agent, activity, taskId: "", place: "test", room, sleeping: false, begin: tick, end: tick + 1 });
+  }
+  return result;
+}
+
+function check(a: Uint8Array, b: Uint8Array, step: number) {
+  let overlap = 0, union = 0, same = 0, omit = -1, lost = 0;
+  for (let i = 0; i < day; i += step) {
+    const first = meal(a[i] ?? 0), second = meal(b[i] ?? 0);
+    if (first || second) union += step;
+    if (first && second) {
+      if (omit === -1) omit = i;
+      if (i < omit + 60) lost += step;
+      overlap += step;
+      if (a[i] === b[i]) same += step;
+    }
+  }
+  const first = spans(a, "p", step, "test");
+  const read = (other: BodySpan[]) => sharedMeals(buildBehaviorTrace({
+    worldEvents: [], simSecondsPerTick: step, durationSec: day, body: { frames: day / step, spans: [...first, ...other] },
+  }));
+  const together = read(spans(b, "q", step, "test"));
+  assert.equal(together.sharedSec, overlap);
+  assert.equal(together.pairs[0]?.seconds ?? 0, overlap);
+  assert.equal(together.intervals.reduce((s, r) => s + r.seconds, 0), union);
+  assert.equal(read(spans(b, "q", step, "other")).sharedSec, 0);
+  if (omit !== -1) {
+    const clipped = b.slice();
+    clipped.fill(0, omit, omit + 60);
+    assert.equal(read(spans(clipped, "q", step, "test")).sharedSec, overlap - lost);
+  }
+  return { overlap, union, same, lost };
+}
+
+function report(house: string) {
+  const dir = `mdm-${version}/examples/aras/House_${house}/`;
+  const files = unzipSync(archive, { filter: f => f.name.startsWith(dir) && /^DAY_\d+\.txt$/u.test(f.name.slice(dir.length))
+    && f.originalSize < 5_000_000 });
+  assert.equal(Object.keys(files).length, 30);
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const data = files[dir + "DAY_" + (i + 1) + ".txt"];
+    assert(data);
+    return labels(data);
+  });
+  const types = names.map(id => {
+    const outcomes = days.flatMap(pair => pair.map(person => durations(person, id)));
+    return { id, touchesBoundary: outcomes.reduce((s, r) => s + r.boundary, 0), ...summarize(outcomes.flatMap(r => r.closed)) };
+  });
+  const tests = [1, 5].map(step => {
+    const observations = days.map(([a, b]) => check(a, b, step));
+    return { step, days: observations.length, daysWithOverlap: observations.filter(d => d.overlap > 0).length,
+      observedUnionSec: observations.reduce((s, d) => s + d.union, 0), simultaneousSec: observations.reduce((s, d) => s + d.overlap, 0),
+      sameMealCodeSec: observations.reduce((s, d) => s + d.same, 0), maskedSec: observations.reduce((s, d) => s + d.lost, 0) };
+  });
+  return { split: house === "A" ? "development" : "check", types, tests };
+}
+
+const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
+const reports = [report("A")];
+if (values.reserved) reports.push(report("B"));
+process.stdout.write(JSON.stringify({ source: "ARAS", version, sha256, reports }, null, 2) + "\n");

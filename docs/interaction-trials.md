@@ -1,0 +1,65 @@
+# What changed after watching Almagro
+
+A correct simulation log is necessary for evaluation. A quiet breakfast, a delayed reply or an unsuccessful errand can all be plausible. We report what was observed, what the character could have known and what reviewers preferred separately.
+
+The [earlier results](interaction-results.md) cover the original simulator and the Sonnet experiments. The [methods](interaction-calibration.md) describe the human data and how to reproduce the controls. Local recordings include private prompts. Only simulated public observations and selected dialogue were used for blind review.
+
+## Same model, different outcomes
+
+These trials used `gemini-4-hydrogen-low` through the local router, 13 LLM agents, the deep preset, Jungian psyche, adaptive deliberation and one-second beats. Each short run has 1,320 frames. V22 was `c556b337a`, V23 was `c1928165d`. Both used the same itinerary and entry items. The model can vary even with the same world seed. These observations concern single samples.
+
+| Window | Version | Decisions / deliberate waits | Spoken lines / 1–3 words | Listener quotes checked | Body conflicts | Physical receipts / offers and deposits | Checks passed / observed |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Breakfast | V22 | 119 / 16 | 15 / 10 | 26 | 0 | 1 / 1 | 8 / 8 |
+| Breakfast | V23 | 124 / 11 | 18 / 11 | 21 | 0 | 2 / 2 | 8 / 8 |
+| Shopping | V22 | 342 / 42 | 129 / 39 | 168 | 4 | 6 / 6 | 10 / 11 |
+| Shopping | V23 | 271 / 34 | 92 / 28 | 123 | 0 | 5 / 5 | 11 / 11 |
+
+Wait counts are included in decisions. All quoted lines checked against listener prompts matched. One line can reach several people. None of these four runs had an empty decision. Three rules had no applicable evidence at breakfast. In shopping, both versions completed three verified checkouts. Measured completions do not establish whether the shopper kept a promise.
+
+| Window | Judges seeing public actions and words | Judges seeing dialogue alone |
+|---|---|---|
+| 07:19–07:41, `almagro-hyd-01` | Both V23 | Both V23 |
+| 09:18–09:40, `almagro-hyd-02` | Both V22 | One each |
+
+Each view used two fresh model judges with A/B order reversed. Their votes describe a reading of the same pair of scenes. They share a model family and are not independent samples of human opinion. The time index and actions are observational. A diary entry or a plan cannot prove that a person followed through.
+
+### Breakfast
+
+- **What worked.** In V23, Alma found the bathroom shut at 07:28:38, answered Lucía at 07:28:49 and went in after the room became free. She washed from 07:29:27 to 07:29:57. Her later objection to a repeated reminder at 07:31:08 had a basis in the record. She put the drawing book down at 07:28:49, recovered it at 07:34:08 and returned to drawing at 07:40:20.
+- **What the averages hid.** Time with at least two people eating went from 122 to 179 seconds. Neither recording contained a moment with all three Vegas eating. Diego stood by the table in V23, had no new decision for 181 seconds after the meal began and started eating two seconds after the others finished. In V22, 238 seconds elapsed before his next decision. The test now checks the interval to a new prompt and whether it actually described the meal. Nobody has to join.
+- **What still needed attention.** A closed door supplied a full name even though the door alone could not reveal it. A custom bathroom spot also bypassed the entry guard in a controlled test. The simulator now protects both entry routes. An explicit waiter can hear the door open. A different person may enter before the waiter acts. The monitor separates name disclosure, a prompt, subsequent entry and any simultaneous occupancy.
+
+### Shopping
+
+- **What the judges saw.** In V22, a missing box led to drawing and a shoelace workaround. Lucía and Tomás went out and made it back together. V23 improved the alignment of an open studio's speech and body locations, but reviewers found the shopping scene less convincing. The studio change models common sight and hearing while preserving separate areas for physical reach. It does not remodel walls.
+- **A correction lost.** Rosa declined milk and bread at 09:27:47 in V22. Lucía bought the reserved milk at 09:33:55. Rosa changed her mind by text only at 09:38:04. The words reached Lucía at 09:38:06. Lucía stocked the milk in her own home at 09:39:46. The earlier refusal was absent from the rendered decisions to collect and pay. In V23 Rosa actually requested the goods at 09:30:03 and the words appeared at collection and payment. Payment at 09:39:48 left only 12 seconds to observe what came next.
+- **A decision lost.** In V23 Tomás said he would wait outside at 09:37:26. He neither exited nor got a new prompt in the remaining 154 seconds. Vale also had 140 seconds with no further prompt after speaking. A controlled replay showed that speaking could displace an already scheduled opportunity to continue browsing or moving. The new scheduler preserves the outstanding decision while the person remains in the same situation. It cancels it on a new choice.
+- **A missing capability.** Diego sent a text describing Alma's drawing. Martín saw the text at 09:39:06, then said at 09:39:22 that Diego had sent the drawing. The text channel has no attachments. Sends, receipts and memory now state that limit. A review link pairs such claims with prior related messages. Its existence is a cue to check context.
+
+## Comparison plan
+
+Use the first sealed, valid recording of each setting, including an unflattering result. Preserve aborted attempts separately. Score relevant checks on both sides with the same evaluator. Report unavailable instrumentation, cutoffs and changes in conditions. Keep all full-scene and dialogue-only preferences separate. Use the same window, seed, scene export, model and simulation settings within each pair. Keep later tests on fresh seeds separate from development. A shared setting cannot suppress variation in model output.
+
+| Window and seed | Versions | Question selected before reviewing the recordings |
+|---|---|---|
+| 09:20–11:05 · `almagro-heldout-01` | V22 and V23 | Does the household complete the errand through the 10:35 visit, 10:55 return and 11:05 cutoff? |
+| 07:19–07:41 · `almagro-tool-01` | V24b and V25 | If someone is idle near a meal, do they get a real opportunity to notice it? Is the meal still natural? |
+| 09:18–09:40 · `almagro-tool-02` | V25 and V26 | Do brief exchanges interrupt the next movement or shopping opportunity? Are corrections and ownership preserved? |
+| 09:20–11:05 · `almagro-delivery-02` | V25 and the next full candidate | Are requests, actual purchases, pickup by the intended person, storage and any reimbursement distinguishable through the return? |
+| 07:20–07:45 · `almagro-validation-03` | V25 and a frozen revision | Do physical continuity and observable breakfast behavior hold up with a new opening and seed? |
+| 09:22–09:47 · `almagro-validation-04` | V25 and the same frozen revision | Are promises, handoffs, conversations and shopping still credible as the window extends past checkout? |
+
+The original expanded design had SHA-256 `9578c8db79986d963fdffe05a9adf0d0ebf6bdbaba910ba36c5457dbb1159e53`. V24b onward use the registry export `910476580ffac14375a39c646f493b710916686576b6eb8a21fb76a3898f76a2`. The new design explicitly places pencils at the Vega fridge and on the Sosa table and two already sewn masks on Rosa's sewing table. These locations and quantities are scenario assumptions. V24b is `e21d8aaee`, V25 is `26354e015`, and V26 is `529d3097e`. The change from V24b to V25 isolates a cue at a shared table. The following revisions combine changes. Attribute an individual mechanism only where there is a separate controlled reproduction.
+
+## Additional control for eating together
+
+The two residents in one ARAS home each labelled their activities, including breakfast, lunch and dinner. A label persists until a change. See [Alemdar et al.](https://eudl.eu/doi/10.4108/icst.pervasivehealth.2013.252120) and [the research archive](https://github.com/funzi-son/mdm/tree/d54bcc8c065ca12222d53e3805751cdd15de8409/examples/aras). Only columns 21 and 22 are analyzed. The [local control](../packages/model/scripts/interaction-controls/meals.ts) keeps the input in memory and prints aggregates. Reproduce the development check with `pnpm --silent eval:meals`. Add `--reserved` to include the second home.
+
+House A is the development home. Before opening B we chose these tests for each full day and each of the 1 s and 5 s clocks.
+
+1. Count directly the seconds when either or both residents have a meal label (4, 6 or 8). For 5 s, use the first label of each five-second interval. Rebuild activity spans. Temporarily assign both to one artificial room. Check exact agreement of union, shared seconds and pair seconds.
+2. Assign distinct rooms instead. Require zero shared seconds. Where there is an overlap, omit the second person's observations for up to 60 s from the first overlap. Require a loss of exactly the overlapping seconds masked.
+3. Describe all within-day runs of each uninterrupted meal label, excluding those touching midnight. Keep quartiles, the 90th percentile, and the counts at and below the simulator's 180 s setting. Retain long intervals. They may include unmarked gaps or other activity. The label alone does not establish a common room, conversation, attention or continuous chewing.
+
+The initial six short comparisons had 17 eating tasks. All 17 lasted exactly 180 s. In House A, only one of 33 complete breakfast labels lasted 180 s or less. This motivated a check of the simulator's fixed durations. Two homes cannot set a population target, and the simulation's short window censors longer tasks.
