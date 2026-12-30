@@ -1,5 +1,5 @@
 import { visitPlan } from "./society-continuity.ts";
-import { audibleFor, conversationCue, turnRecorder } from "./society-turn-evidence.ts";
+import { audibleFor, conversationCue, REACTION, turnRecorder } from "./society-turn-evidence.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
@@ -350,7 +350,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const full = !prev || prev.place !== place || prev.day !== day || prev.count >= 6;
     anchors.set(spec.id, { place, day, people, holding, things, health: healthText, count: full ? 1 : prev.count + 1 });
     // What the person just settled on closes the wake, so it is never lost inside a crowded "New:" line.
-    const isStance = (line: string): boolean => line.startsWith("Privately settled");
+    const isStance = (line: string): boolean => line.startsWith("Privately settled") || line.startsWith(REACTION);
     const stanceLines = parts.news.filter(isStance), otherNews = parts.news.filter((line) => !isStance(line));
     if (full) {
       return [

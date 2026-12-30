@@ -65,13 +65,15 @@ export function sensedSituation(parts: WakeParts, world: World, spec: AgentMindS
   };
 }
 
+export const REACTION = "In this exchange, keep it natural. ";
+
 /** Keep the choice to listen, act or elaborate with the person. Never insert, trim or prescribe a line. */
 export function conversationCue(selected: readonly Pick<HeardLine, "called" | "band" | "minute" | "text">[], minute: number) {
   const last = selected.at(-1);
   if (!last || last.band !== "clear" || !last.called || (minute - last.minute + 1440) % 1440 > 1) return "";
-  return /[?¿？]/u.test(last.text)
-    ? "For a simple question, give just the missing detail. Leave off the recap, new question or punchline. Explain when there is more to say."
-    : "If all you mean is yes, no, or I heard you, the whole line can be a single word or sound. Stop there. If the action speaks for itself, just do it. Let a finished exchange end.";
+  return REACTION + (/[?¿？]/u.test(last.text)
+    ? "For a simple question, the missing detail alone is an answer. Often just a name, yes or no, a place, a number. Give an explanation when they actually need one."
+    : "For an acknowledgment or quick reaction use a single word, a sound, or just the action. Give the other person a chance to go on. Let a finished exchange end.");
 }
 
 /** A failed physical attempt is feedback, even when the same turn ended in speech.

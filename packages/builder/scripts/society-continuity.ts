@@ -121,7 +121,7 @@ export function physicalContext(world: World, id: string, view: WorldView) {
   return [
     spot ? "Here: " + spot + "." : "",
     hot ? "There is hot " + hot + " in the kettle. To pass someone a cup, use kettle / pour cup first. Only a filled cup in your hands can be handed over." : "",
-    far.length ? "Farther away: " + far.join(", ") + ". Ordinary speech might not reach them." : "",
+    far.length ? "Farther away: " + far.join(", ") + ". Too far for ordinary talk. Move closer or call out with volume set to shout if needed." : "",
     near.length ? "In talking range: " + near.join(", ") + "." : "No awake person within ordinary talking range.",
   ].filter(Boolean).join(" ");
 }
