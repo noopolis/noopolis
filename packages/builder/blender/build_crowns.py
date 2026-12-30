@@ -1,5 +1,5 @@
 """Grow the trees of the Detailed look: src/worlds/shared/three/trees/grown.
-python3 blender/build_crowns.py <scans> <out folder> elm,linden,plane,cherry   (numpy, scipy, Pillow; basisu 2.50 on PATH)
+python3 blender/build_crowns.py <scans> <out folder> elm,linden,plane,cherry,chestnut,oak,birch   (numpy, scipy, Pillow; basisu 2.50 on PATH)
 Writes a file for each kind (skeletons and twigs) and foliage.ktx2: leaves, bark and far sheet of each kind, and after the
 elm's leaves the bare twigs that all kinds share. trees/AGENTS.md names the scans."""
 import sys, json, struct, subprocess, os, glob

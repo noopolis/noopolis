@@ -8,3 +8,4 @@ export { clearOfObstacles, clearOfWalls, TrunkGrid } from "../layout/city-yards-
 export { cityYardPlants } from "./city-yard-plants.ts";
 export { withTileYards } from "./city-yard-tiles.ts";
 export { clearOfRoofs, drawDetailedDivider, drawGardenHouse, isExtension, sunlitPatch, yardExtensions, yardSkipMapTreesDetailed, yardTreePlacer } from "./city-yards-detailed-draw.ts";
+export { drawPlanter } from "./city-yards-planter.ts";
