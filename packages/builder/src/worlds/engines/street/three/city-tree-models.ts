@@ -4,7 +4,7 @@ import { renderLook } from "../../../core/index.ts";
 import type { LeafStage } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, type TreeKind } from "../layout/city-tree-species.ts";
 import { grownTree, treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
-import { GROWN_KINDS, grownModel } from "./city-grown-trees.ts";
+import { GROWN_KINDS, grownHeight, grownModel, type GrownStage } from "./city-grown-trees.ts";
 import { roundWood } from "./city-tree-bark.ts";
 import { leafSprays } from "./city-tree-sprays.ts";
 
@@ -52,17 +52,18 @@ function branches(kind: DrawnKind, mesh: Mesh, stage: LeafStage, slim: boolean):
 }
 
 const cache = new Map<string, Float32Array>();
-export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number, blossom = false): Float32Array {
+export function treeModel(kind: DrawnKind, state: GrownStage, lod: TreeLod, variant: number, blossom = false, metres = TREE_FORMS[kind].heightM): Float32Array {
   if (lod === "far") return TREE_CARD;
   const detailed = renderLook() === "detailed";
   if (detailed && GROWN_KINDS[kind]) {
-    const { of, flowers } = GROWN_KINDS[kind], blooming = blossom && flowers !== undefined;
-    const tree = grownTree(of ?? kind, variant), key = "grown/" + (of ?? kind) + "/" + (blooming ? "bloom" : stage) + "/" + variant + "/" + lod;
+    const { of, flowers, leaves } = GROWN_KINDS[kind], tall = grownHeight(metres), blooming = blossom && flowers !== undefined;
+    const tree = grownTree(of ?? kind, variant), key = "grown/" + (of ?? kind) + "/" + leaves[0] + "/" + (blooming ? "bloom" : state) + "/" + variant + "/" + lod + "/" + tall;
     if (!tree) return TREE_CARD;
     let grown = cache.get(key);
-    if (!grown) cache.set(key, grown = grownModel(tree, kind, stage, lod === "close", blooming));
+    if (!grown) cache.set(key, grown = grownModel(tree, kind, state, lod === "close", blooming, tall));
     return grown;
   }
+  const stage: LeafStage = state === "young" ? "sparse" : state;
   const asset = treeAsset(kind, variant);
   if (!asset) return TREE_CARD;
   const key = kind + "/" + stage + "/" + variant + (detailed ? "/detailed/" + lod : "");

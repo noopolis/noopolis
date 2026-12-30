@@ -16,6 +16,7 @@ const wardrobe = new Map<string, Build>([
   ["almagro/mara", { file: "jumper-white", tall: false, day: 0x427aa4, night: 0x857186 }],
   ["almagro/julian", { file: "jumper-beige", tall: true, day: 0x8d8174, night: 0x968577 }],
 ]);
+export const isFlatResident = (character?: string): boolean => !!character && wardrobe.has(character);
 const still = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
 const natural = 0x808080;
 

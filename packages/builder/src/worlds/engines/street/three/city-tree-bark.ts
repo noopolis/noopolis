@@ -5,8 +5,10 @@ import type { TreeKind } from "../layout/city-tree-species.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
 import { woodOf, type Step } from "./city-grown-trees.ts";
 
-const CLOSE: Step = { twigs: 0, grow: 1, thinnest: 0, sides: [14, 6, 3] };
-const NEAR: Step = { twigs: 0, grow: 1, thinnest: 0, sides: [9, 4, 3] };
+type Wood = Pick<Step, "thinnest" | "sides">;
+
+const CLOSE: Wood = { thinnest: 0, sides: [14, 6, 3] };
+const NEAR: Wood = { thinnest: 0, sides: [9, 4, 3] };
 // Layers of trees/grown/foliage.ktx2: deep furrows for these kinds, fine ridges for the others. Metres of bark in a picture.
 const FURROWED: ReadonlySet<TreeKind> = new Set(["maple", "robinia", "willow", "poplar", "pine", "umbrella", "conifer", "cypress", "tipa"]);
 const METRES = .5;

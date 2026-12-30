@@ -3,20 +3,21 @@
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs, the sheet and row of its far pictures).
 import { renderLook } from "../../../core/index.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
+import { leafState, plantTrees, treeColor, TREE_VARIANTS, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TreeKind } from "../layout/city-tree-species.ts";
-import { GROWN_KINDS } from "./city-grown-trees.ts";
+import { GROWN_KINDS, type GrownStage } from "./city-grown-trees.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { birHakeimCrownWidth, insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
 export const TREE_CELL = 32;
 // The tree flag of an instance (shader-chunks.ts treePointShader).
 const TREE_ROOM = 8;
-const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
+export const STAGES: readonly GrownStage[] = ["bare", "sparse", "full", "young"];
 // city-map-bake-tree-models.ts writes two views per variant followed by the species leaf mask.
 const kinds = TREE_KINDS.filter(kind => kind !== "unknown");
 const layers = TREE_VARIANTS * 2 + 1;
@@ -27,14 +28,19 @@ const packed = ([r, g, b]: readonly number[]): number =>
   Math.round(Math.max(0, Math.min(1, r!)) * 255) * 65536 + Math.round(Math.max(0, Math.min(1, g!)) * 255) * 256 + Math.round(Math.max(0, Math.min(1, b!)) * 255);
 const TWIG = treeColor("#5e544c");
 
+// The Detailed look's first leaves, as photos of April and May show them: a clear yellow green.
+const FRESH_GREEN = "#94b545", FRESH: Partial<Record<TreeKind, string>> = { linden: "#9cbf4c", beech: "#a3c44c", chestnut: "#7fa53c", oak: "#a2b04a", birch: "#9cbb52" };
+// Limes on a street are green before the middle of April.
+const EARLY: Partial<Record<TreeKind, number>> = { linden: 12 };
+
 /** The picture of a grown tree in the distance, counted from 1; 0: none. */
 const farPicture = (kind: TreeKind, blossom: boolean): number => { const look = GROWN_KINDS[kind]; return look ? (blossom && look.farFlowers || look.far) + 1 : 0; };
 /** Whether the instance of this tree wears a blossom colour of its own beside its leaves. */
 export const inBlossom = (instances: Float32Array, tree: number): boolean => instances[tree * trafficInstanceFloats + 18] !== instances[tree * trafficInstanceFloats + 20];
 
 /** The tree's 28 instance floats on a day, written at `at`; its leaf stage returned. */
-export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): LeafStage {
-  const form = TREE_FORMS[tree.kind], state = leafState(tree, day);
+export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): GrownStage {
+  const form = TREE_FORMS[tree.kind], fresh = renderLook() === "detailed", state = leafState(tree, day, fresh ? { fresh: FRESH[tree.kind] ?? FRESH_GREEN, early: EARLY[tree.kind] ?? 0 } : undefined);
   const blossom = state.blossom && form.leaves.blossom ? treeColor(form.leaves.blossom) : null, share = ["blossom", "cherry", "lapacho", "jacaranda"].includes(tree.kind) ? .77 : .13;
   const leaf = blossom ? state.leaf.map((c, i) => c + (blossom[i]! - c) * share) : state.leaf;
   const base = kinds.indexOf(tree.kind) * layers, leafColor = packed(leaf);
@@ -43,7 +49,7 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
     packed(treeColor(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(treeColor(form.bark[1])), blossom ? packed(blossom) : leafColor,
     packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, (OWN_LEAF.has(tree.kind) ? base : 0) + layers - 1, farPicture(tree.kind, !!blossom), tree.variant,
     tree.density, base + tree.variant * 2, STAGES.indexOf(state.stage), 0], at);
-  return state.stage;
+  return fresh && state.young && GROWN_KINDS[tree.kind] ? "young" : state.stage;
 }
 
 // Far under the ground, where a tree left out is never seen.
@@ -72,11 +78,11 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replante
     }
     cells.push({ box: [x0, x1, z0, z1], floor, ceiling, trees });
   }
-  let day = NaN, places: ReturnType<NonNullable<typeof replanted>>, stages: Uint8Array, instances: Float32Array;
+  let day = NaN, look = "", places: ReturnType<NonNullable<typeof replanted>>, stages: Uint8Array, instances: Float32Array;
   const settle = (on: number): void => {
     const moved = replanted?.();
-    if (on === day && moved === places) return;
-    [day, places] = [on, moved];
+    if (on === day && moved === places && look === renderLook()) return;
+    [day, places, look] = [on, moved, renderLook()];
     stages = new Uint8Array(count);
     instances = new Float32Array(count * trafficInstanceFloats);
     planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, on, instances, i * trafficInstanceFloats)); });
@@ -87,7 +93,7 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replante
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant, inBlossom(instances, tree));
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant, inBlossom(instances, tree), t.height * CITY_UNIT);
     },
     ...(planted.some(tree => GROWN_KINDS[tree.kind]) && { pictured: tree => renderLook() === "detailed" && !!GROWN_KINDS[planted[tree]!.kind] }),
     ...(replanted && { places: replanted }),
