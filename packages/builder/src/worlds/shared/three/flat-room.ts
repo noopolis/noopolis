@@ -57,7 +57,7 @@ class Bed {
   dispose(): void { this.sheet.dispose(); this.pad.dispose(); this.basket.dispose(); }
 }
 
-import { RoomFade } from "./flat-fade.ts";
+import { primeRoom, RoomFade } from "./flat-fade.ts";
 import { DiningSet, dining, mattressTop, roomMetre } from "./flat-furniture.ts";
 
 interface WarmJob { mesh: Mesh; state: "queued" | "compiling" | "compiled" }
@@ -203,15 +203,11 @@ export class FlatRoom {
         try { p = renderer.compileAsync(this.probe, camera); } finally { this.probe.children = []; }
         void p.then(() => { head.state = "compiled"; }, () => { head.state = "compiled"; });
       } else if (head.state === "compiled") {
-        const scissor = renderer.getScissorTest();
         this.probe.children = [head.mesh];
         try {
-          renderer.setScissorTest(true);
-          renderer.setScissor(0, 0, 0, 0);
-          renderer.render(this.probe, camera);
+          primeRoom(renderer, camera, this.probe, head.mesh);
         } finally {
           this.probe.children = [];
-          renderer.setScissorTest(scissor);
         }
         this.warmQueue.shift();
       }

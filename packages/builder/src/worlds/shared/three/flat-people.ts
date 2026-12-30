@@ -2,6 +2,7 @@ import type { BodyTraffic } from "./body-parts.ts";
 import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
 import { loadResidentBody } from "./library/index.ts";
 import { clothes, Spectacles } from "./flat-apparel.ts";
+import { primeRoom } from "./flat-fade.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
 import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";
@@ -78,15 +79,11 @@ class Resident {
     rows.add({ id: "", act: "stand", room: 1, stride: 0, x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: .001 },
       { inks: [natural, natural, natural, natural] }, 1, still, still, 0, 0, 0);
     rows.send();
-    const scissor = renderer.getScissorTest();
     probe.children = [rows.mesh];
     try {
-      renderer.setScissorTest(true);
-      renderer.setScissor(0, 0, 0, 0);
-      renderer.render(probe, camera);
+      primeRoom(renderer, camera, probe, rows.mesh);
     } finally {
       probe.children = [];
-      renderer.setScissorTest(scissor);
       rows.begin();
       rows.geometry.instanceCount = saved;
     }

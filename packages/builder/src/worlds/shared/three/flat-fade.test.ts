@@ -66,15 +66,19 @@ test("warmStep compiles and primes at most one far mesh per frame ahead of the f
   const fade = new RoomFade(), camera = new PerspectiveCamera();
   const a = new Mesh(undefined, new MeshStandardMaterial()), b = new Mesh(undefined, new MeshStandardMaterial());
   const compiled: number[] = [], rendered: number[] = [];
+  const previous = { x: 7, y: 8, z: 11, w: 13 };
+  const rects: unknown[][] = [];
+  a.visible = false;
   const renderer = {
     compileAsync: (scene: { children: unknown[] }, _cam: unknown, lights: { children: unknown[] }) => {
       compiled.push(scene.children.length);
       assert.equal(lights.children.length, 2);
       return Promise.resolve();
     },
+    getScissor: () => previous,
     getScissorTest: () => false,
     setScissorTest: () => {},
-    setScissor: () => {},
+    setScissor: (...args: unknown[]) => rects.push(args),
     render: (scene: { children: unknown[] }) => { rendered.push(scene.children.length); },
   } as unknown as WebGLRenderer;
   fade.watch(a);
@@ -86,6 +90,8 @@ test("warmStep compiles and primes at most one far mesh per frame ahead of the f
   await Promise.resolve();
   assert.equal(fade.warmStep(renderer, camera), true);
   assert.equal(rendered.length, 1);
+  assert.deepEqual(rects, [[0, 0, 1, 1], [previous]]);
+  assert.ok(!a.visible && a.frustumCulled);
   assert.equal(fade.warmStep(renderer, camera), true);
   assert.equal(compiled.length, 2);
   await Promise.resolve();

@@ -1,5 +1,24 @@
-import { DirectionalLight, HemisphereLight, Mesh, Scene, type Camera, type Material, type Object3D, type WebGLRenderer } from "three";
+import { DirectionalLight, HemisphereLight, Mesh, Scene, Vector4, type Camera, type Material, type Object3D, type WebGLRenderer } from "three";
 import { lodFadeChunk } from "./shader-chunks.ts";
+
+// A zero-area scissor can discard the draw before the driver creates its
+// pipeline. Use one covered pixel and keep the caller's viewport intact.
+export function primeRoom(renderer: WebGLRenderer, camera: Camera, probe: Scene, mesh: Mesh): void {
+  const scissor = renderer.getScissor(new Vector4()), enabled = renderer.getScissorTest();
+  const culled = mesh.frustumCulled, visible = mesh.visible;
+  mesh.frustumCulled = false;
+  mesh.visible = true;
+  try {
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.render(probe, camera);
+  } finally {
+    renderer.setScissor(scissor);
+    renderer.setScissorTest(enabled);
+    mesh.frustumCulled = culled;
+    mesh.visible = visible;
+  }
+}
 
 // Both sides draw through the current camera. Positive and negative shares
 // select complementary cells of the same screen-space matrix.
@@ -53,7 +72,7 @@ export class RoomFade {
   // one mesh per frame ahead of the first crossing, then reuse them on every crossing.
   watch(holder: Object3D): void {
     holder.traverse(object => {
-      if (object instanceof Mesh && !this.primed.has(object)) this.watched.add(object);
+      if (object instanceof Mesh && this.compiling?.mesh !== object && !this.primed.has(object)) this.watched.add(object);
     });
   }
 
@@ -78,16 +97,12 @@ export class RoomFade {
       const { mesh } = this.compiling;
       this.compiling = null;
       const orig = this.originals.get(mesh) ?? mesh.material;
-      const scissor = renderer.getScissorTest();
       mesh.material = this.maskedMaterial(orig);
       this.probe.children = [...this.lights.children, mesh];
       try {
-        renderer.setScissorTest(true);
-        renderer.setScissor(0, 0, 0, 0);
-        renderer.render(this.probe, camera);
+        primeRoom(renderer, camera, this.probe, mesh);
       } finally {
         this.probe.children = [];
-        renderer.setScissorTest(scissor);
         mesh.material = this.originals.has(mesh) ? this.maskedMaterial(orig) : orig;
       }
       this.primed.add(mesh);
