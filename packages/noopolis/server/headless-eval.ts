@@ -89,7 +89,7 @@ async function runRubricJudge(judge: JudgeOptions, rubric: PreparedRubric, corre
   }
 }
 
-function supportsQuote(line: string, clock: string, quote: string) {
+export function supportsQuote(line: string, clock: string, quote: string) {
   if (!line.startsWith(clock + " [") || !quote.trim()) return false;
   const event = line.slice(line.indexOf("] ") + 2);
   const spoken = /^.+?(?: \(.+?\))?: "(.+)"$/u.exec(event)?.[1];
