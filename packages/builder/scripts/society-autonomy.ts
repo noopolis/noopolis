@@ -20,7 +20,6 @@ const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "
 
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
 const MED_WAKE = /^(?:blocked action|arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
-const FAST_FORWARD_RATE = 30;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
 
@@ -50,7 +49,6 @@ export function createAutonomy(options: AutonomyOptions) {
   const specOf = new Map(agents.map((agent) => [agent.id, agent]));
   const networks = options.networks ?? [];
   let prevNowSec = -Infinity;
-  let prevRate = 1;
 
   const nowSec = (at: number): number => {
     if (view.simTimeSec !== undefined && Number.isFinite(view.simTimeSec)) return view.simTimeSec;
@@ -106,7 +104,6 @@ export function createAutonomy(options: AutonomyOptions) {
     const interrupt = conversation || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
-    if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
     const targetSec = speechAttention(reason, world.of(id).heard.at(-1), now, h) ?? reactionSeconds(reason, priority, greeting, h);
@@ -142,21 +139,15 @@ export function createAutonomy(options: AutonomyOptions) {
   const selectWakes = (at: number, busy: ReadonlySet<string>): AgentMindSpec[] => {
     const now = nowSec(at);
     advanceTasks(at);
-    const rate = view.simRate ?? 1;
-    // Handle backward seeks/resets cleanly and flush stale fast-forward chatter when slowing back to normal speed.
+    // Only a clock reset invalidates due times. Busy agents and rooms already limit outstanding work.
     if (now < prevNowSec - 5) {
       signals.clear();
       for (const agent of world.state.values()) agent.waitingFor = undefined;
       quietUntilSec.clear();
       nextOrganicSec.clear();
       firedLegs.clear();
-    } else if (prevRate >= FAST_FORWARD_RATE && rate < FAST_FORWARD_RATE) {
-      for (const [id, sig] of signals) if (sig.priority <= 1) signals.delete(id);
-      nextOrganicSec.clear();
     }
     prevNowSec = now;
-    prevRate = rate;
-    const fastForward = rate >= FAST_FORWARD_RATE;
 
     const busyRooms = new Set<string>();
     for (const id of busy) {
@@ -180,7 +171,6 @@ export function createAutonomy(options: AutonomyOptions) {
       if (here.moving && (!signal || signal.priority < 3)) continue;
       const roomKey = roomKeyOf(spec.id, here.place);
       if (signal) {
-        if (fastForward && signal.priority <= 1) { signals.delete(spec.id); continue; }
         if (now < signal.readySec) continue;
         if (signal.priority === 1 && here.activity && QUIET_ACT.has(here.activity)) {
           signals.delete(spec.id);
@@ -189,7 +179,7 @@ export function createAutonomy(options: AutonomyOptions) {
         candidates.push({ spec, roomKey, priority: signal.priority, fromSignal: true });
         continue;
       }
-      if (fastForward || tasks.current(spec.id)) continue;
+      if (tasks.current(spec.id)) continue;
       // Organic independent wake when no sensory stimulus arrived, honoring voluntary `wait` silences.
       const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
       if (now < restUntil) continue;

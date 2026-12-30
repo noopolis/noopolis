@@ -47,7 +47,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   const project = await society();
   const [plain, narrated, thinker] = project.people;
   assert.ok(plain && narrated && thinker);
-  // These two can be in different houses. Exercise the actual phone transport,
+  // The two residents can be out of earshot. Exercise the actual phone transport,
   // so the contact assertion below does not depend on overhearing an invitation.
   setPhone(plain, true);
   setPhone(thinker, true);

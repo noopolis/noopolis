@@ -84,7 +84,7 @@ export interface WorldView {
   simSecondsPerTick?: number | undefined;
   /** Exact monotonic simulated seconds elapsed since day 0 00:00 (live browser clock). */
   simTimeSec?: number | undefined;
-  /** Live playback speed multiplier (e.g. 1, 10, 60) so fast-forward never floods or skews mind timing. */
+  /** Live playback speed is display metadata. Schedule attention using the simulated clock. */
   simRate?: number | undefined;
   places: readonly MindPlace[];
   where(agentId: string): Whereabouts;

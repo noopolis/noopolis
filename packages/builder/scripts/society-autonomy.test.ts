@@ -159,44 +159,43 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     expect(wakes.some((w) => w.startsWith("alma:called"))).toBe(true);
   });
 
-  it("syncs reaction latency to exact simTimeSec across 60x->1x speed changes and pauses ambient chatter at 60x", () => {
-    const clock = { time: "07:20", minute: 440, day: 0, simTimeSec: 440 * 60, simRate: 60 };
-    const where: Record<string, Whereabouts> = {
-      mara: { place: "flat", moving: false, activity: "kitchen" },
-      julian: { place: "flat", moving: false, activity: "kitchen" },
+  it("keeps independent decisions and ordinary attention on simulated time at any playback speed", () => {
+    const run = (rate: (t: number) => number | undefined, cue = false) => {
+      const { clock, autonomy, view } = setup();
+      const times: number[] = [], busy = new Set(["lucia", "diego", "alma"]);
+      for (let t = 0; t <= 950; t++) {
+        view.simTimeSec = 480 * 60 + t;
+        view.simRate = rate(t);
+        clock.minute = 480 + Math.floor(t / 60);
+        if (!t && cue) autonomy.wake("nico", "heard", t);
+        if (autonomy.selectWakes(t, busy).some(a => a.id === "nico")) {
+          times.push(t);
+          autonomy.noteOutcome("nico", t, false, true);
+        }
+      }
+      return times;
     };
-    const view: WorldView = {
-      get time() { return clock.time; },
-      get minute() { return clock.minute; },
-      get day() { return clock.day; },
-      get simTimeSec() { return clock.simTimeSec; },
-      get simRate() { return clock.simRate; },
-      places: [{ id: "flat", name: "Flat", kind: "home" }],
-      where: (id) => where[id] ?? { moving: false },
-    };
-    const agents = [agent("mara", "Mara", "flat"), agent("julian", "Julián", "flat")];
-    const places = [worldPlace({ id: "flat", name: "Flat", kind: "home" })];
-    const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
-    const world = createWorld({ seed: "speed-test", agents, places, view, wake: (id, why) => autonomyRef.current?.wake(id, why, 0) });
-    const autonomy = createAutonomy({ mind, world, view, transport: { roomMessages: async () => ({ messages: [] }) }, agents, seed: "speed-test", track: (p) => p });
-    autonomyRef.current = autonomy;
-    world.settle(new Map());
-
-    // Fast-forwarding at 60x advances 10 simulated minutes without firing organic/ambient chatter.
-    for (let i = 1; i <= 10; i += 1) {
-      clock.simTimeSec += 60;
-      clock.minute += 1;
-      expect(autonomy.selectWakes(i, new Set())).toEqual([]);
+    const headless = run(() => undefined);
+    expect(headless.length).toBeGreaterThanOrEqual(3);
+    const withCue = run(() => 1, true);
+    expect(withCue[0]).toBeLessThan(20);
+    for (const rate of [1, 30, 60]) {
+      expect(run(() => rate)).toEqual(headless);
+      expect(run(() => rate, true)).toEqual(withCue);
     }
+    expect(run(t => t < 2 || t > 480 ? 60 : 1, true)).toEqual(withCue);
+  });
 
-    // Drop down to 1x real time: a direct greeting must wake Julián within 8 simulated seconds (not 60s!).
-    clock.simRate = 1;
-    autonomy.selectWakes(11, new Set());
-    world.speak("mara", "Morning, Julián.", "normal");
-    clock.simTimeSec += 2;
-    expect(autonomy.selectWakes(12, new Set())).toEqual([]);
-    clock.simTimeSec += 7;
-    expect(autonomy.selectWakes(13, new Set()).map((a) => a.id)).toEqual(["julian"]);
+  it("keeps a direct greeting on the original clock across a speed change", () => {
+    const { view, autonomy, world } = setup();
+    view.simRate = 60;
+    view.simTimeSec = 480 * 60;
+    world.speak("diego", "Morning, Lucía.", "normal");
+    view.simRate = 1;
+    view.simTimeSec += 2;
+    expect(autonomy.selectWakes(1, new Set())).toEqual([]);
+    view.simTimeSec += 7;
+    expect(autonomy.selectWakes(2, new Set()).map(a => a.id)).toContain("lucia");
   });
 
   it("sees a sleeper only in the bedroom and keeps acoustics and reach room-specific", () => {
@@ -235,15 +234,16 @@ it.each(["called", "called?", "heard?", "bumped into Joe", "a message", "woke up
     const { autonomy, view } = setup();
     view.simTimeSec = 0;
     view.simRate = 60;
+    const readingAgent = (beat: number) => autonomy.selectWakes(beat, new Set()).filter(a => a.id === "nico");
     autonomy.startTask("nico", "read", 180);
     autonomy.wake("nico", reason);
     view.simTimeSec = reason.includes("woke up") ? 6 : 30;
-    expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toEqual(["nico"]);
+    expect(readingAgent(1)).toHaveLength(1);
     expect(autonomy.tasks.current("nico")?.action).toBe("read");
     view.simTimeSec = 180;
-    expect(autonomy.selectWakes(2, new Set()).map(a => a.id)).toEqual(["nico"]);
+    expect(readingAgent(2)).toHaveLength(1);
     expect(autonomy.tasks.current("nico")).toBeUndefined();
-    expect(autonomy.selectWakes(3, new Set())).toEqual([]);
+    expect(readingAgent(3)).toEqual([]);
   },
 );
 
