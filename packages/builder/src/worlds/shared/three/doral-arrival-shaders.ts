@@ -90,9 +90,9 @@ export const ARRIVAL_LAWN = METRES + `
   float shade = .61 + .39 * smoothstep(.18, .83, doralNoise(at.xz * .38) * .72 + .28 * tufts);
   // Under the palms, scattered skylight is softer than the direct sun in the light map.
   float skylight = (1. - uDoralNight) / max(uDoralExposure, .28);
-  float lawnShade = shade * (.77 + .46 * tufts) * (.54 + .92 * blades);
-  float reflected = .043 * lawnShade * skylight;
-  float sunlit = min(.053, lawnY * .38) * uDoralSunStrength;
+  float lawnShade = shade * (.77 + .46 * tufts) * (.26 + 1.48 * blades);
+  float reflected = .016 * lawnShade * skylight;
+  float sunlit = min(.014, lawnY * .085) * uDoralSunStrength;
   gl_FragColor.rgb = vec3(.75, 1., .48) * reflected + green * sunlit;
   gl_FragColor.rgb *= mix(1.0, 0.72, uDoralWet);
   float pool = min(length(at.xz - vec2(37.8, 7.18)), length(at.xz - vec2(33.19, 1.24)));
