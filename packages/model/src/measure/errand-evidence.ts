@@ -12,6 +12,31 @@ type Checkouts = ReturnType<typeof checkoutEvidence>;
 const after = (a: { t: number; seq: number }, b: { t: number; seq: number }) => a.t > b.t || (a.t === b.t && a.seq > b.seq);
 const invalid = (transfers: Transfers, id: string) => !id || transfers.inconsistent.some(r => r.transferId === id);
 
+type Mention = ReturnType<typeof presentedGroceries>[number];
+
+/** Holding, offering, putting down, receiving and putting away are different facts.
+ * Use the buyer's last confirmed release rather than the later recipient's prompt. */
+function groceryRoutes(trace: BehaviorTrace, mention: Mention, batches: History, transfers: Transfers) {
+  return batches.flatMap(b => {
+    const last = b.steps.at(-1);
+    if (!last) return [];
+    const releases = b.steps.flatMap(s => {
+      if (s.kind === "unpacked" && s.agent === mention.agent) {
+        const unpack = trace.stockChanges?.find(c => c.seq === s.seq && c.item === b.item && c.kind === "unpacked");
+        const started = trace.tasks?.find(a => unpack?.taskId && a.taskId === unpack.taskId && a.kind === "start"
+          && a.agent === s.agent && after(s, a));
+        return [{ kind: "unpack", t: started?.t ?? s.t, to: "", quoted: started ? quotedAt(trace, mention, started) : null }];
+      }
+      if (s.kind !== "received" && s.kind !== "deposited") return [];
+      const source = transfers.records.find(e => e.agent === mention.agent && e.transferId === s.transferId &&
+        (s.kind === "received" ? e.kind === "hand" && e.receiptSeq === s.seq : e.seq === s.seq));
+      if (!source || invalid(transfers, source.transferId)) return [];
+      return [{ kind: String(source.kind), t: source.t, to: source.to, quoted: quotedAt(trace, mention, source) }];
+    });
+    return [{ count: b.count, last, release: releases.at(-1) ?? null }];
+  });
+}
+
 /** Distinct from a reservation. A customer hearing a grocery mentioned and
  * later buying it needn't have agreed to deliver it. Show the evidence either way. */
 export function groceryMentions(trace: BehaviorTrace, history: History, transfers: Transfers, available: ReturnType<typeof presentedGroceries>) {
@@ -32,9 +57,11 @@ export function groceryMentions(trace: BehaviorTrace, history: History, transfer
       const mention = list.findLast(m => m.agent === sale.agent && m.product === product && after(sale, m) && sale.t - m.t <= 10800);
       if (!mention) continue;
       const batches = history.filter(b => b.steps[0]?.seq === sale.seq && b.item === sale.item && b.note === sale.note);
+      const echo = trace.speech.find(s => s.agent === sale.agent && s.to === mention.from && s.kind !== "post"
+        && (s.seq ?? 0) > mention.seq && (s.seq ?? 0) < sale.seq && s.t - mention.t <= 120 && products(s.text).includes(product));
       const steps = batches.flatMap(b => b.steps).sort((a, b) => a.t - b.t || a.seq - b.seq);
       const ambiguous = batches.some(b => b.ambiguous) || !batches.length ||
-        steps.some(s => s.kind === "received" && invalid(transfers, s.transferId ?? ""));
+        steps.some(s => (s.kind === "received" || s.kind === "deposited") && invalid(transfers, s.transferId ?? ""));
       const received = steps.find(s => s.kind === "received" && s.agent === mention.from);
       const stored = steps.find(s => s.kind === "unpacked");
       const other = transfers.records.find(d => d.receivedBy === mention.from && d.agent !== sale.agent && d.agent !== mention.from &&
@@ -42,13 +69,25 @@ export function groceryMentions(trace: BehaviorTrace, history: History, transfer
         products(d.item).includes(product) && !invalid(transfers, d.transferId));
       const later = list.find(m => after(m, sale) && m.t - sale.t <= 10800);
       rows.push({ mention, later: later ?? null, agent: sale.agent, t: sale.t, clock: sale.clock, item: sale.item,
+        purchaseSeq: sale.seq, echo: echo ? { t: echo.t, clock: echo.clock, text: echo.text } : null,
+        routes: ambiguous ? [] : groceryRoutes(trace, mention, batches, transfers),
         reservedFor: sale.forAgent ?? null, atPayment: quotedAt(trace, mention, sale),
         ambiguous, receipt: !ambiguous && received ? received.clock : null,
         storedAt: !ambiguous && stored ? stored.place : null, observedAfterSec: end - sale.t,
         other: other ? { agent: other.agent, item: other.item, clock: formatClock(other.t + (other.afterSec ?? 0)) } : null });
     }
   }
-  return rows;
+  const purchases = rows;
+  return purchases.map(r => {
+    const related = new Map<number, { agent: string; t: number; item: string }>();
+    const involved = [r.mention.from, r.agent];
+    for (const other of purchases) {
+      if (other.mention.product !== r.mention.product || other.purchaseSeq === r.purchaseSeq || Math.abs(other.t - r.t) > 10800) continue;
+      if (involved.includes(other.agent) || involved.includes(other.mention.from))
+        related.set(other.purchaseSeq, { agent: other.agent, t: other.t, item: other.item });
+    }
+    return { ...r, related: [...related.values()] };
+  });
 }
 
 function unitPrice(sale: GoodsChange, checkout: Checkouts) {

@@ -99,3 +99,34 @@ it("keeps a verified expense when the buyer retrieves the deposit before a direc
   ]);
   expect(audit(...history, { ...pickup, transferId: "other" }).receivedCosts).toEqual([]);
 });
+
+it("follows a repeated grocery through the handoff decision to another person's pantry", () => {
+  const repeat = at(2, "say", { to: "pat", text: "Coffee, got it." });
+  const give = at(14, "hand", { item: "coffee", to: "sam", transferId: "give", place: "flat" });
+  const accept = { ...give, tick: 15, kind: "take", agent: "sam", from: "shopper", to: "" };
+  const store = at(30, "unpacked", { agent: "sam", place: "flat", goods: [goods[1]] });
+  const events = [...talk(), repeat, ...sale, drop, { ...take, agent: "shopper" },
+    at(13, "wake", { text: "Your hands are full." }), give, accept, store];
+  const row = audit(...events).groceryMentions[1];
+  expect(row).toMatchObject({ atPayment: true, echo: { text: "Coffee, got it.", t: 2 }, receipt: null,
+    routes: [{ count: 1, release: { kind: "hand", t: 14, to: "sam", quoted: false },
+      last: { kind: "unpacked", t: 30, agent: "sam", place: "flat" } }] });
+  expect(observerTimeline(record(events)).pairs).toContainEqual(expect.objectContaining({
+    label: expect.stringContaining("unpacked by sam"), last: expect.objectContaining({ clock: "00:00:30" }),
+  }));
+  const pending = audit(...talk(), ...sale, drop).groceryMentions[1];
+  expect(pending).toMatchObject({ echo: null, receipt: null, routes: [{ last: { kind: "deposited" } }] });
+  expect(audit(...talk(), ...sale, give).groceryMentions[1]?.routes).toMatchObject([{ release: null, last: { kind: "purchased" } }]);
+});
+
+it("links separate transactions through common participants without assigning ambiguous units", () => {
+  const other = at(11, "bank", { agent: "pat", action, goods: [goods[1]] });
+  const offer = at(3, "say", { line: "b", to: "pat", text: "Coffee too?", estimatedSpeechSec: 1 });
+  const hearing = at(4, "heard", { line: "b", agent: "pat", as: "Lee", text: "Coffee too?", band: "clear" });
+  const seen = at(5, "wake", { agent: "pat", heardLines: ["b"], text: "Lee said: “Coffee too?”" });
+  const more = { ...bill, tick: 12, goods: [goods[1]] };
+  const r = audit(...talk(), offer, hearing, seen, ...sale, other, more, { ...drop, tick: 14 }).groceryMentions;
+  expect(r[1]).toMatchObject({ ambiguous: true, routes: [], related: [{ agent: "pat", t: 11 }, { agent: "shopper", t: 12 }] });
+  expect(r[0]?.related).toEqual([]);
+  expect(r[3]?.routes).toEqual([]);
+});
