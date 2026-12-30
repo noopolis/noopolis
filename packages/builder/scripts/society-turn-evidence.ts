@@ -1,3 +1,4 @@
+import { clockReceipt } from "./society-wait-clock.ts";
 import { briefEntries } from "./society-room-contacts.ts";
 import { applauseInRange } from "./society-public-sound.ts";
 import { APPLAUSE_CUE, SPEECH_UNDERWAY, type WakeParts } from "@noopolis/model";
@@ -14,7 +15,7 @@ export function logWake(world: World, agent: string, beat: number, text: string,
   const sound = view && applauseInRange(view, world, agent) && text.includes(APPLAUSE_CUE)
     ? { heardApplause: (view.day ?? 0) + "/" + view.applause } : {};
   const sightIds = briefEntries(world, agent).filter(e => text.includes(e.note)).map(e => e.id);
-  world.log("wake", { agent, beat, text, ...sound, sightIds, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
+  world.log("wake", { agent, beat, text, ...clockReceipt(world.of(agent)), ...sound, sightIds, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
 }
 
 export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";

@@ -1,3 +1,4 @@
+import { chooseWait, settleWait } from "./society-wait-clock.ts";
 import { openingDeliveries } from "./society-shop-checkout.ts";
 import { bathroomAccess } from "./society-bathroom.ts";
 // World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
@@ -30,7 +31,6 @@ export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine } 
 import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./society-world-types.ts";
 
 export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
-
 export type { HeardDetail } from "./society-speech-delivery.ts";
 
 export interface WorldOptions {
@@ -200,9 +200,9 @@ export function createWorld(options: WorldOptions) {
       log("stop", { agent: id, line: riding.line, stop: name });
       if (agent.waitingFor && norm(agent.waitingFor) === norm(name)) { agent.waitingFor = undefined; options.wake(id, "at " + name); }
     }
-    for (const [id, agent] of state) {
-      const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;
-      if (goal && view.time >= goal.padStart(5, "0")) { agent.waitingFor = undefined; options.wake(id, "it is " + goal); }
+    for (const [id, agent] of state) if (agent.clockWait) {
+      const due = settleWait(agent, view, isSleeping(id));
+      if (due) options.wake(id, "it is " + due);
     }
     bathroom.settle();
     passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
@@ -360,7 +360,7 @@ export function createWorld(options: WorldOptions) {
     isStaff, fixed, newId, speak, speech, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
     bodyOf: (id: string) => specs.get(id)?.body,
-    wake: options.wake,
+    wake: options.wake, waitFor: (id: string, goal: string) => chooseWait(of(id), view, goal),
   /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
     notify: (id: string, text: string): void => {
       const agent = state.get(id);

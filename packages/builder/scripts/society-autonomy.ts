@@ -1,3 +1,4 @@
+import { withClockWait } from "./society-wait-clock.ts";
 import { applauseInRange, streetSound } from "./society-public-sound.ts";
 import { attentionQueue } from "./society-attention-queue.ts";
 import { visitPlan } from "./society-continuity.ts";
@@ -149,7 +150,7 @@ export function createAutonomy(options: AutonomyOptions) {
     // Only a clock reset invalidates due times. Busy agents and rooms already limit outstanding work.
     if (now < prevNowSec - 5) {
       signals.clear();
-      for (const agent of world.state.values()) agent.waitingFor = undefined;
+      for (const agent of world.state.values()) { agent.waitingFor = undefined; delete agent.clockWait; }
       quietUntilSec.clear();
       nextOrganicSec.clear();
       firedLegs.clear();
@@ -339,7 +340,7 @@ export function createAutonomy(options: AutonomyOptions) {
 
   /** Formats either a compact full-room anchor wake (on first wake, room change, new day, or every 6 wakes)
    * or a tiny diff-only delta wake while staying in the exact same room. */
-  const formatDeltaWake = (spec: AgentMindSpec, parts: WakeParts, healthText: string, compact: boolean): string => {
+  const formatPrompt = (spec: AgentMindSpec, parts: WakeParts, healthText: string, compact: boolean): string => {
     if (!compact) return mind.formatWorldWake(parts);
     const currentPlace = world.placeOf(spec.id);
     const basePlace = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
@@ -385,6 +386,8 @@ export function createAutonomy(options: AutonomyOptions) {
     return [...delta, ...stanceLines].join("\n");
   };
 
+  const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) =>
+    withClockWait(world.of(params[0].id), formatPrompt(...params));
   const record = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
   const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
     signals.settled(id, own, nowSec(at), waitingFor);

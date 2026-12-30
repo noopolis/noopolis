@@ -312,7 +312,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const wait: Handler = (params) => {
       const until = str(params, "for");
-      me().waitingFor = until || undefined;
+      world.waitFor(agentId, until);
       world.log("wait", { agent: agentId, for: until });
       return until ? "You wait for " + until + "." : "You wait.";
     };
