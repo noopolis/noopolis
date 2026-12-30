@@ -1,8 +1,9 @@
+import { OPEN_ENDED_WORK } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import type { HomeTask } from "./society-task-state.ts";
 
 // These describe time spent on the activity. Completing a session does not imply finishing a product.
-const flexible = new Set(["applaud", "eat", "read", "write", "use laptop", "practice", "play", "watch", "draw", "sketch", "rest", "sew mask", "hem"]);
+const flexible = new Set(["applaud", "eat", "rest", ...OPEN_ENDED_WORK]);
 const resumable = new Set([...flexible, "write list", "cut cardboard", "tune"]);
 resumable.delete("applaud"); // A fresh act, never a request to finish earlier applause.
 // Leaving the bathroom ends the routine. A second choice starts a fresh action.

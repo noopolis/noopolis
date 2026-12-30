@@ -10,7 +10,7 @@ import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.t
 import { breaksQuiet, reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
-import { networkName, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
+import { OPEN_ENDED_WORK, networkName, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { activityPhrase, dayStamp, nowDoing } from "./society-focus.ts";
 import { listMemories } from "./society-memory.ts";
@@ -197,10 +197,10 @@ export function createAutonomy(options: AutonomyOptions) {
         continue;
       }
       const active = tasks.current(spec.id);
-      // Someone eating with company may notice the room on their ordinary rhythm.
-      // A meal continues through silence or conversation. Never create a mandatory turn.
-      if (active && (active.action !== "eat" || !peersIn(here.place, spec.id).length)) continue;
-      // Organic independent wake when no sensory stimulus arrived, honoring voluntary `wait` silences.
+      // Ordinary attention can return during open-ended work. A private decision
+      // does not end the task. External events and due reminders have priority above.
+      if (active && !OPEN_ENDED_WORK.has(active.action) && (active.action !== "eat" || !peersIn(here.place, spec.id).length)) continue;
+      if (active && me.clockWait && !me.clockWait.signaled) continue;
       const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
       if (now < restUntil) continue;
       let due = clock.due(spec.id);

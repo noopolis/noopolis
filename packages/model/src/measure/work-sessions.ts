@@ -1,7 +1,7 @@
+import { OPEN_ENDED_WORK } from "../bundles/home-equipment.ts";
 import { traceStart, type activityEvidence } from "./activity-evidence.ts";
 import type { BehaviorTrace, TaskEvent } from "./behavior-types.ts";
 
-const flexible = new Set(["read", "watch", "write", "draw", "sketch", "practice", "play", "use laptop", "sew mask", "hem"]);
 const sameSetup = (a: TaskEvent, b: TaskEvent) => a.place === b.place && a.room === b.room && a.zone === b.zone &&
   a.label === b.label && a.toolId === b.toolId && a.materialId === b.materialId;
 
@@ -23,7 +23,7 @@ export function workSessions(trace: BehaviorTrace, activity: ReturnType<typeof a
     const { agent, taskId, label, place, room, t, clock } = task;
     const last = previous.get(agent);
     previous.delete(agent);
-    if (!flexible.has(task.action ?? "")) continue;
+    if (!OPEN_ENDED_WORK.has(task.action ?? "")) continue;
     starts++;
     const status = statuses.get(taskId), end = ends.get(taskId);
     if (!taskId || !place || !room || !status || invalid.has(taskId)

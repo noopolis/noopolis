@@ -1,3 +1,9 @@
+/** Time spent working, without a guaranteed product. Ordinary decisions
+ * can occur within one such period without consuming or restarting it. */
+export const OPEN_ENDED_WORK: ReadonlySet<string> = new Set([
+  "read", "watch", "write", "draw", "sketch", "practice", "play", "use laptop", "sew mask", "hem",
+]);
+
 /** One of each per home, even if another occupant stands in a different zone. */
 export const EXCLUSIVE_HOME_PROPS: ReadonlySet<string> = new Set(["kettle", "stove", "shower", "sewing table", "cello case"]);
 
