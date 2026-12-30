@@ -3,7 +3,7 @@ from collections import defaultdict
 
 from fleet_rescue import letters
 from service_cab import split, donor
-from service_parts import add_wheels, white, blue, seal, black, lightbar, chrome
+from service_parts import add_wheels, white, blue, black, lightbar, chrome
 
 silver = "#bdc3c6"
 
@@ -31,22 +31,8 @@ def panels(m, triangle):
         if len(inside)>2:
             m.face(blue,inside)
         return
-    outer = abs(sum(p[2] for p in triangle)) > 2.22
-    if not outer or not m.near:
-        stripe(m, triangle)
-        return
-    rest=triangle
-    for edge in (-1.053,-.123,.914):
-        before,rest=split(rest,0,edge-.003)
-        if len(before)>2:
-            stripe(m,before)
-        gap,rest=split(rest,0,edge+.003)
-        if len(gap)>2:
-            m.face(seal,gap)
-        if len(rest)<3:
-            break
-    if len(rest)>2:
-        stripe(m,rest)
+    # The donor already carries the door reveals.
+    stripe(m, triangle)
 
 
 class Surface:

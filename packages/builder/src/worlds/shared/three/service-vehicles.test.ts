@@ -115,6 +115,11 @@ it.each(models)("loads fitted %s crew only with an open cab, with headlamps and 
     expect(height + Math.min(...up)).toBeGreaterThan(floor! - .02);
     expect(mesh.triangleIndices!.length).toBeGreaterThan(3000);
     if (name === "berlin-police") {
+      // Neither officer wears a high visibility hard hat.
+      const crown = Math.max(...up);
+      const hat = up.filter((y, n) => y > crown - .065 && mesh.vertices[n * 6 + 3]! > .62
+        && mesh.vertices[n * 6 + 4]! > .62 && mesh.vertices[n * 6 + 5]! > .62);
+      expect(hat.length).toBeLessThan(8);
       // Sample the jacket over the chest. The driver's exposed hands are at the same height.
       const jackets = up.flatMap((y, n) => y > .22 && y < .41 && Math.abs(mesh.vertices[n*6+2]!) < .13 && mesh.vertices[n*6]! < .14
         ? [mesh.vertices[n*6+5]! - mesh.vertices[n*6+3]!] : []);

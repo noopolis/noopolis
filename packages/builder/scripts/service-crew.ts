@@ -92,7 +92,8 @@ function drive(data: PeopleData, poses: Matrix4[][], patrol: boolean, size: numb
     const line = target.clone().sub(shoulder), reach = Math.min(line.length(), u + v - .001);
     line.normalize();
     const along = (u * u - v * v + reach * reach) / (2 * reach);
-    const down = new Vector3(i ? -.32 : .32, -1, 0).addScaledVector(line, -line.dot(new Vector3(i ? -.32 : .32, -1, 0))).normalize();
+    const down = new Vector3(i ? -.32 : .32, -1, 0);
+    down.addScaledVector(line, -line.dot(down)).normalize();
     const bend = shoulder.clone().addScaledVector(line, along).addScaledVector(down, Math.sqrt(Math.max(0, u * u - along * along)));
     const swing = (from: Vector3, to: Vector3, start: Vector3, stop: Vector3) => {
       const q = new Quaternion().setFromUnitVectors(to.clone().sub(from).normalize(), stop.clone().sub(start).normalize());
@@ -121,7 +122,7 @@ function bake(data: PeopleData, body: NearBody, id: string, patrol: boolean, sca
 const data = await readPeople(source("people"));
 await MeshoptSimplifier.ready;
 const vehicle = process.argv[3]!, patrol = vehicle === "berlin-police", tow = vehicle === "flatbed";
-const people = patrol ? ["security-1", "worker-blue"] : tow ? ["worker-orange", "worker-yellow"] : ["worker-blue", "worker-orange"];
+const people = patrol ? ["security-1", "security-4"] : tow ? ["worker-orange", "worker-yellow"] : ["worker-blue", "worker-orange"];
 const seats = [];
 for (const [i, id] of people.entries()) {
   const body = await readNear(source(id));
