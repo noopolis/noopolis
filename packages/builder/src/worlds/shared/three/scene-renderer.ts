@@ -242,7 +242,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, fastShadow);
       let tileSig = 0;
       waterLayer = frame.backdrop?.streetSurface?.planarWater ? frame.backdrop.streetSurface.waterLayer : -1;
-      light.apply(materials, frame.backdrop?.light, detailedLook, frame.lighting.glow > 0);
+      light.apply(materials, frame.backdrop?.light, detailedLook, frame.lighting.glow > 0, frame.lighting.glow);
       if (frame.groundCut?.cavity.length) {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
@@ -262,7 +262,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const reflecting = canal.begin(frame, look, { renderer, defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
       materials.groundPatch = frame.backdrop?.groundPatch;
-      materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day); materials.setRoofPhotos(canal.roofPhotos.active(frame, look));
+      materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day); materials.setRoofPhotos(canal.roofPhotos.active(frame, look)); materials.fallen.update(detailedLook ? frame.backdrop?.trees : null, frame.view.perspective?.eye);
       const rest = venue?.begin(frame);
       if (frame.backdrop) {
         const mapTiles = rest?.tiles ?? frame.backdrop.tiles;
@@ -316,7 +316,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         (geometry, material) => { emit(geometry, material); if (canal.reflectsBanks) mirror(geometry, material); });
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
-      moon.sync(frame, list, canvas);
+      moon.sync(frame, list, canvas, detailedLook);
       const state = looks.beginScene(look, frame.view, frame.ratio, cel), activeView = state.snapped?.view ?? frame.view;
       canal.render(renderer, camera, reflections);
       instances.afterShadows(); // Both the sun and mirror need the hidden hulls.
@@ -354,7 +354,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         ...(terrain !== true ? [materials.ground(), ...(sunken ? [materials.groundHole(), materials.groundSunken()] : [])] : []),
         ...(terrain !== false ? [materials.groundTerrain()] : []),
         materials.facade(), materials.facade(false, false, true), sections.materials(materials.model(false, "solid"), 0)[1]!,
-        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials),
+        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(renderLook() === "detailed"), ...looks.warmMaterials(renderLook(), materials),
       ];
       for (const material of warmed) { const probe = fresh(new Mesh(empty, material)); programs.add(probe); pendingUse.push(probe); }
       const dotProbe = dots.warmMesh(); programs.add(dotProbe); pendingUse.push(dotProbe);

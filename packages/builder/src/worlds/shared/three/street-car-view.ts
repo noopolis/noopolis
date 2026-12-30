@@ -39,7 +39,7 @@ export class StreetCarView {
     if (!backdrop || this.loading) return;
     if (!this.layer) {
       const lowTier = phoneTier();
-      if (parkedInView(cars, view, lowTier) || canal && !lowTier && mirroredInView(backdrop.tiles, view)) this.start();
+      if (parkedInView(cars, view, lowTier) || !lowTier && lighting.glows?.length || canal && !lowTier && mirroredInView(backdrop.tiles, view)) this.start();
       return;
     }
     const city = backdrop.trafficCity;
