@@ -58,7 +58,7 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const { id } = spec;
   const phone = hasPhone(world, id);
   const contacts = phone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
-  const past = recentExperience(world, id, view.minute);
+  const past = recentExperience(world, id, view.minute, audibleFor(world, id, view.minute).selected);
   const atHome = world.placeOf(id)?.kind === "home";
   const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
   const pickups = atHome ? (reachable?.length ? "Within reach to take now: " + reachable.join(", ") + "."

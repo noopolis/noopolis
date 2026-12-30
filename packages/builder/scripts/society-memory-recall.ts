@@ -16,7 +16,7 @@ const STOP = new Set((
 
 const COOLDOWN_PENALTY = 0.85;
 
-const tokens = (text: string): Set<string> =>
+export const recallWords = (text: string): Set<string> =>
   new Set(text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length >= 3 && !STOP.has(word)));
 
 /** Picks up to `limit` memories (newest-first input from Mneme) matching the scene cue, with length-normalized overlap,
@@ -30,11 +30,11 @@ export function recallMemories(
 ): string[] {
   const usable = entries.filter((entry) => entry.text.trim() && (includeSecret || !entry.secret));
   if (!usable.length || limit <= 0) return [];
-  const cueWords = tokens(cue);
+  const cueWords = recallWords(cue);
   const scored = usable.map((entry, index) => {
     const trimmed = entry.text.trim();
     const key = trimmed.toLowerCase();
-    const words = tokens(trimmed);
+    const words = recallWords(trimmed);
     let overlap = 0;
     for (const word of words) if (cueWords.has(word)) overlap += 1;
     const relevance = (overlap / Math.sqrt(Math.max(1, words.size))) * 2;

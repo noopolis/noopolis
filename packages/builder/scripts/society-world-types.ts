@@ -8,7 +8,7 @@ export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
 /** A line one agent heard, kept until it reads. */
 export interface HeardLine extends Heard { startedSec?: number; untilSec?: number; line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
 /** A line an agent said aloud. */
-export interface SaidLine { untilSec?: number; line: string; minute: number; place: string; text: string }
+export interface SaidLine { addressed?: string; untilSec?: number; line: string; minute: number; place: string; text: string }
 export interface Offer { transferId?: string; from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
 export interface Left { openingItem?: string; transferId?: string; place: string; spot?: string | undefined; item: Item }
 export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }

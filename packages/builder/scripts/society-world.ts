@@ -223,7 +223,7 @@ export function createWorld(options: WorldOptions) {
     voices.push({ speaker, place: place.id, at, minute: view.minute });
     log("say", { agent: speaker, estimatedSpeechSec, line: id, place: place.id, spot: at.spot, ...(at.room === "open room" && { zone: zoneOf(speaker) }), ...(at.room && { room: at.room }), volume, text, ...(to && { to }) });
     const own = of(speaker).said;
-    own.push({ untilSec, line: id, minute: view.minute, place: place.id, text });
+    own.push({ untilSec, line: id, minute: view.minute, place: place.id, text, ...(to && { addressed: nameOf(to) }) });
     if (own.length > 120) own.splice(0, own.length - 120);
     const heardBy: string[] = [], heardDetails: HeardDetail[] = [], deliveries: Delivery[] = [];
     let someoneCalled = false;

@@ -1,8 +1,9 @@
+import { earlierExchange } from "./society-earlier-exchange.ts";
 import { TEXT_ONLY } from "./society-phone.ts";
 import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { isGroceryItem } from "./society-home-rooms.ts";
-import type { World, WorldEntry } from "./society-world.ts";
+import type { HeardLine, World, WorldEntry } from "./society-world.ts";
 
 const agreement = /\b(?:I['’]ll|we['’]ll|I(?: am|['’]m) going to|agreed|promise|deal|I won['’]t|we won['’]t|let['’]s)\b/i;
 const ago = (minute: number, then: number) => (minute - then + 1440) % 1440;
@@ -71,7 +72,7 @@ function episodicNote(world: World, e: WorldEntry): string {
 }
 
 /** Remember only speech already heard clearly and presented. A voice in passing does not prove a joint trip. */
-function conversations(world: World, id: string, minute: number, errand: boolean) {
+function conversations(world: World, id: string, minute: number, errand: boolean, presenting: readonly HeardLine[]) {
   const known = world.of(id).heard.filter(e => e.read && e.band === "clear" && ago(minute, e.minute) <= (errand && e.called ? 180 : 60));
   const replies = known.filter(e => e.called && ago(minute, e.minute) > 0
     && (agreement.test(e.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(e.text))).slice(-2);
@@ -89,14 +90,15 @@ function conversations(world: World, id: string, minute: number, errand: boolean
     encounters.push(clockTime(e.minute) + " you heard " + e.speaker + (passing ? " " : " at ") + at + quote);
     if (encounters.length === (errand ? 6 : 4)) break;
   }
-  return [...replies.map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”"),
+  const linked = earlierExchange(world.of(id), replies, world.seconds(), presenting);
+  return [...(linked ? [linked] : []), ...replies.map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”"),
     ...encounters.reverse()];
 }
 
 /** Re-anchor across long pauses, changes of room, and compressed model history. Common to both clients.
  * Reserve space for receipts and subsequent actions. Many small actions can intervene before a planned
  * dropoff. Neither paying for goods nor mentioning a delivery confirms receipt. */
-export function recentExperience(world: World, id: string, minute: number) {
+export function recentExperience(world: World, id: string, minute: number, presenting: readonly HeardLine[] = []) {
   const physical: string[] = [], remarks: string[] = [], errands: string[] = [];
   const record = world.record, place = world.placeOf(id);
   const errand = (place?.kind === "shop" && !world.isStaff(id, place)) || world.of(id).items.some(isGroceryItem);
@@ -131,7 +133,7 @@ export function recentExperience(world: World, id: string, minute: number) {
       remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
     }
   }
-  return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand), ...messages.reverse()].join(" | ");
+  return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
 }
 
 /** What the speaker can estimate by distance. Do not reveal the identities or hearing of
