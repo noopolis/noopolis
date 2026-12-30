@@ -18,7 +18,7 @@ import {
 } from "./doral-entrance-placements.ts";
 import { DoralLightingRig, syncPbrCamera } from "./doral-entrance-lighting.ts";
 import { extractDoralGiCarrier, syncDoralGiUniforms } from "./doral-gi-lightmap.ts";
-import { softenLeafEdges } from "./doral-palm-crowns.ts";
+import { palmSkirt, softenLeafEdges } from "./doral-palm-crowns.ts";
 import { DoralPartBatches, type Stand } from "./doral-part-batches.ts";
 import { doralPart } from "./doral-part-pieces.ts";
 import { DoralSitePalms } from "./doral-site-palms.ts";
@@ -368,6 +368,8 @@ export class DoralEntranceLayer {
       const sample = this.placements.find((p) => p.spec.part === part)?.spec;
       const giPair = extractDoralGiCarrier(gltf.scene);
       if (part === "doral-arrival-details") addLawnBlades(gltf.scene);
+      const skirt = palmSkirt(part);
+      if (skirt) gltf.scene.add(skirt);
       refineDoralPartMaterials(gltf.scene, part, sample?.shadowCaster ?? true, sample?.shadowReceiver ?? true, this.matCtx, giPair);
       if (/palm/.test(part) && lod !== "far") softenLeafEdges(gltf.scene);
       const drawn = this.batches.add(key, part, doralPart(gltf.scene, VEHICLE_PART.test(part)));

@@ -6,15 +6,32 @@ export function outdoorGain(mean: number, glow: number): number {
   return Math.min(1, Math.max(.12, mean / .93)) * (1 - .55 * night * night);
 }
 
-// A small light aimed up the bark. The fronds transmit some of the light on
-// their lower faces. All instances share the shader and need no extra draws.
+// A rib down the centre and leaflets that point toward the tip. Let the gaps close
+// when they become smaller than a pixel. Negative v is the smooth crownshaft.
+const PINNAE = `
+  float edge = abs(vUv.x);
+  float ribs = 30. * vUv.y - edge * (2.65 + 1.2 * vUv.y);
+  float gap = smoothstep(.74, 1.72, fwidth(ribs));
+  float split = fract(ribs);
+  if (vUv.y >= 0. && edge > .045) {
+    float lengthAt = .78 + .22 * fract(17.37 * floor(ribs));
+    if (edge > lengthAt || split > mix(.95 - .46 * edge, 1., gap)) discard;
+    diffuseColor.rgb *= mix(.52 + .74 * split, .89, gap);
+  }
+`;
+
+// The baked vertex colour includes the leaf's own shade. Use the normal of
+// the visible face to split direct light between reflection and transmission.
 const FRONDS = `
-  float frond = dot(gl_FragColor.rgb, vec3(.2126,.7152,.0722));
-  float veins = dot(diffuseColor.rgb, vec3(.19,.74,.07));
-  float through = max(dot(-normalize(vViewPosition), normalize(uDoralSunDir)), 0.);
-  float leafLight = (.010 + .028 * sqrt(max(veins, 0.))) * (.8 + .2 * through);
-  vec3 transmitted = vec3(.75, 1., .45) * leafLight * (1. - uDoralNight) / max(uDoralExposure, .28);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, frond * vec3(.77, 1.07, .49), .46) * .44 + transmitted;
+  float incidence = dot(inverseTransformDirection(normal, viewMatrix), uDoralSunDir);
+  float direct = smoothstep(.30, .92, uDoralSunStrength);
+  float sky = (1. - uDoralNight) / max(uDoralExposure, .28);
+  float pigment = sqrt(max(dot(diffuseColor.rgb, vec3(.19,.74,.07)), .0001));
+  float scatter = 0.012861 * (.71 + 1.24 * min(pigment, .54));
+  vec3 reflected = mix(vec3(1.0237, 1., 0.8293), vec3(.74, 1., .37), direct) * scatter * (1. + .8 * direct) * sky;
+  vec3 transmitted = vec3(.68, 1., .31) * (.016 + .18 * pigment) * max(-incidence, 0.);
+  vec3 sunward = vec3(.81, 1., .43) * (.012 + .15 * pigment) * max(incidence, 0.);
+  gl_FragColor.rgb = mix(.014, .12, direct) * gl_FragColor.rgb + (reflected + direct * (sunward + transmitted)) * (1. - .22 * uDoralWet);
 `;
 
 const FIBRE = `
@@ -75,7 +92,7 @@ const BASIN = `
 export function nightFinish(part: string, name: string, mode: string): string {
   if (part === "miami-sky") return SKYLINE;
   if (part === "date-palm" && /trunk|wood/.test(name)) return FIBRE + PALM_LIGHT;
-  if (part.includes("palm") || /palm_?bark/.test(name)) return (mode === "foliage" ? FRONDS : "") + PALM_LIGHT;
+  if (part.includes("palm") || /palm_?bark/.test(name)) return (name === "crownskirt" ? PINNAE : "") + (mode === "foliage" ? FRONDS : "") + PALM_LIGHT;
   if (/house_tile|proshop_terra/.test(name)) {
     return clayRows("vDoralWorld * 2.4", "normalize(cross(dFdx(vDoralWorld), dFdy(vDoralWorld)))", "gl_FragColor.rgb") + PLASTER;
   }

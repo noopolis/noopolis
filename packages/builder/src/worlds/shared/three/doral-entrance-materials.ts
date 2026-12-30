@@ -275,7 +275,7 @@ export function injectDoralOutputShader(
       );
     }
 
-    const modeBlock = mode === "foliage"
+    const modeBlock = mode === "foliage" && !finish
       ? [
         // Subtle warm-olive translucency (tamed so backlit horizon trees & palm crowns never glow bright lime!).
         "vec3 dSun = normalize(uDoralSunDir);",
