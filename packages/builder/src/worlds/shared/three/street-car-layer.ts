@@ -9,7 +9,7 @@ import {
 import type { CityPlates } from "@noopolis/model";
 import { phoneTier } from "./quality.ts";
 import type { AxisView } from "./axis-camera.ts";
-import type { SceneLighting, TileDraw } from "./scene-frame.ts";
+import type { CarHolder, SceneLighting } from "./scene-frame.ts";
 import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
 import type { CarLod, CarModel } from "./street-car-models.ts";
@@ -103,7 +103,7 @@ export class StreetCarLayer {
   }
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
-  emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
+  emit(tiles: readonly CarHolder[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
     if (!view.perspective) { this.keep(new Set()); return 0; }
     const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
@@ -163,7 +163,7 @@ export class StreetCarLayer {
   }
 
   /** Adds the cars the canal mirrors to `target`, one draw a model, also those above the picture. Returns how many. */
-  mirror(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
+  mirror(tiles: readonly CarHolder[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
     if (!view.perspective || phoneTier()) return 0;
     const { eye: [ex = 0, , ez = 0], focal } = view.perspective, { front, right } = view, flat = Math.hypot(front[0], front[2]) || 1;
     const side = Math.hypot(view.w, view.h) / 2 / focal, seen: { car: StreetCarPlacement; dist: number }[] = [];

@@ -1,0 +1,22 @@
+import { expect, test } from "vitest";
+import { nightFinish, outdoorGain } from "./doral-night.ts";
+
+test("the photographic landscape follows dusk without a daylight floor", () => {
+  expect(outdoorGain(.93, 0)).toBe(1);
+  const levels = Array.from({ length: 11 }, (_, i) => outdoorGain(.93 - .067 * i, i / 10));
+  expect(levels.at(-1)).toBeLessThan(.16);
+  expect(levels.every((v, i) => v > 0 && (i === 0 || v < levels[i - 1]!))).toBe(true);
+});
+
+test("trunks and crowns share the same light and unlit surfaces dim separately", () => {
+  expect(nightFinish("miami-sky", "horizonflatcanopy", "base")).toContain("uDoralNight");
+  const trunk = nightFinish("royal-palm-a", "palm_bark", "base");
+  expect(trunk).toContain("towardsLamp");
+  expect(trunk).toContain("nearLamp = 1.0 - smoothstep");
+  expect(trunk).toContain("spot = nearLamp *");
+  expect(nightFinish("date-palm", "palm_leaves", "foliage")).toEqual(trunk);
+  expect(nightFinish("doral-arrival-details", "arrival_palmbark", "arch")).toEqual(trunk);
+  expect(nightFinish("doral-arrival-details", "arrival_stampedconcrete", "arrival_road")).toContain("nightMix");
+  expect(nightFinish("doral-arrival-houses", "house_stucco", "base")).toContain("uDoralNight");
+  expect(nightFinish("doral-arrival-houses", "house_pane", "room_glass")).toBe("");
+});
