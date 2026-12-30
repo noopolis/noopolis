@@ -159,7 +159,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
     // An encounter on the way happens at its own landing or street, never in the last building's room.
-    const evRoom = evPlace.startsWith("passing:") ? evPlace.slice("passing:".length) : str(ev.room) || evSpot || agentRoom.get(agent) || "";
+    const evRoom = evPlace.startsWith("passing:") ? evPlace.slice("passing:".length) : str(ev.room) || agentRoom.get(agent) || evSpot || "";
 
     // The first moment places bodies (who sleeps, who stands where); nobody has moved yet.
     const initial = seconds === firstSec && !active.has(agent);
@@ -185,17 +185,17 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       state.push({ t: seconds, seq, clock, agent, kind: "arrive", place: p, room, spot, activity: "arrive", dwellSec: 0 });
     } else if (kind === "spot" && agent) {
       const p = str(ev.place) || agentPlace.get(agent) || "";
-      const s = str(ev.spot) || str(ev.room);
+      const s = str(ev.spot) || str(ev.room), room = str(ev.room) || s;
       active.add(agent);
       lastSense.delete(agent);
       agentPlace.set(agent, p);
       agentSpot.set(agent, s);
-      agentRoom.set(agent, s);
+      agentRoom.set(agent, room);
       const seen = inspectedSections.get(agent) ?? new Set<string>();
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
-      closeDwell(agent, seconds, p, s, s, s);
-      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room: s, spot: s, activity: s, dwellSec: 0, ...(initial && { initial }) });
+      closeDwell(agent, seconds, p, room, s, s);
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...(initial && { initial }) });
     } else if (kind === "go" && agent) {
       const dest = str(ev.place);
       const fromPlace = agentPlace.get(agent) || "";

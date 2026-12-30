@@ -1,6 +1,7 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
+import { reviewOpportunities } from "./interaction-review.ts";
 import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
 import { reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
@@ -191,6 +192,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
+    review: reviewOpportunities(trace),
     transfers: transferEvidence(trace),
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),

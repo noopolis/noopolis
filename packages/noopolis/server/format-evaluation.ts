@@ -2,7 +2,7 @@ import type { HeadlessEvalReport } from "./headless-eval.ts";
 
 export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const ev = report.evaluation;
-  const { embodiment, transfers, conversation, actions, activity, decisions, questions } = report.audit;
+  const { embodiment, transfers, review, conversation, actions, activity, decisions, questions } = report.audit;
   const onset = conversation.onsetSec;
   const lines = [
     `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
@@ -15,6 +15,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
     `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
+    `  Review cues — repeated failed pickups ${review.pickupRetries.length}, interface language after refusal ${review.interfaceSpeech.length}, whereabouts after contact ${review.whereabouts.length}`,
+    ...review.pickupRetries.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups of ${r.item} by ${r.people.join(", ")} in ${r.durationSec}s`),
+    ...review.interfaceSpeech.slice(0, 3).map(r => `    ${r.clock} ${r.agent} after ${r.verb} ${r.item} — ${r.text.slice(0, 120)}`),
+    ...review.whereabouts.slice(0, 3).map(r => `    ${r.clock} ${r.agent} about ${r.other}, ${r.afterSec}s after contact — ${r.text.slice(0, 120)}`),
     ...(report.judgeErrors ?? []).map(s => "  Judge error — " + s),
     ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
   ];

@@ -68,7 +68,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
     previous.set(line.agent, line);
   }
   const open = new Map<string, StateEvent>();
-  const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "censored") => {
+  const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "unexpected-arrival" | "censored") => {
     let walkingSec = 0, advancingSec = 0, staticSec = 0, longestStaticSec = 0, measuredSec = 0;
     let previousEnd = -1;
     for (const span of spans.get(departure.agent) ?? []) {
@@ -92,7 +92,14 @@ export function embodimentAudit(trace: BehaviorTrace) {
     if (row.kind !== "arrive" && row.kind !== "go") continue;
     if (row.kind === "arrive" && check(row, row.place, "", "arrival")) checked++;
     const pending = open.get(row.agent);
-    if (pending) trips.push(trip(pending, row.t, row.kind === "go" || pending.place !== row.place ? "rerouted" : "arrived"));
+    if (pending) {
+      const mismatch = row.kind === "arrive" && !!pending.place && !!row.place && pending.place !== row.place;
+      const journey = trip(pending, row.t, row.kind === "go" ? "rerouted" : mismatch ? "unexpected-arrival" : "arrived");
+      trips.push({ ...journey, ...(row.kind === "arrive" && { arrivedAt: row.place }) });
+      if (row.kind === "arrive" && pending.place && row.place) checked++;
+      if (mismatch) errors.push({ agent: row.agent, clock: row.clock, place: row.place,
+        summary: "arrived at " + row.place + " after last requesting " + pending.place + " at " + pending.clock });
+    }
     if (row.kind === "go") open.set(row.agent, row);
     else open.delete(row.agent);
   }

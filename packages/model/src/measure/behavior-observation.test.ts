@@ -145,3 +145,58 @@ describe("task timing and social attention", () => {
     expect(during([...cue, ...reply(12), ended()]).events[1]?.afterSec).toBe(0);
   });
 });
+
+describe("follow-up on an observable change", () => {
+  it("distinguishes a new request from an arrival at the superseded destination", () => {
+    const outbound = at(3, "go", { place: "neighbor" }), redirect = at(5, "go", { place: "shop" });
+    const trip = (place: string) => seen([spot, outbound, redirect, at(15, "arrive", { place })], 20,
+      views((tick, id) => id === "b" || tick < 3 ? {} : tick < 15
+        ? { place: "", room: "", activity: "walking", progress: tick / 20 } : { place }));
+    const okay = auditBehavior(trip("shop")).embodiment;
+    expect(okay.errors).toEqual([]);
+    expect(okay.trips.map(t => t.status)).toEqual(["rerouted", "arrived"]);
+    const wrong = trip("neighbor");
+    expect(auditBehavior(wrong).embodiment.trips[1]).toMatchObject({
+      destination: "shop", status: "unexpected-arrival", arrivedAt: "neighbor",
+    });
+    expect(evaluateBehaviorPack(policy, wrong).failedGates).toContain("placement");
+    expect(auditBehavior(seen([spot, outbound, redirect])).embodiment.trips.at(-1)?.status).toBe("censored");
+  });
+
+  it("uses the room for speech and the spot for physical location", () => {
+    const events = [at(0, "spot", { spot: "dining table" }), at(1, "say", { room: undefined, text: "Tea?" })];
+    const t = seen(events);
+    expect(t.speech[0]).toMatchObject({ room: "kitchen", spot: "dining table" });
+    expect(auditBehavior(t).embodiment.errors).toEqual([]);
+  });
+
+  it("groups failed pickups across agents until an offer, success, change of place or a long break", () => {
+    const failure = (tick: number, fields: Record<string, unknown> = {}) =>
+      at(tick, "verb", { verb: "take", ok: false, params: { item: "the box" }, result: "Unavailable", ...fields });
+    const row = (tick: number) => failure(tick, { params: { item: "BOX" }, agent: "b", room: "hall" });
+    const check = (...events: Record<string, unknown>[]) => auditBehavior(seen([spot, ...events])).review.pickupRetries;
+    expect(check(failure(1), row(4))).toMatchObject([{ attempts: 2, people: ["a", "b"], durationSec: 3 }]);
+    expect(check(failure(1), at(4, "hand", { to: "b", item: "box" }), row(4))).toEqual([]);
+    expect(check(failure(1), row(4), at(4, "hand", { to: "b", item: "box" }))).toHaveLength(1);
+    expect(check(failure(1), failure(3, { ok: true }), row(4))).toEqual([]);
+    expect(check(failure(1), failure(4, { place: "shop" }))).toEqual([]);
+    expect(check(failure(1), row(302))).toEqual([]);
+    const leak = at(1, "say", { text: "I can't grab it. There's no button." });
+    const cues = (...events: Record<string, unknown>[]) => auditBehavior(seen([spot, ...events])).review.interfaceSpeech;
+    expect(cues(failure(1), leak)).toHaveLength(1);
+    expect(cues(leak, failure(1))).toEqual([]);
+    expect(cues(failure(1, { agent: "b" }), leak)).toEqual([]);
+    expect(cues(failure(1), { ...leak, tick: 18 })).toEqual([]);
+  });
+
+  it("only marks a question about a recently encountered person after direct, clear speech", () => {
+    const contact = { ...say, to: "lucia" }, receipt = { ...heard, agent: "lucia" };
+    const ask = at(12, "say", { text: "Is Lucía in?", to: "b" });
+    const check = (...events: Record<string, unknown>[]) => auditBehavior(seen([spot, ...events])).review.whereabouts;
+    expect(check(contact, receipt, ask)).toMatchObject([{ other: "lucia", afterSec: 11 }]);
+    expect(check(contact, { ...receipt, band: "gist" }, ask)).toEqual([]);
+    expect(check({ ...contact, kind: "phone" }, receipt, ask)).toEqual([]);
+    expect(check(contact, receipt, { ...ask, tick: 62 })).toEqual([]);
+    expect(check(contact, receipt, { ...ask, text: "Is Lucía hungry?" })).toEqual([]);
+  });
+});

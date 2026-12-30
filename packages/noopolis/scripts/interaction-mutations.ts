@@ -57,6 +57,16 @@ const edits: Edit[] = [
     body.place = "other-building";
     return true;
   } },
+  { name: "ignore a changed destination", gate: "body-consistency", change(t) {
+    const go = t.state.find((e, i) => {
+      if (e.kind !== "go" || !e.place) return false;
+      const next = t.state.slice(i + 1).find(p => p.agent === e.agent && (p.kind === "go" || p.kind === "arrive"));
+      return next?.kind === "arrive" && next.place === e.place;
+    });
+    if (!go) return false;
+    go.place = "another destination";
+    return true;
+  } },
   { name: "change received object", gate: "physical-transfer", change(t) {
     const take = t.transfers?.find(e => e.kind === "take" && e.transferId);
     if (!take) return false;
