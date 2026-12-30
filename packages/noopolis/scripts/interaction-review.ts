@@ -1,0 +1,37 @@
+// Produce version-blind observer files. Keep the mapping outside the directory given to judges.
+import { randomInt } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { renderScreenplay } from "@noopolis/model";
+import { reviewerSetting } from "../server/interaction-setting.ts";
+import { readBehaviorRun } from "../server/headless-eval.ts";
+
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, scene: { type: "string" } } });
+const sources = positionals.map(p => resolve(p));
+if (!values.out || sources.length < 2 || sources.length > 26 || new Set(sources).size !== sources.length) {
+  throw Error("Usage: pnpm eval:blind RUN_A RUN_B [RUN_C ...] --out NEW_DIRECTORY [--scene project.json]");
+}
+const out = resolve(values.out);
+for (let i = sources.length - 1; i > 0; i--) {
+  const j = randomInt(i + 1);
+  const a = sources[i], b = sources[j];
+  if (a && b) { sources[i] = b; sources[j] = a; }
+}
+const files: { name: string; source: string; text: string }[] = [];
+let window: string | undefined;
+for (const source of sources) {
+  const { trace, run } = await readBehaviorRun(source);
+  const here = JSON.stringify([run.projectId, trace.startClock, trace.durationSec, trace.simSecondsPerTick]);
+  if (window && window !== here) throw Error("Compare runs of the same project, window and tick size.");
+  window = here;
+  const text = renderScreenplay(trace, { observableOnly: true });
+  if (!text) throw Error("No observable events in " + source);
+  const facts = await reviewerSetting(values.scene, run.projectId);
+  files.push({ name: String.fromCharCode(65 + files.length) + ".txt", source, text: facts + text });
+}
+const key = Object.fromEntries(files.map(f => [f.name, f.source]));
+await mkdir(out, { mode: 0o700 });
+await writeFile(out + ".key.json", JSON.stringify(key, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+for (const file of files) await writeFile(join(out, file.name), file.text + "\n", { flag: "wx", mode: 0o600 });
+process.stdout.write(`${files.length} observer files in ${out}. Keep the adjacent .key.json private until review is complete.\n`);

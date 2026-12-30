@@ -30,7 +30,7 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "                    [--mind-preset lite|everyday|deep] [--psyche none|jungian|bdi|ifs|big5] [--deliberation s1|adaptive|s2]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis grade <run-dir> [--judge-model <id> --endpoint <url> [--api-key <key>]] [--out <file>] [--json]\n" +
-  "       noopolis eval <run-dir> [--pack <file.eval.yaml>] [--judge-model <id> --endpoint <url> [--api-key <key>]] [--screenplay] [--floorplan <file.svg>] [--out <file>] [--json]\n" +
+  "       noopolis eval <run-dir> [--pack <file.eval.yaml>] [--scene <project.json>] [--judge-model <id> --endpoint <url> [--api-key <key>]] [--screenplay] [--floorplan <file.svg>] [--out <file>] [--json]\n" +
   "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
   "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
 
@@ -273,16 +273,17 @@ async function evaluate(argv: string[]): Promise<number> {
     const string = { type: "string" } as const;
     const { positionals, values } = parseOptions({
       args: argv, allowPositionals: true,
-      options: { pack: string, "judge-model": string, endpoint: string, "api-key": string, out: string, floorplan: string, json: { type: "boolean" }, screenplay: { type: "boolean" } },
+      options: { pack: string, scene: string, "judge-model": string, endpoint: string, "api-key": string, out: string, floorplan: string, json: { type: "boolean" }, screenplay: { type: "boolean" } },
     });
     const [runDir, ...extra] = positionals;
     if (!runDir?.trim() || extra.length) throw Error("Expected: eval <run-dir>");
     const { endpoint, "judge-model": model, "api-key": apiKey } = values;
     if ((endpoint || model || apiKey) && !(endpoint && model)) throw Error("Supply both --judge-model and --endpoint");
     code = 1;
+    const { formatEvaluation } = await import("../server/format-evaluation.ts");
     const { evalHeadlessRun } = await import("../server/headless-eval.ts");
     const report = await evalHeadlessRun({
-      runDir, ...(values.pack ? { packPath: values.pack } : {}), ...(values.out ? { outPath: values.out } : {}),
+      runDir, ...(values.scene ? { scenePath: values.scene } : {}), ...(values.pack ? { packPath: values.pack } : {}), ...(values.out ? { outPath: values.out } : {}),
       ...(values.screenplay ? { includeScreenplay: true } : {}),
       ...(endpoint && model ? { judge: { endpoint, model, ...(apiKey ? { apiKey } : {}) } } : {}),
     });
@@ -293,21 +294,7 @@ async function evaluate(argv: string[]): Promise<number> {
       const fp = await writeRunFloorplan(runDir, values.floorplan, pngPath);
       floorplanNote = `Floorplan: ${fp.svgPath}${fp.pngPath ? " + " + fp.pngPath : ""}`;
     }
-    const ev = report.evaluation;
-    const { conversation, actions, activity, decisions, questions } = report.audit;
-    const onset = conversation.onsetSec;
-    const lines = [
-      `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
-      ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
-      `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
-      `  Directed questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
-      `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
-      `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
-      ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
-    ];
-    for (const v of report.rubricVerdicts ?? []) {
-      lines.push(`Judge ${v.id}: ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
-    }
+    const lines = formatEvaluation(report);
     if (floorplanNote) lines.push(floorplanNote);
     if (report.screenplay) lines.push("\n--- Screenplay ---\n" + report.screenplay);
     process.stdout.write((values.json ? JSON.stringify(report, null, 2) : lines.join("\n")) + "\n");

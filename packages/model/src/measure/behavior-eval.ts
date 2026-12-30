@@ -70,7 +70,7 @@ export interface SequenceRule extends BaseRule {
   minTriggers?: number;
 }
 
-export interface RubricCriterion { id: string; name: string; weight?: number; description: string }
+export interface RubricCriterion { id: string; name: string; weight?: number; description: string; minimumMoments?: number }
 export interface RubricRule extends BaseRule {
   kind: "rubric";
   slice?: ScreenplaySlice;
@@ -186,6 +186,7 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
       const ids = new Set<string>();
       for (const entry of r.criteria as unknown[]) {
         if (!entry || typeof entry !== "object" || !("id" in entry) || typeof entry.id !== "string" || !entry.id || ids.has(entry.id)
+            || ("minimumMoments" in entry && (typeof entry.minimumMoments !== "number" || !Number.isSafeInteger(entry.minimumMoments) || entry.minimumMoments < 1))
             || ("weight" in entry && (typeof entry.weight !== "number" || !Number.isFinite(entry.weight) || entry.weight <= 0))) throw Error(`Invalid criterion in ${r.id}.`);
         ids.add(entry.id);
       }

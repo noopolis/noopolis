@@ -1,5 +1,6 @@
 // Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
 // `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
+import { formatClock } from "./trace-clock.ts";
 import { spokenWords } from "./conversation-timing.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
@@ -50,13 +51,7 @@ function* rowsOf(source: string | Iterable<object | string>): Generator<Record<s
   }
 }
 
-export function formatClock(seconds: number): string {
-  const s = ((Math.floor(seconds) % 86400) + 86400) % 86400;
-  const hh = String(Math.floor(s / 3600)).padStart(2, "0");
-  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
-  const ss = String(s % 60).padStart(2, "0");
-  return hh + ":" + mm + ":" + ss;
-}
+export { formatClock } from "./trace-clock.ts";
 
 function minuteOf(event: Record<string, unknown>): number | undefined {
   if (finite(event.minute)) return event.minute;
@@ -352,6 +347,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       speech.push({
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
         called: [...new Set(called.get(str(ev.line)))], line: str(ev.line), to: str(ev.to), heardBy: Object.fromEntries(listeners.get(str(ev.line)) ?? []),
+        ...(finite(ev.estimatedSpeechSec) && ev.estimatedSpeechSec > 0 && { estimatedSpeechSec: ev.estimatedSpeechSec }),
         ...(finite(ev.endSec) && ev.endSec >= seconds && { endSec: ev.endSec }),
         volume, text, words, sameRoomAwake, isSolo: kind === "say" && volume === "normal" && sameRoomAwake === 0,
         sleepersPresent: sensed?.sleepers ?? 0,

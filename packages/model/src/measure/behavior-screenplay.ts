@@ -1,6 +1,7 @@
 // Stage directions and observable or diagnostic screenplays for a run.
-import { ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
-import type { ActionEvent, BehaviorTrace, ScreenplaySlice } from "./behavior-types.ts";
+import { ATTEMPT_VERBS, awakeIdleGaps, traceStart } from "./activity-evidence.ts";
+import { formatClock } from "./trace-clock.ts";
+import type { ActionEvent, BehaviorTrace, BodySpan, ScreenplaySlice } from "./behavior-types.ts";
 
 const STAGE_VERB = /^(?:boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|put|pour|collect|set)$/i;
 const stageUse = (agent: string, result: string): string => {
@@ -56,6 +57,33 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
   };
   const startT = trace.state[0]?.t;
 
+  if (slice.observableOnly && trace.body && trace.simSecondsPerTick) {
+    const start = traceStart(trace), step = trace.simSecondsPerTick;
+    const last = new Map<string, BodySpan>();
+    const show = (span: BodySpan, t: number, detail: string) => {
+      const place = span.place || (span.activity === "walking" ? "en route" : "unknown");
+      if (!inWindow(t, place)) return;
+      const at = [place, span.room].filter(Boolean).join("/");
+      const state = span.sleeping ? "asleep" : span.activity || "no activity shown";
+      lines.push({ t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}*` });
+    };
+    for (const span of trace.body.spans) {
+      const prev = last.get(span.agent);
+      if (!prev || prev.end !== span.begin || prev.place !== span.place || prev.room !== span.room
+          || prev.activity !== span.activity || prev.sleeping !== span.sleeping) {
+        show(span, start + span.begin * step, prev && prev.end !== span.begin ? "seen after gap" : "seen");
+      }
+      last.set(span.agent, span);
+    }
+    for (const arrival of trace.state.filter(s => s.kind === "arrive" && !s.initial)) {
+      const tick = (arrival.t - start) / step;
+      const span = trace.body.spans.find(f => f.agent === arrival.agent && f.begin < tick && f.end > tick);
+      if (span && span.place !== arrival.place) show(span, arrival.t, "still seen");
+    }
+    for (const span of last.values()) {
+      if (span.activity === "walking" && span.end * step === trace.durationSec) show(span, start + (span.end - 1) * step, "last frame");
+    }
+  }
   for (const s of trace.state) {
     const origin = s.kind === "go" ? s.from || s.place : s.place;
     if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
@@ -68,8 +96,8 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       const verb = s.relation === "together" ? "walks alongside" : s.relation === "ahead" ? "walks just behind" : s.relation === "behind" ? "walks just ahead of" : s.relation === "passing" ? "passes" : "bumps into";
       lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} ${verb} ${s.withAgent}*` });
     }
-    else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${s.reason || "morning"})*` });
-    else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${s.reason || "bedtime"})*` });
+    else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${slice.observableOnly ? "observed" : s.reason || "morning"})*` });
+    else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${slice.observableOnly ? "observed" : s.reason || "bedtime"})*` });
   }
   const picksBySlot = new Map<string, { t: number; seq: number; place: string; section: string; agent: string; item: string; reserved: boolean; qty: number; total: number }>();
   for (const a of trace.action) {
@@ -89,7 +117,8 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       if (direction) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${direction}*` });
     }
     else if (a.verb === "hand" || a.verb === "take" || a.verb === "look") {
-      lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room}] *${a.agent} ${a.verb} ${a.item} — ${clipText(a.result, 180)}*` });
+      const action = a.verb === "hand" && /^You hold out/.test(a.result) ? "offers" : a.verb;
+      lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room}] *${a.agent} ${action} ${a.item} — ${clipText(a.result, 180)}*` });
     }
     else if (!slice.observableOnly && a.verb === "wait") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${a.agent} ${a.reason ? `waits (${clipText(a.reason, 120)})` : "stays quiet"}*` });
   }
@@ -141,11 +170,13 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
   lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
   if (!lines.length) return "";
   const capped = lines.slice(0, slice.maxLines ?? lines.length);
-  const out: string[] = [slice.observableOnly ? `=== Run ${trace.startClock} to ${trace.endClock} ===` : coverageHeader(trace)];
+  const out: string[] = [slice.observableOnly ? `=== Run ${trace.startClock} to ${trace.endClock}, ${trace.simSecondsPerTick ?? "unknown"}s per tick ===` : coverageHeader(trace)];
+  if (slice.observableOnly) out.push("Speech times are onsets. Hearing is a simulation record. A refusal is an attempt. Holding out an item is only an offer. A take confirms receipt. "
+    + (trace.body ? "Seen describes the body after events on that tick. No activity shown can mean rest or missing information." : "No body frames available."));
   let prevT: number | undefined;
   for (const row of capped) {
     if (prevT !== undefined && row.t - prevT >= 120) {
-      out.push(`--- ${Math.round((row.t - prevT) / 60)}m quiet ---`);
+      out.push(`--- ${Math.round((row.t - prevT) / 60)}m ${slice.observableOnly ? "until next recorded change" : "quiet"} ---`);
     }
     out.push(row.text.replace(/[\r\n\u2028\u2029]+/g, " "));
     prevT = row.t;

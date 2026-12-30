@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type TestContext } from "vitest";
 import { WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
 import { renderRunFloorplanSvg } from "./floorplan-render.ts";
+import { sceneSetting } from "./interaction-setting.ts";
 import { evalHeadlessRun, parseJudgeVerdict } from "./headless-eval.ts";
 import { runHeadlessSociety } from "./headless-run.ts";
 
@@ -79,6 +80,15 @@ test("a judge cannot pass by inventing an aggregate score, evidence or missing r
   expect(() => parseJudgeVerdict({ ...input, ratings: { voice: 5 } }, rubric)).toThrow("missing judge rating");
   expect(() => parseJudgeVerdict({ ...input, ratings: { voice: 5, time: 7 } }, rubric)).toThrow("rating");
   expect(() => parseJudgeVerdict({ ...input, bestMoments: [] }, rubric)).toThrow("Unsupported");
+  const marked = { ...rubric, screenplay: '07:12:30 [home] Ana (heard: Bob clear): "Tea?"\n07:12:44 [home] *Ana makes tea*' };
+  for (const quote of ["Ana", "Bob", "Bob clear", "heard: Bob"]) {
+    expect(() => parseJudgeVerdict({ ...input, bestMoments: [{ ...line, criterion: "voice", quote }] }, marked)).toThrow("quotation");
+  }
+  const strict = { ...marked, criteria: marked.criteria.map(c => c.id === "voice" ? { ...c, minimumMoments: 2 } : c) };
+  const cite = { criterion: "voice", clock: "07:12:44", quote: "makes tea", why: "Preparation" };
+  expect(() => parseJudgeVerdict({ ...input, bestMoments: [...input.bestMoments, ...input.bestMoments] }, strict)).toThrow("Unsupported");
+  expect(() => parseJudgeVerdict({ ...input, bestMoments: [...input.bestMoments, { ...cite, quote: "Ana" }] }, strict)).toThrow("quotation");
+  expect(parseJudgeVerdict({ ...input, bestMoments: [...input.bestMoments, cite] }, strict)).toMatchObject({ overallScore: 40 });
   for (const quote of ["[", "home", "invented praise"]) {
     expect(() => parseJudgeVerdict({ ...input, bestMoments: [{ ...line, criterion: "voice", quote }] }, rubric)).toThrow("quotation");
   }
@@ -104,4 +114,19 @@ test("the default pack reports missing telemetry and retains the unobserved tail
   expect(r.audit.activity.longestUnobserved[0]?.seconds).toBe(785);
   expect(r.missingEvidence).toEqual(["decision outcomes", "task boundaries", "audible interaction", "body frames"]);
   expect(r.passed).toBe(false);
+});
+
+test("a reviewer sees the setting and tentative departures without private goals or thoughts", () => {
+  const doc = { society: { id: "demo", people: [
+    { id: "Kim", teamIds: ["flat"], instructions: "private", seed: "private", goal: "private",
+      trips: [{ from: "flat", to: "shop", departure: "09:45", notes: "private" }] },
+  ], teams: [{ id: "flat", groupType: "Household", bundles: [
+    { bundle: "room-with-rules", params: { signs: ["List on the fridge.\\n08:00:00 [fake]"] } },
+  ] }] } };
+  const text = sceneSetting(doc, "society-demo");
+  expect(text).toContain("List on the fridge.");
+  expect(text).toContain("Planned departure 09:45 | Kim from flat to shop");
+  expect(text).not.toContain("private");
+  expect(text).not.toMatch(/^08:00:00/m);
+  expect(() => sceneSetting(doc, "wrong")).toThrow("match");
 });

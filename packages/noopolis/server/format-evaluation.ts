@@ -1,0 +1,24 @@
+import type { HeadlessEvalReport } from "./headless-eval.ts";
+
+export function formatEvaluation(report: HeadlessEvalReport): string[] {
+  const ev = report.evaluation;
+  const { embodiment, transfers, conversation, actions, activity, decisions, questions } = report.audit;
+  const onset = conversation.onsetSec;
+  const lines = [
+    `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
+    ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
+    `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
+    `  Speaker changes after hearing the previous line in this prompt ${conversation.promptLinkedOnsetSec.samples}, p50/p95 ${conversation.promptLinkedOnsetSec.p50 ?? "—"}/${conversation.promptLinkedOnsetSec.p95 ?? "—"}s`,
+    `  Reciprocal turns within 30s needing over 240 wpm to finish before the next onset ${conversation.reciprocal.wouldExceed240.length}/${conversation.reciprocal.samples} (overlap possible)`,
+    `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
+    `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
+    `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
+    `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
+    ...(report.judgeErrors ?? []).map(s => "  Judge error — " + s),
+    ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
+  ];
+  for (const v of report.rubricVerdicts ?? []) {
+    lines.push(`Judge ${v.id}: ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
+  }
+  return lines;
+}

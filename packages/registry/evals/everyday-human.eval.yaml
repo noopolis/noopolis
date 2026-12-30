@@ -37,11 +37,11 @@ rules:
     require: { inspectedBeforePick: true }
 
   - id: prompt-delivery
-    name: An audible directed question appears in a later prompt when one exists
+    name: A directed line the recipient understood reaches a later prompt when one exists
     kind: distribution
     category: speech
     stream: speech
-    metric: question-delivery
+    metric: addressed-delivery
     gate: true
 
   - id: complete-turn
@@ -50,6 +50,14 @@ rules:
     category: action
     stream: mind
     metric: turn-integrity
+    gate: true
+
+  - id: body-consistency
+    name: Observed bodies agree with travel, hearing, and when lines become available
+    kind: distribution
+    category: spatial
+    stream: state
+    metric: body-consistency
     gate: true
 
   - id: task-boundaries
@@ -94,14 +102,18 @@ rules:
       If the evidence cannot support a rating, return null for that criterion.
     criteria:
       - id: physical
+        minimumMoments: 2
         name: Physical continuity
         description: Location, duration, travel, handoffs, task interruption and completion fit together.
       - id: interaction
+        minimumMoments: 2
         name: Responsiveness
         description: Directed speech, silence, what was heard and subsequent actions make sense together.
       - id: pacing
+        minimumMoments: 2
         name: Pacing
         description: Events have plausible order and spacing, allowing meaningful quiet and uncertainty about speech duration.
       - id: agency
+        minimumMoments: 2
         name: Grounded behavior
         description: Knowledge, distinct voices, motives and choices carry across situations without unexplained changes.

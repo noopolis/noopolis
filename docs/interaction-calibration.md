@@ -66,15 +66,34 @@ One development clip missed fourfold compression at both resolutions. The five-s
 
 The English CHiME-6 development sessions allow a separate check conditioned on the earlier line's word count. For segments of at least eight words, S02 and S09 had median annotated rates of 3.06 and 3.47 words/s, with 95th percentiles of 4.68 and 5.13. On the one-second grid their median switch onsets were 1, 1, 2 and 3 seconds after segments of 1–3, 4–7, 8–15 and 16+ words respectively. Concurrent conversations, backchannels and different segmentation conventions are common. Dividing a word count by time to the next speaker does not measure articulation. No phrase or audio samples are stored.
 
+## Testing a change against a recording
+
+```sh
+pnpm --silent eval:mutations RUN_MORNING RUN_ERRAND
+pnpm --silent eval:blind RUN_A RUN_B --out /tmp/blind-review \
+  --scene packages/registry/societies/scene-covid-couple/project.json
+```
+
+The mutation command works on independent copies of normalized recordings. It reports a hit only when a previously passing check fails for the intended reason. No opportunity and pre-existing failures are separate from misses. The controls cover dropped statements and questions, premature access to an utterance, missing or embellished decisions, a lost task ending, sleeping through a task, a wrong arrival and a swapped object.
+
+Reviewers get only the two randomized observer files. Keep the adjacent answer key hidden until they submit their preference, confidence, examples and objections. Compare the same people, starting clock, tick length and observation window. Ask reviewers to distinguish an action from an attempt, and to identify each interrupted activity and whether it resumed. Check the full timeline, including quiet stretches, before revealing any scores.
+
+The optional `--scene` argument to `eval` or `eval:blind` supplies household membership, environmental signs and tentative trip times from a matching design. Use the design that generated the recording. A matching project ID cannot verify the revision. The scene does not prove anyone read a sign or carried out a plan. A planned visit after the recording ends is unresolved. An automatic judge receives this background along with the rubric slice when both options are used.
+
 ## Reading a run
 
 - `audit.minutes` includes the opening and tail, even when an agent says nothing. Use the complete screenplay to investigate the people behind a count.
 - `audit.conversation` keeps switches, support, the signed gaps when observed, and the timing references. Inspect the longest gaps in context. A new visit can start a separate conversation.
+- `audit.embodiment` compares speakers, audible listeners and arrivals with settled body frames. A later movement in the same tick can explain a different final position. A trip's elapsed time, time walking and time with measurable forward progress are separate. A still frame can reflect a queue.
+- `audit.conversation.promptLinkedOnsetSec` only includes a switch when the preceding utterance was in the new speaker's current prompt. `reciprocal` screens adjacent, mutually addressed lines in one place within 30 seconds. The 240 words/minute flag asks what rate finishing before the next onset would require. Overlap and brief replies occur naturally. This diagnostic never decides a pass.
+- `audit.directed` includes addressed statements as well as questions. The audit separates presentations, speech on that turn, an address back, and a recorded listener. A later unrelated line cannot supply this evidence.
 - `audit.questions` distinguishes audible questions presented to a recipient, omitted prompts, missing evidence, and no later opportunity. An answer is optional. Both explicit addressees and listeners marked as called are included. Speech or an address back is reported only within the receiving decision and never labeled a reply.
 - `audit.activity` records frame counts, longest stretches without observed activity, schedule contradictions, task boundaries and evidence of depiction. Unobserved time can be normal rest or missing behavior.
-- `audit.transfers` distinguishes offers, deposits, actual receipts, unresolved handoffs and repeated deposits. A missing receipt can mean a deliberate choice or a truncated window. Ambiguous legacy deposits remain unpaired.
+- `audit.transfers` distinguishes offers, deposits, actual receipts, unresolved handoffs, renewals of still-open offers and repeated deposits. A missing receipt can mean a deliberate choice or a truncated window. Ambiguous legacy deposits remain unpaired.
 - `audit.actions` distinguishes explicit tool outcomes from legacy text inference. A refused attempt can be justified. Check whether the person adapts.
 - `audit.decisions` reports explicit waits, unresolved turns and deliberations. There is no required proportion of private reflection.
-- `--judge-model` with `--endpoint` sends the selected rubric view to the configured judge. Both shipped packs exclude private thought, plans, and wait reasons. Custom packs control the view. Every non-null rating needs a verified quotation and supporting reason. A rating below 3 in any category blocks a pass in these packs. Verification tests the text and time of the quotation. A reviewer must still check the inference.
+- `--judge-model` with `--endpoint` sends the selected rubric view to the configured judge. Both shipped packs exclude private thought, plans, and wait reasons. Custom packs control the view. Each rated category in the shipped packs needs support at two distinct times, with a verbatim piece of speech or action and a reason. A rating below 3 in any category blocks a pass in these packs. Verification tests the text and time of the quotation. A reviewer must still check the inference.
 
-The shipped packs set `requireInteraction: true`. Missing decision evidence, lack of an audible interaction, a wholly censored task history or missing body coverage leaves the aggregate score and grade null. Independent violations still appear. A pass verifies only the applicable consistency checks.\n\nRun the [offline regression tests](../packages/model/src/measure/behavior-audit.test.ts) for changes that affect time, evidence or censoring. Do not optimize the simulator to match the number of spoken lines or tool calls in these recordings.
+The shipped packs set `requireInteraction: true`. Missing decision evidence, lack of an audible interaction, a wholly censored task history or missing body coverage leaves the aggregate score and grade null. Independent violations still appear. A pass verifies only the applicable consistency checks.
+
+Run the [offline regression tests](../packages/model/src/measure/behavior-audit.test.ts) for changes that affect time, evidence or censoring. Do not optimize the simulator to match the number of spoken lines or tool calls in these recordings.

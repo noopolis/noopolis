@@ -1,0 +1,102 @@
+import { traceStart } from "./activity-evidence.ts";
+import type { BehaviorTrace, BodySpan, SpeechEvent, StateEvent } from "./behavior-types.ts";
+
+type Issue = { clock: string; agent: string; place: string; summary: string };
+type Point = Pick<Issue, "clock" | "agent" | "place"> & { t: number; seq?: number };
+const same = (a: Point, b: Point) => a.agent === b.agent && a.t === b.t;
+
+/** Frames settle after the tools for a tick. A departure or falling asleep *after* speaking is legitimate. */
+export function embodimentAudit(trace: BehaviorTrace) {
+  const start = traceStart(trace), end = start + trace.durationSec, step = trace.simSecondsPerTick ?? 1;
+  const errors: Issue[] = [], spans = new Map<string, BodySpan[]>(), atTick = new Map<number, StateEvent[]>();
+  for (const span of trace.body?.spans ?? []) {
+    const list = spans.get(span.agent) ?? [];
+    list.push(span);
+    spans.set(span.agent, list);
+  }
+  for (const state of trace.state) {
+    if (state.kind === "dwell" || state.kind === "encounter") continue;
+    const list = atTick.get(state.t) ?? [];
+    list.push(state);
+    atTick.set(state.t, list);
+  }
+  const frame = (agent: string, t: number) => {
+    const tick = (t - start) / step;
+    return spans.get(agent)?.find(s => s.begin <= tick && s.end > tick);
+  };
+  const settledLater = (row: Point) => atTick.get(row.t)?.some(s => same(s, row)
+    && (s.seq ?? -1) > (row.seq ?? 0) && ["spot", "go", "arrive", "sleep"].includes(s.kind));
+  const check = (row: Point, location: string, room: string, kind: "arrival" | "speech" | "hearing") => {
+    const body = frame(row.agent, row.t);
+    if (!body || settledLater(row)) return false;
+    const walking = location.startsWith("passing:");
+    const issue = kind !== "arrival" && body.sleeping ? "asleep" :
+      walking && body.place ? "stationary in " + body.place :
+      !walking && body.place && location && body.place !== location ? "in " + body.place :
+      !walking && body.activity === "walking" ? "still walking" :
+      kind === "speech" && !walking && room && body.room && room !== body.room && !(room === "doorway" && body.room === "living room")
+        ? "in " + body.room : "";
+    if (issue) errors.push({ agent: row.agent, clock: row.clock, place: location,
+      summary: kind + " at " + [location, room].filter(Boolean).join("/") + " while body was " + issue });
+    return true;
+  };
+  let checked = 0;
+  const previous = new Map<string, SpeechEvent>();
+  const prompts = new Map<string, { t: number; clock: string; agent: string; place: string }[]>();
+  for (const w of trace.sense) for (const line of w.heardLines ?? []) {
+    const rows = prompts.get(line) ?? [];
+    rows.push(w);
+    prompts.set(line, rows);
+  }
+  for (const line of trace.speech) {
+    if (line.kind !== "say") continue;
+    if (check(line, line.place, line.room, "speech")) checked++;
+    for (const [agent, band] of Object.entries(line.heardBy ?? {})) {
+      if (band !== "clear" && band !== "partial") continue;
+      if (check({ ...line, agent }, line.place, "", "hearing")) checked++;
+    }
+    const prior = previous.get(line.agent);
+    if (prior?.estimatedSpeechSec && line.t < prior.t + prior.estimatedSpeechSec) {
+      errors.push({ agent: line.agent, clock: line.clock, place: line.place, summary: "speaks again inside own modeled interval" });
+    }
+    if (line.estimatedSpeechSec && line.line) {
+      checked++;
+      for (const p of prompts.get(line.line) ?? []) if (p.t < line.t + line.estimatedSpeechSec) {
+        errors.push({ agent: p.agent, clock: p.clock, place: p.place, summary: "full line in prompt before modeled availability of " + line.line });
+      }
+    }
+    previous.set(line.agent, line);
+  }
+  const open = new Map<string, StateEvent>();
+  const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "censored") => {
+    let walkingSec = 0, advancingSec = 0, staticSec = 0, longestStaticSec = 0, measuredSec = 0;
+    let previousEnd = -1;
+    for (const span of spans.get(departure.agent) ?? []) {
+      const seconds = Math.min(until, start + step * span.end) - Math.max(departure.t, start + step * span.begin);
+      if (seconds <= 0) continue;
+      if (span.begin !== previousEnd || !span.progressObserved || span.advancing || span.activity !== "walking") staticSec = 0;
+      previousEnd = span.end;
+      if (span.activity !== "walking") continue;
+      walkingSec += seconds;
+      if (!span.progressObserved) continue;
+      measuredSec += seconds;
+      if (span.advancing) advancingSec += seconds;
+      else staticSec += seconds;
+      longestStaticSec = Math.max(longestStaticSec, staticSec);
+    }
+    return { agent: departure.agent, clock: departure.clock, from: departure.from ?? "", destination: departure.place, status,
+      seconds: until - departure.t, walkingSec, measuredSec, advancingSec, longestStaticSec };
+  };
+  const trips = [];
+  for (const row of trace.state) {
+    if (row.kind !== "arrive" && row.kind !== "go") continue;
+    if (row.kind === "arrive" && check(row, row.place, "", "arrival")) checked++;
+    const pending = open.get(row.agent);
+    if (pending) trips.push(trip(pending, row.t, row.kind === "go" || pending.place !== row.place ? "rerouted" : "arrived"));
+    if (row.kind === "go") open.set(row.agent, row);
+    else open.delete(row.agent);
+  }
+  for (const pending of open.values()) trips.push(trip(pending, end, "censored"));
+  const noProgress = trips.filter(t => t.measuredSec > 0 && t.advancingSec === 0);
+  return { checked, errors, trips, noProgress };
+}

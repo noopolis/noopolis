@@ -6,6 +6,7 @@ export interface BodySpan {
   room: string;
   activity: string;
   advancing?: boolean;
+  progressObserved?: boolean;
   sleeping: boolean;
   taskId: string;
   /** Half-open tick interval. A frame missing from the recording always breaks a span. */
@@ -95,6 +96,7 @@ export interface SpeechEvent {
   heardBy?: Record<string, string>;
   called?: string[];
   endSec?: number;
+  estimatedSpeechSec?: number;
   t: number; seq?: number; clock: string; agent: string; kind: "say" | "phone" | "post";
   place: string; room: string; spot: string; volume: string; text: string; words: number;
   /** Spoken aloud at normal volume with nobody awake there to hear it: the one solo/cross-wall rule evals and floor plans share. */

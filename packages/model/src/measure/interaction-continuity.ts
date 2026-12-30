@@ -31,10 +31,16 @@ export function transferEvidence(trace: BehaviorTrace) {
   });
   const repeatedDeposits = records.filter((s, i) => s.kind === "leave-item" && records.slice(0, i)
     .some(p => p.kind === s.kind && p.item === s.item && p.agent === s.agent && p.place === s.place && p.t < s.t));
+  const repeatedOffers = records.flatMap((s, i) => {
+    if (s.kind !== "hand") return [];
+    const earlier = records.slice(0, i).findLast(p => p.kind === s.kind && p.item === s.item && p.to === s.to
+      && p.agent === s.agent && p.place === s.place && (p.afterSec === null || p.t + p.afterSec > s.t));
+    return earlier ? [{ ...s, firstClock: earlier.clock, renewalSec: s.t - earlier.t }] : [];
+  });
   const failedAttempts = trace.action.filter(a => !a.ok && (a.verb === "hand" || a.verb === "take")).map(a => ({
     agent: a.agent, clock: a.clock, place: a.place, item: a.item, verb: a.verb, result: a.result,
   }));
-  return { records, unmatched, inconsistent, repeatedDeposits, failedAttempts };
+  return { records, unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */
@@ -60,4 +66,22 @@ export function speechContinuity(trace: BehaviorTrace) {
     if (heard !== "clear" && heard !== "partial") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
   }
   return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals };
+}
+
+
+/** Reviewers flagged dense back-and-forth. These are screening observations, not measured rates or expected replies. */
+export function reciprocalTurns(trace: BehaviorTrace) {
+  const previous = new Map<string, SpeechEvent>();
+  const pairs = [];
+  for (const line of trace.speech) {
+    if (line.kind !== "say" || !line.place) continue;
+    const prior = previous.get(line.place);
+    previous.set(line.place, line);
+    if (!prior || prior.agent === line.agent || line.to !== prior.agent || prior.to !== line.agent || line.t - prior.t > 30) continue;
+    const seconds = line.t - prior.t;
+    pairs.push({ clock: prior.clock, agent: prior.agent, to: line.agent, place: line.place, words: prior.words, seconds,
+      requiredWpm: seconds > 0 ? Math.round(60 * prior.words / seconds) : null,
+      wouldExceed240: prior.words > 4 * seconds, received: prior.heardBy?.[line.agent] ?? null });
+  }
+  return { samples: pairs.length, wouldExceed240: pairs.filter(p => p.wouldExceed240), tied: pairs.filter(p => p.seconds === 0).length };
 }

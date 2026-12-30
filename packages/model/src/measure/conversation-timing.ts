@@ -1,5 +1,6 @@
 /** Same-channel speech only. Adjacent speaker changes are not evidence of replies. */
 export interface SpeechInterval {
+  id?: string;
   speaker: string;
   room: string;
   start: number;
@@ -9,6 +10,8 @@ export interface SpeechInterval {
 }
 
 export interface SpeakerSwitch {
+  previousId?: string;
+  id?: string;
   room: string;
   speaker: string;
   previous: string;
@@ -31,6 +34,7 @@ export function speakerSwitches(intervals: readonly SpeechInterval[]): SpeakerSw
     if (prev && prev.start > row.start) throw Error("Speech intervals out of order");
     if (prev && row.speaker !== prev.speaker) {
       switches.push({
+        ...(row.id && { id: row.id }), ...(prev.id && { previousId: prev.id }),
         speaker: row.speaker, previous: prev.speaker, start: row.start, room: row.room,
         onset: row.start - prev.start,
         ...(prev.words !== undefined && { previousWords: prev.words }),

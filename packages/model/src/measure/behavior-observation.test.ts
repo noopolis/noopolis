@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+  addressedDelivery, auditBehavior, bodyRecorder, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay,
+} from "./index.ts";
+
+const at = (tick: number, kind: string, fields: Record<string, unknown> = {}) =>
+  ({ tick, kind, agent: "a", place: "home", room: "kitchen", ...fields });
+const seen = (worldEvents: Record<string, unknown>[], durationSec = 20, body = views(() => ({}), durationSec)) =>
+  buildBehaviorTrace({ worldEvents, durationSec, simSecondsPerTick: 1, body });
+const views = (change: (tick: number, id: string) => Record<string, unknown>, ticks = 20) => {
+  const log = bodyRecorder();
+  for (let tick = 0; tick < ticks; tick++) {
+    log.ingest({ tick, agents: ["a", "b"].map(id => ({ id, place: "home", room: "kitchen", ...change(tick, id) })) });
+  }
+  return log.record;
+};
+const spot = at(0, "spot", { spot: "kitchen" });
+const say = at(1, "say", { to: "b", text: "The milk is yours.", line: "1" });
+const heard = at(1, "heard", { agent: "b", band: "clear", line: "1" });
+const wake = at(3, "wake", { agent: "b", heardLines: ["1"] });
+const policy = parseBehaviorPack(`schema: noopolis.behavior-eval.v1
+id: observations
+name: Observer
+requireInteraction: true
+rules:
+  - { id: awake, name: awake, kind: distribution, stream: action, category: action, metric: turn-integrity, gate: true }
+  - { id: placement, name: placement, kind: distribution, stream: action, category: action, metric: body-consistency, gate: true }
+  - { id: heard, name: heard, kind: distribution, stream: action, category: action, metric: addressed-delivery, gate: true }
+`);
+
+describe("a judge can check the events against the bodies", () => {
+  const go = at(2, "go", { place: "shop" }), arrive = at(15, "arrive", { place: "shop" });
+  it("shows a frozen body even when the ledger says the person arrived", () => {
+    const t = seen([spot, go, arrive]);
+    const r = evaluateBehaviorPack(policy, t);
+    expect(r.failedGates).toContain("placement");
+    expect(auditBehavior(t).embodiment.errors).toMatchObject([{ agent: "a", clock: "00:00:15", place: "shop" }]);
+    const script = renderScreenplay(t, { observableOnly: true });
+    expect(script).toContain("00:00:15 [shop] *a arrives*");
+    expect(script).toContain("00:00:15 [home/kitchen] *a still seen");
+  });
+  it("distinguishes a stationary walking animation from measured progress and from absent telemetry", () => {
+    for (const mode of ["frozen", "moving", "unknown"]) {
+      const body = views((tick, id) => id !== "a" || tick < 2 ? {} : { place: "", room: "", activity: "walking",
+        ...(mode === "unknown" ? {} : { progress: mode === "frozen" ? 0.12 : tick / 20 }) });
+      const t = seen([spot, go], 20, body);
+      const trip = auditBehavior(t).embodiment.trips[0];
+      expect(trip).toMatchObject({ status: "censored", walkingSec: 18, measuredSec: mode === "unknown" ? 0 : 17,
+        longestStaticSec: mode === "frozen" ? 17 : 0, advancingSec: mode === "moving" ? 17 : 0 });
+      expect(evaluateBehaviorPack(policy, t).missingEvidence.includes("travel progress")).toBe(mode === "frozen");
+      expect(renderScreenplay(t, { observableOnly: true })).toContain("last frame, walking");
+    }
+  });
+  it("allows speaking before a move in the same tick and detects wrong-room, sleeping and absent listeners", () => {
+    const moved = views((tick, id) => id === "a" && tick >= 1 ? { room: "hall" } : {});
+    const step = at(1, "spot", { room: "hall", spot: "hall" });
+    expect(auditBehavior(seen([spot, say, heard, step], 20, moved)).embodiment.errors).toEqual([]);
+    expect(auditBehavior(seen([spot, step, say, heard], 20, moved)).embodiment.errors).toHaveLength(1);
+    for (const change of [{ sleeping: true }, { place: "elsewhere" }]) {
+      const body = views((_, id) => id === "b" ? change : {});
+      expect(auditBehavior(seen([spot, say, heard], 20, body)).embodiment.errors).toMatchObject([{ agent: "b" }]);
+    }
+  });
+  it("requires the full modeled line to be available and catches self-overlap", () => {
+    const long = { ...say, estimatedSpeechSec: 5 };
+    const t = seen([spot, long, heard, wake, { ...say, line: "2", tick: 5 }]);
+    expect(auditBehavior(t).embodiment.errors).toHaveLength(2);
+    expect(auditBehavior(seen([spot, long, heard, { ...wake, tick: 6 }, { ...say, line: "2", tick: 6 }])).embodiment.errors).toEqual([]);
+  });
+});
+
+describe("hearing, action, reply and censorship are different observations", () => {
+  it("flags a heard statement discarded before the next wake and gives only an actual cutoff the benefit of doubt", () => {
+    const omitted = seen([spot, say, heard, { ...wake, heardLines: [] }]);
+    expect(evaluateBehaviorPack(policy, omitted).failedGates).toContain("heard");
+    expect(auditBehavior(omitted).questions).toEqual({});
+    expect(addressedDelivery(seen([spot, say, heard], 2))[0]).toMatchObject({ status: "no-later-wake", censored: true });
+    expect(evaluateBehaviorPack(policy, seen([spot, say, heard], 900)).missingEvidence).toContain("listener attention after address");
+  });
+  it("tracks replies across sections and excludes unrelated later speech from prompt linkage", () => {
+    const answer = at(3, "say", { line: "2", agent: "b", to: "a", text: "Great.", room: "counter" });
+    const back = at(3, "heard", { line: "2", band: "partial" });
+    const end = at(3, "decided", { agent: "b", outcome: "acted" });
+    const t = seen([spot, say, heard, wake, answer, back, end]);
+    expect(addressedDelivery(t)[0]).toMatchObject({ status: "presented", nextAddressBackSec: 2, heardBack: "partial", sameLocation: false });
+    const extra = seen([spot, say, heard, wake, end, { ...answer, room: "kitchen", tick: 12 }]);
+    expect(auditBehavior(extra).conversation.promptLinkedOnsetSec.samples).toBe(0);
+    expect(addressedDelivery(extra)[0]?.speechDuringTurnSec).toBeNull();
+  });
+  it("does not accept an embellished decision outcome, or equate repeated waiting with action", () => {
+    const action = at(3, "verb", { agent: "b", verb: "wait", ok: true });
+    const end = at(3, "decided", { agent: "b", outcome: "wait" });
+    for (const verbs of [[], [action], [{ ...action, verb: "use", ok: false }]]) {
+      const t = seen([spot, say, heard, wake, ...verbs, { ...end, outcome: "acted" }]);
+      expect(auditBehavior(t).decisions.unresolved).toMatchObject([{ outcome: "inconsistent" }]);
+      expect(evaluateBehaviorPack(policy, t).failedGates).toContain("awake");
+    }
+    const wait = seen([spot, say, heard, wake, action, end, { ...wake, tick: 4 }, { ...action, tick: 4 }, { ...end, tick: 4 }]);
+    expect(auditBehavior(wait).activity.longestUnobserved.find(g => g.agent === "b")?.intentionalWaits).toBe(2);
+    expect(evaluateBehaviorPack(policy, wait).failedGates).toEqual([]);
+  });
+});
+
+it("shows high loads and repeated open offers as review leads without failing legitimate overlap or retries", () => {
+  const reply = at(2, "say", { agent: "b", to: "a", line: "2", text: "Right" });
+  const offer = at(4, "hand", { to: "b", item: "flour", transferId: "first" });
+  const renew = { ...offer, transferId: "second", tick: 8 };
+  const take = at(9, "take", { from: "a", agent: "b", item: "flour", transferId: "second" });
+  const a = auditBehavior(seen([spot, { ...say, text: "The milk really is yours." }, heard, reply, offer, renew, take]));
+  expect(a.conversation.reciprocal).toMatchObject({ samples: 1, wouldExceed240: [{ requiredWpm: 300 }] });
+  expect(a.transfers.repeatedOffers).toMatchObject([{ firstClock: "00:00:04", renewalSec: 4, status: "received" }]);
+  expect(a.transfers.inconsistent).toEqual([]);
+  const t = seen([offer, { ...take, tick: 6, transferId: "first" }, renew, take]);
+  expect(auditBehavior(t).transfers.repeatedOffers).toEqual([]);
+});

@@ -1,7 +1,8 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
-import { speechContinuity, transferEvidence } from "./interaction-continuity.ts";
+import { embodimentAudit } from "./embodiment-audit.ts";
+import { reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
 import { compareOnsets } from "./onset-comparison.ts";
 import { speakerSwitches, summarizeTiming, switchLoad } from "./conversation-timing.ts";
 
@@ -20,12 +21,12 @@ const later = (a: At, b: At) => a.t > b.t || (a.t === b.t && (a.seq ?? 0) > (b.s
 const minute = (sec: number) => Math.floor(sec / 60);
 
 /** Track perception through an actual prompt. A response is optional. No inference from the next speaker. */
-export function questionDelivery(trace: BehaviorTrace) {
+export function addressedDelivery(trace: BehaviorTrace) {
   const wakes = byAgent(trace.sense), speech = byAgent(trace.speech);
   const decisions = byAgent(trace.mind.filter(t => t.kind === "decision"));
   const end = traceStart(trace) + trace.durationSec;
   return trace.speech.flatMap(line => {
-    if (line.kind !== "say" || !/[?¿？]/u.test(line.text)) return [];
+    if (line.kind !== "say") return [];
     return (line.to ? [line.to] : line.called ?? []).map(person => {
       const id = line.line, band = line.heardBy?.[person];
       const turns = wakes.get(person) ?? [];
@@ -37,15 +38,25 @@ export function questionDelivery(trace: BehaviorTrace) {
       const decision = delivered && decisions.get(person)?.find(d => later(d, delivered) && (!nextWake || later(nextWake, d))
         && (delivered.beat === undefined || d.beat === delivered.beat));
       const during = delivered && decision ? speech.get(person)?.filter(s => s.kind === "say" && later(s, delivered)
-        && later(decision, s) && s.place === line.place && s.room === line.room) ?? [] : [];
+        && later(decision, s)) ?? [] : [];
       const spoken = during[0], back = during.find(s => s.to === line.agent);
-      return { agent: line.agent, to: person, via: line.to ? "explicit" : "called", clock: line.clock, place: line.place,
+      const followUpSec = end - line.t;
+      const step = trace.simSecondsPerTick ?? 1;
+      const censored = status === "no-later-wake" && followUpSec <= Math.max(1, Math.ceil((line.estimatedSpeechSec ?? 0) / step)) * step;
+      const completion = delivered && trace.tasks?.some(t => t.agent === person && t.t === delivered.t && t.kind === "completed");
+      return { agent: line.agent, to: person, question: /[?¿？]/u.test(line.text), via: line.to ? "explicit" : "called", clock: line.clock, place: line.place,
         line: id ?? "", heard: band ?? null, status, firstPrompt: delivered ? delivered === next : null,
         presentedAfterSec: delivered ? delivered.t - line.t : null, turnOutcome: decision?.outcome ?? null,
         speechDuringTurnSec: spoken ? spoken.t - line.t : null,
-        nextAddressBackSec: back ? back.t - line.t : null, followUpSec: end - line.t };
+        nextAddressBackSec: back ? back.t - line.t : null, heardBack: (back ?? spoken)?.heardBy?.[line.agent] ?? null,
+        sameLocation: spoken ? spoken.place === line.place && spoken.room === line.room : null,
+        taskFinishedAtPrompt: completion ?? null, followUpSec, censored };
     });
   });
+}
+
+export function questionDelivery(trace: BehaviorTrace) {
+  return addressedDelivery(trace).filter(q => q.question);
 }
 
 export function decisionEvidence(trace: BehaviorTrace) {
@@ -60,8 +71,11 @@ export function decisionEvidence(trace: BehaviorTrace) {
     if (decision) used.add(decision);
     const verbs = actions.get(wake.agent)?.filter(a => later(a, wake) && decision && later(decision, a)
       && a.verb !== "pick" && a.verb !== "bank") ?? [];
-    const outcome = decision?.outcome || (!decision ? "missing" : verbs.some(a => a.ok && a.verb !== "wait") ? "acted"
-      : verbs.some(a => a.ok && a.verb === "wait") ? "wait" : verbs.length ? "refused" : !decision.text ? "empty" : "unknown");
+    const observed = !decision ? "missing" : verbs.some(a => a.ok && a.verb !== "wait") ? "acted"
+      : verbs.some(a => a.ok && a.verb === "wait") ? "wait" : verbs.length ? "refused" : !decision.text ? "empty" : "unknown";
+    const stated = decision?.outcome;
+    const mismatch = stated && (verbs.length || !["empty", "no-action"].includes(stated)) && stated !== observed;
+    const outcome = mismatch ? "inconsistent" : stated || observed;
     return { agent: wake.agent, clock: wake.clock, place: wake.place, outcome, explicit: !!decision?.outcome, verbs: verbs.length };
   });
 }
@@ -84,24 +98,41 @@ export function conversationEvidence(trace: BehaviorTrace) {
     }
     return through > to ? true : null;
   }
+  const prompts = byAgent(trace.sense);
+  const ended = byAgent(trace.mind.filter(m => m.kind === "decision"));
+  const wakeByLine = new Map(timed.flatMap(s => {
+    const wake = prompts.get(s.agent)?.findLast(w => later(s, w));
+    if (!s.line || !wake || ended.get(s.agent)?.some(d => later(d, wake) && later(s, d))) return [];
+    return [[s.line, wake] as const];
+  }));
+  const lines = new Map(timed.map(s => [s.line, s]));
   const switches = speakerSwitches(timed.map(s => ({
+    ...(s.line && { id: s.line }),
     room: [s.place, s.room || s.spot].join("/"), speaker: s.agent, start: s.t, words: s.words,
     ...(s.endSec !== undefined && { end: s.endSec }),
   }))).map(s => {
     const both = [s.previous, s.speaker].map(agent => present(agent, s.room, s.start - s.onset, s.start));
-    return { ...s, continuousPresence: both.includes(false) ? false : both.includes(null) ? null : true };
+    const wake = s.id && wakeByLine.get(s.id);
+    const promptLinked = s.previousId && wake && wake.heardLines ? wake.heardLines.includes(s.previousId) : null;
+    const heard = s.previousId ? lines.get(s.previousId)?.heardBy?.[s.speaker] ?? null : null;
+    return { ...s, heard, promptLinked, continuousPresence: both.includes(false) ? false : both.includes(null) ? null : true };
   });
   const continuous = switches.filter(s => s.continuousPresence).map(s => s.onset);
+  const linked = switches.filter(s => s.promptLinked);
+  const directed = addressedDelivery(trace);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    ...speechContinuity(trace),
+    ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
     words: summarizeTiming(spoken.map(s => s.words)), resolutionSec: trace.simSecondsPerTick ?? null, endsRecorded: timed.filter(s => s.endSec !== undefined).length,
     onsetSec: summarizeTiming(switches.map(s => s.onset)), signedGapSec: summarizeTiming(signed),
     continuousOnsetSec: summarizeTiming(continuous),
+    promptLinkedOnsetSec: summarizeTiming(linked.map(s => s.onset)),
+    promptLinkedByLength: switchLoad(linked),
+    continuousReferenceOnsets: compareOnsets(continuous, step),
     byLength: switchLoad(switches),
     referenceOnsets: compareOnsets(switches.map(s => s.onset), step),
-    switches, questions: questionDelivery(trace),
+    switches, directed, questions: directed.filter(q => q.question),
   };
 }
 
@@ -159,10 +190,12 @@ export function auditBehavior(trace: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     transfers: transferEvidence(trace),
+    embodiment: embodimentAudit(trace),
+    directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),
     decisions: {
       total: turns.length, explicit: turns.filter(t => t.explicit).length, outcomes: tally(turns.map(t => t.outcome)),
-      unresolved: turns.filter(t => ["missing", "empty", "unknown", "no-action"].includes(t.outcome)),
+      unresolved: turns.filter(t => ["missing", "empty", "unknown", "no-action", "inconsistent"].includes(t.outcome)),
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
     },
     activity: {
@@ -192,6 +225,9 @@ export function interactionEvidence(trace: BehaviorTrace, audit: BehaviorAudit) 
     ...(activity.outcomes.unverified ? ["task boundaries"] : []),
     ...(activity.outcomes.censored && !closed ? ["observable task endings"] : []),
     ...(questions.unknown ? ["question delivery"] : []),
+    ...(conversation.directed.some(d => d.status === "unknown" && !d.question) ? ["other addressed speech"] : []),
+    ...(conversation.directed.some(d => d.status === "no-later-wake" && !d.censored) ? ["listener attention after address"] : []),
+    ...(audit.embodiment.noProgress.length ? ["travel progress"] : []),
     ...(!observedExchange ? ["audible interaction"] : []),
     ...(conversation.missingLocation ? ["speech locations"] : []),
     ...(activity.expectedFrames === null || activity.frames !== activity.expectedFrames || !activity.cast ? ["body frames"]

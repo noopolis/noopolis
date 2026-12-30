@@ -26,16 +26,16 @@ export function bodyRecorder() {
         if (prev && prev.end > tick) throw Error("Duplicate body in frame");
         const place = str(a.place), room = str(a.room), activity = str(a.activity), sleeping = a.sleeping === true, taskId = str(a.taskId);
         const fraction = typeof a.progress === "number" ? a.progress : undefined;
-        const advancing = activity === "walking" && prev?.end === tick && fraction !== undefined
-          && fraction > (progress.get(a.id) ?? fraction);
+        const progressObserved = activity === "walking" && prev?.end === tick && fraction !== undefined && progress.has(a.id);
+        const advancing = progressObserved && fraction !== undefined && fraction > (progress.get(a.id) ?? fraction);
         if (fraction !== undefined) progress.set(a.id, fraction);
         else progress.delete(a.id);
-        if (prev && prev.end === tick && prev.advancing === advancing && prev.place === place && prev.room === room && prev.activity === activity
+        if (prev && prev.end === tick && prev.progressObserved === progressObserved && prev.advancing === advancing && prev.place === place && prev.room === room && prev.activity === activity
             && prev.sleeping === sleeping && prev.taskId === taskId) {
           prev.end++;
           continue;
         }
-        const span = { agent: a.id, place, room, activity, sleeping, taskId, advancing, begin: tick, end: tick + 1 };
+        const span = { agent: a.id, place, room, activity, sleeping, taskId, advancing, progressObserved, begin: tick, end: tick + 1 };
         record.spans.push(span);
         last.set(a.id, span);
       }

@@ -3,8 +3,9 @@
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
 
+import { embodimentAudit } from "./embodiment-audit.ts";
 import { transferEvidence } from "./interaction-continuity.ts";
-import { decisionEvidence, questionDelivery } from "./behavior-audit.ts";
+import { addressedDelivery, decisionEvidence, questionDelivery } from "./behavior-audit.ts";
 
 export interface MetricOptions {
   min?: number;
@@ -116,14 +117,14 @@ function taskIntegrity(trace: BehaviorTrace): MetricReading {
 function turnIntegrity(trace: BehaviorTrace): MetricReading {
   const turns = decisionEvidence(trace).filter(t => t.explicit || t.outcome === "empty" ||
     (t.outcome === "missing" && trace.mind.some(m => m.outcome)));
-  const failures = turns.filter(t => ["empty", "missing", "no-action", "error"].includes(t.outcome));
+  const failures = turns.filter(t => ["empty", "missing", "no-action", "error", "inconsistent"].includes(t.outcome));
   return integrity(turns.length, failures.map(t => ({ ...t, summary: t.outcome })), "recorded decisions");
 }
 
-function questionIntegrity(trace: BehaviorTrace): MetricReading {
-  const asked = questionDelivery(trace).filter(t => t.status === "omitted" || t.status === "presented");
+function deliveryIntegrity(trace: BehaviorTrace, onlyQuestions: boolean): MetricReading {
+  const asked = (onlyQuestions ? questionDelivery(trace) : addressedDelivery(trace)).filter(t => t.status === "omitted" || t.status === "presented");
   return integrity(asked.length, asked.filter(t => t.status === "omitted").map(t => ({ ...t,
-    summary: `${t.line} heard by ${t.to} but absent from their prompts` })), "audible addressed questions with a later prompt");
+    summary: `${t.line} heard by ${t.to} but absent from their prompts` })), onlyQuestions ? "audible addressed questions with a later prompt" : "audible addressed lines with a later prompt");
 }
 
 function transferIntegrity(trace: BehaviorTrace): MetricReading {
@@ -137,7 +138,12 @@ export const TRACE_METRICS = {
   "transfer-integrity": transferIntegrity,
   "task-integrity": taskIntegrity,
   "turn-integrity": turnIntegrity,
-  "question-delivery": questionIntegrity,
+  "question-delivery": (trace: BehaviorTrace) => deliveryIntegrity(trace, true),
+  "addressed-delivery": (trace: BehaviorTrace) => deliveryIntegrity(trace, false),
+  "body-consistency": (trace: BehaviorTrace) => {
+    const { checked, errors } = embodimentAudit(trace);
+    return integrity(Math.max(checked, errors.length), errors, "body and modeled timing observations");
+  },
   "verb-failure-rate": verbFailureRate,
   "no-ultrafast-room-teleport": ultrafastRoomChanges,
   "max-awake-idle-gap": maxAwakeIdleGap,
