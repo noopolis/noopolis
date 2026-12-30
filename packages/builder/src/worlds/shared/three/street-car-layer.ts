@@ -20,6 +20,7 @@ import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } fro
 import { StreetDrivers } from "./street-car-drive.ts";
 import { CarStreet } from "./street-car-reflections.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
+import { RoadGlows } from "./road-glow.ts";
 
 interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null; count: number }
 
@@ -39,6 +40,7 @@ export class StreetCarLayer {
   private readonly mirrored = new Map<string, CarBatch>();
   readonly drivers = new StreetDrivers();
   private readonly street = new CarStreet();
+  private readonly glows;
   private readonly uniforms;
   private readonly body;
   private readonly glass;
@@ -60,6 +62,7 @@ export class StreetCarLayer {
   constructor(renderer?: WebGLRenderer, depth = { value: [1, 0, 0] }, night: StreetCarUniforms["night"] = {}) {
     this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, plate: { value: new Vector4(0, 0, 0, OWN_PLATES) }, depth, night, street: this.street.uniforms };
     this.shadowMat = carShadowMaterial(depth);
+    this.glows = new RoadGlows(depth);
     this.dayMap = renderer ? createStreetCarEnvMap(renderer) : null;
     this.nightMap = renderer ? createStreetCarNightMap(renderer) : null;
     this.body = streetCarMaterial(this.dayMap, this.uniforms, false);
@@ -218,6 +221,7 @@ export class StreetCarLayer {
     this.drivers.vehicles.clear();
     this.keep(plain);
     if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls, trees); this.finish(this.batches, lighting, target); }
+    if (lighting.glows?.length) this.glows.emit(lighting.glows, this.uniforms.eye.value, lighting, target);
     return drawn;
   }
 
@@ -291,6 +295,7 @@ export class StreetCarLayer {
 
   dispose(): void {
     this.disposed = true;
+    this.glows.dispose();
     for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch, true);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
     this.batches.clear(); this.mirrored.clear(); this.models.clear(); this.fetching.clear();

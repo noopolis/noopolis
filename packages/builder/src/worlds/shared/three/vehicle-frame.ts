@@ -1,10 +1,12 @@
 import { CITY_UNIT, type CityPlates } from "@noopolis/model";
+import { renderLook } from "../../core/index.ts";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
 import { fitTransitStandIn, riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
-import type { SceneLighting } from "./scene-frame.ts";
+import { LIT_CABINS } from "./cabin-light.ts";
+import type { RoadGlow, SceneLighting } from "./scene-frame.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
 import type { FleetState, TrafficPose } from "./traffic-models.ts";
@@ -193,12 +195,19 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
 
 interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
 
-function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates): BodyTraffic {
-  const asset = vehicleAsset(part, near, item.fleet, plates);
+/** The light the room of a tram or a bus throws on the road. */
+function throwLight(glows: RoadGlow[], { at, turn, scale }: Draw, { unit }: FleetPart, { room }: VehicleAsset): void {
+  const metre = unit * scale;
+  if (room) glows.push({ at, turn, kind: "cabin", from: room.from * metre, to: room.to * metre, side: room.side * metre });
+}
+
+function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates, lighting?: SceneLighting): BodyTraffic {
+  const asset = vehicleAsset(part, near, item.fleet, plates, !!lighting);
   if (!asset) return item;
+  if (lighting) throwLight(lighting.glows ??= [], item, part, asset);
   const state = item.fleet;
   const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
-    canopy: asset.glass ? { mesh: asset.glass, alpha: .39 } : undefined,
+    canopy: asset.glass ? { mesh: asset.glass, alpha: asset.room ? .39 - .25 * lighting!.glow : .39 } : undefined,
     riders: state && asset.seats.length ? passengers(item, state, part, asset) : undefined };
   if (asset.wheels) {
     drawn.travel ??= 0;
@@ -231,6 +240,7 @@ function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates
 export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera, lighting?: SceneLighting, plates?: CityPlates): readonly BodyTraffic[] | undefined {
   if (!traffic?.length) return traffic;
   const tier = qualityProfile().tier, threshold = tier === "high" ? 18 : 32;
+  const dusk = lighting && lighting.glow > 0 ? lighting : undefined, detailed = dusk && renderLook() === "detailed" ? dusk : undefined;
   let first = Infinity, second = Infinity;
   let changed: BodyTraffic[] | undefined;
   for (let index = 0; index < traffic.length; index++) {
@@ -264,9 +274,9 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
         lights.set(lens(part.name).spill,slot+4);
       }
     }
-    const drawn = replace(item, part, tier !== "low" && pixels >= threshold, plates);
+    const drawn = replace(item, part, tier !== "low" && pixels >= threshold, plates, detailed);
     if (drawn === item) continue;
-    if (lighting && lighting.glow > 0 && LIT_ROOMS.has(part.name)) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));
+    if (dusk && (LIT_ROOMS.has(part.name) || detailed && LIT_CABINS.has(part.name))) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));
     changed ??= traffic.slice();
     changed[index] = drawn;
   }
