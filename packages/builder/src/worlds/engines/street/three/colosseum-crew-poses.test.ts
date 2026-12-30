@@ -1,8 +1,7 @@
-import { loadPeopleFile } from "#library-people";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { romansIn, type Figure } from "../../../shared/three/index.ts";
-import { readJoints } from "../../../shared/three/library/puppet.ts";
+import { jointsAtRest } from "../../../shared/three/library/joints-test-support.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { colosseumSite } from "../layout/colosseum-plan.ts";
 import { handAt, HANDS } from "../layout/colosseum-ships-crew.ts";
@@ -15,10 +14,10 @@ import { alongOar, beamAt, benchAt, PLANKS, SEAT, SITS } from "./colosseum-ships
 type P = readonly [number, number, number];
 const map = cityMapFor("rome")!, site = colosseumSite(map, map.buildings.find(({ name }) => name === "Amphitheatrum Flavium")!);
 const near = { scale: 60, w: 1, h: 1 } as SceneCamera;
-let joints: Awaited<ReturnType<typeof readJoints>>;
+let joints: Awaited<ReturnType<typeof jointsAtRest>>;
 beforeAll(async () => {
   await new Promise<void>((done) => { if (romansIn(done)) done(); });
-  joints = await readJoints((await loadPeopleFile("roman-joints"))!);
+  joints = await jointsAtRest();
 });
 
 /** Where a place of a bone is, metres of the world in the man's own frame. */
