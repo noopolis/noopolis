@@ -104,8 +104,11 @@ it("can read a book you carry in the kitchen and loses it when passed to someone
       tasks.start({ ...task, startedSec: world.seconds() });
     },
   });
+  const books = (id: string) => world.targets(id).fields["use.thing"];
+  expect(books("pat")).toContain("book");
   expect(read()).toContain("300s");
-  expect(world.targets("pat").fields["use.thing"]).toContain("book");
+  expect(books("pat")).not.toContain("book");
+  expect(tasks.description("pat", 0)).toContain("Underway: read");
   advance(10);
   expect(act("pat").hand({ to: "@sam", item: "book" })).toContain("hold out");
   advance(12);
@@ -113,6 +116,8 @@ it("can read a book you carry in the kitchen and loses it when passed to someone
   expect(act("sam").take({ item: "book" })).toContain("You take");
   advance(13);
   expect(tasks.current("pat")).toBeUndefined();
+  expect(books("pat")).not.toContain("book");
+  expect(books("sam")).toContain("book");
   expect(read()).toContain("need a book");
   expect(completed).toEqual([]);
   expect(evidence().transfers.portable.errors).toEqual([]);

@@ -46,10 +46,18 @@ it("uses a repeatable individual pace, taking account of a nearby departure with
   expect(mealSeconds("meal", "lucia", 450.5, plan)).toBe(270);
   expect(mealSeconds("meal", "lucia", 454.98, plan)).toBe(180);
   expect(mealSeconds("meal", "lucia", 456, plan)).toBe(times[0]);
-  const { world, eat, tasks } = kitchen();
+  const { world, eat, tasks, time } = kitchen();
+  world.of("lucia").spot = "kitchen";
+  const available = () => world.targets("lucia").dependent?.["use.action"]?.options?.table ?? [];
+  expect(available()).toContain("eat for 5 min");
   expect(eat("lucia")).toContain("You start");
-  expect(world.targets("lucia").dependent?.["use.action"]?.options?.table).toContain("eat for 5 min");
+  expect(available()).not.toContain("eat for 5 min");
+  expect(eat("lucia", "eat for 5 min")).toContain("already doing that");
   expect(tasks.current("lucia")?.durationSec).toBe(mealSeconds("auto-test", "lucia", 480));
+  time(25);
+  tasks.interrupt("lucia", "paused");
+  expect(available()).toContain("eat");
+  expect(eat("lucia")).toContain("remaining from before");
 });
 
 it("takes only one portion and credits only time actually eaten across two breaks", () => {
