@@ -73,5 +73,6 @@ it("keeps scene monuments visible while streamed roofs refine and hides them via
   expect(scene.mesh.backdrop?.refines).toBe(plainTiles);
   expect(span.hidden).toBe(false);
   scene.mesh.backdrop?.onRefined?.();
+  expect(scene.mesh.backdrop?.refines).toBeUndefined();
   expect(span.hidden).toBe(true);
 });

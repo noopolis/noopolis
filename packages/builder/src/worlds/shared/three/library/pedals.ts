@@ -7,6 +7,7 @@ import { attachVehicleWheels, vehicleParts } from "../traffic-rig.ts";
 import { unitOf } from "../look-kit.ts";
 import type { Roadster } from "./roadster.ts";
 import type { Figure } from "./frame.ts";
+import { notifyLibrary } from "./gate.ts";
 
 const HEIGHT = .32, LENGTH = .17, FORWARD = .159;
 const steel = "#9ca6aa", metal = materialRgb(steel);
@@ -73,7 +74,7 @@ export function requestRoadster(): Promise<void> {
   if (!asked) {
     waiting = true;
     asked = import("./roadster.ts").then(module => module.loadRoadster()).then(make => { fitted = make; })
-      .catch(() => {}).finally(() => { waiting = false; });
+      .catch(() => {}).finally(() => { waiting = false; notifyLibrary(); });
   }
   return asked;
 }

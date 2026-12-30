@@ -27,7 +27,7 @@ import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
+import { bodyCrowns, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -313,7 +313,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     else paint();
   });
   function queue(cameraChanged = false): void { cameraDirty ||= cameraChanged; repaint.queue(cameraChanged); }
-  const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue())];
+  const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue()), onLibraryLoaded(() => queue())];
   const view: StreetPlayback = {
     walkers: () => traffic,
     agentPose: live.agentPose,

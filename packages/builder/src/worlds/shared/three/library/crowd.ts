@@ -8,6 +8,7 @@ import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
 import { clipOf, Motions, onRide, showClip, type Shown } from "./figure.ts";
 import { holding, type Figure, type Choice } from "./frame.ts";
+import { notifyLibrary } from "./gate.ts";
 import { LiveFrames } from "./live.ts";
 import { NearPeople } from "./near.ts";
 import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
@@ -66,13 +67,13 @@ export class LibraryCrowd {
   readonly near: NearPeople; private readonly arms: NearPeople; private readonly live: LiveFrames;
   private readonly data: PeopleData;
   private readonly shown: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
-  private built = false; private ready = false; private lastPx = -1; private lastGrown = 1;
+  private built = false; private failed = false; private ready = false; private lastPx = -1; private lastGrown = 1;
 
   constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer), near?: readonly [held: number, most: number]) {
     // Compiles what a mesh draws with, beside the page's own work.
     const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
-    this.textures = peopleTextures(data, reader);
+    this.textures = peopleTextures(data, reader, notifyLibrary);
     const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
     this.solid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
@@ -93,7 +94,7 @@ export class LibraryCrowd {
     this.live = new LiveFrames(data, this.textures.motion);
     const all = new Group();
     all.add(this.sizes[0]!.mesh.clone(), new Mesh(this.under.geometry, this.shade), ...this.spots.map((m) => m.clone()));
-    void build(all).then(() => { this.built = true; }, () => { this.built = true; });
+    void build(all).then(() => { this.built = true; notifyLibrary(); }, () => { this.failed = true; notifyLibrary(); });
   }
 
   /** The person an id is, the same all day. */
@@ -102,8 +103,10 @@ export class LibraryCrowd {
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */
   emit(figures: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: ShadowCaster[] | null): boolean {
-    if (!this.ready && this.built && this.textures.ready()) { this.ready = true; holding.set(this.canvas, this.data); }
-    if (!figures.length) return !this.ready;
+    const failed = this.failed || this.textures.failed();
+    const promoted = !this.ready && !failed && this.built && this.textures.ready();
+    if (promoted) { this.ready = true; holding.set(this.canvas, this.data); notifyLibrary(); }
+    if (!figures.length) return promoted || (!this.ready && !failed);
     const clock = performance.now() / 1000, above = view.front[1], { things } = this.data;
     for (const rows of this.rows()) rows.begin();
     this.near.begin(view); this.arms.begin(view); this.live.begin();
@@ -151,7 +154,7 @@ export class LibraryCrowd {
     return large.length > 0;
   }
 
-  waiting(): boolean { return !this.ready || this.near.waiting() || this.arms.waiting(); }
+  waiting(): boolean { return !(this.ready || this.failed || this.textures.failed()) || this.near.waiting() || this.arms.waiting(); }
 
   /** What somebody a scene has posed bears: one body for all sizes of theirs. */
   private bear(f: Figure, size: number): void {

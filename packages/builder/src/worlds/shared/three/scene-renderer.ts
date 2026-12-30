@@ -281,7 +281,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.base) layer(rest?.base ?? frame.base, true); // Draw decals after opaque places.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
-      landmarks.emit(list, frame.landmarkModels, frame.lighting, false, false); if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, false, false, overview); if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
       const crowd = frame.people;
       if (crowd) crowd.moving = library.use(() => new crowd.library.Crowd(crowd.library.data, materials.cityUniforms(), renderer, camera)).emit(crowd.figures, frame.view, crowd.seconds, list, castTraffic ? casters : null);
       else library.away(detailedLook, overview);
@@ -305,7 +305,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       surfaceCount = list.length; // Pick through weather and sky.
       const carTiles = venue?.emit(frame, list) ?? frame.backdrop?.tiles ?? [];
       if (frame.backdrop && (isAmsDetail || detailedLook && (frame.backdrop.trafficCity || carTiles.some(({ tile }) => tile.cars?.length)))) (streetCars ??= new StreetCarView(visibility, renderer, camera.eyeDepth, materials.cityUniforms())).draw(frame, list, canal.reflectsBanks ? reflections : null, moving, carTiles); else if (streetCars) { streetCars.dispose(); streetCars = null; }
-      people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1, frame.flat);
+      people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1, frame.flat, overview);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, true, people.drawn() > 0);
       if (frame.backdrop) light.link(materials, frame.backdrop, (list) => { const probes = new Scene(); for (const material of list) probes.add(fresh(new Mesh(empty, material))); return renderer.compileAsync(probes, camera); },
         (geometry, material) => { emit(geometry, material); if (canal.reflectsBanks) mirror(geometry, material); });

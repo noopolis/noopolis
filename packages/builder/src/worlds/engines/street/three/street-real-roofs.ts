@@ -45,13 +45,23 @@ export function realRoofs(cityId: string): RealRoofs {
     }
     if (plain || !scene.mesh.backdrop || !scene.roofed) return false;
     const roofed = yield* scene.roofed(faces);
+    file = undefined;
     const stream = !chosenLook();
     if (stream) while (roofed.tiles.prepare && !roofed.tiles.prepare()) yield;
     // The look may have changed on the way, or another call may have put the roofs on.
     if (plain || renderLook() !== "detailed") return false;
     plain = scene.mesh.backdrop;
     if (stream) {
-      scene.mesh.backdrop = { ...roofed, refines: plain.tiles, onRefined: () => { if (plain && renderLook() === "detailed") leaveOut(scene, true); } };
+      const refined = {
+        ...roofed,
+        refines: plain.tiles,
+        onRefined: () => {
+          delete (refined as { refines?: typeof plain.tiles }).refines;
+          delete (refined as { onRefined?: () => void }).onRefined;
+          if (plain && renderLook() === "detailed") leaveOut(scene, true);
+        },
+      };
+      scene.mesh.backdrop = refined;
     } else {
       scene.mesh.backdrop = roofed;
       leaveOut(scene, true);

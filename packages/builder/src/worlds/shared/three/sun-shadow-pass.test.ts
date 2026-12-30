@@ -334,3 +334,28 @@ test("reuses overview shadow map across sub-texel live sun drift when look is au
     Object.defineProperty(globalThis, "localStorage", { value: prevStor, configurable: true });
   }
 });
+
+test("automatic phone medium tier keeps soft PCF shadow filtering at medium shadow map size", () => {
+  pinQuality("medium");
+  const prevLoc = globalThis.location, prevStor = globalThis.localStorage;
+  const view = makeView(8, 390, 844), sun = clearDawnSun(), casters = [makeCaster()];
+  try {
+    Object.defineProperty(globalThis, "location", { value: { search: "" }, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {}, removeItem() {} }, configurable: true });
+    const autoStub = makeStubRenderer(), autoPass = new SunShadowPass(autoStub.renderer);
+    autoPass.render(sun, view, 200, casters, "phone-auto");
+    assert.equal(autoStub.lastTarget?.width, 1024);
+    assert.equal(autoPass.uniforms.sunShadowParams.value[2], 1, "automatic medium tier keeps soft PCF shadow filter");
+    autoPass.dispose();
+
+    Object.defineProperty(globalThis, "location", { value: { search: "?look=current" }, configurable: true });
+    const curStub = makeStubRenderer(), curPass = new SunShadowPass(curStub.renderer);
+    curPass.render(sun, view, 200, casters, "phone-current");
+    assert.equal(curStub.lastTarget?.width, 1024);
+    assert.equal(curPass.uniforms.sunShadowParams.value[2], 0, "explicit current look on medium tier keeps single-tap shadows");
+    curPass.dispose();
+  } finally {
+    Object.defineProperty(globalThis, "location", { value: prevLoc, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: prevStor, configurable: true });
+  }
+});

@@ -6,7 +6,7 @@ import {
   MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
   WebGLRenderTarget, type BufferGeometry, type IUniform, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import { chosenLook, cinematicLighting, type ShadowQuality } from "../../core/index.ts";
+import { chosenLook, cinematicLighting, renderLook, type ShadowQuality } from "../../core/index.ts";
 import {
   screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
@@ -217,7 +217,7 @@ export class SunShadowPass {
     const fit = this.fitLightMatrix(view, reach, sun.shadowDirection, size, cinematic);
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
-    u.sunShadowParams.value[2] = !fastShadow && tier === "full" ? 1 : 0;
+    u.sunShadowParams.value[2] = !fastShadow && (tier === "full" || (tier === "medium" && !chosenLook() && renderLook() === "detailed")) ? 1 : 0;
     u.sunShadowMap.value = this.depthTexture!;
 
     const hasInstanced = casters.some((c) => c.instanced && !c.still) || !!people;

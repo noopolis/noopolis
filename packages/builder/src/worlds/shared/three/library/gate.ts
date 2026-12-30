@@ -9,6 +9,16 @@ const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "to
 const roman: ReadonlySet<string> = new Set(["rome"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
+const listeners = new Set<() => void>();
+
+/** Notifies mounted views that people library assets or GPU state changed. */
+export function notifyLibrary(): void { for (const fn of [...listeners]) fn(); }
+
+/** Subscribes to people library readiness and failure events so quiet views repaint immediately. */
+export function onLibraryLoaded(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 /** Whether a city uses the library people in the Detailed look regardless of current zoom. */
 export const wantsLibrary = (city: string | undefined): boolean =>
@@ -32,7 +42,7 @@ export const libraryWaiting = (): boolean => waiting || !!guest.waiting || !!lib
 
 /** Asks for the file, once. A page without it keeps the people it has. */
 export function requestLibrary(romans = false): void {
-  if (romans) return void import("./romans.ts").then(({ romansIn }) => romansIn(() => {}), () => {});
+  if (romans) return void import("./romans.ts").then(({ romansIn }) => romansIn(() => notifyLibrary()), () => notifyLibrary());
   if (asked) return;
   waiting = true;
   asked = (async () => {
@@ -40,7 +50,7 @@ export function requestLibrary(romans = false): void {
     if (!bytes) return;
     const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals, waitingForBike }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
     library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals, waitingForBike };
-  })().catch(() => {}).finally(() => { waiting = false; });
+  })().catch(() => {}).finally(() => { waiting = false; notifyLibrary(); });
 }
 
 // Use the same twelve-second retention as the bounded pool of close bodies. Dropping
