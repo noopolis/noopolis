@@ -296,6 +296,12 @@ const edits: Edit[] = [
     t.mind.splice(t.mind.indexOf(row), 1);
     return true;
   } },
+  { name: "change a workpiece at completion", gate: "physical-transfer", change(t) {
+    const end = t.tasks?.find(e => e.kind === "completed" && e.label === "cut cardboard table" && e.materialId && e.toolId);
+    if (!end?.toolId || end.toolId === end.materialId) return false;
+    end.materialId = end.toolId;
+    return true;
+  } },
   { name: "use a desk without its laptop", gate: "physical-transfer", change(t) {
     const work = t.tasks?.find(e => e.kind === "start" && e.label === "use laptop desk" && e.toolId);
     if (!t.laptopStock || !work) return false;

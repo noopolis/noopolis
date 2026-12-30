@@ -42,7 +42,10 @@ export const equivalents: Control[] = [
     if (!t.portableStock?.length) return false;
     const known = new Set(t.portableStock.map(e => e.id));
     for (const item of t.portableStock) item.id += "-renamed";
-    for (const e of t.tasks ?? []) if (e.toolId && known.has(e.toolId)) e.toolId += "-renamed";
+    for (const e of t.tasks ?? []) {
+      if (e.toolId && known.has(e.toolId)) e.toolId += "-renamed";
+      if (e.materialId && known.has(e.materialId)) e.materialId += "-renamed";
+    }
     for (const e of t.transfers ?? []) {
       if (e.openingItem && known.has(e.openingItem)) e.openingItem += "-renamed";
       if (e.itemId && known.has(e.itemId)) e.itemId += "-renamed";
