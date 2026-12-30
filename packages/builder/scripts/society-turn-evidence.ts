@@ -66,7 +66,8 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const { id } = spec;
   const phone = hasPhone(world, id);
   const contacts = phone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
-  const past = recentExperience(world, id, view.minute, audibleFor(world, id, view.minute).selected);
+  const finished = parts.news.filter(note => note.startsWith("Finished: "));
+  const past = recentExperience(world, id, view.minute, audibleFor(world, id, view.minute).selected, finished);
   const atHome = world.placeOf(id)?.kind === "home";
   const walking = walkingSecondsLeft(world, id) > 0;
   const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
@@ -76,7 +77,7 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const ongoing = world.speech.inProgress(id).length ? SPEECH_UNDERWAY : "";
   const context = [physicalContext(world, id, view), ...briefEntries(world, id).map(e => e.note), applauseInRange(view, world, id) ? APPLAUSE_CUE : "", ongoing, pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
   parts.news.push(...context);
-  return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
+  return [parts.where, ...finished, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? (walking ? "Visible ahead: " : "Available here: ") + parts.things.join(", ") + "." : "",
     parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
     contacts.length ? "Phone contacts: " + contacts.join(", ") + "." : "",

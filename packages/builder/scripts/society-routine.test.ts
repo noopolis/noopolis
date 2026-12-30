@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { wakeParts } from "@noopolis/model";
+import { sensedSituation } from "./society-turn-evidence.ts";
 import { setup } from "./society-autonomy-fixture.ts";
 import { recentExperience } from "./society-continuity.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
@@ -36,4 +38,53 @@ it("keeps only the actor's own recent completions through other events and acros
   expect(earlier).not.toMatch(/wash face|take shower/);
   expect(recentExperience(world, "diego", 20)).not.toContain("brush teeth");
   expect(recentExperience(world, "alma", 29)).not.toContain("brush teeth");
+});
+
+it("remembers just the diner's last finished serving after moving, without counting a pause or double announcing it", () => {
+  const { world, clock, where } = setup();
+  const meal = { agent: "alma", action: "eat", status: "completed", place: "flat", room: "kitchen" };
+  Object.assign(clock, { time: "23:42", minute: 1422 });
+  world.log("task_end", meal);
+  Object.assign(clock, { time: "23:58", minute: 1438 });
+  world.log("task_end", { ...meal, resumedFrom: "interrupted" });
+  expect(recentExperience(world, "alma", 1438, [], ["Finished: eat at the table."])).not.toMatch(/finished eat/);
+  Object.assign(clock, { time: "00:03", minute: 3 });
+  world.log("task_end", { ...meal, status: "interrupted" });
+  world.log("task_end", { ...meal, agent: "lucia" });
+  where.alma = { place: "shop", moving: false };
+  for (let i = 0; i < 8; i++) world.log("take", { agent: "alma", item: "bread", place: "shop" });
+  const past = recentExperience(world, "alma", 13);
+  expect(past.match(/\d\d:\d\d you finished eating/g)).toEqual(["23:58 you finished eating"]);
+  expect(recentExperience(world, "diego", 13)).not.toMatch(/finished eat/);
+  expect(recentExperience(world, "alma", 58)).toContain("23:58 you finished eating");
+  expect(recentExperience(world, "alma", 59)).not.toContain("finished eating");
+});
+
+it("keeps the meal visible to both deliberation and the subsequent decision through later questions", async () => {
+  const { view, agents, world, clock, autonomy } = setup();
+  const diner = agents.find(a => a.id === "alma");
+  if (!diner) throw Error("Missing diner");
+  const me = world.of(diner.id);
+  me.spot = "kitchen";
+  const finish = "Finished: eat at the table.";
+  world.log("task_end", { agent: diner.id, action: "eat", status: "completed" });
+  me.notes.push(finish);
+  const prompt = async () => {
+    const parts = wakeParts(world.wakeInput(diner.id, { reach: [], posts: [], messages: 0 }));
+    me.notes = [];
+    const { situation } = sensedSituation(parts, world, diner, view);
+    await autonomy.enrichWake(diner, parts, "", "");
+    return [situation, autonomy.formatDeltaWake(diner, parts, "", true), autonomy.formatDeltaWake(diner, parts, "", false)];
+  };
+  for (const text of await prompt()) {
+    expect(text).toContain(finish);
+    expect(text).not.toContain("you finished eating");
+  }
+  me.spot = "living room";
+  Object.assign(clock, { time: "08:08", minute: 488 });
+  me.heard.push({ line: "q", text: "Did you eat?", who: "Lucía", speaker: null, called: true, band: "clear",
+    place: "flat", minute: 488, read: false });
+  const texts = await prompt();
+  for (const text of texts) expect(text).toContain("08:00 you finished eating");
+  for (const text of texts.slice(1)) expect(text).toContain("Did you eat?");
 });

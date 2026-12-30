@@ -101,7 +101,7 @@ function conversations(world: World, id: string, minute: number, errand: boolean
 /** Re-anchor across long pauses, changes of room, and compressed model history. Common to both clients.
  * Reserve space for receipts and subsequent actions. Many small actions can intervene before a planned
  * dropoff. Neither paying for goods nor mentioning a delivery confirms receipt. */
-export function recentExperience(world: World, id: string, minute: number, presenting: readonly HeardLine[] = []) {
+export function recentExperience(world: World, id: string, minute: number, presenting: readonly HeardLine[] = [], news: readonly string[] = []) {
   const physical: string[] = [], remarks: string[] = [], errands: string[] = [];
   const record = world.record, place = world.placeOf(id);
   const errand = (place?.kind === "shop" && !world.isStaff(id, place)) || world.of(id).items.some(isGroceryItem);
@@ -113,9 +113,15 @@ export function recentExperience(world: World, id: string, minute: number, prese
     if (e.agent !== id || (e.kind === "phone-presented" && e.via === "prompt" && e.minute === minute && e.tick === world.currentTick())) continue;
     // A short personal reminder survives a change of room or five intervening
     // actions. An aborted routine or another person's trip leaves no such cue.
-    if (e.kind === "task_end" && e.status === "completed" && typeof e.action === "string" &&
-        /^(brush teeth|wash face|take shower)$/.test(e.action) && ago(minute, e.minute) <= 30) {
-      if (!routines.has(e.action)) routines.set(e.action, e.time + " you finished " + e.action);
+    if (e.kind === "task_end" && e.status === "completed" && typeof e.action === "string"
+        && /^(brush teeth|wash face|take shower|eat)$/.test(e.action)) {
+      // A completed serving can matter when a housemate returns. It says
+      // nothing about hunger now or whether another serving is warranted.
+      const eating = e.action === "eat";
+      if (ago(minute, e.minute) <= (eating ? 60 : 30) && !routines.has(e.action)
+          && !news.some(n => n.startsWith("Finished: " + e.action + " at the "))) {
+        routines.set(e.action, e.time + " you finished " + (eating ? "eating" : e.action));
+      }
       continue;
     }
     if (errand && e.kind === "phone-presented") {
