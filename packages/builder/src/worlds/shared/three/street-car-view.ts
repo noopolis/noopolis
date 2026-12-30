@@ -26,7 +26,7 @@ export class StreetCarView {
   get change(): number { return this.layer?.change ?? 0; }
   draw({ backdrop, view, lighting }: SceneFrame, list: Object3D[], canal: Object3D[] | null, moving: (alpha: number, riders: readonly BodyInstance[]) => void): void {
     if (!backdrop || !this.layer) return;
-    const city = backdrop.streetSurface?.city;
+    const city = backdrop.trafficCity;
     const dutch = city === "amsterdam" || city === "amsterdam-ndsm" || backdrop.amsterdamSurface;
     this.layer.emit(backdrop.tiles, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate));
     moving(1, this.layer.drivers.riders);

@@ -45,7 +45,8 @@ function surfaceAt({ ground: data }: { ground: Float32Array }, x: number, z: num
 }
 
 it.each(cityIds())("selects the local modern finish and waterline for %s", (city) => {
-  const surface = cityBackdrop({ ...mapOf([]), city }, new Set()).streetSurface;
+  const { streetSurface: surface, trafficCity } = cityBackdrop({ ...mapOf([]), city }, new Set());
+  expect(trafficCity).toBe(cityById(city).definition.era === "ancient" ? undefined : city);
   if (cityById(city).definition.era === "ancient") return expect(surface).toBeUndefined();
   const palette = groundPalette(city);
   expect(surface).toEqual({

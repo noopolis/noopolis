@@ -321,7 +321,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (frame.backdrop && (isAmsDetail || detailedLook && (frame.backdrop.streetSurface?.city || frame.backdrop.tiles.some(({ tile }) => tile.cars.length)))) (streetCars ??= new StreetCarView(visibility, renderer, camera.eyeDepth, materials.cityUniforms())).draw(frame, list, canal.reflectsBanks ? reflections : null, moving); else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (frame.backdrop && (isAmsDetail || detailedLook && (frame.backdrop.trafficCity || frame.backdrop.tiles.some(({ tile }) => tile.cars.length)))) (streetCars ??= new StreetCarView(visibility, renderer, camera.eyeDepth, materials.cityUniforms())).draw(frame, list, canal.reflectsBanks ? reflections : null, moving); else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, true, people.drawn() > 0);
       if (frame.backdrop) light.link(materials, frame.backdrop, (list) => { const probes = new Scene(); for (const material of list) probes.add(fresh(new Mesh(empty, material))); return renderer.compileAsync(probes, camera); },

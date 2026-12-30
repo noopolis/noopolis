@@ -170,6 +170,7 @@ export interface BackdropDraw {
   facadeMode?: number;
   ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
@@ -206,7 +207,6 @@ export interface ShopFrontSpec {
 
 // Modern street finishes and the plane reflecting the mapped facades.
 export interface StreetSurface {
-  readonly city?: string;
   readonly waterY: number;
   readonly waterLayer: number;
   readonly quayGreen: number;
