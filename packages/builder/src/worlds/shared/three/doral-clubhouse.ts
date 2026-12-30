@@ -59,7 +59,7 @@ export function clubhouseShell(): Mesh<BufferGeometry, MeshBasicMaterial> {
           const door = base < 0 && !k && j === Math.floor(count / 2) && count >= 3;
           const l = s - (door ? .96 : .76), r = 2 * s - l, lo = door ? .04 : y + .88, hi = y + pitch - .62;
           panel(l - .14, r + .14, lo - .08, hi + .14, .022, trim);
-          panel(l, r, lo, hi, .03, panes[seed % 4]!, .95, seed % 9 === 2 || door ? 1 : 0);
+          panel(l, r, lo, hi, .03, panes[seed % 4]!, .95, seed % 3 === 2 || door ? 1 : 0);
           panel(l, r, hi - .085, hi, .035, wood);
           panel(s - .036, s + .036, lo, hi, .05, door ? wood : trim);
           panel(l, r, hi - .51, hi - .46, .06, trim);
@@ -98,11 +98,13 @@ export function clubhouseShell(): Mesh<BufferGeometry, MeshBasicMaterial> {
   const mat = new MeshBasicMaterial({ side: DoubleSide, vertexColors: true, toneMapped: false });
   mat.onBeforeCompile = shader => {
     shader.uniforms["uDoralNight"] = doralNight;
-    shader.vertexShader = "attribute float lamp; varying float vRoom;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoom = lamp;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vRoom;\n" + DORAL_FILM_GLSL + WALL_ILLUMINATION)
+    shader.vertexShader = "attribute float lamp; varying float vRoom; varying vec3 vWing;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoom = lamp; vWing = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vRoom; varying vec3 vWing;\n" + DORAL_FILM_GLSL + WALL_ILLUMINATION)
       .replace("#include <colorspace_fragment>", `
         gl_FragColor.rgb = mix(gl_FragColor.rgb, nightWall(gl_FragColor.rgb), smoothstep(.08, .99, uDoralNight));
-        gl_FragColor.rgb += vRoom * vec3(.37, .213, .089) * smoothstep(.3, .93, uDoralNight);
+        vec3 postM = vec3(abs(vWing.x + 73.2) - 7.303, vWing.y - 3.42, vWing.z - 61.697);
+        float pool = .11 * (1. - smoothstep(.8, 8.5, length(postM)));
+        gl_FragColor.rgb += (vRoom * .37 + pool) * vec3(1., .576, .24) * smoothstep(.3, .93, uDoralNight);
         gl_FragColor.rgb = doralFilmInput(sRGBTransferOETF(gl_FragColor).rgb);`);
   };
   return new Mesh(geometry, mat);

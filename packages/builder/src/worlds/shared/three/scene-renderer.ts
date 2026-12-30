@@ -262,6 +262,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const reflecting = canal.begin(frame, look, { renderer, defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
       materials.groundPatch = frame.backdrop?.groundPatch;
+      materials.roofTiles = venue?.roofTiles; materials.villaWindow = venue?.villaWindow;
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day); materials.setRoofPhotos(canal.roofPhotos.active(frame, look)); materials.fallen.update(detailedLook ? frame.backdrop?.trees : null, frame.view.perspective?.eye);
       const rest = venue?.begin(frame);
       if (frame.backdrop) {

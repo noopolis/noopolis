@@ -2,11 +2,14 @@
 // (a gabled house), or, over Amsterdam's deeper blocks, a row of parallel ridges across it, as the old city roofs its
 // warehouses and double houses, each end wall rising in a row of gables. Plain geometry over footprint points.
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { RoofCover } from "../../../shared/three/index.ts";
 import { triangulate, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 
 /** Roof ridges along (ux, uz): the middle ridge's place vc across, each slope's half width, eave and rise, and how
  *  many ridges stand side by side (one when left out). */
-export interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number; count?: number }
+export interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number; count?: number;
+  coping?: (sink: BackdropSink, rings: readonly (readonly Point2[])[], roof: Gable) => void;
+}
 
 // The smallest rectangle round a footprint, turned so u runs along its long side: the axis, the span across and its middle.
 function longAxis(outer: readonly Point2[]): { ux: number; uz: number; half: number; vc: number } | undefined {
@@ -102,6 +105,7 @@ function clip(points: readonly Point2[], g: Gable, at: number, side: number): Po
 /** The slopes over a footprint: each of its triangles cut along the folds, its corners lifted onto the roof. */
 export function drawRidges(sink: BackdropSink, rings: readonly (readonly Point2[])[], g: Gable, color: Rgb): void {
   const cuts = folds(g);
+  g.coping?.(sink, rings, g);
   for (const triangle of triangulate(rings))
     for (let k = cuts.length; k >= 0; k--) {
       // Between two folds, from the far side: odd bands slope down away from their ridge (side +1 in one gable).
@@ -109,10 +113,12 @@ export function drawRidges(sink: BackdropSink, rings: readonly (readonly Point2[
       if (k > 0) part = clip(part, g, cuts[k - 1]!, 1);
       if (k < cuts.length) part = clip(part, g, cuts[k]!, -1);
       const side = k % 2 ? 1 : -1, light = 0.9 + side * (0.08 * g.ux - 0.06 * g.uz);
+      const tilt = g.rise / Math.max(g.half, 1e-4);
+      const lay = g.coping ? { cover: RoofCover.pantile, gx: side * g.uz * tilt, gz: -side * g.ux * tilt } : undefined;
       for (let i = 1; i + 1 < part.length; i++) {
         const [a, b, c] = [part[0]!, part[i]!, part[i + 1]!];
         sink.triangle([a[0], ridgeHeight(g, a[0], a[1]), a[1]], [b[0], ridgeHeight(g, b[0], b[1]), b[1]],
-          [c[0], ridgeHeight(g, c[0], c[1]), c[1]], color, light);
+          [c[0], ridgeHeight(g, c[0], c[1]), c[1]], color, light, lay);
       }
     }
 }
