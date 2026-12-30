@@ -291,9 +291,9 @@ export function createWorld(options: WorldOptions) {
   }
 
   /** What `go` reaches: spots (and indoor home rooms) here, then every other place by name. */
-  const goTargets = (id: string): { spots: string[]; places: string[]; lines: string[] } => {
+  const goTargets = (id: string, ridingTo = false): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
-    if (aboard(view.where(id).riding) || fixed(id)) return { spots: [], places: [], lines: [] };
+    if (fixed(id) || (!ridingTo && aboard(view.where(id).riding))) return { spots: [], places: [], lines: [] };
     const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot && !(studios.has(here.id) && /^(?:open room|studio)$/i.test(name.trim()))) : [];
     const shop = shopFloorOf(here);
     const extraSpots = shop ? shopSectionNames(shop, of(id).spot) : homeRoomExits(here?.kind, zoneOf(id));
@@ -337,7 +337,7 @@ export function createWorld(options: WorldOptions) {
     };
   }
   const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
-    id, place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
+    id, place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
     shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
   }), view.minute);
   return {

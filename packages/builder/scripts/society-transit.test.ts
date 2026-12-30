@@ -62,6 +62,8 @@ describe("riding the city's bus", () => {
     const { world, call, frame, acts, woken } = corner();
     frame();
     expect(world.placeOf("dev")?.name).toBe("Bus line");
+    expect(world.targets("dev").fields["go.to"]).toContain("Corner");
+    expect(world.targets("dev").fields["go.to"]).not.toContain("Corner with @gus");
     expect(await call("dev", "say", { text: "Busy today" })).toBe("Said aloud. Within earshot: Gus Hale.");
     expect(await call("dev", "go", { to: "Nowhere" })).toBe("You are on the Bus line. Name a place to get off for, or leave at a stop.");
     expect(await call("dev", "go", { to: "Corner" })).toBe("You ride on and get off at the stop for Corner.");

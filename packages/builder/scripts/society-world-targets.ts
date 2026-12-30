@@ -77,6 +77,12 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
   for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
   const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
+  // An invitation to travel together still goes through the companion
+  // handshake. Only offer people within reach and actual open destinations.
+  const companions = !place || place.setup.space === "vehicle" || !go.places.length ? [] : [
+    ...near, ...(near.length > 1 ? [near.join(" and ")] : []),
+  ];
+  const together = companions.flatMap(names => ["with " + names, ...go.places.map(dest => dest + " with " + names)]);
   const cash = agent.items.find((item) => item.kind === "money");
   const handable = [...agent.items.filter((item) => item.kind !== "money").map(packageLabel), ...(cash ? amounts(agent, cash.count).map(n => cash.label + " " + n) : [])];
   const takable = [
@@ -89,7 +95,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   return {
     // Contacts are the same address book already in the agent's prompt.
     // A single optional recipient does not imply anyone can hear the line.
-    fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
+    fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places, ...together]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
     dependent: { "use.action": { on: "thing", options: byThing } },
   };
 }

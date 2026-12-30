@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { ChatMessage, ChatTool } from "./chat-adapter.ts";
 import { actionFormat } from "./society-action-format.ts";
 import { setup } from "./society-autonomy-fixture.ts";
+import { parseCompanionGo } from "./society-companions.ts";
 import { endpointComplete } from "./society-models.ts";
 
 const tool = (name: string, required: string[], extra: string[] = []): ChatTool => ({
@@ -122,4 +123,20 @@ it("treats past decisions as observations while retaining errors, fresh evidence
   const order = ["Earlier observation", "Earlier.", "You tried say", "Result: Said aloud.", "Current observation", "Pat said no.",
     "You tried go", "Result: The cafe is closed.", "Choose one action now."].map(s => text.indexOf(s));
   expect(order.every((i, n) => i >= 0 && i > (order[n - 1] ?? -1))).toBe(true);
+});
+
+it("can ask someone here to come along but cannot start a trip with an unseen contact", () => {
+  const { world, view } = setup();
+  const targets = () => world.targets("alma");
+  const decision = (to: string) => actionFormat({ seed: "companions", targets }, tools, messages, 1)?.parse(call("go", { to })).calls[0];
+  for (const to of ["Día", "Día with @diego", "with @lucia", "Día with @lucia and @diego"])
+    expect(decision(to)?.arguments).toEqual({ to });
+  expect(parseCompanionGo("Día with @lucia and @diego", world.who)).toMatchObject({ companionIds: ["lucia", "diego"] });
+  expect(decision("Día with @nico")).toBeUndefined();
+  expect(decision("kitchen with @lucia")).toBeUndefined();
+  world.of("diego").spot = "bedroom";
+  expect(decision("Día with @diego")).toBeUndefined();
+  expect(decision("Día with @lucia")).toBeDefined();
+  view.civic = { rules: [], closed: { shop: "closed" }, home: {} };
+  expect(decision("Día with @lucia")).toBeUndefined();
 });
