@@ -45,7 +45,7 @@ export class StoneMesh {
 
   /** Draws a profile along a line of frames, which place its points. The stone lies on the left of the profile's way; a corner
    * sharper than 40 degrees stays sharp. The third number of a point: how much light reaches it. */
-  moulding(profile: readonly (readonly [x: number, y: number, open?: number])[], frames: readonly ((x: number, y: number) => P3)[], finish: StoneFinish, closed = false): void {
+  moulding(profile: readonly (readonly [x: number, y: number, open?: number | undefined])[], frames: readonly ((x: number, y: number) => P3)[], finish: StoneFinish, closed = false): void {
     const n = profile.length, last = closed ? n : n - 1, sections = frames.map((put) => profile.map(([x, y]) => put(x, y)));
     const edge = (i: number): readonly [number, number] => { const a = profile[i]!, b = profile[(i + 1) % n]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
     const smooth = (i: number, j: number): readonly [number, number] => {

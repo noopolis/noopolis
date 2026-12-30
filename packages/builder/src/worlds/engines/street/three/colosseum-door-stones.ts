@@ -13,7 +13,7 @@ const HALF = .85, OPEN = .64, HEAD = 2.02, BEGIN = .9, JAMB = .22, LAP = .05;
 /** What lies under the blocks, seen where one stands a hair higher than the next: how deep, and the light on it. */
 const BED = { deep: .006, light: .8 } as const;
 const seedOf = (n: number): number => { const s = Math.sin(n * 91.7 + 1.3) * 24634.633; return s - Math.floor(s); };
-type Profile = readonly (readonly [x: number, y: number, open?: number])[];
+type Profile = (readonly [x: number, y: number, open?: number | undefined])[];
 const quad = (...points: P3[]): P3[] => points, all = (n: P3): P3[] => [n, n, n, n];
 /** A marble frame from its outer edge to the opening: a leaf moulding, a bead and three bands, each deeper than the last;
  * across, out of the wall, and the light that the cut lets in. */
@@ -29,7 +29,7 @@ const CAP: Profile = [[-.01, 0, .6], [.008, 0, .6], [.012, .016], [.03, .034, .6
 function paving(m: StoneMesh, fine: Fine, [x0, x1]: readonly [number, number], z0: number, rows: readonly number[], y: number, seed: number, light: (p: P3) => number, long = .82): void {
   let z = z0;
   // The bed of mortar.
-  if (fine === 0) { const end = z0 - rows.reduce((sum, deep) => sum + deep, 0), bed = y - BED.deep; m.face([[x0, bed, end], [x1, bed, end], [x1, bed, z0], [x0, bed, z0]].reverse() as P3[], { kind: "plaster", light: ([, up, zz]) => light([(x0 + x1) / 2, up, zz]) * BED.light }, all([0, 1, 0])); }
+  if (fine === 0) { const end = z0 - rows.reduce((sum, deep) => sum + deep, 0), bed = y - BED.deep; m.face([[x0, bed, z0], [x1, bed, z0], [x1, bed, end], [x0, bed, end]], { kind: "plaster", light: ([, up, zz]) => light([(x0 + x1) / 2, up, zz]) * BED.light }, all([0, 1, 0])); }
   rows.forEach((deep, row) => {
     const cuts = [x0]; let x = x0 - long * (.15 + .5 * seedOf(seed + row * 7.3 + (row % 2) * 3));
     while ((x += long * (.8 + .45 * seedOf(seed + row * 3.1 + x))) < x1 - .16) if (x > x0 + .16) cuts.push(x);

@@ -50,7 +50,7 @@ describe("the carved stones", () => {
       const [ox, , oz] = cuttings[CUTTINGS.indexOf(door)]!.at;
       for (const points of faces) {
         if (Math.hypot(points[0]![0]! - ox, points[0]![2]! - oz) * M > 12) continue;
-        const own = points.map((p) => seen(door, p)); if (!own.some(([x, , z]) => Math.abs(x) < 5 && z < 2 && z > -8)) continue;
+        const own = points.map(([x = 0, y = 0, z = 0]) => seen(door, [x, y, z])); if (!own.some(([x, , z]) => Math.abs(x) < 5 && z < 2 && z > -8)) continue;
         const free = Array.from({ length: 81 }, (_, i) => [i % 9 / 8, Math.floor(i / 9) / 8] as const).every(([s, t]) => {
           const [x, y, z] = [0, 1, 2].map((k) => (own[0]![k]! * (1 - s) + own[1]![k]! * s) * (1 - t) + (own[3]![k]! * (1 - s) + own[2]![k]! * s) * t) as [number, number, number];
           return Math.abs(x) > PARAPET.inner - .02 || z > -.05 || z < -end + .02 || y < .05 || y > first - z * rise + PARAPET.high;

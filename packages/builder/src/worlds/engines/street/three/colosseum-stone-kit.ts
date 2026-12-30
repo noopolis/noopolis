@@ -10,7 +10,7 @@ import { cuttingStone, gateStone, type Fine } from "./colosseum-door-stones.ts";
 
 const SIZES: readonly Fine[] = [0, 1, 2];
 /** Down to how many pixels of the stone's own size each fineness is drawn. */
-const levels = (make: (fine: Fine) => CarvedModel["levels"][number]["arrays"], downs: readonly [number, number]): CarvedModel => ({ levels: SIZES.map((fine) => ({ arrays: make(fine), down: downs[fine] ?? 0 })) });
+const levels = (make: (fine: Fine) => CarvedModel["levels"][number]["arrays"], downs: readonly number[]): CarvedModel => ({ levels: SIZES.map((fine) => ({ arrays: make(fine), down: downs[fine] ?? 0 })) });
 
 /** All stones of the building, or undefined where the page has no file beside it. */
 export async function colosseumStones(site: ColosseumSite): Promise<CarvedStones | undefined> {

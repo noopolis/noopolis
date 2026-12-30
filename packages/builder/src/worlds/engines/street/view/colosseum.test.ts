@@ -85,8 +85,8 @@ describe("the body in the scene", () => {
     pinLook("detailed");
     await loadColosseum(map);
     let shown = colosseumDraw(map, scene({ camera: far }));
-    const apart = shown!.standIns.length;
-    for (let i = 0; i < 4000 && shown!.standIns.length === apart; i++) shown = colosseumDraw(map, scene({ camera: far }));
+    const apart = shown!.standIns!.length;
+    for (let i = 0; i < 4000 && shown!.standIns!.length === apart; i++) shown = colosseumDraw(map, scene({ camera: far }));
     expect(shown!.standIns).toHaveLength(apart + 1); expect(colosseumPeople(map, 720, far)).toEqual({ poses: [], items: [] });
     colosseumDraw(map, scene()); expect(colosseumPeople(map, 720, camera)!.items.length).toBeGreaterThan(0);
     expect(colosseumDraw(map, scene({ camera: far, minute: 480 }))!.standIns).toHaveLength(apart); expect(colosseumPeople(map, 480, far)!.items.length).toBeGreaterThan(0);
