@@ -390,7 +390,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
 
   return {
     featuresOf, finishPantry: pantry.settle,
-    reservePantry: (id: string, home: string, action: string, task: string) => featuresOf(id).pantry ? pantry.reserve(home, action, task) : undefined,
+    reservePantry: (id: string, home: string, action: string, task: string) => featuresOf(id).pantry ? pantry.claim(home, action, task) : undefined,
     systemHint: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).systemHint(spec, styleOf(spec.id)),
     dreamFraming: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).dreamFraming(spec),
     inspectPantry: (id: string, home: string) => featuresOf(id).pantry ? pantry.contents(home) : "",

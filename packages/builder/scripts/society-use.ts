@@ -17,7 +17,7 @@ export type Acted = (agent: string, text: string) => void;
 export interface UseHooks {
   onHomeAction?: (agent: string, place: string, room: string, prop: string, action: string, durationSec: number, taskId: string, toolId?: string, portionSec?: number) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
-  reservePantry?: (agent: string, place: string, action: string, taskId: string) => string | undefined;
+  reservePantry?: (agent: string, place: string, action: string, taskId: string) => string | { ingredient: string } | undefined;
   inspectPantry?: (agent: string, place: string) => string;
   onSleep?: ((agentId: string, nap: boolean) => string) | undefined;
   onCaffeine?: ((agentId: string) => void) | undefined;
@@ -106,12 +106,12 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const tool = prop.action === "cut cardboard" ? context.shears : findItem(tools, thingName) ?? tools[0];
       const work = { ...(tool && { toolId: tool.id }), agent: agentId, place: place.id, room: world.roomOf(agentId) ?? prop.room, prop: prop.prop, action: prop.action };
       // A paused plate is already served. A failed reservation must not discard paused work.
-      const missing = timed && !world.workProgress.served(work, world.seconds(), prop.selected)
+      const food = timed && !world.workProgress.served(work, world.seconds(), prop.selected)
         && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId);
-      if (missing) return missing;
+      if (typeof food === "string") return food;
       const period = timed ? world.workProgress.begin(work, world.seconds(), prop.durationSec, prop.selected) : undefined;
       world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room !== prop.room && { zone: prop.room }),
-        ...(tool && { toolId: tool.id }), ...(period ? { ...period, taskId } : { instant: true }) });
+        ...(food && { ingredient: food.ingredient }), ...(tool && { toolId: tool.id }), ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
       if (period) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, period.durationSec, taskId, tool?.id, period.portionSec);

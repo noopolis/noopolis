@@ -36,10 +36,10 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     if (!stock) return false;
     const label = itemOrAction.toLowerCase().replaceAll("_", " ");
     if (/\bboil water\b/.test(label)) return false;
-    const available = (...choices: Staple[]) => choices.find((item) => stock[item] > 0);
+    const available = (...choices: Staple[]) => choices.find((item) => free(homeId, item) > 0);
     const item = pantryStaple(label) ?? (/\bsnack\b/.test(label) ? available("fruit", "bread")
       : /\b(cook|cooking|heat food)\b/.test(label) ? available("vegetables", "lentils", "flour") : undefined);
-    if (!item || stock[item] <= 0) return false;
+    if (!item || free(homeId, item) <= 0) return false;
     stock[item] -= 1;
     log?.("pantry-consumed", { homeId, item, remaining: stock[item] });
     return true;
@@ -53,16 +53,26 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     "get snack": ["fruit", "bread", "milk"], cook: ["vegetables", "lentils", "pasta", "eggs", "flour"],
     "heat food": ["vegetables", "lentils", "pasta"], eat: ["prepared", "bread", "fruit", "milk"],
   };
+  // A held portion is still in physical stock until settlement. Do not offer it twice.
+  function free(homeId: string, item: Staple | "prepared") {
+    const total = item === "prepared" ? prepared.get(homeId) ?? 0 : kitchens.get(homeId)?.[item] ?? 0;
+    let reserved = 0;
+    for (const hold of pending.values()) if (hold.homeId === homeId && hold.ingredient === item) reserved++;
+    return total - reserved;
+  }
   function reserve(homeId: string, action: string, taskId: string) {
     const choices = ingredients[action], stock = kitchens.get(homeId);
     if (!choices || !stock) return;
-    const held = [...pending.values()].filter(r => r.homeId === homeId);
-    const ingredient = choices.find(item => {
-      const portions = item === "prepared" ? prepared.get(homeId) ?? 0 : stock[item];
-      return portions > held.filter(r => r.ingredient === item).length;
-    });
+    if (pending.has(taskId)) return "That task already has a portion.";
+    const ingredient = choices.find(item => free(homeId, item) > 0);
     if (!ingredient) return "No free portion for that. Check the fridge first.";
     pending.set(taskId, { homeId, ingredient, action });
+  }
+  function claim(homeId: string, action: string, taskId: string) {
+    const problem = reserve(homeId, action, taskId);
+    if (problem) return problem;
+    const held = pending.get(taskId);
+    return held && { ingredient: held.ingredient };
   }
   function settle(taskId: string, completed: boolean) {
     const reservation = pending.get(taskId);
@@ -103,20 +113,22 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     const stock = kitchens.get(homeId);
     if (room !== "kitchen" || !stock) return "";
     const empty = staples.filter((item) => stock[item] === 0);
-    const low = staples.filter((item) => stock[item] === 1);
+    const low = staples.filter((item) => free(homeId, item) === 1);
+    const busy = staples.filter((item) => stock[item] > 0 && free(homeId, item) === 0);
     const needs = [];
     if (empty.length) needs.push("out of " + empty.join(", "));
     if (low.length) needs.push("low on " + low.join(", "));
-    const ready = prepared.get(homeId);
+    if (busy.length) needs.push("last portions in use for " + busy.join(", "));
+    const ready = free(homeId, "prepared");
     if (ready) needs.push(ready + " prepared portion(s) ready to eat at the table");
     return needs.length ? "Kitchen pantry: " + needs.join(", ") + "." : "";
   }
 
   return {
-    consume, restock, describe, reserve, settle,
+    consume, restock, describe, reserve, claim, settle,
     contents(homeId: string) {
       const stock = kitchens.get(homeId);
-      return stock ? "In the kitchen (portions): " + staples.map(item => item + " " + stock[item]).join(", ") + ", prepared " + (prepared.get(homeId) ?? 0) + "." : "";
+      return stock ? "In the kitchen (available portions): " + staples.map(item => item + " " + free(homeId, item)).join(", ") + ", prepared " + free(homeId, "prepared") + "." : "";
     },
     stockOf(homeId: string) {
       const stock = kitchens.get(homeId);

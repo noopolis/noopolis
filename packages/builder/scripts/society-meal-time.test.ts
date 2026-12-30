@@ -10,7 +10,10 @@ function kitchen() {
   const { world, view } = setup();
   const fractions: number[] = [], consumed: unknown[] = [];
   const pantry = createPantrySystem({ homes: ["flat"], seed: "meal",
-    log: (kind, fields) => { if (kind === "pantry-consumed") consumed.push(fields); } });
+    log: (kind, fields) => {
+      if (kind === "pantry-consumed") consumed.push(fields);
+      if (fields.taskId) world.log("pantry", { action: kind, ...fields });
+    } });
   for (const food of ["fruit", "bread", "milk"]) while (pantry.consume("flat", food)) { /* empty */ }
   pantry.restock("flat", [{ label: "bread", count: 1 }]);
   consumed.length = 0;
@@ -25,7 +28,7 @@ function kitchen() {
   const eat = (id: string, requested = "eat") => {
     world.of(id).spot = "kitchen";
     return useThing(world, id, "table", requested, () => {}, {
-      checkHomeAction: tasks.occupied, reservePantry: (_agent, place, action, taskId) => pantry.reserve(place, action, taskId),
+      checkHomeAction: tasks.occupied, reservePantry: (_agent, place, action, taskId) => pantry.claim(place, action, taskId),
       onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, portionSec) {
         tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(portionSec && { portionSec }) });
       },
@@ -73,6 +76,7 @@ it("takes only one portion and credits only time actually eaten across two break
   const trace = buildBehaviorTrace({ worldEvents: world.record, durationSec: 640, simSecondsPerTick: 1 });
   const { activity } = auditBehavior(trace);
   expect(activity.errors).toEqual([]);
+  expect(auditBehavior(trace).portions).toMatchObject({ errors: [], claims: [{ item: "bread", consumed: 1, explicit: true }] });
   expect(activity.durations[0]).toMatchObject({ choice: { n: 1 }, remaining: { n: 2 }, completedActive: { p50: 600 } });
 });
 
@@ -89,4 +93,33 @@ it("releases an untouched portion and never lets an old plate feed somebody else
   time(1900);
   expect(eat("diego")).toContain("No free portion");
   expect(eat("lucia")).toContain("No free portion");
+});
+
+it("tells other diners what is still unclaimed at the table, including before the meal ends", () => {
+  const pantry = createPantrySystem({ homes: ["flat"], seed: "dinner" });
+  expect(pantry.reserve("flat", "cook", "cook")).toBeUndefined();
+  pantry.settle("cook", true);
+  expect(pantry.describe("flat", "kitchen")).toContain("1 prepared");
+  expect(pantry.claim("flat", "eat", "first")).toEqual({ ingredient: "prepared" });
+  expect(pantry.describe("flat", "kitchen")).not.toContain("ready to eat");
+  expect(pantry.contents("flat")).toContain("prepared 0");
+  expect(pantry.reserve("flat", "cook", "again")).toBeUndefined();
+  pantry.settle("again", true);
+  expect(pantry.describe("flat", "kitchen")).toContain("1 prepared");
+  pantry.settle("first", false);
+  expect(pantry.describe("flat", "kitchen")).toContain("2 prepared");
+  expect(pantry.describe("flat", "bedroom")).toBe("");
+});
+
+it("keeps the last reserved serving out of immediate consumption and a fridge inspection", () => {
+  const pantry = createPantrySystem({ homes: ["flat"], seed: "drink" });
+  while (pantry.consume("flat", "tea")) { /* empty */ }
+  pantry.restock("flat", ["tea"]);
+  expect(pantry.claim("flat", "make tea", "kettle")).toEqual({ ingredient: "tea" });
+  expect(pantry.consume("flat", "tea")).toBe(false);
+  expect(pantry.stockOf("flat")?.tea).toBe(1);
+  expect(pantry.contents("flat")).toContain("tea 0");
+  expect(pantry.describe("flat", "kitchen")).toContain("in use");
+  pantry.settle("kettle", false);
+  expect(pantry.consume("flat", "tea")).toBe(true);
 });
