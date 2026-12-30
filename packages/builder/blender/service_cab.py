@@ -1,7 +1,8 @@
 """Rounded commercial cabs with open glazing and the fleet seat contacts."""
 import math
+from service_fascia import nose as fascia
 from service_parts import (white, coal, seal, rubber, steel, aluminium, chrome, black, amber,
-                           pad, mirror, step, round_lamp, plate, shell)
+                           pad, mirror, step, shell)
 
 
 def seat(m, x, y, z, floor, ceiling):
@@ -70,7 +71,7 @@ def cab(m, tow, stripe):
     back,front=rear+.19,nose-.31-hood
     width=1.073 if tow else 1.005
     roof=width-.073
-    floor,contact,driver=(1.017,1.38,3.18) if tow else (.473,.867,1.42)
+    floor,contact,driver=(1.017,1.38,3.18) if tow else (.541,1.035,1.42)
     axle,r=(3.27,.39) if tow else (2.054,.37)
     shell(m,coal,[(rear,lower,floor,1.467),(nose-.08,lower,floor,1.467)],.055)
     for side in (-1,1):
@@ -79,6 +80,7 @@ def cab(m, tow, stripe):
     pad(m,white,((front+rear)/2,top-.074,0),(front-rear+.169,.149,2*roof+.029),.121,4)
     pad(m,coal,((front+rear)/2,top-.158,0),(front-rear+.125,.027,2*roof),.079)
     m.box(white,(rear+.035,(top+belt)/2,0),(.097,top-belt,2*roof),.038)
+    pad(m, seal, ((front+rear)/2,top-.136,0),(front-rear+.188,.035,2*roof+.044),.103,4)
     if not tow:
         shell(m,white,[(front-.08,belt-.1,belt+.054,width*1.97),
                        (nose-.137,belt-.209,belt-.042,width*1.947),
@@ -109,8 +111,13 @@ def cab(m, tow, stripe):
         for y,h,paint in bands:
             m.side(paint,(nose+rear-.09)/2,belt-y,z+side*.009,nose-rear-.147,h)
         if m.detail>=1:
+            # Door shut lines and the lower gasket follow the panel returns.
+            m.side(seal,rear+.109,(lower+belt)/2,z+side*.013,.009,belt-lower-.043)
+            m.side(seal,rear+.321,lower+.064,z+side*.012,.452,.011)
+            m.side(seal,(btm+rear)/2,belt-.017,z+side*.003,btm-rear-.138,.033)
             pad(m,seal,(rear+.314,belt-.287,z+side*.007),(.174,.059,.041),.016)
             m.side(amber,nose-.191,belt-.362,z+side*.013,.10,.045)
+            m.side(aluminium,rear+.314,belt-.286,z+side*.031,.123,.021)
             step(m,rear+.285,lower+.123,z,.517,.191)
             if tow:
                 step(m,rear+.285,lower+.386,z,.517,.19)
@@ -130,16 +137,4 @@ def cab(m, tow, stripe):
             x=btm-.02
             m.tube(black,(x+.035,belt+.022,.68*hand),(x+.065,belt+.103,.04*hand),.009)
         dash(m,btm-.119,floor,belt,width,-.48)
-    px=nose+.012
-    m.box(coal,(nose-.064,(belt-.21+lower)/2,0),(.162,belt-.21-lower,width*1.899),.057)
-    m.end(seal,px+.011,belt-.56,0,1.24,.459 if tow else .394)
-    for i in range(6 if m.near else 3):
-        m.box(steel if tow else aluminium,(px+.034,belt-.737+i*(.07 if m.near else .16),0),(.041,.032,1.236),.012)
-    for face in [-1,1]:
-        round_lamp(m,"head",px+.034,belt-.543,.805*face,.305,.199,1)
-        round_lamp(m,amber,px+.03,belt-.684,.805*face,.291,.051,1)
-        m.box(lower_paint,(nose-.016,belt-.336,.824*face),(.108,.177,.391),.036)
-    pad(m,steel if tow else chrome,(nose-.012,lower+.143,0),(.218,.265,width*2.045),.068)
-    m.end(black,nose+.099,lower+.128,0,.563,.17)
-    m.end(plate,nose+.103,lower+.128,0,.521,.119)
-    m.end(stripe,nose+.005,belt-.203,0,width*1.82,.123)
+    fascia(m,nose,lower,belt,width,lower_paint,tow)

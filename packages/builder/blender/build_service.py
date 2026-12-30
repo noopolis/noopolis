@@ -9,6 +9,7 @@ sys.path.insert(0,str(HERE))
 from fleet_mesh import Model
 from body_glb import write_glb
 from service_trucks import ambulance, flatbed
+from service_parts import aluminium, steel, rim, chrome, coal, seal
 
 LEVELS=("far","mid","near","close")
 
@@ -22,6 +23,13 @@ def build(name, level, out, scratch):
     else:
         wheels={"new-york-ambulance":ambulance,"flatbed":flatbed}[name](m)
     meshes=[piece.export(key) for key,piece in {"body":m,**wheels}.items()]
+    finishes={steel:(.36,.74),rim:(.32,.68),aluminium:(.38,.69),chrome:(.22,.84),
+              seal:(.78,.02),coal:(.68,.04),"cabglass":(.13,.21)}
+    for _,parts in meshes:
+        for label,_,fields,_ in parts:
+            finish=finishes.get(label.split("|")[0])
+            if finish:
+                fields[:]=[(u,v,*finish) for u,v,_,_ in fields]
     extras={"seats":{"body":m.seats},"wheels":{"body":m.wheels}}
     count=sum(len(part[3]) for _,parts in meshes for part in parts)
     path=out/(name+"-"+level+".glb")
