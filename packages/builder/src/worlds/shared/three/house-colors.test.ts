@@ -61,6 +61,21 @@ describe("HouseColorSurface", () => {
     expect(houseColorGableChunk).toContain("if(!dutch&&abs(N.y)>.08)return ink;");
   });
 
+  it("keeps an unmeasured brick wall of Amsterdam from pure red, under a name no uniform of the look has", () => {
+    expect(houseColorFacadeChunk).toContain("houseColorOn<1.5?dutchRed(base):base");
+    const [low, high] = /smoothstep\(([\d.]+),([\d.]+),ink\.r\/max/.exec(houseColorFacadeChunk)!.slice(1).map(Number) as [number, number];
+    const keep = Number(/dot\(ink,vec3\(\.299,\.587,\.114\)\)\),ink,([\d.]+)\)/.exec(houseColorFacadeChunk)![1]);
+    const ratio = ([r, g, b]: readonly [number, number, number]) => {
+      const t = Math.min(1, Math.max(0, (r / g - low) / (high - low))), red = t * t * (3 - 2 * t);
+      const grey = .299 * r + .587 * g + .114 * b, to = (v: number) => v + (grey + (v - grey) * keep - v) * red;
+      return to(r) / to(g);
+    };
+    // The reddest walls of the palette; the bricks of our photos have 1.1 to 1.57.
+    for (const wall of [[.5, .2, .16], [.42, .2, .15], [.6, .3, .22]] as const) expect(ratio(wall)).toBeLessThan(1.6);
+    const facade = new SceneMaterials().facade(true).fragmentShader;
+    for (const [, name] of facade.matchAll(/^(?:vec[234]|float|bool) (\w+)\(/gm)) expect(facade).not.toMatch(new RegExp(`uniform \\w+ ${name};`));
+  });
+
   it("gives the canal's mirror the measured colours, and leaves the plain walls of every other view alone", () => {
     const materials = new SceneMaterials(), mirror = materials.facade(false, false, false, true), plain = materials.facade();
     expect(mirror.defines["HOUSE_MIRROR"]).toBe(1);

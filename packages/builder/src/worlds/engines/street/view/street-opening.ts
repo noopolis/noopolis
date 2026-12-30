@@ -11,6 +11,7 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
 import { loadDoralDrawing } from "../three/doral-parts.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { loadYardLook } from "../three/city-yards-late.ts";
 import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -27,7 +28,7 @@ export const streetFurniture = (layout: string, artSet?: string): Promise<void> 
   const family = streetFamily(layout) || streetFamily(artSet);
   if (!family) return loadDoralDrawing(layout);
   return family === "amsterdam" && renderLook() === "detailed"
-    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
+    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam"), loadYardLook()]).then(() => {})
     : preloadStreetKit();
 };
 

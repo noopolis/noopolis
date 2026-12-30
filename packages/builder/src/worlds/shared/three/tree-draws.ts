@@ -15,6 +15,16 @@ const same = (a?: Int32Array | Uint8Array, b?: Int32Array | Uint8Array): boolean
   return true;
 };
 
+const sameShadow = (a: InstanceFrame | null, b: InstanceFrame | null): boolean => {
+  if (a === b) return true;
+  if (!a || !b || a.instances !== b.instances || a.groups.length !== b.groups.length) return false;
+  for (let i = 0; i < a.groups.length; i++) {
+    const ga = a.groups[i]!, gb = b.groups[i]!;
+    if (ga.model !== gb.model || !same(ga.trees, gb.trees)) return false;
+  }
+  return true;
+};
+
 export interface InstanceFrame {
   instances: Float32Array;
   groups: readonly TreeGroup[];
@@ -34,7 +44,7 @@ export class TreeDraws {
   draw(frame: InstanceFrame | null): readonly InstancedBufferGeometry[] {
     if (frame === this.frame && !this.restricted && !this.visibility?.active) return this.drawn;
     this.restricted = !!this.visibility?.active;
-    if (frame !== this.frame) this.generation++;
+    if (!sameShadow(frame, this.frame)) this.generation++;
     this.frame = frame;
     const used = new Set<Vertices>();
     this.drawn = (frame?.groups ?? []).map((group) => {

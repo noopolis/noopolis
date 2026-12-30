@@ -61,7 +61,7 @@ function lampSpot(x: number, z: number): [number, number] | undefined {
   return foot.some((p) => barred(...p) || inHouse(...p) || ways.onDrivableRoad(...p)) ? undefined : [px, pz];
 }
 
-type TileFile = { -readonly [K in keyof CityStreetTileFile]: number[][] };
+type TileFile = { -readonly [K in keyof CityStreetTileFile as Exclude<K, "y">]: number[][] } & Pick<CityStreetTileFile, "y">;
 const lampsAt: [number, number][] = [], others: { kind: StreetAssetKind; x: number; z: number }[] = [], open = new Map<string, TileFile>(), bodies = new BodyGrid();
 const keyAt = (x: number, z: number): [number, number] => [Math.floor((x - left) / index.tileSize), Math.floor((z - top) / index.tileSize)];
 const decoded = (key: string, file: TileFile): ReturnType<typeof decodeStreetTile> => {
