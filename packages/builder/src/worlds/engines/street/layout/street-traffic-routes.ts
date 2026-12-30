@@ -10,6 +10,7 @@ import { behindRed, queuedDistance, redAhead, type RoadSignalTiming } from "./st
 export type { RoadSignalTiming, RouteSignalStop } from "./street-signal-queue.ts";
 export { buildContinuousRoadRoutes as buildRoadRoutes, buildLegacyRoadRoutes, type RoadDriveSide, type ViewRoadRoute };
 import { SIM_STEP, type Drive, type RoadDrivers } from "./street-car-following.ts";
+import type { RoadRoom, Room } from "./street-road-room.ts";
 import { throughRoads, type ThroughRoads } from "./through-traffic.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
@@ -121,11 +122,28 @@ function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, coun
   return counts;
 }
 
+/** The room along a route, in steps of one unit, for the widest car: from just behind it to a few metres ahead. */
+const roomTables = new WeakMap<ViewRoadRoute, Float32Array>();
+function roomAlong(route: ViewRoadRoute, room: RoadRoom, driveSide: RoadDriveSide, scale: number): (dist: number) => Room {
+  const steps = Math.ceil(route.length) + 1, known = roomTables.get(route), table = known ?? new Float32Array(steps * 4).fill(NaN);
+  if (!known) roomTables.set(route, table);
+  const { length, width } = VEHICLE_SIZES.van, long = metres(length) * scale / 2, wide = metres(width) * scale / 2, out: [number, number, number, number] = [0, 0, 0, 0];
+  return (dist) => {
+    out[0] = out[2] = -Infinity; out[1] = out[3] = Infinity;
+    for (let k = Math.max(0, Math.floor(dist)); k < steps && k <= dist + 4; k++) {
+      if (Number.isNaN(table[k * 4]!)) { const [x, , z, h] = sampleRoadRoute(route, Math.min(k, route.length), driveSide, scale); table.set(room(x, z, h, long, wide), k * 4); }
+      for (let j = 0; j < 4; j++) out[j] = j % 2 ? Math.min(out[j]!, table[k * 4 + j]!) : Math.max(out[j]!, table[k * 4 + j]!);
+    }
+    return out;
+  };
+}
+
 /** The through traffic of a moment: the session's tick, and how many road ticks go by in one of it. */
 export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number }
 /** Warm-up and external-obstacle hook passed from road placement when drivers are active. */
 export interface FlowWarmUp {
   readonly jumped?: boolean | undefined;
+  readonly room?: RoadRoom | undefined;
   readonly block?: ((includeStatic: boolean, includeMoving: boolean, roadTick: number, fresh: boolean) => void) | undefined;
 }
 const THROUGH_SLOTS = 10_000;
@@ -203,6 +221,13 @@ export function visibleFlowVehicles(
     if (!fn) { fn = (d: number) => sampleRoadRoute(r, d, driveSide, scale); routeAtCache.set(r.index, fn); }
     return fn;
   };
+  const roomCache = new Map<number, (dist: number) => Room>();
+  const roomOf = (r: ViewRoadRoute): ((dist: number) => Room) | undefined => {
+    if (!warm?.room) return undefined;
+    let fn = roomCache.get(r.index);
+    if (!fn) roomCache.set(r.index, (fn = roomAlong(r, warm.room, driveSide, scale)));
+    return fn;
+  };
   const isOpenRoute = (r: ViewRoadRoute): boolean =>
     r.open ?? Math.hypot(r.points[0]! - r.points[r.points.length - 2]!, r.points[1]! - r.points[r.points.length - 1]!) > .5;
   const hopOf = (r: ViewRoadRoute) => {
@@ -270,7 +295,7 @@ export function visibleFlowVehicles(
         const activeAt = hopped ? samplerOf(active) : at, activeOpen = hopped ? isOpenRoute(active) : open;
         const drive: Drive | undefined = drivers && {
           id, place: baseDist, length: active.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open: activeOpen,
-          routeIdx: active.index, freeFlow: hopped, at: activeAt, hop: hopOf(active),
+          routeIdx: active.index, freeFlow: hopped, at: activeAt, hop: hopOf(active), room: roomOf(active),
           red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
         };
         let car = drive && drivers!.drive(drive);

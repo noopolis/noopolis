@@ -4,8 +4,11 @@
 // (prev -> next) footprints so following and crossing cars keep clear on every 30 Hz frame.
 import { ROAD_Y } from "./city-map-levels.ts";
 import { metres, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
-import { boxOverlap, SIM_STEP, type GridBody, type RoadDrivers } from "./street-car-following.ts";
+import { standAtStop, stopAhead, noteStop, stopsAfterJump, stopWords, type DueStop } from "./street-bus-stops.ts";
+import { SIM_STEP, type GridBody, type RoadDrivers } from "./street-car-following.ts";
+import type { RoadRoom } from "./street-road-room.ts";
 import type { RoadDriveSide } from "./street-route-loops.ts";
+import { gapBetween, hitsBodies } from "./street-transit-bodies.ts";
 
 export interface RoadTrafficPose {
   id?: string | undefined; vehicleId?: unknown; mode?: string | undefined; vehicleModel?: string | undefined;
@@ -22,7 +25,7 @@ interface TransitTrack {
   prevX: number; prevZ: number; prevCos: number; prevSin: number; prevH: number;
   schedX: number; schedZ: number; schedH: number; schedTick: number; vx: number; vz: number;
   targetX: number; targetZ: number; targetH: number; targetDist: number;
-  seenAt: number; stepped: boolean; waiting: boolean;
+  seenAt: number; stepped: boolean; stops: DueStop[]; trail: readonly (readonly number[])[]; frac: number;
 }
 interface TransitState {
   tracks: Map<string, TransitTrack>;
@@ -31,7 +34,6 @@ interface TransitState {
 }
 
 const stateByDriver = new WeakMap<() => void, TransitState>();
-const SWEEP = [.2, .4, .5, .6, .8] as const;
 const MAX_BUS_SWERVE_M = 4.6, MAX_TRAM_SHIFT_M = 1.48;
 const BRAKE_MPS2 = 3.6, ACCEL_MPS2 = 2.4, GAP_M = 1.4, SIDE_M = .16, PASS_M = .34;
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -90,43 +92,6 @@ const poseOf = (pt: readonly [number, number, number], swerve: number, dSw = 0, 
   return [bx - bs * swerve, bz + bc * swerve, Math.cos(h), Math.sin(h), h];
 };
 
-const gapBetween = (x: number, z: number, c: number, s: number, long: number, wide: number, o: GridBody, side: number): number => {
-  const dx = o.x - x, dz = o.z - z, along = dx * c + dz * s;
-  if (along <= 0) return Infinity;
-  const across = Math.abs(-dx * s + dz * c);
-  if (across > wide + o.long + o.wide + side) return Infinity;
-  const cos = Math.abs(c * o.cos + s * o.sin), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
-  if (across > wide + o.long * sin + o.wide * cos + side) return Infinity;
-  return along - long - o.long * cos - o.wide * sin;
-};
-
-const hitsBodies = (
-  bodies: readonly GridBody[], atRoad: number, x: number, z: number, c: number, s: number, long: number, wide: number,
-  pad: number, sx?: number, sz?: number, sc?: number, ss?: number, movePad = pad,
-): boolean => {
-  for (let i = 0; i < bodies.length; i++) {
-    const o = bodies[i]!;
-    if (o.hidden) continue;
-    const moved = o.turn === -2 && o.at === atRoad && (o.prevX !== o.x || o.prevZ !== o.z);
-    if (boxOverlap(x, z, c, s, long, wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) > 0) return true;
-    if (sx !== undefined || moved) {
-      const sp = moved ? movePad : Math.max(pad, movePad * .7);
-      const ax0 = sx ?? x, az0 = sz ?? z, ac0 = sc ?? c, as0 = ss ?? s;
-      const flipSelf = ac0 * c + as0 * s < 0 ? -1 : 1, asc = ac0 * flipSelf, ass = as0 * flipSelf;
-      const flipOther = moved && o.prevCos * o.cos + o.prevSin * o.sin < 0 ? -1 : 1;
-      const opc = o.prevCos * flipOther, ops = o.prevSin * flipOther;
-      if (moved && sx === undefined && boxOverlap(x, z, c, s, long, wide, o.prevX, o.prevZ, opc, ops, o.long, o.wide, pad) > 0) return true;
-      for (let k = 0; k < SWEEP.length; k++) {
-        const f = SWEEP[k]!, ax = ax0 + (x - ax0) * f, az = az0 + (z - az0) * f, ac = asc + (c - asc) * f, as = ass + (s - ass) * f, n = Math.hypot(ac, as) || 1;
-        const ox = moved ? o.prevX + (o.x - o.prevX) * f : o.x, oz = moved ? o.prevZ + (o.z - o.prevZ) * f : o.z;
-        const oc = moved ? opc + (o.cos - opc) * f : o.cos, os = moved ? ops + (o.sin - ops) * f : o.sin, on = Math.hypot(oc, os) || 1;
-        if (boxOverlap(ax, az, ac / n, as / n, long, wide, ox, oz, oc / on, os / on, o.long, o.wide, sp) > 0) return true;
-      }
-    }
-  }
-  return false;
-};
-
 /** Manages surface bus and tram motion synchronized to `drivers`'s `SIM_STEP` grid and interpolation alpha. */
 export interface RoadTransitController {
   step(roadTick: number, fresh: boolean, includeMoving: boolean, drivers: RoadDrivers): void;
@@ -143,6 +108,7 @@ export function prepareRoadTransit(
   tickSeconds: number,
   scale: number,
   reset: boolean,
+  roomAt?: RoadRoom,
 ): RoadTransitController {
   const key = drivers.clear, dm = metres(1) * scale, side = driveSide === "left" ? -1 : 1;
   let state = stateByDriver.get(key);
@@ -202,7 +168,7 @@ export function prepareRoadTransit(
         x, z, cos: c, sin: s, h, prevX: x, prevZ: z, prevCos: c, prevSin: s, prevH: h,
         schedX: x, schedZ: z, schedH: h, schedTick: renderTick, vx, vz,
         targetX: tx, targetZ: tz, targetH: th, targetDist: Math.hypot(tx - x, tz - z),
-        seenAt: stamp, stepped: false, waiting: Boolean(pose.waiting),
+        seenAt: stamp, stepped: false, stops: [], trail: [], frac,
       };
       state.tracks.set(id, prevTrack);
     } else {
@@ -211,8 +177,10 @@ export function prepareRoadTransit(
       const targetS = lastPt.s + Math.hypot(tx - lastPt.x, tz - lastPt.z);
       prevTrack.schedX = x; prevTrack.schedZ = z; prevTrack.schedH = h; prevTrack.schedTick = renderTick;
       prevTrack.vx = vx; prevTrack.vz = vz; prevTrack.targetX = tx; prevTrack.targetZ = tz; prevTrack.targetH = th;
-      prevTrack.targetDist = targetS; prevTrack.seenAt = stamp; prevTrack.waiting = Boolean(pose.waiting);
+      prevTrack.targetDist = targetS; prevTrack.seenAt = stamp;
     }
+    prevTrack.trail = trail ?? []; prevTrack.frac = frac;
+    noteStop(prevTrack.stops, pose, prevTrack.path[prevTrack.path.length - 1]!.s, renderTick);
   }
   for (const [id, tr] of state.tracks) if (tr.seenAt !== stamp) state.tracks.delete(id);
 
@@ -224,7 +192,8 @@ export function prepareRoadTransit(
     const maxLat = (tr.isTram ? MAX_TRAM_SHIFT_M : MAX_BUS_SWERVE_M) * dm;
     const latStep = .35 * dm;
     const latOrder: number[] = [];
-    for (let m = latStep; m <= maxLat + 1e-6; m += latStep) { latOrder.push(-side * m, side * m); }
+    const room = tr.isTram ? undefined : roomAt?.(tr.x, tr.z, tr.h, tr.long, tr.wide), left = room?.[2] ?? -Infinity, right = room?.[3] ?? Infinity;
+    for (let m = latStep; m <= maxLat + 1e-6; m += latStep) for (const sw of [-side * m, side * m]) if (sw >= left && sw <= right) latOrder.push(sw);
     for (const sw of latOrder) {
       const p = poseOf([tr.x, tr.z, tr.h], sw);
       if (!hitsBodies(bodies, atRoad, p[0], p[1], p[2], p[3], tr.long, tr.wide, pad)) {
@@ -232,14 +201,21 @@ export function prepareRoadTransit(
       }
     }
     // Otherwise hold back along -heading so trailing buses/trams queue cleanly behind leaders or junctions.
-    for (let back = 1 * dm; back <= 160 * dm; back += (back < 40 * dm ? 1 : 2) * dm) {
-      const nx = tr.x - tr.cos * back, nz = tr.z - tr.sin * back;
-      if (!hitsBodies(bodies, atRoad, nx, nz, tr.cos, tr.sin, tr.long, tr.wide, pad)) {
-        tr.x = nx; tr.z = nz; tr.prevX = nx; tr.prevZ = nz;
-        tr.path = [{ x: nx, z: nz, h: tr.h, s: 0 }, ...tr.path.map((pt) => ({ ...pt, s: pt.s + back }))];
-        tr.targetDist += back; tr.dist = 0; return;
-      }
+    const backTo = (x: number, z: number, h: number, back: number): boolean => {
+      const c = Math.cos(h), sn = Math.sin(h);
+      if (hitsBodies(bodies, atRoad, x, z, c, sn, tr.long, tr.wide, pad)) return false;
+      tr.x = tr.prevX = x; tr.z = tr.prevZ = z; tr.h = tr.prevH = h; tr.cos = tr.prevCos = c; tr.sin = tr.prevSin = sn;
+      tr.path = [{ x, z, h, s: 0 }, ...tr.path.map((pt) => ({ ...pt, s: pt.s + back }))];
+      for (const due of tr.stops) due.at += back;
+      tr.targetDist += back; tr.dist = 0; return true;
+    };
+    // The way it came is on its street, a straight line back may not be.
+    if (tr.trail.length > 1) for (let f = tr.frac - .02, back = 0, px = tr.x, pz = tr.z; f > 0; f -= .02) {
+      const [x, z, h] = sampleTrail(tr.trail, f);
+      back += Math.hypot(x - px, z - pz); px = x; pz = z;
+      if (back > .5 * dm && backTo(x, z, h, back)) return;
     }
+    for (let back = 1 * dm; back <= 160 * dm; back += (back < 40 * dm ? 1 : 2) * dm) if (backTo(tr.x - tr.cos * back, tr.z - tr.sin * back, tr.h, back)) return;
   };
 
   return {
@@ -256,7 +232,9 @@ export function prepareRoadTransit(
             const c = Math.cos(tr.schedH), s = Math.sin(tr.schedH);
             tr.x = tr.schedX; tr.z = tr.schedZ; tr.h = tr.schedH; tr.cos = c; tr.sin = s;
             tr.swerve = 0; tr.speed = 0; tr.dist = 0; tr.path = [{ x: tr.schedX, z: tr.schedZ, h: tr.schedH, s: 0 }];
-            const near = driversArg.near?.(tr.x, tr.z, tr.long + 14) ?? [];
+            tr.stops = stopsAfterJump(tr.stops);
+            // It starts on its timetable: a car in the way is moved by the warm-up, not the bus.
+            const near = (driversArg.near?.(tr.x, tr.z, tr.long + 14) ?? []).filter((o) => o.turn < 0);
             separateInitial(tr, near, roadTick);
             tr.prevX = tr.x; tr.prevZ = tr.z; tr.prevCos = tr.cos; tr.prevSin = tr.sin; tr.prevH = tr.h;
             tr.stepped = true;
@@ -268,7 +246,7 @@ export function prepareRoadTransit(
       }
       const prevT = st.steppedTick ?? (roadTick - SIM_STEP), dt = Math.max(1e-4, roadTick - prevT);
       const perTick = dm * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick, accel = ACCEL_MPS2 * perTick;
-      const gapLeft = GAP_M * dm, sidePad = SIDE_M * dm, passPad = PASS_M * dm, satPad = .14 * dm, movePad = .24 * dm;
+      const gapLeft = GAP_M * dm, sidePad = SIDE_M * dm, passPad = PASS_M * dm, satPad = .14 * dm, movePad = .24 * dm, passSlack = .04 * dm;
       const maxLat = Math.max(.18 * dm, Math.min(1.5 * dm, 2.4 * dm * tickSeconds * dt));
       const maxSpd = Math.max(14 * dm * tickSeconds, 2.2 * dm * Math.max(1, tickSeconds));
 
@@ -296,17 +274,22 @@ export function prepareRoadTransit(
 
         const basePt = sampleTrack(tr, tr.dist), [bx, bz, bh] = basePt, bc = Math.cos(bh), bs = Math.sin(bh);
         const maxSw = (tr.isTram ? MAX_TRAM_SHIFT_M : MAX_BUS_SWERVE_M) * dm;
-        let wantSw = 0, shiftL = 0, shiftR = 0;
+        const free = tr.isTram ? undefined : roomAt?.(bx, bz, bh, tr.long, tr.wide);
+        // As for the cars: 0 its own half of the street, 2 the whole street, 4 no limit where a parked vehicle closes it.
+        let wantSw = 0, shiftL = 0, shiftR = 0, passing = 0;
+        const within = (sw: number): number => Math.max(-maxSw, free?.[passing] ?? -Infinity, Math.min(maxSw, free?.[passing + 1] ?? Infinity, sw));
         for (let i = 0; i < bodies.length; i++) {
           const o = bodies[i]!;
           if (o.hidden) continue;
           const dx = o.x - bx, dz = o.z - bz, along = dx * bc + dz * bs, across = -dx * bs + dz * bc;
           const facing = bc * o.cos + bs * o.sin, absF = Math.abs(facing), sinF = Math.sqrt(Math.max(0, 1 - facing * facing));
           const oHalfL = o.long * absF + o.wide * sinF, oHalfW = o.long * sinF + o.wide * absF;
-          const clear = tr.wide + oHalfW + passPad;
+          const parked = free && o.turn === -1 && !o.speed, clear = tr.wide + oHalfW + (parked ? .2 * dm : passPad);
           if (!tr.isTram && o.turn === -1 && o.passable && along > -(tr.long + oHalfL + 1.5 * dm) && along < tr.long + oHalfL + 28 * dm && Math.abs(across) < clear) {
             // Parked vehicle in bus lane: steer toward the road-center side (-side) when centered so buses stay on carriageway.
-            const goLeft = Math.abs(across) < .35 * dm ? side > 0 : across >= 0;
+            const fitsL = !free || across - clear + passSlack >= free[2], fitsR = !free || across + clear - passSlack <= free[3];
+            passing = Math.max(passing, fitsL || fitsR ? 2 : 4);
+            const goLeft = fitsL !== fitsR ? fitsL : Math.abs(across) < .35 * dm ? side > 0 : across >= 0;
             if (goLeft) shiftL = Math.min(shiftL, across - clear);
             else shiftR = Math.max(shiftR, across + clear);
           } else if (facing < -.7 && along > -(tr.long + oHalfL + 1 * dm) && along < tr.long + oHalfL + 26 * dm && Math.abs(across) < clear) {
@@ -315,16 +298,18 @@ export function prepareRoadTransit(
             else shiftL = Math.min(shiftL, -share);
           }
         }
-        if (shiftL < 0 && shiftR === 0) wantSw = Math.max(-maxSw, shiftL);
-        else if (shiftR > 0 && shiftL === 0) wantSw = Math.min(maxSw, shiftR);
-        else if (shiftL < 0 && shiftR > 0) wantSw = Math.abs(shiftL) <= shiftR ? Math.max(-maxSw, shiftL) : Math.min(maxSw, shiftR);
+        if (shiftL < 0 && shiftR === 0) wantSw = within(shiftL);
+        else if (shiftR > 0 && shiftL === 0) wantSw = within(shiftR);
+        else if (shiftL < 0 && shiftR > 0) wantSw = within(Math.abs(shiftL) <= shiftR ? shiftL : shiftR);
         let nextSw = tr.swerve + Math.max(-maxLat, Math.min(maxLat, wantSw - tr.swerve));
 
         const remain = Math.max(0, endS - tr.dist);
         const schedSpd = Math.hypot(tr.vx, tr.vz);
         const catchSpd = Math.min(maxSpd, Math.max(schedSpd * 1.35, remain > 2 * dm ? 11 * dm * tickSeconds : remain / dt));
         let speed = Math.min(catchSpd, Math.max(tr.speed + accel * dt, remain / dt > 0 ? Math.min(remain / dt, 4 * dm * tickSeconds) : 0));
-        let most = remain;
+        const toStop = stopAhead(tr.stops, tr.dist);
+        let most = Math.min(remain, toStop);
+        if (toStop < remain) speed = Math.min(speed, Math.sqrt(2 * brake * toStop));
         const sx = bx - bs * nextSw, sz = bz + bc * nextSw;
         for (let i = 0; i < bodies.length; i++) {
           const o = bodies[i]!;
@@ -358,7 +343,7 @@ export function prepareRoadTransit(
         if (!chosen && nextSw !== tr.swerve) { const k = tryPose(way, tr.swerve); if (k) { chosen = k; nextSw = tr.swerve; } }
         if (!chosen && !tr.isTram && way > 0) {
           for (const dSw of [-side * maxLat, side * maxLat, -side * .6 * dm, side * .6 * dm]) {
-            const sw = Math.max(-maxSw, Math.min(maxSw, tr.swerve + dSw));
+            const sw = within(tr.swerve + dSw);
             const k = tryPose(way, sw); if (k) { chosen = k; nextSw = sw; break; }
           }
         }
@@ -373,6 +358,7 @@ export function prepareRoadTransit(
         }
         if (!chosen) { chosen = [tr.x, tr.z, tr.cos, tr.sin, tr.h]; nextSw = tr.swerve; way = 0; }
 
+        standAtStop(tr.stops, tr.dist + way, way < .01, dt, 2 * dm);
         tr.dist += way; tr.swerve = nextSw; tr.speed = way / dt;
         tr.x = chosen[0]; tr.z = chosen[1]; tr.cos = chosen[2]; tr.sin = chosen[3]; tr.h = chosen[4];
         // Trim stale breadcrumbs well behind the vehicle to keep memory bounded.
@@ -392,7 +378,7 @@ export function prepareRoadTransit(
         const ix = tr.prevX + (tr.x - tr.prevX) * alpha, iz = tr.prevZ + (tr.z - tr.prevZ) * alpha;
         const ih = mixBoxHeading(tr.prevH, tr.h, alpha);
         const stopped = tr.speed < .05 * dm * tickSeconds && Math.hypot(tr.x - tr.prevX, tr.z - tr.prevZ) < .02;
-        return { ...p, at: [ix, p.at[1] ?? ROAD_Y, iz], heading: ih, waiting: stopped || Boolean(p.waiting), moving: !stopped };
+        return { ...p, at: [ix, p.at[1] ?? ROAD_Y, iz], heading: ih, waiting: stopped, moving: !stopped, ...stopWords(tr.stops) };
       });
     },
   };

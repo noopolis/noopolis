@@ -19,6 +19,7 @@ import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
+import { kerbSpots } from "./city-parked-kerb.ts";
 import { packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
@@ -28,7 +29,7 @@ import type { Point2 } from "./street-path-types.ts";
 
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
-  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly [number, number, number, number][];
+  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly (readonly [number, number, number, number])[];
 }
 
 export interface SessionTrafficSignalMeta {
@@ -227,7 +228,7 @@ export function installCityRoadTraffic(
   session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
   // Through traffic does not follow what the residents choose, but a city without cars has none.
-  const busy = buildRoadRoutes(session.trafficRoad).routes.reduce((sum, route) => sum + route.busy, 0);
+  const { routes } = buildRoadRoutes(session.trafficRoad, plan.profile.driveSide), busy = routes.reduce((sum, route) => sum + route.busy, 0);
   if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
@@ -281,6 +282,9 @@ export function installCityRoadTraffic(
   for (const tp of plan.depots) if (registerTrafficPlace(tp) !== undefined) depotIds.push(tp.id);
   for (const tp of plan.taxiRanks) if (registerTrafficPlace(tp) !== undefined) rankIds.push(tp.id);
   if (!parkingIds.length) return false;
+  const doors = [...placeCoords, ...[...streets?.city.buildings?.values() ?? []].flatMap(({ entrance: at }): Point2[] => at && at.length > 2 ? [[at[0]!, at[2]!]] : [])];
+  const places = Object.values(session.trafficPlaces), kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places);
+  places.forEach((place, i) => { session.trafficPlaces![place.id] = { ...place, spots: kerbside[i]! }; });
 
   // 7. Declare Simfile 0.2 movement_profiles, access sets, policies and demand.
   const speedScale = worldUnitsPerMeter(residentScale);

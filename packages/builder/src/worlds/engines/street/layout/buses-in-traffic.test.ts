@@ -5,7 +5,7 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { frameTransition, prepareSession } from "../../../../simulation/live/index.ts";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, ROAD_Y } from "./city-map-levels.ts";
-import { boxOverlap } from "./street-car-following.ts";
+import { boxOverlap } from "./street-box-overlap.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
 
 const everywhere = [-1e6, 1e6, -1e6, 1e6] as const;
