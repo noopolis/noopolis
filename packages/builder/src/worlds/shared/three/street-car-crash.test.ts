@@ -92,7 +92,7 @@ test("twenty collisions keep at most twelve bent cars and dispose the oldest fir
 });
 
 test("crashTilt keeps all four wheels within 2 cm of the road even at heavy impact pitch and roll", () => {
-  for (const [rawDip, rawLean] of [[0.2, 0.2], [-0.2, -0.2], [0.06, -0.05]]) {
+  for (const [rawDip, rawLean] of [[0.2, 0.2], [-0.2, -0.2], [0.06, -0.05]] as const) {
     const [dip, lean, lift] = crashTilt(rawDip, rawLean);
     for (const axleZ of body.axles) for (const sideX of [-body.track / 2, body.track / 2]) {
       const wheelY = lift - axleZ * Math.sin(dip) + sideX * Math.sin(lean);
@@ -106,7 +106,7 @@ test("detailedCrash preserves crashed taxi body colour and roof sign, skips empt
   const fleet = { road: { taxi: { body: "#f0c832", sign: "#ffe055", stripe: "#1a1a1a" } } } as never;
   const out = detailedCrash([{
     id: "flow/taxi/0/1", mode: "taxi", at: [0, 0.316, 0], turn: [1, 0], scale: 1, step: 0, ink: [0, 0, 0], mesh: {} as never, fleet,
-    damage: { pose: { x: 0, z: 0, heading: 0, dip: 0.02, lean: 0, jerk: 0, share: 1, blink: true }, body, dents: sample.wreck, right: false },
+    damage: { pose: { x: 0, z: 0, heading: 0, dip: 0.02, lean: 0, jerk: [0, 0] as const, share: 1, blink: true }, body, dents: sample.wreck, right: false },
   }], [0, 2, 10]);
   assert.equal(out.cars.length, 1);
   assert.equal(out.cars[0]!.paintHex, 0xf0c832);
@@ -115,7 +115,7 @@ test("detailedCrash preserves crashed taxi body colour and roof sign, skips empt
   assert.equal(pieces.pools.length, 0);
   pieces.dispose();
   for (let i = 0; i < 40; i++) {
-    const p = personOf(`driver/${1000 + i}`);
+    const p = personOf(`driver/${1000 + i}`, false);
     assert.equal(p.bag, "none");
     assert.equal(p.cane, false);
   }
