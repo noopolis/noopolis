@@ -29,6 +29,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.lengthProfiles[1]?.counts[0] ?? 0, s.lengthProfiles[1]?.samples ?? 0] },
     { title: "Rapid exchanges", note: "Adjacent mutual turns within 30s that would need over 240 words per minute to finish before the next onset. Possible overlap.",
       values: (s: Summary) => [s.fast, s.reciprocal] },
+    { title: "Early access to words", note: "Word position in a listener’s prompt would require over 300 words/min, even allowing an extra tick. Older recordings use unique quotes, newer ones use verified IDs. A review cue, independent of any reply.",
+      values: (s: Summary) => [s.wordAccess.over300, s.wordAccess.checked] },
     { title: "Delayed reconsideration", note: "Over 30s and more than one tick without another prompt after a refusal. Recordings ending too soon are excluded. Another person may have helped.",
       values: (s: Summary) => [s.delayed, s.recoveryOpportunities] },
     { title: "No words got through", note: "Normal-volume lines where nobody caught words. Includes faint voices. Only lines with a hearing record identifier are counted.",

@@ -1,3 +1,4 @@
+import { wordAccess } from "./word-access.ts";
 import { equipmentWaits } from "./equipment-waits.ts";
 import { indoorWalks } from "./indoor-walks.ts";
 import { middleTurns } from "./middle-turns.ts";
@@ -194,7 +195,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    prompts, promptLinks, sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null, linkedInputs), duringTasks: taskConversation(trace, prompts),
+    prompts, promptLinks, wordAccess: wordAccess(trace, prompts), sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null, linkedInputs), duringTasks: taskConversation(trace, prompts),
     middleTurns: [null, 6].map(join => middleTurns(segments, join, linkedInputs)),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),

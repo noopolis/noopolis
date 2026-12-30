@@ -3,7 +3,7 @@ import type { HeadlessEvalReport } from "./headless-eval.ts";
 export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const ev = report.evaluation;
   const { embodiment, transfers, review, portions, checkout, conversation, actions, activity, decisions, questions } = report.audit;
-  const onset = conversation.onsetSec;
+  const onset = conversation.onsetSec, access = conversation.wordAccess;
   const { itemHistory, texts, storage } = report.audit;
   const inventory: Record<string, number> = {};
   for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
@@ -16,6 +16,12 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
     `  Speaker changes after hearing the previous line in this prompt ${conversation.promptLinkedOnsetSec.samples}, p50/p95 ${conversation.promptLinkedOnsetSec.p50 ?? "—"}/${conversation.promptLinkedOnsetSec.p95 ?? "—"}s`,
     `  Reciprocal turns within 30s needing over 240 wpm to finish before the next onset ${conversation.reciprocal.wouldExceed240.length}/${conversation.reciprocal.samples} (overlap possible)`,
+    ...(access.eligible ? [
+      `  Words in a decision · timing for ${access.checked}/${access.eligible} listener receipts · ${access.verified} verified by ID · ${access.rows.length - access.verified} unique quotes only`,
+      `    Over 240/300/360 words per minute even allowing one tick · ${access.over240}/${access.over300}/${access.over360} cases for review`,
+      ...access.rows.filter(r => (r.minimumWpm ?? 0) > 300).slice(0, 4).map(r =>
+        `    ${r.clock} ${r.agent} saw word ${r.position} of ${r.fullLength} from ${r.from} after ${r.elapsedSec}s · ${r.match}`),
+    ] : []),
     `  Same wording from different people in ≤3s, 5+ words ${conversation.sharedReplies.links.length}/${conversation.sharedReplies.opportunities} candidate pairs | prompts with speech already in progress ${conversation.sharedReplies.recorded ? conversation.sharedReplies.notices : "unknown"}`,
     ...(conversation.rhythm.available ? [
       `  Five consecutive starts in ≤6s ${conversation.rhythm.dense.length}/${conversation.rhythm.windows} | evenly spaced ${conversation.rhythm.regular.length} | multi-speaker windows, gaps ≤30s, windows can overlap`,

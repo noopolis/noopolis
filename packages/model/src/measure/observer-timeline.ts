@@ -94,6 +94,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     middleTurns: c.middleTurns.map(p => ({ joinWithinSec: p.joinWithinSec, all: p.all, linked: p.linked, recorded: p.recorded, modeled: p.modeled })),
     lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
       distance: p.distance, reference: p.reference?.counts ?? null })),
+    wordAccess: { eligible: c.wordAccess.eligible, verified: c.wordAccess.verified,
+      checked: c.wordAccess.checked, over300: c.wordAccess.over300 },
     references: c.referenceOnsets, fast: c.reciprocal.wouldExceed240.length, reciprocal: c.reciprocal.samples,
     texts: { timing: audit.texts.timing, sent: audit.texts.records.length, checked: audit.texts.checked, errors: audit.texts.errors.length,
       unlinked: audit.texts.unlinked, unverifiedReads: audit.texts.records.filter(r => r.status === "unverified-read").length,
@@ -160,6 +162,10 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
         + (r.shown ? " · entry shown at next prompt" : ""))),
     ...review.publicSound.events.map(e => pair({ earlier: e.t, t: Math.max(e.t, e.t + e.observedSec - (step ?? 1)) },
       "Street applause · " + e.notices.filter(n => n.prompt).length + "/" + e.notices.length + " in range received a prompt")),
+    ...c.wordAccess.rows.filter(r => (r.minimumWpm ?? 0) > 300).map(r => pair(r,
+      r.agent + " saw word " + r.position + " of " + r.fullLength + " from " + r.from + " after " + r.elapsedSec
+      + "s · " + (r.match === "verified" ? "verified prompt" : "unique quote only")
+      + " · over 300 words/min even allowing a tick")),
     ...c.sharedReplies.links.map(r => pair(r, r.first + " and " + r.next + " used the same " + r.words + " words"
       + (r.beforeAvailable ? " · second start before first line available" : ""))),
     ...c.rhythm.dense.map(r => pair(r, r.room + " · five starts in " + (r.t - r.earlier) + "s · " + r.speakers + " speakers"
