@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { blindFiles, clusteredTranscript, spokenTranscript } from "./blind-review.ts";
+import { blindFiles, clusteredTranscript, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
 
 test("only the words spoken aloud and comparable metadata survive a dialogue review", () => {
   const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 60, worldEvents: [
@@ -54,4 +54,22 @@ test("a timing probe keeps endpoints, counts, order, content and the clock grid,
   ]);
   expect(after).not.toContain("private");
   expect(() => clusteredTranscript({ ...trace, speech: trace.speech.slice(0, 2) })).toThrow("No interior");
+});
+
+test("exclude whole exchanges including an earlier turn, with independent clocks at each place", () => {
+  const say = (tick: number, place: string, agent: string, text: string, to?: string) =>
+    ({ tick, place, agent, kind: "say", text, ...(to && { to }) });
+  const trace = buildBehaviorTrace({ durationSec: 120, simSecondsPerTick: 1, worldEvents: [
+    say(0, "market", "a", "Before."), say(2, "other", "b", "Parallel."), say(30, "market", "c", "Excluded."),
+    say(60, "market", "a", "Replied."), say(91, "market", "a", "Later."),
+    say(95, "school", "d", "Addressed.", "c"), say(96, "school", "e", "Also excluded."),
+  ] });
+  const result = withoutSpeakers(trace, ["c"]);
+  expect(result).toMatchObject({ kept: 2, total: 7 });
+  expect(result.text).toContain("Parallel.");
+  expect(result.text).toContain("00:01:31");
+  expect(result.text).not.toMatch(/Before|Excluded|Replied|Addressed|Also excluded/);
+  expect(spokenTranscript(trace)).toContain("Excluded.");
+  expect(() => withoutSpeakers(trace, ["ghost"])).toThrow("participants");
+  expect(() => withoutSpeakers(trace, ["a", "b", "c"])).toThrow("remains");
 });

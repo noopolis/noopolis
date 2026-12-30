@@ -17,6 +17,33 @@ export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClo
   ].join("\n");
 }
 
+/** Sensitivity to one storyline. Keep or omit a whole local exchange, even
+ * when the named person appears late in it. Do not stitch adjacent replies. */
+export function withoutSpeakers(trace: BehaviorTrace, omit: readonly string[]) {
+  const spoken = trace.speech.filter(s => s.kind === "say");
+  const groups = new Map<string, typeof spoken>();
+  const drop = new Set<typeof spoken[number]>();
+  const finish = (group: typeof spoken) => {
+    if (group.some(s => omit.includes(s.agent) || (s.to && omit.includes(s.to))
+      || s.called?.some(id => omit.includes(id)))) for (const s of group) drop.add(s);
+  };
+  const known = new Set([...trace.state, ...trace.sense, ...spoken, ...trace.body?.spans ?? []].map(e => e.agent));
+  if (!omit.length || omit.some(id => !id || !known.has(id))) throw Error("Name recorded participants to omit.");
+  for (const s of spoken) {
+    const group = groups.get(s.place) ?? [];
+    const prior = group.at(-1);
+    if (prior && s.t - prior.t > 30) { finish(group); group.length = 0; }
+    group.push(s);
+    groups.set(s.place, group);
+  }
+  for (const group of groups.values()) finish(group);
+  const speech = spoken.filter(s => !drop.has(s));
+  if (!speech.length) throw Error("No spoken exchange remains after filtering.");
+  return { text: "Selected exchanges only. Entire conversations involving " + omit.join(", ")
+      + " as a speaker or addressee are omitted. Gaps can include omitted talk.\n" + spokenTranscript({ ...trace, speech }),
+    kept: speech.length, total: spoken.length };
+}
+
 /** A reviewer control. Cluster interior speech starts on the original tick grid. Never write
  * altered events into a recording, move words across minute boundaries or expose other channels. */
 export function clusteredTranscript(trace: BehaviorTrace): string {

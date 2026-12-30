@@ -4,19 +4,19 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { renderScreenplay } from "@noopolis/model";
-import { blindFiles, clusteredTranscript, spokenTranscript } from "../server/blind-review.ts";
+import { blindFiles, clusteredTranscript, spokenTranscript, withoutSpeakers } from "../server/blind-review.ts";
 import { matchedKey, reviewerSetting } from "../server/interaction-setting.ts";
 import { readBehaviorRun } from "../server/headless-eval.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   "timing-probe": { type: "boolean" }, matched: { type: "boolean" }, counterbalance: { type: "boolean" }, "speech-only": { type: "boolean" },
-  out: { type: "string" }, scene: { type: "string" },
+  "omit-speaker": { type: "string", multiple: true }, out: { type: "string" }, scene: { type: "string" },
 } });
 const sources = positionals.map(p => resolve(p));
 const probe = !!values["timing-probe"], paired = probe || !!values.counterbalance;
-if (!values.out || (probe ? sources.length !== 1 || values.matched : sources.length < 2)
+if (!values.out || values["omit-speaker"] && (!values["speech-only"] || probe) || (probe ? sources.length !== 1 || values.matched : sources.length < 2)
   || sources.length > 26 || new Set(sources).size !== sources.length) {
-  throw Error("Usage: pnpm eval:blind RUN_A RUN_B [RUN_C ...] --out NEW_DIRECTORY [--scene project.json] [--matched] [--speech-only] [--counterbalance]"
+  throw Error("Usage: pnpm eval:blind RUN_A RUN_B [RUN_C ...] --out NEW_DIRECTORY [--scene project.json] [--matched] [--speech-only [--omit-speaker ID ...]] [--counterbalance]"
     + "\n       pnpm eval:blind RUN --timing-probe --out NEW_DIRECTORY [--scene project.json]");
 }
 const out = resolve(values.out);
@@ -37,7 +37,9 @@ for (const source of sources) {
   const here = JSON.stringify([run.projectId, trace.startClock, trace.durationSec, trace.simSecondsPerTick, trace.openingAccountIds]);
   if (window && window !== here) throw Error("Compare runs of the same project, window, tick size and opening account roster.");
   window = here;
-  const text = probe || values["speech-only"] ? spokenTranscript(trace) : renderScreenplay(trace, { observableOnly: true });
+  const subset = values["omit-speaker"] && withoutSpeakers(trace, values["omit-speaker"]);
+  if (subset) process.stdout.write(source + " kept " + subset.kept + "/" + subset.total + " lines of speech.\n");
+  const text = subset?.text ?? (probe || values["speech-only"] ? spokenTranscript(trace) : renderScreenplay(trace, { observableOnly: true }));
   if (!text) throw Error("No observable events in " + source);
   const facts = await reviewerSetting(values.scene, run.projectId, manifest.comparison);
   entries.push({ source, text: facts + text });
