@@ -5,7 +5,7 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
   const { review, decisions, actions, activity, conversation } = audit;
   const { namedListeners: names, planStarts: plans, drinkReadiness: drinks } = review;
-  const { repeatedPhrases: phrases, repeatedPairs: pairs, sharedWording: shared } = conversation;
+  const { speechOverlap: overlap, repeatedPhrases: phrases, repeatedPairs: pairs, sharedWording: shared } = conversation;
   const { workSessions: work } = activity;
   const long = work.attention.periods.filter(p => p.observedSec > 440);
   const known = long.filter(p => p.recordedAtStart && p.wakes.every(w => w.source !== "unknown"));
@@ -23,6 +23,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     pairs: { eligible: pairs.eligible, opportunities: pairs.opportunities, hits: pairs.rows.length, unlocated: pairs.unlocated,
       exact: pairs.rows.filter(r => r.exact).length, shown: pairs.rows.filter(r => r.allShown).length, joined: pairs.joined,
       afterMinute: pairs.afterMinute, afterMinuteHits: pairs.rows.filter(r => (r.gap ?? 0) >= 60).length },
+    overlap: { recorded: overlap.recorded, modeled: overlap.modeled, cues: overlap.cues.totals, unknown: overlap.cues.unknown },
     shared: { eligible: shared.eligible, opportunities: shared.opportunities, simultaneous: shared.simultaneous,
       unlocated: shared.unlocated, hits: shared.rows.length, identical: shared.rows.filter(r => r.identical).length,
       shown: shared.rows.filter(r => r.shown).length, joined: shared.joined },

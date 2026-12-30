@@ -13,7 +13,7 @@ function parts<T extends ContextLine>(line: T) {
 /** A later speaker uses six words of a different voice in the same
  * channel. Keep every possible predecessor. A quotation, an ordinary
  * repair or two people with a shared plan can give the same result. */
-export function sharedWording<T extends ContextLine>(lines: readonly T[]) {
+export function crossSpeakerPhrases<T extends ContextLine>(lines: readonly T[]) {
   type Point = ReturnType<typeof parts<T>>;
   const recent = new Map<string, Point[]>();
   const rows: { next: T; matches: { first: T; identical: boolean; phrases: string[] }[] }[] = [];
@@ -41,7 +41,7 @@ export function sharedWording<T extends ContextLine>(lines: readonly T[]) {
 }
 
 export function sharedCounts(lines: readonly ContextLine[]) {
-  const { rows, ...counts } = sharedWording(lines);
+  const { rows, ...counts } = crossSpeakerPhrases(lines);
   return { ...counts, hits: rows.length, identical: rows.filter(r => r.matches.some(m => m.identical)).length };
 }
 
@@ -60,7 +60,7 @@ export function sharedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof 
   const lines = speech.filter(s => s.place && s.room && Number.isFinite(s.t)).map(s => ({
     s, room: JSON.stringify([s.place, s.room]), start: s.t, speaker: s.agent, text: s.text,
   })).sort((a, b) => a.start - b.start || (a.s.seq ?? 0) - (b.s.seq ?? 0));
-  const { rows, ...counts } = sharedWording(lines);
+  const { rows, ...counts } = crossSpeakerPhrases(lines);
   const evidence = rows.map(({ next: { s }, matches }) => {
     const sources = matches.map(({ first: { s: earlier }, identical, phrases }) => {
       const unique = earlier.line && !duplicate.has(earlier.line);

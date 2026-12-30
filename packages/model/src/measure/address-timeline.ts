@@ -3,6 +3,8 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string) => T) {
   const { review } = audit;
   return [
+    ...audit.conversation.speechOverlap.cues.rows.filter(r => r.words >= 8).map(r => pair(r,
+      r.agent + " spoke " + r.words + " words after a cue of ongoing speech at " + r.cue + " · " + r.others + " other voice(s)")),
     ...audit.conversation.sharedWording.rows.map(r => pair(r, r.agent + " shared wording with another speaker"
       + r.sources.map(p => " · " + p.agent + " at " + p.clock + (p.identical ? " · whole line" : " · six words")
         + (p.shown ? " · shared words shown at " + p.shown : " · prior exposure unverified")).join(""))),

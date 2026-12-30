@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
-import { sharedCounts, sharedWording } from "./shared-wording.ts";
+import { crossSpeakerPhrases, sharedCounts } from "./shared-wording.ts";
 
 const text = "Please give me the red book after breakfast.";
 const a = { speaker: "ada", room: "room", start: 0, text };
@@ -14,12 +14,12 @@ it("counts opportunities from a different speaker within 30s and treats simultan
     { ...b, text: "Give me the red book" }, { ...b, speaker: "" }])
     expect(sharedCounts([a, other])).toMatchObject({ opportunities: 0, hits: 0 });
   expect(sharedCounts([a, { ...b, text: "Could I have the book now?" }])).toMatchObject({ opportunities: 1, hits: 0 });
-  expect(() => sharedWording([b, a])).toThrow();
+  expect(() => crossSpeakerPhrases([b, a])).toThrow();
 });
 
 it("retains earlier matches when a more recent voice also used the phrase", () => {
   const latest = { ...c, start: 30 };
-  const r = sharedWording([a, { ...b, start: 21 }, { ...c, start: 23 }, latest]);
+  const r = crossSpeakerPhrases([a, { ...b, start: 21 }, { ...c, start: 23 }, latest]);
   expect(r.rows.at(-1)?.matches.map(m => [m.first.speaker, m.identical])).toEqual([["ada", true], ["ben", false]]);
 });
 
