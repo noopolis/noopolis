@@ -276,3 +276,33 @@ In V75 nine intervals between successive prompts in a continuous awake span with
 V76 (`63ccf9082`) uses the same clock in both drivers. A resident idle indoors can reconsider once, 12–20 seconds after speaking or pausing in response to heard words. A signal can win first. After the extra decision, conversation alone cannot keep renewing it. There is no compulsory action. The timing is an engineering hypothesis. The dinner corpus contains no hidden decision clock.
 
 The controlled replay crossed three residents with four starting seconds, company or solitude, and nine kinds of turn. In V75 zero of 48 speaking and listening cases got a new decision within 45 seconds. In V76 all 48 did, 13–20 seconds after speaking or listening. Speaking again produced no second early decision. All 24 interruptions took priority in both builds. Neither build gave an extra prompt in the other 144 cases covering ordinary waits, requested waits, time reminders, walking, active work and combined physical action with speech.
+
+## Six minutes with the return after talking
+
+V76 used 89 model calls. There were 88 decisions, 63 with an action and 25 waits. No command was rejected. The recording failed the solo speech check. Among 57 normal-volume lines there were 50 with a clear listener, five with only partial reception and two unheard. All four readers in the V70 comparison preferred V70 with moderate confidence.
+
+- **09:20** Bruno mentions his homework schedule at 09:20:15. There are 21 spoken lines, no moves and no timed task starts in this minute.
+- **09:21** Diego moves from the living room toward the kitchen at 09:21:23. Alma asks whether Bruno is coming at 09:21:46, mentioning his green pencil. The child's detail stands out to all four readers.
+- **09:22** At 09:22:14 Alma repeats the line. Diego's next utterance concerns flour and drawing. He does not establish whether Bruno is coming.
+- **09:23** There is one decision, no speech, no movement and no observed work.
+- **09:24** At 09:24:55 Bruno repeats his opening sentence after 148 seconds between speech starts across the scene.
+- **09:25** Julián starts resting at 09:25:31 and switches to a book at 09:25:50. Inés goes to the kitchen and brings up lentils. The book session continues at cutoff.
+
+Of 54 observed windows after speech, 46 had another decision and two led to an accepted physical choice. Of 19 after listening, 16 had a decision and none led to an accepted physical choice. Five more windows were cut short. The 13 decisions attributed to the new timer resulted in nine communication commands and four waits. Eleven contained the private pause cue. The two with newly delivered lines did not. A decision opportunity alone did not solve follow-through.
+
+Across 58 spoken lines, 18 reused six words from the same person in 47 opportunities, including ten whole lines. Three repeated pairs in 19 opportunities, six matches across speakers in 40 opportunities. All 15 starts with an ongoing speech cue were long. V77 (`96f69f932`) tests a prompt change in the same constrained protocol. It places current household actions next to the decision, even on updates that omit an unchanged room. It retains the existing alternatives and checks the room, tools and movement before listing household choices.
+
+## How much of the question reached the listener
+
+The [question check](../packages/model/src/measure/question-access.ts) examines a question inside a longer line. Require a unique speech ID, a listener's valid receipt and a verified prompt. Keep bystanders separate. The unit is one marked clause per listener. Words are whitespace tokens containing letters or digits, matched verbatim. A question mark may also be a separate token. Track it separately. The clause starts after a sentence boundary or at an opening question mark. Loose punctuation, abbreviations, quotes and several clauses on one token limit interpretation.
+
+In V76, Diego was in the kitchen. At 09:21:55 he received three of four words from Alma's 09:21:46 question. He waited. At 09:22:23 he received none of the four words from the repetition before speaking to her. Both cues included other words but omitted the question mark. Lucía got the first full line at 09:22:33. The ordinary question-window check correctly requires clear delivery. The new check exposes what remains inside partially heard lines. In 63 earlier recordings, 2,216 question clauses reached a directly addressed listener. Of the 119 inside partial lines, 36 were whole, 71 were fragments and 12 had no words from the question. The question mark was absent in 52.
+
+Run `pnpm --silent eval:question-access --reserved`. Use a marked question followed in the test input by a separate nearby utterance from the same person's transcript. The latter is the preceding utterance in the source, within 12 seconds. These are planted masks. They do not label actual human hearing. Count a word as certain only when every valid alignment includes that occurrence. Over 4,032 exhaustive masks from short sequences with repeated names, the result agreed with enumeration.
+
+| Dinner source | Pairs | Whole recovered | Ending removed, fragment recovered | Question removed, absent | Question removed, ambiguous | Wrong definite classification |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development | 2,201 | 2,201 | 2,201 | 2,121 | 80 | 0 |
+| Check | 3,008 | 3,008 | 3,008 | 2,895 | 113 | 0 |
+
+An additional repeated-word control was ambiguous on all 5,209 pairs. The hearing model separately uses nearby voices from the last minute as a proxy for crowd noise. It previously measured two minute labels, retaining a voice for up to 119 seconds or even past midnight. `8e7665674` measures up to 60 seconds from the start and clears the history at a clock reset. The one-metre whisper tests change band after 60 seconds. Alma and Diego were in different rooms. No causal claim about their exchange follows from this boundary fix.
