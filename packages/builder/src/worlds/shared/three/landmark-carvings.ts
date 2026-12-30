@@ -5,10 +5,11 @@ import {
 } from "three";
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
+import { readPortraits, type Portrait } from "./landmark-portraits.ts";
 import { phoneTier } from "./quality.ts";
 
 type Placement = readonly [name: string, ...transform: number[]];
-interface Casts { poses: Map<string, BufferGeometry>; normal: Texture }
+interface Casts { poses: Map<string, BufferGeometry>; normal: Texture; portraits?: Map<string, Portrait> }
 let library: WeakRef<Casts> | undefined, loading: Promise<Casts | undefined> | undefined;
 
 async function readCasts(): Promise<Casts | undefined> {
@@ -34,10 +35,15 @@ async function readCasts(): Promise<Casts | undefined> {
   return result;
 }
 
-function casts(): Promise<Casts | undefined> {
+function sharedCasts(): Promise<Casts | undefined> {
   const found = library?.deref();
   if (found) return Promise.resolve(found);
   return loading ??= readCasts().finally(() => { loading = undefined; });
+}
+
+async function casts(hall: boolean): Promise<Casts | undefined> {
+  const [kit, portraits] = await Promise.all([sharedCasts(), hall ? readPortraits() : undefined]);
+  return kit && portraits ? { ...kit, portraits } : kit;
 }
 
 // Poses are cut in forward, left, up coordinates. The building's mesh is forward, up, right.
@@ -46,13 +52,13 @@ function frame(m: readonly number[]): Matrix4 {
     -m[4]!, -m[5]!, -m[6]!, -m[7]!, 0, 0, 0, 1);
 }
 
-export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[], poses: Map<string, BufferGeometry>) {
+export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[], poses: Map<string, BufferGeometry>, portraits?: Map<string, Portrait>) {
   const old = base.index!, colours = base.getAttribute("color"), points = base.getAttribute("position");
   const order = new Uint32Array(old.count), start = sites.map(() => -1);
   const samples = sites.map(() => new Float32Array(16)), weights = sites.map(() => new Uint16Array(16));
   const lo = sites.map(() => Infinity), hi = sites.map(() => -Infinity);
   const siteOf = (k: number) => Math.round(colours.getW(k) * 255);
-  const parts = sites.map(() => ({ bounds: new Box3(), coarse: [] as number[], first: 0, end: 0, state: -1 }));
+  const parts = sites.map(() => ({ bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][], state: -1, level: -1 }));
   let stop = 0, total = 0, corners = 0;
   for (let i = 0; i < old.count; i += 3) {
     const id = siteOf(old.getX(i));
@@ -78,48 +84,60 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     samples[id]![b]! += colours.getY(k);
     weights[id]![b]!++;
   }
-  for (const [name] of sites) {
-    const pose = poses.get(name)!;
-    total += pose.getAttribute("position").count;
-    corners += pose.index!.count;
-  }
+  const groups = sites.map(([name, ...m]) => {
+    const replacement = portraits?.get(name);
+    const joined = name === "harp" && portraits?.has("panther");
+    const levels = joined ? [] : replacement?.levels ?? [poses.get(name)!];
+    for (const pose of levels) {
+      total += pose.getAttribute("position").count;
+      corners += pose.index!.count;
+    }
+    return { levels, place: replacement?.place ?? frame(m), slot: replacement?.slot };
+  });
   const pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), tangent = new Float32Array(total * 4);
   const uv = new Float32Array(total * 2), tint = new Uint8Array(total * 4), index = new Uint32Array(corners);
   const v = new Vector3(), n = new Vector3(), t = new Vector3();
   let first = 0, next = 0;
-  for (const [id, [name, ...m]] of sites.entries()) {
-    const part = parts[id]!;
-    part.first = next;
-    const pose = poses.get(name)!, a = pose.attributes, point = a["position"]!, tex = a["uv"]!, tan = a["tangent"]!;
-    const light = a["color"]!;
-    const place = frame(m), rotation = new Matrix3().getNormalMatrix(place);
-    const src = start[id]!, finish = Math.round(colours.getX(src) * 255), seed = Math.round(colours.getZ(src) * 255);
-    for (let i = 0; i < point.count; i++) {
-      const k = first + i;
-      v.fromBufferAttribute(point, i).applyMatrix4(place).toArray(pos, k * 3);
-      part.bounds.expandByPoint(v);
-      n.fromBufferAttribute(a["normal"]!, i).applyNormalMatrix(rotation).toArray(norm, k * 3);
-      t.fromBufferAttribute(tan, i).transformDirection(place).toArray(tangent, k * 4);
-      // Handedness uses the sign. Store the short-range visibility in the magnitude.
-      tangent[k * 4 + 3] = tan.getW(i) * (1 + light.getX(i));
-      uv[k * 2] = tex.getX(i);
-      uv[k * 2 + 1] = tex.getY(i);
-      const b = band(id, v.y), count = weights[id]![b]!;
-      const sky = count ? samples[id]![b]! / count : colours.getY(src);
-      tint[k * 4] = finish;
-      tint[k * 4 + 1] = Math.round(sky * 255);
-      tint[k * 4 + 2] = seed;
-      tint[k * 4 + 3] = 254;
+  for (const [id, { levels, place, slot }] of groups.entries()) {
+    const part = parts[id]!, rotation = new Matrix3().getNormalMatrix(place);
+    const src = start[id]!, finish = Math.round(colours.getX(src) * 255);
+    // Library seeds are below 251. Reserve the high values for the separate normal maps.
+    const seed = slot === undefined ? Math.round(colours.getZ(src) * 255) : 251 + slot;
+    for (const pose of levels) {
+      const a = pose.attributes, point = a["position"]!, tex = a["uv"], tan = a["tangent"];
+      const light = a["color"], bounds = new Box3(), begin = next;
+      for (let i = 0; i < point.count; i++) {
+        const k = first + i;
+        v.fromBufferAttribute(point, i).applyMatrix4(place).toArray(pos, k * 3);
+        bounds.expandByPoint(v);
+        n.fromBufferAttribute(a["normal"]!, i).applyNormalMatrix(rotation).toArray(norm, k * 3);
+        if (tan && tex) {
+          t.fromBufferAttribute(tan, i).transformDirection(place).toArray(tangent, k * 4);
+          tangent[k * 4 + 3] = tan.getW(i) * (1 + (light?.getX(i) ?? 1));
+          uv[k * 2] = tex.getX(i);
+          uv[k * 2 + 1] = tex.getY(i);
+        }
+        const b = band(id, v.y), count = weights[id]![b]!;
+        const sky = count ? samples[id]![b]! / count : colours.getY(src);
+        tint[k * 4] = finish;
+        tint[k * 4 + 1] = Math.round(sky * 255);
+        tint[k * 4 + 2] = seed;
+        tint[k * 4 + 3] = 254;
+      }
+      for (let i = 0; i < pose.index!.count; i++) index[next++] = first + pose.index!.getX(i);
+      part.ranges.push([begin, next]);
+      // Keep every level on the same ledge, even when packing rounds the feet differently.
+      const lift = lo[id]! - bounds.min.y;
+      for (let k = first; k < first + point.count; k++) pos[k * 3 + 1]! += lift;
+      bounds.min.y += lift;
+      bounds.max.y += lift;
+      part.bounds.union(bounds);
+      first += point.count;
     }
-    for (let i = 0; i < pose.index!.count; i++) index[next++] = first + pose.index!.getX(i);
-    part.end = next;
-    // A sub-millimetre rounding difference between the two packed meshes can leave a light slit.
-    const lift = lo[id]! - part.bounds.min.y;
-    for (let k = first; k < first + point.count; k++) pos[k * 3 + 1]! += lift;
-    part.bounds.min.y += lift;
-    part.bounds.max.y += lift;
-    first += point.count;
   }
+  // Fade both original silhouettes with the single combined bronze.
+  const animal = sites.findIndex(([name]) => name === "panther");
+  if (animal >= 0) for (const part of parts) if (!part.ranges.length) part.bounds.copy(parts[animal]!.bounds);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(pos, 3));
   geometry.setAttribute("normal", new BufferAttribute(norm, 3));
@@ -146,17 +164,21 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       const box = part.bounds;
       const state = !eye || box.distanceToPoint(eye) >= 30 ? 0 :
         box.getCenter(centre).distanceTo(eye) + centre.distanceTo(box.max) < 26 ? 2 : 1;
-      if (part.state !== state) changed = true;
+      const distance = state && part.ranges.length > 1 ? box.distanceToPoint(eye!) : 0;
+      const level = distance < 10 ? 0 : distance < 25 ? 1 : 2;
+      if (part.state !== state || part.level !== level) changed = true;
+      part.level = level;
       part.state = state;
     }
     if (!changed) return;
     let far = stop, near = 0;
-    for (const { state, coarse, first, end } of parts) {
+    for (const { state, coarse, ranges, level } of parts) {
       if (state < 2) {
         old.set(coarse, far);
         far += coarse.length;
       }
-      if (state) {
+      if (state && ranges.length) {
+        const [first, end] = ranges[level]!;
         detail.set(index.subarray(first, end), near);
         near += end - first;
       }
@@ -185,9 +207,13 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
   const base = building.geometry;
   base.addEventListener("dispose", () => { disposed = true; });
   const put = async () => {
-    const kit = await load();
+    const kit = await load(building.name === "Stone_konzerthaus");
     if (disposed || !kit) return;
-    const fitted = fittedCarvings(base, sites, kit.poses);
+    const fitted = fittedCarvings(base, sites, kit.poses, kit.portraits);
+    for (const { normal, slot } of kit.portraits?.values() ?? []) {
+      textures.push(normal);
+      for (const mat of materials) mat.uniforms["portrait" + slot] = { value: normal };
+    }
     select = fitted.select;
     const normal = kit.normal.clone();
     normal.needsUpdate = true;
