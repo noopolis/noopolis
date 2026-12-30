@@ -119,6 +119,12 @@ const altitudeM = (view: AxisView): number => view.perspective
   ? Math.max(0, (view.perspective.eye[1] ?? 20) * CITY_UNIT)
   : (view.w / Math.max(view.scale, 0.01)) * CITY_UNIT * 0.45;
 
+/** Ground contact shadow opacity for tree crowns: fades out at dusk and night so ovals never double-darken building shade. */
+export function treeShadeOpacity(elevation: number, shadowStrength: number, glow: number, drapeAlpha: number): number {
+  const directSun = Math.max(0, Math.min(1, (elevation - 14) / 18)) * Math.max(0, shadowStrength) * Math.max(0, 1 - glow);
+  return (0.26 - 0.06 * drapeAlpha) * directSun;
+}
+
 export class DoralAerialLayer {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -251,7 +257,8 @@ export class DoralAerialLayer {
     for (const mat of [this.treeMat, this.leafMat, this.carMat, this.wallMat, this.lineMat, ...this.roofMats]) mat.color.setRGB(gain * (1 - .1 * lighting.glow), gain, gain * (1 + .26 * lighting.glow), SRGBColorSpace);
     syncPbrCamera(this.camera, view, reach, this.eyeBuf);
     const [ex = 0, ey = 60, ez = 0] = view.perspective?.eye ?? [];
-    this.trees?.look(this.camera, wantLod, altM >= 60, view.perspective?.focal ?? 0, 0.62 - 0.40 * drapeAlpha, this.swap.standing);
+    const shade = treeShadeOpacity(lighting.sun?.elevation ?? 35, lighting.sun?.shadowStrength ?? 1, lighting.glow, drapeAlpha);
+    this.trees?.look(this.camera, wantLod, altM >= 60, view.perspective?.focal ?? 0, shade, this.swap.standing);
     this.parked?.sync(this.eyeBuf.set(ex, ey, ez), this.camera, finishedCars);
     this.lamps?.sync(lighting.glow, drapeAlpha);
     const { autoClear, sortObjects } = this.renderer;

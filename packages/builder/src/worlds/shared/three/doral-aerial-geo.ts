@@ -206,8 +206,8 @@ export function makeShadowDiscTexture(): CanvasTexture {
   c.width = 64; c.height = 64;
   const ctx = c.getContext("2d")!;
   const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 31);
-  grad.addColorStop(0, "rgba(18, 28, 16, 0.52)");
-  grad.addColorStop(0.55, "rgba(20, 30, 18, 0.30)");
+  grad.addColorStop(0, "rgba(18, 28, 16, 0.42)");
+  grad.addColorStop(0.55, "rgba(20, 30, 18, 0.22)");
   grad.addColorStop(1, "rgba(20, 30, 18, 0.0)");
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
   const tex = new CanvasTexture(c);

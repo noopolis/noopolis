@@ -78,11 +78,11 @@ export class DoralAirTrees {
       }));
     });
 
-    const mat = new MeshBasicMaterial({ map: makeShadowDiscTexture(), transparent: true, opacity: 0.62, depthWrite: false }), at = new Matrix4();
+    const mat = new MeshBasicMaterial({ map: makeShadowDiscTexture(), transparent: true, opacity: 0.26, depthWrite: false }), at = new Matrix4();
     this.shade = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, Math.max(1, shadows.length));
     shadows.forEach((s, j) => {
-      at.makeTranslation(s.x - s.h * 0.56, GROUND_Y + 0.042, s.z - s.h * 0.28);
-      this.shade.setMatrixAt(j, at.multiply(rotM.makeRotationY(0.45)).multiply(sclM.makeScale(s.cr * 1.45, 1, s.cr * 0.95)));
+      at.makeTranslation(s.x - s.h * 0.26, GROUND_Y + 0.042, s.z - s.h * 0.14);
+      this.shade.setMatrixAt(j, at.multiply(rotM.makeRotationY(0.45)).multiply(sclM.makeScale(s.cr * 1.15, 1, s.cr * 0.80)));
     });
     this.shadeOnGround = shadows.filter((t) => !hasFinishedPalms(t.x, t.z)).length;
     this.shade.renderOrder = -1; this.shade.frustumCulled = false;

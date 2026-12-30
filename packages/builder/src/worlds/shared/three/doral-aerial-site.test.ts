@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { DORAL_PLACEMENTS } from "./doral-entrance-placements.ts";
 import { buildAerialHouses } from "./doral-aerial-buildings.ts";
+import { treeShadeOpacity } from "./doral-aerial-layer.ts";
 import { bayLines } from "./doral-parked-cars.ts";
 import { expect, test } from "vitest";
 
@@ -88,4 +89,15 @@ test("the clubhouse above the pool keeps the lighter plaster and continuous wind
     expect(paint.getZ(i) / paint.getX(i)).toBeGreaterThan(.85);
   }
   club.dispose(); wing.dispose();
+});
+
+test("tree shadow discs stay soft at midday and fade out completely at dusk and night", () => {
+  const noonEye = treeShadeOpacity(39.83, 1, 0, 0);
+  const noonAir = treeShadeOpacity(39.83, 1, 0, 1);
+  expect(noonEye).toBeGreaterThan(0.2);
+  expect(noonEye).toBeLessThanOrEqual(0.26);
+  expect(noonAir).toBeLessThan(noonEye);
+  expect(treeShadeOpacity(12, 0.7, 0.05, 0)).toBe(0);
+  expect(treeShadeOpacity(14, 1, 0, 0)).toBe(0);
+  expect(treeShadeOpacity(-10, 0, 1, 0)).toBe(0);
 });
