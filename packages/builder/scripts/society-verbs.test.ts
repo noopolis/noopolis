@@ -211,7 +211,7 @@ describe("the eight verbs in a cafe", () => {
     };
     const view: WorldView = { time: "07:20", minute: 440, places: [{ id: "home", name: "Flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } };
     const agents = [agent("mara", "Mara"), agent("julian", "Julián")];
-    const places = [worldPlace({ id: "home", name: "Flat", kind: "home", bundles: [{ bundle: "room-with-rules", params: { spots: ["dining table"] } }] })];
+    const places = [worldPlace({ id: "home", name: "Flat", kind: "home", bundles: [{ bundle: "room-with-rules", params: { spots: ["dining table", "bathroom mirror"] } }] })];
     const spots: string[] = [], wakes: string[] = [];
     const stale: { reason?: string } = {};
     const world = createWorld({ seed: "home-go", agents, places, view, wake: (id, why) => wakes.push(id + ":" + why) });
@@ -228,11 +228,25 @@ describe("the eight verbs in a cafe", () => {
     world.settle(new Map());
 
     // Bathroom is occupied by Mara, so Julián is turned away politely.
-    expect(await call("julian", "go", { to: "bathroom" })).toBe("The bathroom door is shut — Mara is inside.");
+    for (const to of ["bathroom mirror", "bathroom"]) {
+      const reply = await call("julian", "go", { to });
+      expect(reply).toContain("The bathroom door is shut.");
+      expect(reply).not.toContain("Mara");
+      expect(world.roomOf("julian")).toBe("kitchen");
+    }
+    expect(await call("julian", "wait", { for: "bathroom" })).toBe("You wait for bathroom.");
+    const previous = new Map(agents.map(a => [a.id, "home"]));
+    world.settle(previous);
+    expect(world.of("julian").notes).toEqual([]);
     // Mara walks into the kitchen: emits onSpot, reports Julián is there, and wakes Julián.
     expect(await call("mara", "go", { to: "kitchen" })).toBe("You walk into the kitchen. Here: Julián.");
     expect(spots).toEqual(["mara@home:kitchen"]);
     expect(wakes).toContain("julian:entered room");
+    world.settle(previous);
+    world.settle(previous);
+    expect(world.of("julian").notes).toEqual(["You heard the bathroom door open."]);
+    expect(world.of("julian").waitingFor).toBeUndefined();
+    expect(world.of("mara").notes).toEqual([]);
     world.of("julian").spot = "kitchen";
     expect(await call("julian", "go", { to: "dining table" })).toBe("You are at the dining table.");
     expect(world.roomOf("julian")).toBe("kitchen");

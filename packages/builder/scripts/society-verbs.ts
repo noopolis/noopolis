@@ -230,10 +230,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const agent = me();
         if (world.zoneOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
         if (walking()) return "You are still walking to the " + agent.spot + ".";
-        if (homeRoom === "bathroom") {
-          const occupant = [...world.state.keys()].find((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && world.roomOf(other) === "bathroom");
-          if (occupant) { options.onBlocked?.(agentId, "bathroom door shut"); return "The bathroom door is shut — " + world.nameOf(occupant) + " is inside."; }
-        }
+        const blocked = homeRoom === "bathroom" && world.bathroomRefusal(agentId);
+        if (blocked) return blocked;
         world.roomWalks.set(agentId, world.seconds());
         Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
@@ -255,6 +253,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const changedRoom = zone && zone !== world.zoneOf(agentId);
         if (changedRoom) {
           if (walking()) return "You are still walking to the " + agent.spot + ".";
+          const blocked = zone === "bathroom" && world.bathroomRefusal(agentId);
+          if (blocked) return blocked;
           world.roomWalks.set(agentId, world.seconds());
         }
         const outside = place.setup.spots.find((entry) => entry.name === spot)?.outside === true;

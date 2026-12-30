@@ -1,3 +1,4 @@
+import { bathroomAccess } from "./society-bathroom.ts";
 // World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
   addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, homeRoomForArea, openPlanHome, heldItemBundles, madeItem, openAccount, placeSetup, spotDistance,
@@ -136,6 +137,7 @@ export function createWorld(options: WorldOptions) {
   const studios = new Set(options.places.filter(p => p.kind === "home" && openPlanHome(p.setup)).map(p => p.id));
   const zoneOf = (id: string): string | undefined => placeOf(id)?.kind !== "home" ? undefined : state.get(id)?.outside ? "outside" : homeRoomOf("home", state.get(id)?.spot, view.where(id).activity, isSleeping(id)) ?? "living room";
   const roomOf = (id: string) => homeRoomForArea(zoneOf(id), studios.has(placeOf(id)?.id ?? ""));
+  const bathroom = bathroomAccess(state, placeOf, roomOf, isSleeping, options.wake, () => clockSec(view));
   const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
@@ -200,6 +202,7 @@ export function createWorld(options: WorldOptions) {
       const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;
       if (goal && view.time >= goal.padStart(5, "0")) { agent.waitingFor = undefined; options.wake(id, "it is " + goal); }
     }
+    bathroom.settle();
     passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
   }
   /** Says a line aloud where the speaker stands (or while passing someone on stairs/street). */
@@ -377,7 +380,7 @@ export function createWorld(options: WorldOptions) {
       return undefined;
     },
     time: (): string => view.time,
-    walkWith, roomWalks, seconds: () => clockSec(view),
+    bathroomRefusal: bathroom.refusal, walkWith, roomWalks, seconds: () => clockSec(view),
     minute: (): number => view.minute,
     /** How many messages of a room an agent has read. */
     cursor: (agent: string, room: string): number => cursors.get(agent + "/" + room) ?? 0,
