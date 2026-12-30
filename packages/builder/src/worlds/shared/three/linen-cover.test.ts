@@ -172,3 +172,15 @@ test("the pillow centres and the foot of the duvet follow both sleepers", () => 
     assert.ok(height(sheet, side * .37, 1.68, .035) > .3);
   }
 });
+
+test("the shared cover drops between occupied berths without collapsing on the shoulders", () => {
+  const state = linenAt(plan, 180);
+  for (const minute of [180, 190, 1415]) {
+    const loads = weights(state, new Map(berths.map(b => [b.id, bedMotion(b.cover, b.id, minute)])), .709);
+    const sheet: number[][] = [];
+    drape((x, y, z) => sheet.push([x, y, z]), 1.86, state, loads, 0, true);
+    const middle = sheet.filter(p => Math.abs(p[0]!) < .01 && p[2]! > .44 && p[2]! < .92);
+    assert.ok(middle.length && Math.max(...middle.map(p => p[1]!)) < .07);
+    for (const side of [-.37, .37]) assert.ok(height(sheet, side, .39) > .244);
+  }
+});

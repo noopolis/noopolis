@@ -12,6 +12,7 @@ import type { TrafficItem } from "./scene-input.ts";
 interface Work { fixture: PlacedFixture; hands: ReturnType<typeof washing>; wearing?: TrafficItem }
 export class FlatTasks {
   readonly tending = new Map<string, TrafficItem>();
+  private readonly hanging = washing(0, false).tools;
   private readonly working = new Map<string, Work>();
   private readonly tools = new Map<PlacedFixture, Tools>();
 
@@ -67,7 +68,12 @@ export class FlatTasks {
     for (const work of this.working.values()) if (work.fixture === f && work.wearing) return true;
     return false;
   }
-  emit(list: Object3D[], material: RawShaderMaterial): void {
+  emit(list: Object3D[], material: RawShaderMaterial, basin?: PlacedFixture): void {
+    if (basin && !this.using(basin)) {
+      let tools = this.tools.get(basin);
+      if (!tools) this.tools.set(basin, tools = new Tools(material));
+      tools.show(list, basin, this.hanging);
+    }
     for (const { fixture, hands, wearing } of this.working.values()) {
       if (!wearing) continue;
       let tools = this.tools.get(fixture);
