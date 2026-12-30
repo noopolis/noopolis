@@ -307,11 +307,16 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         ok: true, result: (ev.reserved ? "collected reserved " : "picked ") + str(ev.item), item: str(ev.item), section: sec, to: "",
         amount: finite(ev.price) ? ev.price : 0, inspectedBeforePick: Boolean(sec && seen?.has(sec.toLowerCase())),
       });
+    } else if (agent && (kind === "return-item" || kind === "abandon-basket")) {
+      action.push({ t: seconds, seq, clock, agent, verb: kind, place: evPlace, room: evRoom, spot: evSpot, item: str(ev.item),
+        ok: true, result: kind, section: evSpot, to: "", amount: 0, inspectedBeforePick: false });
     } else if (kind === "bank" && agent) {
       const actName = str(ev.action);
       const inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
       action.push({
         t: seconds, seq, clock, agent, verb: "bank", place: evPlace, room: evRoom, spot: evSpot,
+        ...(/^pay basket\b/i.test(actName) && { checkout: { id: str(ev.payment), method: str(ev.from), party: str(ev.party),
+          structured: Array.isArray(ev.goods), priced: ev.basketVersion === 1 } }),
         ok: true, result: actName, item: str(ev.item), section: evSpot, to: str(ev.to),
         amount: finite(ev.sum) ? ev.sum : 0, inspectedBeforePick: inspected,
       });

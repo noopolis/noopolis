@@ -154,7 +154,7 @@ describe("2D floor plan & dynamics renderer", () => {
       { ...scene, tick: 0, kind: "heard", agent: "julian", line: "l1", band: "clear" },
       { ...scene, tick: 0, kind: "verb", agent: "mara", verb: "say", ok: true },
       { ...scene, tick: 0, kind: "decided", agent: "mara", outcome: "acted" },
-      { ...scene, tick: 1, kind: "wake", agent: "julian", heardLines: ["l1"] },
+      { ...scene, tick: 1, kind: "wake", agent: "julian", heardLines: ["l1"], text: "Mara said: “Hey, tea?”" },
       { ...scene, tick: 1, kind: "verb", agent: "julian", verb: "wait", ok: true },
       { ...scene, tick: 1, kind: "decided", agent: "julian", outcome: "wait" },
     ] });

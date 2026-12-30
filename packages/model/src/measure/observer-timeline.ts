@@ -75,7 +75,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
-    storage: audit.storage, transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null).length,
+    checkout: audit.checkout, storage: audit.storage, transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null).length,
     attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
   };
   const pair = (row: { earlier: number; t: number }, label: string) => ({
@@ -86,6 +86,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const pairs = [
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
+    ...audit.checkout.attempts.flatMap(r => r.firstPick === null ? [] : [pair({ earlier: r.firstPick, t: r.t },
+      r.agent + " · basket $" + r.pickedTotal + ", charged $" + r.amount + " · " + r.status)]),
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · itemized " + r.unpackedUnits + ", inventory added " + r.pantryUnits)),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),

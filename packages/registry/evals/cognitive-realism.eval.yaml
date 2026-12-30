@@ -69,7 +69,7 @@ rules:
     gate: true
 
   - id: checkout
-    name: Successful payments reach the ledger and cash works without a personal account
+    name: Purchases match picks, returns, charges and receipts, and cash works without a personal account
     kind: distribution
     category: action
     stream: action

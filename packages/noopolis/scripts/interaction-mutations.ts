@@ -147,6 +147,24 @@ const edits: Edit[] = [
     go.place = "another destination";
     return true;
   } },
+  { name: "overcharge basket", gate: "checkout", change(t) {
+    const payment = t.action.find(a => a.checkout && a.amount > 0 && t.action.some(p => p.verb === "pick" && p.agent === a.agent));
+    if (!payment) return false;
+    payment.amount *= 10;
+    return true;
+  } },
+  { name: "double-charge basket", gate: "checkout", change(t) {
+    const payment = t.action.find(a => a.checkout?.id && a.amount > 0);
+    if (!payment) return false;
+    t.action.splice(t.action.indexOf(payment) + 1, 0, { ...payment });
+    return true;
+  } },
+  { name: "swap paid item", gate: "checkout", change(t) {
+    const purchase = t.stockChanges?.find(g => g.kind === "purchased" && g.source === "ledger");
+    if (!purchase) return false;
+    purchase.item += " (swapped)";
+    return true;
+  } },
   { name: "lose checkout payment", gate: "checkout", change(t) {
     const payment = t.action.find(a => a.verb === "bank" && /^pay basket\b/i.test(a.result));
     if (!payment) return false;

@@ -185,7 +185,7 @@ function restoreEntry(entry: BasketItem, qty: number) {
 
 export function abandonBasket(floor: ShopFloor, id: string) {
   for (const entry of floor.baskets.get(id) ?? []) restoreEntry(entry, entry.qty);
-  floor.baskets.delete(id);
+  return floor.baskets.delete(id);
 }
 
 /** Resolves a shopper's natural destination ("aisle 1", "dairy", "checkout") to a section on this shop floor. */
@@ -343,7 +343,8 @@ export function payBasketAtTill(
   world.log("bank", {
     agent: agentId, from: method, to: "place", sum: total, party, thing: "checkout till", action: "pay basket " + how,
     payment: paymentId(nextPaymentNumber(world.record)), place: place.id, item: bought.join(", "),
-    goods: basket.map(e => ({ label: e.item.label, count: e.qty, ...(e.hold?.note && { note: e.hold.note }) })),
+    basketVersion: 1, goods: basket.map(e => ({ label: e.item.label, count: e.qty, unitPrice: e.item.price,
+      reserved: !!e.reserved, ...(e.hold?.note && { note: e.hold.note }) })),
     sellerBalance: world.accounts.get(party)?.balance ?? total,
     buyerBalance: method === "cash" ? cashLeft : done.account?.balance ?? 0,
   });

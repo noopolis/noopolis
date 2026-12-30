@@ -158,7 +158,7 @@ export function createWorld(options: WorldOptions) {
       const now = placeOf(id)?.id;
       if (now === previous.get(id)) continue;
       const oldShop = previous.get(id) ? shopFloors.get(previous.get(id)!) : undefined;
-      if (oldShop) abandonBasket(oldShop, id);
+      if (oldShop && abandonBasket(oldShop, id)) log("abandon-basket", { agent: id, place: previous.get(id) });
       const hereNow = placeOf(id);
       agent.place = now;
       agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow))) ? postSpot(hereNow) : previous.size > 0 && shopFloorOf(hereNow) ? "entrance" : previous.size > 0 && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;

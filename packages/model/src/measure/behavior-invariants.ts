@@ -1,3 +1,4 @@
+import { checkoutEvidence } from "./checkout-evidence.ts";
 // Whole-run measures a single-row filter cannot express: failure rates, stillness, room hops and System 2 share.
 // Eval packs name them as a distribution rule's `metric`.
 import { promptEvidence } from "./hearing-evidence.ts";
@@ -7,7 +8,7 @@ import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evide
 
 import { storageEvidence } from "./storage-evidence.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
-import { checkoutEvidence, transferEvidence } from "./interaction-continuity.ts";
+import { transferEvidence } from "./interaction-continuity.ts";
 import { addressedDelivery, decisionEvidence, questionDelivery } from "./behavior-audit.ts";
 
 export interface MetricOptions {
@@ -151,7 +152,7 @@ export const TRACE_METRICS = {
   },
   "checkout-integrity": (trace: BehaviorTrace) => {
     const { attempts, errors } = checkoutEvidence(trace);
-    return integrity(attempts.length, errors, "recorded checkout attempts");
+    return integrity(Math.max(attempts.length, errors.length), errors, "recorded checkouts");
   },
   "transfer-integrity": transferIntegrity,
   "task-integrity": taskIntegrity,

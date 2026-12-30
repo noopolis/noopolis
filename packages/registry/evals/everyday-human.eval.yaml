@@ -68,6 +68,22 @@ rules:
     metric: task-integrity
     gate: true
 
+  - id: checkout
+    name: Purchases match picks, returns, charges and receipts, and cash works without a personal account
+    kind: distribution
+    category: action
+    stream: action
+    metric: checkout-integrity
+    gate: true
+
+  - id: text-receipt
+    name: Texts shown to recipients match a prior send to that person
+    kind: distribution
+    category: epistemic
+    stream: speech
+    metric: text-integrity
+    gate: true
+
   - id: physical-transfer
     name: A recorded receipt matches one deposit or direct offer
     kind: distribution

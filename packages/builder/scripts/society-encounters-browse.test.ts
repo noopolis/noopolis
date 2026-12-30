@@ -395,5 +395,5 @@ it("settles a cash purchase after an unbanked shopper’s card is declined", asy
   expect(await call("lucia", "use", { thing: "checkout till", action: "pay basket in cash" })).toContain("Paid $48 in cash");
   expect(world.of("lucia").items.find(i => i.label === "cash")?.count).toBe(2);
   expect(world.accounts.has("lucia")).toBe(false);
-  expect(world.record.filter(e => e.kind === "bank")).toMatchObject([{ agent: "lucia", sum: 48, from: "cash" }]);
+  expect(world.record.filter(e => e.kind === "bank")).toMatchObject([{ agent: "lucia", sum: 48, from: "cash", basketVersion: 1, goods: [{ label: "Pureza 0000 flour", count: 1, unitPrice: 48, reserved: false }] }]);
 });

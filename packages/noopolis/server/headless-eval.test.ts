@@ -119,6 +119,7 @@ test("the default pack reports missing telemetry and retains the unobserved tail
   ].map(row => JSON.stringify({ minute: 441, ...row })).join("\n"));
   const r = await evalHeadlessRun({ runDir });
   expect(r.evaluation.packId).toBe("everyday-human-v2");
+  expect(r.evaluation.results.map(item => item.id)).toEqual(expect.arrayContaining(["checkout", "text-receipt"]));
   expect(r.audit.durationSec).toBe(800);
   expect(r.audit.activity.longestUnobserved[0]?.seconds).toBe(785);
   expect(r.missingEvidence).toEqual(["decision outcomes", "task boundaries", "audible interaction", "body frames"]);

@@ -111,6 +111,10 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
       if (prev) { prev.qty += 1; prev.total += a.amount; }
       else picksBySlot.set(slot, { t: a.t, seq: order, place: a.place, section: a.section, agent: a.agent, item: a.item, reserved, qty: 1, total: a.amount });
     }
+    else if (a.verb === "return-item" || a.verb === "abandon-basket") {
+      const change = a.verb === "return-item" ? "returns " + a.item + " from the basket" : "leaves the unpaid basket behind";
+      lines.push({ participants: [a.agent], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}] *${a.agent} ${change}*` });
+    }
     else if (a.verb === "bank") lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
     else if (!a.ok) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${failedAttempt(a)}*` });
     else if (a.verb === "use" && a.item) {

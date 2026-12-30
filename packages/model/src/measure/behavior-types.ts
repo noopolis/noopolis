@@ -65,6 +65,7 @@ export interface SenseEvent {
 }
 
 export interface ActionEvent {
+  checkout?: { id: string; method: string; party: string; structured: boolean; priced: boolean };
   requestedAction?: string;
   outcomeSource?: "explicit" | "inferred";
   t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
@@ -116,6 +117,8 @@ export interface SpeechEvent {
 }
 
 export interface GoodsChange {
+  unitPrice?: number;
+  reserved?: boolean;
   taskId?: string;
   tracksStock?: boolean;
   t: number; seq: number; clock: string; agent: string; place: string;

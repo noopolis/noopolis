@@ -1,3 +1,4 @@
+import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
 import { promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
@@ -10,7 +11,7 @@ import { reviewOpportunities } from "./interaction-review.ts";
 import { sharedMeals } from "./shared-meals.ts";
 import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
-import { checkoutEvidence, reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
+import { reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
 import { compareOnsets, compareTurnLengths } from "./onset-comparison.ts";
 import { speakerSwitches, summarizeTiming, switchLoad } from "./conversation-timing.ts";
 
