@@ -127,3 +127,30 @@ In the V25 shop recording at 09:37:48 Alma left the living room before Diego ent
 ### Scheduled sound
 
 Use V30 and V31 (`ca39a1269`) for the evening comparison. The household script refers to a routine at 20:53. The street calendar sets applause for 21:00–21:03. In V31 the latter can be heard at home outside the bathroom by awake, stationary residents. That range is a coarse assumption. The event makes the sound available without naming participants or the reason. A listener can keep reading, mention it or choose to walk over and clap. A controlled reader received the cue once through the event scheduler and continued reading, while sleeping and bathroom occupants received no such cue. The cue remains in the environment for decisions while the event is active. Count the street event, who was in range, actual prompts, mentions, actions and depicted duration separately.
+
+## What changed around the checkout
+
+Both `almagro-tool-02` runs from 09:18 to 09:40 passed all 11 applicable checks, had three verified payments and no empty decisions or body conflicts. The timing differed substantially.
+
+| Measure | V25 | V26 |
+|---|---:|---:|
+| Decisions including waits | 307 | 317 |
+| Explicit waits | 45 | 48 |
+| Speech · 1–3 words | 109 · 39 | 122 · 46 |
+| Verified listener quotations · unknown | 177 · 0 | 176 · 0 |
+| Physical receipts / offers and deposits | 7 / 10 | 10 / 13 |
+| Verified / eligible unpacking | 0 / 0 | 1 / 1 |
+| Model calls | 331 | 342 |
+| Input tokens · cache reads | 2,737,138 · 52.2% | 2,746,900 · 50.6% |
+
+- **V25**. At 09:34:39 Lucía yielded the counter and returned to the aisle for 290 seconds. She made two explicit waits and picked nothing else. At most 254 seconds passed without a prompt. Vale paid at 09:34:43 and spent another 34 seconds at the till and 274 seconds outside. At 09:35:20 Tomás paid and stayed at the counter through the remaining 280 seconds. Lucía paid at 09:39:47 and requested a departure 12 seconds later. The clip ended before she could be seen off site.
+- **V26**. Lucía, Tomás and Vale requested departures 19, 14 and 11 seconds after paying. The first frames away were at 21, 15 and 12 seconds. Lucía said she would wait outside at 09:33:23 and spent 17 seconds there. A controlled scheduler test establishes a possible cause of very long pauses. Waiting and intervening prompts complicate attribution in these recordings.
+- **Whose groceries?** In V25 Rosa wanted only coffee. Lucía bought that and ordinary household milk, declining the separately reserved milk. In V26 she paid for reserved milk for Rosa at 09:33:19 without a verified current request. She deposited it at her own doorway at 09:36:16. Diego offered to help at 09:37:00. The record ends without a confirmed receipt by Rosa.
+
+### Checking the reviewers’ objections
+
+Both full-view judges favored V26. Speech judges split. One concern was that a vivid Vega family story had carried the scene. Two fresh dialogue judges both chose V26 after removing exchanges involving the Vegas. There were 45 lines left in V25 and 58 in V26. To repeat this sensitivity check add `--omit-speaker alma --omit-speaker diego --omit-speaker lucia` to `eval:blind --speech-only`. This removes whole same-place speech sequences with successive gaps of at most 30 seconds when a named person speaks or is directly addressed. It can also remove unrelated remarks.
+
+Both later judges noticed Bruno's request for “thick tape” at 09:19:30. Vale received the words at 09:19:34. She used the phrase with Nico at 09:37:47. Nico received it at 09:37:49. Of 49 qualifying phrases that could recur, two did. The other was “maybe later.” In V25, none of 47 did. The [dinner comparison](interaction-calibration.md#when-wording-returns) illustrates why this is a review cue.
+
+Several reviewers questioned Nico’s “Gotcha” at 09:39:54 in V25, one second **before** Lucía's explicit refusal. His prompt already included her 09:39:47 explanation that Rosa only needed coffee. The refusal reached him at 09:39:58. There is no evidence that he read ahead. In the interactive timeline, select a turn and inspect the verified wording available then. Hearing an earlier explanation can resolve an apparent timing problem.
