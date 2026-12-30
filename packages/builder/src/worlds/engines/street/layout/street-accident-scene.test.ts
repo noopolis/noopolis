@@ -129,7 +129,7 @@ test("a driver behind a wreck measures the full drawn body, not the shorter trav
   };
   const through = { flow: { ...flow, road }, tick: hit.tick, pace: 18.75 };
   visibleFlowVehicles(view.routes, view.totalRouteLength, view.signals, view.driveSide,
-    { car: 8, van: 8 }, {}, [-30, 4000, -30, 30], 0, PEOPLE_SCALE, "city", "town", undefined, .8, through, drivers, new Set(hit.cars.map(c => c.id)));
+    { car: 8, van: 8 }, {}, [-30, 4000, -30, 30], 0, PEOPLE_SCALE, "city", "town", undefined, .8, through, drivers, { reserved: new Set(hit.cars.map(c => c.id)) });
   assert.ok(Math.abs(lengths["car"]! - 4.7) < 1e-6);
   assert.ok(Math.abs(lengths["van"]! - 5.93) < 1e-6);
 });
@@ -223,4 +223,18 @@ test("the recorded dent grows identically across small floating point difference
   const { made } = readMotion(hit.motion);
   const other = { ...made, cars: made.cars.map(car => ({ ...car, growth: car.growth.map(v => v + 5e-14) })) };
   assert.ok(recordMotion(made, hit) === recordMotion(other, hit));
+});
+
+
+test("neither a driver already on screen nor a new arrival can take a recorded slot", () => {
+  const drivers = roadDrivers(), reserved = new Set(hit.cars.map(c => c.id));
+  const draw = (tick: number, exclude?: Set<string>) => visibleFlowVehicles(view.routes, view.totalRouteLength,
+    view.signals, view.driveSide, {}, {}, [-30, 4000, -30, 30], tick, PEOPLE_SCALE, "city", "town", undefined, .8,
+    { flow, tick: hit.tick, pace: 18.75 }, drivers, { reserved: exclude });
+  const present = draw(0).find(p => reserved.has(p.id));
+  assert.ok(present);
+  assert.ok(!draw(0, reserved).some(p => reserved.has(p.id)));
+  drivers.clear();
+  draw(.5, reserved);
+  assert.ok(hit.cars.every(car => !drivers.has(car.id)));
 });

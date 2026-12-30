@@ -1,10 +1,7 @@
-// The flow vehicles of the streets one by one, wherever the camera looks: who they are and where each one is at any
-// moment. The drawing (street-traffic-routes.ts) places the same cars, only those in view, and moves one back a little
-// where two would touch.
 import { flowSlot } from "./street-flow-slots.ts";
 import type { ViewRoadTraffic } from "./street-traffic-placement.ts";
 import { throughRoads } from "./through-traffic.ts";
-import { THROUGH_SLOTS, type ThroughDrive, flowPace, ROAD_FLOW_MODES, routeCounts, sampleRoadRoute, signalControlledDistance, type ViewRoadRoute } from "./street-traffic-routes.ts";
+import { THROUGH_SLOTS, type ThroughDrive, flowPace, hashString, ROAD_FLOW_MODES, routeCounts, sampleRoadRoute, signalControlledDistance, type ViewRoadRoute } from "./street-traffic-routes.ts";
 
 export interface FlowCar {
   readonly id: string;
@@ -19,18 +16,21 @@ export interface FlowPlace { readonly x: number; readonly z: number; readonly he
 
 /** Every car, van and taxi on the streets while `counts` of each are out. */
 export function flowCars(view: ViewRoadTraffic, counts: Readonly<Record<string, number>>, seed: string, scale: number, tickSeconds: number, through?: ThroughDrive): FlowCar[] {
+  const seedHash = hashString(seed || "noopolis");
   const shares = ROAD_FLOW_MODES.map((mode) => routeCounts(view.routes, view.totalRouteLength, Math.max(0, Math.round(counts[mode] ?? 0))));
   const busy = view.routes.reduce((sum, route) => sum + route.busy, 0);
   const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (n) => routeCounts(view.routes, busy, n, "busy")));
   return view.routes.flatMap((route, r) => {
     const density = shares.reduce((n, share, i) => n + share[r]! + (passing[i]?.since(Infinity)[r] ?? 0), 0) / route.length;
     return ROAD_FLOW_MODES.flatMap((mode, m) => {
-      const { basePhase, speed } = flowPace(seed, route, mode, scale);
+      // The drivers leaving the convoy approach at their own free speeds. At the route's
+      // common cruising speed the gap between two slots can never close on an unlit road.
+      const { basePhase, speed } = flowPace(seedHash, route, mode, scale, false);
       const passers = passing[m], start = passers ? THROUGH_SLOTS : 0;
       // Only through drivers can be promised ahead of time. A resident may change destination on the next step.
       return Array.from({ length: passers?.most[r] ?? shares[m]![r]! }, (_, n) => {
         const k = start + n, slot = flowSlot(basePhase, k) * route.length;
-        const travel = (tick: number) => signalControlledDistance(slot + tick * speed, route, view.signals, tick, speed, scale, density, tickSeconds).dist;
+        const travel = (tick: number) => signalControlledDistance(slot + tick * speed, route, view.signals, tick, speed, scale, density, tickSeconds, !!through).dist;
         return { id: `flow/${mode}/${route.index}/${k}`, mode, route, travel, ...(passers && through && {
           present(tick: number) {
             const raw = slot + tick * speed, at = raw % route.length, come = at + (travel(tick) > at + .001 ? route.length : 0);

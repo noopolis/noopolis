@@ -2,18 +2,21 @@
 // road-route tables directly from the live session's metadata (1:1 IDs, positions, and phases),
 // draws unrecorded cohort drivers strictly from `flows.byProfile`, emits real parked vehicles only
 // when the session reports them, and enforces non-overlapping spacing on both moving and parked poses.
-import { ROAD_Y } from "./city-map-levels.ts";
-import { metres, roadVehicleSize } from "../../../shared/layout/index.ts";
+import { worldUnitsPerMeter } from "@noopolis/model";
+import { RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
+import { metres, roadVehicleSize, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
 import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
+import { placeRiders } from "./street-cycle-riders.ts";
 import { buildLaneOffsetLookup } from "./street-road-trail.ts";
+import { SIM_STEP, type RoadDrivers } from "./street-car-following.ts";
+import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import {
   buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
-  type RoadSignalPhase, type ThroughDrive, type ViewRoadRoute,
+  type FlowWarmUp, type RoadSignalPhase, type ThroughDrive, type ViewRoadRoute,
 } from "./street-traffic-routes.ts";
 
 export { laneOffsetXZ, signalControlledDistance, signalPhaseAt };
 export { roadClock } from "./street-road-clock.ts";
-import type { RoadDrivers } from "./street-car-following.ts";
 export type SignalPhase = RoadSignalPhase;
 export type { ViewRoadRoute };
 
@@ -40,6 +43,11 @@ export interface RoadTrafficSnapshot {
   readonly tickSeconds?: number | undefined;
   readonly through?: ThroughDrive | undefined;
   readonly drivers?: RoadDrivers | undefined;
+  readonly sessionTick?: number | undefined;
+  readonly cycleLinks?: readonly number[] | undefined;
+  readonly cycleClock?: number | undefined;
+  readonly residentScale?: number | undefined;
+  readonly jumped?: boolean | undefined;
 }
 
 export interface SessionTrafficInput {
@@ -50,6 +58,10 @@ export interface SessionTrafficInput {
 }
 
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
+const TRANSIT_MODES = new Set(["car", "drive", "van", "taxi", "bus", "tram"]);
+const transitMotion = new WeakMap<() => void, Map<string, { x: number; z: number; tick: number; vx: number; vz: number }>>();
+const vehicleBox = (mode: string | undefined): { length: number; width: number } =>
+  VEHICLE_SIZES[(mode === "car" || mode === "drive" ? "sedan" : mode) as keyof typeof VEHICLE_SIZES] ?? VEHICLE_SIZES.sedan;
 
 /** Nominal world length of a drawn road vehicle at unit scale. */
 export function roadVehicleLength(mode: string | undefined, scale = 1): number {
@@ -149,14 +161,10 @@ export function visibleParkedPoses(
     const liveParked = snapshot.parkedAt?.[place.id];
     const crowdHere = Math.max(0, Math.round(snapshot.crowdAt?.[place.id] ?? 0));
     const counts: [mode: "car" | "van" | "taxi", n: number][] = [];
-    if (place.kind === "depot") {
-      const n = Math.max(0, Math.round(liveParked?.["van"] ?? 0)) + crowdHere;
-      if (n > 0) counts.push(["van", n]);
-      const extraCar = Math.max(0, Math.round(liveParked?.["car"] ?? 0));
-      if (extraCar > 0) counts.push(["car", extraCar]);
-    } else if (place.kind === "taxi_rank") {
-      const n = Math.max(0, Math.round(liveParked?.["taxi"] ?? 0)) + crowdHere;
-      if (n > 0) counts.push(["taxi", n]);
+    if (place.kind === "depot" || place.kind === "taxi_rank") {
+      const primary = place.kind === "depot" ? "van" : "taxi";
+      const n = Math.max(0, Math.round(liveParked?.[primary] ?? 0)) + crowdHere;
+      if (n > 0) counts.push([primary, n]);
       const extraCar = Math.max(0, Math.round(liveParked?.["car"] ?? 0));
       if (extraCar > 0) counts.push(["car", extraCar]);
     } else if (liveParked) {
@@ -173,12 +181,8 @@ export function visibleParkedPoses(
         const spot = place.spots[slot++]!;
         if (!fitsParked(spot[0], spot[2], len)) continue;
         placed.push([spot[0], spot[2], len]);
-        const id = `parked/${place.id}/${mode}/${emitted}`;
-        out.push({
-          id, vehicleId: id, mode, at: [spot[0], spot[1], spot[2]], heading: spot[3],
-          scale, parked: true, parkingPlace: place.id, architecture,
-        });
-        emitted++;
+        const id = `parked/${place.id}/${mode}/${emitted++}`;
+        out.push({ id, vehicleId: id, mode, at: [spot[0], spot[1], spot[2]], heading: spot[3], scale, parked: true, parkingPlace: place.id, architecture });
       }
     }
   }
@@ -271,83 +275,122 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const key = p.mode === "drive" ? "car" : p.mode;
     if (key in recordedByMode) recordedByMode[key]!++;
   }
-  const drive = snapshot.through, road = drive?.flow.road;
-  const scene = drive && road?.accidents.length ? accidentView?.accidentScene(view, road, drive.tick, drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
   const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
-  // Keep recorded moving vehicles at their exact simulated poses (never pushed backwards into buildings),
-  // and place each unrecorded flow vehicle at the first non-overlapping slot along its road route.
-  const recordedMoving = base.filter(
-    (p) => !p.parked && !p.offstage && p.mode && ROAD_MODES.has(p.mode) && p.at && p.at.length >= 3,
-  );
-  const conflictsWith = (
-    ax: number, az: number, ha: number, lenA: number,
-    bx: number, bz: number, hb: number, lenB: number,
-  ): boolean => {
-    const dx = bx - ax, dz = bz - az;
-    const maxLen = Math.max(lenA, lenB);
-    const cosH = Math.cos(ha - hb);
-    if (cosH >= 0.7) {
-      const ca = Math.cos(ha), sa = Math.sin(ha);
-      const along = Math.abs(dx * ca + dz * sa);
-      const across = Math.abs(-dx * sa + dz * ca);
-      return across <= 0.9 * scale && along < maxLen * 1.15;
+  const drive = snapshot.through, road = drive?.flow.road;
+  const scene = drive && road?.accidents.length ? accidentView?.accidentScene(view, road, drive.tick,
+    drive.seconds ?? drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
+  let flows: ReturnType<typeof visibleFlowVehicles>;
+  if (snapshot.drivers) {
+    const drivers = snapshot.drivers, dm = metres(1) * scale, [bx0, bx1, bz0, bz1] = bounds;
+    const cycleScale = snapshot.residentScale ?? RESIDENT_SCALE, baseClock = snapshot.cycleClock ?? snapshot.sessionTick ?? renderTick;
+    const clockScale = snapshot.cycleClock !== undefined && snapshot.sessionTick !== undefined && snapshot.sessionTick !== 0
+      ? snapshot.cycleClock / snapshot.sessionTick : 1;
+    const motionKey = drivers.clear, simBefore = drivers.atTick();
+    let motion = transitMotion.get(motionKey);
+    if (!motion || snapshot.jumped || simBefore === undefined) transitMotion.set(motionKey, (motion = new Map()));
+    const transitSpeed = new Map<RoadTrafficPose, number>();
+    for (let i = 0; i < base.length; i++) {
+      const p = base[i]!;
+      if (p.parked || p.offstage || (p as { underground?: boolean }).underground || !p.mode || !TRANSIT_MODES.has(p.mode)
+        || !p.at || p.at.length < 3 || Math.abs((p.at[1] ?? ROAD_Y) - ROAD_Y) > .48) continue;
+      const x = p.at[0]!, z = p.at[2]!, h = p.heading ?? p.at[3] ?? 0, id = p.id ?? String(i);
+      const prev = motion.get(id), dt = prev ? renderTick - prev.tick : 0;
+      const [vx, vz] = prev && dt > 1e-5 && dt < 2 && Math.hypot(x - prev.x, z - prev.z) < 12 ? [(x - prev.x) / dt, (z - prev.z) / dt]
+        : prev && Math.abs(dt) <= 1e-5 ? [prev.vx, prev.vz] : [0, 0];
+      motion.set(id, { x, z, tick: renderTick, vx, vz });
+      transitSpeed.set(p, Math.max(0, Math.min(8, vx * Math.cos(h) + vz * Math.sin(h))));
     }
-    if (cosH > -0.7) return dx * dx + dz * dz < (maxLen * 0.98) ** 2;
-    return false;
-  };
-  // Every vehicle a flow vehicle could touch sits in a grid of cells as wide as the farthest reach, so a candidate
-  // tests only the 3 by 3 cells around it. Which vehicles conflict is unchanged.
-  interface Held { x: number; z: number; heading: number; len: number; parked: boolean }
-  const held: Held[] = [];
-  if (scene) for (const p of scene.poses) {
-    const x = p.at![0]!, z = p.at![2]!, heading = p.heading!;
-    const len = p.tow ? metres(p.tow.kind === "flatbed" ? 9 : .65) * scale : roadVehicleLength(p.mode, scale);
-    held.push({ x, z, heading, len, parked: true });
-    snapshot.drivers?.block(x, z, heading, len);
-  }
-  for (const pk of parked) if (pk.at) held.push({ x: pk.at[0]!, z: pk.at[2]!, heading: 0, len: roadVehicleLength(pk.mode, scale), parked: true });
-  for (const rec of recordedMoving) {
-    held.push({ x: rec.at![0]!, z: rec.at![2]!, heading: rec.heading ?? 0, len: roadVehicleLength(rec.mode, rec.scale ?? scale), parked: false });
-  }
-  let longest = roadVehicleLength("van", scale);
-  for (const h of held) longest = Math.max(longest, h.len);
-  const cell = Math.max(1e-3, Math.hypot(longest * 1.15, 0.9 * scale));
-  const grid = new Map<number, Held[]>();
-  const cellKey = (ix: number, iz: number): number => ix * 0x100000 + iz;
-  const hold = (h: Held): void => {
-    const key = cellKey(Math.floor(h.x / cell), Math.floor(h.z / cell));
-    const list = grid.get(key);
-    if (list) list.push(h);
-    else grid.set(key, [h]);
-  };
-  for (const h of held) hold(h);
-  const acceptFlow = (x: number, z: number, heading: number, mode: "car" | "van" | "taxi"): boolean => {
-    const lenF = roadVehicleLength(mode, scale);
-    const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
-    for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gz = iz - 1; gz <= iz + 1; gz++) {
-      const list = grid.get(cellKey(gx, gz));
-      if (!list) continue;
-      for (const h of list) {
-        if (h.parked) {
-          const minGap = Math.max(lenF, h.len) * 0.95;
-          const dx = x - h.x, dz = z - h.z;
-          if (dx * dx + dz * dz < minGap * minGap) return false;
-        } else if (conflictsWith(x, z, heading, lenF, h.x, h.z, h.heading, h.len)) return false;
+    const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
+    const warm: FlowWarmUp = {
+      jumped: snapshot.jumped, reserved: scene?.reserved,
+      block: (includeStatic, includeMoving, roadTick) => {
+        if (scene) accidentView!.blockAccident(drivers, scene.poses, scale);
+        if (includeStatic) {
+          for (let i = 0; i < parked.length; i++) {
+            const pk = parked[i]!; if (!pk.at) continue;
+            const z = vehicleBox(pk.mode);
+            drivers.block(pk.at[0]!, pk.at[2]!, pk.heading ?? 0, z.length * dm, z.width * dm, true, true);
+          }
+          for (const [p, rawSpd] of transitSpeed) {
+            const z = vehicleBox(p.mode), h = p.heading ?? p.at![3] ?? 0;
+            const spd = simBefore !== undefined && includeMoving ? rawSpd : 0;
+            const lead = spd > .05 ? Math.min(10 * dm, spd * (Math.max(0, targetTick - renderTick) + SIM_STEP * 1.2)) : 0;
+            drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, p.mode !== "tram", true, spd);
+          }
+        }
+        if (includeMoving && snapshot.cycleLinks) {
+          const pace = snapshot.through?.pace ?? 1, stepClock = (SIM_STEP / pace) * clockScale;
+          const clock = baseClock - ((renderTick - roadTick) / pace) * clockScale;
+          const half = Math.min(18, 4.2 * CROWD_CLOCK_SECONDS * Math.abs(stepClock)) * worldUnitsPerMeter(cycleScale) * .6;
+          const bnds: [number, number, number, number] = [bx0 - 16, bx1 + 16, bz0 - 16, bz1 + 16];
+          const samples = Math.abs(stepClock) > .2 ? [[clock, -1], [clock - stepClock * .5, 0], [clock - stepClock, 1]] as const : [[clock, -1], [clock - stepClock, 1]] as const;
+          for (const [atClock, dir] of samples) {
+            placeRiders({ rows: snapshot.cycleLinks, bounds: bnds, clock: atClock, residentScale: cycleScale, y: ROAD_Y, maxTotal: 20000 }, (at, moving) => {
+              const h = at[3]!, ex = moving ? half : 0;
+              drivers.block(at[0]! + Math.cos(h) * ex * .5 * dir, at[2]! + Math.sin(h) * ex * .5 * dir, h, 2.05 * dm + ex, 1.0 * dm, true);
+            });
+          }
+        }
+      },
+    };
+    flows = visibleFlowVehicles(
+      view.routes, view.totalRouteLength, view.signals, view.driveSide,
+      snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, road?.seed ?? snapshot.seed ?? "noopolis",
+      undefined, snapshot.tickSeconds, snapshot.through, drivers, warm,
+    );
+  } else {
+    // Legacy recordings without through traffic keep the exact pre-driver placement path.
+    const recordedMoving = base.filter(
+      (p) => !p.parked && !p.offstage && p.mode && ROAD_MODES.has(p.mode) && p.at && p.at.length >= 3,
+    );
+    const conflictsWith = (
+      ax: number, az: number, ha: number, lenA: number,
+      bx: number, bz: number, hb: number, lenB: number,
+    ): boolean => {
+      const dx = bx - ax, dz = bz - az, maxLen = Math.max(lenA, lenB), cosH = Math.cos(ha - hb);
+      if (cosH >= 0.7) {
+        const ca = Math.cos(ha), sa = Math.sin(ha);
+        return Math.abs(-dx * sa + dz * ca) <= 0.9 * scale && Math.abs(dx * ca + dz * sa) < maxLen * 1.15;
       }
-    }
-    hold({ x, z, heading, len: lenF, parked: false });
-    return true;
-  };
-  const flows = visibleFlowVehicles(
-    view.routes, view.totalRouteLength, view.signals, view.driveSide,
-    snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, road?.seed ?? snapshot.seed ?? "noopolis",
-    acceptFlow, snapshot.tickSeconds, snapshot.through, snapshot.drivers, scene?.reserved,
-  );
+      return cosH > -0.7 && dx * dx + dz * dz < (maxLen * 0.98) ** 2;
+    };
+    interface Held { x: number; z: number; heading: number; len: number; parked: boolean }
+    const held: Held[] = [];
+    for (const pk of parked) if (pk.at) held.push({ x: pk.at[0]!, z: pk.at[2]!, heading: 0, len: roadVehicleLength(pk.mode, scale), parked: true });
+    for (const rec of recordedMoving) held.push({ x: rec.at![0]!, z: rec.at![2]!, heading: rec.heading ?? 0, len: roadVehicleLength(rec.mode, rec.scale ?? scale), parked: false });
+    let longest = roadVehicleLength("van", scale);
+    for (const h of held) longest = Math.max(longest, h.len);
+    const cell = Math.max(1e-3, Math.hypot(longest * 1.15, 0.9 * scale));
+    const grid = new Map<number, Held[]>(), cellKey = (ix: number, iz: number): number => ix * 0x100000 + iz;
+    const hold = (h: Held): void => {
+      const key = cellKey(Math.floor(h.x / cell), Math.floor(h.z / cell)), list = grid.get(key);
+      if (list) list.push(h); else grid.set(key, [h]);
+    };
+    for (const h of held) hold(h);
+    const acceptFlow = (x: number, z: number, heading: number, mode: "car" | "van" | "taxi"): boolean => {
+      const lenF = roadVehicleLength(mode, scale), ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+      for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gz = iz - 1; gz <= iz + 1; gz++) {
+        for (const h of grid.get(cellKey(gx, gz)) ?? []) {
+          if (h.parked) {
+            const minGap = Math.max(lenF, h.len) * 0.95, dx = x - h.x, dz = z - h.z;
+            if (dx * dx + dz * dz < minGap * minGap) return false;
+          } else if (conflictsWith(x, z, heading, lenF, h.x, h.z, h.heading, h.len)) return false;
+        }
+      }
+      hold({ x, z, heading, len: lenF, parked: false });
+      return true;
+    };
+    flows = visibleFlowVehicles(
+      view.routes, view.totalRouteLength, view.signals, view.driveSide,
+      snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, road?.seed ?? snapshot.seed ?? "noopolis",
+      acceptFlow, snapshot.tickSeconds, snapshot.through, undefined, { reserved: scene?.reserved },
+    );
+  }
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
-  if (scene) {
+  if (scene?.poses.length) {
     const visible = scene.poses.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
     const free = accidentView!.passingTraffic(scene.poses, scale, snapshot.map);
-    const recorded = base.filter(p => !p.mode || !(ROAD_MODES.has(p.mode) || p.mode === "bus" || p.mode === "tram") || free(p));
+    const recorded = base.filter(p => !p.mode || !TRANSIT_MODES.has(p.mode) || free(p));
     const spaces = parked.filter(free);
     return [...recorded, ...visible, ...flows.filter(free), ...spaces, ...signals];
   }

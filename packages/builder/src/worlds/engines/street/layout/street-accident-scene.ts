@@ -1,6 +1,7 @@
 // Decode the session's accident at a particular instant. All times are seconds since the driver made the mistake.
 // No camera, frame counter or playback rate enters the tracks, the queue or the clearing operation.
 import { driversOnFoot } from "./street-accident-bystanders.ts";
+import type { RoadDrivers } from "./street-car-following.ts";
 import type { CityMap } from "./city-map-data.ts";
 export { bystanders } from "./street-accident-bystanders.ts";
 import { CITY_UNIT } from "@noopolis/model";
@@ -42,7 +43,7 @@ function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
   const x = b.at![0]! - a.at![0]!, z = b.at![2]! - a.at![2]!;
   if (Math.abs(x) > 14 || Math.abs(z) > 14 || Math.abs(a.at![1]! - b.at![1]!) > 1.6) return Infinity;
   const axis = (p: RoadTrafficPose) => {
-    if (p.mode === "walk") return { c: 1, s: 0, l: .64 / U, w: .64 / U };
+    if (p.mode === "walk") return { c: 1, s: 0, l: .8 / U, w: .8 / U };
     const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
       : p.tow ? { length: .45, width: .65 }
       : p.mode === "bus" || p.mode === "tram" ? VEHICLE_SIZES[p.mode] : roadVehicleSize(p.mode);
@@ -83,6 +84,16 @@ export function passingTraffic(scene: readonly RoadTrafficPose[], scale: number,
     if (row) row.push(car); else cells.set(k, [car]);
     return true;
   };
+}
+
+/** Reserve the recorded bodies at every driving step, including warm-up after a jump. */
+export function blockAccident(drivers: RoadDrivers, poses: readonly RoadTrafficPose[], scale: number) {
+  const unit = metres(1) * scale;
+  for (const p of poses) {
+    const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
+      : p.tow ? { length: .45, width: .65 } : roadVehicleSize(p.mode);
+    drivers.block(p.at![0]!, p.at![2]!, p.heading!, length * unit, width * unit, false, false, 0, true);
+  }
 }
 
 export interface AccidentScene { readonly poses: RoadTrafficPose[]; readonly reserved: Set<string> }

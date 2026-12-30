@@ -6,7 +6,7 @@ export interface DrivenCar {
 }
 interface Body {
   x: number; z: number; prevX: number; prevZ: number; cos: number; sin: number; prevCos: number; prevSin: number;
-  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; mark: number; at: number;
+  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; incident?: boolean; mark: number; at: number;
   cellMinX: number; cellMaxX: number; cellMinZ: number; cellMaxZ: number;
 }
 interface Seen extends DrivenCar, Body {
@@ -24,7 +24,7 @@ export interface RoadDrivers {
   bounds(): readonly [number, number, number, number] | undefined;
   cover(b: readonly [number, number, number, number]): void;
   begin(road: number, keepStatic?: boolean, warmup?: boolean): void; interp(road: number): void; clear(): void;
-  block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number): void;
+  block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number, incident?: boolean): void;
   drive(car: Drive): DrivenCar | undefined; has(id: string): boolean;
   read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
   free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
@@ -188,13 +188,13 @@ export function roadDrivers(): RoadDrivers {
     },
     interp(now) { stepping = false; lastRender = now; const span = road !== undefined ? road - prevRoad : 0; alpha = span > 1e-9 ? Math.max(0, Math.min(1, (now - prevRoad) / span)) : 1; },
     clear() { seen.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
-    block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0) {
+    block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0, incident = false) {
       if (isStatic) hasStatBlock = true; else hasDynBlock = true;
       const c = Math.cos(heading), s = Math.sin(heading);
       addToGrid({
         x, z, prevX: x, prevZ: z, cos: c, sin: s, prevCos: c, prevSin: s,
         long: length / 2, wide: (width ?? length / 2) / 2,
-        speed, hidden: false, turn: isStatic ? -1 : -2, passable, mark: 0, at: road ?? 0,
+        speed, hidden: false, turn: isStatic ? -1 : -2, passable, incident, mark: 0, at: road ?? 0,
         cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0,
       });
     },
@@ -243,7 +243,10 @@ export function roadDrivers(): RoadDrivers {
         return car;
       }
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick, gapLeft = GAP_M * metre;
-      let speed = Math.max(0, Math.min(CATCH_UP * pace, moved / step + FOLLOW * off, car.speed + PULL_AWAY_MPS2 * perTick * step));
+      // A long closure can put the old slot more than half a lap ahead. Never chase it backwards.
+      const wanted = car.incident && off < 0 ? pace : moved / step + FOLLOW * off;
+      if (car.incident && off >= 0) car.incident = false;
+      let speed = Math.max(0, Math.min(CATCH_UP * pace, wanted, car.speed + PULL_AWAY_MPS2 * perTick * step));
       let most = Infinity, held = false;
       const light = red(car.dist, car.speed);
       if (light < Infinity) {
@@ -264,7 +267,7 @@ export function roadDrivers(): RoadDrivers {
         const facing = bc * other.cos + bs * other.sin, absF = Math.abs(facing), sinF = Math.sqrt(Math.max(0, 1 - facing * facing));
         const oHalfL = other.long * absF + other.wide * sinF, oHalfW = other.long * sinF + other.wide * absF;
         const clear = car.wide + oHalfW + passPad, rear = other.turn < 0 && other.passable && other.speed > 0 && facing > .3 ? 24 * metre : 1.2 * metre;
-        if ((other.passable || (car.stuck >= 1 && other.speed < .05 * pace && facing < .7)) && along > -(car.long + oHalfL + rear) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
+        if (!other.incident && (other.passable || (car.stuck >= 1 && other.speed < .05 * pace && facing < .7)) && along > -(car.long + oHalfL + rear) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
           const defLeft = across >= 0;
           const goLeft = car.avoid !== 0 ? car.avoid < 0
             : car.stuck >= 1.5 ? (Math.floor((car.stuck - 1.5) / 6) % 2 === 0 ? !defLeft : defLeft)
@@ -305,12 +308,12 @@ export function roadDrivers(): RoadDrivers {
               if (otherGap < CELL && (gap < otherGap - .3 * metre || (Math.abs(gap - otherGap) <= .3 * metre && car.turn < other.turn))) continue;
             }
           }
+          if (other.incident) car.incident = true;
           const room = Math.max(0, gap - gapLeft), theirs = Math.max(0, other.speed * facing);
           speed = Math.min(speed, Math.sqrt(theirs * theirs + 2 * brake * room));
           most = Math.min(most, Math.max(0, gap - gapLeft / 2));
         }
       }
-
       let way = Math.max(0, Math.min(most, speed * step));
       if (open && car.dist + way >= length) {
         const nextDist = car.dist + way - length, [wx, wz, wc, ws, wh] = poseAt(at(nextDist), 0);
@@ -322,7 +325,6 @@ export function roadDrivers(): RoadDrivers {
         moveInGrid(car);
         return car;
       }
-
       let chosen: [number, number, number, number, number] | null;
       const maxMove = 1.35 * pace * step;
       if (!hasOthers && way < 2 && Math.abs(car.swerve) < .2 * metre && Math.abs(nextSwerve) < .2 * metre) {
@@ -383,7 +385,6 @@ export function roadDrivers(): RoadDrivers {
           chosen = [car.x, car.z, car.cos, car.sin, car.heading]; nextSwerve = car.swerve; way = 0;
         }
       }
-
       speed = way / step;
       car.stuck = speed < .1 * pace && !held ? car.stuck + step : 0;
       if (car.stuck === 0 && Math.abs(nextSwerve) < .2 * metre) car.avoid = 0;
