@@ -108,3 +108,34 @@ There were 333 individual periods lasting longer than 440 seconds, the upper end
 **Selection check.** Counting only periods that lasted 440 seconds can discard precisely the cases where a person decided to stop. The timeline now starts with a valid plan longer than 440 seconds and recording time through the 440th second. The 63 recordings contained 362 eligible plans, including 29 early stops. Another 109 lacked time. No ordinary wake was verified during the window, with 145 uncertain cases due to missing timing evidence. A wake on the same tick as an interruption counts only if the wake came first. A second measure still reports wakes strictly inside actual periods. For immediate plans the same endpoint rule requires a complete observation through second 300.
 
 **Isolated scheduler test.** Replayed the length and starting minute of the 333 long periods on one silent worker using the same test world for each revision and a one-second step. Each selected ordinary turn continued the activity. V70 gave zero ordinary decisions during work. V71 gave at least one in all 333 examples, 544 in total. With one direct call at second 33, each scheduler delivered 333 calls. V71 gave a later routine opportunity in 328 examples. In the other five the remaining work ended before the next ordinary interval. Every task completed once at its deadline. The fixture controls the responses. This demonstrates a scheduling capability only.
+
+## Development result for V71
+
+Four readers chose V70. Two saw activities and two saw speech alone, each pair in opposite orders. All four cited the return to farewells after about four minutes and Bruno's recurring garage anecdote. Inés said goodbye at 09:20:36 and again at 09:24:37. Both activity readers credited Bruno boiling water and Vale pouring. The speech readers could hear the conversation. They could not establish that the water was ready. The original V70 has its own false starts and missed listeners.
+
+| Six-minute observation | V70 | V71 |
+| --- | ---: | ---: |
+| Decisions, including intentional waits | 114 | 120 |
+| Waits | 9 | 13 |
+| Rejected commands / explicit results | 5 / 120 | 1 / 125 |
+| Lines with clear, partial only, voice only, or no receipt | 71, 4, 1, 3 | 71, 19, 0, 2 |
+| Long lines with a previous opportunity | 64 / 77 | 76 / 88 |
+| Reused wording, including whole lines | 16 | 33 |
+| Whole lines | 4 | 12 |
+| Possible self-addresses, spoken handles | 1, 1 | 0, 0 |
+| Open-ended work starts | 7 | 0 |
+
+Both recordings failed the solo speech check. A lower refusal count concealed more repetition. The six minutes cannot test a routine opportunity after 440 seconds. V72 (`f01f09acc`) preserves attempts and outcomes in order, identifying previous choices as observations. Previously they appeared as assistant demonstrations in the same answer format as the next decision. This changes the structured endpoint's input. It cannot filter or rewrite an answer.
+
+## Moving while working
+
+In 63 earlier recordings there were 3,321 declared indoor crossings. Of those, 3,267 had a prior prompt and observation through 30 seconds after the walking timer. A prompt on approach can let a person reply before they can handle anything. Count the first opportunity once in reach. Retain a new activity, departure, sleep or specific wait as a competing event. The screen uses the timer, without inferring a physical arrival from it.
+
+All 19 cases with no further prompt or competing event in the window followed an interruption of work. There were 34 such interruptions. Sixteen of the 19 had a later prompt, from 36 to 308 seconds after the timer. Three ended before another prompt. None recorded a successful command in the gap. Other stimuli can still trigger a decision. Among the other 3,233 crossings, 3,232 had a prompt and one a wait.
+
+**Reproduction.** Used the activity, object, origin, destination, elapsed time, clock and planned duration of all 34 interruptions, replaying one actor in the test flat. Each build executed the real movement and interruption hooks. Checked each second for 42 seconds. With no external signal V70 gave zero decisions in reach, V72 gave 34, all 14 to 22 seconds from departure. With an earlier direct call and a simulated reply the same difference remained. Both gave 34 opportunities without prior work. When busy through second 30, the revised scheduler gave one decision at second 31 in all cases. This isolates a dropped cue without simulating later choices, which could include another pause.
+
+## Materials and travel
+
+- Of 250 reading starts, 161 lacked a recorded copy including all 146 on the sofa. This cannot establish that someone read without a book. The old world did allow this. New inventories declare coverage for sofa reading. Selecting the sofa or book needs a reachable copy, and an accepted handoff can interrupt the task. A pending offer leaves the book with the giver. The audit checks the recorded identity against the chain of custody.
+- A rider who chose a named stop can answer a question and still decide while the doors are open. A new goal, changed vehicle, sleep or clock reset clears the reminder. A missed visit cannot be used on a later loop. These are controlled transit tests. None of the household results depends on a bus test.
