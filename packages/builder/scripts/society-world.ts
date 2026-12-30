@@ -13,7 +13,7 @@ import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } f
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
-import { atNames, decisionTargetsOf, entranceItems } from "./society-world-targets.ts";
+import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
 
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
@@ -25,6 +25,7 @@ export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine } 
 import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./society-world-types.ts";
 
 export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
+
 /** What one listener got of a line, as the hearing rule let it through: never more than its share. */
 export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 
@@ -40,6 +41,7 @@ export interface WorldOptions {
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
 
 export { atNames } from "./society-world-targets.ts";
+
 export function createWorld(options: WorldOptions) {
   const { view, seed } = options;
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
@@ -140,9 +142,6 @@ export function createWorld(options: WorldOptions) {
   };
   const isStaff = (id: string, place: Pick<WorldPlace, "setup">): boolean => place.setup.staff.includes(id);
   const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
-  /** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
-  const postSpot = (place: WorldPlace | undefined): string | undefined =>
-    place?.setup.things.find((thing) => thing.at && thing.actions.some((action) => action.who === "staff"))?.at ?? place?.setup.spots[0]?.name;
   const heldThings = (id: string): HeldThing[] => of(id).items.flatMap((item) => {
     const bundles = heldItemBundles(item, packages);
     const actions = bundles.length ? placeSetup(bundles, { packages }).things.flatMap((thing) => thing.actions) : [];

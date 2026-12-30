@@ -7,6 +7,10 @@ import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.t
 
 export interface TargetPlace { id: string; setup: PlaceSetup }
 
+/** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
+export const postSpot = (place: TargetPlace | undefined): string | undefined =>
+  place?.setup.things.find((thing) => thing.at && thing.actions.some((action) => action.who === "staff"))?.at ?? place?.setup.spots[0]?.name;
+
 /** Seed physical stock once per world. Each copy has its own identity, even for identical labels. */
 export function entranceItems(places: readonly (TargetPlace & { kind: string })[]): Left[] {
   return places.flatMap(place => (place.setup.entryItems ?? []).map((label, index): Left => {
