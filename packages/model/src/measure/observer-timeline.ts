@@ -126,6 +126,14 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     }),
     ...c.duringTasks.delayedAtCompletion.flatMap(r => r.nextSpeech === null ? [] : [pair({ earlier: r.from, t: r.nextSpeech },
       r.agent + " spoke to " + r.other + " near task completion, " + r.afterSec + "s after " + r.kind + " cue")]),
+    ...review.itemRequests.flatMap(r => [
+      ...(r.firstAddressBack ? [pair({ earlier: r.t, t: r.firstAddressBack.t }, r.agent + " asked " + r.to + " for " + r.item
+        + " · " + r.firstAddressBack.agent + " addressed " + r.agent + " after " + (r.firstAddressBack.t - r.t) + "s")] : []),
+      pair({ earlier: r.t, t: r.receipt?.t ?? r.t + Math.max(0, r.observedAfterSec - (step ?? 1)) },
+        r.agent + " asked " + r.to + " for " + r.item + " · " + r.status + (r.receipt
+          ? " in " + (r.receipt.t - r.t) + "s" + (r.receipt.from ? " via " + r.receipt.from : "")
+          : " · " + r.observedAfterSec + "s to " + r.stop)),
+    ]),
     ...review.taskMentions.flatMap(r => r.attempts.map(a => pair({ earlier: r.t, t: a.t },
       r.agent + " mentioned " + r.activity + " · " + a.status + (a.active ? " (already active)" : "")))),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),

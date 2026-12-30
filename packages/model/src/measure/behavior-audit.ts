@@ -4,6 +4,7 @@ import { checkoutEvidence } from "./checkout-evidence.ts";
 import { availableTo, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
+import { itemRequests } from "./item-requests.ts";
 import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
@@ -216,7 +217,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: reviewOpportunities(trace),
+    review: { ...reviewOpportunities(trace), itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts: textEvidence(trace), checkout: checkoutEvidence(trace),
     transfers, storage: storageEvidence(trace), itemHistory: followItems(trace, transfers.records),
     embodiment: embodimentAudit(trace),
