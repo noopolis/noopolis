@@ -46,7 +46,32 @@ const failedAttempt = (a: ActionEvent): string => {
 };
 
 /** Renders a Big-Brother-style stage-directed screenplay combining movement, encounters, shelf picks, cognition, silences, and speech. */
-function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
+/** Retain context around a speaker or addressee, including earlier lines at that
+ * place. Listener metadata is optional and never consulted for speech-only views. */
+export function exchangesInvolving(trace: BehaviorTrace, ids: readonly string[], includeListeners = false) {
+  const known = new Set([...trace.state, ...trace.sense, ...trace.speech, ...trace.action, ...trace.body?.spans ?? []].map(e => e.agent));
+  if (!ids.length || ids.some(id => !id || !known.has(id))) throw Error("Name recorded participants.");
+  const selected = new Set<BehaviorTrace["speech"][number]>();
+  const groups = new Map<string, BehaviorTrace["speech"]>();
+  const finish = (group: BehaviorTrace["speech"]) => {
+    if (group.some(s => ids.includes(s.agent) || (s.to && ids.includes(s.to)) || s.called?.some(id => ids.includes(id))
+        || (includeListeners && Object.keys(s.heardBy ?? {}).some(id => ids.includes(id))))) {
+      for (const s of group) selected.add(s);
+    }
+  };
+  for (const s of trace.speech) {
+    if (s.kind !== "say") continue;
+    const group = groups.get(s.place) ?? [];
+    const prior = group.at(-1);
+    if (prior && s.t - prior.t > 30) { finish(group); group.length = 0; }
+    group.push(s);
+    groups.set(s.place, group);
+  }
+  for (const group of groups.values()) finish(group);
+  return selected;
+}
+
+function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[]) {
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
   const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
   const placeSet = slice.places?.length ? new Set(slice.places) : null;
@@ -199,8 +224,17 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
     if (!inWindow(row.t, "")) continue;
     lines.push({ participants: [row.agent], t: row.t, seq: row.seq, place: "", text: `${row.clock} [phone] *${row.agent} is shown a text from ${row.from}*` });
   }
+  const selected = follow && exchangesInvolving(trace, follow, true);
+  const rows = follow ? lines.filter(row => row.participants.some(id => follow.includes(id))) : lines;
+  // This is a sound in the scene. Neither a prompt nor an individual's participation follows from it.
+  if (slice.observableOnly) for (const sound of trace.publicSounds ?? []) {
+    if (!inWindow(sound.t, "street") || (sound.phase !== "started" && sound.phase !== "ended")) continue;
+    const phase = sound.phase === "started" ? "starts" : "ends";
+    rows.push({ participants: [], t: sound.t, seq: sound.seq, place: "street", text: `${sound.clock} [street] *clapping ${phase}*` });
+  }
   for (const sp of trace.speech) {
     if (!inWindow(sp.t, sp.place)) continue;
+    if (follow && (sp.kind === "say" ? !selected?.has(sp) : !follow.includes(sp.agent) && !(sp.to && follow.includes(sp.to)))) continue;
     const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
     const heard = Object.entries(sp.heardBy ?? {}).map(([who, band]) => {
       const record = sp.receipts?.[who];
@@ -209,10 +243,10 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
     }).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    rows.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
-  return lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
+  return rows.sort((a, b) => a.t - b.t || a.seq - b.seq);
 }
 
 /** Absolute simulated times preserve ordering across midnight. No private memory, thoughts or wait reasons. */
@@ -221,12 +255,22 @@ export function observableRows(trace: BehaviorTrace) {
 }
 
 export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = {}): string {
-  const lines = stageRows(trace, slice);
+  return render(trace, slice);
+}
+
+export function followedScreenplay(trace: BehaviorTrace, ids: readonly string[]) {
+  return render(trace, { observableOnly: true }, ids);
+}
+
+function render(trace: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[]) {
+  const lines = stageRows(trace, slice, follow);
   if (!lines.length) return "";
   const capped = lines.slice(0, slice.maxLines ?? lines.length);
   const out: string[] = [slice.observableOnly ? `=== Run ${trace.startClock} to ${trace.endClock}, ${trace.simSecondsPerTick ?? "unknown"}s per tick ===` : coverageHeader(trace)];
   if (slice.observableOnly) out.push("Speech times are onsets. Hearing is a simulation record. A refusal is an attempt. Holding out an item is only an offer. A take confirms receipt. "
     + (trace.body ? "Seen describes the body after events on that tick. No activity shown can mean rest or missing information." : "No body frames available."));
+  if (follow) out.push("Following " + follow.join(", ") + ". Other events are omitted. Local conversations can include bystanders."
+    + " A text addressed to someone need not have been read. A street sound need not have been heard.");
   let prevT: number | undefined;
   for (const row of capped) {
     if (prevT !== undefined && row.t - prevT >= 120) {

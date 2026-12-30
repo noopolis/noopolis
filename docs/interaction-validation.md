@@ -32,3 +32,16 @@ node --conditions=noopolis-source --input-type=module -e '
 ```
 
 The compact export omits defaults. Sorted JSON of the read design gives the same digest as the original expanded document irrespective of key order. After assigning every mind the LLM body the [scene fingerprint](../packages/noopolis/server/interaction-setting.ts) is `3e7030eb08639cd00d6573a3ff05639b680950cac161a73a504572da1292bdb0`. The newer home design from V33 gives `76922995ef4ab2e60c7d633a92d4ba2a8587fec88631791f52dea3c260516fca`. These are different conditions. The original binary accepts both designs and has no fingerprint in its manifest. Its configuration has to be checked separately from the launch record.
+
+## Following the couple
+
+A good scene involving one household can dominate a whole-cast review. Choose the people to follow before looking at the comparisons. Use these supplementary views to investigate disagreements. Keep them separate from the original whole-cast votes.
+
+```sh
+pnpm --silent eval:blind RUN_A RUN_B --out /tmp/couple-activity --counterbalance --follow mara --follow julian
+pnpm --silent eval:blind RUN_A RUN_B --out /tmp/couple-talk --counterbalance --follow mara --follow julian --speech-only
+```
+
+The first view includes public actions involving either person, sent texts addressed to them, text presentation records, sound in the street and nearby speech exchanges. A send does not establish receipt. A street event gives no one automatic knowledge of it. The speech view uses only speakers and addressees. Both include preceding and following turns at the same place until a break of more than 30 seconds. The activity view also includes conversations where a selected person appears as a listener. A gap in these views can contain unrelated events. The two files may even have identical speech.
+
+For example, Julián remained asleep for all 1,320 observed seconds of both early Gemini breakfast tests at V22 and V23. He had no decision prompts. Mara washed, made mate and checked the fridge. Neither one said anything. This pair provides no spoken interaction to rate between them. The earlier Sonnet pair with a different seed had 600 seconds of Julián awake in both recordings.

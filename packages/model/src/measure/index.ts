@@ -54,6 +54,7 @@ export {
   type StreamName,
   type WhereClause,
 } from "./behavior-eval.ts";
+export { exchangesInvolving, followedScreenplay } from "./behavior-screenplay.ts";
 export { activityEvidence, awakeIdleGaps, bodyRecorder } from "./activity-evidence.ts";
 export type { BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 export { compareOnsets } from "./onset-comparison.ts";

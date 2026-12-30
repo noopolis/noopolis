@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { APPLAUSE_CUE, auditBehavior, buildBehaviorTrace } from "./index.ts";
+import { APPLAUSE_CUE, auditBehavior, buildBehaviorTrace, renderScreenplay } from "./index.ts";
 
 const at = (tick: number, kind: string, extra: Record<string, unknown>) =>
   ({ tick, kind, place: "flat", agent: "p", room: "living room", ...extra });
@@ -32,4 +32,14 @@ it("does not count quoted, mismatched or expired clapping as a live cue", () => 
   }
   expect(examine(...heard, stop, { ...prompt, tick: 99 }).events[0]?.notices[0]?.prompt).toBeNull();
   expect(examine(...heard, prompt).events[0]).toMatchObject({ ended: false });
+});
+
+it("shows the public sound without implying anyone noticed or joined it", () => {
+  const trace = buildBehaviorTrace({ worldEvents: [at(0, "arrive", {}), ...heard, prompt, stop], simSecondsPerTick: 1, durationSec: 120 });
+  const text = renderScreenplay(trace, { observableOnly: true });
+  expect(text).toContain("00:00:05 [street] *clapping starts*");
+  expect(text).toContain("00:01:35 [street] *clapping ends*");
+  expect(text).not.toContain(APPLAUSE_CUE);
+  expect(text).not.toMatch(/neighborhood|within-range|joins in/);
+  expect(renderScreenplay(trace, { observableOnly: true, places: ["flat"] })).not.toContain("clapping");
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { blindFiles, clusteredTranscript, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
+import { blindFiles, clusteredTranscript, followPeople, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
 
 test("only the words spoken aloud and comparable metadata survive a dialogue review", () => {
   const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 60, worldEvents: [
@@ -72,4 +72,41 @@ test("exclude whole exchanges including an earlier turn, with independent clocks
   expect(spokenTranscript(trace)).toContain("Excluded.");
   expect(() => withoutSpeakers(trace, ["ghost"])).toThrow("participants");
   expect(() => withoutSpeakers(trace, ["a", "b", "c"])).toThrow("remains");
+});
+
+test("follow a household across locations, keeping nearby dialogue and both sides of exchanges", () => {
+  const trace = buildBehaviorTrace({ durationSec: 120, simSecondsPerTick: 1, worldEvents: [
+    { tick: 0, kind: "arrive", agent: "a", place: "home" },
+    { tick: 0, kind: "arrive", agent: "z", place: "other" },
+    { tick: 2, kind: "say", agent: "b", place: "home", text: "Lost the keys." },
+    { tick: 3, kind: "say", agent: "d", place: "next", text: "Unrelated." },
+    { tick: 4, kind: "phone", agent: "d", to: "a", text: "Change of plan." },
+    { tick: 5, kind: "phone", agent: "a", to: "d", text: "Understood." },
+    { tick: 6, kind: "phone", agent: "b", to: "d", text: "Private mail." },
+    { tick: 7, kind: "wake", agent: "a", text: "Private reminder." },
+    { tick: 32, kind: "say", agent: "a", place: "home", to: "b", text: "On the table." },
+    { tick: 33, kind: "say", agent: "b", place: "home", text: "Found them." },
+    { tick: 64, kind: "say", agent: "b", place: "home", text: "Unrelated again." },
+    { tick: 90, kind: "say", agent: "c", place: "shop", text: "No speech starts recorded in this window.", to: "a" },
+  ] });
+  for (const speechOnly of [true, false]) {
+    const s = followPeople(trace, ["a", "z"], speechOnly);
+    expect(s).toMatch(/Lost the keys\.[\s\S]*On the table\.[\s\S]*Found them\.[\s\S]*No speech starts recorded/);
+    expect(s).not.toMatch(/Unrelated|Private/);
+    if (speechOnly) expect(s).not.toMatch(/Change of plan|Understood|is here/);
+    else expect(s).toMatch(/Change of plan[\s\S]*Understood/);
+  }
+  expect(followPeople(trace, ["z"], true)).toContain("No matching spoken exchange");
+  expect(() => followPeople(trace, ["ghost"], false)).toThrow("participants");
+  expect(() => followPeople(trace, [], true)).toThrow("participants");
+});
+
+test("hearing by a bystander is context only in the view with listener evidence", () => {
+  const trace = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, worldEvents: [
+    { tick: 0, kind: "arrive", agent: "c", place: "home" },
+    { tick: 5, kind: "say", agent: "a", place: "home", line: "s1", text: "Leaving for work.", to: "b" },
+    { tick: 6, kind: "heard", agent: "c", line: "s1", text: "Leaving for work.", band: "clear" },
+  ] });
+  expect(followPeople(trace, ["c"], false)).toContain("Leaving for work.");
+  expect(followPeople(trace, ["c"], true)).not.toContain("Leaving for work.");
 });

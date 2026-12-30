@@ -1,7 +1,7 @@
-import { formatClock, type BehaviorTrace } from "@noopolis/model";
+import { exchangesInvolving, followedScreenplay, formatClock, type BehaviorTrace } from "@noopolis/model";
 
 /** A second reading that does not expose differences in task or listener telemetry between versions. */
-export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClock" | "durationSec">): string {
+export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClock" | "durationSec">, empty = "No speech starts recorded in this window."): string {
   const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
   const events = trace.speech.filter(s => s.kind === "say");
   const lines = events.map(s => {
@@ -13,7 +13,7 @@ export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClo
   return [
     `=== Speech starts · ${trace.startClock ?? "start unknown"} · ${trace.durationSec} seconds observed ===`,
     "Only speech is shown. Who caught the words, when they finished and what happened off mic are unknown here.",
-    ...(lines.length ? lines : ["No speech starts recorded in this window."]),
+    ...(lines.length ? lines : [empty]),
   ].join("\n");
 }
 
@@ -21,27 +21,22 @@ export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClo
  * when the named person appears late in it. Do not stitch adjacent replies. */
 export function withoutSpeakers(trace: BehaviorTrace, omit: readonly string[]) {
   const spoken = trace.speech.filter(s => s.kind === "say");
-  const groups = new Map<string, typeof spoken>();
-  const drop = new Set<typeof spoken[number]>();
-  const finish = (group: typeof spoken) => {
-    if (group.some(s => omit.includes(s.agent) || (s.to && omit.includes(s.to))
-      || s.called?.some(id => omit.includes(id)))) for (const s of group) drop.add(s);
-  };
-  const known = new Set([...trace.state, ...trace.sense, ...spoken, ...trace.body?.spans ?? []].map(e => e.agent));
-  if (!omit.length || omit.some(id => !id || !known.has(id))) throw Error("Name recorded participants to omit.");
-  for (const s of spoken) {
-    const group = groups.get(s.place) ?? [];
-    const prior = group.at(-1);
-    if (prior && s.t - prior.t > 30) { finish(group); group.length = 0; }
-    group.push(s);
-    groups.set(s.place, group);
-  }
-  for (const group of groups.values()) finish(group);
+  const drop = exchangesInvolving(trace, omit);
   const speech = spoken.filter(s => !drop.has(s));
   if (!speech.length) throw Error("No spoken exchange remains after filtering.");
   return { text: "Selected exchanges only. Entire conversations involving " + omit.join(", ")
       + " as a speaker or addressee are omitted. Gaps can include omitted talk.\n" + spokenTranscript({ ...trace, speech }),
     kept: speech.length, total: spoken.length };
+}
+
+/** Focus an observer on the people selected before reading the alternative.
+ * A quiet selection is informative, even when other households talk throughout. */
+export function followPeople(trace: BehaviorTrace, ids: readonly string[], speechOnly: boolean) {
+  if (!speechOnly) return followedScreenplay(trace, ids);
+  const keep = exchangesInvolving(trace, ids);
+  const speech = trace.speech.filter(s => keep.has(s));
+  return "Only exchanges involving " + ids.join(", ") + " as speakers or addressees. Other talk may occur in gaps.\n"
+    + spokenTranscript({ ...trace, speech }, "No matching spoken exchange in this window.");
 }
 
 /** A reviewer control. Cluster interior speech starts on the original tick grid. Never write
