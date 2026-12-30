@@ -62,7 +62,7 @@ import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts"
 import { hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
 import { photoFacadeRestoredEdges, photoHouseRings, photoHousesLast } from "./city-photo-state.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
-import { surveyedTrees, surveyGroundPatch } from "./city-survey.ts";
+import { isSurveyed, surveyedTrees, surveyGroundPatch, sweepSurvey } from "./city-survey.ts";
 import { surveyFarLevels } from "./city-survey-far.ts";
 import { withYardTrees } from "./city-survey-trees.ts";
 
@@ -146,6 +146,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let horizon: HorizonDraw | null = null;
   const paintings = ancientPaintingSpec(map);
   const usesPhotoFacades = hasPhotoFacades(map.city), hasStreet = map.city === "amsterdam";
+  const hasRoofModels = map.buildings.some((b) => Boolean(b.roofModel));
   const streetGen = (): number => streetDataEnabled(map.city) ? index.syncStreet() + amsterdamStreetAssetMask() * 4 : 0;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
@@ -156,6 +157,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       arriving: () => (usesPhotoFacades && isPhotoFacadeLoading(map.city)) || (hasStreet && (streetIndexPending(map.city) || amsterdamStreetAssetsPending())),
     }),
     ...(hasStreet && { approach: () => { if (streetDataEnabled(map.city)) { void loadStreetIndex(map.city); void preloadAmsterdamStreetAssets(); } } }),
+    ...(isSurveyed(map.city) && { sweep: (idleMs) => { sweepSurvey(idleMs); } }),
     prepare() {
       if (horizonWork) {
         const next = horizonWork.next();
@@ -180,6 +182,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         box: (column, row) => index.blockBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(blockTile(map, index, index.keyAt(GROUND_TILE, column, row))),
         buildInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row)),
+        ...(hasRoofModels && { buildFastInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row), true) }),
       },
       {
         size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
@@ -308,10 +311,10 @@ function* groundTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps
   return { flats: sink.result(), props: sink.props, ...(spans.size && { spans }), ...(yield* drawGroundInSteps(map, index.detail, items, index.coverAt)) };
 }
 
-function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {
+function* blockTile(map: CityMap, index: BackdropIndex, key: number, fast = false): WorkSteps<TileData> {
   const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
   yield* drawBlocksInSteps(sink, facades, index.blocks.get(key) ?? [], spans,
-    b => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map);
+    b => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map, fast);
   return { block: true, flats: sink.result(), facades: facades.result(), spans };
 }
 

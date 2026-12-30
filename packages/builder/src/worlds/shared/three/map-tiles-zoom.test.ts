@@ -86,3 +86,38 @@ it("evicts idle fine tiles in automatic mode after 12 seconds even with few fram
   expect(tiles.stats().resident).toBeLessThan(before);
   expect(tiles.clear().some(t => t.level === 2)).toBe(false);
 });
+
+it("pairs nearest ground and block tiles across one-tile-per-frame slices instead of building all ground first", () => {
+  const built: string[] = [], clock = { now: 0, cost: 15 };
+  const source = square([
+    level("ground", 20, 0, built, 10, {}, clock),
+    level("block", 20, 0, built, 10, { until: 4 }, clock),
+    level("house", 10, 4, built, 10, { standIn: 1 }, clock),
+  ]);
+  const tiles = new MapTiles(source, { slice: 12, now: () => clock.now });
+  tiles.frame(plan(2, 50, 50), 12, undefined, true, 1e6, true);
+  tiles.frame(plan(2, 50, 50), 12, undefined, true, 1e6, true);
+  expect(built.slice(0, 2)).toEqual(["ground:2,2", "block:2,2"]);
+});
+
+it("uses buildFastInSteps for uncovered tiles in automatic mode, refines after coverage settles, and sweeps at overview", () => {
+  let clock = 0, swept = 0;
+  const log: string[] = [];
+  const blockLevel: TileLevel = {
+    size: 50, from: 0, until: 4, floor: 0, ceiling: 1,
+    box: (c, r) => (c === 0 && r === 0 ? [0, 50, 0, 50] : null),
+    build: () => { log.push("full"); return { flats: new Float32Array(12) }; },
+    *buildInSteps() { yield; log.push("full"); return { flats: new Float32Array(12) }; },
+    *buildFastInSteps() { log.push("fast"); return { flats: new Float32Array(6) }; },
+  };
+  const source: TileSource = { left: 0, near: 0, width: 50, depth: 50, levels: [blockLevel], sweep: () => { swept++; } };
+  const tiles = new MapTiles(source, { slice: 1e9, now: () => clock });
+  const view = plan(2, 25, 25);
+  tiles.frame(view, 1e9, undefined, false, 1e6, true);
+  expect(log).toEqual(["fast"]);
+  for (let i = 0; i < 4; i++) { clock += 16; tiles.frame(view, 1e9, undefined, false, 1e6, true); }
+  expect(log).toEqual(["fast", "full"]);
+  clock += 13_000;
+  tiles.frame(view, 1e9, undefined, false, 1e6, true);
+  expect(swept).toBeGreaterThan(0);
+});

@@ -220,19 +220,9 @@ export function castsIntoView(view: AxisView, sun: Vec3, box: TileBox, floor: nu
   return (view.perspective ? eyeTileDistance(view, swept, floor, top) : parallelDistance(view, swept, floor, top, false)) !== undefined;
 }
 
-/** Interleaves per-level nearest-first tile lists by proximity rank so center ground and blocks build together. */
-export function interleaveLevels(byLevel: readonly (readonly number[])[]): number[] {
-  let max = 0;
-  for (const list of byLevel) if (list.length > max) max = list.length;
-  const out: number[] = [], seen = new Set<number>();
-  for (let rank = 0; rank < max; rank++) {
-    for (const list of byLevel) {
-      if (rank >= list.length) continue;
-      const key = list[rank]!;
-      if (!seen.has(key)) { seen.add(key); out.push(key); }
-    }
-  }
-  return out;
+/** Sorts `(proximityRank, levelIndex, key)` entries so each ground tile gets its stand-in block before outer tiles build. */
+export function sortRankedKeys(entries: [number, number, number][]): number[] {
+  return entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , key]) => key);
 }
 
 /** Orders build priority bands so in-progress builds resume within their band without starving missing coarse coverage. */

@@ -101,7 +101,7 @@ export class MapTile {
   }
 }
 
-type StepLevel = { build(column: number, row: number): TileData; buildInSteps?(column: number, row: number): WorkSteps<TileData> };
+type StepLevel = { build(column: number, row: number): TileData; buildInSteps?(column: number, row: number): WorkSteps<TileData>; buildFastInSteps?(column: number, row: number): WorkSteps<TileData> };
 
 /** A level's tile in its own steps, or in one when it builds a tile at once. */
 export const levelSteps = (level: StepLevel, column: number, row: number): WorkSteps<TileData> =>
@@ -133,15 +133,16 @@ export class TileBuilds {
   endSlice(): void { this.partial = undefined; }
 
   // The tile's drawing, or undefined when `spent` turns true before its last step (it goes on next time).
-  build(key: number, level: StepLevel, column: number, row: number, spent: () => boolean): TileData | undefined {
+  build(key: number, level: StepLevel, column: number, row: number, spent: () => boolean, fast = false): TileData | undefined {
     if (this.finished?.key === key) {
       const { data } = this.finished;
       this.finished = undefined;
       return data;
     }
-    if (!level.buildInSteps) return level.build(column, row);
+    const stepFn = fast && level.buildFastInSteps ? level.buildFastInSteps : level.buildInSteps;
+    if (!stepFn) return level.build(column, row);
     let steps = this.running.get(key);
-    if (!steps) this.running.set(key, steps = level.buildInSteps(column, row));
+    if (!steps) this.running.set(key, steps = stepFn.call(level, column, row));
     for (;;) {
       const next = steps.next();
       if (next.done) {

@@ -121,15 +121,16 @@ export const blockRing = (building: MapBuilding): Point2[] => blockRings(buildin
 
 /** Draws each building as its block (`ringsOf`); `spans` records each one's vertices by its index. */
 export function* drawBlocksInSteps(sink: BackdropSink, facades: FacadeSink, buildings: readonly MapBuilding[], spans: Map<number, TileSpan>,
-  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf, map?: CityMap): Generator<void> {
+  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf, map?: CityMap, fast = false): Generator<void> {
   const elev = map ? cityRailElevation(map) : undefined;
   for (const [i, building] of buildings.entries()) {
     if (i && i % 8 === 0) yield;
     const rings = ringsOf(building), outer = rings[0] ?? [];
     if (outer.length < 3) continue;
-    const shell = shellOf(building, outlineOf?.(building) ?? building, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
-    // From afar a real roof keeps only its main forms.
-    const model = shell.model && simplerRoof(shell.model, building.rings, FAR_MAIN, FAR_PIECE);
+    // Fast stand-ins skip decoding surveyed roof geometry so coarse buildings appear on the first frame, then refine once coverage settles.
+    const source = fast && building.roofModel ? { ...building, roofModel: undefined } : building;
+    const shell = shellOf(source, outlineOf?.(building) ?? source, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
+    const model = !fast && shell.model ? simplerRoof(shell.model, building.rings, FAR_MAIN, FAR_PIECE) : undefined;
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {
