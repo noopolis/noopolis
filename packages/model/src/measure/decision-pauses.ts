@@ -44,3 +44,12 @@ export function decisionPauses(trace: BehaviorTrace) {
   }
   return { adjacent, intervals };
 }
+
+/** The go tool logs a wait when asked to accompany someone who has no
+ * destination yet. Require the same actor, clock and adjacent result. */
+export function companionWait(result: Record<string, unknown>, effect?: Record<string, unknown>) {
+  if (result.verb !== "go" || result.ok !== true || effect?.kind !== "wait" || effect.agent !== result.agent ||
+      effect.tick !== result.tick || typeof result.tick !== "number" || typeof effect.for !== "string") return;
+  const whom = effect.for.trim();
+  return whom.startsWith("@") ? whom : undefined;
+}

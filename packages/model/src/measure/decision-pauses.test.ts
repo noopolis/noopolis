@@ -31,3 +31,16 @@ it("excludes sleep, work, missing samples and intervening activity", () => {
   expect(gaps(sample([tap, { ...tap, tick: 125 }], timing))).toEqual([]);
   expect(gaps(sample([tap], timing, [{ ...frame, end: 241 }]))).toHaveLength(1);
 });
+
+it("counts an acknowledged companion wait once and does not invent movement or expose the reason", () => {
+  const wait = { agent: "p", kind: "wait", tick: 0, for: "@secret" };
+  const go = { ...tap, verb: "go", params: { to: "with @secret" } };
+  const t = sample([wait, go], { ...timing, source: "waiting" });
+  expect(t.action).toMatchObject([{ requestedVerb: "go", verb: "wait", reason: "@secret" }]);
+  expect(auditBehavior(t).review.waitClocks.waits).toBe(1);
+  expect(gaps(t)).toMatchObject([{ last: "wait", waited: true }]);
+  expect(JSON.stringify(observerTimeline(t))).not.toContain("@secret");
+  for (const events of [[go], [wait, { ...go, ok: false }], [{ ...wait, agent: "other" }, go],
+    [wait, { ...go, tick: 1 }], [wait, { ...pause }, go]])
+    expect(sample(events).action.at(-1)?.verb).toBe("go");
+});

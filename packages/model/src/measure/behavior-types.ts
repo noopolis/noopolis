@@ -88,6 +88,8 @@ export interface SenseEvent {
 }
 
 export interface ActionEvent {
+  /** A companion request may result in waiting at the door instead of moving. */
+  requestedVerb?: "go";
   reservation?: { note: string; forAgent: string };
   reserved?: boolean;
   checkout?: { counter?: CounterNotice; marks?: boolean; id: string; method: string; party: string; structured: boolean; priced: boolean };
