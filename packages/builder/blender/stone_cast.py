@@ -167,7 +167,11 @@ def save(kind, obj, rgb):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
-    people = json.loads(subprocess.check_output(["node", "--conditions=noopolis-source", str(HERE / "stone_people.mjs")]))
+    people = json.loads(subprocess.check_output(["node", "--conditions=noopolis-source", str(HERE.parent / "scripts/stone-people.mjs")]))
+    # The three hair pieces are baked from the city people. Keep their face corners split for the inner return.
+    with np.load(HERE / "stone_hair.npz") as hair:
+        for style in ("curly", "long", "beard"):
+            people[style] = {"points": hair[style][hair[style + "_corners"]].tolist(), "faces": hair[style + "_faces"].tolist()}
     for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*ARMS, *BEASTS]):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sculpt, reduced = cast(name, people)

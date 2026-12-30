@@ -6,8 +6,8 @@ import { BufferGeometry, FrontSide, GLSL3, Mesh, NoBlending, RawShaderMaterial, 
 import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
+import { monumentOrnament, ornamentChunk } from "./landmark-ornament.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
-import type { FloodBands } from "./landmark-stone.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -20,8 +20,12 @@ export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: num
   ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
   ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.30, 0.47, 0.42],
-  ["marble", 0.86, 0.85, 0.82],
+  ["marble", 0.86, 0.85, 0.82], ["grille", 0.135, 0.145, 0.165], ["mask", 0.83, 0.82, 0.80],
+  ["tablet", 0.84, 0.83, 0.80], ["veined", 0.78, 0.78, 0.76],
 ];
+/** Bands lit by floodlights: foot, top, strength and how fast the light thins out upwards, in the building's metres. */
+type FloodBands = readonly (readonly [foot: number, top: number, strength: number, fall: number])[];
+
 /** Most bands of a building that floodlights reach. */
 export const FLOOD_BANDS = 4;
 
@@ -119,6 +123,7 @@ vec3 weathered(vec3 c,vec2 wall,vec3 n,float much){
   c=mix(c,c*vec3(.52,.52,.51),much*smoothstep(.55,.95,n.y));
   return mix(c,c*vec3(.72,.66,.58),(1.-smoothstep(.12,.55,vOpen))*.30*much);
 }
+${ornamentChunk}
 vec3 paintAt(int kind,float seed,vec3 n,out float shine){
   vec3 c=PAINT[kind];
   shine=0.;
@@ -150,13 +155,31 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=.97+.05*hash(block+11.);
     c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
     c=weathered(c,wall,n,.45);
-  }else if(kind==MARBLE){
+  }else if(kind==VEINED){
+    // Slabs cut across a bed of grey marble. Its hairline veins turn over the tread.
+    vec2 p=vOwn.xz-vec2(54.5,.6);
+    float course=floor((vOwn.y-.117)/.159);
+    float bed=hash(vec2(course,4.));
+    float sweep=p.y+p.x*(bed-.5)-vOwn.y*(.55+bed*1.65);
+    vec2 q=vec2(sweep+course*3.,vOwn.y*.52+p.x*.45);
+    float warp=noise(q*4.)*.23+noise(q*12.)*.035;
+    vec2 stria=vec2(q.x+warp,q.y);
+    float vein=noise(stria*vec2(6.5,1.1));
+    float threads=noise(stria*vec2(40.,4.));
+    float graphite=smoothstep(.44,.9,vein*.79+threads*.36);
+    float dust=1.-smoothstep(.007,.055,fwidth(sweep));
+    c*=1.-.32*graphite-.18*threads*graphite*dust-.08*noise(q*27.)*dust;
+    c*=1.-.36*joint((vOwn.y-.12)/.159,.022)*(1.-abs(n.y));
+    shine=.028;
+  }else if(kind==MARBLE||kind==MASK||kind==TABLET){
     // Rain follows the stone in the vertical direction, even as the folds turn.
     vec2 face=vec2(dot(vOwn.xz,vec2(.73,.68)),vOwn.y);
     float runs=noise(face*vec2(16.,1.4)+noise(face*3.)*.63);
-    float dirt=smoothstep(.48,.84,runs)*(1.-max(n.y,0.));
+    float trickle=noise(face*vec2(41.,2.1)+noise(face*7.)*.6);
+    float dirt=smoothstep(.43,.88,runs*.72+trickle*.36)*(1.-max(n.y,0.));
     float seam=vKind.z==255?max(joint((vOwn.y-2.05)/.63,.011),joint((vOwn.y-1.65)/1.26,.006)):0.;
-    c*=1.-.19*dirt-.29*seam-.20*(1.-vOpen);
+    float recess=1.-smoothstep(.12,.75,vOpen);
+    c*=1.-(.20+.12*recess)*dirt-.35*seam-.19*recess;
     c=mix(c,vec3(dot(c,vec3(.30,.57,.13))),dirt);
   }else if(kind==PLASTER||kind==RELIEF){
     c=weathered(c,wall,n,.4);
@@ -209,9 +232,14 @@ void main(){
     own=normalize(mat3(T,B,own)*relief);
     N=normalize(mat3(modelMatrix)*own);
   }
+  float reliefLight=1.;
+  if(kind==GRILLE||kind==MASK||kind==TABLET){
+    reliefLight=cutStone(own,kind);
+    N=normalize(mat3(modelMatrix)*own);
+  }
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
-  vec3 ink=paintAt(kind,seed,own,shine);
+  vec3 ink=paintAt(kind,seed,own,shine)*reliefLight;
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
   if(vKind.z==254)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
   if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85);
@@ -261,7 +289,7 @@ void main(){
     }
     float power=floodAt(h)*up*near*pool;
     if(kind==STEP)power=.15+.22*beam;
-    if(kind==MARBLE){
+    if(kind==MARBLE||kind==MASK||kind==TABLET||kind==VEINED){
       float side=max(0.,dot(own,vec3(.69,-.38,.615)));
       power=(.075+.46*side)*(.23+.77*open);
     }
@@ -284,9 +312,12 @@ function toldBy(scene: Object3D, limit: number): { flood: FloodBands; tint: read
 export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressing {
   const flood = new Float32Array(FLOOD_BANDS * 4), told = toldBy(scene, FLOOD_BANDS);
   told.flood.forEach((band, i) => flood.set(band, i * 4));
+  const monument = scene.getObjectByName("Stone_konzerthaus");
+  const ornament = monument && typeof document !== "undefined" ? monumentOrnament() : null;
   const make = (night: boolean): RawShaderMaterial => new RawShaderMaterial({
     name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,
-    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint }, castNormal: { value: null }, castEye: { value: [0, -1000, 0] } }, side: FrontSide, blending: NoBlending,
+    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint },
+      ornament: { value: ornament }, castNormal: { value: null }, castEye: { value: [0, -1000, 0] } }, side: FrontSide, blending: NoBlending,
   });
   const day = make(false), night = make(true), meshes: Mesh[] = [];
   scene.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });
@@ -300,7 +331,18 @@ export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressi
   probe.visible = false;
   scene.add(probe);
   const shadow = landmarkShadow(scene, meshes);
-  const textures: Texture[] = [];
+  // The pierced panels admit light. Only their rails and posts cast solid shadows.
+  if (monument instanceof Mesh && shadow && meshes.length === 1) {
+    const index = shadow.proxy.geometry.index!, color = monument.geometry.getAttribute("color");
+    const iron = STONE_FINISHES.findIndex(([finish]) => finish === "grille");
+    let count = 0;
+    for (let k = 0; k < index.count; k += 3) {
+      if (Math.round(color.getX(index.getX(k)) * 255) === iron) continue;
+      for (let j = 0; j < 3; j++) index.setX(count++, index.getX(k + j));
+    }
+    shadow.proxy.geometry.setDrawRange(0, count);
+  }
+  const textures: Texture[] = ornament ? [ornament] : [];
   const near = meshes[0] && nearbyCarvings(meshes[0], city, [day, night], textures);
   return {
     textures, materials: [day, night], shadows: shadow ? [shadow] : [], ownLight: true,

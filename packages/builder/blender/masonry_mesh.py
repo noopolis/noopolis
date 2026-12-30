@@ -9,7 +9,7 @@ import numpy as np
 
 # The finishes by the number the shader knows them by (landmark-stone-shader.ts).
 FINISH = {name: i for i, name in enumerate((
-    "stone", "column", "plaster", "statue", "copper", "gold", "roof", "glass", "dark", "step", "bronze", "door", "rib", "relief", "verdigris", "marble"))}
+    "stone", "column", "plaster", "statue", "copper", "gold", "roof", "glass", "dark", "step", "bronze", "door", "rib", "relief", "verdigris", "marble", "grille", "mask", "tablet", "veined"))}
 
 
 class Masonry:

@@ -1,7 +1,6 @@
-// Posed stone figures start with the same skin, hands, face and hair as the close pedestrians.
+// Posed stone figures start with the same bodies, hands and faces as the close pedestrians.
 import { readFileSync } from "node:fs";
 import { MeshoptDecoder } from "meshoptimizer";
-import { drawHair, drawBeard } from "../src/worlds/shared/three/look-person-hair.ts";
 
 const file = readFileSync(new URL("../src/worlds/shared/three/bodies/people-near.glb", import.meta.url));
 const end = 20 + file.readUInt32LE(12), doc = JSON.parse(file.toString("utf8", 20, end));
@@ -25,21 +24,7 @@ function part(name) {
   return { points, faces: unpack(indices), skin: unpack(attributes.COLOR_0) };
 }
 
-function locks(style) {
-  const points = [], faces = [];
-  const sink = { face(p) {
-    const start = points.length;
-    points.push(...p);
-    for (let i = 1; i < p.length - 1; ++i) faces.push(start, start + i, start + i + 1);
-  } };
-  const skull = { age: "adult", shape: "oval", soft: style === "long", waves: true };
-  if (style === "beard") drawBeard(sink, skull, "full");
-  else drawHair(sink, skull, style, "none", true);
-  return { points, faces };
-}
-
 const kit = Object.fromEntries(["figure", "legs", "arms-bare", "head"].map(name => [name, part(name)]));
-for (const style of ["curly", "long", "beard"]) kit[style] = locks(style);
 // Retain the eyelids, lips and ear contours of the full character heads. They use +Z forward.
 function portrait(id) {
   const data = readFileSync(new URL("../src/worlds/shared/three/characters/" + id + ".glb", import.meta.url));
