@@ -106,7 +106,7 @@ vec4 fallenLeaves(vec2 p,float px,float code){
 }
 `;
 
-/** The earth of a tree pit: crumbs and small stones, moss, and tufts of grass and weeds that nobody pulls. */
+/** The earth of a tree pit or under the trees of a yard: crumbs and small stones, moss, and tufts of grass and weeds that nobody pulls. */
 export const pitEarthChunk = `vec3 pitEarth(vec3 c,vec2 p,float px){
   vec2 g=p*2.4;
   float w=px*2.4,near=1.-smoothstep(.025,.1,w),clod=noise(g*9.)*.6+noise(g*27.)*.4;
@@ -118,7 +118,7 @@ export const pitEarthChunk = `vec3 pitEarth(vec3 c,vec2 p,float px){
     float way=noise(g*2.2)*6.3;
     vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
     float blade=mix(.5,noise(q*vec2(26.,120.))*.6+noise(q.yx*vec2(31.,105.)+7.)*.4,near);
-    vec3 green=mix(vec3(.10,.13,.06),vec3(.27,.31,.15),smoothstep(.3,.75,blade));
+    vec3 green=mix(vec3(.07,.11,.05),vec3(.18,.25,.11),smoothstep(.3,.75,blade));
     green=mix(dot(green,vec3(.3,.59,.11))*vec3(1.15,1.02,.72),green,.45+.55*seasonGreen);
     c=mix(c,green,grows*mix(.5,smoothstep(.3,.5,blade+.3*grows-.12),near));
   }
@@ -130,15 +130,15 @@ export const pitEarthChunk = `vec3 pitEarth(vec3 c,vec2 p,float px){
 export const lawnChunk = `vec3 lawnGround(vec3 c,vec2 p,float px){
   vec2 g=p*2.4,at=(p-fallenAt.xy)*fallenAt.z;
   float w=px*2.4,near=1.-smoothstep(.012,.06,w),broad=noise(g*.33)*.6+noise(g*1.3+7.)*.4,tuft=noise(g*5.3)*.55+noise(g*14.)*.45;
-  c=mix(dot(c,vec3(.3,.59,.11))*vec3(1.03,1.03,.62),c,.6);
-  c*=mix(vec3(.82,.88,.74),vec3(1.2,1.12,1.),smoothstep(.2,.8,broad))*mix(1.,.62+.76*tuft,1.-smoothstep(.05,.25,w));
+  c=mix(dot(c,vec3(.3,.59,.11))*vec3(.72,.93,.62),c*vec3(.84,.93,.95),.3);
+  c*=mix(vec3(.82,.88,.74),vec3(1.14,1.12,1.),smoothstep(.2,.8,broad))*mix(1.,.62+.76*tuft,1.-smoothstep(.05,.25,w));
   float way=noise(g*1.1)*9.;
   vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
   float blade=noise(q*vec2(24.,130.))*.55+noise(q.yx*vec2(28.,110.)+7.)*.45;
   c*=mix(vec3(1.),mix(vec3(.5,.56,.46),vec3(1.5,1.44,1.3),smoothstep(.25,.78,blade)),near);
   // Moss where it is damp, straw where it is dry.
-  c=mix(c,c*vec3(1.12,1.,.6),.7*smoothstep(.62,.74,noise(g*.8+41.)));
-  c=mix(c,dot(c,vec3(.33))*vec3(1.5,1.3,.78),.55*smoothstep(.6,.8,noise(g*2.3+17.)*.6+blade*.4*near));
+  c=mix(c,c*vec3(.93,.98,.62),.7*smoothstep(.62,.74,noise(g*.8+41.)));
+  c=mix(c,dot(c,vec3(.33))*vec3(1.22,1.16,.74),.4*smoothstep(.6,.8,noise(g*2.3+17.)*.6+blade*.4*near));
   // The shade of a tree and its roots leave little of the grass beside the trunk.
   float shade=fallenAt.w>1.5&&max(abs(at.x-.5),abs(at.y-.5))<.499 ? textureLod(fallenMap,at,0.).a : 0.;
   float worn=smoothstep(.62,.86,.62*shade+.3*noise(g*1.7+3.)+.2*tuft)+.7*smoothstep(.76,.84,noise(g*.55+23.)*.8+.2*tuft);

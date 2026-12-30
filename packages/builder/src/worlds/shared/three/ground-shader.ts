@@ -233,7 +233,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     vec3 bedP=seasonGreen<.999?mix(vec3(.23,.21,.17),vec3(.22,.33,.15),seasonGreen):vec3(.28,.4,.19);${detailed ? " bedP*=mix(vec3(1.),lawn,seasonGreen);" : ""}
     c=mix(c*(.8+.25*fine),bedP*(.75+.45*noise(p*11.)),plants*(seasonGreen<.999?mix(.42,1.,seasonGreen):1.));
   }else if(code<4.5){
-    c*=.78+.25*n+.12*noise(p*9.);
+    ${detailed ? "c=pitEarth(mix(c,vec3(.27,.22,.155),.5),p,px);" : "c*=.78+.25*n+.12*noise(p*9.);"}
     if(seasonGreen<.999){float wl=dot(c,vec3(.299,.587,.114));c=mix(vec3(wl*.95,wl*.89,wl*.77),c,seasonGreen);}
   }else if(code<5.5){
     float speck=hash(p*34.);
