@@ -14,3 +14,93 @@ The default endpoint protocol stays unchanged. The opt-in `--structured-actions`
 - Use the same final evaluator on both sides. For each seed, get two independent readings with activity and two with speech only, in opposite orders. Ask for evidence before revealing build identity. Readers use the same model family. Votes are judgments on these clips, not independent samples of people.
 - Report exposure alongside errors. Count decisions, unresolved outcomes, rejected attempts, lines, word reception, repeated speech, self-address and spoken handles, support for claims and nearby competing actions. Count active work that continues during a new decision. Explain censoring, missing evidence and ordinary alternatives. Check the rest of each household during quiet periods.
 - More silence, fewer opportunities, or better agreement with a single corpus cannot establish an improvement. Keep mixed results. Do not tune an aggregate score to the votes or make a claim about the hosted models from local runs.
+
+## Reproduce the clips
+
+The project is the [Almagro export with the cardboard box and tape](interaction-repeats.md#new-transfer-checks). At `c439f6723`, writing the registry document reproduced every byte of the original input. The SHA-256 of `noopolis.json` is `88a9bd3150b6fc8c5c268d04e83b38a4ab0efc75f769adf0b405d65fa218429b`. The matched reader also checks a canonical scene hash. It is different from the file hash. The local model digest is `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`, quantized Q4_K_M, Ollama 0.13.5.
+
+Use an installed checkout of the desired revision with Node 26. Set `OUT` to a new private study directory and `LOCAL_ENDPOINT` to an OpenAI-compatible local endpoint with that model and JSON schema support. Use a new output directory per run. For the reserved seeds use 600 ticks. The source commands below keep the local endpoint separate from credentials for hosted endpoints.
+
+```sh
+umask 077
+mkdir -p "$OUT/scene"
+node --conditions=noopolis-source --input-type=module - "$OUT/scene/noopolis.json" <<'JS'
+import { writeFileSync } from "node:fs";
+import { writeDesign } from "@noopolis/model";
+import { registryDocument } from "./packages/builder/src/simulation/catalog/index.ts";
+const scene = registryDocument("society/scene-covid-couple");
+writeFileSync(process.argv[2], writeDesign(scene), { flag: "wx" });
+JS
+shasum -a 256 "$OUT/scene/noopolis.json"
+env -u OPENAI_API_KEY -u SUBSCRIPTIONS_PROXY_KEY \
+  node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts run "$OUT/scene" \
+  --out "$OUT/development" --start-minute 560 --ticks 360 \
+  --sim-seconds-per-tick 1 --beat-ticks 1 --llm-agents all \
+  --mind-preset deep --psyche jungian --deliberation adaptive \
+  --seed almagro-local-check-01 --endpoint "$LOCAL_ENDPOINT" \
+  --model qwen2.5:3b --caller noopolis-eval --history-wakes 4 --structured-actions
+```
+
+Use the [same evaluation and ballot commands](interaction-study.md) on both recordings in a pair. Keep the full inspection files private. A different quantization, serving engine or context limit may change a run even when the manifest matches. Record the digest and server settings separately.
+
+## Six minutes on V70
+
+Both blind readers pointed out the same four repetitions of Martín's lift plan, the handoff of responsibility between Tomás and Inés without a visible boil, Diego's dough and Julián's apparent self-address. Both noted that Vale boiling water and Bruno pouring a cup formed a plausible sequence. One reader also caught a spoken handle. The comparison is with the [earlier local protocol probes](interaction-audit.md#the-order-of-a-pickup-and-someone-elses-advice) only for diagnosis. Those probes use different action formats.
+
+- **09:20** Tomás offers to boil water at 09:20:29. He starts reading 21 seconds later. Inés repeats the same reassurance six seconds apart.
+- **09:21** Martín repeats an eleven-word sentence at 09:21:12, 09:21:19 and 09:21:43. Bruno hears fragments. He can already describe the plan to Vale at 09:21:39. This does not establish what Martín knew. Rosa speaks toward a child in another household. Alma twice supplies two recipients in one address field. Both attempts fail before any listener hears them.
+- **09:22** Julián reports that mate is ready. The recording shows 131 seconds before this line without a matching preparation. Someone might have prepared it earlier.
+- **09:23** Martín repeats the sentence again at 09:23:10. Vale has finished boiling at 09:23:04. Bruno pours from 09:23:14 to 09:23:34 and reports that he has the cup.
+- **09:24** Diego says he will start mixing dough right away at 09:24:14. He starts another writing session four seconds later and repeats the plan at 09:24:24. The stove models cooking and heating. It has no specific dough-mixing verb. Tomás says an address with a literal at sign.
+- **09:25** Lucía adds eggs to the shopping conversation. At 09:25:42 Julián says his own name in a greeting with Mara. The rest of the day is unobserved.
+
+**What the action count concealed.** Of 114 decisions, 105 were classified as acted and nine as waits, with no empty decision. There were five rejected attempts within those decisions. Of 79 normal spoken lines, 71 had at least one clear listener, four only partial reception, one voice without words and three no receipt. The recording failed the solo speech check. The 44 prompt-linked changes of speaker had a median onset interval of four seconds. That interval includes the time taken to speak. No acoustic end time was measured.
+
+**V71** (`c042a04fd`) tests a combined change. The ordinary decision clock can run while someone reads, uses a laptop, writes, draws, practises or sews. Speaking or waiting can leave the work untouched. The current activity is omitted from restart choices at the same station. Another action there stays available. The schema accepts one contact from the existing address book or no addressee for room speech. Contacts can be elsewhere. The prompt identifies the actor and distinguishes earlier choices from results. No dialogue is replaced after generation. A comparison cannot identify which individual change caused a difference.
+
+## What the judges changed in the harness
+
+[Spoken forms](../packages/model/src/measure/named-listeners.ts) flag an apparent self-greeting or a spoken handle in address position. The review recovered both V70 cases and found neither in 7,203 earlier spoken lines. On 87,612 [CHiME-6 segments](interaction-calibration.md#calibration-design), the address parser caught all inserted handle and greeting prefixes and excluded all paired email and third-person variants. There were zero handle hits on the originals. This checks the planted forms only. A person can read a handle aloud or talk to themselves.
+
+[Plans and next activities](../packages/model/src/measure/plan-starts.ts) record the first matching English future clause in a spoken line and the next observed task, including a different project. The window covers up to five minutes from the line. The check preserves an ongoing task, any later matching start, another person's start at that place and the next recorded decision. It keeps deferred and immediate wording separate. “For now” and “I know which one now” are negative controls. A plan can refer to an activity with no specific instrumented verb. There is no automatic failure for changing plans, a missing match or a clip that ends early.
+
+[Repeated wording](../packages/model/src/measure/phrase-reuse.ts) finds at least six consecutive normalized words in a previous utterance from the same person within five minutes. Each later line counts at most once. An opportunity requires at least six words in both lines. The list of listeners gives receipt of the specific six words, the time a verified prompt carried the earlier cue and any intervening contribution by that listener shown to the first speaker. Such a contribution might ask for clarification. A partial receipt does not bridge a missing middle. The check misses paraphrases.
+
+Run `pnpm --silent eval:exchanges --reserved` in the [calibration environment](interaction-calibration.md). Across 20 dinners there were 36,808 lines long enough. The control caught every planted copy with a new prefix at exactly 300 seconds. It excluded every copy attributed to another speaker or delayed to 301 seconds. Reuse occurred naturally in 169 of 17,642 development lines and 162 of 19,166 check lines long enough, including 18 whole-line repeats in each split.
+
+| Six-minute observations | Clips | Spoken lines | Long enough | With opportunity | Reused | Whole line | Reused after joining fragments / opportunities |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Human development | 236 | 40,070 | 17,234 | 16,293 | 148 | 16 | 140 / 15,344 |
+| Human check | 247 | 45,426 | 18,798 | 17,811 | 147 | 18 | 138 / 16,363 |
+| Local development V70 | 1 | 79 | 77 | 64 | 16 | 4 | 16 / 61 |
+
+Each dinner is divided into complete, non-overlapping windows starting at the first speech onset. The final short interval is omitted. Joining consecutive contributions from one person in the same room with onset gaps of at most six seconds tests sensitivity to segmentation. For recordings without room labels, consecutive means consecutive in the transcript. In the ten-minute check there were 143 hits in 17,925 opportunities across 146 windows and 133 in 16,498 after joining. The human windows share people and recordings. The simulation includes multiple homes and a shop. These counts contextualize review and do not define a human pass threshold.
+
+The 63 earlier recordings gave only nine hits in 2,998 opportunities across varying lengths. They include different configurations and many revisions. A lower repeat rate can also reflect missing natural repair and acknowledgment. Inspect these moments and the judge reports together.
+
+## Who actually heard a line
+
+Across 63 pre-local recordings, the [name screen](../packages/model/src/measure/named-listeners.ts) found 1,271 name candidates, including 1,111 clear and 137 partial receipts, 11 cases of voice without words, and 12 with no receipt. Two new readers independently checked those last 23 alongside 23 clear and 23 partial controls in opposite orders. Both classified 20 of the 23 as direct addresses, two as mentions and one as uncertain. In 12 of the 20, somebody else received words. A single bystander receiving a line can hide a failed address. Keep the evidence visible even when the general audibility check passes.
+
+In a preliminary local prototype, Lucía invited Alma for coffee at 09:23:54. Alma went to the kitchen three seconds later. Lucía left to shop. Alma called to her at 09:25:43 as Lucía was still walking. Diego received fragments. This establishes their positions and the receipt, leaving open whether Alma saw her mother leave.
+
+The [drink check](../packages/model/src/measure/drink-readiness.ts) looks back at most 15 minutes, up to the start of the claim. Among 14 earlier claims, ten had matching completions, three “nearly” claims had matching work underway and one lacked sufficient evidence. In replay the check matched 360 completed examples and rejected all 720 wrong-place or premature variants. It cannot establish what happened before the recording.
+
+## Decisions while working
+
+[Session reconstruction](../packages/model/src/measure/work-sessions.ts) joins immediately adjoining periods with the same person, activity, location, object and equipment, after a real completion. A move, a break, a different tool or an interruption keeps them separate. The original periods are preserved. Each follow-up denominator is fixed by time remaining at onset. For a ten-minute check, the recorder must still be running just after ten minutes, even if the activity ended earlier.
+
+Run `pnpm --silent eval:meals --reserved` to reproduce the [paired activity controls](../packages/model/scripts/interaction-controls/work-periods.ts) using [ARAS](https://eudl.eu/doi/10.4108/icst.pervasivehealth.2013.252120). Cutting 425 closed reading and television intervals into 4,015 synthetic periods recovered all 425 intervals. A one-second gap or room change split all 400 multi-period examples in each negative control. The reading and television data are labels from two households. They cannot establish what happened in someone's mind.
+
+| Periods continuing past the observation time | 3 minutes | 10 minutes | 15 minutes |
+| --- | ---: | ---: | ---: |
+| ARAS reading, home A | 48/52 | 37/51 | 31/50 |
+| ARAS reading, home B | 31/32 | 25/32 | 20/32 |
+| Earlier simulated reading | 158/198 | 62/158 | 26/126 |
+| ARAS television, home A | 286/298 | 229/295 | 194/292 |
+| ARAS television, home B | 76/81 | 68/79 | 66/79 |
+| Earlier simulated television | 15/20 | 4/16 | 2/13 |
+
+Across 63 earlier recordings there were 1,128 starts, 104 excluded for incomplete or inconsistent evidence, and 98 adjoining periods merged into 926 sessions. Among eligible laptop sessions, 48 of 50 starting with the default ended exactly at three minutes. Only two of 94 with an explicit duration ended then. The groups differ in who chose a duration and when. The observation identifies a mechanical boundary worth inspecting. It does not estimate a human laptop duration.
+
+There were 333 individual periods lasting longer than 440 seconds, the upper end of the ordinary seven-minute rhythm including its offset. Of these, 97 had no further wake, 168 had at least one missing wake source and none had a recorded routine wake during the period. An outside call could get through. A reproduction demonstrated the scheduler excluding ordinary attention. V71 removed that exclusion for open-ended work. A deliberate timed wait still suppresses routine decisions. The change does not give a person words to say or force a task to end.
