@@ -54,7 +54,6 @@ export function createAutonomy(options: AutonomyOptions) {
   const firedLegs = new Set<string>();
   const recentRecalls = new Map<string, string[]>();
   const anchors = new Map<string, WakeAnchor>();
-  const specOf = new Map(agents.map((agent) => [agent.id, agent]));
   const networks = options.networks ?? [];
   const street = streetSound();
   let prevNowSec = -Infinity;
@@ -284,16 +283,16 @@ export function createAutonomy(options: AutonomyOptions) {
       }
     }
 
-    // 3. Physical presence transitions (bumping / entering / leaving — tracked per place+room).
-    const roomKey = roomKeyOf(spec.id, here.place) ?? "";
-    const nowPeerIds = new Set(peersIn(here.place, spec.id).map((agent) => agent.id));
+    // 3. Two observations reveal a change of view, not where someone went.
+    const roomKey = roomKeyOf(spec.id, world.placeOf(spec.id)?.id);
+    const nowPeerIds = new Set(agents.filter(a => a.id !== spec.id && world.inSight(spec.id, a.id)).map(a => a.id));
     const prevPeers = lastPeers.get(spec.id);
     const presenceNotes: string[] = [];
-    if (prevPeers && prevPeers.place === roomKey && ((view.minute - prevPeers.minute + 1440) % 1440) <= 1) {
-      const entered = [...nowPeerIds].filter((id) => !prevPeers.ids.has(id)).map((id) => specOf.get(id)?.name ?? id);
-      const left = [...prevPeers.ids].filter((id) => !nowPeerIds.has(id)).map((id) => specOf.get(id)?.name ?? id);
-      if (entered.length) presenceNotes.push("Just walked in: " + entered.join(", ") + ".");
-      if (left.length) presenceNotes.push("Just stepped out: " + left.join(", ") + ".");
+    if (roomKey && prevPeers && prevPeers.place === roomKey && ((view.minute - prevPeers.minute + 1440) % 1440) <= 1) {
+      const entered = [...nowPeerIds].filter((id) => !prevPeers.ids.has(id)).map(id => world.nameOf(id));
+      const left = [...prevPeers.ids].filter((id) => !nowPeerIds.has(id)).map(id => world.nameOf(id));
+      if (entered.length) presenceNotes.push("Now in view: " + entered.join(", ") + ".");
+      if (left.length) presenceNotes.push("No longer in view: " + left.join(", ") + ".");
     }
     lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds, minute: view.minute });
 

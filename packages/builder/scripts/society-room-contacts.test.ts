@@ -93,3 +93,35 @@ it("never reports an entrant's later movements, resets on sleep and leaves no ol
   world.log("sleep", { agent: "lucia" });
   expect(briefEntries(world, "lucia")).toEqual([]);
 });
+
+it("reports only the change of view when a person moves to another room or leaves the home", async () => {
+  for (const outside of [true, false]) {
+    const { world, where, advance, observe } = arrange();
+    world.of("alma").spot = "kitchen";
+    await observe();
+    advance(1);
+    if (outside) where.alma = { moving: true, to: "shop" };
+    else world.of("alma").spot = "bedroom";
+    const away = (await observe()).text;
+    expect(away).toContain("No longer in view: Alma Ruiz.");
+    expect(away).not.toMatch(/stepped out|Alma Ruiz.*(?:bedroom|shop)\./);
+    advance(2);
+    where.alma = { place: "flat", moving: false };
+    world.of("alma").spot = "kitchen";
+    expect((await observe()).text).toContain("Now in view: Alma Ruiz.");
+    advance(3);
+    expect((await observe()).text).not.toContain("Now in view:");
+  }
+});
+
+it("does not turn falling asleep or waking beside someone into a departure or arrival", async () => {
+  const { world, where, advance, observe } = arrange();
+  world.of("alma").spot = world.of("lucia").spot = "bedroom";
+  await observe();
+  advance(1);
+  where.alma = { place: "flat", moving: false, sleeping: true };
+  expect((await observe()).text).not.toMatch(/stepped out|No longer in view/);
+  advance(2);
+  where.alma = { place: "flat", moving: false };
+  expect((await observe()).text).not.toMatch(/Just walked in|Now in view/);
+});
