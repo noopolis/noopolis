@@ -1,3 +1,4 @@
+export { normalSpeechHearing } from "./audience-context.ts";
 // Lossless incremental measure reducers shared across browser live runs and headless JSONL replay.
 export {
   createLedgerMeasureReducer,

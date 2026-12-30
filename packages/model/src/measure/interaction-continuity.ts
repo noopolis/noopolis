@@ -1,3 +1,4 @@
+import { audienceContext, normalSpeechHearing } from "./audience-context.ts";
 import { requiresBothHands } from "../bundles/home-equipment.ts";
 import { handlingEvidence } from "./handling-time.ts";
 import { cashEvidence } from "./cash-evidence.ts";
@@ -79,7 +80,7 @@ export function transferEvidence(trace: BehaviorTrace) {
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */
-export function speechContinuity(trace: BehaviorTrace) {
+export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string, readonly string[]>) {
   const last = new Map<string, SpeechEvent>(), prior = new Map<string, SpeechEvent>();
   const repetitions = [], simultaneous = [], unintelligible = [], sameSpeakerIntervals = [];
   const normalHearing = { clear: 0, partialOnly: 0, voiceOnly: 0, unheard: 0, unknown: 0 };
@@ -87,14 +88,12 @@ export function speechContinuity(trace: BehaviorTrace) {
   for (const line of trace.speech) {
     if (line.kind !== "say") continue;
     const { agent, clock, place, t, words, to } = line;
-    // Strongest evidence at any listener. The addressed recipient can have heard less.
-    if (line.volume === "normal") {
-      const band = !line.line ? "unknown" : line.heardClear ? "clear" : line.heardPartial ? "partialOnly"
-        : line.hearingUnknown ? "unknown" : line.heardGist ? "voiceOnly" : "unheard";
-      if (band === "unknown" && Object.values(line.heardBy ?? {}).includes("pending")
-          && !Object.values(line.heardBy ?? {}).includes("unknown")) unfinished.push({ agent, clock, t, place });
-      else normalHearing[band]++;
-      if (band === "voiceOnly" || band === "unheard") noWords.push({ agent, clock, t, place, band, to: to ?? null, faint: line.heardGist });
+    const band = normalSpeechHearing(line);
+    if (band === "unfinished") unfinished.push({ agent, clock, t, place });
+    else if (band) {
+      normalHearing[band]++;
+      if (band === "voiceOnly" || band === "unheard") noWords.push({ agent, clock, t, place, band, to: to ?? null,
+        faint: line.heardGist, line: line.line, ...audienceContext(trace, line, links) });
     }
     const previous = last.get(agent);
     if (previous) {

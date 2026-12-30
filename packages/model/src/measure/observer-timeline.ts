@@ -265,7 +265,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       r.agent + " unpacking · " + r.status + " · packages " + r.unpackedUnits + ", inventory added " + r.pantryUnits
       + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units")
       + r.conversions.filter(c => c.expected !== c.credited).map(c => " · " + c.label + " " + c.credited + "/" + c.expected).join(""))),
-    ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
+    ...c.noWords.map(r => pair(r, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener")
+      + (r.context ? " · " + r.context : ""))),
     ...longWindows.flatMap(w => {
       const related = [];
       if (w.firstText) related.push(pair({ earlier: w.earlier, t: w.firstText.t },
