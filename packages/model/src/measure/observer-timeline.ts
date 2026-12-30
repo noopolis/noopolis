@@ -232,6 +232,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       r.agent + " spoke at the door in " + r.place + " · " + r.seconds + "s to "
       + (r.next ? "next prompt (" + r.source + ")" : "recording end")
       + " · " + r.otherSpeech + " other spoken starts at this home" + (r.departure ? " · chose to move on" : ""))),
+    ...review.conversationPauses.rows.filter(r => r.source === "pause" || r.identical).map(r => pair(r,
+      r.agent + " · " + r.seconds + "s after " + (r.estimated ? "estimated end of " : "") + r.anchor + " · " + r.source
+      + " · " + r.choice + (r.identical ? " · same words again" : ""))),
     ...review.decisionPauses.intervals.filter(r => r.seconds >= 180).map(r => pair(r, r.agent + " · " + r.seconds
       + "s between prompts, no activity shown · " + (r.waited ? "chose wait" : r.drink ? "after drink" : "last command " + r.last)
       + " · next prompt " + r.source + (r.delaySec !== null ? " after scheduled " + r.delaySec + "s" : "")

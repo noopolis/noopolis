@@ -26,6 +26,7 @@ import { afterDrinks } from "./after-drinks.ts";
 import { counterReceipts } from "./counter-receipts.ts";
 import { renewedQuestions, textRevisits } from "./renewed-questions.ts";
 import { namedListeners } from "./named-listeners.ts";
+import { conversationPauses } from "./conversation-pauses.ts";
 import { decisionPauses } from "./decision-pauses.ts";
 import { overheardAddress } from "./overheard-address.ts";
 import { roomSpeech } from "./room-speech.ts";
@@ -303,6 +304,7 @@ export function auditBehavior(input: BehaviorTrace) {
     review: { ...reviewOpportunities(trace), drinkReadiness: drinkReadiness(trace, tasks.errors), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
       ...indoorWalks(trace, conversation.directed), approaches, decisions: arrivalDecisions(approaches, trace), offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: pauses, visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
+      conversationPauses: conversationPauses(trace, conversation.prompts),
       shelfSequence: shelfSequence(trace, conversation.prompts),
       shoppingVariants: shoppingVariants(trace, conversation.answerContext.verifiedReplies, available, checkout),
       beforeCheckout: beforeCheckout(available, checkout), shoppingFollowup: shoppingFollowup(trace, conversation.answerContext.verifiedReplies, available, checkout),
