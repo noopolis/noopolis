@@ -67,14 +67,6 @@ vec3 cityRoof(vec3 base){
 
 export const roofCoverChunk = `flat in float roofCover;
 flat in vec2 roofLay;
-uniform sampler2D roofPhotoMap0;
-uniform sampler2D roofPhotoMap1;
-uniform sampler2D roofPhotoMap2;
-uniform sampler2D roofPhotoMap3;
-uniform sampler2D roofPhotoMap4;
-uniform sampler2D roofPhotoMap5;
-uniform vec4 roofPhotoFrames[6];
-uniform float roofPhotoFades[6];
 ${cityRoofChunk}
 float roofHash(vec2 c){
   vec3 h=fract(vec3(c.xyx)*vec3(.1031,.1030,.0973));
@@ -86,6 +78,15 @@ float roofNoise(vec2 q){
   vec2 i=floor(q),f=fract(q),w=f*f*(3.-2.*f);
   return mix(mix(roofHash(i),roofHash(i+vec2(1.,0.)),w.x),mix(roofHash(i+vec2(0.,1.)),roofHash(i+1.),w.x),w.y);
 }
+#ifdef ROOF_PHOTOS
+uniform sampler2D roofPhotoMap0;
+uniform sampler2D roofPhotoMap1;
+uniform sampler2D roofPhotoMap2;
+uniform sampler2D roofPhotoMap3;
+uniform sampler2D roofPhotoMap4;
+uniform sampler2D roofPhotoMap5;
+uniform vec4 roofPhotoFrames[6];
+uniform float roofPhotoFades[6];
 // Samples up to 6 whole-house roof photo tiles (each house belongs to exactly one tile inside its padded box,
 // so no tile border ever cuts through a roof). Strictly gated off vertical walls (nY <= 0.22).
 vec4 sampleRoofPhoto(vec3 p,float nY){
@@ -237,6 +238,10 @@ vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,floa
   if(w<=.001)return matShaded;
   return mix(matShaded,baseShaded,w);
 }
+#else
+vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,float near,float s,float t,float fs,float ft){return proc;}
+vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,float cover,float shadowVis){return matShaded;}
+#endif
 // A roof's colour at p: courses up the slope (s, along it) and tiles across it (t).
 vec3 roofSurface(vec3 base,vec3 p,float cover,float nY){
   float tilt=length(roofLay);
