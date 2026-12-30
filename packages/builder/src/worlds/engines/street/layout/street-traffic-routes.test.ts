@@ -4,7 +4,7 @@ import { visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes
 
 const route: ViewRoadRoute = {
   index: 0, points: new Float32Array([0, 0, 400, 0]), cumLen: new Float32Array([0, 400]), length: 400,
-  minX: 0, maxX: 400, minZ: 0, maxZ: 0, signals: [],
+  busy: 400, minX: 0, maxX: 400, minZ: 0, maxZ: 0, signals: [],
 };
 const place = (cars: number) => visibleFlowVehicles([route], route.length, [], "right", { car: cars }, {},
   [-10, 410, -10, 10], 7.25, 0.7, "modern", "landing");
