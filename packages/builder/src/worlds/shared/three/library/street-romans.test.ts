@@ -29,8 +29,7 @@ describe("the streets of the Romans", () => {
     for (const outfit of ["tunica-femina", "stola-palla"] as const) for (let i = 0; i < 40; i++) expect(romans.dress!("crowd." + i, outfit)!.person.id).toMatch(/^roman-(dress|palla)-/);
     expect(new Set(Array.from({ length: 200 }, (_, i) => romans.dress!("crowd." + i, "tunica-poor")!.person.id)).size).toBeGreaterThan(6);
   });
-  it("leave children and gladiators their figure", () => {
-    expect(split("tunica-poor", item("crowd.1", true)).figures).toHaveLength(0);
+  it("leave gladiators their figure", () => {
     for (const outfit of ["gladiator-thraex", "gladiator-retiarius"] as const)
       expect(split(outfit, item("crowd.1")).rest, outfit).toHaveLength(1);
     expect(split("tunica-puer", item("crowd.1")).figures, "grown up").toHaveLength(1);
@@ -46,6 +45,14 @@ describe("the streets of the Romans", () => {
   it("leave the toga to the officials and few others in a theatre", () => {
     const togas = (seat: string): number => Array.from({ length: 200 }, (_, i) => romans.dress!(`theatre.${seat}.${i}`, "toga")!).filter(({ person }) => person.id.startsWith("roman-toga-")).length;
     expect(togas("orchestra.1")).toBe(200); expect(togas("ima.1")).toBeGreaterThan(25); expect(togas("ima.1")).toBeLessThan(80);
+  });
+  it("make children of the young ones: small, with a large head, always dressed, and never in the place of a grown person", () => {
+    const tall = (c: NonNullable<ReturnType<NonNullable<Library["dress"]>>>): number => { const [first, count] = c.person.levels[0], [low, reach] = romans.data.span; let top = 0; for (let k = first; k < first + count; k++) top = Math.max(top, (romans.data.shape[k * 8]! >>> 16) / 65535 * reach + low); return top * c.size; };
+    for (let i = 0; i < 40; i++) {
+      const [child] = split("tunica-puer", item("crowd." + i, true)).figures, own = child!.wears!;
+      expect(own.person.id).toMatch(/^roman-(belted|dress)-\d-child$/); expect(tall(own)).toBeGreaterThan(1.1); expect(tall(own)).toBeLessThan(1.45);
+      expect(romans.dress!("crowd." + i, "tunica-poor")!.person.kind).not.toContain("c"); expect(romans.dress!("crowd." + i, "tunica-femina")!.person.kind).not.toContain("c");
+    }
   });
   it("dress a priest of Isis in linen, not in a toga", () => {
     for (let i = 0; i < 40; i++) expect(romans.dress!("crowd." + i, "sacerdos-linen")!.person.id).toMatch(/^roman-belted-/);

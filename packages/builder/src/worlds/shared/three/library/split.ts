@@ -35,8 +35,9 @@ type Dress = Library["dress"];
 export const outfitFor = (looks: LiveLooks | undefined, id: string): OutfitId | undefined => looks?.periodOutfit?.(id) ?? looks?.roleOutfit?.(id);
 /** What a named agent does that a motion of the library shows; the rest keeps the figure that does it. */
 const shows = (body: RobotBody): boolean => (!body.activity || body.activity in acts || body.activity === "browsing") && !outside.has(body.rest?.act ?? "");
+const isChild = (body: RobotBody | undefined, id: string, looks?: LiveLooks): boolean => !!body?.look?.child || !!looks?.child?.(id);
 const dresses = (body: RobotBody | undefined, id: string | undefined, looks?: LiveLooks, dress?: Dress): boolean =>
-  !!id && (!dress || !body?.look?.child && !looks?.child?.(id) && !!dress(id, outfitFor(looks, id), looks?.profile?.(id)?.presents)) && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
+  !!id && (!dress || !!dress(id, outfitFor(looks, id), looks?.profile?.(id)?.presents, isChild(body, id, looks))) && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
   && body.rest?.act !== "linen" && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
 
 export const actOf = (moving: boolean, activity: string | undefined, seated = false): Act => seated ? "sit" : moving ? "walk" : acts[activity ?? ""] ?? "stand";
@@ -73,7 +74,7 @@ function rider(item: BodyTraffic, r: RobotBody & Pick<SeatedRider, "id" | "at" |
 }
 
 function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress): Figure {
-  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; guest.plays?.(f); return f; }
+  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents, f.child); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; guest.plays?.(f); return f; }
   if (!f.id.includes(".")) f.profile = looks?.profile?.(f.id);
   return f;
 }
