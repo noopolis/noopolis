@@ -52,7 +52,7 @@ export const ARRIVAL_ROAD = METRES + `
   float stamp = 1.0;
   #ifdef USE_MAP
     float average = max(texture2D(map, vMapUv, 12.0).g, .001);
-    stamp = clamp(texture2D(map, vMapUv, .18).g / average, .29, 1.29);
+    stamp = clamp(texture2D(map, vMapUv, -.12).g / average, .32, 1.3);
   #endif
   float grain = doralNoise(at.xz * vec2(17., 6.)) * .34 + doralNoise(at.xz * vec2(52., 34.)) * .66;
   float cloud = doralNoise(at.xz * vec2(1.9, .55) + 2.6) * .6 + doralNoise(at.xz * vec2(5.2, 1.6) + 8.1) * .4;
@@ -61,11 +61,11 @@ export const ARRIVAL_ROAD = METRES + `
   vec2 gap = abs(fract((at.xz + vec2(.71, 1.23)) / 4.) - .5) * 4.;
   vec2 blur = max(fwidth(at.xz), vec2(.001));
   vec2 cut = (1. - smoothstep(vec2(.003), vec2(.009) + blur, gap)) * min(vec2(1.), vec2(.015) / blur);
-  float surface = mix(1., stamp, .84) * (.96 + .20 * (grain - .5) + .28 * (cloud - .5));
-  surface *= (1. - .32 * max(cut.x, cut.y)) * (1. - .31 * damp);
-  float sheen = pow(1. - abs(ray.y), 5.) * (.020 + .31 * openSky) * (1. + .17 * damp);
+  float surface = clamp(1. + 1.14 * (stamp - 1.), .36, 1.26) * (.96 + .20 * (grain - .5) + .28 * (cloud - .5));
+  surface *= (1. - .55 * max(cut.x, cut.y)) * (1. - .39 * damp);
+  float sheen = pow(1. - abs(ray.y), 5.) * (.012 + .39 * openSky) * (1. + .17 * damp);
   float light = dot(gl_FragColor.rgb, vec3(.2126, .7152, .0722));
-  float road = (.265 * light + sheen * (1. - uDoralNight)) * surface;
+  float road = (.191 * light + sheen * (1. - uDoralNight)) * surface;
   vec2 slabAt = at.xz / 1.2;
   ${STONE_JOINTS}
   float inCourt = 1.0 - step(14.4, length(at.xz));
@@ -88,8 +88,11 @@ export const ARRIVAL_LAWN = METRES + `
   vec3 green = mix(vec3(0.735, 1.137, 0.42), vec3(0.785, 1.115, 0.50), smoothstep(0.02, 0.06, lawnY));
   green = mix(green, vec3(0.90, 1.08, 0.40), 0.20 * smoothstep(0.50, 0.85, doralNoise(at.xz * 0.55 + 9.2)));
   float shade = .61 + .39 * smoothstep(.18, .83, doralNoise(at.xz * .38) * .72 + .28 * tufts);
-  gl_FragColor.rgb = green * vec3(.40, .49, .43) * shade * lawnY * mix(1.0, 0.72, uDoralWet);
+  float turf = max(.004 * (1. - uDoralNight), .036 * pow(max(lawnY, .00001) / .036, .74));
+  gl_FragColor.rgb = green * vec3(.30, .253, .31) * shade * turf * mix(1.0, 0.72, uDoralWet);
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(3.70, 2.85, 2.95), smoothstep(0.35, 0.95, uDoralSunStrength));
+  float pool = min(length(at.xz - vec2(37.8, 7.18)), length(at.xz - vec2(33.19, 1.24)));
+  gl_FragColor.rgb += uDoralNight * vec3(.072,.061,.019) * exp(-.91 * pool * pool);
 `;
 
 /** Olive plants, damp dark mulch and the clipped hedge, never neon. */

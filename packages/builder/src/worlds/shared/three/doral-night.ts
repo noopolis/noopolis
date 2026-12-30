@@ -12,9 +12,9 @@ const FRONDS = `
   float frond = dot(gl_FragColor.rgb, vec3(.2126,.7152,.0722));
   float veins = dot(diffuseColor.rgb, vec3(.19,.74,.07));
   float through = max(dot(-normalize(vViewPosition), normalize(uDoralSunDir)), 0.);
-  float leafLight = (.006 + .09 * sqrt(max(veins, 0.))) * (.47 + .53 * through);
+  float leafLight = (.0018 + .022 * sqrt(max(veins, 0.))) * (.47 + .53 * through);
   vec3 transmitted = vec3(.69, 1.06, .30) * leafLight * (1. - uDoralNight);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, frond * vec3(.72, 1.09, .43), .34) + transmitted;
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, frond * vec3(.77, 1.07, .49), .46) * .44 + transmitted;
 `;
 
 const FIBRE = `
@@ -31,12 +31,15 @@ const PALM_LIGHT = `
   float nearLamp = 1.0 - smoothstep(0.65, 4.8, length(lamp));
   float groupDistance = min(length(foot - vec2(-11., -16.8)), length(foot - vec2(-10.2, 16.4)));
   nearLamp = max(nearLamp, .83 * (1. - smoothstep(.5, 2.8, groupDistance)));
+  float driveLight = min(length(foot - vec2(37.8, 7.18)), length(foot - vec2(33.19, 1.24)));
+  driveLight = min(driveLight, min(length(foot - vec2(11.94, -9.57)), length(foot - vec2(8.91, -17.31))));
+  nearLamp = max(nearLamp, 1. - smoothstep(.47, 1.56, driveLight));
   float heightM = max(0.0, (vDoralWorld.y - 0.30) * 2.4);
   vec3 worldN = inverseTransformDirection(normal, viewMatrix);
   vec3 towardsLamp = normalize(vec3(0.65, -0.5 - heightM * 0.15, 0.52));
   float facing = max(dot(worldN, towardsLamp), 0.0);
-  float spot = nearLamp * (0.13 + 0.75 * facing) / (1.0 + 0.098 * heightM * heightM);
-  gl_FragColor.rgb *= mix(1.0, 0.24, uDoralNight);
+  float spot = nearLamp * (0.21 + 0.95 * facing) / (1.0 + 0.070 * heightM * heightM);
+  gl_FragColor.rgb *= mix(.69, .24, uDoralNight);
   gl_FragColor.rgb += uDoralNight * sqrt(clamp(diffuseColor.rgb, 0.0, 1.0)) * vec3(1.0, 0.68, 0.37) * spot;
 `;
 
@@ -65,8 +68,8 @@ const BASIN = `
   vec2 nearest = vec2(3.8, 0.);
   if(abs(fountainM.z)>abs(fountainM.x)) nearest = nearest.yx;
   vec3 toward = vec3(nearest.x * sign(fountainM.x), .32, nearest.y * sign(fountainM.z)) - fountainM;
-  float gradient = (.055 + .65 * max(dot(reliefN, normalize(toward)), 0.)) / (1. + .24 * dot(toward, toward));
-  gl_FragColor.rgb += uDoralNight * vec3(1.,.61,.28) * gradient * sqrt(max(diffuseColor.rgb,vec3(0.)));
+  float gradient = (.15 + .85 * max(dot(reliefN, normalize(toward)), 0.)) / (1. + .18 * dot(toward, toward));
+  gl_FragColor.rgb += uDoralNight * vec3(1.,.72,.44) * gradient * sqrt(max(diffuseColor.rgb,vec3(0.)));
 `;
 
 export function nightFinish(part: string, name: string, mode: string): string {
