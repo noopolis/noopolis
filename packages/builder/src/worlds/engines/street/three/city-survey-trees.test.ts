@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, onTestFinished, test } from "vitest";
 import { loadCityRoofFaces } from "#city-maps";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
@@ -30,10 +30,11 @@ it("plants no yard tree of Berlin in a house that only the surveyed roofs bring"
 });
 
 describe("surveyed trees on cropped city maps", () => {
-  test("Alexanderplatz remaps surveyed tree indices without crashing and keeps yard trees inside the crop", async (t) => {
+  test.each(["as it opens", "with its real roofs"])("Alexanderplatz %s remaps surveyed tree indices and keeps yard trees inside the crop", async (state) => {
     const project = validateSociety(registryDocument("society/berlin-alexanderplatz"));
     const full = cityMap("berlin");
-    const cropped = cityMapFor("berlin", project.mapArea);
+    const opened = cityMapFor("berlin", project.mapArea);
+    const cropped = state === "as it opens" ? opened : withRealRoofs(opened, await loadCityRoofFaces("berlin"));
     const meta = croppedMapInfo(cropped)!;
     assert.ok(meta?.cropped);
     assert.equal(meta.treeSourceIndex.length, cropped.trees.length);
@@ -45,7 +46,7 @@ describe("surveyed trees on cropped city maps", () => {
     const index = decodeSurveyIndex(file);
     pinLook("detailed");
     await loadSurveyDrawing();
-    t.onTestFinished(() => {
+    onTestFinished(() => {
       resetSurvey();
       pinLook(null);
     });
