@@ -35,11 +35,44 @@ const placed = new Float64Array(5);
 const fraction = (n: number): number => n - Math.floor(n);
 const hash = (a: number, b: number): number => fraction(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
 
+interface Rider {
+  x: number; z: number; ux: number; uz: number; paired: boolean;
+}
+
+// Two links can share pavement or cross. Reserve the actual footprint after the lane offset.
+function reserve(cells: Map<number, Rider[]>, x: number, z: number, ux: number, uz: number): boolean {
+  const key = Math.floor(x / 3.2) * 65536 + Math.floor(z / 3.2);
+  let partner: Rider | undefined;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const group = cells.get(key + i * 65536 + j);
+    if (!group) continue;
+    for (const other of group) {
+      const dx = x - other.x, dz = z - other.z;
+      const along = Math.abs(dx * ux + dz * uz), across = Math.abs(dz * ux - dx * uz);
+      if (along < 2.6 && across < .9) return false;
+      const ahead = Math.abs(dx * other.ux + dz * other.uz), beside = Math.abs(dz * other.ux - dx * other.uz);
+      if (ahead < 2.6 && beside < .9) return false;
+      if (Math.abs(ux * other.ux + uz * other.uz) < .97) {
+        if (along < 1.65 && ahead < 1.65 && across < 1.65 && beside < 1.65) return false;
+      } else if ((along < 2.6 && across < 1.65) || (ahead < 2.6 && beside < 1.65)) {
+        if (partner || other.paired) return false;
+        partner = other;
+      }
+    }
+  }
+  if (partner) partner.paired = true;
+  const rider = { x, z, ux, uz, paired: !!partner }, group = cells.get(key);
+  if (group) group.push(rider);
+  else cells.set(key, [rider]);
+  return true;
+}
+
 /** Riders on every link that crosses the visible box, at most `maxTotal`; returns how many riders the rows hold. */
 export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number {
   const { rows, bounds: [minX, maxX, minZ, maxZ], clock, residentScale, y, maxTotal } = input;
   const metre = worldUnitsPerMeter(residentScale);
   const step = RIDE_MPS * CROWD_CLOCK_SECONDS * metre, gap = 2.1 * metre, across = 0.32 * metre;
+  const occupied = input.library ? new Map<number, Rider[]>() : undefined;
   let total = 0, drawn = 0;
   for (let i = 0; i + CYCLE_ROW_STRIDE <= rows.length; i += CYCLE_ROW_STRIDE) {
     const ax = rows[i]!, az = rows[i + 1]!, bx = rows[i + 2]!, bz = rows[i + 3]!, riders = rows[i + 4]!;
@@ -53,7 +86,7 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
     // Each vehicle on a link starts its riders at its own place along it.
     const linkSeed = Math.round(ax * 7 + az * 13 + bx * 17 + bz * 19) + slot * 101;
     const stopAt = Math.max(0, length - Math.min(length * 0.35, 3.2 * metre));
-    if (input.library) {
+    if (occupied) {
       // The simulation writes consecutive rows per vehicle type on the same lane. Give them one queue.
       const first = i, seed = linkSeed - slot * 101;
       let requested = riders;
@@ -81,11 +114,19 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
           const type = rows[row + 8]!, stagger = n * (.12 + .3 * hash(seed, j + .6)) * metre;
           const rolled = held ? 0 : start + distance + stagger;
           const along = held ? Math.max(0, stopAt - distance - stagger) : fraction(rolled / length) * length;
-          const side = offset + metre * (pair ? (n ? -1 : 1) * firstSide * .42 : .36 * (hash(seed, j + .2) - .5));
-          placed[0] = ax + ux * along + nx * side; placed[1] = y; placed[2] = az + uz * along + nz * side;
-          placed[3] = heading; placed[4] = rolled;
-          emit(placed, !held, `cycle.${seed + type * 101}.${k++}`, type);
-          drawn++; left--;
+          const side = offset + metre * (pair ? (n ? -1 : 1) * firstSide * .48 : .36 * (hash(seed, j + .2) - .5));
+          // At a junction queue behind the crossing rider. Never back up beyond the start of this link.
+          for (let back = 0; back <= 4.5 && back * metre <= along; back += .45) {
+            const x = ax + ux * (along - back * metre) + nx * side;
+            const z = az + uz * (along - back * metre) + nz * side;
+            if (!reserve(occupied, x / metre, z / metre, ux, uz)) continue;
+            placed[0] = x; placed[1] = y; placed[2] = z;
+            placed[3] = heading; placed[4] = held ? 0 : rolled - back * metre;
+            emit(placed, !held, `cycle.${seed + type * 101}.${k}`, type);
+            drawn++;
+            break;
+          }
+          k++; left--;
         }
       }
       continue;

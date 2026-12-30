@@ -83,8 +83,33 @@ describe("cycle lanes beside the library people", () => {
         expect(a.x).toBeGreaterThanOrEqual(0);
         const beside = bikes.filter((b) => a !== b && Math.abs(a.x - b.x) < 2.6);
         expect(beside.length).toBeLessThanOrEqual(1);
-        for (const b of beside) expect(Math.abs(a.z - b.z)).toBeGreaterThan(.75);
+        for (const b of beside) expect(Math.abs(a.z - b.z)).toBeGreaterThanOrEqual(.9);
       }
     }
   });
+});
+
+it("leaves space at a junction and between links that share a lane", () => {
+  const scale = .7, metre = worldUnitsPerMeter(scale);
+  const rows = [[-18, 0, 18, 0, 12, 0], [0, -18, 0, 18, 12, 0], [-4, 0, 34, 0, 9, .3]]
+    .flatMap(row => [...row.map((x, i) => i === 4 ? x : x * metre), 0, 0, 0]);
+  for (const clock of [0, 1, 2.7, 17]) {
+    const placed: { x: number; z: number; heading: number }[] = [];
+    expect(placeRiders({ rows, bounds, clock, residentScale: scale, y: 0, maxTotal: 80, library: true }, p => {
+      placed.push({ x: p[0]! / metre, z: p[2]! / metre, heading: p[3]! });
+    })).toBe(33);
+    expect(placed.length).toBeGreaterThan(18);
+    for (const a of placed) {
+      let neighbours = 0;
+      for (const b of placed) {
+        if (b === a) continue;
+        const x = b.x - a.x, z = b.z - a.z, c = Math.cos(a.heading), s = Math.sin(a.heading);
+        const along = Math.abs(x * c + z * s), across = Math.abs(z * c - x * s);
+        if (along >= 2.6) continue;
+        expect(across).toBeGreaterThanOrEqual(.9);
+        if (a.heading === b.heading && across < 1.6) neighbours++;
+      }
+      expect(neighbours).toBeLessThan(2);
+    }
+  }
 });
