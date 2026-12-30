@@ -23,12 +23,14 @@ export function portionEvidence(trace: BehaviorTrace) {
   const issue = (row: { t: number; place: string; agent: string; clock: string }, summary: string) =>
     errors.push({ t: row.t, place: row.place, agent: row.agent, clock: row.clock, summary });
   const claims = [];
+  const debited = new Map<string, MindEvent>();
   for (const start of starts) {
     const entries = byTask.get(start.taskId) ?? [];
     byTask.delete(start.taskId);
     if (!start.ingredient && !entries.length) continue;
     const debits = entries.filter(e => !prepared(e)), credits = entries.filter(prepared);
     const debit = debits[0], stop = ends.get(start.taskId);
+    if (debit) debited.set(start.taskId, debit);
     const item = start.ingredient ?? debit?.portion?.item;
     const explicit = !!start.ingredient;
     const used = !!stop && (stop.kind === "completed" || (meal(start) && stop.t > start.t));
@@ -61,21 +63,36 @@ export function portionEvidence(trace: BehaviorTrace) {
     list.push(row);
     counts.set(row.place, list);
   }
+  // A serving already held cannot be reserved by another person. Evaluate
+  // availability at each start, before a later cook can conceal an overdraw.
+  const meals = claims.filter(c => c.item === "prepared");
+  const stockAt = (at: Point & { place: string }) => {
+    const last = counts.get(at.place)?.findLast(m => order(m, at) < 0);
+    const balance = last?.portion?.remaining;
+    const held = meals.filter(c => {
+      const through = debited.get(c.taskId) ?? ends.get(c.taskId);
+      return c.place === at.place && order(c, at) < 0 && (!through || order(at, through) < 0);
+    });
+    return { balance: balance ?? null, held, available: balance == null ? null : Math.max(0, balance - held.length),
+      upper: balance == null ? null : Math.max(0, balance - held.filter(c => c.explicit).length) };
+  };
+  const reservations = meals.filter(c => c.explicit).map(c => {
+    const { balance, held, upper } = stockAt(c);
+    if (upper === 0) issue(c, "reserved prepared food with no unclaimed portion left");
+    return { taskId: c.taskId, agent: c.agent, place: c.place, clock: c.clock, t: c.t,
+      balance, upper, held: held.filter(h => h.explicit).map(h => h.taskId) };
+  });
   const displays = [];
   for (const prompt of trace.sense) {
     const match = /^Kitchen pantry: [^\n]*?\b(\d+) prepared portion(?:\(s\)|s)? ready to eat at the table\b/mu.exec(prompt.text);
     if (!match || prompt.seq === undefined) continue;
-    const last = counts.get(prompt.place)?.findLast(m => order(m, prompt) < 0);
-    const balance = last?.portion?.remaining;
-    const held = claims.filter(c => c.item === "prepared" && c.place === prompt.place && order(c, prompt) < 0
-      && (c.until === null || order(prompt, ends.get(c.taskId) ?? c) < 0));
-    const available = balance == null ? null : Math.max(0, balance - held.length);
+    const { balance, held, available, upper } = stockAt(prompt);
     const listed = Number(match[1]);
     const excess = available !== null && listed > available;
-    const confirmed = balance != null && listed > Math.max(0, balance - held.filter(c => c.explicit).length);
+    const confirmed = upper !== null && listed > upper;
     if (confirmed) issue(prompt, "kitchen displayed more ready portions than were available");
     displays.push({ t: prompt.t, clock: prompt.clock, agent: prompt.agent, place: prompt.place, listed, available, excess, confirmed,
       balance: balance ?? null, held: held.map(c => ({ agent: c.agent, clock: c.clock, t: c.t, explicit: c.explicit })) });
   }
-  return { claims, displays, errors };
+  return { claims, displays, reservations, errors };
 }

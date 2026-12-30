@@ -54,3 +54,28 @@ it("rejects a missing, duplicated, late, substituted or misdirected effect and a
     expect(portionEvidence(observe(issued, stop, ...wrong)).errors.length).toBeGreaterThan(0);
   }
 });
+
+it("rejects two simultaneous claims on one known serving even if a later cook balances the books by mealtime", () => {
+  const hold = (agent: string, t: number) => make(t, "used", { ...eat, taskId: agent, ingredient: "prepared", agent });
+  const end = (agent: string, t: number) => make(t, "task_end", { ...eat, agent, taskId: agent, status: "completed" });
+  const second = { ...cook, agent: "chef", taskId: "make2", ingredient: "eggs" };
+  const more = [
+    make(40, "used", second), make(70, "task_end", { ...second, status: "completed" }),
+    stock(70, "make2", "eggs", 1), stock(70, "make2", "eggs", 2, "pantry-prepared"),
+  ];
+  const late = observe(hold("p", 31), hold("q", 32), ...more,
+    end("p", 131), stock(131, "p", "prepared", 1), end("q", 132), stock(132, "q", "prepared", 0));
+  expect(portionEvidence(late).errors).toMatchObject([{ agent: "q", t: 32, summary: expect.stringContaining("reserved") }]);
+  expect(TRACE_METRICS["task-integrity"](late).violations).toBe(1);
+  const onTime = observe(hold("p", 31), ...more, hold("q", 70), end("p", 131), stock(131, "p", "prepared", 1));
+  expect(portionEvidence(onTime).errors).toEqual([]);
+  expect(portionEvidence(observe(hold("p", 31), { ...hold("q", 32), place: "other" })).errors).toEqual([]);
+});
+
+it("orders starts before or after a same-tick cancellation, preserving unknown older holdings", () => {
+  const cancel = make(33, "task_end", { ...eat, status: "interrupted" });
+  const next = make(33, "used", { ...eat, agent: "b", taskId: "second", ingredient: "prepared" });
+  expect(portionEvidence(observe(issued, next, cancel)).errors).toHaveLength(1);
+  expect(portionEvidence(observe(issued, cancel, next)).errors).toEqual([]);
+  expect(portionEvidence(observe(make(33, "used", eat), next, stop, taken)).errors).toEqual([]);
+});
