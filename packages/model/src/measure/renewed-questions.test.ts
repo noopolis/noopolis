@@ -36,3 +36,21 @@ it("orders a renewed question by its draft, before an intervening message could 
   expect(question(answer, draft, { ...read, tick: 1991 }, next)).toMatchObject([{ answers: [] }]);
   expect(question(answer, read, draft, next)[0]?.answers).toHaveLength(1);
 });
+
+it("checks for an earlier received text at the next opportunity after a related remark", () => {
+  const said = { ...again, text: "Trying Kit for boxes." };
+  const seen = { ...read, sender: "Álex (@kit)" };
+  const cue = { ...said, text: "Trying Alex for boxes." };
+  const next = { ...wake, tick: 2300, text: "Earlier “" + seen.text + "”" };
+  const summary = (...events: Record<string, unknown>[]) => auditBehavior(trace(answer, seen, ...events)).review.textRevisits;
+  expect(summary(wake, cue, next)).toMatchObject({ seen: 1, linked: 1,
+    rows: [{ earlier: 210, t: 2000, shared: ["boxes"], named: true, next: "00:38:20", wordsInPrompt: true }] });
+  expect(summary(wake, again, { ...next, tick: 2301 }).rows).toMatchObject([{ next: null, wordsInPrompt: null }]);
+  expect(summary(wake, again, { ...next, text: "Something else." }, { ...next, tick: 2301 }).rows)
+    .toMatchObject([{ wordsInPrompt: false }]);
+  expect(summary({ ...again, tick: 509 }, said, { ...again, agent: "kit" }, { ...cue, kind: "phone" }).rows).toEqual([]);
+  expect(auditBehavior(trace(answer, again)).review.textRevisits.seen).toBe(0);
+  expect(auditBehavior(trace(answer, { ...seen, text: "Different" }, again)).review.textRevisits.seen).toBe(0);
+  expect(summary({ ...again, tick: 510 }).rows).toHaveLength(1);
+  expect(JSON.stringify(observerTimeline(trace(answer, seen, wake, cue, next)).pairs)).not.toContain("PRIVATE");
+});

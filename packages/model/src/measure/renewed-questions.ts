@@ -61,3 +61,33 @@ export function renewedQuestions(trace: BehaviorTrace, prompts: ReturnType<typeo
   }
   return { questions, eligible, rows };
 }
+
+/** Screen for occasions when a person's own words might bring an earlier
+ * received text to mind. Search independently of the runtime recall policy.
+ * Check the next decision, never the prompt that produced the words. */
+export function textRevisits(trace: BehaviorTrace, texts: ReturnType<typeof textEvidence>) {
+  const verified = new Set(texts.records.filter(x => x.status === "presented").map(x => x.messageId));
+  const seen = trace.textPresentations?.filter(m => verified.has(m.messageId)) ?? [];
+  const rows = [];
+  let linked = 0;
+  for (const m of seen) {
+    const names = words(m.from + " " + (m.sender?.split(/\s+/u)[0] ?? ""));
+    const terms = words(m.text);
+    let matched = false;
+    for (const e of trace.speech) {
+      if (e.kind !== "say" || e.agent !== m.agent || e.t - m.t < 300 || e.t - m.t > 10800) continue;
+      const spoken = words(e.text);
+      const named = [...names].some(w => spoken.has(w));
+      const shared = [...spoken].filter(w => terms.has(w) && !names.has(w) && !ignored.has(w));
+      if (shared.length < (named ? 1 : 2)) continue;
+      const next = trace.sense.find(w => w.agent === m.agent && w.t > e.t && w.t - e.t <= 300);
+      const newer = seen.filter(p => p.agent === m.agent && p.from === m.from && before(m, p) && before(p, next ?? e));
+      rows.push({ earlier: m.t, agent: m.agent, from: m.from, messageId: m.messageId, t: e.t, clock: e.clock,
+        shared, named, next: next?.clock ?? null, intervening: newer.length,
+        wordsInPrompt: next?.promptRecorded ? next.text.includes(m.text) : null });
+      matched = true;
+    }
+    if (matched) linked++;
+  }
+  return { seen: seen.length, linked, rows };
+}

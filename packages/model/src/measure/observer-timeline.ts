@@ -244,6 +244,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...review.namedListeners.rows.filter(r => r.role === "additional").map(r => pair(r,
       r.agent + " named " + r.listener + " while addressing " + r.to + (r.called ? " · called" : " · no recorded call")
       + (r.afterSec === null ? " · no verified prompt in " + r.observedSec + "s" : " · shown after " + r.afterSec + "s"))),
+    ...review.textRevisits.rows.map(r => pair(r, r.agent + " used words from an earlier text from " + r.from
+      + " · " + r.shared.join(", ") + (r.next ? " · next prompt " + r.next : " · no next prompt within 5 min"))),
     ...review.renewedQuestions.rows.map(r => pair(r, r.agent + " asked " + r.to + " again about " + r.shared.join(", ")
       + (r.answers.length ? r.answers.map(a => " · related " + a.via + " shown at " + a.presented
         + (a.wordsInPrompt === null ? "" : a.wordsInPrompt ? " · wording in new prompt" : " · wording absent from new prompt")).join("")
