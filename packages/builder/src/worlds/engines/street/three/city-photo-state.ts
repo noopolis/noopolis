@@ -3,7 +3,7 @@
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { cityAssetUrl } from "../layout/city-page-files-browser.ts";
-import { renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { PhotoFacadeAtlasSpec, PhotoFacadesManifest } from "../../../shared/three/index.ts";
 
@@ -13,6 +13,7 @@ const specs = new Map<PhotoFacadesManifest, PhotoFacadeAtlasSpec>();
 const restoredByManifest = new Map<PhotoFacadesManifest, ReadonlyMap<number, ReadonlySet<number>>>();
 const flatHouses = new WeakMap<ReadonlySet<number>, { house: MapBuilding; beside: MapBuilding["rings"] }>();
 const loading = new Map<string, Promise<PhotoFacadesManifest | null>>();
+const retryAt = new Map<string, number>();
 let manifestGeneration = 0;
 // How long the list of the fronts may take, in milliseconds: the city stands as built meanwhile, and after.
 const LIST_WAIT = 60_000;
@@ -35,20 +36,29 @@ const isDetailedLookActive = (): boolean => renderLook() === "detailed";
 export function ensurePhotoFacadesManifest(city: string): PhotoFacadesManifest | null {
   if (!isDetailedLookActive()) return null;
   if (manifests.has(city)) return manifests.get(city) ?? null;
-  if (loading.has(city)) return null;
+  if (loading.has(city) || (retryAt.get(city) ?? 0) > nowMs()) return null;
   const url = cityAssetUrl(`cities/${city}/facades/manifest.json`);
   if (!url || typeof fetch !== "function") {
     manifests.set(city, null);
     return null;
   }
   const p = fetch(url, { signal: AbortSignal.timeout(LIST_WAIT) })
-    .then((r) => (r.ok ? (r.json() as Promise<PhotoFacadesManifest>) : null))
-    .catch(() => null)
-    .then((data) => {
+    .then(async (r) => {
+      if (r.status === 404) { manifests.set(city, null); return null; }
+      if (!r.ok) throw Error("HTTP " + r.status);
+      const data = await r.json() as PhotoFacadesManifest;
+      retryAt.delete(city);
+      clearRetryPause("photo-manifest:" + city);
       manifests.set(city, data);
+      return data;
+    })
+    .catch(() => {
+      retryAt.set(city, nextRetryAt("photo-manifest:" + city));
+      return null;
+    })
+    .finally(() => {
       loading.delete(city);
       manifestGeneration++;
-      return data;
     });
   loading.set(city, p);
   return null;

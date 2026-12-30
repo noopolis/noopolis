@@ -2,7 +2,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { mergeRoadChanges, type Society } from "@noopolis/model";
-import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { continuationEdits, type ContinuationEdit, checkWorldInput, openWorldWorker, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
@@ -19,7 +19,7 @@ import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useTransmissionBridge } from "./transmission-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { playingClock, playsOnOpen, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
+import { loadEngineWithRetry, playingClock, playsOnOpen, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { composeShownFrame, createPaintGate, createSeekProgressCoalescer, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
@@ -175,7 +175,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const { input } = prepared;
     if (!input) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null); return; }
     const source = checkpointSource(prepared.key).catch(() => undefined), recording = globalThis.crypto?.randomUUID?.();
-    let engine: Worker | null = null, next: Worker | null = null, open = true, inputSaved = false;
+    let engine: Worker | null = null, next: Worker | null = null, open = true, inputSaved = false, stopEngine = (): void => {};
     const seekPreview = createSeekProgressCoalescer<{ label: string; snap: TimelineSnapshot; frame?: Frame }>(
       ({ label, snap }) => { setSeekingLabel(label); setTimelineSnap(snap); },
       ({ frame }) => { if (frame) show(frame, true); },
@@ -283,17 +283,16 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current, missed);
       warm.current = null;
     } else if (kept) start(kept);
-    else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
-      if (!open) return;
-      try {
-        if (checkpoint && prepared.crowdLater) return;
-        start(warm.current ?? openWorldWorker(), undefined, checkpoint);
-        warm.current = null;
-      }
-      catch (err) { pending(false); setError(messageOf(err)); }
-    }, (err: unknown) => { if (open) { pending(false); setError(messageOf(err)); } });
+    else {
+      const saved = restart ? Promise.resolve(undefined) : readCheckpoint(project.id).catch(() => undefined);
+      stopEngine = loadEngineWithRetry("live-engine:" + project.id, () => open, () => void saved.then((checkpoint) => {
+        if (!open || (checkpoint && prepared.crowdLater)) return;
+        try { start(warm.current ?? openWorldWorker(), undefined, checkpoint); warm.current = null; }
+        catch (err) { pending(false); setError(messageOf(err)); }
+      }), (err) => { pending(false); setError(messageOf(err)); });
+    }
     return () => {
-      open = false; seekPreview.cancel(); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; engines();
+      open = false; stopEngine(); seekPreview.cancel(); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; engines();
       next?.terminate();
       if (engine) handover.keep(engine);
       worker.current = null; recorder.current?.terminate(); recorder.current = null;

@@ -1,7 +1,7 @@
 // On-demand street tile loader: strictly gated to the Detailed look (0 bytes requested in Default look).
 // Fetches the tiny street.json index when Detailed look opens, then streams individual centimetre-quantized
 // 48-unit tiles (cities/<city>/street/<col>_<row>.json) only for tiles near the camera.
-import { renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import {
   decodeStreetIndex, decodeStreetTile, EMPTY_STREET_TILE,
   type CityStreetIndex, type CityStreetIndexFile, type CityStreetTile, type CityStreetTileFile,
@@ -11,8 +11,10 @@ import { cityAssetUrl } from "./city-page-files-browser.ts";
 const CITIES_WITH_STREET = new Set(["amsterdam"]);
 const indexes = new Map<string, CityStreetIndex>();
 const pendingIndex = new Map<string, Promise<CityStreetIndex | undefined>>();
+const indexRetryAt = new Map<string, number>();
 const tileCache = new Map<string, CityStreetTile>();
 const pendingTiles = new Map<string, Promise<void>>();
+const tileRetryAt = new Map<string, number>();
 
 const tileKey = (city: string, col: number, row: number): string => `${city}:${col}_${row}`;
 
@@ -41,18 +43,27 @@ export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefin
   if (known) return Promise.resolve(known);
   const inflight = pendingIndex.get(city);
   if (inflight) return inflight;
+  if ((indexRetryAt.get(city) ?? 0) > nowMs()) return Promise.resolve(undefined);
   const url = cityAssetUrl(`cities/${city}/street.json`);
   if (!url) return Promise.resolve(undefined);
   const job = fetch(url)
     .then(async (res) => {
-      if (!res.ok) return undefined;
+      if (!res.ok) {
+        if (res.status !== 404) indexRetryAt.set(city, nextRetryAt("street-idx:" + city));
+        return undefined;
+      }
       const decoded = decodeStreetIndex(await res.json() as CityStreetIndexFile);
+      indexRetryAt.delete(city);
+      clearRetryPause("street-idx:" + city);
       indexes.set(city, decoded);
       return decoded;
     })
     .catch(() => {
-      pendingIndex.delete(city);
+      indexRetryAt.set(city, nextRetryAt("street-idx:" + city));
       return undefined;
+    })
+    .finally(() => {
+      pendingIndex.delete(city);
     });
   pendingIndex.set(city, job);
   return job;
@@ -67,6 +78,7 @@ export function requestStreetTile(city: string, col: number, row: number): boole
   if (!streetDataEnabled(city)) return false;
   const idx = indexes.get(city);
   if (!idx) {
+    if ((indexRetryAt.get(city) ?? 0) > nowMs()) return false;
     void loadStreetIndex(city);
     return true;
   }
@@ -74,6 +86,7 @@ export function requestStreetTile(city: string, col: number, row: number): boole
   if (!idx.tiles.has(slot)) return false;
   const key = tileKey(city, col, row);
   if (tileCache.has(key)) return false;
+  if ((tileRetryAt.get(key) ?? 0) > nowMs()) return false;
   if (!pendingTiles.has(key)) {
     const url = cityAssetUrl(`cities/${city}/street/${slot}.json`);
     if (!url) {
@@ -83,14 +96,17 @@ export function requestStreetTile(city: string, col: number, row: number): boole
     const job = fetch(url)
       .then(async (res) => {
         if (!res.ok) {
-          tileCache.set(key, EMPTY_STREET_TILE);
+          if (res.status === 404) tileCache.set(key, EMPTY_STREET_TILE);
+          else tileRetryAt.set(key, nextRetryAt("street-tile:" + key));
           return;
         }
         const raw = await res.json() as CityStreetTileFile;
+        tileRetryAt.delete(key);
+        clearRetryPause("street-tile:" + key);
         tileCache.set(key, decodeStreetTile(raw, idx.origin, idx.tileSize, col, row, idx.unit));
       })
       .catch(() => {
-        tileCache.set(key, EMPTY_STREET_TILE);
+        tileRetryAt.set(key, nextRetryAt("street-tile:" + key));
       })
       .finally(() => {
         pendingTiles.delete(key);
@@ -120,6 +136,8 @@ export function provideStreetTile(city: string, col: number, row: number, file: 
 export function resetStreetTiles(): void {
   indexes.clear();
   pendingIndex.clear();
+  indexRetryAt.clear();
   tileCache.clear();
   pendingTiles.clear();
+  tileRetryAt.clear();
 }

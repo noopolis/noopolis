@@ -2,7 +2,7 @@
 // the ground along the fronts: the kind and variant of the shop there, its sign, and where the middle of its front lies. Made from shops.json once, freed when the city or the
 // look goes. The other looks and cities without the file load nothing.
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Texture } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import { SHOP_AWNING, SHOP_CELL } from "../layout/index.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import type { SceneFrame, ShopFrontSpec } from "./scene-frame.ts";
@@ -57,11 +57,13 @@ export class ShopSurface {
   readonly uniforms = { shopMap: { value: null as Texture | null }, shopSigns: { value: null as Texture | null }, shopFrame: { value: [0, 0, 0, 0] }, shopOn: { value: 0 }, shopClock: { value: 1320 } };
   private city = "";
   private loading = false;
+  private retryAt = 0;
 
   update(frame: SceneFrame, look: RenderLook): void {
     this.uniforms.shopClock.value = frame.lighting?.minute ?? 1320;
     const spec = look === "detailed" ? frame.backdrop?.shopFronts : undefined;
     if ((spec?.city ?? "") === this.city) return;
+    if (spec && !this.city && nowMs() < this.retryAt) return;
     this.dispose();
     if (spec) this.load(spec);
   }
@@ -71,6 +73,7 @@ export class ShopSurface {
   dispose(): void {
     this.city = "";
     this.loading = false;
+    this.retryAt = 0;
     this.uniforms.shopMap.value?.dispose();
     this.uniforms.shopMap.value = null;
     this.uniforms.shopSigns.value?.dispose();
@@ -91,7 +94,10 @@ export class ShopSurface {
       this.uniforms.shopMap.value = map;
       this.uniforms.shopSigns.value = shopSignPicture();
       this.uniforms.shopFrame.value = [bounds[0], bounds[2], width, depth];
+      clearRetryPause("shop:" + city);
       this.uniforms.shopOn.value = 1;
-    }).catch(() => undefined).finally(() => { if (this.city === city) this.loading = false; });
+    }).catch(() => {
+      if (this.city === city) { this.city = ""; this.retryAt = nextRetryAt("shop:" + city); }
+    }).finally(() => { if (this.city === city) this.loading = false; });
   }
 }

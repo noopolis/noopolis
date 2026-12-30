@@ -10,7 +10,7 @@ import {
   CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene, SkinnedMesh,
   type Material, type Object3D, type Texture,
 } from "three";
-import { cinematicLighting } from "../../core/index.ts";
+import { cinematicLighting, clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -57,6 +57,7 @@ void main(){
 
 export class PersonLayer {
   private readonly loaded = new Map<string, Loaded | null>();
+  private readonly retryAt = new Map<string, number>();
   private readonly worn = new Map<string, Worn>();
   private readonly draws = new Map<string, Draw>();
   private readonly posed: Group[] = [];
@@ -123,6 +124,7 @@ export class PersonLayer {
   /** Whether a character is in and linked; asks for it the first time. */
   ready(id: string): boolean {
     if (this.loaded.has(id)) return !!this.loaded.get(id);
+    if ((this.retryAt.get(id) ?? 0) > nowMs()) return false;
     this.loaded.set(id, null);
     void this.fetch(id);
     return false;
@@ -217,8 +219,14 @@ export class PersonLayer {
       lightCharacter(character.scene, this.lit);
       await this.source.prepare(character.scene, new Scene().add(new HemisphereLight(), new DirectionalLight()));
       if (this.disposed) { release(character.scene); clothes.dispose(); return; }
+      this.retryAt.delete(id);
+      clearRetryPause("person:" + id);
       this.loaded.set(id, { character, clothes, clone });
     } catch (error) {
+      if (!this.disposed && this.loaded.get(id) === null) {
+        this.loaded.delete(id);
+        this.retryAt.set(id, nextRetryAt("person:" + id));
+      }
       console.error("Character " + id + " did not load; its people keep their own look.", error);
     }
   }

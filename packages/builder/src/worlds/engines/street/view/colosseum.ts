@@ -32,7 +32,10 @@ export async function loadColosseum(map: CityMap): Promise<void> {
 }
 
 function fetchFor(map: CityMap, arena: Arena, again: () => void): void {
-  if (!arena.loading) { arena.loading = true; void loadColosseum(map).then(again); }
+  if (!arena.loading) {
+    arena.loading = true;
+    void loadColosseum(map).then(again, () => { arena.loading = false; });
+  }
 }
 
 export interface ColosseumScene {

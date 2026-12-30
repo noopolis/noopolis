@@ -6,7 +6,7 @@ import {
   BufferGeometry, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture, type WebGLRenderer,
 } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import { phoneTier, qualityProfile } from "./quality.ts";
@@ -26,8 +26,8 @@ interface RoofPhotoBodiesFile { readonly version: number; readonly box: readonly
 type PhotoTier = "near" | "far";
 interface LoadedTile {
   readonly meta: RoofPhotoTileIndex; texture: Texture | null; tier: PhotoTier | null; texBytes: number;
-  loadingTier: PhotoTier | null; nearFailed: boolean; farFailed: boolean; loadedAt: number; lastUsed: number;
-  bodiesLoading: boolean; bodiesFailed: boolean; bodyGeo: BufferGeometry | null; bodyBytes: number;
+  loadingTier: PhotoTier | null; nearRetryAt: number; farRetryAt: number; loadedAt: number; lastUsed: number;
+  bodiesLoading: boolean; bodiesRetryAt: number; bodyGeo: BufferGeometry | null; bodyBytes: number;
 }
 
 const CITY_UNIT = 2.4, GROUND_Y = 0.3, MAX_NEAR = 2, MAX_RETAINED = 6;
@@ -150,7 +150,7 @@ function buildRoofBodiesGeometry(file: RoofPhotoBodiesFile, unit: number): Buffe
 export class RoofPhotoSurface {
   readonly uniforms: RoofPhotoUniforms;
   private city = ""; private unit = CITY_UNIT; private index: RoofPhotoIndexFile | null = null;
-  private indexLoading = false; private indexFailed = false;
+  private indexLoading = false; private indexRetryAt = 0;
   private readonly loaded = new Map<string, LoadedTile>();
   private activeNear = new Set<string>();
   private activeGeos: readonly BufferGeometry[] = EMPTY_GEOS;
@@ -171,7 +171,7 @@ export class RoofPhotoSurface {
     if (spec.city !== this.city) { this.clear(); this.city = spec.city; }
     if (!this.index) {
       this.resetSlots();
-      if (!this.indexLoading && !this.indexFailed) this.loadIndex(spec.city);
+      if (!this.indexLoading && nowMs() >= this.indexRetryAt) this.loadIndex(spec.city);
       return;
     }
 
@@ -239,18 +239,18 @@ export class RoofPhotoSurface {
         if (this.loaded.size >= MAX_RETAINED) this.evictOldest(wantIds, MAX_RETAINED - 1);
         tile = {
           meta: entry.meta, texture: null, tier: null, texBytes: 0, loadingTier: null,
-          nearFailed: false, farFailed: false, loadedAt: 0, lastUsed: tick,
-          bodiesLoading: false, bodiesFailed: false, bodyGeo: null, bodyBytes: 0,
+          nearRetryAt: 0, farRetryAt: 0, loadedAt: 0, lastUsed: tick,
+          bodiesLoading: false, bodiesRetryAt: 0, bodyGeo: null, bodyBytes: 0,
         };
         this.loaded.set(entry.meta.id, tile);
       } else { tile.lastUsed = tick; }
       const wantNear = nearIds.has(tile.meta.id);
       const wantTier: PhotoTier = wantNear || !tile.meta.far ? "near" : "far";
-      const failed = wantTier === "near" ? tile.nearFailed : tile.farFailed;
-      if (tile.tier !== wantTier && tile.loadingTier !== wantTier && !failed) {
+      const blocked = (wantTier === "near" ? tile.nearRetryAt : tile.farRetryAt) > now;
+      if (tile.tier !== wantTier && tile.loadingTier !== wantTier && !blocked) {
         this.loadPhoto(this.city, tile, wantTier, renderer);
       }
-      if (wantNear && entry.scale >= BODY_LOAD_SCALE && !tile.bodyGeo && !tile.bodiesLoading && !tile.bodiesFailed) {
+      if (wantNear && entry.scale >= BODY_LOAD_SCALE && !tile.bodyGeo && !tile.bodiesLoading && tile.bodiesRetryAt <= now) {
         this.loadBodies(this.city, tile);
       }
       if (tile.texture && slot < ROOF_PHOTO_SLOTS) {
@@ -296,7 +296,7 @@ export class RoofPhotoSurface {
   }
 
   private clear(): void {
-    this.city = ""; this.index = null; this.indexLoading = false; this.indexFailed = false; this.activeNear.clear();
+    this.city = ""; this.index = null; this.indexLoading = false; this.indexRetryAt = 0; this.activeNear.clear();
     for (const id of [...this.loaded.keys()]) this.releaseTile(id);
     this.resetSlots();
   }
@@ -323,19 +323,19 @@ export class RoofPhotoSurface {
 
   private loadIndex(targetCity: string): void {
     const url = cityFileUrl(targetCity, "roof-photos.json");
-    if (!url) { this.indexFailed = true; return; }
+    if (!url) { this.indexRetryAt = Infinity; return; }
     this.indexLoading = true;
     void fetch(url)
       .then((res) => (res.ok ? res.json() as Promise<RoofPhotoIndexFile> : Promise.reject(Error("HTTP " + res.status))))
-      .then((data) => { if (!this.disposed && this.city === targetCity) { this.index = data; this.unit = data.unit || CITY_UNIT; } })
-      .catch(() => { if (this.city === targetCity) this.indexFailed = true; })
+      .then((data) => { if (!this.disposed && this.city === targetCity) { clearRetryPause("roof-idx:" + targetCity); this.index = data; this.unit = data.unit || CITY_UNIT; } })
+      .catch(() => { if (this.city === targetCity) this.indexRetryAt = nextRetryAt("roof-idx:" + targetCity); })
       .finally(() => { if (this.city === targetCity) this.indexLoading = false; });
   }
 
   private loadPhoto(targetCity: string, tile: LoadedTile, tier: PhotoTier, renderer: WebGLRenderer): void {
     const file = tier === "far" && tile.meta.far ? tile.meta.far : tile.meta.photo;
     const url = cityFileUrl(targetCity, `roof-photos/${file}`);
-    if (!url) { if (tier === "near") tile.nearFailed = true; else tile.farFailed = true; return; }
+    if (!url) { if (tier === "near") tile.nearRetryAt = Infinity; else tile.farRetryAt = Infinity; return; }
     tile.loadingTier = tier;
     void fetch(url)
       .then((res) => (res.ok ? res.blob() : Promise.reject(Error("HTTP " + res.status))))
@@ -356,15 +356,16 @@ export class RoofPhotoSurface {
         tile.texture = tex;
         tile.tier = tier;
         tile.texBytes = Math.round((bitmap.width || 512) * (bitmap.height || 512) * 4 * (4 / 3));
+        clearRetryPause(`roof-${tier}:${targetCity}:${tile.meta.id}`);
         tile.loadedAt = tile.loadedAt || (typeof performance !== "undefined" ? performance.now() : 0);
       })
-      .catch(() => { if (tier === "near") tile.nearFailed = true; else tile.farFailed = true; })
+      .catch(() => { const until = nextRetryAt(`roof-${tier}:${targetCity}:${tile.meta.id}`); if (tier === "near") tile.nearRetryAt = until; else tile.farRetryAt = until; })
       .finally(() => { if (tile.loadingTier === tier) tile.loadingTier = null; });
   }
 
   private loadBodies(targetCity: string, tile: LoadedTile): void {
     const url = cityFileUrl(targetCity, `roof-photos/${tile.meta.bodies}`);
-    if (!url) { tile.bodiesFailed = true; return; }
+    if (!url) { tile.bodiesRetryAt = Infinity; return; }
     tile.bodiesLoading = true;
     void fetch(url)
       .then((res) => (res.ok ? res.json() as Promise<RoofPhotoBodiesFile> : Promise.reject(Error("HTTP " + res.status))))
@@ -374,9 +375,10 @@ export class RoofPhotoSurface {
         const geo = buildRoofBodiesGeometry(data, this.unit);
         tile.bodyGeo = geo;
         tile.bodyBytes = geo ? ((geo.getAttribute("position")?.count ?? 0) * 6 * 4) : 0;
+        clearRetryPause(`roof-body:${targetCity}:${tile.meta.id}`);
         this.bodyGen++;
       })
-      .catch(() => { tile.bodiesFailed = true; })
+      .catch(() => { tile.bodiesRetryAt = nextRetryAt(`roof-body:${targetCity}:${tile.meta.id}`); })
       .finally(() => { tile.bodiesLoading = false; });
   }
 }

@@ -66,7 +66,7 @@ export const performanceTests = [
 // that run one file at a time after the parallel suite (`builder-serial`) so parallel load does not starve them.
 export const serialTests = [
   "scripts/city-drift-scan.test.ts",
-  "scripts/{app-shell,moonlight}-browser.test.ts",
+  "scripts/{app-shell,load-retry,moonlight}-browser.test.ts",
   "src/simulation/scenarios/{amsterdam-walking-day,city-traffic,live-groups,live-population,live-wasm,opening-hours}.test.ts",
   "src/workbench/timeline/{time-jump,timeline-replay,timeline-traffic}-browser.test.ts",
   "src/worlds/engines/street/layout/{city-map-settled,city-map-traffic,city-map-visit,stadium-bowl,street-traffic-placement}.test.ts",

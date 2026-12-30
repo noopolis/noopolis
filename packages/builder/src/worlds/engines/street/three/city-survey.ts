@@ -1,7 +1,7 @@
 // Where a city's surveyed streets join the backdrop: in the detailed look a detail tile waits for its survey file and
 // for the code that draws it, both loaded on first need, then draws the surveyed ground over the map's own. Every
 // other look and city runs none of it.
-import { renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import { hideableOwners, type CityMesh } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { ShiftField } from "../layout/city-survey-shift.ts";
@@ -10,7 +10,7 @@ import type { CitySurveyIndex, CitySurveyTile } from "../layout/city-map-survey.
 type Drawing = typeof import("./city-survey-draw.ts");
 type Tiles = typeof import("../layout/city-survey-tiles.ts");
 const SURVEYED: ReadonlySet<string> = new Set(["berlin"]);
-let drawing: Drawing | undefined, tiles: Tiles | undefined, loading: Promise<void> | undefined, lost = false;
+let drawing: Drawing | undefined, tiles: Tiles | undefined, loading: Promise<void> | undefined, retryAt = 0;
 
 const wanted = (city: string): boolean => SURVEYED.has(city) && renderLook() === "detailed";
 
@@ -21,15 +21,21 @@ export const loadSurveyDrawing = (): Promise<void> =>
   loading ??= code().catch(code).then(async ([draw, files]) => {
     await draw.loadParkedVehicles();
     [drawing, tiles] = [draw, files];
+    retryAt = 0; clearRetryPause("city-survey");
   }).catch((error: unknown) => {
-    lost = true;
+    loading = undefined;
+    retryAt = nextRetryAt("city-survey");
     console.warn("The surveyed streets are left out:", error);
   });
 
 /** True while a detail tile's survey, or the code drawing it, is on its way. */
 export function surveyPending(city: string, column: number, row: number, far = false): boolean {
-  if (!wanted(city) || lost) return false;
-  if (!tiles) { void loadSurveyDrawing(); return true; }
+  if (!wanted(city)) return false;
+  if (!tiles) {
+    if (nowMs() < retryAt) return false;
+    void loadSurveyDrawing();
+    return true;
+  }
   return tiles.requestSurveyTile(city, column, row, far);
 }
 

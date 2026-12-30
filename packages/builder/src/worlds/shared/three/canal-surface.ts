@@ -73,27 +73,27 @@ class LazyRoofPhotos {
   readonly uniforms: RoofPhotoUniforms = createRoofPhotoUniforms<Texture>();
   private surface: RoofPhotoSurface | null = null;
   private loading = false;
-  private failed = false;
+  private failed: Promise<unknown> | undefined;
   private disposed = false;
 
   get generation(): number { return this.surface?.generation ?? 0; }
   bodyFade(): number { return this.surface?.bodyFade() ?? 0; }
   bodies(): readonly BufferGeometry[] { return this.surface?.bodies() ?? EMPTY_BODIES; }
   pending(): boolean { return this.loading || !!this.surface?.pending(); }
-  active(frame: SceneFrame, look: RenderLook): boolean { return !this.failed && !this.disposed && look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" && !!frame.backdrop?.roofPhotos; }
+  active(frame: SceneFrame, look: RenderLook): boolean { return !this.disposed && look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" && !!frame.backdrop?.roofPhotos; }
 
   update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
     if (this.surface) { this.surface.update(frame, look, renderer); return; }
     if (this.loading || !this.active(frame, look)) return;
+    const request = import("./roof-photos.ts");
+    if (request === this.failed) return;
     this.loading = true;
-    void import("./roof-photos.ts")
-      .then(({ RoofPhotoSurface }) => {
-        if (this.disposed) return;
-        this.surface = new RoofPhotoSurface(this.uniforms);
-        this.surface.update(frame, look, renderer);
-      })
-      .catch(() => { this.failed = true; })
-      .finally(() => { this.loading = false; });
+    void request.then(({ RoofPhotoSurface }) => {
+      this.failed = undefined;
+      if (this.disposed) return;
+      this.surface = new RoofPhotoSurface(this.uniforms);
+      this.surface.update(frame, look, renderer);
+    }).catch(() => { this.failed = request; }).finally(() => { this.loading = false; });
   }
 
   dispose(): void { this.disposed = true; this.surface?.dispose(); this.surface = null; }

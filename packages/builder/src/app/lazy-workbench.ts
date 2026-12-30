@@ -8,7 +8,11 @@ let loaded: Workbench | undefined;
 let loading: Promise<Workbench> | undefined;
 
 export const loadedWorkbench = (): Workbench | undefined => loaded;
-export const loadWorkbench = (): Promise<Workbench> => (loading ??= import("./workbench.ts").then((module) => (loaded = module)));
+export const loadWorkbench = (): Promise<Workbench> =>
+  (loading ??= import("./workbench.ts").then((module) => (loaded = module), (error: unknown) => {
+    loading = undefined;
+    throw error;
+  }));
 // The pages drawn without the workbench chunk.
 export const browsingPage = (page: string): boolean => page === "home" || page === "about";
 // Whether a page as it stands needs the chunk: any other page, or the Projects page with its chooser open.

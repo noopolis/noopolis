@@ -1,7 +1,7 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
 import { applyTheme, installTooltips, readTheme } from "@noopolis/ui";
-import { setPreferenceStorage } from "../worlds/contract/index.ts";
+import { clearRetryPause, installLoadRetry, nextRetryAt, nowMs, setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
@@ -31,6 +31,13 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 // the static shell is on screen meanwhile.
 // The address as opened: a debug pointer's project may be missing here, and the app then moves on before the panel loads.
 const openedAt = location.href;
+let staleRelease = false;
+installLoadRetry({
+  onStaleRelease: () => {
+    staleRelease = true;
+    toast("A new version is available.", () => location.reload(), "Reload", true);
+  },
+});
 await yieldToPage();
 setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
@@ -69,7 +76,8 @@ session.page = bindNavigation(app, (next) => {
 });
 // A short message over the page; with `undo`, it offers to take the change back and stays a while longer, and
 // while it is pointed at or focused.
-function toast(text: string, undo?: () => void): void {
+function toast(text: string, undo?: () => void, actionLabel = "Undo", sticky = false): void {
+  if (staleRelease && !sticky) return;
   const el = pageElement("#toast", HTMLElement);
   const hide = (): void => { if (!el.matches(":hover, :focus-within")) el.classList.remove("show"); else toastTimer = setTimeout(hide, 1200); };
   el.replaceChildren(text);
@@ -77,7 +85,7 @@ function toast(text: string, undo?: () => void): void {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button quiet toast-undo";
-    button.textContent = "Undo";
+    button.textContent = actionLabel;
     button.addEventListener("click", () => { el.classList.remove("show"); undo(); }, { once: true });
     el.append(button);
   }
@@ -87,7 +95,7 @@ function toast(text: string, undo?: () => void): void {
   el.style.bottom = notice ? Math.round(innerHeight - notice.top + 8) + "px" : "";
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, undo ? 10000 : 4400);
+  if (!sticky) toastTimer = setTimeout(hide, undo ? 10000 : 4400);
 }
 function reset(s: Society | undefined): void {
   saveView(ui);
@@ -207,6 +215,9 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   drop: (type, parent, position) => void action(type, parent, { position }).catch(report),
 };
 
+let workbenchRetry: ReturnType<typeof setTimeout> | undefined;
+let workbenchWaiting = false;
+
 function render(keepWorld = false): void {
   const s = society(), page = session.page;
   if (s) noteKnownPeople(s);
@@ -229,10 +240,25 @@ function render(keepWorld = false): void {
     if (s && page === "map" && ui.view !== "map") {
       void import("../simulation/live/index.ts").then(({ prepareWorldMap }) => prepareWorldMap(s)).catch(() => {});
     }
-    // Let the browser finish evaluating the workbench before laying out its first view.
-    void loadWorkbench().then(() => setTimeout(() => render(keepWorld)), report);
+    if (!workbenchWaiting && workbenchRetry === undefined) {
+      workbenchWaiting = true;
+      // Let the browser finish evaluating the workbench before laying out its first view.
+      void loadWorkbench().then(() => {
+        workbenchWaiting = false;
+        clearRetryPause("workbench");
+        setTimeout(() => render(keepWorld));
+      }, () => {
+        workbenchWaiting = false;
+        if (staleRelease || loadedWorkbench() || !needsWorkbench(ui)) return;
+        workbenchRetry = setTimeout(() => {
+          workbenchRetry = undefined;
+          if (!loadedWorkbench() && needsWorkbench(ui)) render(keepWorld);
+        }, Math.max(0, nextRetryAt("workbench") - nowMs()) + 50);
+      });
+    }
     return;
   }
+  if (workbenchRetry !== undefined) { clearTimeout(workbenchRetry); workbenchRetry = undefined; }
   const workbench = loadedWorkbench();
   if (workbench) handlers(workbench);
   ui.folder = page === "home" || session.folderId === s?.id ? session.folderState : null;

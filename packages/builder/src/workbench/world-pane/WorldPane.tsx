@@ -5,7 +5,7 @@ import * as React from "react";
 import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
-import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
+import { clearRetryPause, isStaleRelease, LOOK_EVENT, nextRetryAt, nowMs, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
 import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, familyWriter, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
@@ -210,14 +210,32 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       });
       // The engine mounts in slices that yield to the page; its first frame draws in the last one.
       // In a task of its own: starting the worker copies its few megabytes of code into a blob.
-      let layoutFailed = false;
-      const laying = yieldToPage().then(() => layOutWorld(project)).then(laidOut, () => { layoutFailed = true; });
-      loadWorlds().then(async (worlds) => {
-        const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions, laying), () => open && !layoutFailed);
-        if (scene) mount(worlds, scene);
-        drawn();
-      }, drawn);
-      finish = () => { laidOut(); drawn(); };
+      let retryTimer: ReturnType<typeof setTimeout> | undefined;
+      const retryKey = "world-pane:" + project.id;
+      const scheduleRetry = (): void => {
+        if (!open || isStaleRelease()) return;
+        retryTimer = setTimeout(() => { retryTimer = undefined; void attempt(); }, Math.max(0, nextRetryAt(retryKey) - nowMs()) + 50);
+      };
+      const attempt = async (): Promise<void> => {
+        if (!open) return;
+        let layoutFailed = false;
+        const laying = yieldToPage().then(() => layOutWorld(project)).then(() => { if (open) laidOut(); }, () => { layoutFailed = true; });
+        try {
+          const worlds = await loadWorlds();
+          if (!open) return;
+          const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions, laying), () => open && !layoutFailed);
+          if (!open) return void scene?.dispose();
+          if (layoutFailed || !scene) { scheduleRetry(); return; }
+          clearRetryPause(retryKey);
+          mount(worlds, scene);
+          drawn();
+        } catch {
+          await laying;
+          scheduleRetry();
+        }
+      };
+      void attempt();
+      finish = () => { if (retryTimer !== undefined) clearTimeout(retryTimer); laidOut(); drawn(); };
     }
     return () => {
       open = false;

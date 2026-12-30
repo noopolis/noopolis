@@ -1,8 +1,11 @@
 // The in-browser models worker: installs, downloads (without loading), checks and removes models for the Providers tab, and answers chat,
 // decision and embedding turns from the page and from mind workers (through ports). Turns run one at a time per engine.
+import { installLoadRetry } from "../src/worlds/contract/index.ts";
 import type { LocalModel } from "../src/workbench/shared/index.ts";
 import type { DecisionTool } from "./chat-decision.ts";
 import { EngineUnavailable, fetchModel, installModel, isCached, removeModel, useModel, type TextMessage } from "./local-engines.ts";
+
+installLoadRetry();
 
 type Request =
   | ({ id: number; op: "install" | "fetch" | "remove" | "cached" } & LocalModel)

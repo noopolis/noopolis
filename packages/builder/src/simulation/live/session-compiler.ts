@@ -105,6 +105,7 @@ export function layOutWorld(project: Society): Promise<void> {
   return new Promise((done, fail) => {
     const id = ++next;
     let adopted = loaded;
+    loaded.catch((error: unknown) => { laying.delete(id); fail(error); });
     laying.set(id, (part) => {
       if (!part) laying.delete(id);
       adopted = adopted.then(() => { if (part) adoptStreetLayoutPart(project, part); });

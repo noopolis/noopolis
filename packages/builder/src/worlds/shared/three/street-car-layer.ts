@@ -8,6 +8,7 @@ import {
 } from "three";
 import type { TreeFrame } from "./tree-field.ts";
 import type { CityPlates } from "@noopolis/model";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { mirroredInView, parkedInView } from "./street-car-range.ts";
 import { phoneTier } from "./quality.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
@@ -34,6 +35,7 @@ export class StreetCarLayer {
   private readonly nightMap: Texture | null;
   walls?: TileOcclusion;
   private readonly fetching = new Map<string, symbol>();
+  private readonly retryAt = new Map<string, number>();
   private decoding = 0;
   private readonly models = new Map<string, CarModel | null>();
   private readonly batches = new Map<string, CarBatch>();
@@ -71,7 +73,7 @@ export class StreetCarLayer {
 
   private model(car: StreetCarPlacement, lod: CarLod, clearGlass: boolean, allowFetch: boolean): CarModel | null {
     const right = lod === "close" && !!car.right, key = `${car.id}:${lod}${right ? ":right" : ""}`, known = this.models.get(key);
-    if (known !== undefined || !allowFetch) return known ?? null;
+    if (known !== undefined || !allowFetch || (this.retryAt.get(key) ?? 0) > nowMs()) return known ?? null;
     if (lod === "close") {
       // A file that is still unpacking continues to occupy its slot, even after its car went out of sight.
       let used = this.decoding;
@@ -85,11 +87,17 @@ export class StreetCarLayer {
     import("./street-car-models.ts").then(({ loadCarModel }) => loadCarModel(car.id, lod, clearGlass, right)).then((model) => {
       if (!this.disposed && this.fetching.get(key) === request) {
         this.fetching.delete(key);
+        this.retryAt.delete(key);
+        clearRetryPause("car:" + key);
         this.models.set(key, model);
       }
       else { model.body.dispose(); model.glass?.dispose(); }
     }).catch((error: unknown) => {
-      if (this.fetching.get(key) === request) this.fetching.delete(key);
+      if (this.fetching.get(key) === request) {
+        this.fetching.delete(key);
+        if (this.models.get(key) === null) this.models.delete(key);
+        this.retryAt.set(key, nextRetryAt("car:" + key));
+      }
       console.error("StreetCarLayer failed to load", key, error);
     }).finally(() => { if (lod === "close") this.decoding--; });
     return null;
@@ -305,7 +313,7 @@ export class StreetCarLayer {
     this.glows.dispose();
     for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch, true);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
-    this.batches.clear(); this.mirrored.clear(); this.models.clear(); this.fetching.clear();
+    this.batches.clear(); this.mirrored.clear(); this.models.clear(); this.fetching.clear(); this.retryAt.clear();
     for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.closeBody, this.closeGlass, this.shadowGeo, this.shadowMat]) part?.dispose();
   }
 }

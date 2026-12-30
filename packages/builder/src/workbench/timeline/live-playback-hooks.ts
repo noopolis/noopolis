@@ -4,6 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { compileSession, findCachedSessionBySource, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
+import { clearRetryPause, isStaleRelease, nextRetryAt, nowMs } from "../../worlds/contract/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
@@ -106,16 +107,29 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
-    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
-      if (!open) return;
-      if (reset.current === world.id) { input = restartSession(input); reset.current = ""; }
-      played.current = world.id;
-      came.current = { from: input.input?.settings.crowdFrom ?? 0, misses };
-      setPrepared(input);
-      setCompiling(false);
-      done();
-    });
-    return () => { open = false; firstFrame(); done(); };
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const retryKey = "session:" + world.id;
+    const run = (): void => {
+      void afterLayers(["layout"]).then(compile).then((next) => withIncomingLink(world, next, () => open, starts)).then((next) => {
+        if (!open) return;
+        if (next.transient && !next.input && !isStaleRelease()) {
+          retryTimer = setTimeout(() => { retryTimer = undefined; if (open) run(); }, Math.max(0, nextRetryAt(retryKey) - nowMs()) + 50);
+          return;
+        }
+        clearRetryPause(retryKey);
+        if (reset.current === world.id) { next = restartSession(next); reset.current = ""; }
+        played.current = world.id;
+        came.current = { from: next.input?.settings.crowdFrom ?? 0, misses };
+        setPrepared(next);
+        setCompiling(false);
+        done();
+      }, () => {
+        if (!open || isStaleRelease()) return;
+        retryTimer = setTimeout(() => { retryTimer = undefined; if (open) run(); }, Math.max(0, nextRetryAt(retryKey) - nowMs()) + 50);
+      });
+    };
+    run();
+    return () => { open = false; if (retryTimer !== undefined) clearTimeout(retryTimer); firstFrame(); done(); };
   }, [world, revision, link, misses]);
   // A reset during the first compile applies to the whole session as soon as it arrives.
   function restart(): void {
@@ -125,6 +139,29 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     if (prepared) setPrepared(restartSession(prepared));
   }
   return { prepared, compiling, restart, firstFrame, missed: () => setMisses((n) => n + 1) };
+}
+
+/** Loads the simulation engine chunk, retrying with the shared growing pause if a transient outage hits. */
+export function loadEngineWithRetry(
+  key: string,
+  isOpen: () => boolean,
+  onReady: () => void,
+  onStaleError: (err: unknown) => void,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const run = (): void => {
+    void loadEngine().then(() => {
+      if (!isOpen()) return;
+      clearRetryPause(key);
+      onReady();
+    }, (err: unknown) => {
+      if (!isOpen()) return;
+      if (isStaleRelease()) { onStaleError(err); return; }
+      timer = setTimeout(() => { timer = undefined; if (isOpen()) run(); }, Math.max(0, nextRetryAt(key) - nowMs()) + 50);
+    });
+  };
+  run();
+  return () => { if (timer !== undefined) clearTimeout(timer); };
 }
 
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main

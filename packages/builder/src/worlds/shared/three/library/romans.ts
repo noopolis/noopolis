@@ -1,6 +1,7 @@
 // The dressed Romans of the Colosseum: finished bodies in the dress of a rank, each with several heads. The building hands
 // over its house; until their file is in, everybody there keeps the old figure. The streets of its city wear them too.
 import type { OutfitId } from "@noopolis/model";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import { unitOf } from "../look-kit.ts";
 import { personOf } from "../look-person-traits.ts";
 import { packInk } from "./choice.ts";
@@ -44,7 +45,7 @@ const LIVE = 210;
 /** What fighters of the two fleets bear, one near body each (files/roman-arms-<n>.bin). */
 export const armsOf = (fleet: number): Choice => ({ person: { id: `roman-arms-${fleet + 1}` } as LibraryPerson, carry: "none", size: 1, offset: 0, inks: PLAIN });
 
-let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false, holds = false;
+let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false, holds = false, retryAt = 0;
 /** The heads of a body, once the file is in. */
 const headsOf = (body: string): readonly LibraryPerson[] => library!.data.persons.filter(({ id }) => id.startsWith(`roman-${body}-`));
 
@@ -53,7 +54,10 @@ export const puppetOf = (person: LibraryPerson): Puppet | undefined => puppets?.
 
 /** Asks for the file; whether it is in. `again` draws once it is. */
 export function romansIn(again: () => void): boolean {
-  if (!asked) { asked = guest.waiting = true; void load().catch(() => {}).then(() => { guest.waiting = false; again(); }); }
+  if (!asked && nowMs() >= retryAt) {
+    asked = guest.waiting = true;
+    void load().then(() => { clearRetryPause("library-romans"); }, () => { asked = false; retryAt = nextRetryAt("library-romans"); }).then(() => { guest.waiting = false; again(); });
+  }
   return !!library;
 }
 /** The heads that go with a dress, and the body they share. */

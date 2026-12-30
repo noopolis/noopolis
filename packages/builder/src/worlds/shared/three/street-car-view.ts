@@ -11,6 +11,7 @@ const plainPlate = { color: "#eceeec" } as const;
 export class StreetCarView {
   private layer: StreetCarLayer | undefined;
   private disposed = false;
+  private failed: Promise<unknown> | undefined;
   loading = false;
   private readonly start: () => void;
   private readonly empty = new Set<never>();
@@ -18,13 +19,19 @@ export class StreetCarView {
   constructor(walls: TileOcclusion, ...args: ConstructorParameters<typeof StreetCarLayer>) {
     this.start = () => {
       if (this.loading || this.disposed) return;
+      const request = import("./street-car-layer.ts");
+      if (request === this.failed) return;
       this.loading = true;
-      import("./street-car-layer.ts").then(({ StreetCarLayer: Layer }) => {
+      request.then(({ StreetCarLayer: Layer }) => {
+        this.failed = undefined;
         if (!this.disposed) {
           this.layer = new Layer(...args);
           this.layer.walls = walls;
         }
-      }).catch((error: unknown) => { console.error("Could not load street vehicles", error); }).finally(() => { this.loading = false; });
+      }).catch((error: unknown) => {
+        this.failed = request;
+        console.error("Could not load street vehicles", error);
+      }).finally(() => { this.loading = false; });
     };
   }
 

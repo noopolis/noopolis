@@ -1,13 +1,13 @@
 // Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
 // after the first picture of such a city; until it is in, everybody stays as they were.
-import { renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import { guest, holding, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 /** The cities of the Romans (romans.ts), whose dress follows the period. */
 const roman: ReadonlySet<string> = new Set(["rome"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
-let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
+let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false, retryAt = 0;
 
 /** Whether a city wears the library people in the look drawn now. */
 export const wearsLibrary = (city: string | undefined): boolean => city !== undefined && (cities.has(city) || roman.has(city)) && renderLook() === "detailed";
@@ -27,12 +27,13 @@ export const libraryWaiting = (): boolean => waiting || !!guest.waiting || !!lib
 /** Asks for the file, once. A page without it keeps the people it has. */
 export function requestLibrary(romans = false): void {
   if (romans) return void import("./romans.ts").then(({ romansIn }) => romansIn(() => {}), () => {});
-  if (asked) return;
+  if (asked || nowMs() < retryAt) return;
   waiting = true;
   asked = (async () => {
     const bytes = await (await import("#library-people")).loadPeopleFile("people");
     if (!bytes) return;
     const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals, waitingForBike }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
     library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals, waitingForBike };
-  })().catch(() => {}).finally(() => { waiting = false; });
+    clearRetryPause("library-gate");
+  })().catch(() => { asked = undefined; retryAt = nextRetryAt("library-gate"); }).finally(() => { waiting = false; });
 }

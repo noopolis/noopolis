@@ -62,3 +62,24 @@ test("the folder launcher serves packaged city pages, models, landing media and 
   for (const file of denied) assert.equal((await fetch(base + file)).status, 404, file);
   assert.equal((await fetch(base + "cities/pompeii/house-plots.json", { method: "POST" })).status, 405);
 });
+
+test("hashed build assets allow browser caching while HTML routes and /api/ stay no-store", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "noopolis-cache-"));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const indexPath = path.join(root, "index.html");
+  await writeFile(indexPath, "<!doctype html><title>Noopolis</title>");
+  await mkdir(path.join(root, "assets"));
+  await writeFile(path.join(root, "assets", "manifest-AbCd1234.js"), "export {};");
+  await writeFile(path.join(root, "assets", "tree-atlas-AbCd1234.js"), "export const s = '" + "a".repeat(1_100_000) + "';");
+  const server = createNoopolisServer({ root, indexPath });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  t.onTestFinished(() => new Promise<void>((done) => server.close(() => done())));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  assert.equal((await fetch(base)).headers.get("cache-control"), "no-store");
+  assert.equal((await fetch(base + "api/workspace")).headers.get("cache-control"), "no-store");
+  assert.equal((await fetch(base + "assets/manifest-AbCd1234.js")).headers.get("cache-control"), "public, max-age=31536000, immutable");
+  const big = await fetch(base + "assets/tree-atlas-AbCd1234.js", { headers: { "Accept-Encoding": "gzip" } });
+  assert.equal(big.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal(big.headers.get("content-encoding"), "gzip");
+  assert.ok((await big.text()).length > 1_100_000);
+});

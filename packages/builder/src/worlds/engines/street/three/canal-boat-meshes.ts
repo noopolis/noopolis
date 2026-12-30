@@ -8,15 +8,21 @@ import type { CanalBoatModel } from "../layout/city-canal-boats.ts";
 interface BoatTriangles { palette: (string | string[])[]; triangles: number[]; colours: number[] }
 export type CanalBoatMeshes = Readonly<Record<CanalBoatModel, CityMesh>>;
 
-let loading: Promise<void> | undefined, ready: CanalBoatMeshes | undefined;
+let loading: Promise<void> | undefined, ready: CanalBoatMeshes | undefined, failed: Promise<unknown> | undefined;
 
 /** The boats' meshes once their chunk is in; the first call starts fetching it. */
 export function canalBoatMeshes(): CanalBoatMeshes | undefined {
-  loading ??= import("./canal-boat-data.ts").then(({ canalBoatData: models }) => {
-    const built: Partial<Record<CanalBoatModel, CityMesh>> = {};
-    for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = bindFleetPart(boatMesh(model), { name, section: "body", unit: 1 });
-    ready = built as CanalBoatMeshes;
-  });
+  if (!ready && !loading) {
+    const request = import("./canal-boat-data.ts");
+    if (request !== failed) {
+      loading = request.then(({ canalBoatData: models }) => {
+        failed = undefined;
+        const built: Partial<Record<CanalBoatModel, CityMesh>> = {};
+        for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = bindFleetPart(boatMesh(model), { name, section: "body", unit: 1 });
+        ready = built as CanalBoatMeshes;
+      }).catch(() => { failed = request; loading = undefined; });
+    }
+  }
   return ready;
 }
 

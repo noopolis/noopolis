@@ -8,7 +8,7 @@ import {
 import type { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { loadVenueModel } from "#venue-models";
 import { requestLibrary } from "./library/index.ts";
-import { renderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { CourtView, limitCourt } from "./doral-textures.ts";
@@ -35,8 +35,10 @@ interface ZoneRuntime {
   readonly root: Group;
   readonly lights: (DirectionalLight | HemisphereLight | PointLight)[];
   requested: boolean;
+  readonly loaded: Set<string>;
   readyCount: number;
   failed?: boolean;
+  retryAt: number;
 }
 
 export class VenueGlbLayer {
@@ -130,7 +132,7 @@ export class VenueGlbLayer {
         lights.push(p);
       }
     }
-    return { spec, root, lights, requested: false, readyCount: 0 };
+    return { spec, root, lights, requested: false, loaded: new Set(), readyCount: 0, retryAt: 0 };
   }
 
   pending(): boolean { return this.changed || this.courtChanged || this.loadingCount > 0; }
@@ -204,8 +206,9 @@ export class VenueGlbLayer {
   }
 
   private ensureZoneLoaded(zone: ZoneRuntime, isPhone: boolean): void {
-    if (zone.requested) return;
+    if (zone.requested || nowMs() < zone.retryAt) return;
     zone.requested = true;
+    zone.failed = false;
     const envMap = zone.spec.env === "miami"
       ? (this.envMiami ??= buildMiamiPmrem(this.renderer))
       : zone.spec.env === "plenary"
@@ -213,6 +216,8 @@ export class VenueGlbLayer {
         : (this.envBilateral ??= buildInteriorPmrem(this.renderer, "bilateral"));
     const envScale = zone.spec.id === "plenary" ? 0.16 : zone.spec.id === "welcome" ? 0.55 : 0.85;
     for (const asset of zone.spec.assets) {
+      if (zone.loaded.has(asset.key)) continue;
+      zone.loaded.add(asset.key);
       const file = isPhone ? asset.phone : asset.desktop;
       this.loadingCount++;
       void this.loadOne(asset, file, zone.root, envMap, envScale, zone);
@@ -352,9 +357,13 @@ export class VenueGlbLayer {
         if (asset.key === HALL_OUTSIDE) inst.add(foyerFloor());
         targetRoot.add(inst);
       }
+      clearRetryPause(`venue:${zone.spec.id}:${asset.key}`);
       zone.readyCount++;
     } catch (error) {
       zone.failed = true;
+      zone.requested = false;
+      zone.loaded.delete(asset.key);
+      zone.retryAt = nextRetryAt(`venue:${zone.spec.id}:${asset.key}`);
       console.warn(`Venue asset ${file} skipped:`, error);
     } finally {
       this.changed = true;

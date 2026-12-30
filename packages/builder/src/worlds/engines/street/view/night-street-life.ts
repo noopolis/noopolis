@@ -50,9 +50,13 @@ export function opensAs(map: CityMap, index: number, places: OpenedAs): string {
 
 let loading: Promise<void> | undefined, venues: typeof import("./pompeii-venue-people.ts") | undefined;
 /** Fetches the code of Pompeii's people, once. */
-export const loadVenuePeople = (): Promise<void> => (loading ??= import("./pompeii-venue-people.ts").then((code) => { venues = code; }));
+export const loadVenuePeople = (): Promise<void> =>
+  (loading ??= import("./pompeii-venue-people.ts").then((code) => { venues = code; }, (error: unknown) => {
+    loading = undefined;
+    throw error;
+  }));
 /** That code once it is in; the first call starts fetching it. */
-const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople(); return venues; };
+const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople().catch(() => {}); return venues; };
 
 const noStands: DrawnStands = { poses: [], items: [] };
 /** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */

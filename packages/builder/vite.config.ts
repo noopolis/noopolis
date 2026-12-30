@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
@@ -7,6 +8,7 @@ import { staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
 import { cityMaps } from "./scripts/vite-city-maps.ts";
 import { generatedFiles } from "./scripts/generated-files.ts";
+import { retryDynamicImports } from "./scripts/vite-retry-imports.ts";
 
 // The editor builds from the model's TypeScript source, so a workspace build never bundles a stale dist/.
 const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json"));
@@ -37,6 +39,7 @@ export default defineConfig({
     cityMaps(),
     marketplace(),
     generatedFiles(),
+    retryDynamicImports(),
     staticPages(),
   ],
   // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts). The browser
@@ -52,8 +55,10 @@ export default defineConfig({
       resolveId(source, importer) {
         if (source.endsWith("/simulation/live/index.ts") && importer?.endsWith("/scripts/society-wallets.ts"))
           return path.resolve(path.dirname(importer), "../src/simulation/live/session-holdings.ts");
+        if (source.endsWith("/worlds/contract/index.ts") && importer && /(?:branch-arm|local-models|mind-session|session-compile|session-record)-worker\.ts$/.test(importer))
+          return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "src/worlds/core/load-retry.ts");
       },
-    }],
+    }, retryDynamicImports()],
     rollupOptions: {
       treeshake: { moduleSideEffects: actsOnLoad },
       output: {
