@@ -9,6 +9,7 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { DRIVABLE_WAYS, SIDEWALK_WIDTH, wayHalfWidth } from "./city-map-way-width.ts";
+import { drawnPoints, isCarriageway } from "./city-way-drawn.ts";
 import { AMPHITHEATRE_STAIRS, bayAngles } from "./pompeii-amphitheatre-plan.ts";
 import { amphitheatreSeats, PLACE_M, spectatorId, type AmphitheatreSeat } from "./pompeii-amphitheatre-seats.ts";
 import { LONGEST_WALK_MIN, spectatorsAt, type Spectator } from "./pompeii-amphitheatre-stands.ts";
@@ -151,11 +152,26 @@ test("everybody walks in on drawn floor, through drawn openings, with room for t
 
 test("people outside walk on the ground that is drawn, not a hand over it", () => {
   let earth = 0, paths = 0, pavements = 0;
+  const deg = new Map<string, number>(), nk = (p: readonly [number, number]): string => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
+  for (const w of map.ways) for (const p of w.points) deg.set(nk(p), (deg.get(nk(p)) ?? 0) + 1);
   for (const s of seats.filter((_, i) => i % 40 === 0)) for (const [x, y, z] of wayToSeat(map, b, s).legs[0]!.points) {
     const [u, v] = uv([x, y, z]);
     if (AMPHITHEATRE_STAIRS.some((st) => Math.hypot(u - st.footUV[0], v - st.footUV[1]) < 1.5)) break;
     if ((u / 74) ** 2 + (v / 53) ** 2 < 1 || (u > 40 && v < 46)) continue;
-    const over = (y - GROUND_Y - map.groundOffset(x, z)) * M, within = (more: number, drivable = false): boolean => map.ways.some((w) => (!drivable || DRIVABLE_WAYS.has(w.kind)) && w.points.some((p, i) => i > 0 && projectOnSegment([x, z], w.points[i - 1]!, p).distance <= wayHalfWidth(w) + more));
+    const over = (y - GROUND_Y - map.groundOffset(x, z)) * M, within = (more: number, drivable = false): boolean => map.ways.some((w) => {
+      if (drivable && !DRIVABLE_WAYS.has(w.kind)) return false;
+      const pts = isCarriageway(w) ? drawnPoints(map.ways, w) : w.points;
+      return pts.some((p, i) => {
+        if (i === 0) return false;
+        const a = pts[i - 1]!, proj = projectOnSegment([x, z], a, p);
+        if (proj.distance > wayHalfWidth(w) + more) return false;
+        const cap = (i === 1 && proj.t === 0 && (deg.get(nk(a)) ?? 0) <= 1) || (i === pts.length - 1 && proj.t === 1 && (deg.get(nk(p)) ?? 0) <= 1);
+        if (!cap) return true;
+        const dx = p[0] - a[0], dz = p[1] - a[1], len = Math.hypot(dx, dz) || 1;
+        const past = proj.t === 0 ? ((a[0] - x) * dx + (a[1] - z) * dz) / len : ((x - p[0]) * dx + (z - p[1]) * dz) / len;
+        return past <= 0.15;
+      });
+    });
     const onPath = within(0), beside = over > 0.32 && within(SIDEWALK_WIDTH, true);
     if (beside) { pavements++; assert.ok(over > 0.35 && over < 0.5, `on a street's raised pavement ${over.toFixed(2)}`); } else if (onPath) { paths++; assert.ok(over > 0.05 && over < 0.32, `on a path ${over.toFixed(2)}`); } else { earth++; assert.ok(over >= 0 && over < 0.11, `on the earth ${over.toFixed(2)} m up at ${u.toFixed(0)}, ${v.toFixed(0)}`); }
   }
