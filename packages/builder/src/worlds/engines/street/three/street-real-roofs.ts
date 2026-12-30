@@ -33,10 +33,12 @@ export interface RealRoofs {
 export function realRoofs(cityId: string): RealRoofs {
   const known = !!findCityById(cityId)?.definition.map.roofFaces;
   let file: Promise<RealRoofsFile | undefined> | undefined, plain: Backdrop | undefined, asked = false, dressed = false;
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
   const load = (): Promise<RealRoofsFile | undefined> | undefined =>
     // Without its file (offline, a lost connection) the scene keeps the roofs of the other looks.
     known && renderLook() === "detailed" ? file ??= loadCityRoofFaces(cityId).catch(() => undefined) : undefined;
   function* put(scene: RoofedScene, faces: RealRoofsFile | undefined): WorkSteps<boolean> {
+    clearTimeout(releaseTimer); releaseTimer = undefined;
     if (!faces || renderLook() !== "detailed") {
       file = undefined; asked = false;
       if (!dressed && !plain) return false;
@@ -78,11 +80,25 @@ export function realRoofs(cityId: string): RealRoofs {
   return {
     load,
     approach(scene, canvas, view, signal, draw) {
-      if (!known || asked || dressed || !scene.roofed || chosenLook()) return;
-      const near = zoomDetail(canvas, view) > 0;
-      if (!near && (phoneTier() || qualityProfile().tier === "low")) return;
+      if (!known || !scene.roofed || chosenLook()) return;
+      const near = zoomDetail(canvas, view) > 0, phone = phoneTier() || qualityProfile().tier === "low";
+      if (dressed) {
+        if (!phone || !scene.plainBackdrop) return;
+        if (near) { clearTimeout(releaseTimer); releaseTimer = undefined; return; }
+        releaseTimer ??= setTimeout(() => {
+          releaseTimer = undefined;
+          if (signal.aborted || !dressed || chosenLook() || !scene.plainBackdrop) return;
+          const restored = scene.plainBackdrop();
+          plain = undefined; dressed = false; asked = false; file = undefined;
+          scene.mesh.backdrop = restored;
+          leaveOut(scene, false);
+          draw();
+        }, 8000);
+        return;
+      }
+      if (asked || (!near && phone)) return;
       asked = true;
-      signal.addEventListener("abort", () => { plain = undefined; file = undefined; asked = false; dressed = false; }, { once: true });
+      signal.addEventListener("abort", () => { clearTimeout(releaseTimer); releaseTimer = undefined; plain = undefined; file = undefined; asked = false; dressed = false; }, { once: true });
       const start = () => {
         if (signal.aborted || chosenLook()) { asked = false; return; }
         void this.dress(scene).then(changed => { if (changed && !signal.aborted) draw(); });

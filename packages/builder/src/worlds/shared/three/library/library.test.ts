@@ -345,4 +345,9 @@ describe("a city of any size", () => {
       failed.dispose();
     } finally { stop(); }
   });
+
+  it("slices picture and zones buffers so readPeople does not retain the raw people.bin ArrayBuffer", () => {
+    expect(data.picture.buffer.byteLength).toBe(data.picture.byteLength);
+    expect(data.zones.buffer.byteLength).toBe(data.zones.byteLength);
+  });
 });

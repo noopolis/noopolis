@@ -91,7 +91,7 @@ export async function readPeople(bytes: Uint8Array): Promise<PeopleData> {
     persons: JSON.parse(new TextDecoder().decode(persons)) as LibraryPerson[], things: list["things"] as Range[], span: list["span"] as [number, number],
     motion: layMotion(new Uint8Array(motion), list["frames"] as number, list["step"] as number),
     shape: layShape(new Uint32Array(shape), list["corners"] as number),
-    picture: part("picture"), zones: part("zones"),
+    picture: part("picture").slice(), zones: part("zones").slice(),
   };
 }
 

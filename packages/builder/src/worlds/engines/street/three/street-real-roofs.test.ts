@@ -103,3 +103,42 @@ it("drops the unroofed plain backdrop after onRefined when plainBackdrop factory
   expect(plainBackdrop).toHaveBeenCalledTimes(1);
   expect(scene.mesh.backdrop).toBe(rebuiltPlain);
 });
+
+it("releases surveyed roofs on phone automatic overview after idle and cancels when zooming back in", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("location", { search: "" });
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+    read.mockResolvedValueOnce({} as unknown);
+    const plainTiles = { left: 0, near: 0, width: 10, depth: 10, levels: [] };
+    const roofTiles = { left: 0, near: 0, width: 10, depth: 10, levels: [] };
+    const plain = { tiles: plainTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+    const rebuiltPlain = { tiles: plainTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+    const roofed = { tiles: roofTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+    const plainBackdrop = vi.fn(() => rebuiltPlain);
+    const draw = vi.fn();
+    const scene = {
+      mesh: { backdrop: plain, culledSpans: [] },
+      plainBackdrop,
+      *roofed() { yield; return roofed; },
+    } as unknown as RoofedScene;
+    const roofs = realRoofs("berlin"), abort = new AbortController(), canvas = {} as HTMLCanvasElement;
+    expect(await roofs.dress(scene)).toBe(true);
+    scene.mesh.backdrop?.onRefined?.();
+    // Brief return to overview then back to near cancels the release timer.
+    roofs.approach(scene, canvas, 1, abort.signal, draw);
+    vi.advanceTimersByTime(4000);
+    roofs.approach(scene, canvas, 18, abort.signal, draw);
+    vi.advanceTimersByTime(10000);
+    expect(plainBackdrop).not.toHaveBeenCalled();
+    // Resting at overview for 8 seconds swaps back to plainBackdrop to free roof-faces JS memory.
+    roofs.approach(scene, canvas, 1, abort.signal, draw);
+    vi.advanceTimersByTime(8000);
+    expect(plainBackdrop).toHaveBeenCalledTimes(1);
+    expect(scene.mesh.backdrop).toBe(rebuiltPlain);
+    expect(draw).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

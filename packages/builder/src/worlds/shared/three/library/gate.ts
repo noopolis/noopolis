@@ -1,7 +1,7 @@
 // Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
 // after the first picture of such a city; until it is in, everybody stays as they were.
-import { renderLook } from "../../../core/index.ts";
-import { zoomDetail, type ZoomView } from "../quality.ts";
+import { chosenLook, renderLook } from "../../../core/index.ts";
+import { phoneTier, zoomDetail, type ZoomView } from "../quality.ts";
 import { guest, holding, type Library, type PeopleDraws } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
@@ -9,7 +9,14 @@ const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "to
 const roman: ReadonlySet<string> = new Set(["rome"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
+let activeCrowds = 0, releaseTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
+
+/** Drops the decoded people library from JS memory when no crowd is active (phones resting at overview or switching cities). */
+export function releaseLibrary(): void {
+  clearTimeout(releaseTimer); releaseTimer = undefined;
+  if (activeCrowds === 0 && !waiting) { library = undefined; asked = undefined; }
+}
 
 /** Notifies mounted views that people library assets or GPU state changed. */
 export function notifyLibrary(): void { for (const fn of [...listeners]) fn(); }
@@ -60,15 +67,24 @@ export class StreetPeople {
   private timer?: ReturnType<typeof setTimeout>;
   use(load: () => PeopleDraws): PeopleDraws {
     if (this.timer !== undefined) { clearTimeout(this.timer); delete this.timer; }
-    return this.crowd ??= load();
+    clearTimeout(releaseTimer); releaseTimer = undefined;
+    if (!this.crowd) { this.crowd = load(); activeCrowds++; }
+    return this.crowd;
   }
   away(detailed: boolean, immediate = false): void {
     if (!this.crowd) return;
-    if (!detailed || immediate) this.dispose();
-    else this.timer ??= setTimeout(() => this.dispose(), 12000);
+    if (!detailed || immediate) {
+      this.dispose();
+      if (immediate && activeCrowds === 0 && !chosenLook() && phoneTier()) {
+        releaseTimer ??= setTimeout(() => { releaseTimer = undefined; releaseLibrary(); }, 8000);
+      }
+    } else this.timer ??= setTimeout(() => this.dispose(), 12000);
   }
   dispose(): void {
     clearTimeout(this.timer); delete this.timer;
-    this.crowd?.dispose(); delete this.crowd;
+    if (this.crowd) {
+      activeCrowds = Math.max(0, activeCrowds - 1);
+      this.crowd.dispose(); delete this.crowd;
+    }
   }
 }
