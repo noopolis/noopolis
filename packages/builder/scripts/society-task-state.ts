@@ -1,3 +1,5 @@
+import { EXCLUSIVE_HOME_PROPS as EXCLUSIVE } from "@noopolis/model";
+
 /** The physical task and the reason to pay attention have independent lifetimes. */
 export interface HomeTask {
   /** Time for the whole serving, including any earlier eating before an interruption. */
@@ -14,7 +16,7 @@ export interface HomeTask {
   durationSec: number;
 }
 
-export const EXCLUSIVE = new Set(["kettle", "stove", "shower", "sewing table", "cello case"]);
+export { EXCLUSIVE };
 
 /** An observer can see occupied equipment in the same room, without seeing another person's plan. */
 export function visibleWork(active: ReadonlyMap<string, HomeTask>, id: string, place: string | undefined, room: string | undefined,

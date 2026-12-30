@@ -1,3 +1,4 @@
+import { EXCLUSIVE_HOME_PROPS } from "../bundles/home-equipment.ts";
 import type { BehaviorTrace, BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -51,7 +52,7 @@ export function bodyRecorder() {
 }
 
 export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agent" | "place" | "room" | "t" | "clock" | "seq">): TaskEvent {
-  const duration = ev.durationSec;
+  const duration = ev.durationSec, prop = str(ev.prop) || str(ev.thing);
   return {
     ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
     ...(str(ev.ingredient) && { ingredient: str(ev.ingredient) }),
@@ -59,7 +60,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
     ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
     ...(ev.expectsUnpack === true && { expectsUnpack: true }),
-    ...at, label: [str(ev.action), str(ev.prop) || str(ev.thing)].filter(Boolean).join(" "), taskId: str(ev.taskId),
+    ...at, ...(prop && { prop }), label: [str(ev.action), prop].filter(Boolean).join(" "), taskId: str(ev.taskId),
     kind: ev.status === "completed" || ev.status === "interrupted" ? ev.status : "start",
     ...(typeof duration === "number" && Number.isFinite(duration) && duration > 0 && { durationSec: duration }),
     ...(str(ev.reason) && { reason: str(ev.reason) }),
@@ -149,11 +150,17 @@ export function activityEvidence(trace: BehaviorTrace) {
   }
   // A switch may log the replacement first. Compare half-open lifetimes after pairing both boundaries.
   const occupiedUntil = new Map<string, number>();
+  const equipment = new Map<string, { agent: string; until: number }>();
   for (const task of origins.values()) {
     const until = finishes.get(task.taskId)?.t ?? Math.min(end, task.t + (task.durationSec ?? Infinity));
     const prev = occupiedUntil.get(task.agent) ?? -Infinity;
     if (until > task.t && prev > task.t) error(task, "overlapping tasks");
     occupiedUntil.set(task.agent, Math.max(prev, until));
+    if (!task.prop || !task.place || !EXCLUSIVE_HOME_PROPS.has(task.prop) || until <= task.t) continue;
+    if (!finishes.has(task.taskId) && task.durationSec === undefined) continue;
+    const key = JSON.stringify([task.place, task.prop]), held = equipment.get(key);
+    if (held && held.agent !== task.agent && held.until > task.t) error(task, "overlapping use of exclusive " + task.prop);
+    if (!held || held.until <= until) equipment.set(key, { agent: task.agent, until });
   }
   const orphanTaskIds = new Set<string>();
   const spans = new Map<string, BodySpan[]>();
