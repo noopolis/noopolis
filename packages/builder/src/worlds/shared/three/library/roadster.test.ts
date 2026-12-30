@@ -9,8 +9,8 @@ import { pedals, requestRoadster, waitingForBike } from "./pedals.ts";
 it("keeps the same roadster across eight metres and turns its cranks under level pedals", async () => {
   await loadVehicleFile("omafiets-near");
   const mesh = vehicleAsset({ name: "omafiets", unit, section: "body" }, true)!.body;
-  function draw(distance: number, step = 0, glow = 0, low = false) {
-    const rider: Figure = { id: "cycle.34", unit, act: low ? "ridelow" : "ride", stride: unit * 4.6 * step / 12,
+  function draw(distance: number, step = 0, glow = 0, low = false, id = "cycle.34") {
+    const rider: Figure = { id, unit, act: low ? "ridelow" : "ride", stride: unit * 4.6 * step / 12,
       x: low ? -.13 : -.2, y: (low ? .658 : .74) - .45 * unit, z: 0, ahead: 1, across: 0, room: 0 };
     const bike: BodyTraffic = { at: [0, 0, 0], mesh, scale: 1, turn: [1, 0], ink: [], step: 0 }, parts: BodyTraffic[] = [];
     pedals(bike, rider, parts, [distance * unit, 0, 0], glow);
@@ -21,6 +21,10 @@ it("keeps the same roadster across eight metres and turns its cranks under level
   expect(draw(7.9).bike.mesh).toBe(stock.bike.mesh);
   await requestRoadster();
   expect(waitingForBike()).toBe(false);
+  // Sunlight lifts the enamel. Keep a majority of black frames and mute the dark greens and blues.
+  const colours = Array.from({ length: 512 }, (_, i) => draw(8, 0, 0, false, "cycle." + i).bike.ink!);
+  expect(colours.filter(rgb => Math.max(...rgb) <= .09).length).toBeGreaterThan(colours.length / 2);
+  expect(colours.filter(rgb => Math.max(...rgb) - Math.min(...rgb) > .07).length).toBeLessThan(colours.length / 10);
   const far = draw(30);
   expect(far.bike.mesh).not.toBe(stock.bike.mesh);
   expect(far.bike.ink).toEqual(stock.bike.ink);

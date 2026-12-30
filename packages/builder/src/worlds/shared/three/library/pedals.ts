@@ -63,8 +63,8 @@ function pedal(): CityMesh {
 }
 
 const paint = [
-  "#111213", "#161717", "#101112", "#191a1a", "#121415", "#1a1b1b", "#141515", "#181818",
-  "#112921", "#162d25", "#1b332f", "#132239", "#182941", "#414445", "#646666", "#a64026",
+  "#111213", "#151616", "#101112", "#161616", "#121415", "#151616", "#141515", "#151515",
+  "#111212", "#0f1d16", "#0e1b14", "#0f1720", "#10161f", "#101c17", "#373737", "#91351f",
 ].map(hex => materialRgb(hex));
 let asked: Promise<void> | undefined, fitted: ((height: number, level: number) => Roadster) | undefined, waiting = false;
 export const waitingForBike = () => waiting;
