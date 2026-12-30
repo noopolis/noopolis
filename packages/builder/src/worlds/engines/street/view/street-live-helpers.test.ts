@@ -6,7 +6,7 @@ import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { citySolids, fixtureContact, type MeshFace, type PlacedFixture } from "../../../shared/layout/index.ts";
 import { asMesh, loadedPeople, requestLibrary, type CityMesh } from "../../../shared/three/index.ts";
 import { RESIDENT_SCALE, ROAD_Y } from "../layout/city-map-levels.ts";
-import { boxOverlap } from "../layout/street-car-following.ts";
+import { boxOverlap } from "../layout/street-box-overlap.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
 import type { StreetPose } from "../three/street-movement.ts";
