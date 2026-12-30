@@ -1,12 +1,33 @@
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import type { SocietyModule } from "./society-payload.ts";
+import { homeRoomExits, homeRoomPropTargets, walkingSecondsLeft } from "./society-home-rooms.ts";
 import { decisionSituation } from "./society-continuity.ts";
 import { REACTION } from "./society-turn-evidence.ts";
 import { withClockWait } from "./society-wait-clock.ts";
 import type { World } from "./society-world.ts";
 
 interface WakeAnchor { place: string; day: number; access: string; exits: boolean; reach: boolean; rules: boolean; people: string; holding: string; things: string; health: string; count: number }
+
+/** The decoder knows the options even when the last observation just
+ * contains a conversation. Show physical choices from this room in the
+ * prompt as well. Only list pairs offered by both the room and the tool.
+ * Keep contacts, balances, distant belongings and durations out of this hint. */
+function householdChoices(world: World, id: string) {
+  const zone = world.zoneOf(id);
+  if (!zone || zone === "outside" || world.sleeping(id) || walkingSecondsLeft(world, id) > 0 || world.onLine(id)) return "";
+  const targets = world.targets(id);
+  const rooms = homeRoomExits("home", zone).filter(r => targets.fields["go.to"]?.includes(r));
+  const uses = Object.entries(homeRoomPropTargets(zone, world.propContext(id))).flatMap(([thing, actions]) => {
+    const allowed = targets.dependent?.["use.action"]?.options[thing];
+    const here = actions.filter(a => allowed?.includes(a));
+    return here.length && targets.fields["use.thing"]?.includes(thing) ? [thing + " → " + here.join(" / ")] : [];
+  });
+  const items = targets.fields["take.item"]?.filter(item => item !== "none").slice(0, 5) ?? [];
+  const choices = [uses.length ? "use (thing → action) " + uses.join(" · ") : "",
+    rooms.length ? "go → " + rooms.join(" / ") : "", items.length ? "take → " + items.join(" / ") : ""].filter(Boolean);
+  return choices.length ? "Actions here include " + choices.join(". ") + "." : "";
+}
 
 /** A delta is useful only if the same room description is still in the request.
  * Movement, changed access, and failed attempts also require a fresh look. */
@@ -64,7 +85,8 @@ export function roomPrompts(world: World, view: WorldView, mind: SocietyModule) 
   const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) => {
     const prompt = withClockWait(world.of(params[0].id), formatPrompt(...params), world.seconds());
     const mode = params[3];
-    return typeof mode === "object" && mode.structured ? prompt + "\n" + decisionSituation(world, params[0]) : prompt;
+    if (typeof mode !== "object" || !mode.structured) return prompt;
+    return [prompt, householdChoices(world, params[0].id), decisionSituation(world, params[0])].filter(Boolean).join("\n");
   };
   return { formatDeltaWake, forget: (id: string) => anchors.delete(id), reset: () => anchors.clear() };
 }

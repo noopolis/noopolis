@@ -91,3 +91,35 @@ it("ends a structured observation with this location and visible audience withou
   expect(last()).toContain("No one awake in sight");
   expect(last()).not.toMatch(/Diego|Alma|Nico|Voices/);
 });
+
+it("puts current executable household actions next to a structured choice, including on a delta", () => {
+  const { world, agents, view, autonomy } = setup();
+  const actor = agents.find(a => a.id === "lucia");
+  if (!actor) throw Error("Missing actor");
+  const { id } = actor;
+  view.simTimeSec = 0;
+  world.of(id).spot = "kitchen";
+  const ask = (structured = true) => autonomy.formatDeltaWake(actor, wakeParts(world.wakeInput(id, { posts: [], messages: 0, reach: [] })),
+    "", { structured, anchorEvery: 4 });
+  expect(ask(false)).not.toContain("Actions here");
+  const next = ask();
+  expect(next).not.toContain("Things:");
+  expect(next).toContain("Actions here");
+  expect(next).toContain("kettle → boil water");
+  expect(next).toContain("go → living room");
+  expect(next).not.toContain("go → kitchen");
+  expect(next).not.toMatch(/desk →|sleep|take shower|Nico|transfer/);
+  autonomy.startTask(id, "boil water", 90, 0, { taskId: "water", room: "kitchen", place: "flat", prop: "kettle" });
+  expect(ask()).not.toContain("boil water");
+  autonomy.tasks.interrupt(id, "different plans");
+  world.of(id).spot = "bathroom";
+  world.roomWalks.set(id, 0);
+  expect(ask()).not.toContain("Actions here");
+  view.simTimeSec = 10;
+  const bath = ask();
+  expect(bath).toContain("sink → wash hands");
+  expect(bath).not.toContain("kettle →");
+  expect(bath).not.toContain("Nico");
+  world.of(id).outside = true;
+  expect(ask()).not.toContain("Actions here");
+});
