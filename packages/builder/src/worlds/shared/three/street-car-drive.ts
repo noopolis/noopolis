@@ -1,16 +1,15 @@
 // The same bodies beside the kerb and on the road. Traffic supplies the car's pose, passengers and light switches.
 import { CITY_UNIT } from "@noopolis/model";
-import { trafficVisible, type SceneCamera } from "../layout/index.ts";
+import type { SceneCamera } from "../layout/index.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import type { TrafficItem } from "./scene-input.ts";
-import type { FleetState } from "./traffic-models.ts";
+import { drivingDistance, type Vehicle } from "./street-car-range.ts";
 import { lookModel } from "./body-look-models.ts";
 import { carRider, type CarSpot } from "./car-riders.ts";
 import { registeredPaint, type StreetCarId, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 import { phoneTier } from "./quality.ts";
 
-type Vehicle = TrafficItem & { fleet?: FleetState; id?: string; model?: string };
 const mixes: Readonly<Record<string, readonly StreetCarId[]>> = {
   tokyo: ["box-city", "hatch-city", "hatch-compact-a", "box-city", "saloon-mid"],
   "new-york": ["saloon-mid", "suv-compact-b", "suv-large", "saloon-mid", "suv-compact-a"],
@@ -46,10 +45,8 @@ export class StreetDrivers {
     const candidates: { item: Vehicle; dist: number }[] = [];
     for (let i = 0; i < traffic.length; i++) {
       const item = traffic[i]! as Vehicle;
-      const { fleet, model, at } = item;
-      if (!fleet || (model !== "car" && model !== "taxi" && model !== "van") || fleet.pose.response || fleet.pose.streetVariant || fleet.pose.underground || fleet.pose.parked || (item.alpha ?? 1) < 1) continue;
-      const dist = Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!);
-      if (dist < 20 && trafficVisible(item, view)) candidates.push({ item, dist });
+      const dist = drivingDistance(item, view);
+      if (dist < 20) candidates.push({ item, dist });
     }
     candidates.sort((a, b) => a.dist - b.dist);
     for (const { item, dist } of candidates.slice(0, 16)) {

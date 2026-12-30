@@ -7,6 +7,7 @@ import {
   Vector3, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import type { CityPlates } from "@noopolis/model";
+import { mirroredInView, parkedInView } from "./street-car-range.ts";
 import { phoneTier } from "./quality.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
 import type { AxisView } from "./axis-camera.ts";
@@ -21,10 +22,7 @@ import { carShadowMaterial } from "./street-car-shadow.ts";
 
 interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null; count: number }
 
-// Car lengths of room around the middle of a car before it counts as out of view, in city units.
-const CAR_ROOM = 1.5;
-// The mirror of the canal shows the cars at its edge this far from the eye, the nearest first.
-const MIRROR_REACH = 25, MIRROR_CARS = 24;
+const MIRROR_CARS = 24;
 // So many cars at most show their cabin at once, the nearest first.
 const CLOSE_MOST = 8, CLOSE_KINDS = 4;
 const cabinKey = (car: StreetCarPlacement): string => car.id + (car.right ? ":close:right" : ":close");
@@ -165,27 +163,18 @@ export class StreetCarLayer {
   emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
     this.drivers.riders.length = 0;
     if (!view.perspective) { this.cabins([]); this.keep(new Set()); return 0; }
-    const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
+    const [ex = 0, ey = 0, ez = 0] = view.perspective.eye;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
     this.lastEye.set(ex, ey, ez);
     this.uniforms.eye.value.set(ex, ey, ez);
     platesInto(this.uniforms.plate.value, plates);
 
     const lowTier = phoneTier();
-    const nearDist = lowTier ? 3.5 : 9, midDist = lowTier ? 12 : 26, maxDrawDist = lowTier ? 30 : 75;
+    const nearDist = lowTier ? 3.5 : 9, midDist = lowTier ? 12 : 26;
     // Defer new models during active mobile camera motion so p95 stays locked to 16.7 ms/f.
     const allowFetch = !lowTier || moved < 0.04;
-    const sideRoom = CAR_ROOM * Math.hypot(1, view.w / 2 / focal), highRoom = CAR_ROOM * Math.hypot(1, view.h / 2 / focal);
-
     const seen: { car: StreetCarPlacement; dist: number }[] = [];
-    for (const { tile } of tiles) for (const car of tile.cars ?? []) {
-      const dx = car.at[0] - ex, dy = car.at[1] - ey, dz = car.at[2] - ez, dist = Math.hypot(dx, dy, dz);
-      if (dist > (car.plain ? midDist : maxDrawDist)) continue;
-      const ahead = -(dx * front[0] + dy * front[1] + dz * front[2]);
-      if (ahead < -CAR_ROOM || Math.abs(dx * right[0] + dy * right[1] + dz * right[2]) > ahead * view.w / 2 / focal + sideRoom
-        || Math.abs(dx * down[0] + dy * down[1] + dz * down[2]) > ahead * view.h / 2 / focal + highRoom) continue;
-      seen.push({ car, dist });
-    }
+    parkedInView(tiles, view, lowTier, seen);
     for (const batch of this.batches.values()) batch.count = 0;
     seen.sort((a, b) => a.dist - b.dist);
     seen.length = Math.min(seen.length, lowTier ? 14 : 88 - this.drivers.vehicles.size);
@@ -233,13 +222,8 @@ export class StreetCarLayer {
   /** Adds the cars the canal mirrors to `target`, one draw a model, also those above the picture. Returns how many. */
   mirror(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
     if (!view.perspective || phoneTier()) return 0;
-    const { eye: [ex = 0, , ez = 0], focal } = view.perspective, { front, right } = view, flat = Math.hypot(front[0], front[2]) || 1;
-    const side = Math.hypot(view.w, view.h) / 2 / focal, seen: { car: StreetCarPlacement; dist: number }[] = [];
-    for (const { tile } of tiles) for (const car of tile.cars ?? []) {
-      if (!car.quay) continue;
-      const dx = car.at[0] - ex, dz = car.at[2] - ez, dist = Math.hypot(dx, dz), ahead = -(dx * front[0] + dz * front[2]) / flat;
-      if (dist < MIRROR_REACH && ahead > -CAR_ROOM && Math.abs(dx * right[0] + dz * right[2]) <= Math.max(0, ahead) * side + 2 * CAR_ROOM) seen.push({ car, dist });
-    }
+    const seen: { car: StreetCarPlacement; dist: number }[] = [];
+    mirroredInView(tiles, view, seen);
     for (const batch of this.mirrored.values()) batch.count = 0;
     seen.sort((a, b) => a.dist - b.dist);
     let drawn = 0;

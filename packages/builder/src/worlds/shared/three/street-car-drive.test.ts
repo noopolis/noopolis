@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { eyeCamera } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { StreetDrivers } from "./street-car-drive.ts";
+import { StreetCarView } from "./street-car-view.ts";
 
 const drive = (model: string, id = "17", z = 2) => ({
   id, model, at: [0, 0, z], turn: [1, 0], step: 0, ink: [.3, .4, .5], scale: 1, mesh: { radius: 1 } as TrafficItem["mesh"],
@@ -67,4 +68,24 @@ test("the canal fleet follows registrations while preserving distinct shades for
   }
   assert.equal((counts.get(0x383a3e) ?? 0) + (counts.get(0x73767a) ?? 0) + (counts.get(0xa2a6a8) ?? 0), 332);
   assert.deepEqual([0x1a1b20, 0xcacbc9, 0x18233b, 0x1b302c, 0x5d1529].map(key => counts.get(key)), [251, 151, 122, 75, 38]);
+});
+
+test("the renderer waits until a moving or parked body first enters the picture", () => {
+  const view = new StreetCarView({} as never);
+  const draw = (z: number) => view.draw({ view: eye, backdrop: { tiles: [{ tile: { cars: [{ at: [0, 0, z] }] } }] } } as never, [], null, () => {});
+  try {
+    assert.equal(view.loading, false);
+    draw(-8);
+    draw(80);
+    view.drive([drive("bus"), drive("van", "far", 25)], "berlin", eye);
+    assert.equal(view.loading, false);
+    draw(8);
+    assert.equal(view.loading, true);
+  } finally { view.dispose(); }
+
+  const road = new StreetCarView({} as never);
+  try {
+    road.drive([drive("car")], "berlin", eye);
+    assert.equal(road.loading, true);
+  } finally { road.dispose(); }
 });
