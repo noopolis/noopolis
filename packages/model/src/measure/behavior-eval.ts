@@ -4,7 +4,7 @@ import { parse as parseYaml } from "yaml";
 import { auditBehavior, interactionEvidence } from "./behavior-audit.ts";
 import { isTraceMetric, observedForInvariant, TRACE_METRICS, type MetricOptions, type TraceMetric } from "./behavior-invariants.ts";
 import { buildBehaviorTrace, renderScreenplay, type BehaviorTrace, type BehaviorTraceInput, type ScreenplaySlice } from "./behavior-trace.ts";
-
+import { bodyCoverage } from "./body-intervals.ts";
 export type StreamName = "state" | "sense" | "action" | "mind" | "speech";
 export type RuleCategory = "spatial" | "temporal" | "epistemic" | "action" | "speech" | "mind";
 export type RuleSeverity = "critical" | "major" | "minor";
@@ -337,7 +337,7 @@ function evalSequence(rule: SequenceRule, trace: BehaviorTrace): RuleResult {
 
 /** Evaluates a declarative `BehaviorEvalPack` over a `BehaviorTrace` (or raw `BehaviorTraceInput`). */
 export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrace | BehaviorTraceInput): BehaviorEvalReport {
-  const trace = "state" in input && "speech" in input ? input : buildBehaviorTrace(input);
+  const raw = "state" in input && "speech" in input ? input : buildBehaviorTrace(input), trace = bodyCoverage(raw).trace;
   const results: RuleResult[] = [];
   const rubrics: PreparedRubric[] = [];
   for (const rule of pack.rules) {
@@ -385,7 +385,7 @@ export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrac
   const ratio = results.length ? Math.round((checkedRules / results.length) * 100) / 100 : 0;
   if (results.length && checkedRules / results.length < (pack.minCoverage ?? 0)) failedGates.push(`coverage ${checkedRules}/${results.length}`);
 
-  const missingEvidence = pack.requireInteraction ? interactionEvidence(trace, auditBehavior(trace)) : [];
+  const missingEvidence = pack.requireInteraction ? interactionEvidence(raw, auditBehavior(raw)) : [];
   const score = missingEvidence.length ? null : wTotal ? Math.round(wSum / wTotal) : 0;
   const grade: BehaviorEvalReport["grade"] = score === null ? null : score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
   const passed = !missingEvidence.length && wTotal > 0 && failedGates.length === 0 && wSum / wTotal >= (pack.passScore ?? 75);

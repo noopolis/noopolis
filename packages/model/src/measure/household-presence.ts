@@ -1,3 +1,4 @@
+import { showsActivity } from "./body-intervals.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, SenseEvent } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
@@ -166,8 +167,8 @@ export function householdPairs(trace: BehaviorTrace) {
         else if (a.room !== b.room) seconds.differentRooms += n;
         else {
           seconds.sameRoom += n;
-          const active = !!a.activity || !!b.activity;
-          if (a.activity && b.activity) sameRoom.bothActive += n;
+          const active = showsActivity(a) || showsActivity(b);
+          if (showsActivity(a) && showsActivity(b)) sameRoom.bothActive += n;
           else if (active) sameRoom.oneActive += n;
           else {
             sameRoom.neitherShown += n;

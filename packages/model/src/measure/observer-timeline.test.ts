@@ -106,3 +106,28 @@ it("links one speaker's close starts across minutes without treating them as an 
   expect(sample(1, 61, five)).toEqual([]);
   expect(sample(2, 59, five)).toEqual([]);
 });
+
+it("a repeated frame cannot replace a different missing frame in the same minute", () => {
+  const person = { agent: "a", room: "kitchen", place: "flat", sleeping: false, taskId: "", activity: "read" };
+  const initial = { ...person, begin: 0, end: 20 };
+  const overlapping = { ...person, begin: 10, end: 30, activity: "wash" };
+  const last = { ...person, begin: 40, end: 65 };
+  for (const spans of [[initial, overlapping, last], [last, overlapping, initial]]) {
+    const input = buildBehaviorTrace({ worldEvents: [], durationSec: 65, simSecondsPerTick: 1, body: { frames: 65, spans } });
+    const timeline = observerTimeline(input);
+    expect(timeline.summary.bodyMinutes).toEqual({ complete: 1, affected: 0 });
+    expect(timeline.minutes[0]?.actors[0]).toMatchObject({ observed: 40, busy: 40 });
+    expect(timeline.minutes[1]?.actors[0]).toMatchObject({ observed: 5, busy: 5 });
+    expect(timeline.minutes[0]?.events.map(e => e.text).join(" ")).toContain("00:00:20 [flat/kitchen] *a seen after gap, wash*");
+    expect(input.body?.spans).toEqual(spans);
+  }
+});
+
+it("keeps a person with no body samples in the denominator even when the only evidence is a draft", () => {
+  const present = { begin: 0, end: 60, agent: "a", room: "kitchen", place: "flat", sleeping: false, taskId: "", activity: "" };
+  const timeline = observerTimeline(buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, body: { frames: 60, spans: [present] },
+    worldEvents: [{ kind: "phone-draft", agent: "b", to: "c", tick: 58, messageId: "m", characters: 15, durationSec: 5, typingWpm: 36 }] }));
+  expect(timeline.cast).toEqual(["a", "b"]);
+  expect(timeline.minutes[0]?.actors.map(p => p.observed)).toEqual([60, 0]);
+  expect(timeline.summary.bodyMinutes.complete).toBe(0);
+});

@@ -1,3 +1,4 @@
+import { bodyCoverage } from "./body-intervals.ts";
 import { actionResolution } from "./lookup-evidence.ts";
 import { afterDrinks } from "./after-drinks.ts";
 import { counterReceipts } from "./counter-receipts.ts";
@@ -28,7 +29,7 @@ import { presentedGroceries, shoppingRequests } from "./shopping-requests.ts";
 import { itemRequests } from "./item-requests.ts";
 import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
-import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
+import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
 import { reviewOpportunities } from "./interaction-review.ts";
 import { taskDurations } from "./task-durations.ts";
@@ -244,9 +245,9 @@ export function minuteAudit(trace: BehaviorTrace) {
   return rows;
 }
 
-export function auditBehavior(trace: BehaviorTrace) {
+export function auditBehavior(input: BehaviorTrace) {
+  const coverage = bodyCoverage(input), trace = coverage.trace;
   const turns = decisionEvidence(trace), tasks = activityEvidence(trace);
-  const coverage = bodyCoverage(trace);
   const waits = byAgent(trace.action.filter(a => a.verb === "wait" && a.ok));
   const gaps = awakeIdleGaps(trace).map(gap => {
     const marks = waits.get(gap.agent)?.filter(w => w.t >= gap.fromSec && w.t < gap.fromSec + gap.seconds) ?? [];

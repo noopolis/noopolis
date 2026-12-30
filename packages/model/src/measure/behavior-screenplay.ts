@@ -1,3 +1,4 @@
+import { bodyCoverage } from "./body-intervals.ts";
 // Stage directions and observable or diagnostic screenplays for a run.
 import { ATTEMPT_VERBS, awakeIdleGaps, traceStart } from "./activity-evidence.ts";
 import { formatClock } from "./trace-clock.ts";
@@ -71,7 +72,8 @@ export function exchangesInvolving(trace: BehaviorTrace, ids: readonly string[],
   return selected;
 }
 
-function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[]) {
+function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[]) {
+  const trace = bodyCoverage(input).trace;
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
   const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
   const placeSet = slice.places?.length ? new Set(slice.places) : null;

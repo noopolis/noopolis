@@ -161,3 +161,24 @@ it("attributes only the partner's current work at the moment of the prompt", () 
   expect(atDecision([end, start], true, true)).toMatchObject([{ otherActivity: "write poem", otherTaskShown: true }]);
   expect(atDecision([start, end], true, true)).toMatchObject([{ otherActivity: "write poem", otherTaskShown: true }]);
 });
+
+it("an overlapping body record can prove neither solitude nor company, independent of the order stored", () => {
+  const mother = span("p", 0, 15), other = span("p", 3, 6, "market");
+  for (const records of [[mother, other], [other, mother]]) {
+    const input = sample(inside, span("q", 0, 15, "shop"), ...records);
+    const audit = auditBehavior(input);
+    expect(audit.activity.incompleteActors).toEqual([{ agent: "p", frames: 12 }]);
+    expect(audit.review.households[0]?.seconds).toMatchObject({ together: 24, unknown: 6, away: 0 });
+    expect(audit.review.householdPairs.find(p => p.first === "p" && p.second === "c")).toMatchObject({
+      seconds: { sameRoom: 24, missing: 6 }, visits: 2, longestTogether: { seconds: 18 },
+    });
+  }
+});
+
+it("the couple view and minute grid agree about explicit idle labels and tasks without labels", () => {
+  const run = sample(inside, span("q", 0, 15, "flat", "bedroom", "waiting"), { ...span("p", 0, 15), taskId: "work" });
+  const display = observerTimeline(run);
+  expect(display.minutes[0]?.actors.map(a => a.busy)).toEqual([0, 30, 0]);
+  expect(display.summary.householdPairs.find(p => p.first === "p" && p.second === "q")?.sameRoom)
+    .toEqual({ bothActive: 0, oneActive: 30, neitherShown: 0 });
+});

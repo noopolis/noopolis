@@ -1,3 +1,4 @@
+import { bodyCoverage, showsActivity } from "./body-intervals.ts";
 import { traceStart } from "./activity-evidence.ts";
 import { auditBehavior, tally } from "./behavior-audit.ts";
 import { observableRows } from "./behavior-screenplay.ts";
@@ -18,13 +19,10 @@ function actorMinute() {
 /** Full elapsed minutes (and any partial last minute). A visible idle body is different from no sample at all.
  * Presentation counts and explicit waits are telemetry. No prompt contents or internal reasoning are returned.
  */
-export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(trace)) {
+export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(input)) {
+  const { trace, agents } = bodyCoverage(input);
   const start = traceStart(trace), step = trace.simSecondsPerTick;
-  const people = new Set<string>();
-  for (const source of [trace.body?.spans ?? [], trace.speech, trace.sense, trace.textPresentations ?? [], trace.state, trace.action, trace.tasks ?? []]) {
-    for (const e of source) if (e.agent && !e.agent.startsWith("place:")) people.add(e.agent);
-  }
-  const cast = [...people].sort();
+  const cast = agents.filter(id => !id.startsWith("place:")).sort();
   const index = new Map(cast.map((name, i) => [name, i]));
   const minutes = audit.minutes.map(m => ({
     ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as PublicEvent[],
@@ -47,7 +45,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
         if (span.stationary) row.stationary += time;
         else row.walking += time;
       }
-      else if (span.activity && !/^(?:idle|wait|waiting|standing|none)$/iu.test(span.activity)) row.busy += time;
+      else if (showsActivity(span)) row.busy += time;
       if (place && !row.places.includes(place)) row.places.push(place);
       if (span.activity && !row.activities.includes(span.activity)) row.activities.push(span.activity);
     }
