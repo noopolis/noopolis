@@ -49,6 +49,8 @@ export interface MoonLight {
   shadowStrength: number;
   illuminated: number;
   brightLimb: number;
+  /** Toward the sky's north pole, which the moon's own north stays near. */
+  north?: Vec3;
   visible: boolean;
 }
 
@@ -317,6 +319,7 @@ export function cityLighting(
     shadowStrength: moonShadowStrength,
     illuminated: moonLit,
     brightLimb: moonPos.brightLimb,
+    north: [0, Math.sin(sunContext.lat * Math.PI / 180), -Math.cos(sunContext.lat * Math.PI / 180)],
     visible: true,
   } : undefined;
 

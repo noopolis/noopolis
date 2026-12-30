@@ -328,7 +328,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         (geometry, material) => { emit(geometry, material); if (canal.reflectsBanks) mirror(geometry, material); });
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
-      moon.sync(frame, list, canvas);
+      moon.sync(frame, list, canvas, detailedLook);
       const state = looks.beginScene(look, frame.view, frame.ratio, cel), activeView = state.snapped?.view ?? frame.view;
       canal.render(renderer, camera, reflections);
       instances.afterShadows(); // Both the sun and mirror need the hidden hulls.
@@ -364,7 +364,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         ...(terrain !== true ? [materials.ground(), ...(sunken ? [materials.groundHole(), materials.groundSunken()] : [])] : []),
         ...(terrain !== false ? [materials.groundTerrain()] : []),
         materials.facade(), materials.facade(false, false, true), sections.materials(materials.model(false, "solid"), 0)[1]!,
-        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials),
+        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(renderLook() === "detailed"), ...looks.warmMaterials(renderLook(), materials),
       ];
       for (const material of warmed) { const probe = fresh(new Mesh(empty, material)); programs.add(probe); pendingUse.push(probe); }
       const dotProbe = dots.warmMesh(); programs.add(dotProbe); pendingUse.push(dotProbe);
