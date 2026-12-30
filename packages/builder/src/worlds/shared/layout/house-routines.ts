@@ -290,6 +290,12 @@ export function houseRoutineSpot(
     const room = previous?.prevRoom ?? mindHomeRoom(personId, site.id) ?? "bedroom";
     const use = previous ? previous.prevAction : mindHomeAction(personId, site.id);
     const prop = use?.prop;
+    if (prop === "window" && room === "living") {
+      const pose = use?.action === "applaud" ? "applaud" : "window";
+      const window = windowSpot(site, personId, readFloor, pose);
+      if (window?.room === room) return window;
+      return houseRoomSpot(site, personId, room, readFloor, undefined, pose);
+    }
     const task = prop === "desk" ? "work" : prop === "kettle" || prop === "stove" ? "stove"
       : prop === "fridge" || (prop === "sink" && room === "kitchen") ? prop : undefined;
     const act = prop === "tv" ? "tv" : prop === "book" || use?.action === "read" ? "read"

@@ -1,3 +1,4 @@
+import { applauseInRange, streetSound } from "./society-public-sound.ts";
 import { attentionQueue } from "./society-attention-queue.ts";
 import { visitPlan } from "./society-continuity.ts";
 import { audibleFor, conversationCue, REACTION, turnRecorder } from "./society-turn-evidence.ts";
@@ -53,6 +54,7 @@ export function createAutonomy(options: AutonomyOptions) {
   const anchors = new Map<string, WakeAnchor>();
   const specOf = new Map(agents.map((agent) => [agent.id, agent]));
   const networks = options.networks ?? [];
+  const street = streetSound();
   let prevNowSec = -Infinity;
 
   const nowSec = (at: number): number => {
@@ -152,8 +154,10 @@ export function createAutonomy(options: AutonomyOptions) {
       nextOrganicSec.clear();
       firedLegs.clear();
       table.reset();
+      street.reset();
     }
     prevNowSec = now;
+    street.observe(world, view);
 
     const busyRooms = new Set<string>();
     for (const id of busy) {
@@ -165,6 +169,10 @@ export function createAutonomy(options: AutonomyOptions) {
       if (spec.body !== "llm") continue;
       const here = view.where(spec.id);
       if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); signals.forgetMovement(spec.id); continue; }
+      if (street.first(world, view, spec.id) && !signals.get(spec.id)) {
+        signals.add(spec.id, { priority: 1, reason: "street applause", readySec: now + 1 + hash(seed + "/street/" + spec.id) % 8 });
+      }
+      if (signals.get(spec.id)?.reason === "street applause" && !applauseInRange(view, world, spec.id)) signals.forgetSignal(spec.id);
       if (busy.has(spec.id)) continue;
       const me = world.of(spec.id);
       // A speaker finishes their own line. Listeners can still react to independent events.

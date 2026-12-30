@@ -77,7 +77,7 @@ export function createWorld(options: WorldOptions) {
     const place = placeOf(id);
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.placedItems?.map(s => s.at) ?? [], ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
     return { ...portableTools(of(id), left, place?.id, zoneOf(id)), occupied: workInSight(id).exclusive, ...groceryContext(of(id).items, id),
-      kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
+      kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context, applause: !!view.applause };
   };
   const shopFloors = new Map<string, ShopFloor>();
   const encounterAt = new Map<string, number>();

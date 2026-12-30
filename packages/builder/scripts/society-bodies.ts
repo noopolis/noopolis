@@ -92,6 +92,7 @@ export interface WorldView {
   transit?: Transit | undefined;
   /** The weather outdoors, when the world has weather. */
   weather?: WeatherNow | undefined;
+  applause?: string | undefined;
   /** The rulebook now: its sentences, who must be home and which places are shut. */
   civic?: CivicView | undefined;
 }

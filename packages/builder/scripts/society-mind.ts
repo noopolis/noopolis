@@ -1,6 +1,7 @@
+import { observedView, type WorldObservation } from "./society-observation.ts";
 import { staleSpeech } from "./society-walking-party.ts";
-import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
-import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type ApplausePlace, type AttachedBundle, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec } from "@noopolis/model";
+import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts } from "./society-bodies.ts";
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
@@ -53,14 +54,15 @@ export interface SocietyOptions {
   places: (MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string })[];
   packages?: string[]; networks?: NetworkSpec[];
   models: Record<string, RunModel>; narrator: RunModel | null; local: LocalAsk | null; seed: string; beatMs: number;
-  startDate?: string | undefined; focusPlace?: string | undefined; clothing?: DressRules | undefined;
+  startDate?: string | undefined; calendarPlace?: ApplausePlace | undefined; focusPlace?: string | undefined; clothing?: DressRules | undefined;
   contagion?: ContagionConfig | undefined; councilMode?: "always" | "selective" | undefined;
   mindConfig?: MindConfigInput | undefined; captureTraining?: boolean;
   post: (event: SocietyEvent) => void;
 }
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export type { AgentHistory, BodyGo, Decision, HistoryMessage };
-export interface WorldObservation { time: string; minute: number; day?: number; tick?: number; simSecondsPerTick?: number; simTimeSec?: number; simRate?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView; buildings?: Record<string, string> }
+export type { WorldObservation };
+
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
   const sources = new Map<string, Promise<ModelSource>>();
@@ -87,13 +89,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   let observed: WorldObservation | null = null;
   let positions = new Map<string, Whereabouts>();
   let transit: Transit | undefined;
-  const view: WorldView = {
-    get time() { return observed?.time ?? ""; }, get minute() { return observed?.minute ?? 0; }, get day() { return observed?.day; },
-    get tick() { return observed?.tick ?? 0; }, get simSecondsPerTick() { return observed?.simSecondsPerTick; },
-    get simTimeSec() { return observed?.simTimeSec; }, get simRate() { return observed?.simRate; },
-    places: options.places, where: (id) => positions.get(id) ?? { moving: false },
-    get transit() { return transit; }, get weather() { return observed?.weather; }, get civic() { return observed?.civic; },
-  };
+  const view = observedView(options, () => observed, id => positions.get(id) ?? { moving: false }, () => transit);
   const leaveAt = (id: string, stop: string, to?: string): void => {
     const spec = agents.find((agent) => agent.id === id);
     if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", ...(to && { to }), act_id: "mind-" + id + "-leave-" + beat } });
@@ -269,7 +265,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
-      logWake(world, spec.id, at, ask, presented);
+      logWake(world, spec.id, at, ask, presented, view);
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;

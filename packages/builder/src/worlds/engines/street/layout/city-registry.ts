@@ -126,3 +126,9 @@ export const cityOfLayout = (layout: string | null | undefined): City | undefine
 
 /** The city a design's world is laid out on, if it runs on a real map. */
 export const cityOfProject = (project: Society): City | undefined => cityOfLayout(sceneLayout(project));
+
+/** Local calendar rules need the city and zone, never the map or render state. */
+export function calendarPlace(project: Society) {
+  const city = project.liveSession?.date && cityOfProject(project);
+  return city ? { city: city.id, timeZone: city.definition.timeZone } : undefined;
+}

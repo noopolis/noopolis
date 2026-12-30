@@ -46,14 +46,14 @@ test("actions expire independently of rooms and clear on movement, sleep and dep
   expect(mindHomeAction("a", "flat")).toBeUndefined();
 });
 
-test("the kettle anchors the body at the stove and reading on the sofa keeps the living room", () => {
+test("physical tasks select the stove, a reading seat or the living room window", () => {
   const site = { kind: "house", id: "flat", members: [{ id: "a" }],
     building: { id: "flat", unitSites: [], plan: { floors: [[{ type: "kitchen" }, { type: "living" }]] } },
   } as unknown as LocatedSite;
   const seat = { at: [1, 0, 0], heading: 0, posture: "seated" };
   const floor = { base: 0, sy: 1, passages: [
     { room: 0, homePlaces: [seat, { ...seat, use: "stove", at: [2, 0, 0], posture: "standing" }] },
-    { room: 1, homePlaces: [seat] },
+    { room: 1, homePlaces: [seat, { ...seat, at: [3, 0, 0], posture: "standing", window: true }] },
   ] } as unknown as WalkFloor;
   const spot = () => houseRoutineSpot(site, "a", 1, () => floor, () => undefined);
   noteMindControlled(["a"]);
@@ -61,6 +61,12 @@ test("the kettle anchors the body at the stove and reading on the sofa keeps the
   expect(spot()?.at).toEqual([2, 0, 0]);
   noteMindHomeAction("a", "flat", "living room", "sofa", "read");
   expect(spot()).toMatchObject({ room: "living", rest: { act: "read" } });
+  noteMindHomeAction("a", "flat", "living room", "window", "look outside");
+  expect(spot()).toMatchObject({ at: [3, 0, 0], room: "living", rest: { act: "window" } });
+  noteMindHomeAction("a", "flat", "living room", "window", "applaud");
+  expect(spot()).toMatchObject({ at: [3, 0, 0], room: "living", rest: { act: "applaud" } });
+  noteMindHomeAction("a", "flat", "living room", "window", "applaud", 0);
+  expect(spot()?.rest?.act).not.toBe("applaud");
 });
 
 test("a same-room action preserves the original change time and origin", () => {

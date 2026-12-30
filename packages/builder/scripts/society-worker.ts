@@ -1,5 +1,5 @@
 // The worker side of a profile run: start and stop the society, and answer the profile panel.
-import type { ContagionConfig, DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
+import type { ApplausePlace, ContagionConfig, DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
 import type { MindConfigInput } from "./society-mind-config.ts";
@@ -11,7 +11,7 @@ import { societyModule, type RunModel, type SocietyModule } from "./society-payl
 import { saveHoldings } from "../src/simulation/live/index.ts";
 
 export type SocietyRequest =
-  | { type: "society"; mindConfig?: MindConfigInput; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; startDate?: string; focusPlace?: string; clothing?: DressRules; contagion?: ContagionConfig }
+  | { type: "society"; mindConfig?: MindConfigInput; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; startDate?: string; calendarPlace?: ApplausePlace | undefined; focusPlace?: string; clothing?: DressRules; contagion?: ContagionConfig }
   | { type: "society-stop" }
   | { type: "society-reset" }
   | { type: "society-pause"; paused: boolean }

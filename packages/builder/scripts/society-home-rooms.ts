@@ -90,7 +90,7 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
     { label: "bed", aliases: ["bed", "mattress"], actions: ["get up", "sleep", "nap", "lie down"], sleep: true },
   ],
   "living room": [
-    { label: "window", aliases: ["balcony", "balcony door", "living room window"], actions: ["open", "close", "look outside"] },
+    { label: "window", aliases: ["balcony", "balcony door", "living room window"], actions: ["open", "close", "look outside", "applaud"] },
     { label: "tv", aliases: ["tv", "television", "news"], actions: ["watch", "turn off"] },
     { label: "sofa", aliases: ["sofa", "couch", "chair"], actions: ["rest", "read"] },
     { label: "desk", aliases: ["desk", "laptop", "computer", "notebook"], actions: ["use laptop", "write"] },
@@ -145,7 +145,7 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext { applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
@@ -192,7 +192,8 @@ function unavailable(action: string, opts?: PropContext) {
 export function homeRoomPropTargets(room: string | undefined, opts?: PropContext): Record<string, string[]> {
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
   return Object.fromEntries(roomProps(room as HomeRoom, opts).filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
-    const actions = prop.actions.filter(action => !unavailable(action, opts));
+    // Suggest joining only during the event. A spontaneous clap is still a valid action.
+    const actions = prop.actions.filter(action => (action !== "applaud" || opts?.applause) && !unavailable(action, opts));
     if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
     return [prop.label, actions];
   }));
@@ -235,7 +236,7 @@ const durationSeconds: Record<string, number> = {
   "boil water": 90, "make mate": 75, "make coffee": 75, "make tea": 75, "pour cup": 20,
   cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 600, "unpack groceries": 45, "unpack all groceries": 45, "wipe groceries": 60, "write list": 45, "cut cardboard": 90,
   "get up": 15, "lie down": 120, rest: 120, read: 180, "sew mask": 180, hem: 180,
-  tune: 60, practice: 300, play: 180, open: 5, close: 5, "look outside": 30, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
+  tune: 60, practice: 300, play: 180, open: 5, close: 5, "look outside": 30, applaud: 60, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
 };
 
 export type HomePropMatch =
@@ -263,8 +264,9 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
     return { ok: false, text: "The " + foundSpec.label + " is in the " + foundRoom + ". Walk to " + foundRoom + " first." };
   }
   const wantAct = /^pour(?: mate| coffee| tea)?$/.test(normProp(said)) ? "pour cup" : normProp(said);
-  const action = foundSpec.actions.find((a) => a === wantAct)
-    ?? foundSpec.actions.find(a => wantAct.startsWith(a + " ") || (wantAct.length > 1 && a.startsWith(wantAct + " ")))
+  const asked = foundSpec.label === "window" ? wantAct.replace(/^(?:clap|clap hands|clap along|join (?:the )?applause)(?= for |$)/u, "applaud") : wantAct;
+  const action = foundSpec.actions.find((a) => a === asked)
+    ?? foundSpec.actions.find(a => asked.startsWith(a + " ") || (wantAct.length > 1 && a.startsWith(wantAct + " ")))
     ?? (foundSpec.sleep && /\b(?:go to sleep|bed|asleep|rest)\b/.test(wantAct) ? "sleep" : undefined)
     ?? (foundSpec.caffeine && /^(mate|coffee|tea)$/.test(wantAct) ? "make " + wantAct : undefined);
   const missing = action && unavailable(action, opts);

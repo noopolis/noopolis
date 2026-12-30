@@ -5,7 +5,7 @@ import {
   dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
-import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
+import { calendarPlace, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
 import { clearCognition, isCognition, isHomeAction, noteCognition } from "./mind-cognition.ts";
@@ -375,7 +375,7 @@ export function startProfileRun(project: Society, paused = false): { started: nu
   clearRun(project.id);
   const residents = project.people.map((person) => ({ id: person.id, name: person.name, role: jobOf(project, person) }));
   const message = { type: "society", paused, agents, residents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 500,
-    ...(project.liveSession?.date && { startDate: project.liveSession.date }), ...(project.worldFocus?.place && { focusPlace: project.worldFocus.place }),
+    ...(project.liveSession?.date && { startDate: project.liveSession.date, calendarPlace: calendarPlace(project) }), ...(project.worldFocus?.place && { focusPlace: project.worldFocus.place }),
     ...(clothingRules(project) && { clothing: clothingRules(project) }),
     ...(controlled.length && { mindConfig: { preset: "deep", psyche: "jungian" } }),
     ...(project.contagion && { contagion: project.contagion }) };

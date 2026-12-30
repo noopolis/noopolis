@@ -2,8 +2,9 @@ import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import type { HomeTask } from "./society-task-state.ts";
 
 // These describe time spent on the activity. Completing a session does not imply finishing a product.
-const flexible = new Set(["eat", "read", "write", "use laptop", "practice", "play", "watch", "draw", "sketch", "rest", "sew mask", "hem"]);
+const flexible = new Set(["applaud", "eat", "read", "write", "use laptop", "practice", "play", "watch", "draw", "sketch", "rest", "sew mask", "hem"]);
 const resumable = new Set([...flexible, "write list", "cut cardboard", "tune"]);
+resumable.delete("applaud"); // A fresh act, never a request to finish earlier applause.
 const minutesPattern = /\s+for\s+(\d+)\s*(?:m|min(?:ute)?s?)\.?$/;
 
 export function workPeriod(action: string, requested: string, fallback: number) {
@@ -12,13 +13,14 @@ export function workPeriod(action: string, requested: string, fallback: number) 
   if (!match) return { durationSec: fallback, selected: false };
   if (!flexible.has(action)) return { error: "The time needed for " + action + " is fixed." };
   const minutes = Number(match[1]);
-  const max = action === "eat" ? 60 : 120;
+  const max = action === "eat" ? 60 : action === "applaud" ? 10 : 120;
   if (minutes < 1 || minutes > max) return { error: "Choose 1 to " + max + " minutes for " + action + "." };
   return { durationSec: minutes * 60, selected: true };
 }
 
 /** Small local models select from an enum. Endpoint models can specify any whole number of minutes. */
 export function workChoices(action: string) {
+  if (action === "applaud") return [action, action + " for 2 min", action + " for 3 min"];
   return flexible.has(action) ? [action, action + " for 5 min", action + " for 15 min"] : [action];
 }
 

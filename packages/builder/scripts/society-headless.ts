@@ -8,6 +8,7 @@ import {
   type AttachedBundle, type DressRules, type Meal, type Person, type Society, type Trip,
 } from "@noopolis/model";
 import type { AgentMindSpec } from "./society-bodies.ts";
+import { calendarPlace } from "../src/worlds/contract/index.ts";
 import type { SocietyOptions } from "./society-mind.ts";
 
 export { startSociety, WORLD_RECORD, type SocietyEvent, type SocietyOptions, type WorldObservation } from "./society-mind.ts";
@@ -24,7 +25,7 @@ export type { AgentMindSpec, MindPlace, Whereabouts } from "./society-bodies.ts"
 
 /** The part of a run's options its design decides; the caller adds the models, the seed, the beat and `post`. */
 export type HeadlessSocietyInput = Required<Pick<SocietyOptions,
-  "agents" | "residents" | "places" | "seeds" | "packages" | "networks" | "clothing" | "contagion" | "startDate" | "focusPlace">>;
+  "agents" | "residents" | "places" | "seeds" | "packages" | "networks" | "clothing" | "contagion" | "startDate" | "calendarPlace" | "focusPlace">>;
 
 const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
 
@@ -156,6 +157,6 @@ export const headlessSocietyInput = (project: Society): HeadlessSocietyInput => 
   networks: societyNetworks(project),
   clothing: dressRules(project),
   contagion: project.contagion,
-  startDate: project.liveSession?.date,
+  startDate: project.liveSession?.date, calendarPlace: calendarPlace(project),
   focusPlace: project.worldFocus?.place,
 });
