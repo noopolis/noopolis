@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { validateSociety } from "@noopolis/model";
-import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { readDesign, validateSociety, writeDesign } from "@noopolis/model";
+import { projectFromTemplate, registryDocument, registryTemplate } from "../../../../simulation/catalog/index.ts";
 import { setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { streetLive } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
+import { coupleFlat } from "./street-home-range.ts";
+import { linenView } from "./street-linen-view.ts";
 import { streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -122,6 +124,79 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
   } finally {
     live.dispose();
     vi.unstubAllGlobals();
+    setRenderLook("current");
+  }
+});
+
+test("a project started from the couple card activates detailed flat mode by assigned characters, never by project id", async () => {
+  const fromCard = projectFromTemplate(registryTemplate("society/scene-covid-couple"), "Covid 2020 couple, Almagro");
+  assert.notEqual(fromCard.id, "society-scene-covid-couple");
+  await loadStreetData(fromCard);
+  const city = streetContext(fromCard)()!.city, home = city.places.get("home-mara-julian")!;
+  const schedule = streetLocator(city, fromCard, streetNavigation(city, fromCard).resolve);
+  const { beds, fixtures } = floorInWorld(home.building, home.floor!);
+  const unit = linenFrame(beds[0]!).unit;
+  const farFixture = { ...fixtures![0]!, at: [beds[0]!.at[0]! + 16 * unit, beds[0]!.at[1]!, beds[0]!.at[2]!] };
+  const cutFor = (): StreetCut => ({ layers: [], inside: { index: home.floor!, beds, fixtures: [...fixtures!, farFixture] } });
+  const nearBed = eyeCamera(beds[0]!.at, 0, .45, 54, 640, 480);
+  const nearFarFixture = eyeCamera(farFixture.at, 0, .45, 54, 640, 480);
+  const frame = { localMinute: 425, tickSeconds: 60, renderTick: 5 } as NormalizedLiveFrame;
+  try {
+    setRenderLook("detailed");
+    // Exercises street-linen-view.ts (range gate on fixtures beyond bed preload range) and street-linen.ts together.
+    const view = linenView(fromCard, schedule);
+    const cut = cutFor();
+    view.open(cut, nearFarFixture, frame, []);
+    assert.equal(cut.flat?.near, true);
+    await vi.waitFor(() => {
+      view.open(cut, nearFarFixture, frame, []);
+      assert.equal(cut.flat?.lockdown, true);
+      assert.equal(cut.flat?.near, true);
+      assert.ok(cut.flat?.pyjamas?.has("mara"));
+    });
+    // Renamed project, renamed and reordered people, saved with another id, then exported and imported.
+    const renamed = readDesign(writeDesign({
+      ...fromCard,
+      id: "saved-earlier-flat-01",
+      name: "Renamed flat",
+      people: [...fromCard.people].reverse().map((p, i) => ({ ...p, name: "Resident " + i })),
+    }));
+    const importedCut = cutFor();
+    streetLinen(renamed, schedule).open(importedCut, nearBed, frame);
+    assert.equal(importedCut.flat?.lockdown, true);
+    assert.equal(importedCut.flat?.near, true);
+    // A society without both assigned characters stays off lockdown mode, even with the old registry id and names.
+    const oneMissing = { ...fromCard, id: "society-scene-covid-couple", people: fromCard.people.filter(p => p.character !== "almagro/julian") };
+    const noCharacters = {
+      ...fromCard,
+      id: "society-scene-covid-couple",
+      people: fromCard.people.map(p => {
+        const copy = { ...p };
+        delete copy.character;
+        return copy;
+      }),
+    };
+    const otherCity = projectFromTemplate(registryTemplate("society/buenos-aires-almagro"));
+    for (const other of [oneMissing, noCharacters]) {
+      assert.equal(coupleFlat(other), false);
+      const otherCut = cutFor();
+      const otherView = linenView(other, schedule);
+      otherView.open(otherCut, nearFarFixture, frame, []);
+      assert.equal(otherCut.flat?.near, false);
+      streetLinen(other, schedule).open(otherCut, nearBed, frame);
+      assert.equal(otherCut.flat?.lockdown, false);
+    }
+    assert.equal(coupleFlat(otherCity), false);
+    await loadStreetData(otherCity);
+    const almagroCity = streetContext(otherCity)()!.city;
+    const almagroHome = [...almagroCity.places.values()].find(p => p.floor !== undefined && floorInWorld(p.building, p.floor).beds.length);
+    assert.ok(almagroHome);
+    const almagroSchedule = streetLocator(almagroCity, otherCity, streetNavigation(almagroCity, otherCity).resolve);
+    const almagroFloor = floorInWorld(almagroHome.building, almagroHome.floor!);
+    const almagroCut: StreetCut = { layers: [], inside: { index: almagroHome.floor!, ...almagroFloor } };
+    streetLinen(otherCity, almagroSchedule).open(almagroCut, eyeCamera(almagroFloor.beds[0]!.at, 0, .45, 54, 640, 480), frame);
+    assert.equal(almagroCut.flat?.lockdown, false);
+  } finally {
     setRenderLook("current");
   }
 });
