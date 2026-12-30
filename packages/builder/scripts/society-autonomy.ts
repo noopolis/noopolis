@@ -1,3 +1,4 @@
+import { attentionQueue } from "./society-attention-queue.ts";
 import { visitPlan } from "./society-continuity.ts";
 import { audibleFor, conversationCue, REACTION, turnRecorder } from "./society-turn-evidence.ts";
 import { tableAttention } from "./society-shared-attention.ts";
@@ -12,9 +13,9 @@ import { listMemories } from "./society-memory.ts";
 import { recallMemories } from "./society-memory-recall.ts";
 import { networkRoom } from "./society-networks.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
-import type { World } from "./society-world.ts";
+import type { World, WorldEntry } from "./society-world.ts";
 
-export interface WakeSignal { priority: number; reason: string; readySec: number }
+export type { WakeSignal } from "./society-attention-queue.ts";
 interface WakeAnchor { place: string; day: number; people: string; holding: string; things: string; health: string; count: number }
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
@@ -42,7 +43,7 @@ export function createAutonomy(options: AutonomyOptions) {
   const tasks = createTasks(world, options.onTaskEnd, task => {
     if (task.action === "eat") table.finished(task, organicIntervalSec(task.agent));
   });
-  const signals = new Map<string, WakeSignal>();
+  const signals = attentionQueue(world, view);
   const quietUntilSec = new Map<string, number>();
   const nextOrganicSec = new Map<string, number>();
   const lastSpokeSec = new Map<string, number>();
@@ -92,11 +93,11 @@ export function createAutonomy(options: AutonomyOptions) {
     const task = { ...info, ...station, agent: id, action, durationSec, startedSec: nowSec(at) };
     tasks.start(task);
     table.start(task, other => wake(other, "shared table", at));
-    if ((signals.get(id)?.priority ?? 0) < 3) signals.delete(id);
+    if ((signals.get(id)?.priority ?? 0) < 3) signals.forgetSignal(id);
   };
   const advanceTasks = (at = 0) => {
     const now = nowSec(at);
-    for (const id of tasks.advance(now)) if (!signals.has(id)) signals.set(id, { priority: 2, reason: "finished task", readySec: now });
+    for (const id of tasks.advance(now)) if (!signals.get(id)) signals.add(id, { priority: 2, reason: "finished task", readySec: now });
   };
 
   const wake = (id: string, reason: string, atBeat = 0): void => {
@@ -114,11 +115,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
     const targetSec = speechAttention(reason, world.of(id).heard.at(-1), now, h) ?? reactionSeconds(reason, priority, greeting, h);
-    const next: WakeSignal = { priority, reason, readySec: now + targetSec };
-    const prev = signals.get(id);
-    if (!prev || next.priority > prev.priority || (next.priority === prev.priority && next.readySec < prev.readySec)) {
-      signals.set(id, next);
-    }
+    signals.add(id, { priority, reason, readySec: now + targetSec });
   };
 
   const checkScheduleLegs = (spec: AgentMindSpec, at: number): void => {
@@ -167,7 +164,7 @@ export function createAutonomy(options: AutonomyOptions) {
     for (const spec of agents) {
       if (spec.body !== "llm") continue;
       const here = view.where(spec.id);
-      if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); continue; }
+      if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); signals.forgetMovement(spec.id); continue; }
       if (busy.has(spec.id)) continue;
       const me = world.of(spec.id);
       // A speaker finishes their own line. Listeners can still react to independent events.
@@ -175,7 +172,7 @@ export function createAutonomy(options: AutonomyOptions) {
       const walked = world.seconds() - (world.roomWalks.get(spec.id) ?? -Infinity);
       if (walked >= 0 && walked <= 10) continue;
       checkScheduleLegs(spec, at);
-      if (signals.get(spec.id)?.reason === "shared table" && !table.stillVisible(spec.id, now)) signals.delete(spec.id);
+      if (signals.get(spec.id)?.reason === "shared table" && !table.stillVisible(spec.id, now)) signals.forgetSignal(spec.id);
       const signal = signals.get(spec.id);
       // Do not interrupt an agent mid-walk unless an urgent signal (text, emergency, health) arrived.
       if (here.moving && (!signal || signal.priority < 3)) continue;
@@ -183,7 +180,7 @@ export function createAutonomy(options: AutonomyOptions) {
       if (signal) {
         if (now < signal.readySec) continue;
         if (signal.priority === 1 && here.activity && QUIET_ACT.has(here.activity)) {
-          signals.delete(spec.id);
+          signals.forgetSignal(spec.id);
           continue;
         }
         candidates.push({ spec, roomKey, priority: signal.priority, fromSignal: true });
@@ -216,7 +213,7 @@ export function createAutonomy(options: AutonomyOptions) {
     for (const item of candidates) {
       if (item.roomKey && pickedRooms.has(item.roomKey)) continue;
       if (item.roomKey) pickedRooms.add(item.roomKey);
-      if (item.fromSignal) signals.delete(item.spec.id);
+      if (item.fromSignal) signals.consume(item.spec.id);
       world.of(item.spec.id).waitingFor = undefined;
       quietUntilSec.delete(item.spec.id);
       chosen.push(item.spec);
@@ -377,6 +374,10 @@ export function createAutonomy(options: AutonomyOptions) {
     return [...delta, ...stanceLines].join("\n");
   };
 
-  const recordTurn = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
+  const record = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
+  const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
+    signals.settled(id, own, nowSec(at), waitingFor);
+    record(id, at, own, waitingFor);
+  };
   return { wake, tasks, startTask, advanceTasks, selectWakes, noteOutcome, recordTurn, enrichWake, formatDeltaWake };
 }

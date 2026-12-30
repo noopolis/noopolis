@@ -252,13 +252,14 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (sameRoomSpot && walking()) return "You are still walking to the " + agent.spot + ".";
         if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
         const zone = homeRoomOf(place.kind, spot);
-        if (zone && zone !== world.zoneOf(agentId)) {
+        const changedRoom = zone && zone !== world.zoneOf(agentId);
+        if (changedRoom) {
           if (walking()) return "You are still walking to the " + agent.spot + ".";
           world.roomWalks.set(agentId, world.seconds());
-          options.wake(agentId, "moved room");
         }
         const outside = place.setup.spots.find((entry) => entry.name === spot)?.outside === true;
         Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
+        if (changedRoom) options.wake(agentId, "moved room");
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
         const room = world.roomOf(agentId);
         world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }) });
