@@ -128,7 +128,8 @@ export function* drawBlocksInSteps(sink: BackdropSink, facades: FacadeSink, buil
     const rings = ringsOf(building), outer = rings[0] ?? [];
     if (outer.length < 3) continue;
     // Fast stand-ins skip decoding surveyed roof geometry so coarse buildings appear on the first frame, then refine once coverage settles.
-    const source = fast && building.roofModel ? { ...building, roofModel: undefined } : building;
+    const withoutModel = (b: MapBuilding): MapBuilding => { const copy = { ...b }; delete copy.roofModel; return copy; };
+    const source = fast && building.roofModel ? withoutModel(building) : building;
     const shell = shellOf(source, outlineOf?.(building) ?? source, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
     const model = !fast && shell.model ? simplerRoof(shell.model, building.rings, FAR_MAIN, FAR_PIECE) : undefined;
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
