@@ -29,9 +29,12 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     if (!task.prop || !EXCLUSIVE.has(task.prop)) return;
     for (const [id, other] of world.state) {
       if (id === agent || !other.waitingFor || world.sleeping(id) || world.placeOf(id)?.id !== task.place || world.roomOf(id) !== task.room) continue;
-      const words = new Set(other.waitingFor.toLowerCase().split(/[^a-z]+/));
-      if ([task.prop, ...task.action.split(" ")].some(w => w.length >= 3 && words.has(w))) {
-        world.notify(id, "The " + task.prop + " is free.");
+      const words = other.waitingFor.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      if ((" " + words.join(" ") + " ").includes(" " + task.prop + " ")
+        || task.action.split(" ").some(w => w.length >= 3 && words.includes(w))) {
+        // Someone can start another task before the waiting person gets a turn.
+        // The change just witnessed is durable. Availability comes from live state.
+        world.notify(id, world.nameOf(agent) + " stopped using the " + task.prop + ".");
       }
     }
   };

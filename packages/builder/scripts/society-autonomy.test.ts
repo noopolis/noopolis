@@ -314,8 +314,8 @@ it("shows an occupied kettle to the same room, wakes someone waiting for it and 
   view.simTimeSec = 75;
   expect(autonomy.selectWakes(1, new Set()).map(p => p.id)).toEqual(["diego"]);
   expect(world.targets("lucia").fields["use.thing"]).toContain("kettle");
-  expect(world.of("lucia").notes).toContain("The kettle is free.");
-  expect(world.of("alma").notes).not.toContain("The kettle is free.");
+  expect(world.of("lucia").notes).toContain("Diego Ruiz stopped using the kettle.");
+  expect(world.of("alma").notes).not.toContain("Diego Ruiz stopped using the kettle.");
   view.simTimeSec = 95;
   expect(autonomy.selectWakes(2, new Set(["diego"])).some(p => p.id === "lucia")).toBe(false);
   expect(autonomy.selectWakes(3, new Set()).some(p => p.id === "lucia")).toBe(true);
