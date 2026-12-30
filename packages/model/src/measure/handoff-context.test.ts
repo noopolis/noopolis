@@ -56,3 +56,12 @@ it("keeps prompt, return phrase, offer and receipt separate without resolving th
   expect(context({ ...ask, to: "" }, row(2, "heard", { agent: "a", line: "ask", band: "clear" }), offer, pickup)
     .mentions[0]).toMatchObject({ to: null, other: "a", request: { pickupSec: 9 } });
 });
+
+it("does not mistake the sole clear bystander for the only possible recipient", () => {
+  const phrase = { ...say, to: "", text: "Here you go. Careful with the handle, it is hot." };
+  const c = context(offer, phrase, pickup,
+    row(10, "heard", { agent: "b", band: "partial", line: "one", text: "Here you go. ..." }),
+    row(13, "heard", { agent: "c", band: "clear", line: "one" }));
+  expect(c.offers[0]?.words).toMatchObject([{ cue: "presentation", hearing: "partial" }]);
+  expect(c.mentions[0]).toMatchObject({ to: null, adjacent: [c.offers[0]?.seq] });
+});

@@ -50,12 +50,12 @@ test("censor at the end, preserve missing time and intersect task and sleep span
   expect(pairs.find(p => p.label.includes("until recording ends"))?.last).toEqual({ clock: "09:21:38", index: 1 });
 });
 
-test("a new question closes the earlier window and a batch opens only one", () => {
+test("presentation of a new question closes the earlier window and a batch opens only one", () => {
   const newer = ask(9, "two", "What?");
   const second = ev(10, "wake", { heardLines: ["two"], text: "said: “What?”" });
   const t = scene([wake, ...newer, second, back(10)]);
   expect(auditBehavior(t).conversation.questionWindows).toMatchObject([
-    { line: "one", afterPromptSec: 1, status: "new-question", unknownSec: 1 },
+    { line: "one", afterPromptSec: 2, status: "new-question", unknownSec: 2 },
     { line: "two", afterPromptSec: 0, status: "address-back", unknownSec: 0 },
   ]);
   const batch = scene([...newer, { ...second, heardLines: ["one", "two"], text: "said: “Cooking?” said: “What?”" }, back(10)]);
@@ -87,4 +87,23 @@ test("keep actions and texts between the prompt and the next address, even in th
   expect(observerTimeline(t).pairs.map(p => p.label)).toContain("a asked · b texted c 6s later");
   const late = scene([wake, back(8), ev(8, "phone", { to: "c", text: "After" }), ev(8, "verb", { verb: "go", ok: true })]);
   expect(auditBehavior(late).conversation.questionWindows).toMatchObject([{ firstAction: null, firstText: null }]);
+});
+
+test("does not discard an earlier reply when the next question is still being spoken", () => {
+  const second = ev(3, "say", { agent: "a", to: "b", text: "What time?", line: "two", estimatedSpeechSec: 6 });
+  const t = scene([second, wake, back(8), ev(9, "heard", { line: "two", band: "clear" }),
+    ev(10, "wake", { heardLines: ["two"], text: "said: “What time?”" })]);
+  expect(auditBehavior(t).conversation.questionWindows).toMatchObject([
+    { line: "one", afterPromptSec: 0, status: "address-back", nextLine: "later" },
+    { line: "two", status: "end-of-recording" },
+  ]);
+});
+
+test("a named listener can be addressed back beside an explicit addressee", () => {
+  const t = scene([wake, ev(9, "verb", { verb: "leave", ok: true }),
+    { ...back(13), to: "c" }, ev(14, "heard", { agent: "a", line: "later", band: "clear", called: true }),
+    ev(14, "decided", { outcome: "acted" })]);
+  const a = auditBehavior(t);
+  expect(a.conversation.questionWindows).toMatchObject([{ status: "address-back", firstAction: { verb: "leave" }, heardBack: "clear" }]);
+  expect(a.conversation.directed[0]?.nextAddressBackSec).toBe(11);
 });

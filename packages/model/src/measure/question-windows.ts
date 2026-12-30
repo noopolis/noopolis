@@ -41,12 +41,11 @@ function intervals(spans: Map<string, BodySpan[]>, ask: SpeechEvent, listener: s
   return { togetherSec, apartSec, asleepSec, unknownSec, listenerTaskTogetherSec, listenerElsewhereSec };
 }
 
-const physical = new Set(["use", "take", "hand", "go", "pick", "return-item", "abandon-basket", "bank"]);
-const key = (line: string, person: string) => JSON.stringify([line, person]);
-const addresses = (s: SpeechEvent, person: string) => s.to ? s.to === person : s.called?.includes(person);
+const physical = new Set(["use", "take", "hand", "go", "leave", "pick", "return-item", "abandon-basket", "bank"]);
+const addresses = (s: SpeechEvent, person: string) => s.to === person || s.called?.includes(person);
 
 /** Inspect the next address back, which may concern something else. Count co-presence only from a
- * verified prompt. Another clear question in the same direction closes the previous window. */
+ * verified prompt. Presentation of another clear question in this direction closes the window. */
 export function questionWindows(trace: BehaviorTrace, directed: readonly Presentation[]) {
   const start = traceStart(trace), end = start + trace.durationSec;
   const spans = new Map<string, BodySpan[]>();
@@ -60,42 +59,40 @@ export function questionWindows(trace: BehaviorTrace, directed: readonly Present
   for (const [i, s] of lines.entries()) if (s.line) index.set(s.line, index.has(s.line) ? -1 : i);
   const eligible = directed.filter(d => d.question && d.status === "presented" && d.content === "verified"
     && d.heard === "clear" && d.line && d.to !== d.agent && (index.get(d.line) ?? -1) >= 0);
-  const questions = new Set(eligible.map(d => key(d.line, d.to)));
-  return eligible.flatMap(d => {
+  const questions = eligible.flatMap(d => {
     const i = index.get(d.line) ?? -1, question = lines[i];
     if (!question || d.presentedAfterSec === null) return [];
     const from = question.t + d.presentedAfterSec;
     const prompt = trace.sense.find(w => w.agent === d.to && w.t === from && w.heardLines?.includes(d.line));
-    if (!prompt || from < question.t || from >= end) return [];
+    return prompt && from >= question.t && from < end ? [{ d, question, prompt, i }] : [];
+  }).sort((a, b) => a.prompt.t - b.prompt.t || (a.prompt.seq ?? 0) - (b.prompt.seq ?? 0) || a.i - b.i);
+  return questions.flatMap(({ d, question, prompt }, at) => {
+    const from = prompt.t;
+    // A later onset may precede this prompt while its words arrive later.
+    // Only group questions that actually reached the same decision.
+    const next = questions.slice(at + 1).find(r => r.d.agent === d.agent && r.d.to === d.to);
+    if (next?.prompt === prompt) return [];
+    const boundary = next?.prompt;
     let stop: SpeechEvent | undefined, otherSpeech = 0;
-    for (let j = i + 1; j < lines.length; j++) {
-      const s = lines[j];
-      if (!s || s.t >= end) break;
-      if (s.agent === d.agent && s.line && questions.has(key(s.line, d.to))) {
-        // Two questions may reach the same prompt. Only the latest starts a window.
-        if (s.t < from || (s.t === from && (s.seq ?? 0) <= (prompt.seq ?? 0))) return [];
-        stop = s;
-        break;
-      }
+    for (const s of lines) {
+      if (s.t >= end || (boundary && (s.t > boundary.t ||
+        (s.t === boundary.t && (s.seq ?? 0) >= (boundary.seq ?? 0))))) break;
       if (s.agent !== d.to || s.t < from || (s.t === from && (s.seq ?? 0) <= (prompt.seq ?? 0))) continue;
-      if (addresses(s, d.agent)) {
-        stop = s;
-        break;
-      }
+      if (addresses(s, d.agent)) { stop = s; break; }
       otherSpeech++;
     }
-    const until = stop?.t ?? end, back = stop?.agent === d.to;
+    const close = stop ?? boundary, until = close?.t ?? end;
     const inside = (e: { agent: string; t: number; seq?: number }) => e.agent === d.to
       && (e.t > from || (e.t === from && (e.seq ?? 0) > (prompt.seq ?? 0)))
-      && (e.t < until || (stop && e.t === until && (e.seq ?? 0) < (stop.seq ?? 0)));
+      && (e.t < until || (close && e.t === until && (e.seq ?? 0) < (close.seq ?? 0)));
     const text = trace.speech.find(e => e.kind === "phone" && inside(e));
     const act = trace.action.find(e => e.ok && e.outcomeSource !== "inferred" && physical.has(e.verb) && inside(e));
     return [{
       firstText: text ? { t: text.t, clock: text.clock, to: text.to ?? null } : null,
       firstAction: act ? { t: act.t, clock: act.clock, verb: act.verb } : null,
       agent: d.agent, to: d.to, line: d.line, earlier: question.t, clock: question.clock, from, until,
-      status: !stop ? "end-of-recording" : back ? "address-back" : "new-question",
-      nextLine: stop?.line ?? null, heardBack: back ? stop?.heardBy?.[d.agent] ?? null : null, otherSpeech,
+      status: stop ? "address-back" : boundary ? "new-question" : "end-of-recording",
+      nextLine: stop ? stop.line ?? null : next?.d.line ?? null, heardBack: stop?.heardBy?.[d.agent] ?? null, otherSpeech,
       afterOnsetSec: until - question.t, afterPromptSec: until - from,
       ...intervals(spans, question, d.to, trace.simSecondsPerTick, start, from, until),
     }];

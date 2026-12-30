@@ -344,3 +344,17 @@ it("checks identified stock changes by item and actor, leaving older household t
   const cut = seen([spot, start, at(3, "task_end", { ...task, status: "interrupted" }), added]);
   expect(auditBehavior(cut).storage.errors[0]?.summary).toContain("without a completed unpack");
 });
+
+it("requires prompt delivery for additional calls without counting an explicit recipient twice", () => {
+  const both = { ...say, text: "B, C, ready?" };
+  const first = { ...heard, called: true };
+  const shown = { ...wake, text: "A said: “B, C, ready?”" };
+  const second = { ...first, agent: "c" };
+  const t = seen([spot, both, first, second, shown, { ...shown, agent: "c", text: "Other", heardLines: [] }]);
+  expect(auditBehavior(t).conversation.questions).toMatchObject([
+    { via: "explicit", to: "b", status: "presented" }, { via: "called", to: "c", status: "omitted" }]);
+  expect(evaluateBehaviorPack(policy, t).failedGates).toContain("heard");
+  const complete = seen([spot, both, first, second, shown, { ...shown, agent: "c" }]);
+  expect(auditBehavior(complete).questions).toEqual({ presented: 2 });
+  expect(evaluateBehaviorPack(policy, complete).failedGates).not.toContain("heard");
+});

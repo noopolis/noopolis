@@ -70,7 +70,8 @@ export function addressedDelivery(trace: BehaviorTrace, content = promptEvidence
   const end = traceStart(trace) + trace.durationSec;
   return trace.speech.flatMap(line => {
     if (line.kind !== "say") return [];
-    return (line.to ? [line.to] : line.called ?? []).map(person => {
+    const people = new Set(line.to ? [line.to, ...(line.called ?? [])] : line.called);
+    return [...people].map(person => {
       const id = line.line, band = line.heardBy?.[person];
       const turns = wakes.get(person) ?? [];
       const available = availableTo(line, person);
@@ -86,14 +87,14 @@ export function addressedDelivery(trace: BehaviorTrace, content = promptEvidence
         && (verified.beat === undefined || d.beat === verified.beat));
       const during = verified && decision ? speech.get(person)?.filter(s => s.kind === "say" && later(s, verified)
         && later(decision, s)) ?? [] : [];
-      const spoken = during[0], back = during.find(s => s.to === line.agent);
+      const spoken = during[0], back = during.find(s => s.to === line.agent || s.called?.includes(line.agent));
       const followUpSec = end - line.t;
       const step = trace.simSecondsPerTick ?? 1;
       const firstTick = line.t + Math.max(1, Math.ceil((available - line.t) / step)) * step;
       const received = line.receipts?.[person]?.receivedAfterSec;
       const censored = status === "no-later-wake" && (end <= firstTick || received !== undefined && end <= line.t + received + step);
       const completion = verified && trace.tasks?.some(t => t.agent === person && t.t === verified.t && t.kind === "completed");
-      return { agent: line.agent, to: person, question: /[?¿？]/u.test(line.text), via: line.to ? "explicit" : "called", clock: line.clock, place: line.place,
+      return { agent: line.agent, to: person, question: /[?¿？]/u.test(line.text), via: line.to === person ? "explicit" : "called", clock: line.clock, place: line.place,
         line: id ?? "", heard: band ?? null, content: words ?? null, status, firstPrompt: verified ? verified === next : null,
         presentedAfterSec: verified ? verified.t - line.t : null, turnOutcome: decision?.outcome ?? null,
         speechDuringTurnSec: spoken ? spoken.t - line.t : null,

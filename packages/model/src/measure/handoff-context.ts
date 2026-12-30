@@ -12,7 +12,7 @@ export function handoffPhrase(text: string) {
     return "request";
 }
 
-const includes = (s: SpeechEvent, person: string) => s.to ? s.to === person : !s.called?.length || s.called.includes(person);
+const includes = (s: SpeechEvent, person: string) => s.to === person || s.called?.includes(person) || (!s.to && !s.called?.length);
 const addressed = (s: SpeechEvent) => s.to || (s.called?.length === 1 ? s.called[0] : null) || null;
 const before = (a: { t: number; seq?: number }, b: { t: number; seq?: number }) =>
   a.t < b.t || a.t === b.t && (a.seq ?? Infinity) < (b.seq ?? -Infinity);
@@ -51,17 +51,18 @@ export function handoffContext(trace: BehaviorTrace, transfers: Transfers) {
   const mentions = cues.map(({ s, cue }) => {
     const to = addressed(s);
     const clear = Object.keys(s.heardBy ?? {}).filter(id => id !== s.agent && s.heardBy?.[id] === "clear");
-    const other = to || (!s.called?.length && clear.length === 1 ? clear[0] : null) || null;
+    const other = to && s.called?.some(person => person !== to) ? null
+      : to || (!s.called?.length && clear.length === 1 ? clear[0] : null) || null;
     const eligible = offers.filter(r => r.place && r.place === s.place && r.agent && r.to && r.agent !== r.to
-      && ((r.agent === s.agent && includes(s, r.to) && (!other || r.to === other))
-        || (r.to === s.agent && includes(s, r.agent) && (!other || r.agent === other))));
+      && ((r.agent === s.agent && includes(s, r.to))
+        || (r.to === s.agent && includes(s, r.agent))));
     const adjacent = eligible.filter(r => Math.abs(r.t - s.t) <= near);
     // No guessed referent for "it" or "one". Keep the first later offer
     // and the first return phrase separate, even if they never coincide.
     const until = Math.min(s.t + 1800, end);
     const reply = cue === "request" && other ? cues.find(({ s: back, cue: form }) =>
       form !== "request" && back.agent === other && includes(back, s.agent) && s.place && back.place === s.place && before(s, back) && back.t < until
-      && (addressed(back) ? addressed(back) === s.agent : back.heardBy?.[s.agent] === "clear"))?.s : null;
+      && (addressed(back) || back.heardBy?.[s.agent] === "clear"))?.s : null;
     const offer = cue === "request" && other ? eligible.find(r => r.agent === other && before(s, r) && r.t < until) : null;
     const prompts = cue === "request" && other ? trace.sense.filter(w => w.agent === other && before(s, w) && w.t < until) : [];
     return { agent: s.agent, t: s.t, line: s.line ?? null, clock: s.clock, place: s.place, cue, to, other,
