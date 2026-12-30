@@ -1,3 +1,4 @@
+import { drinkReadiness } from "./drink-readiness.ts";
 import { shelfSequence } from "./shelf-sequence.ts";
 import { passingHearing } from "./passing-hearing.ts";
 import { shoppingVariants } from "./shopping-variants.ts";
@@ -287,7 +288,7 @@ export function auditBehavior(input: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
+    review: { ...reviewOpportunities(trace), drinkReadiness: drinkReadiness(trace, tasks.errors), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
       ...indoorWalks(trace, conversation.directed), approaches, offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: pauses, visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       shelfSequence: shelfSequence(trace, conversation.prompts),

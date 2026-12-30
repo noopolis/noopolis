@@ -8,7 +8,7 @@ const actions: [RegExp, string][] = [
   [/^unpack\b/u, "unpack groceries"],
   [/^wash (?:my |our )?hands\b/u, "wash hands"],
   [/^cut (?:it|(?:the |this )?(?:cardboard|box))\b/u, "cut cardboard"],
-  [/^(?:make|brew|put on) (?:the |some |more |a |another )?coffee\b/u, "make coffee"],
+  [/^(?:make|brew|put on) (?:(?:us|you|myself) )?(?:the |some |more |a |another )?coffee\b/u, "make coffee"],
   [/^(?:make|brew) (?:the |some |more |a |another )?tea\b/u, "make tea"],
   [/^(?:make|brew|prepare) (?:the |some |more |a |another )?mate\b/u, "make mate"],
   [/^boil (?:some |the )?water\b/u, "boil water"],
@@ -33,6 +33,7 @@ export function taskMentions(trace: BehaviorTrace) {
     if (line.kind !== "say" && line.kind !== "phone") continue;
     const text = line.text.toLowerCase().replaceAll("’", "'").replace(/\s+/gu, " ");
     const mentioned = new Set<string>();
+    if (/\bvoy a (?:preparar|hacer)(?:me|te|nos)? (?:un |el |otro )?caf[eé](?!\p{L})/u.test(text)) mentioned.add("make coffee");
     for (const match of text.matchAll(lead)) {
       const tail = text.slice(match.index + match[0].length);
       const activity = actions.find(([pattern]) => pattern.test(tail))?.[1];

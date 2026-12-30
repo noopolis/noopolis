@@ -146,6 +146,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...review.householdTiming?.episodes.matches.map(({ first: a, second: b }) =>
       pair({ earlier: Math.min(a.t, b.t), t: Math.max(a.task.t, b.task.t) }, a.agent + " and " + b.agent
         + " · parallel exchanges in separate homes then " + a.task.label + " for " + a.task.duration + "s")) ?? [],
+    ...review.drinkReadiness.map(r => pair(r, r.agent + " · " + r.drink + " " + r.wording + " · preparation " + r.preparation
+      + (r.by ? " by " + r.by : " in previous " + r.observedBeforeSec + "s"))),
     ...review.drinks.flatMap(r => r.nextSec === null ? [] : [pair({ earlier: r.earlier, t: r.earlier + r.nextSec },
       r.agent + " · drink " + (r.timed ? r.status + " " + (r.elapsedSec ?? "?") + "s" : "instant") + " · next decision after "
       + r.nextSec + "s (" + r.source + ")" + (r.nextTaskSec === null ? "" : " · next task after " + r.nextTaskSec + "s"))]),
@@ -349,6 +351,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...review.taskQuestions.map(r => pair(r, r.agent + " asked " + r.to + " about " + r.activity + " · " + r.status
       + (r.sinceEndSec === null ? "" : " " + r.sinceEndSec + "s earlier")
       + r.current.map(c => " · " + c.label + (c.shown === true ? " shown" : c.shown === false ? " absent from prompt" : " (visibility unknown)")).join(""))),
+    ...review.taskMentions.filter(r => !r.attempts.length).map(r => pair({ earlier: r.t, t: r.t + Math.max(0, r.observedAfterSec - (trace.simSecondsPerTick ?? 1)) },
+      r.agent + " mentioned " + r.activity + " · no matching start seen in " + r.observedAfterSec + "s")),
     ...review.taskMentions.flatMap(r => r.attempts.map(a => pair({ earlier: r.t, t: a.t },
       r.agent + " mentioned " + r.activity + " · " + a.status + (a.active ? " (already active)" : "")))),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
