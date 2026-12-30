@@ -19,6 +19,15 @@ const shellChrome: [shell: string, app: string][] = [
 // Controls whose place must hold from the app's first frame until every layer is in.
 const controls = ".topbar :is(a, button), .world-hud :is(h1, p, button, .stat-tile, .city-search), " +
   ".live-strip > button, .add-wrap button, .map-dock button";
+// Measured on cold Ubuntu CI when preloaded DM Sans replaces fallback sans: .header-picker widens 316.7 -> 320.8 px
+// and shifts x 481.6 -> 479.6 px while y and height stay identical. Same-phase drift and vertical shift stay 0 px.
+const FONT_SWAP_WIDTH_PX = 6;
+const FONT_SWAP_X_PX = 6;
+const FONT_SWAP_ANCHOR_PX = 0.2;
+const parseBox = (box = ""): [number, number, number, number] => {
+  const [x = 0, y = 0, w = 0, h = 0] = box.split(",").map(Number);
+  return [x, y, w, h];
+};
 
 interface BoxSample { fontReady: boolean; snap: Record<string, string> }
 interface Watch { boxes: BoxSample[]; shift: number; cameras: string[] }
@@ -100,27 +109,46 @@ describe.skipIf(!driver)("loading without moving", () => {
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         const seen = await page.evaluate(() => (window as unknown as { __watch: Watch }).__watch);
         const hasShell = (entry: BoxSample): boolean => shellChrome.every(([shell]) => shell in entry.snap);
-        const first = (seen.boxes.find((entry) => entry.fontReady && hasShell(entry)) ?? seen.boxes.find(hasShell))?.snap;
-        const last = seen.boxes.at(-1)?.snap ?? {};
-        assert.ok(first, "the shell's chrome painted");
+        const first = seen.boxes.find(hasShell);
+        const last = seen.boxes.at(-1);
+        assert.ok(first && last, "the shell's chrome painted");
+        const fontSwapped = !first.fontReady && last.fontReady;
         for (const [shell, app] of shellChrome) {
           // The playback dock is anchored at the bottom right; a project with a rulebook adds a Laws button to its left.
-          const edges = (box = ""): string => { const [x = 0, y = 0, w = 0, h = 0] = box.split(",").map(Number); return [x + w, y, h].join(); };
-          if (app === ".live-strip") assert.equal(edges(last[app]), edges(first[shell]), "the playback dock keeps the shell dock's right edge, top and height");
-          else assert.equal(last[app], first[shell], `${app} keeps the box the shell gave ${shell}`);
+          const edges = (box = ""): string => { const [x, y, w, h] = parseBox(box); return [x + w, y, h].join(); };
+          if (app === ".live-strip") assert.equal(edges(last.snap[app]), edges(first.snap[shell]), "the playback dock keeps the shell dock's right edge, top and height");
+          else if (fontSwapped && (app === ".header-picker" || app === ".header-actions")) {
+            const [x0, y0, w0, h0] = parseBox(first.snap[shell]), [x1, y1, w1, h1] = parseBox(last.snap[app]);
+            assert.equal(y1, y0, `${app} moved vertically on font load`);
+            assert.equal(h1, h0, `${app} changed height on font load`);
+            assert.ok(Math.abs(w1 - w0) <= FONT_SWAP_WIDTH_PX, `${app} width changed ${w0} -> ${w1} on font load`);
+            assert.ok(Math.abs(x1 - x0) <= FONT_SWAP_X_PX, `${app} x shifted ${x0} -> ${x1} on font load`);
+            if (app === ".header-picker") assert.ok(Math.abs((x1 + w1 / 2) - (x0 + w0 / 2)) <= FONT_SWAP_ANCHOR_PX, `${app} center shifted on font load`);
+            else assert.ok(Math.abs((x1 + w1) - (x0 + w0)) <= FONT_SWAP_ANCHOR_PX, `${app} right edge shifted on font load`);
+          }
+          else assert.equal(last.snap[app], first.snap[shell], `${app} keeps the box the shell gave ${shell}`);
         }
         // Every control keeps its place from the frame it first shows until the end (it may only grow downwards).
-        const hasFontSamples = seen.boxes.some((entry) => entry.fontReady);
-        const firstSeen = new Map<string, string>();
+        // Pre-font and post-font samples are each checked exactly; only the single DM Sans load transition allows a bounded horizontal metric shift.
+        const seenControl = new Map<string, { box: string; fontReady: boolean }>();
         for (const { fontReady, snap } of seen.boxes) {
-          if (hasFontSamples && !fontReady) continue;
           for (const [key, value] of Object.entries(snap)) {
             if (!key.startsWith("control ")) continue;
-            const before = firstSeen.get(key);
-            if (!before) { firstSeen.set(key, value); continue; }
-            const [x0, y0, w0] = before.split(","), [x1, y1, w1] = value.split(",");
+            const before = seenControl.get(key);
+            if (!before) { seenControl.set(key, { box: value, fontReady }); continue; }
+            const variableWidth = /canvas-heading|live|^control (Find|Show session|Edit live)/.test(key);
+            if (!before.fontReady && fontReady) {
+              const [x0, y0, w0, h0] = parseBox(before.box), [x1, y1, w1, h1] = parseBox(value);
+              assert.equal(y1, y0, `${key} moved vertically on font load`);
+              assert.equal(h1, h0, `${key} changed height on font load`);
+              assert.ok(Math.abs(x1 - x0) <= FONT_SWAP_X_PX, `${key} shifted horizontally ${x0} -> ${x1} on font load`);
+              if (!variableWidth) assert.ok(Math.abs(w1 - w0) <= FONT_SWAP_WIDTH_PX, `${key} changed width ${w0} -> ${w1} on font load`);
+              seenControl.set(key, { box: value, fontReady: true });
+              continue;
+            }
+            const [x0, y0, w0] = before.box.split(","), [x1, y1, w1] = value.split(",");
             assert.deepEqual([x1, y1], [x0, y0], `${key} moved`);
-            if (!/canvas-heading|live|^control (Find|Show session|Edit live)/.test(key)) assert.equal(w1, w0, `${key} changed width`);
+            if (!variableWidth) assert.equal(w1, w0, `${key} changed width`);
           }
         }
         assert.equal(seen.shift, 0, "layout shift after the shell");
