@@ -24,15 +24,17 @@ export function hamper(state: LinenState, half: number): [number, number] {
   return bed.cover.edge ? [bed.cover.edge * (half + .254), .274] : [Math.sign(bed.cover.offset || 1) * (half - .14), 2.09];
 }
 
-export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number): void {
+export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number, fitted = false): void {
   const { straight, gather } = state, half = width * .5;
   const sorted = [...people].sort((a, b) => a.x - b.x);
   const edge = state.plan.keeper.cover.edge;
   const [bx, bz] = hamper(state, half);
   const scrunch = smooth(.05, .61, gather), release = smooth(.7, .97, gather);
   const draw = Math.sin(Math.PI * straight), tuck = state.stage === "fresh" ? 1 - straight : 0;
+  const left = sorted[0]!, right = sorted[sorted.length - 1]!;
   const loaded = sorted.some(p => p.fold < 1);
-  const breath = Math.sin(seconds * .92), metre = sorted[0]!.metre ?? 1;
+  const breath = Math.sin(seconds * .92), metre = left.metre ?? 1;
+  const shared = fitted && sorted.length === 2 && loaded;
   for (let i = 0, k = 0; i <= cols; i++) {
     const u = 2 * i / cols - 1, across = Math.abs(u);
     let a = sorted[0]!, b = sorted[sorted.length - 1]!, blend = sorted.length === 1 ? 0 : smooth(-.35, .35, u);
@@ -52,13 +54,17 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       + .017 * turn * (1 - fold) + .023 * Math.sin(7 * u) * (1 - straight) - .08 * reach * draw;
     const clear = lerp(a.clear ?? 0, b.clear ?? 0, blend);
     const hem = lerp(loosened, 1.49, clear);
-    const x = xBase + .037 * turn * (1 - fold) * (1 - across);
-    const side = smooth(half - .041, half + .068, Math.abs(x)), drop = side ** 2 * .132;
+    const x = xBase + .037 * turn * (1 - fold) * (1 - across) * (shared ? smooth(0, .24, across) : 1);
+    const side = smooth(half - (fitted ? .006 : .041), half + .068, Math.abs(x)), drop = side ** 2 * .132;
     // The hem bridges the palms resting on the chest. The bent knee and the outside heel
     // have separate supports: the cloth falls between them when someone rolls over.
     const support = (p: Weight, shift: number, flat: number, fall: number) =>
       bell(Math.max(0, Math.abs(x - p.x - p.roll * shift) / p.scale - flat) / fall) * (1 - p.fold);
     const turning = lerp(Math.abs(a.roll), Math.abs(b.roll), blend);
+    // Between two occupied berths the cloth drops to the mattress. Leave space for
+    // the inside arm while turning, then let the cloth settle again below the waist.
+    const centre = Math.abs(x - (left.x + right.x) * .5);
+    const slack = shared ? (1 - left.fold) * (1 - right.fold) : 0;
     let rib = 0, hands = 0, knees = 0, feet = 0, elbows = 0, high = 0;
     for (const p of sorted) {
       const t = Math.abs(p.roll);
@@ -81,16 +87,21 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
         elbows * (.334 + .132 * turning) * bell((along - .52) / .38),
         knees * (.376 + .107 * turning) * bell((along - 1.14) / .63),
         feet * (.326 + .086 * turning) * bell((along - 1.58 + .06 * turning) / .57));
+      const gap = .083 + .095 * smooth(.77, 1.16, along);
+      const dip = slack * (1 - smooth(0, gap, centre));
+      // The unsupported outer edge hangs beyond the last point of contact.
+      const outer = Math.max(left.x, right.x) - Math.min(left.x, right.x);
+      const overhang = shared ? smooth(.16, .43, centre - outer * .5) * (1 - fold) : 0;
       const breathing = .005 * metre * rib * (1 - smooth(.48, .73, along));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
-      const back = .119 * smooth(1.746, 1.865, z);
+      const back = .119 * smooth(fitted ? 1.777 : 1.746, 1.865, z);
       const cuff = j === 0 ? -.013 : j < 6 ? .018 : j === 6 ? .008 : j === 7 ? -.005 : .002;
-      let y = .025 + envelope + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
+      let y = .025 + envelope * (1 - .966 * dip) * (1 - .945 * overhang) + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
       y += clear * .062 * (1 - t);
       y += (draw * .11 * (1 - t) + .126 * Math.sin(fold * Math.PI)) * (.34 + .66 * reach);
       y *= metre;
-      const pulled = .035 * rumple * (1 - t) * Math.sin(13 * u + t * 6);
+      const pulled = .035 * rumple * (1 - t) * Math.sin(13 * u + t * 6) * (fitted ? 1 - across ** 6 : 1);
       const stripeRow = j === 5 || j === 10 || j === rows - 3;
       const color = j === 0 || j === 6 || i === 0 || i === cols ? binding : stripeRow ? stripe : j < 7 ? white : j === 8 ? selvedge : flax;
       const shade = .956 + fine * 2.2 + Math.min(0, foldY * 2) - side * .058 - (j === 7 ? .145 : 0);

@@ -182,11 +182,23 @@ test("the pillow centres and the foot of the duvet follow both sleepers", () => 
   }
 });
 
+test("the shared cover drops between occupied berths without collapsing on the shoulders", () => {
+  const state = linenAt(plan, 180);
+  for (const minute of [180, 190, 1415]) {
+    const loads = weights(state, new Map(berths.map(b => [b.id, bedMotion(b.cover, b.id, minute)])), .709);
+    const sheet: number[][] = [];
+    drape((x, y, z) => sheet.push([x, y, z]), 1.86, state, loads, 0, true);
+    const middle = sheet.filter(p => Math.abs(p[0]!) < .01 && p[2]! > .44 && p[2]! < .92);
+    assert.ok(middle.length && Math.max(...middle.map(p => p[1]!)) < .07);
+    for (const side of [-.37, .37]) assert.ok(height(sheet, side, .39) > .244);
+  }
+});
+
 interface SheetTri { ax: number; ay: number; az: number; bx: number; by: number; bz: number; cx: number; cy: number; cz: number; minX: number; maxX: number; minZ: number; maxZ: number }
 
-function sheetSurface(state: ReturnType<typeof linenAt>, sleeps: ReadonlyMap<string, BedMotion>, metre: number, rise: number) {
+function sheetSurface(state: ReturnType<typeof linenAt>, sleeps: ReadonlyMap<string, BedMotion>, metre: number, rise: number, fitted = false) {
   const { width } = linenFrame(state.plan.keeper), loads = weights(state, sleeps, metre), pts: [number, number, number][] = [];
-  drape((x, y, z) => pts.push([x, rise ? y + rise * Math.min(1, Math.max(0, (y + .154) / .12)) : y, z]), width, state, loads, 0);
+  drape((x, y, z) => pts.push([x, rise ? y + rise * Math.min(1, Math.max(0, (y + .154) / .12)) : y, z]), width, state, loads, 0, fitted);
   const cols = coverPatches[0][1], rows = coverPatches[0][0], stride = rows + 1;
   const byCol: SheetTri[][] = Array.from({ length: cols }, () => []);
   const push = (col: number, a: [number, number, number], b: [number, number, number], c: [number, number, number]) => byCol[col]!.push({
@@ -332,7 +344,7 @@ test("other modern sleepers (3-berth family, GLB adults and child, procedural do
         tasks.dispose();
         const sleeps = new Map(poses.map(p => [p.id, p.bed]));
         const rise = tc.lockdown ? (mattressTop * tc.metre - placed[0]!.cover.height) / tc.unit : 0;
-        const surface = sheetSurface(state, sleeps, tc.metre, rise);
+        const surface = sheetSurface(state, sleeps, tc.metre, rise, tc.lockdown);
         for (const b of placed) {
           const pokes = await countPokes(tucked, placed[0]!, surface, tc.unit, tc.metre, b.id);
           assert.equal(pokes, 0, `${tc.label} ${b.id} at ${minute} had ${pokes} protruding vertices`);

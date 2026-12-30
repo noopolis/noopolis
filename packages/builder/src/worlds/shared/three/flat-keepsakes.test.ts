@@ -32,3 +32,20 @@ test("only free worktops take kitchen things, all three clusters sit on their fu
   assert.ok(bytes < 512 * 1024);
   material.dispose();
 });
+
+test("the breakfast table has a plate within reach of each chair", () => {
+  const table = place("dining-table", 0, [.85, 1.17, 1.41]);
+  const material = new RawShaderMaterial();
+  const [setting] = keepsakes({ beds: [], fixtures: [table], near: true, lockdown: true }, material);
+  const p = setting!.geometry.getAttribute("position"), v = new Vector3();
+  for (const side of [-1, 1]) {
+    let rim = 0;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(setting!.matrixWorld);
+      const r = Math.hypot(v.x - side * .434 * table.scale[0]!, v.z);
+      if (r > .108 && r < .122 && v.y > 1 + .76 * 1.17 + .015) rim++;
+    }
+    assert.ok(rim >= 48);
+  }
+  setting!.geometry.dispose(); material.dispose();
+});

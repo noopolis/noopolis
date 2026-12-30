@@ -1,6 +1,7 @@
 // One immutable mesh per movable object. Never build or upload the component shapes during motion.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Mesh, Vector2,
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix3, Matrix4, Mesh, Vector2, Vector3,
   type Object3D, type RawShaderMaterial } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { TorusGeometry } from "three/src/geometries/TorusGeometry.js";
 import { SphereGeometry } from "three/src/geometries/SphereGeometry.js";
 import { LatheGeometry } from "three/src/geometries/LatheGeometry.js";
@@ -8,7 +9,7 @@ import type { PlacedFixture } from "../layout/index.ts";
 import { worktop, type Placement, type Utensil } from "./flat-hands.ts";
 
 const china = 0xf3eddd, steel = 0xb8c6ce, iron = 0x383c3b, olive = 0x6a7645;
-const night = 0x233541, cotton = 0xd9e1d7, blue = 0x598697;
+const night = 0x233541, blue = 0x598697;
 export class Pieces {
   private xyz: number[] = [];
   private rgb: number[] = [];
@@ -20,11 +21,15 @@ export class Pieces {
     this.xyz.push(...g.getAttribute("position").array);
     this.normals.push(...g.getAttribute("normal").array);
     for (let i = 0; i < g.getAttribute("position").count; i++) this.rgb.push(tint >> 16, (tint >> 8) & 255, tint & 255);
-    for (const index of g.index!.array) this.indices.push(start + index);
+    if (g.index) for (const index of g.index.array) this.indices.push(start + index);
+    else for (let i = 0; i < g.getAttribute("position").count; i++) this.indices.push(start + i);
     g.dispose();
   }
   box(tint: number, x: number, y: number, z: number, w: number, h: number, d: number, roll = 0) {
     this.add(new BoxGeometry(w, h, d), tint, x, y, z, 0, roll);
+  }
+  eased(tint: number, x: number, y: number, z: number, w: number, h: number, d: number, radius: number) {
+    this.add(new RoundedBoxGeometry(w, h, d, 1, radius), tint, x, y, z);
   }
   round(tint: number, x: number, y: number, z: number, r: number, h: number, d: number, roll = 0) {
     this.add(new SphereGeometry(1, 12, 8).scale(r, h, d), tint, x, y, z, 0, roll);
@@ -48,6 +53,21 @@ export class Pieces {
   tint(i: number, r: number, g: number, b: number): void {
     this.rgb[i * 3] = r; this.rgb[i * 3 + 1] = g; this.rgb[i * 3 + 2] = b;
   }
+  get count(): number { return this.indices.length; }
+
+  // Pack fixed groups into one indexed draw. Each group can keep its own placement frame.
+  append(part: Pieces, matrix: Matrix4): void {
+    const start = this.xyz.length / 3, v = new Vector3(), normal = new Matrix3().getNormalMatrix(matrix);
+    for (let i = 0; i < part.xyz.length; i += 3) {
+      v.fromArray(part.xyz, i).applyMatrix4(matrix);
+      this.xyz.push(v.x, v.y, v.z);
+      v.fromArray(part.normals, i).applyNormalMatrix(normal);
+      this.normals.push(v.x, v.y, v.z);
+      this.rgb.push(part.rgb[i]!, part.rgb[i + 1]!, part.rgb[i + 2]!);
+    }
+    for (const index of part.indices) this.indices.push(start + index);
+  }
+
   mesh(material: RawShaderMaterial): Mesh {
     const g = new BufferGeometry();
     g.setIndex(this.indices);
@@ -114,9 +134,10 @@ export function utensil(name: Utensil): Pieces {
       p.box(night, .018, .098, 0, .054, .007, .01);
       break;
     case "towel":
-      for (let i = -12; i <= 12; i++) {
-        const x = .0024 * i, lift = .004 * Math.cos(i * .6);
-        p.round(Math.abs(i) === 9 ? blue : cotton, x, .005 + lift, 0, .006, .01, .072 + lift);
+      for (let i = -6; i <= 6; i++) {
+        const z = i * .009, x = .002 * Math.sin(i * 1.2), h = .217 + .006 * Math.cos(i * .6);
+        p.box(0x648f94, x, .01 - h / 2, z, .02, h, .01);
+        p.box(china, x + .01, .04 - h, z, .002, .007, .01);
       }
       break;
   }
