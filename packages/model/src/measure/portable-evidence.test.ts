@@ -127,3 +127,18 @@ it("does not revive an old offer after the giver finishes using that laptop", ()
   expect(test("another").inconsistent).toEqual([]);
   expect(auditBehavior(trace(stock, start, done, { ...give, tick: 6 }, accept)).transfers.inconsistent).toEqual([]);
 });
+
+it("links sofa reading to a reachable copy and distinguishes an old unobserved book from an impossible one", () => {
+  const start = { ...draw, action: "read", thing: "sofa", room: "living room" };
+  const stop = { ...start, kind: "task_end", tick: 9, prop: "sofa", status: "completed" };
+  const stock = { ...opening, sofaBooks: true, items: [{ id, item: "novel", owner: "a" }] };
+  const missing = { ...start, toolId: undefined };
+  const check = (...rows: Record<string, unknown>[]) => auditBehavior(trace(...rows)).transfers.portable;
+  expect(check(opening, missing)).toMatchObject({ errors: [], books: [{ recorded: false }] });
+  expect(check(stock, start, stop)).toMatchObject({ errors: [], books: [{ recorded: true, toolId: id }] });
+  expect(check(stock, missing).errors[0]?.summary).toContain("missing");
+  expect(check(stock, start, { ...stop, toolId: undefined }).errors[0]?.summary).toContain("different tool");
+  expect(check(stock, { ...start, agent: "b" }).errors[0]?.summary).toContain("out of reach");
+  expect(check(opening, start).errors[0]?.summary).toContain("different tool");
+  expect(TRACE_METRICS["transfer-integrity"](trace(stock, missing))).toMatchObject({ ok: false, violations: 1 });
+});

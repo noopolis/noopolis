@@ -319,6 +319,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + (r.frame ? "" : " · destination frame unavailable")
       + (r.pickupRelativeSec === null ? " · pickup unconfirmed" : r.pickupRelativeSec === 0 ? " · taken at timer end"
         : " · taken " + Math.abs(r.pickupRelativeSec) + "s " + (r.pickupRelativeSec < 0 ? "before" : "after") + " timer end"))),
+    ...review.indoorWalks.decisions.filter(r => r.interrupted || r.outcome === "no prompt").map(r => pair(r,
+      r.agent + " · " + r.spot + (r.interrupted ? " after " + r.interrupted : "") + " · " + r.outcome + (r.afterSec === null ? "" : " +" + r.afterSec + "s after timer"))),
     ...review.indoorWalks.contacts.map(r => pair({ earlier: r.earlier, t: r.promptSec === null ? r.t : r.earlier + r.promptSec },
       r.from + " addressed " + r.agent + " walking to " + r.spot + " · " + (r.promptSec === null ? r.status
         : r.afterHearingSec === null ? "prompt at +" + r.promptSec + "s" : r.afterHearingSec + "s from receipt to prompt"))),

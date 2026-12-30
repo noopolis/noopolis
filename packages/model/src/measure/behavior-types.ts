@@ -208,6 +208,7 @@ export interface BehaviorTrace {
   transfers?: TransferEvent[];
   portableStock?: PortableItem[];
   laptopStock?: boolean;
+  sofaBooks?: boolean;
   stockChanges?: GoodsChange[];
   startSec?: number;
   tasks?: TaskEvent[];

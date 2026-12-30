@@ -9,8 +9,14 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
   const { workSessions: work } = activity;
   const long = work.attention.periods.filter(p => p.observedSec > 440);
   const known = long.filter(p => p.recordedAtStart && p.wakes.every(w => w.source !== "unknown"));
+  const arrivals = review.indoorWalks.decisions;
+  const observed = arrivals.filter(a => a.fullWindow && a.recorded);
+  const interrupted = observed.filter(a => a.interrupted !== null);
   const immediate = plans.filter(p => p.when === "immediate");
   return {
+    arrivals: { total: arrivals.length, observed: observed.length, noPrompt: observed.filter(a => a.outcome === "no prompt").length,
+      afterWork: interrupted.length, noPromptAfterWork: interrupted.filter(a => a.outcome === "no prompt").length },
+    books: { starts: audit.transfers.portable.books.length, missing: audit.transfers.portable.books.filter(r => !r.recorded).length },
     decisions: decisions.total, explicit: decisions.explicit, unresolved: decisions.unresolved.length,
     commands: actions.commands,
     textIssues: review.visibleText.rows.length, outputs: review.visibleText.checked,

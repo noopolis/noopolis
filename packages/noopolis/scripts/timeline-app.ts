@@ -68,6 +68,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.continuity.unresolved, s.continuity.decisions] },
     { title: "Refused attempts", note: "A decision can include a rejected attempt and a successful retry. Counts each explicit command result, including reads and waits. Inferred outcomes and separate effects are excluded.",
       values: (s: Summary) => [s.continuity.commands.explicit.refused, s.continuity.commands.explicit.total] },
+    { title: "No decision after leaving work", note: "Moves that interrupted work with a prior prompt and 30s recorded after the walk timer. Counts no further prompt, change of location, task start or specific wait. Conversation while approaching can come earlier.",
+      values: (s: Summary) => [s.continuity.arrivals.noPromptAfterWork, s.continuity.arrivals.afterWork] },
     { title: "Routine attention in planned work", note: "Verified routine wake by 440s for work planned longer, with recording through that tick. Early stops stay in the count, including a decision just before an interruption. Missing sources can hide wakes.",
       values: (s: Summary) => [s.continuity.work.onset.routine, s.continuity.work.onset.eligible] },
   );

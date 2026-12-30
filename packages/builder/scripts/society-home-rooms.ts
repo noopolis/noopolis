@@ -190,6 +190,8 @@ export function homeRoomThings(room: string | undefined, opts?: PropContext): st
 }
 
 function unavailable(action: string, opts?: PropContext) {
+  if (action === "read" && opts?.books && !opts.books.length) return "You need a book in your hands or on a nearby work surface.";
+  if (action === "read" && opts?.active?.action === "read") return "You are already reading.";
   if (action === "wipe groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to wipe.";
   if (unpacking(action) && !opts?.hasGoods) return "You aren't carrying any groceries to unpack.";
   if (action === "unpack groceries" && opts?.marked && !opts.hasOwn) return "Everything is marked for someone else. To put it all in this kitchen, use unpack all groceries.";

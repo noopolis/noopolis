@@ -378,7 +378,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   return {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
     ...(parcels.length && { openingDeliveries: readDeliveryStock(parcels) }),
-    ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)), laptopStock: inventory.some(e => e.laptops === true) }),
+    ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)), laptopStock: inventory.some(e => e.laptops === true),
+      sofaBooks: inventory.some(e => e.sofaBooks === true) }),
     publicSounds, tasks, transfers, stockChanges, ...texts, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),

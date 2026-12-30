@@ -158,7 +158,7 @@ export function createWorld(options: WorldOptions) {
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
     if (!previous.size && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
-    if (!previous.size && (inventory.length || options.places.some(p => p.kind === "home")) && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory, laptops: true });
+    if (!previous.size && (inventory.length || options.places.some(p => p.kind === "home")) && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory, laptops: true, sofaBooks: true });
     for (const [id, agent] of state) {
       if (isSleeping(id) && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;

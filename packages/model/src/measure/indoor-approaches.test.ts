@@ -59,3 +59,33 @@ it("clips at a change of plan, a recording boundary or a hole, preserving measur
     expect(auditBehavior(record([b], [move])).review.indoorWalks.approaches[0]?.windows).toEqual([]);
   }
 });
+
+const leaving = at(2, "task_end", { status: "interrupted", action: "read", prop: "book", taskId: "chapter", reason: "moved or went to sleep" });
+const prompt = (tick: number) => at(tick, "wake", { text: "Here." });
+const arrival = (...extra: Record<string, unknown>[]) =>
+  auditBehavior(record(spans, [prompt(1), move, leaving, ...extra])).review.indoorWalks.decisions[0];
+
+it("keeps a call on approach separate from the first decision in reach and includes the 30th second", () => {
+  expect(arrival(prompt(11))).toMatchObject({ interrupted: "read book", during: 1, fullWindow: true, outcome: "no prompt" });
+  expect(arrival(prompt(11), prompt(12))).toMatchObject({ during: 1, outcome: "prompt", afterSec: 0 });
+  expect(arrival(prompt(42))).toMatchObject({ outcome: "prompt", afterSec: 30 });
+  expect(arrival(prompt(43))).toMatchObject({ outcome: "no prompt", afterSec: null });
+  const summary = observerTimeline(record(spans, [prompt(1), move, leaving, prompt(4)])).summary.continuity;
+  expect(summary.arrivals).toEqual({ total: 1, observed: 1, afterWork: 1, noPrompt: 1, noPromptAfterWork: 1 });
+});
+
+it("keeps competing decisions, incomplete recording, and unknown earlier coverage separate", () => {
+  const wait = at(7, "verb", { verb: "wait", ok: true });
+  expect(arrival(wait)?.outcome).toBe("no prompt");
+  expect(arrival({ ...wait, params: { for: "08:30" } })?.outcome).toBe("wait");
+  expect(arrival({ ...wait, tick: 12 })?.outcome).toBe("wait");
+  expect(arrival(at(16, "go"))?.outcome).toBe("change");
+  expect(arrival(at(13, "used", { action: "pour cup", thing: "kettle", taskId: "tea", durationSec: 2 }))?.outcome).toBe("activity");
+  expect(arrival(prompt(16), at(16, "go"))?.outcome).toBe("prompt");
+  const result = (duration: number, ...rows: Record<string, unknown>[]) =>
+    auditBehavior(record(spans, rows, duration)).review.indoorWalks.decisions[0];
+  expect(result(42, prompt(1), move, leaving, prompt(42))).toMatchObject({ fullWindow: false, outcome: "cut short" });
+  expect(result(43, prompt(1), move, leaving)).toMatchObject({ fullWindow: true, outcome: "no prompt" });
+  expect(result(43, move, leaving)).toMatchObject({ recorded: false, outcome: "unknown" });
+  expect(result(43, prompt(1), leaving, move)?.interrupted).toBeNull();
+});

@@ -20,7 +20,7 @@ type Tool = PortableItem & { steps: Step[]; deposit: string };
 const surfaces = new Set(["desk", "table", "sewing table"]);
 function material(label: string): RegExp | undefined {
   if (/^(?:draw|sketch) pencils$/.test(label)) return /\b(?:pencils?|crayons?)\b/i;
-  if (label === "read book") return /\b(?:book|novel|paperback)\b/i;
+  if (label === "read book" || label === "read sofa") return /\b(?:book|novel|paperback)\b/i;
   if (label === "cut cardboard table") return /\bscissors\b/i;
   return undefined;
 }
@@ -47,10 +47,11 @@ export function portableEvidence(trace: BehaviorTrace) {
   const cutting = (trace.tasks ?? []).filter(t => t.kind === "start" && t.label === "cut cardboard table");
   const supplies = cutting.map(t => ({ agent: t.agent, t: t.t, clock: t.clock, taskId: t.taskId, materialId: t.materialId ?? null,
     recorded: !!t.materialId && !!trace.portableStock }));
-  const devices = (trace.tasks ?? []).filter(t => t.kind === "start" && t.label === "use laptop desk")
+  const equipment = (labels: readonly string[]) => (trace.tasks ?? []).filter(t => t.kind === "start" && labels.includes(t.label))
     .map(t => ({ agent: t.agent, t: t.t, clock: t.clock, place: t.place, taskId: t.taskId, toolId: t.toolId ?? null,
       recorded: !!t.toolId && !!trace.portableStock }));
-  const result = () => ({ supplies, devices, recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
+  const devices = equipment(["use laptop desk"]), books = equipment(["read book", "read sofa"]);
+  const result = () => ({ supplies, devices, books, recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
   if (!trace.portableStock) {
     const modern = trace.tasks?.find(e => e.toolId || e.materialId) ?? trace.transfers?.find(e => /^(?:entry|placed)\//.test(e.itemId ?? ""));
     if (modern) errors.push({ clock: modern.clock, agent: modern.agent, place: modern.place, summary: "tool evidence without opening stock" });
@@ -86,11 +87,14 @@ export function portableEvidence(trace: BehaviorTrace) {
       // Historical inventories could include a placed laptop but omit
       // personally held ones. Never infer an empty home from those logs.
       const computing = e.label === "use laptop desk";
+      // Early recordings of sofa reading did not name the book at all.
+      const sofa = e.label === "read sofa";
+      if (sofa && !trace.sofaBooks && !id && !e.toolId) continue;
       const expected = computing && (trace.laptopStock || id) ? LAPTOP_LABEL : material(e.label);
       if (!id && !(kind === "start" && expected)) continue;
       checked++;
       const tool = tracked.get(id ?? "");
-      if (!tool || ((e.toolId || computing) && e.toolId !== id) || !expected?.test(tool.item)) {
+      if (!tool || ((e.toolId || computing || sofa || (trace.sofaBooks && e.label === "read book")) && e.toolId !== id) || !expected?.test(tool.item)) {
         fail("missing or different tool for " + e.taskId);
         continue;
       }

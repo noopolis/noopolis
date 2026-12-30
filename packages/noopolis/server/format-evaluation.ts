@@ -73,6 +73,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       r.total ? [`  Home ${label} · room comparable in ${r.current}/${r.total} settled frames (${r.currentDifferent} differ), ${r.earlier} prior frames only (${r.earlierDifferent} differ), ${r.unknown} unknown`] : []),
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress, ${embodiment.unseenTravel.length} without visible travel) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
     ...(transfers.deliveries.recorded ? [`  Reservation marks checked at checkout ${checkout.attempts.reduce((n, a) => n + (a.marks ?? 0), 0)} | named goods handled ${transfers.deliveries.checked}`] : []),
+    ...transfers.portable.books.map(r => `    ${r.clock} ${r.agent} read · book ${r.recorded ? r.toolId : "unrecorded"}`),
     ...transfers.portable.devices.map(r => `    ${r.clock} ${r.agent} used a laptop · device ${r.recorded ? r.toolId : "unrecorded"}`),
     ...transfers.portable.supplies.map(r => `    ${r.clock} ${r.agent} cut cardboard · material ${r.recorded ? r.materialId : "unrecorded"}`),
     ...(transfers.portable.recorded ? [`  Portable items ${transfers.portable.tools.length} | custody and use checks ${transfers.portable.checked} | conflicts ${transfers.portable.errors.length}`] : []),
@@ -123,6 +124,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.mediaReferences.slice(0, 4).map(r => `    ${r.clock} ${r.agent} — ${r.text.slice(0, 110)} | related text shown ${r.presentedAt} from ${r.from} — ${r.message.slice(0, 130)}`),
     ...review.shoppingRequests.slice(0, 6).map(r => `    ${r.clock} ${r.agent} bought ${r.item} for ${r.name} · ${r.latest?.stance ?? "unknown"} at purchase · ${r.outcome}${r.storedAt ? " at " + r.storedAt : ""}${r.later ? " · later " + r.later.clock + " " + r.later.stance : ""}`),
     ...review.outsidePlans.slice(0, 6).map(r => `    ${r.clock} ${r.agent} planned to wait outside · ${r.outsideSec}s there in ${r.observedSec}s to ${r.stop}`),
+    ...review.indoorWalks.decisions.filter(r => r.outcome === "no prompt").slice(0, 6).map(r => `    ${r.clock} ${r.agent} crossed to ${r.spot}${r.interrupted ? " from " + r.interrupted : ""} · no prompt recorded in 30s after timer`),
     ...review.conversationAfterMove.filter(r => r.stillSec >= 30).slice(0, 6).map(r => `    ${r.clock} ${r.agent} spoke after choosing ${r.spot} · ${r.stillSec}s without activity shown outside known travel · ${r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"}`),
     ...review.checkoutWindows.flatMap(r => r.afterWait.map(g => "    " + g.clock + " " + r.agent + " waited at checkout after payment"
       + (g.specified ? " with a stated goal" : " without a stated goal") + " · " + g.seconds + "s to next prompt · " + g.source

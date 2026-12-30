@@ -61,3 +61,38 @@ export function offersDuringApproach(legs: Approach[], context: ReturnType<typeo
       pickup: o.pickup, pickupRelativeSec: o.pickup ? o.pickup.t - leg.due : null }];
   });
 }
+
+type Timed = { agent: string; t: number; seq?: number | undefined };
+const earlier = (a: Timed, b: Timed) => a.t < b.t ||
+  (a.t === b.t && a.seq !== undefined && b.seq !== undefined && a.seq < b.seq);
+
+/** Follow everyone who started crossing a room. The timer is a lower
+ * bound for reaching. A conversational prompt on approach need not give a
+ * person any chance to do the thing they walked over for. The 30s window
+ * is a review aid. It is not a deadline for moving or speaking. */
+export function arrivalDecisions(legs: Approach[], trace: BehaviorTrace) {
+  const end = traceStart(trace) + trace.durationSec;
+  return legs.map(leg => {
+    const { agent, t, place, clock, spot, seq, due } = leg;
+    const after = (e: Timed) => e.agent === agent && e.t < end && earlier(leg, e);
+    const stop = trace.tasks?.find(e => e.t === t && seq !== undefined && e.seq > seq && e.agent === agent
+      && e.kind === "interrupted" && e.reason === "moved or went to sleep");
+    const horizon = due + 30;
+    const until = Math.min(end, horizon);
+    const first = trace.sense.find(e => after(e) && e.t >= due && e.t <= horizon);
+    const prior = (e: Timed) => after(e) && e.t <= horizon && (!first || earlier(e, first));
+    const choices = [
+      ...trace.state.filter(e => ["spot", "arrive", "go", "sleep"].includes(e.kind) && prior(e)).map(e => ({ ...e, type: "change" })),
+      ...(trace.tasks ?? []).filter(e => e.kind === "start" && prior(e)).map(e => ({ ...e, type: "activity" })),
+      ...trace.action.filter(e => e.ok && e.verb === "wait" && (e.reason || e.t >= due) && prior(e)).map(e => ({ ...e, type: "wait" })),
+    ].sort((a, b) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0));
+    const choice = choices[0];
+    const fullWindow = end > horizon;
+    const recorded = trace.sense.some(w => w.agent === agent && earlier(w, leg));
+    const outcome = choice?.type ?? (first ? "prompt" : !fullWindow ? "cut short" : recorded ? "no prompt" : "unknown");
+    return { agent, earlier: t, place, clock, spot, due, interrupted: stop?.label ?? null, fullWindow, recorded, outcome,
+      t: choice?.t ?? first?.t ?? until, afterSec: first && !choice ? first.t - due : null,
+      source: first && !choice ? first.timing?.source ?? "unknown" : null,
+      during: trace.sense.filter(w => after(w) && w.t < due && (!choice || earlier(w, choice))).length };
+  });
+}

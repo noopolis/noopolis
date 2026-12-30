@@ -158,3 +158,41 @@ it.each(["doorway", "sewing table"])("prefers the copy at the taker's own %s ove
   expect(audit.errors).toEqual([]);
   expect(audit.choices).toMatchObject([{ at: spot, selected: spot, local: true }]);
 });
+
+it("tracks the actual book on the sofa and stops reading when it leaves reach", () => {
+  const { world, act, tasks, advance, completed, evidence } = home();
+  for (const who of ["pat", "sam"]) world.of(who).spot = "living room";
+  const visible = () => world.wakeInput("pat", { posts: [], messages: 0, reach: [] }).things.join(" ");
+  const onSofa = () => useThing(world, "pat", "couch", "read for 5 minutes", () => {}, {
+    checkHomeAction: tasks.occupied,
+    onHomeAction(task) { tasks.start({ ...task, startedSec: world.seconds() }); },
+  });
+  expect(visible()).toContain("sofa: rest, read");
+  expect(onSofa()).toContain("300s");
+  expect(tasks.current("pat")).toMatchObject({ action: "read", prop: "sofa", toolId: "Pat-book" });
+  expect(visible()).not.toContain("book: read");
+  advance(10);
+  expect(act("pat").hand({ to: "@sam", item: "book" })).toContain("hold out");
+  advance(12);
+  expect(tasks.current("pat")?.prop).toBe("sofa");
+  expect(act("sam").take({ item: "book" })).toContain("You take");
+  advance(13);
+  expect(tasks.current("pat")).toBeUndefined();
+  expect(visible()).toContain("sofa: rest");
+  expect(visible()).not.toContain("sofa: rest, read");
+  expect(onSofa()).toContain("need a book");
+  expect(completed).toEqual([]);
+  expect(evidence().transfers.portable.errors).toEqual([]);
+});
+
+it("does not silently restart a reading period by switching between book and sofa labels", () => {
+  const { world, tasks } = home();
+  world.of("pat").spot = "living room";
+  const read = (thing: string) => useThing(world, "pat", thing, "read", () => {}, {
+    checkHomeAction: tasks.occupied,
+    onHomeAction(task) { tasks.start({ ...task, startedSec: world.seconds() }); },
+  });
+  expect(read("book")).toContain("start");
+  expect(read("sofa")).toContain("already");
+  expect(world.record.filter(e => e.kind === "used")).toHaveLength(1);
+});

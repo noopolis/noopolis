@@ -10,7 +10,7 @@ import { answerContext } from "./answer-context.ts";
 import { returnedItems } from "./returned-items.ts";
 import { homeArrivals } from "./home-arrivals.ts";
 import { speechSegments } from "./middle-sensitivity.ts";
-import { indoorApproaches, offersDuringApproach } from "./indoor-approaches.ts";
+import { arrivalDecisions, indoorApproaches, offersDuringApproach } from "./indoor-approaches.ts";
 import { afterMeals } from "./after-meals.ts";
 import { visitorPauses } from "./visitor-pauses.ts";
 import { wordAccess } from "./word-access.ts";
@@ -297,7 +297,7 @@ export function auditBehavior(input: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     review: { ...reviewOpportunities(trace), drinkReadiness: drinkReadiness(trace, tasks.errors), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
-      ...indoorWalks(trace, conversation.directed), approaches, offers: offersDuringApproach(approaches, context) },
+      ...indoorWalks(trace, conversation.directed), approaches, decisions: arrivalDecisions(approaches, trace), offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: pauses, visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       shelfSequence: shelfSequence(trace, conversation.prompts),
       shoppingVariants: shoppingVariants(trace, conversation.answerContext.verifiedReplies, available, checkout),
@@ -358,6 +358,7 @@ export function interactionEvidence(trace: BehaviorTrace, audit: BehaviorAudit) 
     ...(audit.embodiment.noProgress.length ? ["travel progress"] : []),
     ...(audit.embodiment.stalls.some(t => t.unresolved) ? ["progress after prolonged stop"] : []),
     ...(audit.embodiment.unseenTravel.length ? ["travel depiction"] : []),
+    ...(audit.transfers.portable.books.some(r => !r.recorded) ? ["book identity"] : []),
     ...(audit.transfers.portable.devices.some(r => !r.recorded) ? ["laptop identity"] : []),
     ...(audit.transfers.portable.supplies.some(r => !r.recorded) ? ["cutting material identity"] : []),
     ...(!observedExchange ? ["audible interaction"] : []),
