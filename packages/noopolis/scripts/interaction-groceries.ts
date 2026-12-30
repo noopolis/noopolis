@@ -9,18 +9,18 @@ import { groceryClips, groceryVotes } from "./grocery-review.ts";
 
 const option = { type: "string" } as const;
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  "before-checkout": { type: "boolean" }, out: option, score: option, first: option, second: option,
+  "before-checkout": { type: "boolean" }, "as-received": { type: "boolean" }, out: option, score: option, first: option, second: option,
 } });
 const sources = positionals.map(p => resolve(p));
 
 if (values.score || values.first || values.second) {
-  if (!values.score || !values.first || !values.second || sources.length || values.out || values["before-checkout"])
+  if (!values.score || !values.first || !values.second || sources.length || values.out || values["before-checkout"] || values["as-received"])
     throw Error("Usage: pnpm eval:groceries --score KEY.json --first VOTES1 --second VOTES2");
   const key: unknown = JSON.parse(await readFile(values.score, "utf8"));
   console.log(JSON.stringify(groceryVotes(key, values.first, values.second), null, 2));
 } else {
   if (!values.out || !sources.length || new Set(sources.map(s => basename(s))).size !== sources.length)
-    throw Error("Usage: pnpm eval:groceries RUN [RUN ...] [--before-checkout] --out NEW_DIRECTORY");
+    throw Error("Usage: pnpm eval:groceries RUN [RUN ...] [--before-checkout] [--as-received] --out NEW_DIRECTORY");
   const before = values["before-checkout"] ?? false;
   const rows: ReturnType<typeof groceryClips> = [];
   let pairs = 0;
@@ -28,7 +28,7 @@ if (values.score || values.first || values.second) {
     const { trace } = await readBehaviorRun(source);
     const audit = auditBehavior(trace);
     pairs += before ? audit.review.beforeCheckout.length : audit.review.groceryMentions.length;
-    for (const row of groceryClips(trace, audit, basename(source), before)) rows.splice(randomInt(rows.length + 1), 0, row);
+    for (const row of groceryClips(trace, audit, basename(source), before, values["as-received"])) rows.splice(randomInt(rows.length + 1), 0, row);
   }
   console.log(JSON.stringify({ runs: sources.length, pairs, cases: rows.length }));
   if (rows.length) {

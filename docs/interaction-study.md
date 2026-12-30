@@ -77,6 +77,14 @@ pnpm --silent eval:blind "$OUT/speech" --votes "$OUT/speech.json" > "$OUT/speech
 
 The [ballot reader](../packages/noopolis/scripts/panel-ballots.ts) checks the two-file reversal, key consistency, timestamps and exact excerpts. It handles full activity and speech panels generated above. `samePosition: "B"` means both chose the file they saw second. With reversed files they chose different runs. Ties and insufficient evidence stay separate. An exact citation does not prove the explanation. Check each allegation against the full recording and report disagreements. Different reviews of one run still describe one run.
 
+## Check what came before a request
+
+```sh
+pnpm --silent eval:groceries "$BASE" "$NEXT" --before-checkout --as-received --out "$OUT/requests"
+```
+
+Give `first.txt` and `second.txt` to different readers. Keep the key private. Ask each for one letter per specified item in ascending case ID order. Use R for asking or agreeing to have the other person obtain it, D for declining, O for another meaning and U for unclear. The [received view](interaction-audit.md#what-the-requester-could-have-heard) limits context to words available to the speaker when they chose the line or began the draft. Leaving out `--as-received` gives the prior observer view. To score, supply both strings as `--first` and `--second` with `pnpm --silent eval:groceries --score "$OUT/requests.key.json"`.
+
 ## What to keep from these trials
 
 - [Original comparisons](interaction-results.md) and [early trials](interaction-trials.md) show what the old score missed.

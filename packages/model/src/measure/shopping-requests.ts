@@ -6,7 +6,7 @@ import { formatClock } from "./trace-clock.ts";
 
 type History = ReturnType<typeof followItems>;
 export type Directed = { line: string; to: string; status: string; content: string | null };
-type Mention = { words: string; t: number; seq: number; clock: string; via: "speech" | "text"; saidAt: string; stance: string; basis: string };
+type Mention = { context: ReturnType<typeof earlierInputs>; words: string; t: number; seq: number; clock: string; via: "speech" | "text"; saidAt: string; stance: string; basis: string };
 const lower = (text: string) => text.trim().normalize("NFC").toLowerCase();
 const after = (a: { t: number; seq: number }, b: { t: number; seq: number }) => a.t > b.t || (a.t === b.t && a.seq > b.seq);
 const normalize = (s: string) => lower(s).replace(/['’]/gu, "").replace(/\s+/gu, " ");
@@ -47,35 +47,47 @@ function directedErrand(part: string, prefix: string) {
 type Presented = { voice: Map<string, number>; messages: Set<string> };
 const receipt = (line: string, person: string) => JSON.stringify([line, person]);
 
+type ContextLine = { agent: string; kind: "say" | "phone"; text: string; full: boolean; own: boolean; named: boolean };
+
 // A question can supply context only if the respondent had it before
-// speaking or starting a draft. Never fill in a masked word.
+// speaking or starting a draft. Never fill in a masked word. Keep the
+// respondent's own turns for reviewers, not as evidence of an offer.
 function earlierInputs(trace: BehaviorTrace, agent: string, original: SpeechEvent, seen: Presented) {
-  const choice = original.kind === "phone" && original.composed
-    ? trace.drafts?.find(d => d.kind === "phone-draft" && d.messageId === original.messageId && d.agent === original.agent
-      && d.to === original.to && d.seq < (original.seq ?? 0)) : original;
-  const prior = trace.speech.filter(s => choice && s.kind !== "post" && s.t >= choice.t - 120 && s.t <= choice.t
-    && (s.seq ?? 0) < (choice.seq ?? 0) && ((s.agent === agent && s.to === original.agent)
+  const composed = original.kind === "phone" && original.composed;
+  const drafts = composed && original.messageId ? trace.drafts?.filter(d => d.kind === "phone-draft"
+    && d.messageId === original.messageId && d.agent === original.agent && d.to === original.to
+    && d.seq < (original.seq ?? 0) && d.t <= original.t) : [];
+  const choice = composed ? (drafts?.length === 1 ? drafts[0] : undefined) : original;
+  if (!choice?.seq) return null;
+  const cutoff = choice.seq;
+  const prior = trace.speech.filter(s => s.kind !== "post" && s.t >= choice.t - 120 && s.t <= choice.t
+    && s.seq !== undefined && s.seq < cutoff && ((s.agent === agent && s.to === original.agent)
       || (s.agent === original.agent && s.to === agent))).slice(-3);
-  return prior.flatMap(s => {
-    if (!choice || s.agent !== agent) return [];
+  const lines = prior.flatMap((s): ContextLine[] => {
+    if (s.kind === "post") return [];
+    const line = { agent: s.agent, kind: s.kind, text: s.text, full: true, own: s.agent === original.agent, named: true };
+    if (line.own) return [line];
     if (s.kind === "phone") {
       const opened = s.messageId && seen.messages.has(s.messageId) && trace.textPresentations?.some(p => p.agent === original.agent && p.messageId
-        && p.messageId === s.messageId && p.from === s.agent && p.text === s.text && p.seq < (choice.seq ?? 0) && p.t <= choice.t);
-      return opened ? [{ text: s.text, full: true }] : [];
+        && p.messageId === s.messageId && p.from === s.agent && p.text === s.text && p.seq < cutoff && p.t <= choice.t);
+      return opened ? [line] : [];
     }
     if (!s.line || availableTo(s, original.agent) > choice.t
-      || (seen.voice.get(receipt(s.line, original.agent)) ?? Infinity) >= (choice.seq ?? 0)) return [];
-    const full = s.heardBy?.[original.agent] === "clear";
-    const text = full ? s.text : s.receipts?.[original.agent]?.words;
-    return text ? [{ text, full }] : [];
+      || (seen.voice.get(receipt(s.line, original.agent)) ?? Infinity) >= cutoff) return [];
+    const heard = s.receipts?.[original.agent], band = s.heardBy?.[original.agent];
+    if (heard?.invalid || (band !== "clear" && band !== "partial")) return [];
+    const full = band === "clear", named = !!heard?.as && lower(heard.as) !== "someone";
+    const text = full ? s.text : heard?.words;
+    return text ? [{ ...line, agent: named ? s.agent : "someone", text, full, named }] : [];
   });
+  return { at: composed ? "draft" : original.kind === "phone" ? "send" : "speech", lines };
 }
 
 /** Intention is a review cue. An answer can be a two-word list with no
  * imperative. Look back only at the pair's three preceding directed turns.
  * A speech act by a third party, later purchase or future response cannot
  * supply the question. */
-function meaningAt(trace: BehaviorTrace, agent: string, original: SpeechEvent, product: string, seen: Presented) {
+function meaningAt(original: SpeechEvent, product: string, context: Mention["context"]) {
   const words = original.text, literal = stance(words, product);
   if (!literal) return;
   const pieces = normalize(words).split(/[.;!?\n–—]|(?:,\s*|\s+)(?:but|instead|however|though)\b/u);
@@ -89,7 +101,9 @@ function meaningAt(trace: BehaviorTrace, agent: string, original: SpeechEvent, p
   if (literal === "declined") return direct(literal);
   const explicit = directedErrand(part, prefix);
   if (explicit) return direct(explicit);
-  const heard = earlierInputs(trace, agent, original, seen);
+  // Even if the listener could not identify a voice, its actual words
+  // are available. Preserve the uncertainty in the reviewer's view.
+  const heard = context?.lines.filter(r => !r.own) ?? [];
   const incoming = heard.filter(r => r.full), priorQuestion = heard.at(-1)?.text ?? "";
   const previous = heard.at(-1)?.full ? normalize(priorQuestion) : "";
   if (/^lets go with\b/u.test(prefix) && /\b(?:get|buy|bring|grab|pick up)\b/u.test(previous)
@@ -150,9 +164,10 @@ export function presentedGroceries(trace: BehaviorTrace, directed: readonly Dire
     if (!s || s.heardBy?.[d.to] !== "clear") continue;
     const seen = trace.sense.find(w => w.agent === d.to && w.heardLines?.includes(d.line) && w.t >= availableTo(s, d.to));
     if (!seen) continue;
+    const context = earlierInputs(trace, d.to, s, exposure);
     for (const product of products(s.text)) {
-      const meaning = meaningAt(trace, d.to, s, product, exposure);
-      if (meaning) facts.push({ agent: d.to, from: s.agent, product, words: s.text, t: seen.t, seq: seen.seq ?? 0,
+      const meaning = meaningAt(s, product, context);
+      if (meaning) facts.push({ context, agent: d.to, from: s.agent, product, words: s.text, t: seen.t, seq: seen.seq ?? 0,
         clock: seen.clock, via: "speech", saidAt: s.clock, ...meaning });
     }
   }
@@ -161,9 +176,10 @@ export function presentedGroceries(trace: BehaviorTrace, directed: readonly Dire
     if (!link) continue;
     const sent = trace.speech.find(s => s.kind === "phone" && s.messageId === msg.messageId);
     if (!sent) continue;
+    const context = earlierInputs(trace, msg.agent, sent, exposure);
     for (const product of products(msg.text)) {
-      const meaning = meaningAt(trace, msg.agent, sent, product, exposure);
-      if (meaning) facts.push({ agent: msg.agent, from: msg.from, product, words: msg.text, t: msg.t, seq: msg.seq,
+      const meaning = meaningAt(sent, product, context);
+      if (meaning) facts.push({ context, agent: msg.agent, from: msg.from, product, words: msg.text, t: msg.t, seq: msg.seq,
         clock: msg.clock, via: "text", saidAt: link.clock, ...meaning });
     }
   }
