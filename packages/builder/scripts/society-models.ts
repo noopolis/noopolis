@@ -84,7 +84,7 @@ export function parseEndpointUsage(raw: EndpointUsage | undefined): ChatReply["u
 const supportsPromptCacheKey = (model: string): boolean => /^(?:gpt-|o[134](?:-|$)|codex)/i.test(model);
 
 const COMPACT_DESC: Readonly<Record<string, string>> = {
-  read: "Check older history (new speech, signs, texts, and Agora posts arrive in wakes automatically).",
+  read: "Check earlier information. Omit from for unread items.",
   say: "Speak aloud here (volume: shout across a distance, normal nearby), text (on:'phone', to:'@name', words only, no attachments), or post (on:'Agora').",
   go: "Walk to a listed place, spot, or transit line.",
   leave: "Step outside or get off transit.",
@@ -100,7 +100,7 @@ const COMPACT_PARAM: Readonly<Record<string, string>> = {
   action: "listed action, optional for N min where shown", item: "item or 'cash N'",
 };
 
-function compactParams(parameters: unknown): unknown {
+function compactParams(parameters: unknown, verb: string): unknown {
   if (!parameters || typeof parameters !== "object") return parameters;
   const schema = parameters as { type?: unknown; required?: unknown; properties?: Record<string, Record<string, unknown>> };
   if (!schema.properties || typeof schema.properties !== "object") return parameters;
@@ -108,7 +108,8 @@ function compactParams(parameters: unknown): unknown {
   for (const [key, prop] of Object.entries(schema.properties)) {
     const clean: Record<string, unknown> = { type: prop["type"] ?? "string" };
     if (Array.isArray(prop["enum"])) clean["enum"] = prop["enum"];
-    const desc = COMPACT_PARAM[key] ?? (typeof prop["description"] === "string" ? prop["description"] : undefined);
+    const desc = key === "from" && verb === "read" ? "'here' (recent speech), 'signs', 'phone', or a reachable network name"
+      : COMPACT_PARAM[key] ?? (typeof prop["description"] === "string" ? prop["description"] : undefined);
     if (desc) clean["description"] = desc;
     properties[key] = clean;
   }
@@ -118,7 +119,7 @@ function compactParams(parameters: unknown): unknown {
 export function compactTools(tools: readonly ChatTool[]): ChatTool[] {
   return tools.map((tool) => {
     const short = COMPACT_DESC[tool.function.name];
-    return short ? { ...tool, function: { ...tool.function, description: short, parameters: compactParams(tool.function.parameters) } } : tool;
+    return short ? { ...tool, function: { ...tool.function, description: short, parameters: compactParams(tool.function.parameters, tool.function.name) } } : tool;
   });
 }
 

@@ -92,8 +92,14 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     const lines = page.messages.map((m) => (m.from?.id ? world.nameOf(m.from.id) : "Someone") + ": “" + m.parts.map((part) => part.text ?? "").join("") + "”");
     return { lines: lines.slice(from), total: lines.length };
   };
-  const read: Handler = async (params) => {
-      const from = str(params, "from").toLowerCase();
+  const read = async (params: Record<string, string>) => {
+      const from = str(params, "from").toLowerCase(), networks = reach();
+      const matches = (net: NetworkReach) => [net.name, networkName(net), net.id].some(n => n.toLowerCase() === from);
+      if (from === "phone" && !hasPhone(world, agentId)) return { readStatus: "unavailable", result: "You have no phone." };
+      if (from && !["here", "signs", "phone"].includes(from) && !networks.some(matches)) {
+        const sources = ["here (recent speech)", "signs", ...(hasPhone(world, agentId) ? ["phone"] : []), ...networks.map(networkName)];
+        return { readStatus: "unavailable", result: "No such source within reach. You can read " + sources.join(", ") + "." };
+      }
       const agent = me();
       const out: string[] = [];
       if (!from || from === "here") {
@@ -107,8 +113,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         for (const sign of signs) agent.seenSigns.add(sign);
         if (signs.length) out.push("Signs:", ...signs.map((sign) => "- " + sign));
       }
-      for (const net of reach()) {
-        if (from && from !== net.name.toLowerCase() && from !== networkName(net).toLowerCase() && from !== net.id) continue;
+      for (const net of networks) {
+        if (from && !matches(net)) continue;
         const cursor = world.cursor(agentId, networkRoom(net.id));
         const { lines, total } = await roomLines(networkRoom(net.id), from ? Math.max(0, cursor - READ) : cursor);
         world.setCursor(agentId, networkRoom(net.id), total);
@@ -120,7 +126,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         });
         if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
       }
-      return out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new.";
+      return { readStatus: out.length ? "content" : "empty", result: out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new." };
     };
 
   const say: Handler = async (params) => {
@@ -336,7 +342,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   };
 
   const { hand, take } = handoffTools(options, agentId, str, () => use({ thing: "kettle", action: "pour cup" }));
-  const handlers: Record<Verb, Handler> = { read, say, go, leave, wait, use, hand, take };
+  const handlers: Record<Exclude<Verb, "read">, Handler> = { say, go, leave, wait, use, hand, take };
   // Model providers may dispatch one batch in parallel. Keep each result bound to its own effects.
   let failedRound: number | undefined;
   const act = async (call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> => {
@@ -357,16 +363,16 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return { text: REVIEW_SPEECH };
       }
       const start = world.record.length;
-      const result = await handlers[verb](params);
+      const { result, readStatus } = verb === "read" ? await read(params) : { result: await handlers[verb](params), readStatus: undefined };
       const effects = world.record.slice(start).filter(e => e.agent === agentId);
-      const ok = outcomeOf(verb, effects);
+      const ok = outcomeOf(verb, effects, readStatus);
       if (!ok && ["hand", "take", "use", "go", "leave"].includes(verb)) failedRound = round;
       if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) {
         world.speech.advance();
         options.onMoved?.(agentId, "moved or went to sleep");
       }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
-      world.log("verb", { agent: agentId, verb, params, result, ok, place, room, spot, ...(round !== undefined && { round }) });
+      world.log("verb", { agent: agentId, verb, params, result, ok, ...(readStatus && { readStatus }), place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
   };
   let tail = Promise.resolve();

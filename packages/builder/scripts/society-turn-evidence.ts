@@ -36,15 +36,19 @@ const EFFECTS: Record<Verb, readonly string[]> = {
 const currentAction = (e: WorldEntry) => e.kind !== "phone" || !e.composed;
 
 /** Context logs (health, cognition, notifications) are never proof that a tool succeeded. */
-export function outcomeOf(verb: Verb, ownEvents: readonly WorldEntry[]) {
-  return verb === "read" || ownEvents.some(e => currentAction(e) && EFFECTS[verb].includes(e.kind));
+export function outcomeOf(verb: Verb, ownEvents: readonly WorldEntry[], readStatus?: string) {
+  if (verb === "read") return readStatus === "content" || readStatus === "empty";
+  return ownEvents.some(e => currentAction(e) && EFFECTS[verb].includes(e.kind));
 }
 
 export function turnOutcome(recent: readonly WorldEntry[], reply: string) {
   const verbs = recent.filter(e => e.kind === "verb");
   if (!verbs.length) return reply ? "no-action" : "empty";
-  if (verbs.some(e => e.ok === true && e.verb !== "wait")) return "acted";
-  return verbs.some(e => e.ok === true) ? "wait" : "refused";
+  const actions = verbs.filter(e => e.verb !== "read");
+  if (actions.some(e => e.ok === true && e.verb !== "wait")) return "acted";
+  if (actions.some(e => e.ok === true)) return "wait";
+  if (actions.length || !verbs.some(e => e.ok === true)) return "refused";
+  return verbs.some(e => e.readStatus === "content") ? "observed" : "empty-read";
 }
 
 /** Never evict directed lines to fit the ambient context budget. Retain a question during a long action. */

@@ -1,3 +1,4 @@
+import { actionResolution } from "./lookup-evidence.ts";
 import { afterDrinks } from "./after-drinks.ts";
 import { counterReceipts } from "./counter-receipts.ts";
 import { renewedQuestions, textRevisits } from "./renewed-questions.ts";
@@ -109,18 +110,21 @@ export function decisionEvidence(trace: BehaviorTrace) {
       && (wake.beat === undefined || d.beat === wake.beat));
     if (decision) used.add(decision);
     const verbs = actions.get(wake.agent)?.filter(a => later(a, wake) && decision && later(decision, a)
-      && a.verb !== "pick" && a.verb !== "bank") ?? [];
-    const observed = !decision ? "missing" : verbs.some(a => a.ok && a.verb !== "wait") ? "acted"
-      : verbs.some(a => a.ok && a.verb === "wait") ? "wait" : verbs.length ? "refused" : !decision.text ? "empty" : "unknown";
+      && (ATTEMPT_VERBS.has(a.verb) || ["read", "wait", "leave"].includes(a.verb))) ?? [];
+    const { outcome: choice, legacy, conflict, lookup } = actionResolution(verbs);
+    const observed = !decision ? "missing" : verbs.length ? choice : !decision.text ? "empty" : "unknown";
     const stated = decision?.outcome;
-    const mismatch = stated && (verbs.length || !["empty", "no-action"].includes(stated)) && stated !== observed;
-    const outcome = stated === "error" ? "error" : mismatch ? "inconsistent" : stated || observed;
-    return { agent: wake.agent, t: wake.t, clock: wake.clock, place: wake.place, outcome, explicit: !!decision?.outcome, verbs: verbs.length };
+    const mismatch = stated && (verbs.length || !["empty", "no-action"].includes(stated))
+      && stated !== observed && !(legacy && stated === "acted");
+    const outcome = stated === "error" ? "error" : conflict || mismatch ? "inconsistent"
+      : verbs.length ? observed : stated || observed;
+    const reads = lookup && { ...lookup, heardLines: wake.heardLines ?? [], recorded: stated || null };
+    return { agent: wake.agent, t: wake.t, clock: wake.clock, place: wake.place, outcome, explicit: !!stated, verbs: verbs.length, reads };
   });
   // Building the prompt itself can fail. An explicit outcome without a matching wake must remain visible.
   for (const rows of decisions.values()) for (const d of rows) {
     if (!used.has(d) && d.outcome) turns.push({ agent: d.agent, t: d.t, clock: d.clock, place: d.place,
-      outcome: d.outcome === "error" ? "error" : "inconsistent", explicit: true, verbs: 0 });
+      outcome: d.outcome === "error" ? "error" : "inconsistent", explicit: true, verbs: 0, reads: null });
   }
   return turns;
 }
@@ -258,7 +262,8 @@ export function auditBehavior(trace: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts),
+    review: { ...reviewOpportunities(trace),
+      lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),

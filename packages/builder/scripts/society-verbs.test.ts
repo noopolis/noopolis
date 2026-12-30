@@ -6,8 +6,8 @@ import { loadMindModule } from "./mind-payload.ts";
 import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import { VERBS, verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
-import { REVIEW_SPEECH } from "./society-turn-evidence.ts";
-import { isTerminalRound } from "./society-models.ts";
+import { REVIEW_SPEECH, turnOutcome } from "./society-turn-evidence.ts";
+import { compactTools, isTerminalRound } from "./society-models.ts";
 import { networkRoom } from "./society-networks.ts";
 
 const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
@@ -162,6 +162,8 @@ describe("the eight verbs in a cafe", () => {
     expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late” (text only, no attachments)");
     expect(await call("gus", "read", { from: "phone" })).toContain("Running late");
     expect(world.record.filter(e => e.kind === "phone-presented")).toHaveLength(1);
+    expect(world.record.at(-1)).toMatchObject({ verb: "read", ok: true, readStatus: "content" });
+    expect(turnOutcome(world.record.slice(-1), "")).toBe("observed");
   });
 
   it("prints the wake with fixed headings and the line that named the agent", async () => {
@@ -312,4 +314,33 @@ it("allows speech after a successful action from one response", async () => {
   await hand.execute("1", { item: "cash 2", to: "@max" });
   const result = await say.execute("2", { text: "Here." });
   expect(result.content[0]?.text).toMatch(/^Said aloud/);
+});
+
+it("separates unknown sources, a missing phone and a reachable empty source", async () => {
+  const { world, call, woken } = cafe();
+  const start = world.record.length;
+  const before = woken.length;
+  expect(await call("dev", "read", { from: "kitchen" })).toContain("here");
+  expect(await call("max", "read", { from: "phone" })).toContain("no phone");
+  expect(await call("dev", "read", { from: "phone" })).toBe("Nothing in phone.");
+  expect(await call("dev", "read", { from: "Internet" })).toBe("Nothing in internet.");
+  const checks = world.record.slice(start).filter(r => r.kind === "verb");
+  expect(checks.map(r => [r.ok, r.readStatus])).toEqual([
+    [false, "unavailable"], [false, "unavailable"], [true, "empty"], [true, "empty"]]);
+  expect(turnOutcome(checks.slice(0, 1), "")).toBe("refused");
+  expect(turnOutcome(checks.slice(2), "")).toBe("empty-read");
+  expect(woken).toHaveLength(before);
+  await call("dev", "wait");
+  expect(turnOutcome(world.record.slice(start).filter(r => r.agent === "dev"), "")).toBe("wait");
+  await call("dev", "take", { item: "nothing" });
+  expect(turnOutcome([...checks.slice(2), ...world.record.slice(-1)], "")).toBe("refused");
+});
+
+it("preserves the distinction between a read source and a person in compact schemas", () => {
+  const tool = (name: string) => ({ type: "function" as const, function: { name, description: "source", parameters: {
+    type: "object", properties: { from: { type: "string" } },
+  } } });
+  const [read, take] = compactTools([tool("read"), tool("take")]);
+  for (const word of ["here", "signs", "phone", "network"]) expect(JSON.stringify(read)).toContain(word);
+  expect(JSON.stringify(take)).not.toContain("recent speech");
 });

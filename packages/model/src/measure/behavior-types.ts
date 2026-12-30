@@ -91,6 +91,7 @@ export interface ActionEvent {
   /** Recorded position before a pickup. The source of the object may be elsewhere. */
   pickupPosition?: string;
   requestedAction?: string;
+  read?: { from: string; status: string };
   outcomeSource?: "explicit" | "inferred";
   t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
   ok: boolean; result: string; item: string; section: string; to: string; amount: number;

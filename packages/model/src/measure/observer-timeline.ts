@@ -135,6 +135,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...audit.texts.timing.returns.map(r => pair(r, r.agent + " saw a text from " + r.to + " and sent " + r.characters
       + " characters back " + (r.inSameTick ? "on the same tick" : r.seconds + "s later")
       + (r.beganBeforeDisplay ? " · already writing" : ""))),
+    ...review.lookups.filter(r => r.onlyReads || r.unavailable).map(r => pair({ earlier: r.t, t: r.t },
+      r.agent + " · " + r.outcome + " · " + r.attempts + " lookups · " + r.empty + " empty · " + r.unavailable + " unavailable"
+      + (r.unverified ? " · " + r.unverified + " without source verification" : ""))),
     ...audit.decisions.unresolved.map(r => pair({ earlier: r.t, t: r.t }, r.agent + " · decision " + r.outcome)),
     ...audit.activity.longestUnobserved.filter(r => r.seconds >= 120).map(r => pair({ earlier: r.fromSec,
       t: r.fromSec + Math.max(0, r.seconds - (step ?? 1)) }, r.agent + " · longest gap in observed activity · " + r.seconds + "s · "
