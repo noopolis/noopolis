@@ -5,8 +5,8 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { prepareSession, type SimSample } from "../../../../simulation/live/index.ts";
 import { throughStreets } from "../../../../simulation/live/live-through-traffic-test-support.ts";
 import { STREET_CAR_IDS } from "../../../shared/three/index.ts";
-import { drivingType, vehicleBounds } from "../../../shared/three/street-car-test-support.ts";
-import { boxOverlap } from "../layout/street-car-following.ts";
+import { drivingLook, vehicleBounds } from "../../../shared/three/street-car-test-support.ts";
+import { boxOverlap } from "../layout/street-box-overlap.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE } from "../layout/city-map-levels.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "../layout/street-traffic-placement.ts";
 
@@ -39,7 +39,7 @@ for (const city of ["new-york", "berlin"]) for (const hour of [13, 18]) {
       const moving: Box[][] = [];
       for (const p of poses) {
         if (!p.at || p.offstage || p.parked || (p.alpha ?? 1) < 1 || !["drive", "car", "taxi", "van"].includes(p.mode ?? "")) continue;
-        const id = drivingType(city, p.mode!, p.id ?? "");
+        const id = drivingLook(city, p.mode!, p.id ?? "").id;
         const c = Math.cos(p.heading ?? 0), s = Math.sin(p.heading ?? 0), [x, , z] = p.at;
         moving.push(sizes.get(id)!.map(part => [
           x! * CITY_UNIT + part.z * c + part.x * s, z! * CITY_UNIT + part.z * s - part.x * c, c, s, part.length, part.width,

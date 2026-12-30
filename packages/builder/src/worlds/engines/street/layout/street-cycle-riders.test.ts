@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CITY_UNIT, worldUnitsPerMeter } from "@noopolis/model";
 import { CYCLE_ROW_STRIDE } from "../../../core/index.ts";
 import { RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
-import { boxOverlap } from "./street-car-following.ts";
+import { boxOverlap } from "./street-box-overlap.ts";
 import { placeRiders } from "./street-cycle-riders.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
 import { crowdClock } from "./street-walk-pace.ts";
