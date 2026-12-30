@@ -1,9 +1,10 @@
 // Fault-injecting static server and virtual-clock shim shared by load-retry-browser.test.ts.
 import assert from "node:assert/strict";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import type { Page } from "playwright-core";
 
 const dist = process.env["NOOPOLIS_DIST"]
@@ -41,6 +42,7 @@ function mulberry32(seed: number): () => number {
 export function serveFaultyDist(mode: FaultMode, seed = 20261230): Promise<FaultServer> {
   if (!existsSync(path.join(dist, "index.html"))) throw Error("Build the builder first: pnpm build");
   const seen = new Map<string, number>();
+  const gzipCache = new Map<string, Buffer>();
   const logs: ReqLog[] = [];
   const nextRand = mulberry32(seed);
   let total = 0, retries = 0, injected503 = 0, stale = false, faultFn: FaultFn | null = null;
@@ -87,7 +89,15 @@ export function serveFaultyDist(mode: FaultMode, seed = 20261230): Promise<Fault
     }
     log(200);
     const cache = isHtml ? "no-store" : "public, max-age=600";
-    res.writeHead(200, { "content-type": mime[path.extname(file)] ?? "application/octet-stream", "cache-control": cache });
+    const size = statSync(file).size;
+    const contentType = mime[path.extname(file)] ?? "application/octet-stream";
+    if (pathname.endsWith(".js") && size >= 1024 * 1024 && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+      let gz = gzipCache.get(file);
+      if (!gz) { gz = gzipSync(readFileSync(file)); gzipCache.set(file, gz); }
+      res.writeHead(200, { "content-type": contentType, "cache-control": cache, "content-encoding": "gzip", "content-length": String(gz.length) });
+      return void res.end(req.method === "HEAD" ? undefined : gz);
+    }
+    res.writeHead(200, { "content-type": contentType, "cache-control": cache, "content-length": String(size) });
     if (req.method === "HEAD") return void res.end();
     createReadStream(file).pipe(res);
   });

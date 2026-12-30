@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import type { Plugin } from "vite";
 import {
   DATA_FILE_MAX_CODE_UNITS,
@@ -42,6 +44,9 @@ const mime: Record<string, string> = {
 };
 const MAX_BODY = 2 * 1024 * 1024;
 const IMMUTABLE_ASSET = /^assets\/[^/]+-[\w-]{6,}\.\w+$/;
+const GZIP_MIN_BYTES = 1024 * 1024;
+const gzipAsync = promisify(gzip);
+const gzipCache = new Map<string, Buffer>();
 const BASE_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -236,16 +241,26 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = ran
     const file = route ? indexPath : path.join(path.dirname(indexPath), name);
     const body = await fs.readFile(file).catch(() => null);
     if (!body) return send(res, 404, { error: "Missing packaged asset" });
+    const immutable = !route && IMMUTABLE_ASSET.test(name);
+    const wantsGzip = immutable && name.endsWith(".js") && body.length >= GZIP_MIN_BYTES
+      && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+    let payload: Buffer = body;
+    if (wantsGzip) {
+      let cached = gzipCache.get(file);
+      if (!cached) { cached = await gzipAsync(body); gzipCache.set(file, cached); }
+      payload = cached;
+    }
     const headers = {
       ...(isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {}),
-      ...(!route && IMMUTABLE_ASSET.test(name) ? { "Cache-Control": "public, max-age=31536000, immutable" } : {}),
+      ...(immutable ? { "Cache-Control": "public, max-age=31536000, immutable" } : {}),
+      ...(wantsGzip ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}),
     };
     if (route) {
       const meta = `<meta name="noopolis-folder" content="connected"><meta name="noopolis-token" content="${token}">`;
       return send(res, 200, body.toString().replace(/<head\b[^>]*>/i, (open) => open + meta),
         "text/html; charset=utf-8", headers);
     }
-    return send(res, 200, body, type, headers);
+    return send(res, 200, payload, type, headers);
   }));
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
