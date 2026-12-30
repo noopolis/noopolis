@@ -1,7 +1,8 @@
+import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import type { HomeTask } from "./society-task-state.ts";
 
 // These describe time spent on the activity. Completing a session does not imply finishing a product.
-const flexible = new Set(["read", "write", "use laptop", "practice", "play", "watch", "draw", "sketch", "rest", "sew mask", "hem"]);
+const flexible = new Set(["eat", "read", "write", "use laptop", "practice", "play", "watch", "draw", "sketch", "rest", "sew mask", "hem"]);
 const resumable = new Set([...flexible, "write list", "cut cardboard", "tune"]);
 const minutesPattern = /\s+for\s+(\d+)\s*(?:m|min(?:ute)?s?)\.?$/;
 
@@ -11,7 +12,8 @@ export function workPeriod(action: string, requested: string, fallback: number) 
   if (!match) return { durationSec: fallback, selected: false };
   if (!flexible.has(action)) return { error: "The time needed for " + action + " is fixed." };
   const minutes = Number(match[1]);
-  if (minutes < 1 || minutes > 120) return { error: "Choose 1 to 120 minutes for " + action + "." };
+  const max = action === "eat" ? 60 : 120;
+  if (minutes < 1 || minutes > max) return { error: "Choose 1 to " + max + " minutes for " + action + "." };
   return { durationSec: minutes * 60, selected: true };
 }
 
@@ -21,7 +23,18 @@ export function workChoices(action: string) {
 }
 
 export function workHint(actions: readonly string[]) {
-  return actions.some(a => flexible.has(a)) ? " (optional: for N min)" : "";
+  const open = actions.filter(a => flexible.has(a));
+  if (open.includes("eat")) return " (optional: eat for N min)";
+  return open.length ? " (optional: for N min)" : "";
+}
+
+/** Default pace is an assumption, stable for each diner. A nearby departure
+ * can shorten the plan. Only the mind decides whether to start, stop or leave. */
+export function mealSeconds(seed: string, id: string, minute: number, spec?: Pick<AgentMindSpec, "day" | "home">) {
+  const pace = 8 * 60 + 30 * (hash(seed + "/dining/" + id) % 15);
+  const next = Math.min(...(spec?.day ?? []).filter(leg => leg.at > minute && leg.to !== spec?.home).map(leg => leg.at - minute));
+  // A departure in a few seconds should not cause an instant meal. The schedule can interrupt it.
+  return Math.min(pace, Math.max(180, Math.round(next * 60)));
 }
 
 type Work = Pick<HomeTask, "agent" | "prop" | "action" | "place" | "room" | "toolId">;
@@ -30,8 +43,8 @@ const horizonSec = 30 * 60;
 
 /** An interrupted work period has a remaining balance, never completion effects.
  * It is local to its worker and station. An explicit new time request supersedes the old plan. */
-export function createWorkProgress() {
-  const paused = new Map<string, Work & { taskId: string; remainingSec: number; at: number }>();
+export function createWorkProgress(meal?: (agent: string) => number) {
+  const paused = new Map<string, Work & { taskId: string; remainingSec: number; at: number; portionSec?: number }>();
   function expire(now: number) {
     for (const [id, entry] of paused) if (entry.at > now || now - entry.at > horizonSec) paused.delete(id);
   }
@@ -42,17 +55,27 @@ export function createWorkProgress() {
       paused.set(key(task), { ...task, at: now, remainingSec: task.durationSec - elapsed });
     }
   }
-  function begin(work: Work, now: number, durationSec: number, selected: boolean) {
+  function served(work: Work, now: number, selected: boolean) {
+    expire(now);
+    return work.action === "eat" && !selected && paused.has(key(work));
+  }
+  function begin(work: Work, now: number, durationSec: number, selected: boolean): {
+    durationSec: number; timing: "remaining" | "choice" | "default"; portionSec?: number; resumedFrom?: string;
+  } {
     expire(now);
     const previous = paused.get(key(work));
     paused.delete(key(work));
-    if (previous && !selected) return { durationSec: previous.remainingSec, resumedFrom: previous.taskId, timing: "remaining" };
-    return { durationSec, timing: selected ? "choice" : "default" };
+    const resumed = previous && !selected ? previous : undefined;
+    const eating = work.action === "eat";
+    const seconds = resumed?.remainingSec ?? (eating && !selected ? meal?.(work.agent) : undefined) ?? durationSec;
+    const portion = eating ? { portionSec: resumed?.portionSec ?? seconds } : {};
+    if (resumed) return { ...portion, durationSec: seconds, resumedFrom: resumed.taskId, timing: "remaining" };
+    return { ...portion, durationSec: seconds, timing: selected ? "choice" : "default" };
   }
   function describe(agent: string, place: string, room: string, now: number) {
     expire(now);
     return [...paused.values()].filter(t => t.agent === agent && t.place === place && t.room === room)
       .map(t => "Paused: " + t.action + " at the " + t.prop + ". Using it again resumes the " + Math.ceil(t.remainingSec) + "s left.");
   }
-  return { begin, pause, describe, reset: () => paused.clear() };
+  return { begin, pause, served, describe, reset: () => paused.clear() };
 }

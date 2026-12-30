@@ -87,7 +87,7 @@ export function createAutonomy(options: AutonomyOptions) {
     return min * 60 + hash(seed + "/rhythm/" + id + "/" + view.minute) % 41 - 20;
   };
 
-  const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId" | "toolId">) => {
+  const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId" | "toolId" | "portionSec">) => {
     const info = data ?? { taskId: "task-" + world.record.length, place: world.placeOf(id)?.id ?? "", room: world.roomOf(id) ?? "", prop: "" };
     const station = world.roomOf(id) === "open room" ? { zone: info.room, room: "open room" } : {};
     const task = { ...info, ...station, agent: id, action, durationSec, startedSec: nowSec(at) };
@@ -186,11 +186,13 @@ export function createAutonomy(options: AutonomyOptions) {
         candidates.push({ spec, roomKey, priority: signal.priority, fromSignal: true });
         continue;
       }
-      if (tasks.current(spec.id)) continue;
+      const active = tasks.current(spec.id);
+      // Someone eating with company may notice the room on their ordinary rhythm.
+      // A meal continues through silence or conversation. Never create a mandatory turn.
+      if (active && (active.action !== "eat" || !peersIn(here.place, spec.id).length)) continue;
       // Organic independent wake when no sensory stimulus arrived, honoring voluntary `wait` silences.
       const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
       if (now < restUntil) continue;
-      const interval = organicIntervalSec(spec.id);
       let due = nextOrganicSec.get(spec.id);
       if (due === undefined) {
         const peers = peersIn(here.place, spec.id);
@@ -201,7 +203,6 @@ export function createAutonomy(options: AutonomyOptions) {
       }
       if (now >= due) {
         candidates.push({ spec, roomKey, priority: 0, fromSignal: false });
-        nextOrganicSec.set(spec.id, now + interval);
       }
     }
     candidates.sort((a, b) =>
@@ -213,7 +214,9 @@ export function createAutonomy(options: AutonomyOptions) {
     for (const item of candidates) {
       if (item.roomKey && pickedRooms.has(item.roomKey)) continue;
       if (item.roomKey) pickedRooms.add(item.roomKey);
+      // A busy room defers everyone else. Only the chosen person had a turn.
       if (item.fromSignal) signals.consume(item.spec.id);
+      else nextOrganicSec.set(item.spec.id, now + organicIntervalSec(item.spec.id));
       world.of(item.spec.id).waitingFor = undefined;
       quietUntilSec.delete(item.spec.id);
       chosen.push(item.spec);

@@ -233,7 +233,7 @@ export function looseItemLocation(spot?: string) {
 const durationSeconds: Record<string, number> = {
   "wash hands": 30, "wash face": 35, "brush teeth": 90, "take shower": 240,
   "boil water": 90, "make mate": 75, "make coffee": 75, "make tea": 75, "pour cup": 20,
-  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45, "unpack all groceries": 45, "wipe groceries": 60, "write list": 45, "cut cardboard": 90,
+  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 600, "unpack groceries": 45, "unpack all groceries": 45, "wipe groceries": 60, "write list": 45, "cut cardboard": 90,
   "get up": 15, "lie down": 120, rest: 120, read: 180, "sew mask": 180, hem: 180,
   tune: 60, practice: 300, play: 180, open: 5, close: 5, "look outside": 30, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
 };

@@ -45,7 +45,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     return true;
   }
 
-  // The cook reserves a portion. Only a completed task consumes it, and an interruption releases it.
+  // The task observer commits completed preparation or a serving someone started eating.
   const prepared = new Map<string, number>();
   const pending = new Map<string, { homeId: string; ingredient: Staple | "prepared"; action: string }>();
   const ingredients: Record<string, readonly (Staple | "prepared")[]> = {

@@ -1,5 +1,7 @@
 /** The physical task and the reason to pay attention have independent lifetimes. */
 export interface HomeTask {
+  /** Time for the whole serving, including any earlier eating before an interruption. */
+  portionSec?: number;
   agent: string;
   taskId: string;
   place: string;

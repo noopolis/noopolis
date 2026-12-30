@@ -133,14 +133,14 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     if (cfg.surprise && intensity >= 0.8) pendingNightmare.add(agentId);
   };
 
-  const onUse = (agentId: string, thing: string, action: string, taskId?: string): void => {
+  const onUse = (agentId: string, thing: string, action: string, taskId?: string, fraction = 1): void => {
     const cfg = featuresOf(agentId);
     const w = options.world();
     const place = w.placeOf(agentId);
     const homeId = place?.kind === "home" ? place.id : undefined;
     const text = (thing + " " + action).toLowerCase();
     if (cfg.interoception) {
-      if (action === "eat") intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
+      if (action === "eat") intero.noteEat(agentId, fraction * (/\bsnack\b/.test(text) ? 0.45 : 0.75));
       if (action === "drink") intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
     }
     if (homeId && unpacking(action)) {

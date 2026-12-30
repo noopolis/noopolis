@@ -1,0 +1,92 @@
+import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace } from "@noopolis/model";
+import { setup } from "./society-autonomy-fixture.ts";
+import { createPantrySystem } from "./society-pantry.ts";
+import { createTasks, observeTaskEnd } from "./society-tasks.ts";
+import { useThing } from "./society-use.ts";
+import { mealSeconds } from "./society-work-progress.ts";
+
+function kitchen() {
+  const { world, view } = setup();
+  const fractions: number[] = [], consumed: unknown[] = [];
+  const pantry = createPantrySystem({ homes: ["flat"], seed: "meal",
+    log: (kind, fields) => { if (kind === "pantry-consumed") consumed.push(fields); } });
+  for (const food of ["fruit", "bread", "milk"]) while (pantry.consume("flat", food)) { /* empty */ }
+  pantry.restock("flat", [{ label: "bread", count: 1 }]);
+  consumed.length = 0;
+  const tasks = createTasks(world, observeTaskEnd(world, () => {}, () => {},
+    (_id, _thing, action, _task, fraction) => { if (action === "eat") fractions.push(fraction ?? 1); }, pantry.settle, () => ""));
+  const time = (sec: number) => {
+    view.tick = view.simTimeSec = sec;
+    view.simSecondsPerTick = 1;
+    return tasks.advance(sec);
+  };
+  time(0);
+  const eat = (id: string, requested = "eat") => {
+    world.of(id).spot = "kitchen";
+    return useThing(world, id, "table", requested, () => {}, {
+      checkHomeAction: tasks.occupied, reservePantry: (_agent, place, action, taskId) => pantry.reserve(place, action, taskId),
+      onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, portionSec) {
+        tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(portionSec && { portionSec }) });
+      },
+    });
+  };
+  return { time, world, tasks, eat, fractions, consumed };
+}
+
+it("uses a repeatable individual pace, taking account of a nearby departure without deciding to go", () => {
+  const pace = (id: string) => mealSeconds("meal", id, 450);
+  const times = ["lucia", "diego", "alma"].map(pace);
+  expect(times.every(t => t >= 480 && t <= 900)).toBe(true);
+  expect(new Set(times).size).toBeGreaterThan(1);
+  const plan = { home: "flat", day: [{ at: 451, to: "flat" }, { at: 455, to: "shop" }] };
+  expect(mealSeconds("meal", "lucia", 450.5, plan)).toBe(270);
+  expect(mealSeconds("meal", "lucia", 454.98, plan)).toBe(180);
+  expect(mealSeconds("meal", "lucia", 456, plan)).toBe(times[0]);
+  const { world, eat, tasks } = kitchen();
+  expect(eat("lucia")).toContain("You start");
+  expect(world.targets("lucia").dependent?.["use.action"]?.options?.table).toContain("eat for 5 min");
+  expect(tasks.current("lucia")?.durationSec).toBe(mealSeconds("auto-test", "lucia", 480));
+});
+
+it("takes only one portion and credits only time actually eaten across two breaks", () => {
+  const { world, time, tasks, eat, fractions, consumed } = kitchen();
+  expect(eat("lucia", "eat for 10 min")).toContain("600s");
+  expect(eat("diego")).toContain("No free portion");
+  time(150);
+  tasks.interrupt("lucia", "doorbell");
+  expect(fractions).toEqual([0.25]);
+  expect(consumed).toHaveLength(1);
+  time(170);
+  expect(eat("diego")).toContain("No free portion");
+  expect(eat("lucia", "eat for 10 min")).toContain("No free portion");
+  expect(eat("lucia")).toContain("450s remaining");
+  time(320);
+  tasks.interrupt("lucia", "got up");
+  time(330);
+  expect(eat("lucia")).toContain("300s remaining");
+  expect(time(629)).toEqual([]);
+  expect(time(630)).toEqual(["lucia"]);
+  expect(fractions).toEqual([0.25, 0.25, 0.5]);
+  expect(consumed).toHaveLength(1);
+  expect(eat("lucia")).toContain("No free portion");
+  const trace = buildBehaviorTrace({ worldEvents: world.record, durationSec: 640, simSecondsPerTick: 1 });
+  const { activity } = auditBehavior(trace);
+  expect(activity.errors).toEqual([]);
+  expect(activity.durations[0]).toMatchObject({ choice: { n: 1 }, remaining: { n: 2 }, completedActive: { p50: 600 } });
+});
+
+it("releases an untouched portion and never lets an old plate feed somebody else", () => {
+  const { eat, tasks, time, fractions, consumed } = kitchen();
+  eat("lucia");
+  tasks.interrupt("lucia", "cancelled");
+  expect(fractions).toEqual([]);
+  expect(consumed).toEqual([]);
+  expect(eat("diego")).toContain("You start");
+  time(45);
+  tasks.interrupt("diego", "left");
+  expect(consumed).toHaveLength(1);
+  time(1900);
+  expect(eat("diego")).toContain("No free portion");
+  expect(eat("lucia")).toContain("No free portion");
+});

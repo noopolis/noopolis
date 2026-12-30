@@ -84,3 +84,51 @@ it("does not draw someone back to a meal they just finished or suppress a direct
   world.speak("lucia", "Diego, where's the key?", "normal");
   expect(select(90)).toContain("diego");
 });
+
+it("lets company catch a diner's attention in a long quiet meal without ending it or compelling speech", () => {
+  const { autonomy, eat, select, world } = kitchen();
+  eat("lucia", 1, 900);
+  eat("diego", 2, 900);
+  eat("alma", 3, 900);
+  expect(select(100)).not.toContain("lucia");
+  const turns = [select(265), select(266), select(267)].flat();
+  expect(turns.filter(id => id !== "nico").sort()).toEqual(["alma", "diego", "lucia"]);
+  expect(autonomy.tasks.current("lucia")?.action).toBe("eat");
+  expect(world.record.some(e => e.kind === "say")).toBe(false);
+});
+
+it("does not interrupt a solitary meal, or a chosen quiet interval with someone present", () => {
+  const { autonomy, eat, select, world, advance } = kitchen();
+  eat("lucia", 1, 900);
+  for (const id of ["diego", "alma"]) world.of(id).spot = "living room";
+  expect(select(300)).not.toContain("lucia");
+  advance(301);
+  autonomy.noteOutcome("lucia", 301, false, false, "the toast");
+  world.of("diego").spot = "kitchen";
+  expect(select(302)).not.toContain("lucia");
+  expect(select(480)).not.toContain("lucia");
+  expect(autonomy.tasks.current("lucia")?.action).toBe("eat");
+});
+
+it("holds ordinary unsignalled opportunities while the room is occupied, including outside meals", () => {
+  const { select, world } = kitchen();
+  for (const id of ["lucia", "diego", "alma"]) world.of(id).spot = "living room";
+  for (const sec of [270, 271, 272]) expect(select(sec, ["alma"]).filter(id => id !== "nico")).toEqual([]);
+  const turns = [273, 274, 275].map(sec => select(sec).filter(id => id !== "nico"));
+  expect(turns.map(list => list.length)).toEqual([1, 1, 1]);
+  expect(turns.flat().sort()).toEqual(["alma", "diego", "lucia"]);
+  expect(select(276).filter(id => id !== "nico")).toEqual([]);
+});
+
+it("can interrupt a solitary meal for a planned departure without silently canceling it", () => {
+  const { agents, eat, world, select, autonomy } = kitchen();
+  const lucia = agents.find(a => a.id === "lucia");
+  if (!lucia) throw Error("missing diner");
+  lucia.day = [{ at: 481, to: "shop" }];
+  for (const id of ["diego", "alma"]) world.of(id).spot = "living room";
+  eat("lucia", 1, 900);
+  expect(select(1)).not.toContain("lucia");
+  expect(select(20)).toContain("lucia");
+  expect(select(30)).not.toContain("lucia");
+  expect(autonomy.tasks.current("lucia")?.taskId).toBe("lucia-meal");
+});

@@ -73,7 +73,8 @@ it("lets the agent choose the length of a work period and keeps a real deadline 
   for (const bad of ["read for 0 min", "read for 121 min", "read for -5 min", "read for 1.5 min"]) {
     expect(matchHomeProp("living room", "sofa", bad)).toMatchObject({ ok: false });
   }
-  expect(matchHomeProp("kitchen", "table", "eat for 1 minute")).toMatchObject({ ok: false });
+  expect(matchHomeProp("kitchen", "table", "eat for 1 minute")).toMatchObject({ ok: true, selected: true, durationSec: 60 });
+  expect(matchHomeProp("kitchen", "table", "eat for 61 minutes")).toMatchObject({ ok: false });
   expect(matchHomeProp("kitchen", "kettle", "make mate for 1 minute")).toMatchObject({ ok: false });
 });
 
@@ -91,8 +92,8 @@ it("never carries work across people, locations, resets, stale plans or consumed
     progress.pause(task, 95);
     expect(start({}, at).durationSec).toBe(90);
   }
-  progress.pause({ ...task, action: "eat" }, 95);
-  expect(start({ action: "eat" }).durationSec).toBe(90);
+  progress.pause({ ...task, action: "cook" }, 95);
+  expect(start({ action: "cook" }).durationSec).toBe(90);
   progress.pause(task, 95);
   progress.reset();
   expect(start().durationSec).toBe(90);

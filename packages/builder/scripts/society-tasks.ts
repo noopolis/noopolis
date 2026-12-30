@@ -6,7 +6,7 @@ import { EXCLUSIVE, type HomeTask } from "./society-task-state.ts";
 export type { HomeTask } from "./society-task-state.ts";
 export type HomeActionEvent = Omit<HomeTask, "startedSec"> & { kind: "home-action" };
 export type TaskStatus = "completed" | "interrupted";
-export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string) => void;
+export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string, elapsedSec?: number) => void;
 
 function stillHasTools(world: World, task: HomeTask) {
   const ctx = world.propContext(task.agent);
@@ -25,7 +25,7 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     const expectsUnpack = !!notify && unpacking(task.action) && status === "completed";
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
     if (status === "completed") onFinished?.(task);
-    notify?.(task, status, reason);
+    notify?.(task, status, reason, Math.max(0, now - task.startedSec));
     if (!task.prop || !EXCLUSIVE.has(task.prop)) return;
     for (const [id, other] of world.state) {
       if (id === agent || !other.waitingFor || world.sleeping(id) || world.placeOf(id)?.id !== task.place || world.roomOf(id) !== task.room) continue;
@@ -82,19 +82,24 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
 export function observeTaskEnd(
   world: World, post: (event: HomeActionEvent) => void,
   onCognition: (id: string, event: CognitionFeedEntry) => void,
-  onUse: (agent: string, thing: string, action: string, taskId: string) => void,
+  onUse: (agent: string, thing: string, action: string, taskId: string, fraction?: number) => void,
   finishPantry: (taskId: string, completed: boolean) => void, inspectPantry: (id: string, home: string) => string,
 ): TaskObserver {
-  return (task, status, reason) => {
+  return (task, status, reason, elapsed = 0) => {
     const { agent, taskId, place, room, prop, action } = task;
-    finishPantry(taskId, status === "completed");
+    // Once someone has actually eaten from a serving it cannot go back into stock.
+    // The remaining food stays with that diner if they resume at the same table.
+    const eating = action === "eat";
+    const spent = status === "completed" ? task.durationSec : Math.min(elapsed, task.durationSec);
+    finishPantry(taskId, status === "completed" || (eating && spent > 0));
+    if (eating && spent > 0) onUse(agent, prop, action, taskId, spent / (task.portionSec ?? task.durationSec));
     if (status === "completed") {
       if (prop === "kettle") finishKettle(world, agent, place, action);
       if (action === "check fridge") {
         const contents = inspectPantry(agent, place);
         if (contents) world.of(agent).notes.push(contents);
       }
-      onUse(agent, prop, action, taskId);
+      if (!eating) onUse(agent, prop, action, taskId);
     }
     const note = status === "completed" ? "Finished" : "Stopped (" + reason + ")";
     world.of(agent).notes.push(`${note}: ${action} at the ${prop}.`);
