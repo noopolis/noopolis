@@ -128,12 +128,12 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       return { models: meshes.map((mesh) => ({ ...model(mesh), ...(wet && (mesh === body.part("cavea") ? { first: SAND_CORNERS } : mesh === body.part("masts") && ROPES)) })), out: awning.out, moving: awning.moving || t !== undefined, ships: word, groundCut: scene?.groundCut };
     },
     people: (camera, now, open) => {
-      const t = open ? undefined : second(), inShow = ships && t !== undefined ? ships.show.people(camera, t, out) : [], stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
+      const t = open ? undefined : second(), { items: inShow, crew } = ships && t !== undefined ? ships.show.people(camera, t, out, romans) : { items: [], crew: [] }, stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
       const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
       const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;
       const hidden = (x: number, y: number, z: number, up = 0): boolean => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + up, z)));
-      romans = seatHouse(map, b, camera, now, stir, hidden, redraw);
+      romans = seatHouse(map, b, camera, now, stir, hidden, redraw, crew);
       if (romans || house && farHouse(camera)) return { poses: [], items: inShow };
       const stands = drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, now, emit, view, stir); } }, camera, (x, y, z) => hidden(x, y, z, HEAD));
       return inShow.length ? { poses: stands.poses, items: [...stands.items, ...inShow] } : stands;

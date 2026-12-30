@@ -28,7 +28,8 @@ export * from "./street-car-catalog.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
 export * from "./car-riders.ts";
 export * from "./ground-shader.ts";
-export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampField, type LampSource } from "./lamp-field.ts";
+export { shopFrontsOf } from "./shop-surface.ts";
+export { boundsRound, FIELD_TEXEL, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type FieldGround, type LampField, type LampSource, type LitFront } from "./lamp-field.ts";
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";
@@ -84,3 +85,4 @@ export { LandmarkGlbLayer, landmarkState, noteLandmark, type LandmarkSource } fr
 export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms, type GiUniforms } from "./landmark-gi-lightmap.ts";
 export { COLOSSEUM_AXIS, COLOSSEUM_ROUND, FORA, TRAJAN_SQUARE } from "./rome-ground-chunks.ts";
 export { CLAY_RED, CLOTH_SLACK, ROME_CLOTH_HUES, ROME_KERB_HUES, ROME_TIMBER_HUES } from "./rome-wall-chunks.ts";
+export { FlatLayer, flatDetail, flatPreload } from "./flat-detail.ts";

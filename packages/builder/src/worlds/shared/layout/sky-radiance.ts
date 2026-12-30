@@ -15,6 +15,8 @@ export interface SkySetup {
   // How strongly the moon lights the night sky, 0 to 1.
   moon: number;
   air: AirLevels;
+  // How far the eye has set itself to the lamps of a lit street below, 0 to 1: the sky over them is darker and greyer.
+  lamps?: number;
 }
 
 // Red, green and blue as 680, 550 and 440 nm.
@@ -103,7 +105,7 @@ function exposureFor(s: SkySetup): number {
   const lum = (c: Rgb): number => 0.2 * c[0] + 0.7 * c[1] + 0.1 * c[2];
   const deck = lum(parts.sunlit) * 0.12 * (0.72 - 0.34 * s.air.dark), clear = lum(parts.clear);
   const zenith = clear + s.air.cover * (deck - clear) + 1e-6;
-  return 0.8 * Math.min(24, Math.max(1, (0.35 / zenith) ** 0.7));
+  return 0.8 * Math.min(24, Math.max(1, (0.35 / zenith) ** 0.7)) * (1 - 0.32 * (s.lamps ?? 0));
 }
 
 // The sky's colour, straight RGB 0 to 1, looking along the unit vector `dir`; rays under the horizon see its haze.
@@ -124,8 +126,12 @@ export function skyRadiance(dir: Vec3, s: SkySetup, exposure = exposureFor(s), o
     let c = (parts.clear[i] ?? 0) + seen * (cloud - (parts.clear[i] ?? 0));
     // The night: starlight and airglow, the moon's blue, and the city's light thrown back by haze and cloud.
     const glow = a.glowLevel * (a.glow[i] ?? 0) * (0.3 + 0.7 * Math.exp(-mu * 5)) * (0.25 + 2.2 * seen + 0.6 * Math.min(1, 4000 / a.visibility));
-    c += night * (0.0003 * (NIGHT[i] ?? 0) + s.moon * 0.004 * (MOON[i] ?? 0) + 0.0035 * glow);
+    c += night * (0.0003 * (NIGHT[i] ?? 0) + s.moon * (1 - 0.7 * (s.lamps ?? 0)) * 0.004 * (MOON[i] ?? 0) + 0.0035 * glow);
     v[i] = c;
+  }
+  if (s.lamps) {
+    const y = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    for (let i = 0; i < 3; i++) v[i] = v[i]! + (y - v[i]!) * 0.55 * s.lamps;
   }
   return tone(v, exposure, blueSaturation(a), out);
 }

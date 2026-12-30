@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode } from "../layout/index.ts";
 import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import type { SceneFrame } from "./scene-frame.ts";
-import { shopCells, ShopSurface } from "./shop-surface.ts";
+import { shopCells, shopFrontsOf, ShopSurface } from "./shop-surface.ts";
 
 const { fronts } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../registry/cities/berlin/shops.json"), "utf8")) as { fronts: number[] };
 const rows = Array.from({ length: fronts.length / 5 }, (_, i) => fronts.slice(i * 5, i * 5 + 5) as [number, number, number, number, number]);
@@ -53,5 +53,8 @@ test("only the Detailed look knows shops", () => {
     surface.update(frame, "detailed");
     assert.equal(asked.length, 1);
     assert.match(asked[0]!, /cities\/berlin\/shops\.json$/);
+    // The lamps of the night ask for the same file: one request for both.
+    assert.ok(shopFrontsOf("berlin"));
+    assert.equal(asked.length, 1);
   } finally { globalThis.fetch = real; }
 });

@@ -1,5 +1,6 @@
 // What a frame of the city hands to the library people: who stands where, and what draws them once their file is in.
 import type { BufferGeometry, Camera, IUniform, Material, Object3D, WebGLRenderer } from "three";
+import type { OutfitId } from "@noopolis/model";
 import type { AxisView, Point, SceneCamera } from "../../layout/index.ts";
 import type { ProfileLook } from "../../../core/index.ts";
 import type { LibraryPerson, PeopleData } from "./pack.ts";
@@ -45,6 +46,8 @@ export interface Figure {
   profile?: ProfileLook | undefined;
   /** Who they are and what they wear, where the place settles it. */
   wears?: Choice | undefined;
+  /** How a scene has posed them (puppet.ts), instead of a motion for `act`; and what they bear, posed in the same way. */
+  pose?: Float32Array; bears?: { readonly wears: Choice; readonly pose: Float32Array } | undefined;
   /** At a formal table: in business clothes, or as the library person named here. */
   formal?: boolean | string;
   /** A venue may limit the available clothes or choose a particular person. */
@@ -61,9 +64,14 @@ export interface PeopleDraws {
 export interface Library {
   readonly data: PeopleData;
   readonly Crowd: new (data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera) => PeopleDraws;
+  /** Who somebody is by their outfit, where all dress of this library is of one period; undefined where it has none for it. */
+  readonly dress?: ((id: string, outfit: OutfitId | undefined) => Choice | undefined) | undefined;
   /** The top of a figure's head in the world at `seconds` (crown.ts). */
   readonly crown: (f: Figure, data: PeopleData, seconds: number, camera: Pick<SceneCamera, "down">) => Point;
 }
 
-/** The canvases whose card holds the people: set by what draws them, read before the crowd wears them (gate.ts). */
-export const holding = new WeakSet<object>();
+/** The people the card of a canvas holds: set by what draws them, read before the crowd wears them (gate.ts). */
+export const holding = new WeakMap<object, PeopleData>();
+
+/** The Romans once their file is in, and who a building of theirs puts into the next picture; the painter takes those out. */
+export const guest: { library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[] } | undefined } = {};

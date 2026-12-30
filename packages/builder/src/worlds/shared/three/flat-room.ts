@@ -1,0 +1,275 @@
+import { Scene, type Camera, type Mesh, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
+import { linenAt, linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
+import type { BodyTraffic } from "./body-parts.ts";
+import type { TrafficItem } from "./scene-input.ts";
+import { Fittings } from "./flat-fittings.ts";
+import { keepsakes } from "./flat-keepsakes.ts";
+import { FlatTasks } from "./flat-tasks.ts";
+import { FlatPeople } from "./flat-people.ts";
+import { flatMaterial } from "./flat-finish.ts";
+import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
+import { Fabric, type Vertex } from "./linen-geometry.ts";
+import { mattress, mattressPatches, pillowPatches, pillows, weights } from "./linen-pad.ts";
+
+class Bed {
+  readonly pad: Fabric;
+  readonly sheet: Fabric;
+  readonly basket: Fabric;
+  private rest = "";
+  private readonly width: number;
+
+  private readonly rise: number;
+  private readonly metre: number;
+
+  constructor(state: LinenState, material: RawShaderMaterial, flat: OpenFlat) {
+    const { keeper, berths } = state.plan;
+    const { width, unit } = linenFrame(keeper);
+    this.width = width;
+    this.metre = roomMetre(flat);
+    this.rise = flat.lockdown ? (mattressTop * roomMetre(flat) - keeper.cover.height) / unit : 0;
+    this.pad = new Fabric([...mattressPatches, ...pillowPatches(berths.length)], keeper, material);
+    this.sheet = new Fabric(coverPatches, keeper, material);
+    this.basket = new Fabric(basketPatches, keeper, material);
+  }
+  // Thicken the mattress above the existing slats. The bottom seam stays on the frame.
+  private raised(write: Vertex): Vertex {
+    if (!this.rise) return write;
+    return (x, y, z, rgb, shade, breathing) =>
+      write(x, y + this.rise * Math.min(1, Math.max(0, (y + .154) / .12)), z, rgb, shade, breathing);
+  }
+
+  emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
+    const loads = weights(state, people, this.metre), width = this.width;
+    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear])].join(",");
+    const changed = rest !== this.rest;
+    if (changed) {
+      this.rest = rest;
+      this.pad.update(write => {
+        const point = this.raised(write); mattress(point, width, loads, state.gather); pillows(point, loads, width, state.straight); });
+      if (state.plan.habit === "wash") this.basket.update(point => laundry(point, width, state));
+    }
+    const still = loads.every(p => p.fold === 1);
+    const covered = state.stage !== "bare" && (state.stage !== "stripping" || state.gather < .96);
+    if (covered && changed) this.sheet.update(point => drape(this.raised(point), width, state, loads, 0));
+    if (covered && !still) this.sheet.breathe(seconds);
+    list.push(this.pad.mesh);
+    if (covered) list.push(this.sheet.mesh);
+    if (state.plan.habit === "wash") list.push(this.basket.mesh);
+  }
+  dispose(): void { this.sheet.dispose(); this.pad.dispose(); this.basket.dispose(); }
+}
+
+import { primeRoom, RoomFade } from "./flat-fade.ts";
+import { DiningSet, dining, mattressTop, roomMetre } from "./flat-furniture.ts";
+
+interface WarmJob { mesh: Mesh; state: "queued" | "compiling" | "compiled" }
+
+export class FlatRoom {
+  readonly fade = new RoomFade();
+  readonly dining = new DiningSet();
+  readonly replaced = new Set<string>();
+
+  surface!: RawShaderMaterial;
+  private cotton?: RawShaderMaterial;
+  private trim!: RawShaderMaterial;
+  private readonly fittings = new Fittings();
+  readonly tasks = new FlatTasks();
+  readonly people = new FlatPeople();
+  private ornaments: ReturnType<typeof keepsakes> = [];
+  private readonly beds = new Map<string, Bed>();
+  private readonly asleep = new Map<string, BedMotion>();
+  private readonly warmQueue: WarmJob[] = [];
+  private readonly probe = new Scene();
+  private stage = 0;
+  private dropStage = 0;
+  private live = false;
+  private flat!: OpenFlat;
+  private seconds = 0;
+
+  prepare(flat: OpenFlat): void {
+    if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
+    this.flat = flat;
+    this.replaced.clear();
+    for (const { plan } of flat.beds) {
+      this.replaced.add("bedding/" + plan.keeper.cover.id + "/pad");
+      this.replaced.add("bedding/" + plan.keeper.cover.id + "/sheet");
+    }
+    if (!flat.lockdown) return;
+    for (const name of dining) this.replaced.add(name);
+    for (const f of flat.fixtures) {
+      if (!f.id || (f.name !== "cooker-60" && f.name !== "basin" && f.name !== "sink-60")) continue;
+      this.replaced.add(f.id + "/trim");
+      this.replaced.add(f.id + "/on");
+    }
+  }
+
+  get ready(): boolean {
+    if (!this.live) return !this.flat.lockdown || this.people.ready;
+    return this.stage >= 4 && !this.warmQueue.length && (!this.flat.lockdown || (this.people.ready && !this.fade.warming));
+  }
+
+  mask(id: string, holder: Object3D): void {
+    if (this.fade.active && this.people.showing(id)) this.fade.mask(holder);
+    else if (this.flat?.lockdown) this.fade.watch(holder);
+  }
+
+  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
+    if (this.flat !== flat) this.prepare(flat);
+    this.seconds = seconds;
+    this.asleep.clear();
+    for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
+    return this.people.update(this.tasks.update(flat, traffic, posed, seconds), this.asleep, seconds, flat);
+  }
+
+  private queueWarm(mesh: Mesh | undefined): void {
+    if (mesh) this.warmQueue.push({ mesh, state: "queued" });
+  }
+
+  private buildStep(base: RawShaderMaterial, renderer?: WebGLRenderer): void {
+    const keeper = this.flat.beds[0]!.plan.keeper;
+    if (this.stage === 0) {
+      this.surface = flatMaterial(base, keeper, false);
+      this.trim = flatMaterial(base, keeper, false, true);
+      this.cotton = flatMaterial(base, keeper, true);
+      for (const m of [this.surface, this.trim, this.cotton]) m.uniforms["lodFade"] = this.fade.near;
+      if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
+      this.stage = 1;
+      if (this.live) return;
+    }
+    if (this.stage === 1) {
+      if (this.flat.lockdown) {
+        this.ornaments = keepsakes(this.flat, this.surface);
+        this.queueWarm(this.ornaments[0]);
+      }
+      this.stage = 2;
+      if (this.live) return;
+    }
+    if (this.stage === 2) {
+      for (const state of this.flat.beds) {
+        const id = state.plan.keeper.cover.id;
+        if (!this.beds.has(id)) {
+          const bed = new Bed(state, this.cotton!, this.flat);
+          this.beds.set(id, bed);
+          if (this.live) {
+            const warmList: Object3D[] = [];
+            bed.emit(warmList, state, this.asleep, this.seconds);
+            this.queueWarm(bed.pad.mesh);
+          }
+        }
+      }
+      this.stage = 3;
+      if (this.live) return;
+    }
+    if (this.stage === 3) {
+      if (this.live && this.flat.lockdown) {
+        for (const mesh of this.fittings.warm(this.flat.fixtures, this.trim)) this.queueWarm(mesh);
+        this.queueWarm(this.tasks.warm(this.flat.fixtures, this.trim));
+      }
+      this.stage = 4;
+    }
+  }
+
+  emit(list: Object3D[], base: RawShaderMaterial, renderer?: WebGLRenderer): void {
+    if (!this.flat.beds.length) return;
+    this.live = typeof renderer?.compileAsync === "function";
+    if (this.stage < 4) this.buildStep(base, renderer);
+    if (renderer && this.flat.lockdown && this.surface) this.people.load(this.surface, renderer);
+    if (renderer && !this.fade.near.value) return;
+    this.people.emit(list, this.surface);
+    this.dining.emit(list, this.surface);
+    list.push(...this.ornaments);
+    if (this.flat.lockdown) for (const f of this.flat.fixtures) {
+      if (f.id && (f.name === "cooker-60" || f.name === "basin" || f.name === "sink-60")) this.fittings.emit(list, f, this.tasks.using(f), this.seconds, this.trim);
+    }
+    this.tasks.emit(list, this.trim);
+    for (const state of this.flat.beds) {
+      const id = state.plan.keeper.cover.id;
+      let bed = this.beds.get(id);
+      if (!bed) this.beds.set(id, bed = new Bed(state, this.cotton!, this.flat));
+      const { plan, stage } = state;
+      const waiting = (stage === "making" || stage === "fresh" || stage === "stripping") && !this.tasks.tending.has(plan.keeper.id);
+      const still = waiting ? linenAt(plan, (stage === "fresh" ? plan.replace : plan.start) - .1) : state;
+      bed.emit(list, still, this.asleep, this.seconds);
+    }
+  }
+
+  /** Compile and prime at most one flat shader/PSO per frame inside the active render target. */
+  prime(renderer: WebGLRenderer, camera: Camera): void {
+    if (!this.live) return;
+    const head = this.warmQueue[0];
+    if (head) {
+      if (head.state === "queued") {
+        head.state = "compiling";
+        this.probe.children = [head.mesh];
+        let p: Promise<unknown>;
+        try { p = renderer.compileAsync(this.probe, camera); } finally { this.probe.children = []; }
+        void p.then(() => { head.state = "compiled"; }, () => { head.state = "compiled"; });
+      } else if (head.state === "compiled") {
+        this.probe.children = [head.mesh];
+        try {
+          primeRoom(renderer, camera, this.probe, head.mesh);
+        } finally {
+          this.probe.children = [];
+        }
+        this.warmQueue.shift();
+      }
+      return;
+    }
+    if (this.flat?.lockdown) {
+      if (this.people.warmStep(renderer, camera, this.probe)) return;
+      this.fade.warmStep(renderer, camera);
+    }
+  }
+
+  /** Release held GPU pieces one small group per frame once the camera stays away. */
+  releaseStep(): boolean {
+    if (this.dropStage === 0) {
+      if (this.people.releaseOne()) this.dropStage = 1;
+      return false;
+    }
+    if (this.dropStage === 1) {
+      for (const bed of this.beds.values()) bed.dispose();
+      this.beds.clear();
+      this.dropStage = 2;
+      return false;
+    }
+    if (this.dropStage === 2) {
+      this.fittings.dispose();
+      this.tasks.dispose();
+      this.dropStage = 3;
+      return false;
+    }
+    if (this.dropStage === 3) {
+      this.dining.dispose();
+      for (const mesh of this.ornaments) mesh.geometry.dispose();
+      this.ornaments = [];
+      this.trim?.dispose(); this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
+      this.warmQueue.length = 0;
+      this.stage = 0;
+      this.dropStage = 4;
+      return false;
+    }
+    this.fade.dispose();
+    this.dropStage = 0;
+    return true;
+  }
+
+  private releaseFixtures(): void {
+    this.dining.dispose();
+    for (const bed of this.beds.values()) bed.dispose();
+    for (const mesh of this.ornaments) mesh.geometry.dispose();
+    this.ornaments = [];
+    this.beds.clear(); this.tasks.dispose();
+    this.fittings.dispose(); this.trim?.dispose();
+    this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
+    this.warmQueue.length = 0;
+    this.stage = 0;
+  }
+
+  dispose(): void {
+    this.fade.dispose();
+    this.people.dispose();
+    this.releaseFixtures();
+    this.dropStage = 0;
+  }
+}
