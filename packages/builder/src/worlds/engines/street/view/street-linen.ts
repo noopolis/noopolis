@@ -80,7 +80,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (keeper !== plan.keeper) state.plan = { ...plan, keeper };
       return state;
     });
-    cut.flat = { beds: states, fixtures, near, preload, lockdown };
+    cut.flat = { beds: states, fixtures, near, preload, lockdown, floor: cut.inside, eye: camera.perspective?.eye };
     if (lockdown && near) {
       const night = new Set<string>();
       for (const [id, home] of homes) if (minute < wake(schedule, home, id) + 6) night.add(id);

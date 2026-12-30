@@ -30,11 +30,9 @@ function surround(): BufferGeometry {
 
 export function washstand(): Pieces {
   const p = new Pieces();
-  // The door fronts stay in the kit. Hollow sides leave room for the bottom of the bowl.
+  // Hollow sides leave room for the bottom of the bowl.
   for (const side of [-1, 1]) p.box(0xd1cabc, side * .215, -.266, -.012, .018, .463, .339);
   p.box(0xc9c4b8, 0, -.269, -.168, .412, .467, .015);
-  // Keep the glass ledge beneath the toothbrush cup and leave room for the lever.
-  p.box(0xb9cbd0, .103, .1035, -.148, .131, .0085, .087);
   p.add(surround(), ceramic, 0, 0, 0);
   p.vessel(ceramic, 0, drain, [[.115, -.092], [.18, -.091], [.32, -.088], [.5, -.081], [.69, -.069],
     [.8, -.055], [.87, -.036], [.91, -.018], [.935, -.004], [.96, .002], [.98, .004], [1, .004]].reverse(), .162, .115, 2.45);
