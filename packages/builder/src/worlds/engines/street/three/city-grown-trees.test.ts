@@ -61,10 +61,10 @@ test("a leaf keeps its size in metres on a young tree and on an old one", async 
     for (let i = 9; i < tree.twigs.length; i += 11) area += tree.twigs[i]! ** 2;
     for (const metres of [4, 6, 9, 12, 15, 20, 24].filter(m => m < 14 || TREE_FORMS[kind as DrawnKind].heightM > 9)) for (const close of [true, false]) {
       const built = grownHeight(metres), model = grownModel(tree, kind, "full", close, false, built), at = leaves(model);
-      const size = at.map(i => {
-        const long = Math.hypot(model[i + 12]! - model[i + 6]!, model[i + 13]! - model[i + 7]!, model[i + 14]! - model[i + 8]!);
-        return long * metres / SHOWN[Math.floor((model[i + 5]! - 512) / 2)]!;
-      }).sort((a, b) => a - b)[at.length >> 1]!;
+      const long = at.map(i => Math.hypot(model[i + 12]! - model[i + 6]!, model[i + 13]! - model[i + 7]!, model[i + 14]! - model[i + 8]!));
+      const size = at.map((i, k) => long[k]! * metres / SHOWN[Math.floor((model[i + 5]! - 512) / 2)]!).sort((a, b) => a - b)[at.length >> 1]!;
+      // A tall beech has no twigs left for it.
+      if (look.bough && metres < 14) assert.ok(long.reduce((sum, l) => sum + l * l, 0) / area > 1.2, `${kind} ${metres} m: a dense crown`);
       // The leaf of a maple is the plane's at three quarters, a cherry's is longer than the elm's.
       const real = kind === "maple" ? .75 : kind === "cherry" || kind === "blossom" ? 1.44 : 1, most = close ? 1.45 : 2.5;
       assert.ok(size / real > .68 && size / real < most, `${kind} ${metres} m ${close}: ${size / real}`);
