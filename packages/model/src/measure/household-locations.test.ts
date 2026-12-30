@@ -54,11 +54,11 @@ it("shows position as well as common room, keeping event and body accounts indep
   const kitchen = { ...span("open room", 1, 3), zone: "kitchen" };
   const t = trace([living, kitchen],
     { ...move, room: "open room", spot: "kitchen" },
-    { ...say, room: "open room", zone: "living room" },
+    { ...say, spot: "living room", room: "open room", zone: "living room" },
     { ...at, kind: "task_end", status: "completed", room: "open room", zone: "kitchen", action: "eat" },
-    { ...say, tick: 2, line: "other", room: "open room", text: "Thanks." });
+    { ...say, tick: 2, line: "other", spot: "", room: "open room", text: "Thanks." });
   const script = renderScreenplay(t, { observableOnly: true });
-  expect(script).toContain("[flat/open room · living room] *a seen");
+  expect(script).toContain("[flat/open room · living room · arrival spot doorway] *a seen");
   expect(script).toContain("[flat/open room · kitchen] *a walks to kitchen");
   expect(script).toContain("[flat/open room · kitchen] *a seen");
   expect(script).toContain("[flat/open room · kitchen] *a completed eat");
