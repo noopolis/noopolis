@@ -72,7 +72,7 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
       }
       const match = pending.findIndex(e => e.agent === from && e.text === text);
       const messageId = match >= 0 ? pending.splice(match, 1)[0]?.messageId : undefined;
-      world.log("phone-presented", { agent: id, from, sender: options.via === "read" ? name : sender, via: options.via, text, ...(messageId ? { messageId } : {}) });
+      world.log("phone-presented", { agent: id, presentedSec: world.seconds(), from, sender: options.via === "read" ? name : sender, via: options.via, text, ...(messageId ? { messageId } : {}) });
       options.onNew?.(from, id, text);
     }
     world.setCursor(id, room, page.messages.length);

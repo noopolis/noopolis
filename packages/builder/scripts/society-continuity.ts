@@ -1,3 +1,4 @@
+import { earlierText } from "./society-earlier-text.ts";
 import { earlierExchange } from "./society-earlier-exchange.ts";
 import { TEXT_ONLY } from "./society-phone.ts";
 import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
@@ -139,6 +140,11 @@ export function recentExperience(world: World, id: string, minute: number, prese
     if (e.kind === "say" && typeof e.text === "string" && agreement.test(e.text) && remarks.length < 2) {
       remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
     }
+  }
+  const earlier = earlierText(record, id, world.of(id).said.at(-1), world.seconds());
+  if (earlier) {
+    const quote = earlier.time + " " + episodicNote(world, earlier);
+    if (!messages.includes(quote) && !physical.includes(quote)) messages.push(quote);
   }
   return [...physical.reverse(), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
 }
