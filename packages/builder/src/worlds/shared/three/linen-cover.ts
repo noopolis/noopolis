@@ -26,42 +26,56 @@ export function hamper(state: LinenState, half: number): [number, number] {
 
 export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number, fitted = false): void {
   const { straight, gather } = state, half = width * .5;
-  const left = people.find(p => p.side < 0) ?? people[0]!;
-  const right = people.find(p => p.side > 0) ?? left, edge = state.plan.keeper.cover.edge;
+  const sorted = [...people].sort((a, b) => a.x - b.x);
+  const edge = state.plan.keeper.cover.edge;
   const [bx, bz] = hamper(state, half);
   const scrunch = smooth(.05, .61, gather), release = smooth(.7, .97, gather);
   const draw = Math.sin(Math.PI * straight), tuck = state.stage === "fresh" ? 1 - straight : 0;
-  const loaded = people.some(p => p.fold < 1);
+  const left = sorted[0]!, right = sorted[sorted.length - 1]!;
+  const loaded = sorted.some(p => p.fold < 1);
   const breath = Math.sin(seconds * .92), metre = left.metre ?? 1;
-  const shared = fitted && left !== right && loaded;
+  const shared = fitted && sorted.length === 2 && loaded;
   for (let i = 0, k = 0; i <= cols; i++) {
-    const u = 2 * i / cols - 1, across = Math.abs(u), blend = smooth(-.35, .35, u);
-    const fold = lerp(left.fold, right.fold, blend);
+    const u = 2 * i / cols - 1, across = Math.abs(u);
+    let a = sorted[0]!, b = sorted[sorted.length - 1]!, blend = sorted.length === 1 ? 0 : smooth(-.35, .35, u);
+    const xBase = u * (half + .053);
+    if (sorted.length > 2) {
+      let idx = 0;
+      while (idx < sorted.length - 2 && xBase > sorted[idx + 1]!.x) idx++;
+      a = sorted[idx]!; b = sorted[idx + 1]!;
+      blend = b.x > a.x ? smooth(a.x, b.x, xBase) : 0;
+    }
+    const fold = lerp(a.fold, b.fold, blend);
     const rumple = fold * (1 - straight);
-    const turn = lerp(left.roll, right.roll, blend);
+    const turn = lerp(a.roll, b.roll, blend);
     const shoulder = loaded ? .064 + .267 * metre : .276;
     const reach = 1 - smooth(0, .6, Math.abs(u - edge));
     const loosened = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
       + .017 * turn * (1 - fold) + .023 * Math.sin(7 * u) * (1 - straight) - .08 * reach * draw;
-    const clear = lerp(left.clear ?? 0, right.clear ?? 0, blend);
+    const clear = lerp(a.clear ?? 0, b.clear ?? 0, blend);
     const hem = lerp(loosened, 1.49, clear);
-    const x = u * (half + .053) + .037 * turn * (1 - fold) * (1 - across) * (shared ? smooth(0, .24, across) : 1);
+    const x = xBase + .037 * turn * (1 - fold) * (1 - across) * (shared ? smooth(0, .24, across) : 1);
     const side = smooth(half - (fitted ? .006 : .041), half + .068, Math.abs(x)), drop = side ** 2 * .132;
     // The hem bridges the palms resting on the chest. The bent knee and the outside heel
     // have separate supports: the cloth falls between them when someone rolls over.
     const support = (p: Weight, shift: number, flat: number, fall: number) =>
       bell(Math.max(0, Math.abs(x - p.x - p.roll * shift) / p.scale - flat) / fall) * (1 - p.fold);
-    const turning = Math.abs(turn);
+    const turning = lerp(Math.abs(a.roll), Math.abs(b.roll), blend);
     // Between two occupied berths the cloth drops to the mattress. Leave space for
     // the inside arm while turning, then let the cloth settle again below the waist.
     const centre = Math.abs(x - (left.x + right.x) * .5);
     const slack = shared ? (1 - left.fold) * (1 - right.fold) : 0;
-    const rib = Math.max(support(left, .012, .132, .144), support(right, .012, .132, .144));
-    const hands = Math.max(support(left, .032, .195 - .107 * turning, .123), support(right, .032, .195 - .107 * turning, .123));
-    const knees = Math.max(support(left, .12, .157, .139), support(right, .12, .157, .139));
-    const feet = Math.max(support(left, .067, .15, .12), support(right, .067, .15, .12));
-    const elbows = Math.max(support(left, 0, .265, .17), support(right, 0, .265, .17));
-    const high = rib * (.374 + .119 * turning);
+    let rib = 0, hands = 0, knees = 0, feet = 0, elbows = 0, high = 0;
+    for (const p of sorted) {
+      const t = Math.abs(p.roll);
+      const r = support(p, .012, .132, .144);
+      rib = Math.max(rib, r);
+      high = Math.max(high, r * (.374 + .119 * t));
+      hands = Math.max(hands, support(p, .032, .195 - .107 * t, .123));
+      knees = Math.max(knees, support(p, .12, .157, .139));
+      feet = Math.max(feet, support(p, .067, .15, .12));
+      elbows = Math.max(elbows, support(p, 0, .265, .17));
+    }
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, fine = creases[k++]!, deep = creases[k++]!, ridge = creases[k++]!;
       const z = lerp(hem, 1.852, t) + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);

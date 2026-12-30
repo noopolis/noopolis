@@ -9,7 +9,7 @@ import {
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
 import { ancientTexture } from "./ancient-texture.ts"; import { POMPEII_DETAILED } from "./ancient-ground-chunks.ts";
-import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import { FallenLeaves } from "./fallen-leaves.ts"; import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
   groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
@@ -84,8 +84,8 @@ export class SceneMaterials {
     ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
     lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, nightLamp: { value: [...lamplight] as number[] }, streetNight: { value: 0 },
   };
-  private readonly detail = {
-    detailAmount: { value: 0 }, detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
+  readonly fallen = new FallenLeaves(); private readonly detail = {
+    detailAmount: { value: 0 }, detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] }, ...this.fallen.uniforms,
   };
 
   constructor(sky: SkyUniforms = {}) {
@@ -351,7 +351,7 @@ export class SceneMaterials {
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
     this.fadedPool.dispose();
-    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose();
+    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose(); this.fallen.dispose();
     this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }

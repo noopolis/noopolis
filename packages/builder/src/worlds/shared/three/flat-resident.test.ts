@@ -131,3 +131,49 @@ test("a keeper without a custom character bends all body parts together for the 
   tasks.update(flat, [], [part], 2);
   assert.equal(tasks.tending.size, 0);
 });
+
+test("when either near body cannot load, the old linen and old bodies stay without the new duvet", async () => {
+  setRenderLook("detailed");
+  const load = vi.mocked(loadResidentBody);
+  const plan = { keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" as const };
+  const renderer = { compileAsync: () => Promise.resolve() } as unknown as WebGLRenderer;
+  for (const mode of ["both-blocked", "one-blocked"] as const) {
+    load.mockReset();
+    if (mode === "both-blocked") load.mockRejectedValue(new Error("blocked jumper"));
+    else load.mockImplementation(async file => file === "jumper-white"
+      ? ({ ready: () => true, rows: { mesh: new Mesh() }, dispose: () => {} } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>)
+      : Promise.reject(new Error("blocked beige")));
+    for (const minute of [180, 1415]) {
+      const flat: OpenFlat = { beds: [linenAt(plan, minute)], fixtures: [], near: true, lockdown: true };
+      const layer = new FlatLayer(), base = new RawShaderMaterial(), objects: Object3D[] = [];
+      const oldDuvet = { id: "duvet/sleeper" } as unknown as TrafficItem;
+      const oldBody = { id: "sleeper" } as unknown as TrafficItem;
+      const bodies = () => ({ traffic: [oldBody, oldDuvet], pending: false });
+      try {
+        await vi.waitFor(() => assert.ok(layer.prepare(flat, [], bodies(), 0)));
+        const first = bodies();
+        const room = layer.prepare(flat, [], first, 0)!;
+        room.emit(objects, base, renderer);
+        await vi.waitFor(() => assert.ok(room.people.failed));
+        const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 500);
+        const after = bodies();
+        layer.prepare(flat, [], after, 0);
+        objects.length = 0;
+        room.emit(objects, base, renderer);
+        assert.equal(room.ready, false, `${mode} at ${minute}: room stays unready`);
+        assert.equal(layer.pending, false, `${mode} at ${minute}: stops spinning`);
+        assert.equal(objects.length, 0, `${mode} at ${minute}: emits no new duvet`);
+        assert.ok(!layer.visible(null, true)?.has("bedding/sleeper/pad"));
+        assert.ok(!layer.visible(null, true)?.has("bedding/sleeper/sheet"));
+        assert.ok(after.traffic.some(item => (item as { id?: string }).id === "duvet/sleeper"));
+        assert.ok(after.traffic.some(item => (item as { id?: string }).id === "sleeper"));
+        clock.mockRestore();
+      } finally {
+        layer.dispose();
+        base.dispose();
+      }
+    }
+  }
+  vi.restoreAllMocks();
+  setRenderLook("current");
+});
