@@ -87,6 +87,7 @@ const scriptTag = (id: string, code: string): string =>
   '<script type="text/plain" id="' + id + '">' + asciiScript(code).replace(/<\/script/gi, "<\\/script") + "</script>\n";
 
 async function offlineScripts(bundle: Bundle): Promise<string> {
+  const carFiles = new Set(await readdir(new URL("../src/worlds/shared/three/street-cars/", import.meta.url)));
   const workers = new Map<string, string>();
   const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
   const entry = chunks.find((file) => file.isEntry);
@@ -103,7 +104,8 @@ async function offlineScripts(bundle: Bundle): Promise<string> {
       .replace(fileAssetUrl, (_, name: string) => {
         const key = path.posix.join(dir, name);
         // Distance-loaded vehicles use binary files online. Keep their bytes in the offline page.
-        if (/-(?:close|near|mid|far)-[\w-]+\.glb$/.test(key)) {
+        const car = /^(.*-(?:close|near|mid|far))-[\w-]+\.glb$/.exec(path.posix.basename(key));
+        if (car && carFiles.has(car[1] + ".glb")) {
           const bytes = bundle[key]?.source;
           if (!bytes) throw Error("Missing offline model " + key);
           return 'new URL("data:model/gltf-binary;base64,' + Buffer.from(bytes).toString("base64") + '")';
