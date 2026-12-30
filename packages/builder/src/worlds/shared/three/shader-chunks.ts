@@ -1,4 +1,3 @@
-import { clayRows } from "./doral-clay.ts";
 // GLSL3 chunks for the scene shader, shared with the software painter's lamps and weather. Plain strings, no three.js import.
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader, ancientFinishId } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
@@ -219,8 +218,8 @@ void main(){
 #ifndef AUTHORED_SURFACE
   float garden=roofCover-${GARDEN_TAG}.,cover=garden<-.5?roofCover:0.,finish=cover-${FINISH_OFFSET}.; // A garden wall is plain paint but for Rome close up.
   vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover,N.y) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
-#ifdef RESORT_GROUNDS
-  if(cover>.5&&finish<.5&&inkBase.r>1.16*inkBase.g&&N.y>.16)${clayRows("lightPoint * 2.4", "N", "ink")}
+#ifdef ROOF_TILES
+  if(cover>.5&&finish<.5&&inkBase.r>1.16*inkBase.g&&N.y>.16) ROOF_TILES
 #endif
 #ifndef MODERN_ONLY
   if(cover>6.5 && finish<.5) ink=romeRoof(inkBase,lightPoint); // Rome in the Detailed look (rome-roofs.ts).

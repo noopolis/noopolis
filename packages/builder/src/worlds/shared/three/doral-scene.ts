@@ -1,5 +1,6 @@
 // The real Doral in the renderer: the entrance and the air picture (doral-entrance-host.ts) and the baked venues
 // (venue-glb-layer.ts), one behind the other. Only this city loads it (doral-scene-load.ts).
+import { clayRows } from "./doral-clay.ts";
 import type { Object3D, WebGLRenderer } from "three";
 import type { AxisView } from "./axis-camera.ts";
 import { DoralSceneHost } from "./doral-entrance-host.ts";
@@ -13,6 +14,7 @@ export { hallSpot } from "./venue-zones.ts";
 const BARE_UNDER = 18;
 
 export class DoralScene implements VenueScene {
+  readonly roofTiles = clayRows("lightPoint * 2.4", "N", "ink").replace(/\s+/g, " ");
   private readonly host: DoralSceneHost;
   private readonly venues: VenueGlbLayer;
 

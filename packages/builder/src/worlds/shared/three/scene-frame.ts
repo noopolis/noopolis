@@ -204,6 +204,7 @@ export interface VenueSpec {
 export interface PlainRest { readonly tiles: readonly TileDraw[]; readonly base: LayerDraw | null | undefined; readonly bare: boolean }
 /** Draws the finished models (doral-scene.ts), loaded with their city only. */
 export interface VenueScene {
+  readonly roofTiles?: string;
   hold(view: AxisView): boolean;
   begin(frame: SceneFrame): PlainRest;
   /** Adds the models lit by the scene; answers with everything that holds street cars. */

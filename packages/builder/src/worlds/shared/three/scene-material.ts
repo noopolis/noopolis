@@ -72,6 +72,7 @@ export class SceneMaterials {
   private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
+  roofTiles: string | undefined;
   groundPatch: ((source: string) => string) | undefined;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
@@ -239,6 +240,7 @@ export class SceneMaterials {
     return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : "") + this.night(still), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
       if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1, ...(indoor === "grounds" && { RESORT_GROUNDS: 1 }) };
+      if (still && indoor === "grounds" && this.roofTiles) material.defines!["ROOF_TILES"] = this.roofTiles;
       if (traffic && pass === "solid" && !skin) material.defines = { ...material.defines, UNSKINNED: 1 };
       this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor === true ? 1 : 0 });
       return material;
