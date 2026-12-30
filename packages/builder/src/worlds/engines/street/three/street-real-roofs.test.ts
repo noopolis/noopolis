@@ -66,7 +66,7 @@ it("keeps scene monuments visible while streamed roofs refine and hides them via
   const scene = {
     mesh: { backdrop: plain, culledSpans: [span] },
     monuments: new Set([12]),
-    *roofed() { return roofed; },
+    *roofed() { yield; return roofed; },
   } as unknown as RoofedScene;
   const roofs = realRoofs("berlin");
   expect(await roofs.dress(scene)).toBe(true);
