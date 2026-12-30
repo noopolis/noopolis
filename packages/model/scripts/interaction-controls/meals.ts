@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { unzipSync } from "fflate";
+import { householdPairs } from "../../src/measure/household-presence.ts";
 import { sharedMeals } from "../../src/measure/shared-meals.ts";
 import type { BodySpan } from "../../src/measure/behavior-types.ts";
 import { buildBehaviorTrace } from "../../src/measure/behavior-trace.ts";
@@ -65,32 +66,45 @@ function spans(values: Uint8Array, agent: string, step: number, room: string) {
 }
 
 function check(a: Uint8Array, b: Uint8Array, step: number) {
-  let overlap = 0, union = 0, same = 0, omit = -1, lost = 0;
+  let overlap = 0, union = 0, same = 0, omit = -1, lost = 0, run = 0, longest = 0;
   for (let i = 0; i < day; i += step) {
     const first = meal(a[i] ?? 0), second = meal(b[i] ?? 0);
     if (first || second) union += step;
     if (first && second) {
       if (omit === -1) omit = i;
       if (i < omit + 60) lost += step;
+      run += step;
+      longest = Math.max(longest, run);
       overlap += step;
       if (a[i] === b[i]) same += step;
-    }
+    } else run = 0;
   }
   const first = spans(a, "p", step, "test");
-  const read = (other: BodySpan[]) => sharedMeals(buildBehaviorTrace({
-    worldEvents: [], simSecondsPerTick: step, durationSec: day, body: { frames: day / step, spans: [...first, ...other] },
-  }));
-  const together = read(spans(b, "q", step, "test"));
+  const read = (other: BodySpan[], expected: number, distinct = false) => {
+    const trace = buildBehaviorTrace({
+      worldEvents: [], simSecondsPerTick: step, durationSec: day, body: { frames: day / step, spans: [...first, ...other] },
+    });
+    const pair = householdPairs({ ...trace, households: [{ home: "test", members: ["p", "q"], children: [] }] })[0];
+    assert(pair);
+    // Only the meal labels are supplied. Everything else must remain missing.
+    assert.equal(pair.seconds.missing, day - expected);
+    assert.equal(pair.seconds.differentRooms, distinct ? expected : 0);
+    assert.equal(pair.seconds.sameRoom, distinct ? 0 : expected);
+    assert.equal(pair.sameRoom.bothActive, pair.seconds.sameRoom);
+    if (expected === overlap) assert.equal(pair.longestTogether?.seconds ?? 0, distinct ? 0 : longest);
+    return sharedMeals(trace);
+  };
+  const together = read(spans(b, "q", step, "test"), overlap);
   assert.equal(together.sharedSec, overlap);
   assert.equal(together.pairs[0]?.seconds ?? 0, overlap);
   assert.equal(together.intervals.reduce((s, r) => s + r.seconds, 0), union);
-  assert.equal(read(spans(b, "q", step, "other")).sharedSec, 0);
+  assert.equal(read(spans(b, "q", step, "other"), overlap, true).sharedSec, 0);
   if (omit !== -1) {
     const clipped = b.slice();
     clipped.fill(0, omit, omit + 60);
-    assert.equal(read(spans(clipped, "q", step, "test")).sharedSec, overlap - lost);
+    assert.equal(read(spans(clipped, "q", step, "test"), overlap - lost).sharedSec, overlap - lost);
   }
-  return { overlap, union, same, lost };
+  return { overlap, union, same, lost, longest };
 }
 
 function report(house: string) {
@@ -111,6 +125,7 @@ function report(house: string) {
     const observations = days.map(([a, b]) => check(a, b, step));
     return { step, days: observations.length, daysWithOverlap: observations.filter(d => d.overlap > 0).length,
       observedUnionSec: observations.reduce((s, d) => s + d.union, 0), simultaneousSec: observations.reduce((s, d) => s + d.overlap, 0),
+      longestContinuousSec: Math.max(...observations.map(r => r.longest)),
       sameMealCodeSec: observations.reduce((s, d) => s + d.same, 0), maskedSec: observations.reduce((s, d) => s + d.lost, 0) };
   });
   return { split: house === "A" ? "development" : "check", types, tests };

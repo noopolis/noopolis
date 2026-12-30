@@ -38,3 +38,56 @@ it("cannot infer absence from missing positions, unknown rooms or missing role d
   expect(auditBehavior({ ...sample(), households: [{ home: "flat", members: ["c"], children: ["c"] }] })
     .review.households[0]?.intervals).toEqual([]);
 });
+
+it("partitions time once per pair, with sleeping, missing and unshown activity kept separate", () => {
+  const run = sample(inside, span("p", 0, 15),
+    span("q", 0, 2, "flat", "bedroom", "sleep"), span("q", 2, 3, "flat", "kitchen"),
+    span("q", 3, 4, "flat", "doorway"), span("q", 4, 5, "office"),
+    span("q", 5, 8, "flat", "bedroom", "read"), span("q", 8, 10), span("q", 11, 15));
+  const pairs = auditBehavior(run).review.householdPairs;
+  expect(pairs.map(v => [v.first, v.second])).toEqual([["p", "q"], ["p", "c"], ["q", "c"]]);
+  expect(pairs[0]).toMatchObject({
+    seconds: { missing: 2, sleeping: 4, outsideHome: 4, differentRooms: 2, sameRoom: 18 },
+    sameRoom: { bothActive: 0, oneActive: 6, neitherShown: 12 }, visits: 2,
+    longestTogether: { earlier: 10, t: 18, seconds: 10, withActivitySec: 6, reachesCutoff: false },
+    longestNoActivity: { earlier: 22, t: 28, seconds: 8, reachesCutoff: true },
+  });
+  for (const v of pairs) {
+    const total = (values: number[]) => values.reduce((s, n) => s + n, 0);
+    expect(total(Object.values(v.seconds))).toBe(30);
+    expect(total(Object.values(v.sameRoom))).toBe(v.seconds.sameRoom);
+  }
+});
+
+it("counts only interior prompts and speech, keeps an open studio shared across zones and separates adjacent rooms", () => {
+  const run = sample(
+    { ...span("p", 0, 6, "flat", "open room", "read"), zone: "sofa" },
+    { ...span("q", 0, 2, "flat", "open room", "pour"), zone: "kitchen" },
+    span("q", 2, 6, "flat", "open room"), span("p", 6, 10), span("q", 6, 10),
+    span("p", 10, 15, "flat", "sink"), span("q", 10, 15, "flat", ""));
+  const { speech, sense } = buildBehaviorTrace({ simSecondsPerTick: 2, durationSec: 30, worldEvents: [
+    { tick: 0, kind: "arrive", agent: "p", place: "flat" },
+    ...[0, 1, 5, 6].flatMap(tick => [
+      { tick, kind: "wake", agent: "p", text: "Turn." }, { tick, kind: "say", agent: "q", text: "Hi." },
+    ]),
+  ] });
+  const trace = { ...run, sense, speech, households: [{ home: "flat", members: ["p", "q"], children: [] }] };
+  const audit = auditBehavior(trace);
+  expect(audit.review.households).toEqual([]);
+  expect(audit.review.householdPairs[0]).toMatchObject({
+    seconds: { sameRoom: 20, missing: 10 }, sameRoom: { bothActive: 4, oneActive: 8, neitherShown: 8 }, visits: 2,
+    longestTogether: { startsAtOpening: true, seconds: 12, withActivitySec: 12, first: { prompts: 2 }, second: { lines: 2 } },
+    longestNoActivity: { clock: "00:00:12", seconds: 8, first: { prompts: 0 }, second: { lines: 0 } },
+  });
+  expect(observerTimeline(trace, audit).pairs.filter(v => v.label.includes("p and q awake"))).toHaveLength(2);
+});
+
+it("uses only observed seconds in a partial tick and cannot treat missing frames as a shared room", () => {
+  const run = sample(span("p", 0, 15), span("q", 0, 15));
+  const pair = auditBehavior({ ...run, durationSec: 29 }).review.householdPairs[0];
+  expect(pair?.longestTogether).toMatchObject({ seconds: 29, t: 28 });
+  expect(observerTimeline(run).pairs.filter(v => v.label.includes("p and q awake"))).toHaveLength(1);
+  expect(auditBehavior(sample()).review.householdPairs[0]).toMatchObject({
+    seconds: { missing: 30, sameRoom: 0 }, visits: 0, longestTogether: null, longestNoActivity: null,
+  });
+});

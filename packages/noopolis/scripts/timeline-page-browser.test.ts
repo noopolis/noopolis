@@ -151,3 +151,31 @@ test("steps through conflicting minutes and highlights the selected event", { sk
   expect(await page.locator("#conflicts").textContent()).toContain("10:01:01");
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("compares the same two people across recordings while preserving unknowns and sleep", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 365, height: 740 } });
+  const report = (name: string, members: string[], asleep: boolean): TimelineRun => {
+    const trace = buildBehaviorTrace({ durationSec: 120, simSecondsPerTick: 1, worldEvents: [
+      { tick: 0, kind: "arrive", agent: "p", place: "home" },
+    ], body: { frames: 120, spans: members.map(agent => ({ agent, place: "home", room: "office", activity: "",
+      sleeping: asleep && agent === "q", taskId: "", begin: 0, end: agent === "p" ? 100 : 120 })) } });
+    return { name, passed: true, packId: "check", coverage: { noEvidence: [], checkedRules: 1, totalRules: 1, ratio: 1 },
+      failedGates: [], missingEvidence: [], ...observerTimeline({ ...trace, households: [{ home: "home", members, children: [] }] }) };
+  };
+  await page.setContent(timelineHtml([report("A", ["p", "q", "r"], true), report("B", ["r", "q", "p"], false)]));
+  await page.locator("#metric").selectOption({ label: "Awake in the same room" });
+  const select = page.locator("#household");
+  expect(await select.locator("option").count()).toBe(3);
+  const values = page.locator("#compare .value");
+  expect(await values.allTextContents()).toEqual(["0/100 · 0.0%", "100/100 · 100.0%"]);
+  await page.locator("#compare button").first().click();
+  expect(await page.locator("#guide").textContent()).toContain("100s at least one asleep");
+  expect(await page.locator("#guide").textContent()).toContain("20s unknown");
+  await select.selectOption({ index: 1 });
+  expect(await values.allTextContents()).toEqual(["100/100 · 100.0%", "100/100 · 100.0%"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.locator("#metric").selectOption({ index: 0 });
+  expect(await select.isVisible()).toBe(false);
+});

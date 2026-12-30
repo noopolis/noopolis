@@ -1,7 +1,7 @@
 import { waitClocks } from "./wait-clocks.ts";
 import { repeatedDetails } from "./spoken-details.ts";
 import { checkoutWindows } from "./checkout-windows.ts";
-import { householdPresence } from "./household-presence.ts";
+import { householdPairs, householdPresence } from "./household-presence.ts";
 import { roomCrossings } from "./room-crossings.ts";
 import { publicSound } from "./public-sound.ts";
 import { sharedReplies } from "./shared-replies.ts";
@@ -253,7 +253,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace),
       checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
-      households: householdPresence(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
+      households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,

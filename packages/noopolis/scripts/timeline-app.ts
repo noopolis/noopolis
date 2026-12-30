@@ -39,6 +39,19 @@ export function timelineApp() {
     { title: "Minutes with body conflicts", note: "At least one inconsistent record in a minute. Includes only intervals with body frames for the whole cast. A partial last minute counts once.",
       values: (s: Summary) => [s.bodyMinutes.affected, s.bodyMinutes.complete] },
   ];
+  const conflictIndex = metrics.length - 1;
+  const occupants = get<HTMLSelectElement>("household");
+  const pairKey = (r: Summary["householdPairs"][number]) => JSON.stringify([r.home, ...[r.first, r.second].sort()]);
+  const residents = (s: Summary) => s.householdPairs.find(h => pairKey(h) === occupants.value);
+  const roster = new Map(runs.flatMap(r => r.summary.householdPairs.map(p => [pairKey(p), p] as const)));
+  for (const [key, p] of roster) occupants.add(new Option(p.first + " & " + p.second + " · " + p.home, key));
+  const sharedIndex = metrics.length;
+  if (roster.size) metrics.push({ title: "Awake in the same room",
+    note: "Seconds awake in the same room at home, out of time with known status for both residents. A shared room can include separate activities.",
+    values: (s: Summary) => {
+      const p = residents(s);
+      return p ? [p.seconds.sameRoom, s.seconds - p.seconds.missing] : [0, 0];
+    } });
   const keys = [["refused", "Refusal"], ["gap", "Missing"], ["spoken", "Speech"], ["away", "Walking"], ["stopped", "Stopped en route"],
     ["active", "Activity"], ["asleep", "Sleep"], ["quiet", "Quiet"]];
   for (const [key, name] of keys) {
@@ -62,7 +75,14 @@ export function timelineApp() {
     const host = get("compare"), choice = metrics[metric.selectedIndex];
     if (!choice) return;
     host.replaceChildren();
-    get("guide").textContent = choice.note;
+    const together = metric.selectedIndex === sharedIndex;
+    get("partners").hidden = !together;
+    const p = together && residents(picked().summary);
+    const detail = p ? " Selected recording · " + p.seconds.sleeping + "s at least one asleep · " + p.seconds.outsideHome
+      + "s outside or at the door · " + p.seconds.differentRooms + "s in different rooms · " + p.seconds.missing
+      + "s unknown. In the same room, both show activity for " + p.sameRoom.bothActive + "s, one for " + p.sameRoom.oneActive
+      + "s and neither for " + p.sameRoom.neitherShown + "s." : "";
+    get("guide").textContent = choice.note + detail;
     const row = (label: string, [num = 0, den = 0]: number[], i?: number) => {
       const r = el(i === undefined ? "div" : "button", "", i === undefined ? "metric reference" : "metric");
       const bar = el("span", "", "bar"), track = el("span", "", "track");
@@ -225,11 +245,12 @@ export function timelineApp() {
   runs.forEach(r => select.add(new Option(r.name)));
   metrics.forEach(m => metric.add(new Option(m.title)));
   select.selectedIndex = runs.length - 1;
-  if (runs.some(r => r.summary.bodyMinutes.affected)) metric.selectedIndex = metrics.length - 1;
+  if (runs.some(r => r.summary.bodyMinutes.affected)) metric.selectedIndex = conflictIndex;
   scrub.oninput = () => show(Number(scrub.value) - 1);
   inputs.onchange = () => { get("input-note").hidden = !inputs.checked; show(current); };
   select.onchange = load;
   metric.onchange = chart;
+  occupants.onchange = chart;
   person.onchange = () => show(current);
   get("prev").onclick = () => show(current - 1);
   get("next").onclick = () => show(current + 1);

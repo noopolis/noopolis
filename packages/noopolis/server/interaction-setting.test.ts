@@ -54,3 +54,11 @@ test("use only the household roster and explicitly labelled children from the re
   expect(JSON.stringify(context)).not.toContain("private");
   expect(sceneContext(project, project.id).households).toEqual([]);
 });
+
+test("record multi-person households without a child for shared room observations", () => {
+  const teams = [{ groupType: "Household", id: "flat" }, { groupType: "Work", id: "office" }];
+  const residents = ["a", "b"].map(id => ({ id, teamIds: ["flat", "office"] }));
+  const homes = (people: typeof residents) => sceneContext({ ...project, teams, people }, project.id).households;
+  expect(homes(residents)).toEqual([{ home: "flat", members: ["a", "b"], children: [] }]);
+  expect(homes([...residents, ...residents])).toEqual([]);
+});

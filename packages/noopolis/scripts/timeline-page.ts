@@ -50,15 +50,17 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #events .heard{border-left:2px solid var(--speech);margin:2px 0 8px 4px;padding:2px 6px;font-size:12px;color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
 #pairs{margin-top:11px;padding-block:9px;border-block:1px solid var(--line)}#pair{max-width:100%;flex:1;min-width:min(100%,250px)}
 #seek{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
-#seek[hidden],#pairs[hidden],#first[hidden],#last[hidden]{display:none}
+#partners[hidden],#seek[hidden],#pairs[hidden],#first[hidden],#last[hidden]{display:none}
 #scrub{flex:1;min-width:60px;margin:0;accent-color:var(--speech);cursor:pointer}
 #query{font-size:12px;min-width:0;max-width:100%;width:142px}#found{font-size:12px;color:var(--soft);white-space:nowrap}
 #lead{font-size:13px;overflow-wrap:anywhere;margin-top:6px}#pairs button{font-size:12px;font-variant-numeric:tabular-nums}#events .marked{box-shadow:inset 3px 0 var(--walk);padding-left:9px}
+#partners{font-size:13px;display:flex;align-items:center;gap:8px;margin:8px 0}#household{min-width:0}
 details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 @media(max-width:510px){.metric{font-size:12px;gap:7px;grid-template-columns:minmax(70px,29%) minmax(0,1fr) 116px}
 #names{font-size:11px}.nav{gap:5px}.nav button{padding:5px 7px}h2{font-size:15px}}
 </style></head><body><main>
 <header class="row"><h2>Recorded interactions</h2><select id="metric" aria-label="Measure"></select></header>
+<label id="partners" hidden>Residents <select id="household" aria-label="Two residents"></select></label>
 <div id="compare"></div><p id="guide" class="guide"></p>
 <div class="section"><div class="row"><h2 class="grow" id="window">Minute by minute</h2><select id="run" aria-label="Recording"></select></div>
 <p id="result"></p><div id="legend" class="legend"></div>

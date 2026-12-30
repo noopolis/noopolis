@@ -86,7 +86,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const complete = minutes.filter(m => m.seconds > 0 && cast.length && m.actors.every(p => p.observed === m.seconds));
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
-    households: audit.review.households, roomChanges: audit.review.rooms,
+    households: audit.review.households, householdPairs: audit.review.householdPairs, roomChanges: audit.review.rooms,
     start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
     switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,
     lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
@@ -121,6 +121,12 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...audit.activity.longestUnobserved.filter(r => r.seconds >= 120).map(r => pair({ earlier: r.fromSec,
       t: r.fromSec + Math.max(0, r.seconds - (step ?? 1)) }, r.agent + " · longest gap in observed activity · " + r.seconds + "s · "
         + r.intentionalWaits + " explicit waits" + (r.fromSec + r.seconds >= start + trace.durationSec ? " · cut off" : ""))),
+    ...review.householdPairs.flatMap(h => [h.longestTogether, h.longestNoActivity].flatMap((v, i) => v &&
+      !(i && v.earlier === h.longestTogether?.earlier && v.seconds === h.longestTogether.seconds)
+      ? [pair({ earlier: v.earlier, t: v.t },
+        h.first + " and " + h.second + " awake in " + v.room + " · " + v.seconds + "s"
+        + (i || !v.withActivitySec ? " with no activity shown" : " · activity shown for " + v.withActivitySec + "s")
+        + " · " + (v.first.lines + v.second.lines) + " speech starts · " + (v.first.prompts + v.second.prompts) + " prompts inside")] : [])),
     ...review.households.flatMap(h => h.intervals.map(p => pair({ earlier: p.earlier, t: p.t - (step ?? 1) },
       h.child + " home · " + (p.state === "away" ? "other residents away" : "another resident at the threshold") + " for " + p.seconds + "s"
         + (p.after === "cutoff" ? " · cut off" : "") + (p.visitorsSeenInside.length ? " · visitor present during interval" : "")))),
