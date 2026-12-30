@@ -10,6 +10,7 @@ interface ReplyAccess {
   middle: ReturnType<typeof conversationEvidence>["middleTurns"];
   sample: ReturnType<typeof replyPairs<Line>>;
   audible: number;
+  linked: (cue: Line, reply: Line) => boolean;
   known: (line: Line, reply: Line) => boolean;
 }
 
@@ -32,7 +33,9 @@ export function replyAccess(trace: BehaviorTrace): ReplyAccess {
   });
   const clear = (a: Line, b: Line) => b.to === a.speaker && a.heard?.[b.speaker] === "clear";
   const audible = replyPairs(lines, clear).eligible;
-  const sample = replyPairs(lines, (a, b) => clear(a, b) && !!a.id && b.seq !== undefined && !!input.get(b.seq)?.includes(a.id));
+  const linked = (a: Line, b: Line) => clear(a, b) && !!a.id && !duplicate.has(a.id)
+    && b.seq !== undefined && !!input.get(b.seq)?.includes(a.id);
+  const sample = replyPairs(lines, linked);
 
   // Earlier dialogue may have been presented in a different decision. Keep
   // only verified words available by the time the alternative would be spoken.
@@ -40,5 +43,5 @@ export function replyAccess(trace: BehaviorTrace): ReplyAccess {
     !!line.id && !duplicate.has(line.id) && line.heard?.[reply.speaker] === "clear" && prompts.rows.some(p =>
       p.status === "verified" && p.agent === reply.speaker && p.line === line.id && p.t >= line.available
       && p.seq !== undefined && line.seq !== undefined && reply.seq !== undefined && p.seq > line.seq && p.seq < reply.seq);
-  return { lines, sample, audible, known, middle: middleTurns };
+  return { lines, sample, audible, known, linked, middle: middleTurns };
 }
