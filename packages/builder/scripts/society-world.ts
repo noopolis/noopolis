@@ -14,7 +14,7 @@ import { visibleWork, type HomeTask } from "./society-task-state.ts";
 import { digest, directedDeliveries, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
-import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
+import { passingPeople, resolvePassingMap, settleEncounters, speakPassing } from "./society-encounters.ts";
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, groceryContext, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
@@ -81,7 +81,6 @@ export function createWorld(options: WorldOptions) {
   };
   const shopFloors = new Map<string, ShopFloor>();
   const encounterAt = new Map<string, number>();
-  let passingMap = new Map<string, NearbyEncounter[]>();
   let lineCount = 0, itemCount = 0;
   const shopFloorOf = (place: WorldPlace | undefined): ShopFloor | undefined => {
     if (!place || !isBrowseableShop(place)) return undefined;
@@ -89,7 +88,7 @@ export function createWorld(options: WorldOptions) {
     if (!floor) shopFloors.set(place.id, floor = createShopFloor(place));
     return floor;
   };
-  const { passingNear, walkWith } = walkingParty(view, id => passingMap.get(id));
+  const { passingNear, walkWith } = walkingParty(view, id => resolvePassingMap(options.agents, view).get(id));
   const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
   const speech = speechDelivery(view, log, options.wake);
   const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
@@ -204,7 +203,7 @@ export function createWorld(options: WorldOptions) {
       if (due) options.wake(id, due);
     }
     bathroom.settle();
-    passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
+    settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
   }
   function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[]; passingWhere?: string } {
     if (isSleeping(speaker)) return { heardBy: [], heardDetails: [] };
@@ -212,7 +211,7 @@ export function createWorld(options: WorldOptions) {
     if (!place) {
       const near = passingNear(speaker);
       if (!near.length) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
-      const res = speakPassing({ speaker, text, volume, to, lineId: "line-" + (lineCount += 1), nearby: near, view, seed, specs, state, handles, nameOf, speech, log });
+      const res = speakPassing({ speaker, text, volume, to, lineId: "line-" + (lineCount += 1), nearby: near, passingNear, view, seed, specs, state, handles, nameOf, speech, log });
       return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
     }
     const id = "line-" + (lineCount += 1);

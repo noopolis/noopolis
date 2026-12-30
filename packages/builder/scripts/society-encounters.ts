@@ -1,10 +1,10 @@
 // Decoupled proximity & route-overlap encounter detection and passing speech for stairs, hallways, and streets.
 // Works both with live 3D coordinates (browser) and route-progress fallbacks (headless runs).
-import { bodyHearing, hear, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
+import { bodyHearing, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
 import type { AgentMindSpec, EncounterRelation, NearbyEncounter, WorldView } from "./society-bodies.ts";
 import { clockSec } from "./society-walking-party.ts";
 import { speechTiming } from "./society-wake-policy.ts";
-import type { HeardDetail, SpeechDelivery } from "./society-speech-delivery.ts";
+import { placedVoice, type HeardDetail, type SpeechDelivery } from "./society-speech-delivery.ts";
 import type { AgentState } from "./society-world-types.ts";
 
 export type { EncounterRelation, NearbyEncounter } from "./society-bodies.ts";
@@ -83,6 +83,12 @@ const walksWith = (entry: NearbyEncounter): boolean => entry.relation !== undefi
 /** Past this many metres a voice on the move carries by its real distance; closer, it is as clear as at one spot. */
 const CLOSE_TALK_M = 3.5;
 
+function passingSpots(entry: NearbyEncounter): [Earshot, Earshot] {
+  const outside = entry.where === "street", spot = entry.where;
+  if (entry.distanceM === undefined || entry.distanceM <= CLOSE_TALK_M) return [{ spot, outside }, { spot, outside }];
+  return [{ spot, outside, xy: [0, 0] }, { spot: spot + ":far", outside, xy: [entry.distanceM, 0] }];
+}
+
 /** Resolves all awake passing encounters for every agent (prefers live 3D `where.nearby`, falls back to route progress). */
 export function resolvePassingMap(agents: readonly AgentMindSpec[], view: WorldView): Map<string, NearbyEncounter[]> {
   const out = new Map<string, NearbyEncounter[]>();
@@ -155,6 +161,7 @@ export function speakPassing(args: {
   to?: string | undefined;
   lineId: string;
   nearby: readonly NearbyEncounter[];
+  passingNear: (speaker: string) => readonly NearbyEncounter[];
   view: WorldView;
   seed: string;
   specs: ReadonlyMap<string, AgentMindSpec>;
@@ -165,34 +172,39 @@ export function speakPassing(args: {
   log: (kind: string, fields: Record<string, unknown>) => void;
 }): { heardBy: string[]; heardDetails: HeardDetail[]; whereLabel: string } {
   const { speaker, text, volume, to, lineId, nearby, view, seed, specs, state, handles, nameOf, speech, log } = args;
-  const whereLabel = nearby[0]?.where ?? "street";
+  const whereLabel = nearby.find(e => e.id === to)?.where ?? nearby[0]?.where ?? "street";
   const placeKey = "passing:" + whereLabel;
   const { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, clockSec(view));
   log("say", { agent: speaker, estimatedSpeechSec, line: lineId, place: placeKey, volume, text, ...(to && { to }) });
   const own = state.get(speaker)?.said;
-  if (own) { own.push({ untilSec, line: lineId, minute: view.minute, place: placeKey, text }); if (own.length > 120) own.splice(0, own.length - 120); }
+  if (own) { own.push({ untilSec, line: lineId, minute: view.minute, place: placeKey, text, ...(to && state.has(to) && { addressed: nameOf(to) }) }); if (own.length > 120) own.splice(0, own.length - 120); }
   const heardBy: string[] = [];
   const heardDetails: HeardDetail[] = [];
   for (const entry of nearby) {
     const listener = state.get(entry.id);
     if (!listener || view.where(entry.id).sleeping) continue;
     const spec = specs.get(entry.id);
-    const outside = whereLabel === "street";
-    const far = entry.distanceM !== undefined && entry.distanceM > CLOSE_TALK_M ? entry.distanceM : undefined;
-    const from: Earshot = { spot: whereLabel, outside, ...(far !== undefined && { xy: [0, 0] as const }) };
-    const at: Earshot = far === undefined ? from : { spot: whereLabel + ":far", outside, xy: [far, 0] };
-    const got = hear(
+    const [from, at] = passingSpots(entry);
+    const voice = placedVoice(false,
       { id: lineId, text, volume, speaker: nameOf(speaker), at: from },
       { id: entry.id, name: nameOf(entry.id), at, hearing: bodyHearing(spec?.senses), knows: (who) => who === nameOf(speaker) && (spec?.knows ?? []).includes(speaker) },
       0.85, seed,
     );
-    if (!got) continue;
+    if (!voice) continue;
+    const { got } = voice;
     const handle = handles.get(entry.id) ?? "";
-    const called = walksWith(entry) || to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
+    const called = got.band !== "gist" && (to ? to === entry.id : walksWith(entry)
+      || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1);
     const detail = speech.receive({ id: entry.id, listener, voiceOnly: spec?.senses?.body === "dog",
-      inRange: () => view.where(entry.id).moving && view.where(speaker).moving && !view.where(entry.id).sleeping && !view.where(speaker).sleeping,
+      inRange: () => {
+        const a = view.where(speaker), b = view.where(entry.id);
+        if (!a.moving || !b.moving || a.sleeping || b.sleeping || a.riding || b.riding) return false;
+        const current = args.passingNear(speaker).find(p => p.id === entry.id);
+        return !!current && voice.carries(...passingSpots(current));
+      },
       line: { ...got, startedSec: untilSec - estimatedSpeechSec, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel },
-      why: got.band === "gist" ? undefined : got.text.includes("?") ? "called?" : "called" });
+      why: got.band === "gist" ? undefined : !called ? "heard" : got.text.includes("?") ? "called?" : "called",
+      ambient: !called }, !!to);
     heardBy.push(entry.id);
     heardDetails.push(detail);
   }
