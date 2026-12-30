@@ -154,3 +154,26 @@ Both full-view judges favored V26. Speech judges split. One concern was that a v
 Both later judges noticed Bruno's request for “thick tape” at 09:19:30. Vale received the words at 09:19:34. She used the phrase with Nico at 09:37:47. Nico received it at 09:37:49. Of 49 qualifying phrases that could recur, two did. The other was “maybe later.” In V25, none of 47 did. The [dinner comparison](interaction-calibration.md#when-wording-returns) illustrates why this is a review cue.
 
 Several reviewers questioned Nico’s “Gotcha” at 09:39:54 in V25, one second **before** Lucía's explicit refusal. His prompt already included her 09:39:47 explanation that Rosa only needed coffee. The refusal reached him at 09:39:58. There is no evidence that he read ahead. In the interactive timeline, select a turn and inspect the verified wording available then. Hearing an earlier explanation can resolve an apparent timing problem.
+
+## Keeping a chosen time in mind
+
+Across the 26 completed recordings reviewed before V33, 353 of 959 successful wait actions named a target. Just 24 named an exact clock time. These are tool calls, including waits that share a decision with another action. The named requests included 10 repetitions and two replacements before a due-time prompt. Six were cut off early. Six reached a prompt at or after the target. Older recordings have no dedicated receipt for a reminder. A bare clock reading or repetition of a time in a conversation does not establish that the person was reminded.
+
+In V25 Tomás selected 09:30 at 09:28:25, answered five further prompts before then and got the next one at 09:32:07. In the V23 long run Lucía selected 10:47 four times between 10:35:03 and 10:45:52. Her first subsequent prompt at or after 10:47 occurred at 10:47:42. In both cases there was other activity.
+
+The [scheduler replay](../packages/builder/scripts/society-wait-clock.test.ts) uses only the elapsed times of the six eligible cases. It fixes one actor, place, seed, due time and synthetic interruption. It turns each earlier prompt into a brief exchange. It also tries every case without interruptions. The two versions were V32 and V33 (`ca4526cd3`).
+
+| Seconds until target | Earlier turns in seconds from the choice | V32 seconds late | V33 seconds late |
+|---:|---|---:|---:|
+| 471 | 12, 418, 455 | 292 | 13 |
+| 84 | None | 13 | 13 |
+| 149 | None | 13 | 13 |
+| 95 | 30, 42, 57, 61, 67 | 280 | 13 |
+| 103 | 51 | 256 | 13 |
+| 68 | 1, 53 | 293 | 13 |
+
+V32 lost the clock signal in all four interrupted cases. Without the earlier turns, both versions issued the signal once in each trial and the same test actor was selected 13 seconds later. The fixed delay reflects a fixed input to the reaction calculation. These are isolated scheduler checks. They do not replay what the people were doing.
+
+V33 keeps an exact time through conversation, movement and ordinary pauses. It shows the person's earlier choice without requiring a particular response. The next named wait replaces the previous one. Sleep or a rewind clears it. An earlier clock minute means the next day. This is a modeling choice about intentions. It gives no guarantee of punctuality. The new evaluator checks the clock field and actual rendered cue, independently of whether a prompt arrived on time.
+
+Use the same 105-minute `almagro-recording-07` settings as V32 for V33. Compare the first valid recordings and count real opportunities to observe a reminder, including none. Use the same blind review and body, request and transfer checks as for the previous long scenes.

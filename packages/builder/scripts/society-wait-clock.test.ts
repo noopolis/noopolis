@@ -116,3 +116,38 @@ it("drops the reminder during sleep or a rewind, and never treats invalid clock 
   expect(ask()).not.toContain("chose to wait");
   expect(wakes.some(w => w.startsWith("nico:it is"))).toBe(false);
 });
+
+// Seconds to the requested time and intervening turn offsets in the six
+// observed windows that reached a later prompt before the next named wait.
+// Replay only the turn schedule. Content and actor are held constant.
+it.each([
+  { span: 471, turns: [12, 418, 455] }, { span: 84, turns: [] }, { span: 149, turns: [] },
+  { span: 95, turns: [30, 42, 57, 61, 67] }, { span: 103, turns: [51] }, { span: 68, turns: [1, 53] },
+])("retains the opportunity to reconsider after a $span second wait", async ({ span, turns }) => {
+  const replay = async (offsets: readonly number[]) => {
+    const { world, choose, advance, selected, wakes, autonomy } = scenario();
+    const start = 3600 - span;
+    advance(start);
+    await choose("wait", { for: "09:00" });
+    for (const offset of offsets) {
+      const tick = start + offset;
+      advance(tick);
+      world.of("nico").heard.push({ line: "q" + tick, text: "All good?", who: "Guest", speaker: null, called: true,
+        band: "clear", minute: Math.floor(tick / 60) + 480, place: "shop", read: true, startedSec: tick - 2, untilSec: tick - 1 });
+      autonomy.wake("nico", "called?", tick);
+      expect(selected()).toBe(true);
+      autonomy.recordTurn("nico", tick, [{ agent: "nico", kind: "say", minute: world.minute(), tick, time: "", text: "Sure." }]);
+    }
+    advance(3599);
+    expect(wakes.some(w => w === "nico:it is 09:00")).toBe(false);
+    for (let delay = 0; delay < 30; delay++) {
+      advance(3600 + delay);
+      if (selected()) {
+        expect(wakes.filter(w => w === "nico:it is 09:00")).toHaveLength(1);
+        return delay;
+      }
+    }
+    throw Error("No opportunity to reconsider on time");
+  };
+  expect(await replay(turns)).toBe(await replay([]));
+});
