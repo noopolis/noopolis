@@ -16,7 +16,7 @@ const TONES: readonly (readonly [part: RegExp, material: RegExp, r: number, g: n
   [/doral-arrival-details/, /roadhedge|hedgemicro/, 2.90, 2.10, 2.40],
   [/doral-arrival-houses/, /house_stucco_wing/, 5.43, 4.00, 3.20],
   [/doral-arrival-houses/, /house_stucco_gable/, 23.80, 24.70, 22.60],
-  [/doral-arrival-houses/, /house_stucco_shop/, 12.20, 11.60, 14.20],
+  [/doral-arrival-houses/, /house_stucco_shop/, 11.60, 10.80, 7.60],
   [/doral-arrival-houses/, /house_stucco/, 13.80, 11.65, 10.20],
   [/doral-arrival-houses/, /house_tile/, 1.54, 1.59, 2.60],
   [/doral-arrival-houses/, /house_coral/, 9.35, 9.03, 8.40],

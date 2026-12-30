@@ -1,5 +1,7 @@
+import { Color, MeshStandardMaterial } from "three";
 import { expect, test } from "vitest";
 import { nightFinish, outdoorGain } from "./doral-night.ts";
+import { applyDoralPhotoTone } from "./doral-photo-tones.ts";
 
 test("the photographic landscape follows dusk without a daylight floor", () => {
   expect(outdoorGain(.93, 0)).toBe(1);
@@ -24,4 +26,16 @@ test("trunks and crowns share the same light and unlit surfaces dim separately",
   expect(nightFinish("doral-arrival-details", "arrival_stampedconcrete", "arrival_road")).toContain("nightMix");
   expect(nightFinish("doral-arrival-houses", "house_stucco", "base")).toContain("uDoralNight");
   expect(nightFinish("doral-arrival-houses", "house_pane", "room_glass")).toBe("");
+});
+
+test("the shaded cream finish warms only the plaster at dusk and keeps shop stucco cream", () => {
+  const cream = nightFinish("doral-arrival-houses", "house_stucco_shop", "base");
+  expect(cream).toContain("vec3(0.67, 0.64, 0.39)");
+  expect(cream).toContain("smoothstep(.30, .82, uDoralSunStrength)");
+  expect(nightFinish("doral-arrival-houses", "house_frame", "base")).not.toContain("dusk");
+  const shop = new MeshStandardMaterial({ name: "House_Stucco_Shop", color: new Color(1, 1, 1) });
+  applyDoralPhotoTone(shop, "doral-arrival-houses");
+  expect(shop.color.r).toBeGreaterThan(shop.color.g);
+  expect(shop.color.g).toBeGreaterThan(shop.color.b);
+  shop.dispose();
 });

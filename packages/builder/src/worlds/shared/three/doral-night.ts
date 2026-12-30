@@ -75,6 +75,13 @@ const SKYLINE = `
     + vec3(0.001, 0.002, 0.006), smoothstep(0.22, 0.98, uDoralNight));
 `;
 
+// The shaded stucco keeps its warm cream pigment when the evening sky is pink
+// and indirect sky light dominates.
+const LIME = `
+  float dusk = (1. - smoothstep(.30, .82, uDoralSunStrength)) * (1. - smoothstep(.04, .72, uDoralNight));
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.67, 0.64, 0.39), dusk);
+`;
+
 const PLASTER = `
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.065, 0.095, 0.17), smoothstep(0.36, 0.98, uDoralNight));
 `;
@@ -99,6 +106,7 @@ export function nightFinish(part: string, name: string, mode: string): string {
   if (mode === "fountain_stone") return PLASTER + BASIN;
   if (part === "golf-cart") return PLASTER;
   if (mode === "paving" || mode === "arrival_road" || /tworowstone|granitekerb/.test(name)) return DRIVE;
-  if (/house_(stucco|eave|tile|coral|trim)|proshop_(cream|terra|lime)/.test(name)) return PLASTER;
+  if (/house_stucco|proshop_cream/.test(name)) return LIME + PLASTER;
+  if (/house_(eave|coral|trim)|proshop_lime/.test(name)) return PLASTER;
   return "";
 }

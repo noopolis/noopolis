@@ -280,8 +280,8 @@ ${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.3
   }
 ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
-  // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+  if(facadeMode<-.5)color=mix(color,vec3(1.10,.99,.81)*dot(color,vec3(.3,.6,.1)),sunGrade.y*(1.-nightGlow));
   float touch=facadeMode<-.5 ? mix(.86,1.,smoothstep(.0,.065,up))*mix(.65,1.,smoothstep(.0,.12,roof-up)) : facadeContactFactor(up,roof,style,seed);
   vec3 base=color*touch+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
   if(classical&&!pompeii${detailed ? "&&ancientMaterial>1.5" : ""}){
