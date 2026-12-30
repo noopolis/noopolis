@@ -10,6 +10,9 @@ export function shoppingTimeline<T>(audit: ReturnType<typeof auditBehavior>, pai
       r.agent + " unpacking · " + r.status + " · packages " + r.unpackedUnits + ", inventory added " + r.pantryUnits
       + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units")
       + r.conversions.filter(c => c.expected !== c.credited).map(c => " · " + c.label + " " + c.credited + "/" + c.expected).join(""))),
+    ...review.shoppingVariants.map(r => pair(r, r.agent + " · " + r.expected + " " + r.product + " with " + r.from
+      + " · " + r.labels.join(", ") + " · " + r.status + (r.later ? " · later mention " + r.later : "")
+      + (r.otherLabel ? " · different recipient label" : ""))),
     ...review.shoppingFollowup.map(r => pair(r, r.agent + " · " + r.product + " · " + r.via + " with " + r.from + " · " + r.status
       + (r.declined ? " · later decline at " + r.declined : "") + (r.otherLabel ? " · different recipient label" : "")
       + (r.laterPurchase ? " · later purchase at " + r.laterPurchase : "") + (r.cutoff ? " · recording ended" : ""))),

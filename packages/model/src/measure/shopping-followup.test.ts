@@ -60,3 +60,39 @@ it("distinguishes a request from groceries someone has, a kitchen instruction or
     ...(e.kind === "wake" ? { heardLines: ["change"] } : { line: "change" }) }));
   expect(rows(...exchange(need, "Bread."), ...decline, ...flour)).toMatchObject([{ product: "bread", declined: "00:00:10" }]);
 });
+
+const variants = (...events: Fields[]) => auditBehavior(trace(events)).review.shoppingVariants;
+const requested = exchange("Need anything from the shop?", "Grab flour, please.").slice(3).map(e =>
+  ({ ...e, tick: e.tick - 4, ...(e.kind === "wake" ? { heardLines: ["list"] } : { line: "list" }) }));
+
+it("finds a repeated grade in a verified clarification even when the product family matched", () => {
+  const question = "Apples or something else? And 000 flour?";
+  const answer = "Apples or pears. And 000, yeah.";
+  const both = exchange(question, answer), receipt = basket(11, "Pureza 0000 flour");
+  const all = [...requested, ...both, ...receipt];
+  expect(rows(...all)).toContainEqual(expect.objectContaining({ product: "flour", status: "listed" }));
+  expect(variants(...all)).toMatchObject([{ product: "flour", expected: "000", actual: ["0000"], status: "different",
+    earlier: 6, t: 11, question: "ask", reply: "reply", via: "repeated-detail" }]);
+  expect(observerTimeline(trace(all)).pairs.some(row => row.label.includes("000 flour") && row.label.includes("different"))).toBe(true);
+  for (const i of [1, 2, 4, 5])
+    expect(variants(...requested, ...both.filter((_, j) => i !== j), ...receipt)).toEqual([]);
+  expect(variants(...both, ...receipt)).toEqual([]);
+  for (const words of ["000?", "Not 000, thanks.", "Maybe.", "0000, yeah.", "000 or 0000, please.", "000, if available."])
+    expect(variants(...requested, ...exchange(question, words), ...receipt), words).toEqual([]);
+  for (const words of ["000 or 0000 flour?", "Do you mean 1,000 flour?", "$000 flour?", "Not 000 flour?"])
+    expect(variants(...requested, ...exchange(words, answer), ...receipt), words).toEqual([]);
+});
+
+it("keeps an unknown label, a later refusal, a match and an inconsistent receipt distinct", () => {
+  const need = exchange("What do you need?", "Get whole milk.");
+  const later = exchange("Milk?", "No milk.").slice(3).map(e => ({ ...e, tick: e.tick + 3,
+    ...(e.kind === "wake" ? { heardLines: ["later"] } : { line: "later" }) }));
+  expect(variants(...need, ...basket(11, "House milk"))[0]).toMatchObject({ status: "unspecified", actual: [null] });
+  expect(variants(...need, ...basket(11, "Whole milk"))[0]).toMatchObject({ status: "matches", expected: "whole" });
+  expect(variants(...need, ...basket(11, "Skimmed milk"))[0]).toMatchObject({ status: "different", actual: ["skim"] });
+  expect(variants(...need, ...later, ...basket(11, "Skim milk"))[0]).toMatchObject({ status: "revisit", later: "00:00:09" });
+  expect(variants(...need, ...basket(11, "Skim milk", 3))).toEqual([]);
+  expect(variants(...need, ...basket(11, "milk").map(e => ({ ...e, agent: "other" })))).toEqual([]);
+  expect(variants(...need, ...coffee)).toEqual([]);
+  expect(variants(...need, ...basket(11, "milk").map(e => e.kind === "bank" ? { ...e, goods: undefined } : e))).toEqual([]);
+});

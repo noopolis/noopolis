@@ -43,10 +43,10 @@ export function shoppingFollowup(trace: BehaviorTrace, exchanges: readonly Excha
     const later = known.findLast(m => during(m) && m.product === product && m.from === from && m.stance !== "mentioned");
     const picked = trace.action.find(e => during(e) && e.verb === "pick" && e.ok && products(e.item).includes(product));
     const ledger = (trace.stockChanges ?? []).filter(e => e.kind === "purchased" && e.agent === agent && e.seq > seq && e.t <= end);
-    const items = sale && strength(sale.status) ? ledger.filter(e => e.t === sale.t && e.place === sale.place && e.seq < until && e.source === "ledger") : [];
+    const items = sale && strength(sale.status) ? ledger.filter(e => e.seq === sale.ledgerSeq && e.t === sale.t && e.place === sale.place && e.seq < until && e.source === "ledger") : [];
     const matching = items.filter(e => products(e.item).includes(product));
     const laterSale = sale && checkout.attempts.find(c => c.agent === agent && c.t <= end && (c.seq ?? -1) > until && c.ok && strength(c.status)
-      && ledger.some(e => e.seq > until && e.seq < (c.seq ?? 0) && e.t === c.t && e.place === c.place && products(e.item).includes(product)));
+      && ledger.some(e => e.seq > until && e.seq === c.ledgerSeq && e.seq < (c.seq ?? 0) && e.t === c.t && e.place === c.place && products(e.item).includes(product)));
     const status = !sale ? "no-checkout-seen" : !items.length ? "uncertain-basket" : matching.length ? "listed" : "absent-from-basket";
     return { ...lead, earlier: lead.t, t: sale?.t ?? Math.max(lead.t, end - (trace.simSecondsPerTick ?? 1)),
       paid: items.length ? sale?.clock ?? null : null, status, picked: picked?.clock ?? null, laterPurchase: laterSale?.clock ?? null,

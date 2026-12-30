@@ -73,6 +73,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       ...portions.displays.filter(d => d.excess).slice(0, 4).map(d => `    ${d.clock} ${d.agent} saw ${d.listed} ready · at most ${d.available} available · ${d.confirmed ? "confirmed" : "inferred from later consumption"}`),
     ] : []),
     ...storage.withdrawals.slice(0, 6).map(r => `    ${r.clock} ${r.agent} takes ${r.count} × ${r.item} from pantry · ${r.valid ? "verified" : "conflict"}`),
+    ...review.shoppingVariants.slice(0, 8).map(r => `    ${r.clock} ${r.agent} · ${r.expected} ${r.product} with ${r.from} · ${r.paid} ${r.labels.join(", ")} · ${r.status}${r.otherLabel ? " · different recipient label" : ""}`),
     ...review.shoppingFollowup.slice(0, 8).map(r => `    ${r.clock} ${r.agent} · ${r.product} · ${r.via} with ${r.from} · ${r.status}${r.declined ? " · decline at " + r.declined : ""}${r.laterPurchase ? " · later purchase " + r.laterPurchase : ""}`),
     ...review.repeatShopping.rows.slice(0, 6).map(r => `    ${r.clock} ${r.buyer} picks ${r.item} again after ${r.storedBy} put it away · ${r.paid ? "later purchase recorded" : "no later purchase recorded"}`),
     ...(storage.rows.length ? [`  Unpacking — ${storage.verified}/${storage.required} identified pantry transfers verified, ${storage.rows.length} completed tasks`] : []),
