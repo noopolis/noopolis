@@ -121,9 +121,19 @@ describe("lamp field", () => {
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);
   });
 
-  it("adds soft orthographic aerial street-lamp glow only to detailed ground shaders", () => {
-    expect(groundDetailedFragmentShader).toContain("aerialStreetGlow(world.xz,px,code)");
-    expect(groundDetailedFragmentShader).toContain("viewEye.w > 0.5");
+  it("adds soft orthographic aerial street-lamp glow only to detailed ground shaders without duplicate uniforms", () => {
+    expect(groundDetailedFragmentShader).toContain("aerialStreetGlow(world.xz,px,code,viewEye.w)");
+    expect(groundDetailedFragmentShader).toContain("eyeMode > 0.5");
     expect(groundFragmentShader).not.toContain("aerialStreetGlow");
+    for (const shader of [groundFragmentShader, groundDetailedFragmentShader]) {
+      const seen = new Set<string>();
+      for (const m of shader.matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;]+);/g)) {
+        for (const raw of m[1]!.split(",")) {
+          const name = raw.trim().replace(/\[.*$/, "");
+          expect(seen.has(name), `duplicate uniform ${name}`).toBe(false);
+          seen.add(name);
+        }
+      }
+    }
   });
 });

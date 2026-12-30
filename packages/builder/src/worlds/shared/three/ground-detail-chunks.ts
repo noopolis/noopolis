@@ -39,12 +39,11 @@ uniform float detailAmount;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
-uniform highp vec4 viewEye;
 
 // Soft footprint-filtered street-lamp glow for high aerial night views of modern cities (Detailed look only).
 // Integrates nearby baked street lamps across the large aerial pixel footprint so main streets glow softly instead of aliasing away.
-vec3 aerialStreetGlow(highp vec2 p, float px, float code) {
-  if (viewEye.w > 0.5 || nightGlow <= 0.01 || lightOn <= 0.0 || lightRise > 0.0 || code == 1.0) return vec3(0.0);
+vec3 aerialStreetGlow(highp vec2 p, float px, float code, float eyeMode) {
+  if (eyeMode > 0.5 || nightGlow <= 0.01 || lightOn <= 0.0 || lightRise > 0.0 || code == 1.0) return vec3(0.0);
   float aerial = smoothstep(1.2, 4.5, px) * nightGlow;
   if (aerial <= 0.001) return vec3(0.0);
   highp vec2 uv0 = (p - lightFrame.xy) * lightFrame.zw;
