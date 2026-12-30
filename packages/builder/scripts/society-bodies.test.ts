@@ -98,6 +98,14 @@ describe("society bodies", () => {
     expect(prompt).toContain("Contacts around the city: Relay-3 @relay.");
   });
 
+  it("allows a familiar person to start a subject after a pause without requiring another turn of talk", () => {
+    const prompt = bodyPrompt({ name: "Ada" }, "");
+    expect(prompt).toContain("you can bring up something that matters to you or return to it after a pause");
+    expect(prompt).toContain("Let a finished exchange end");
+    expect(prompt).toContain("You do NOT have to reply to every remark");
+    expect(prompt).toContain("Call `say` at most once");
+  });
+
   it("puts the job, duties and schedule before wake instructions for an agent without a brief", () => {
     const plain = bodyPrompt({ name: "Ada" }, "");
     expect(plain).toMatch(/\bAda\b.*\bcity\b/i);
