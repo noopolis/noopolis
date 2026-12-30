@@ -137,3 +137,28 @@ it("does not reuse one line in the inbox for two reports of the same words", () 
   const result = returned.result + "\n- Pat: “Outside”";
   expect(textEvidence(trace(...twice, { ...returned, result }))).toMatchObject({ checked: 2, errors: [] });
 });
+
+it("shows possible claims during a draft separately from the send and unrelated remarks", () => {
+  const say = { kind: "say", agent: "q", to: "r", line: "one", tick: 8, text: "Told him." };
+  const prompt = { ...cue, tick: 8, text: "You are typing a text to Patrick (2s left)." };
+  const inspect = (line: string) => textEvidence(trace(draft, prompt, { ...say, text: line }, reply));
+  for (const line of ["Told him.", "Yeah, I already sent it.", "I've just texted her.", "Sent!"]) {
+    expect(inspect(line)).toMatchObject({ errors: [], timing: { pendingSpeech: [{ agent: "q", to: "p", addressed: "r",
+      claim: true, reminder: true, secondsUntilOutcome: 2, terminal: "phone" }] } });
+  }
+  for (const line of ["Diego texted.", "She told me.", "Sent it?", "I haven't sent it.", "I will tell him."]) {
+    expect(inspect(line).timing.pendingSpeech[0]?.claim).toBe(false);
+  }
+  expect(textEvidence(trace(draft, { ...say, agent: "p" }, reply)).timing.pendingSpeech).toEqual([]);
+  expect(textEvidence(trace(draft, say, cancel)).timing.pendingSpeech).toMatchObject([{ terminal: "phone-cancel", reminder: null }]);
+  expect(textEvidence(trace(draft, cancel, { ...say, tick: 9 })).timing.pendingSpeech).toEqual([]);
+});
+
+it("uses order within a second and leaves unfinished or inconsistent drafts distinct", () => {
+  const say = { kind: "say", agent: "q", line: "one", tick: 10, text: "I told her." };
+  const inspect = (...events: Record<string, unknown>[]) => textEvidence(trace(...events)).timing.pendingSpeech;
+  expect(inspect(draft, say, reply)).toMatchObject([{ secondsUntilOutcome: 0 }]);
+  expect(inspect(draft, reply, say)).toEqual([]);
+  expect(inspect(draft, say, { ...reply, to: "other" })).toEqual([]);
+  expect(inspect({ ...draft, tick: 9 }, say)).toMatchObject([{ terminal: null, secondsUntilOutcome: null }]);
+});

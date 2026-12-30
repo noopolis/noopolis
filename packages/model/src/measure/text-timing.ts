@@ -46,6 +46,27 @@ export function textTiming(trace: BehaviorTrace, sent: SpeechEvent[], verified: 
   for (const [id, stop] of stopped) if (!starts.has(id)) flag(stop, id, "cancellation without a draft");
   for (const e of sent) if (e.composed && !starts.has(e.messageId ?? "")) flag(e, e.messageId ?? "", "send without a draft");
   const busy = new Map<string, TextDraft | SpeechEvent | null>();
+  // A transport check can pass even if the sender claims success out loud
+  // while still typing. Keep all opportunities, including unrelated talk.
+  const pendingSpeech = [...starts].flatMap(([id, d]) => {
+    const terminal = messages.get(id) ?? stopped.get(id);
+    if (failed.has(id) || !d.agent || !d.to || terminal && (!before(d, terminal)
+      || terminal.agent !== d.agent || terminal.to !== d.to)) return [];
+    return trace.speech.filter(s => s.kind === "say" && s.agent === d.agent && before(d, s)
+      && (!terminal || before(s, terminal))).map(s => {
+      const prompt = trace.sense.findLast(w => w.agent === d.agent && before(d, w) && before(w, s));
+      const reminder = !prompt?.promptRecorded ? null
+        : /\b(?:you are typing a text to|your text to [^\n]+? is going out\.)/iu.test(prompt.text);
+      // English review cues only. A reported action might refer to an earlier
+      // message, or a person could simply be mistaken.
+      const claim = /^(?:(?:well|yeah|yes|ok(?:ay)?|sure|yep|no)[,.! ]+)?(?:(?:i(?:['’]ve)?|we(?:['’]ve)?)[ ]+)?(?:(?:have|already|just)[ ]+)*(?:sent|told|texted|messaged|notified)\b/iu.test(s.text.trim())
+        && !s.text.trim().endsWith("?");
+      return { agent: d.agent, to: d.to, earlier: d.t, t: s.t, clock: s.clock, line: s.line, messageId: id,
+        addressed: s.to ?? null, claim, reminder,
+        terminal: terminal?.kind ?? null, terminalClock: terminal?.clock ?? null,
+        secondsUntilOutcome: terminal ? terminal.t - s.t : null };
+    });
+  });
   const drafts = [...starts].map(([id, d]) => {
     const send = messages.get(id), cancel = stopped.get(id), terminal = send ?? cancel;
     const prior = busy.get(d.agent);
@@ -84,5 +105,5 @@ export function textTiming(trace: BehaviorTrace, sent: SpeechEvent[], verified: 
       startsAfterSec: draft ? draft.t - incoming.t : null, inSameTick: seconds === 0,
       impliedWpm: seconds > 0 ? Math.round(characters * 120 / seconds) / 10 : null }];
   });
-  return { drafts, returns, errors, checked: drafts.filter(d => d.status === "sent" || d.status === "cancelled").length };
+  return { drafts, returns, pendingSpeech: pendingSpeech.filter(r => !failed.has(r.messageId)), errors, checked: drafts.filter(d => d.status === "sent" || d.status === "cancelled").length };
 }
