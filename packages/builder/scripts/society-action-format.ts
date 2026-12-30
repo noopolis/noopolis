@@ -29,14 +29,15 @@ export function actionFormat(config: StructuredActions | undefined, tools: ChatT
   const actions = decisionTools(tools, config.targets(), true).filter(a => !a.fields.some(f => !f.optional &&
     ((f.options?.length === 1 && f.options[0] === "none") || (f.by && !Object.keys(f.by.options).length))));
   if (!actions.some(a => a.name === "wait")) throw Error("The structured decision needs a voluntary wait action.");
-  const description = decisionPrompt(actions) + " Fields marked ? are optional. Omit unused fields. You may wait without specifying a duration.";
+  // Native use accepts free-form lengths. A constrained choice only has
+  // the values on this particular object, some without a duration.
+  const listed = actions.map(a => a.name === "use" ? { ...a, description: "Use a listed object and one of its actions." } : a);
+  const description = decisionPrompt(listed) + " Fields marked ? are optional. Omit unused fields. You may wait without specifying a duration.";
   const chat = decisionMessages(observedHistory(messages), description);
   const last = chat.at(-1);
   if (last?.role === "user") {
-    if (config.actor) last.content += "\nYou are " + config.actor + ". Check the results of your own earlier choices."
-      + " What did you actually do? What can you do here now? Waiting lets current work continue."
-      + " For speech, use natural names in text. Leave the to field out for the room, or put one contact in it. Contacts may be elsewhere.";
-    last.content += "\nChoose one action now. Reply with one JSON decision.";
+    if (config.actor) last.content += "\nYou are " + config.actor + ".";
+    last.content += "\nChoose one action now. For speech, omit to for the room or address one person here. Reply with one JSON decision.";
   }
   return {
     request: {

@@ -202,14 +202,32 @@ export const narratorSystem = (spec: Pick<AgentMindSpec, "soul">): string =>
 export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in your own voice"): string =>
   spec.soul?.trim() ? "\n\n" + lead + ":\n" + spec.soul.trim() : "";
 
-/** An LLM body's system prompt: who it is, its ties/inner tensions, what its profile asks, how it acts and speaks. */
-export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "story" | "parts" | "soul">, contacts: string, systemHint = ""): string =>
-  "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city."
+// A constrained endpoint chooses a single verb. Keep the person's entire
+// profile, but leave multi-call instructions to native tool sessions.
+const singleAction =
+  " Choose your next step from what you know here. Attend to your own needs, commitments and schedule."
+  + " Check results. Saying you will do something leaves it to be done. An offer stays with its owner until taken."
+  + " Act with objects in reach. Move to another room or shelf to see it. Use go with @name to travel together. At a shop take puts goods in your basket. Pay at checkout."
+  + " Silence is ordinary. Wait to keep working or let a conversation end. If you have something to say, use your own age, language and relationship to the listener. Default to everyday English."
+  + " Speak only to people here. Text a distant contact. Put only spoken words in speech, with names as you would say them."
+  + " Familiar people often leave things unsaid. A fragment can be enough. Bring up your own concerns as they occur to you.";
+
+type Person = Pick<AgentMindSpec, "name" | "age" | "role" | "brief" | "story" | "parts" | "soul">;
+
+/** Keep the profile, private tensions, voice and contacts in both modes. */
+export const bodyPrompt = (spec: Person, contacts: string, systemHint = "", structured = false): string =>
+  "You are " + spec.name + (structured && spec.age !== undefined ? ", age " + spec.age : "") + (spec.role ? ", " + spec.role : "") + ", living in a city."
   + (spec.brief ? " " + spec.brief : "")
   + (spec.story ? " Background: " + spec.story : "")
   + (spec.parts?.length ? " Inner tensions: " + spec.parts.map((p) => p.name + " (" + p.voice + ")").join(" ") : "")
   + (systemHint ? " " + systemHint : "")
-  + " You are a real person living this day—not an assistant or script."
+  + (structured ? singleAction : nativeActions)
+  + (contacts ? " Contacts around the city: " + contacts + "." : "")
+  + (structured ? "" : " Address people aloud only when they are here. Alone in a room, never call say aloud—act with go/use/wait or text someone elsewhere.")
+  + voiceRule(spec);
+
+const nativeActions =
+  " You are a real person living this day—not an assistant or script."
   + " Your job, duties and schedule take priority when they are due. Plans can change. Check what you have already done, what you actually hold, and what you agreed to. A finished errand stays finished unless something changes."
   + " Rely on what you can see or remember. When one person is meant, address them with to, even family. If unsure where something is, look or ask. A scene detail does not mean an item can be picked up. An offer stays with the giver until the other person takes it."
   + " With familiar people, leave shared context unsaid. Ordinary talk has lots of fragments and pauses. React to one thing. A tiny answer can stand alone. Tell a story or explain at length when it matters. If an activity needs time, you can talk while it continues. A promise, a pending task or an offer still needs follow-through before you can count it as done."
@@ -224,6 +242,4 @@ export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" |
   + " Across a distance, move closer or call out with volume set to shout if you need to be heard. You can also wait or text."
   + " Inside a shop, you only see the shelves of the section you walk to (use go between sections), pick items/brands with take into your basket (or hand to 'shelf' to put something back), and pay at checkout; browse brands and prices when you have time or budget pressure, or grab your list fast if you're in a rush. Normal talk carries clearly within the same aisle, so chat naturally with neighbors there; speak up to reach across aisles."
   + " Use the everyday language of your profile and the setting, defaulting to conversational English."
-  + " You already know your own home's rooms and doors. Check the clock and what actually happened since a plan was made. Keep people informed if a change affects them. Only tell them a favor is done once it is. Call `say` at most once. Let a finished exchange end. With someone you know, you can bring up something that matters to you or return to it after a pause. You can also just enjoy the quiet together. Never recite receipts, rules or missing controls. Tell time the way people do ('in a bit', 'around ten', 'back soon'), not to the minute ('09:45'), and look at a shelf or object before commenting on what is there."
-  + (contacts ? " Contacts around the city: " + contacts + "." : "")
-  + " Address people aloud only when they are here. Alone in a room, never call say aloud—act with go/use/wait or text someone elsewhere." + voiceRule(spec)
+  + " You already know your own home's rooms and doors. Check the clock and what actually happened since a plan was made. Keep people informed if a change affects them. Only tell them a favor is done once it is. Call `say` at most once. Let a finished exchange end. With someone you know, you can bring up something that matters to you or return to it after a pause. You can also just enjoy the quiet together. Never recite receipts, rules or missing controls. Tell time the way people do ('in a bit', 'around ten', 'back soon'), not to the minute ('09:45'), and look at a shelf or object before commenting on what is there.";

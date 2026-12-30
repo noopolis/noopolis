@@ -126,3 +126,17 @@ describe("society bodies", () => {
     expect(narratorSystem({ soul })).toBe(narratorSystem({}) + "\n\nNarrate in this voice:\n" + soul);
   });
 });
+
+it("preserves identity and intentions when only one action fits the endpoint", () => {
+  const person = { name: "Mo", age: 16, role: "Apprentice", brief: "Learn the trade.", story: "Grew up here.",
+    parts: [{ name: "Hesitation", voice: "What if I fail?" }], soul: "Tends to mumble." };
+  const native = bodyPrompt(person, "Sam @sam", "It is private.");
+  const structured = bodyPrompt(person, "Sam @sam", "It is private.", true);
+  for (const detail of ["Mo", "Apprentice", person.brief, person.story, "Hesitation (What if I fail?)", person.soul, "It is private.", "Sam @sam"])
+    for (const prompt of [native, structured]) expect(prompt).toContain(detail);
+  expect(native).toContain("Combine verbs");
+  expect(structured).not.toContain("Combine verbs");
+  expect(structured).toContain("You are Mo, age 16");
+  expect(structured).toContain("Silence is ordinary");
+  expect(structured).not.toMatch(/hand \+ say|say \+ go|Act with your verbs/);
+});

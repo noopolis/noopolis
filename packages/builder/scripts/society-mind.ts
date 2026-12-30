@@ -189,7 +189,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       getApiKey: () => source.key || "none",
       model: source.model,
       streamFn: ((model, context, settings) => { step.context = context; step.round++; return stream(model, context, settings); }) satisfies StreamFn,
-      systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec)),
+      systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec), run.source === "endpoint" && !!run.structuredActions),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
     });

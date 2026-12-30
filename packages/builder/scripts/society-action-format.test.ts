@@ -28,6 +28,8 @@ it("offers one choice with the optional fields, bounded history and the targets 
   expect(payload).toContain("Result: You wait.");
   expect(payload).toContain("Now.");
   expect(payload).not.toContain("Choose take");
+  expect(payload).toContain("Use a listed object and one of its actions.");
+  expect(payload).not.toContain("Choose use");
   expect(packet.request.seed).toBe(actionFormat(config, tools, messages, 1)?.request.seed);
   expect(packet.request.seed).not.toBe(actionFormat(config, tools, messages, 2)?.request.seed);
   const examples = [
