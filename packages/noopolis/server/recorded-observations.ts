@@ -27,8 +27,9 @@ function fileCheck(files: unknown[], path: string) {
   };
 }
 
-async function recordedBodies(dir: string, files: unknown[] | undefined, passing?: Parameters<typeof bodyRecorder>[0]) {
-  const recorder = bodyRecorder(passing);
+async function recordedBodies(dir: string, files: unknown[] | undefined, passing?: Parameters<typeof bodyRecorder>[0], limit = Infinity) {
+  const recorder = bodyRecorder(passing), tail = bodyRecorder();
+  let count = 0;
   const check = files && fileCheck(files, WORLD_FRAMES_RELATIVE_PATH);
   const stream = createReadStream(join(dir, WORLD_FRAMES_RELATIVE_PATH));
   if (check) stream.on("data", check.update);
@@ -36,20 +37,23 @@ async function recordedBodies(dir: string, files: unknown[] | undefined, passing
     for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
       if (!line.trim()) continue;
       const row: unknown = JSON.parse(line);
-      if (check && (!obj(row) || !obj(row.frame) || row.tick !== recorder.record.frames || row.frame.tick !== row.tick)) {
-        throw Error("Discontinuous or mismatched recorded ticks at frame " + recorder.record.frames);
+      if (check && (!obj(row) || !obj(row.frame) || row.tick !== count || row.frame.tick !== row.tick)) {
+        throw Error("Discontinuous or mismatched recorded ticks at frame " + count);
       }
-      recorder.ingest(row);
+      // Verify the entire recording, including the unused tail. Starting
+      // another recorder prevents a continuing body span from leaking past the cut.
+      (count < limit ? recorder : tail).ingest(row);
+      count++;
     }
     check?.verify();
   } catch (error) {
     if (!check && obj(error) && error.code === "ENOENT") return undefined;
     throw error;
   } finally { stream.destroy(); }
-  return recorder.record;
+  return { body: recorder.record, count };
 }
 
-export async function readObservations(dir: string, manifest: Record<string, unknown>) {
+export async function readObservations(dir: string, manifest: Record<string, unknown>, firstSec?: number) {
   const sealed = manifest.schema === "noopolis.headless-run.v1" || manifest.files !== undefined;
   const files: unknown[] | undefined = Array.isArray(manifest.files) ? manifest.files : undefined;
   if (sealed && !files) throw Error("Missing recording file digests");
@@ -57,14 +61,29 @@ export async function readObservations(dir: string, manifest: Record<string, unk
   const events = await readFile(join(dir, WORLD));
   check?.update(events);
   check?.verify();
-  const worldEvents = [...observationRows(events.toString("utf8"))];
+  let worldEvents = [...observationRows(events.toString("utf8"))];
+  let limit = Infinity;
+  if (firstSec !== undefined) {
+    const step = manifest.simSecondsPerTick, ticks = manifest.ticks;
+    if (!sealed || typeof step !== "number" || !Number.isSafeInteger(step) || step < 1 || typeof ticks !== "number"
+      || !Number.isSafeInteger(ticks) || !Number.isSafeInteger(firstSec) || firstSec <= 0 || firstSec % step || firstSec > ticks * step)
+      throw Error("The first interval must fit a sealed recording and contain a positive whole number of ticks.");
+    limit = firstSec / step;
+    let lastTick = -1;
+    worldEvents = worldEvents.filter(e => {
+      if (typeof e.tick !== "number" || !Number.isSafeInteger(e.tick) || e.tick < 0 || e.tick < lastTick)
+        throw Error("A fixed interval requires ordered, tick-stamped events.");
+      lastTick = e.tick;
+      return e.tick < limit;
+    });
+  }
   // Only headless frames have a documented scale of one unit per metre.
   const passing = manifest.schema === "noopolis.headless-run.v1" && typeof manifest.simSecondsPerTick === "number"
     ? { events: worldEvents, step: manifest.simSecondsPerTick } : undefined;
-  const body = await recordedBodies(dir, files, passing);
-  if (sealed && (!body || manifest.framesCount !== body.frames || manifest.ticks !== body.frames ||
+  const recorded = await recordedBodies(dir, files, passing, limit);
+  if (sealed && (!recorded || manifest.framesCount !== recorded.count || manifest.ticks !== recorded.count ||
     typeof manifest.simSecondsPerTick !== "number" || !Number.isSafeInteger(manifest.simSecondsPerTick) || manifest.simSecondsPerTick < 1)) {
     throw Error("Recording frame count or tick settings disagree with the manifest.");
   }
-  return { worldEvents, body, integrity: sealed ? "checked" as const : "unverified" as const };
+  return { worldEvents, body: recorded?.body, integrity: sealed ? "checked" as const : "unverified" as const };
 }

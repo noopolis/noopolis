@@ -52,6 +52,8 @@ pnpm --silent eval:blind "$BASE" "$NEXT" --scene "$DESIGN" \
   --matched --counterbalance --speech-only --out "$OUT/speech"
 ```
 
+For a shorter matched observation, add `--first-sec 1200` to both `eval:timeline` and `eval:blind` for the first twenty minutes. Pick the interval before viewing the candidate. Both original streams are still checked against each manifest. The reader rebuilds observations on complete ticks before the cut, excluding later receipts, prompts and task endings. The source files stay intact. Report that the results cover a prefix.
+
 Give one new reader each of `activity/first`, `activity/second`, `speech/first` and `speech/second`. Keep the adjacent keys, prior findings and source paths away from the readers. Use the same question in both orders. A suggested brief follows.
 
 > Read A then B as observations only. Which feels more like everyday interaction? Track quiet stretches, the work in progress, who could know what, and whether later behavior makes sense. In a speech-only record, starts establish neither hearing nor completed actions. Cite a short exact excerpt at a precise time in each file. Give the strongest objection to your preference and one thing the measurement might miss. Separate a contradiction from missing evidence. Choose A, B, tie or unclear.

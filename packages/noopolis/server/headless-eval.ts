@@ -140,11 +140,12 @@ export function parseJudgeVerdict(parsed: unknown, rubric: PreparedRubric): Rubr
 }
 
 /** Blind review reads only the world record and body frames. Private council logs are opt-in. */
-export async function readBehaviorRun(runDir: string, includeCouncils = false) {
+export async function readBehaviorRun(runDir: string, includeCouncils = false, firstSec?: number) {
+  if (firstSec !== undefined && includeCouncils) throw Error("A fixed interval uses public observation streams only.");
   const read = (file: string) => readFile(join(runDir, file), "utf8");
   const manifest: unknown = JSON.parse(await read("manifest.json"));
   if (!obj(manifest)) throw Error("Invalid run manifest");
-  const { worldEvents, body, integrity } = await readObservations(runDir, manifest);
+  const { worldEvents, body, integrity } = await readObservations(runDir, manifest, firstSec);
   const run = {
     integrity,
     ...(typeof manifest.runId === "string" ? { runId: manifest.runId } : {}),
@@ -155,7 +156,7 @@ export async function readBehaviorRun(runDir: string, includeCouncils = false) {
     if (err.code !== "ENOENT") throw err;
     return "";
   }) : "";
-  const durationSec = typeof manifest.ticks === "number" && run.simSecondsPerTick ? manifest.ticks * run.simSecondsPerTick : undefined;
+  const durationSec = firstSec ?? (typeof manifest.ticks === "number" && run.simSecondsPerTick ? manifest.ticks * run.simSecondsPerTick : undefined);
   const trace = buildBehaviorTrace({ ...run, worldEvents, councils, ...(body && { body }), ...(durationSec && { durationSec }) });
   return { trace, run, manifest, body };
 }

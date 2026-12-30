@@ -10,9 +10,11 @@ import { readPanelBallots } from "./panel-ballots.ts";
 import { readBehaviorRun } from "../server/headless-eval.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+  "first-sec": { type: "string" },
   votes: { type: "string" }, "handoff-probe": { type: "boolean" }, "timing-probe": { type: "boolean" }, matched: { type: "boolean" }, counterbalance: { type: "boolean" }, "speech-only": { type: "boolean" },
   layer: { type: "string" }, individual: { type: "boolean" }, follow: { type: "string", multiple: true }, "omit-speaker": { type: "string", multiple: true }, out: { type: "string" }, scene: { type: "string" },
 } });
+const firstSec = values["first-sec"] === undefined ? undefined : Number(values["first-sec"]);
 if (values.votes !== undefined) {
   if (!values.votes || !positionals[0] || positionals.length !== 1 || Object.keys(values).length !== 1)
     throw Error("Usage: pnpm eval:blind PANEL_DIRECTORY --votes BALLOTS.json");
@@ -31,8 +33,8 @@ async function writePanel() {
     || values.layer !== undefined && (!values.follow || values["speech-only"] || !values.layer)
     || values["omit-speaker"] && (values.follow || !values["speech-only"]);
   if (!values.out || wrongCount || invalidProbe || incompatible || sources.length > 26 || new Set(sources).size !== sources.length) {
-    throw Error("Usage: pnpm eval:blind RUN_A [RUN_B ...] --out NEW_DIRECTORY [--scene project.json] [--matched] [--follow ID ... [--layer speech|actions|listeners|hearing]] [--speech-only [--omit-speaker ID ...]] [--counterbalance | --individual]\n       One input requires --individual or a probe."
-      + "\n       pnpm eval:blind RUN (--timing-probe | --handoff-probe) --out NEW_DIRECTORY [--scene project.json] [--individual]");
+    throw Error("Usage: pnpm eval:blind RUN_A [RUN_B ...] --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--matched] [--follow ID ... [--layer speech|actions|listeners|hearing]] [--speech-only [--omit-speaker ID ...]] [--counterbalance | --individual]\n       One input requires --individual or a probe."
+      + "\n       pnpm eval:blind RUN (--timing-probe | --handoff-probe) --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--individual]");
   }
   const out = resolve(values.out);
   for (let i = sources.length - 1; i > 0; i--) {
@@ -43,7 +45,7 @@ async function writePanel() {
   const entries: { source: string; text: string }[] = [];
   let window: string | undefined, match: string | undefined;
   for (const source of sources) {
-    const { trace, run, manifest } = await readBehaviorRun(source);
+    const { trace, run, manifest } = await readBehaviorRun(source, false, firstSec);
     if (values.matched) {
       const key = matchedKey(manifest);
       if (match && match !== key) throw Error("Matched review needs the same scene, body assignments, settings, seed and model.");

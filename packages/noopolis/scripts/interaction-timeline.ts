@@ -8,9 +8,11 @@ import { readBehaviorRun } from "../server/headless-eval.ts";
 import { timelineHtml, type TimelineRun } from "./timeline-page.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+  "first-sec": { type: "string" },
   timing: { type: "boolean" }, pair: { type: "string" },
   out: { type: "string" }, scene: { type: "string" }, summary: { type: "boolean" },
 } });
+const firstSec = values["first-sec"] === undefined ? undefined : Number(values["first-sec"]);
 const pair = values.pair?.split(",").map(id => id.trim());
 function members(): [string, string] | undefined {
   if (!pair) return;
@@ -20,12 +22,12 @@ function members(): [string, string] | undefined {
 }
 const focus = members();
 if (!positionals.length || !(values.out || values.summary || values.timing)) {
-  throw Error("Usage: pnpm eval:timeline RUN [RUN ...] [--out FILE.html] [--summary] [--timing [--pair FIRST,SECOND]] [--scene project.json]");
+  throw Error("Usage: pnpm eval:timeline RUN [RUN ...] [--out FILE.html] [--summary] [--timing [--pair FIRST,SECOND]] [--scene project.json] [--first-sec N]");
 }
 const pack = parseBehaviorPack(await readFile(new URL("../../registry/evals/cognitive-realism.eval.yaml", import.meta.url), "utf8"));
 const runs: TimelineRun[] = [];
 for (const path of positionals) {
-  const { trace, manifest, run: recording } = await readBehaviorRun(path);
+  const { trace, manifest, run: recording } = await readBehaviorRun(path, false, firstSec);
   if (values.timing) {
     const timing = simulationTiming(trace.speech, focus);
     const m = manifest.model;
