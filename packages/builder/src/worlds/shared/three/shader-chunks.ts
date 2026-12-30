@@ -221,7 +221,7 @@ void main(){
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
 #ifndef AUTHORED_SURFACE
   float garden=roofCover-${GARDEN_TAG}.,cover=garden<-.5?roofCover:0.,finish=cover-${FINISH_OFFSET}.; // A garden wall is plain paint but for Rome close up.
-  vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
+  vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover,N.y) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
 #ifndef MODERN_ONLY
   if(cover>6.5 && finish<.5) ink=romeRoof(inkBase,lightPoint); // Rome in the Detailed look (rome-roofs.ts).
   if(ancientMaterial>.5 && finish>.5) {
@@ -246,7 +246,7 @@ void main(){
   vec3 shaded=lampFlag>2.5&&lampFlag<3.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
 #ifndef AUTHORED_SURFACE
-  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis);
+  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofPhotoShade(shaded,roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis),ink,lightPoint,N.y,cover,shadowVis);
 #endif
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   if(lampFlag>1.5 && lampFlag<2.5 && isTraffic>1.5){
