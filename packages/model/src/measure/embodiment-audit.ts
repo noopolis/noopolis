@@ -1,3 +1,4 @@
+import { indoorWalks } from "./indoor-walks.ts";
 import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import { availableTo } from "./hearing-evidence.ts";
 import { formatClock } from "./trace-clock.ts";
@@ -45,7 +46,14 @@ export function embodimentAudit(trace: BehaviorTrace) {
     return true;
   };
   const separatedHearing: (Issue & { earlier: number; speaker: string })[] = [];
-  let checked = 0;
+  // A movement timestamp alone cannot tell us when an item became reachable.
+  // Only enforce durations declared by the simulation and confirmed effects.
+  const walks = indoorWalks(trace, []);
+  let checked = walks.intervals;
+  for (const r of walks.physical) if (r.proven && r.ok) {
+    errors.push({ t: r.t, clock: r.clock, agent: r.agent, place: r.place,
+      summary: r.kind + " after " + (r.t - r.earlier) + "s of a " + r.travelSec + "s walk to " + r.spot });
+  }
   const previous = new Map<string, SpeechEvent>();
   const prompts = new Map<string, { t: number; clock: string; agent: string; place: string }[]>();
   for (const w of trace.sense) for (const line of w.heardLines ?? []) {

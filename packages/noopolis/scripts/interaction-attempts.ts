@@ -3,6 +3,18 @@ import { formatClock, requiresBothHands, type BehaviorTrace } from "@noopolis/mo
 export type Edit = { name: string; gate: string; change: (t: BehaviorTrace) => boolean };
 
 export const attempts: Edit[] = [
+  ...["transfer", "task", "move"].map((kind): Edit => ({
+    name: kind + " before reaching an indoor destination", gate: "body-consistency",
+    change(t) {
+      const x = t.state.find(s => s.kind === "spot" && !s.initial && s.travelSec && s.travelSec > 0 && s.seq !== undefined);
+      if (!x || x.seq === undefined) return false;
+      const point = { t: x.t, clock: x.clock, place: x.place, agent: x.agent, seq: x.seq + 1 };
+      if (kind === "transfer") (t.transfers ??= []).push({ ...point, kind: "take", spot: x.spot, item: "keys", from: "", to: "", transferId: "early" });
+      else if (kind === "task") (t.tasks ??= []).push({ ...point, kind: "start", room: x.room, taskId: "early", label: "use table", durationSec: 10 });
+      else t.state.push({ ...point, kind: "spot", room: "outside", spot: "outside", activity: "", dwellSec: 0 });
+      return true;
+    },
+  })),
   { name: "text present only in a memory", gate: "text-receipt", change(t) {
     for (const m of t.textPresentations ?? []) {
       if (!m.messageId || m.via !== "prompt") continue;

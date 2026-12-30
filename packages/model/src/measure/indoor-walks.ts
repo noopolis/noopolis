@@ -13,24 +13,40 @@ export function indoorWalks(trace: BehaviorTrace, directed: readonly Address[]) 
   const lines = new Map<string, SpeechEvent | null>();
   for (const s of trace.speech) if (s.kind === "say" && s.line) lines.set(s.line, lines.has(s.line) ? null : s);
   let intervals = 0;
-  const contacts = [], physical = [];
+  const contacts = [];
+  const physical: { agent: string; place: string; earlier: number; entered: string; spot: string; travelSec: number;
+    t: number; clock: string; kind: string; ok: boolean; proven: boolean }[] = [];
   for (const x of trace.state) {
     if (x.kind !== "spot" || x.initial || !x.travelSec || x.travelSec <= 0) continue;
     intervals++;
     const { agent, travelSec } = x;
     const during = (e: At) => e.t < x.t + travelSec && (e.t > x.t ||
       (e.t === x.t && e.seq !== undefined && x.seq !== undefined && e.seq > x.seq));
-    const start = { agent, earlier: x.t, entered: x.clock, spot: x.spot, travelSec };
+    const start = { agent, place: x.place, earlier: x.t, entered: x.clock, spot: x.spot, travelSec };
+    const effects = new Set<string>();
+    const add = (e: At & { clock: string }, kind: string, ok: boolean, proven: boolean) => {
+      // A task or transfer and the corresponding tool result are one effect.
+      const key = e.t + "/" + kind;
+      if (ok && effects.has(key)) return;
+      if (ok && proven) effects.add(key);
+      physical.push({ ...start, t: e.t, clock: e.clock, kind, ok, proven });
+    };
     // Movement is logged before its own successful go result. Count subsequent
     // changes of location by their effects, never by the return of that call.
     for (const e of trace.state) {
       if (e.agent !== agent || !during(e) || !["spot", "go", "sleep"].includes(e.kind)) continue;
-      physical.push({ ...start, t: e.t, clock: e.clock, kind: e.kind, ok: true });
+      add(e, e.kind, true, e.kind !== "sleep");
+    }
+    for (const e of trace.tasks ?? []) {
+      if (e.agent === agent && during(e) && e.kind === "start") add(e, "use", true, true);
+    }
+    for (const e of trace.transfers ?? []) {
+      if (e.agent === agent && during(e)) add(e, e.kind === "leave-item" ? "hand" : e.kind, true, true);
     }
     for (const e of trace.action) {
       if (e.agent !== agent || !during(e) || !["take", "hand", "use", "go", "leave"].includes(e.verb)) continue;
       if (e.ok && (e.verb === "go" || e.verb === "leave")) continue;
-      physical.push({ ...start, t: e.t, clock: e.clock, kind: e.verb, ok: e.ok });
+      add(e, e.verb, e.ok, e.outcomeSource === "explicit");
     }
     for (const a of directed) {
       if (a.to !== agent || a.heard !== "clear") continue;

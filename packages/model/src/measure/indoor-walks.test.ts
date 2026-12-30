@@ -38,3 +38,17 @@ it("counts motion effects once and distinguishes successful physical actions fro
     { kind: "take", ok: true }, { kind: "hand", ok: false }, { kind: "go", ok: false }, { kind: "go", ok: true },
   ]);
 });
+
+it("checks confirmed physical outcomes once and leaves unconfirmed attempts and sleep for review", () => {
+  const errors = (...events: Record<string, unknown>[]) => auditBehavior(buildBehaviorTrace({
+    simSecondsPerTick: 1, durationSec: 30, worldEvents: [row(0, "arrive"), ...events],
+  })).embodiment.errors.map(e => e.summary);
+  const take = row(11, "take", { item: "cup", from: "b" });
+  const task = row(12, "home-action", { taskId: "brew", action: "make", prop: "coffee" });
+  expect(errors(spot, take, row(11, "verb", { verb: "take", ok: true }), task, row(12, "verb", { verb: "use", ok: true }),
+    row(19, "go"))).toEqual(["take after 1s of a 10s walk to kitchen", "use after 2s of a 10s walk to kitchen", "go after 9s of a 10s walk to kitchen"]);
+  expect(errors(spot, row(10, "verb", { verb: "hand", ok: true }))).toEqual(["hand after 0s of a 10s walk to kitchen"]);
+  expect(errors({ ...take, tick: 10 }, spot, row(11, "verb", { verb: "use", ok: false }), row(12, "verb", { verb: "take" }),
+    row(13, "sleep"), { ...task, tick: 20 })).toEqual([]);
+  expect(errors({ ...spot, durationSec: undefined }, task)).toEqual([]);
+});
