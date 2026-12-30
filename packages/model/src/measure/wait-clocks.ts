@@ -1,3 +1,4 @@
+import { waitDurationSec } from "../bundles/wait-duration.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
 
@@ -8,10 +9,11 @@ const clock = (reason?: string) => {
 type Stamp = { t: number; seq?: number; agent: string };
 const after = (a: Stamp, b: Stamp) => a.agent === b.agent && (a.t > b.t || a.t === b.t && (a.seq ?? 0) > (b.seq ?? 0));
 
-function recorded(w: SenseEvent, target: string) {
+function recorded(w: SenseEvent, target: string, due: number, seconds?: number) {
   if (!w.promptRecorded && !w.text) return "unknown";
   if (w.waitClock === undefined) return "unmarked";
-  const cue = "Earlier you chose to wait until " + target + ".";
+  const cue = seconds === undefined ? "Earlier you chose to wait until " + target + "."
+    : "Earlier you chose to wait for " + seconds + "s. " + (w.t >= due ? "Time is up." : (due - w.t) + "s left.");
   return w.waitClock === target && w.text.split("\n").at(-1) === cue ? "shown" : "mismatch";
 }
 
@@ -22,28 +24,33 @@ export function waitClocks(trace: BehaviorTrace) {
   const waits = trace.action.filter(a => a.verb === "wait" && a.ok && a.t < end);
   const named = waits.filter(a => a.reason?.trim());
   const sleeps = trace.state.filter(e => e.kind === "sleep" && e.t < end);
-  const rows = [];
+  const rows = [], durations = [];
   for (const w of named) {
-    const target = clock(w.reason);
+    const seconds = waitDurationSec(w.reason);
+    const target = seconds === undefined ? clock(w.reason) : "+" + seconds + "s";
     if (!target) continue;
-    const minute = Number(target.slice(0, 2)) * 60 + Number(target.slice(3));
+    const minute = seconds === undefined ? Number(target.slice(0, 2)) * 60 + Number(target.slice(3)) : 0;
     const current = Math.floor(w.t / 60);
-    const due = Math.max(w.t, (current + (minute - current % 1440 + 1440) % 1440) * 60);
+    const due = seconds !== undefined ? w.t + seconds : Math.max(w.t, (current + (minute - current % 1440 + 1440) % 1440) * 60);
     const next = named.find(a => after(a, w)), sleep = sleeps.find(a => after(a, w));
     const stop = sleep && (!next || after(next, sleep)) ? sleep : next;
     const prompts = trace.sense.filter(a => a.t < end && after(a, w) && (!stop || after(stop, a)));
     const early = prompts.filter(p => p.t < due), reached = prompts.find(p => p.t >= due);
-    const cues = early.map(p => recorded(p, target));
+    const cues = early.map(p => recorded(p, target, due, seconds));
     const until = reached?.t ?? stop?.t ?? end;
+    const repeat = seconds === undefined ? clock(next?.reason) === target : waitDurationSec(next?.reason) === seconds;
     const status = reached ? "prompt" : stop === sleep && sleep ? "sleep"
-      : next ? clock(next.reason) === target ? "repeated" : "replaced" : due >= end ? "cutoff-before-due" : "cutoff-after-due";
-    rows.push({
+      : next ? repeat ? "repeated" : "replaced" : due >= end ? "cutoff-before-due" : "cutoff-after-due";
+    const row = {
       agent: w.agent, clock: w.clock, t: w.t, until, status, early: early.length,
       shownEarly: cues.filter(c => c === "shown").length, unmarkedEarly: cues.filter(c => c === "unmarked").length,
       unknownEarly: cues.filter(c => c === "unknown").length, conflicts: cues.filter(c => c === "mismatch").length,
       afterSec: reached ? reached.t - due : null,
-      observedAfterSec: Math.max(0, until - due), atDue: reached ? recorded(reached, target) : null,
-    });
+      observedAfterSec: Math.max(0, until - due), atDue: reached ? recorded(reached, target, due, seconds) : null,
+    };
+    if (seconds === undefined) rows.push(row);
+    else durations.push({ ...row, seconds, due, firstAfterSec: prompts[0] ? prompts[0].t - w.t : null,
+      earlySignals: early.filter(p => p.timing?.source === "signal").length, earlyOriginsKnown: early.filter(p => p.timing).length });
   }
-  return { waits: waits.length, named: named.length, rows };
+  return { waits: waits.length, named: named.length, rows, durations };
 }

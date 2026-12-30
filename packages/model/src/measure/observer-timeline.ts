@@ -163,8 +163,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...audit.embodiment.separatedHearing.map(r => pair(r, r.summary)),
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
-    ...review.waitClocks.rows.map(r => pair({ earlier: r.t, t: Math.min(r.until, start + trace.durationSec - (step ?? 1)) },
-      r.agent + " · timed wait · " + r.shownEarly + "/" + r.early + " intervening prompts with a verified reminder · "
+    ...[...review.waitClocks.rows, ...review.waitClocks.durations].map(r => pair({ earlier: r.t, t: Math.min(r.until, start + trace.durationSec - (step ?? 1)) },
+      r.agent + " · timed wait" + ("seconds" in r ? " for " + String(r.seconds) + "s" : "") + " · " + r.shownEarly + "/" + r.early + " intervening prompts with a verified reminder · "
       + (r.afterSec === null ? r.status : "next prompt " + r.afterSec + "s after due · " + r.atDue))),
     ...review.roomSpeech.map(r => pair(r, r.agent + " spoke without naming anyone · " + r.listeners.length
       + " clear listeners · " + (r.status === "presented" ? "prompted " + r.first

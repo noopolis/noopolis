@@ -47,3 +47,25 @@ it("uses the next clock occurrence at midnight", () => {
   ] });
   expect(waitClocks(t).rows[0]).toMatchObject({ shownEarly: 1, afterSec: 8, atDue: "shown" });
 });
+
+it("distinguishes a duration from wall time and checks the exact reminder through an intervening signal", () => {
+  const chosen = wait(9, "1 min");
+  const earlier = { ...ask(32, "+60s", "Earlier you chose to wait for 60s. 37s left."), timing: { source: "signal", lateSec: 0 } };
+  const later = ask(69, "+60s", "Kitchen.\nEarlier you chose to wait for 60s. Time is up.");
+  const r = audit(chosen, earlier, later);
+  expect(r.rows).toEqual([]);
+  expect(r.durations).toMatchObject([{ seconds: 60, firstAfterSec: 23, early: 1, shownEarly: 1,
+    earlyOriginsKnown: 1, earlySignals: 1, status: "prompt", afterSec: 0, atDue: "shown" }]);
+  expect(audit(chosen, { ...earlier, tick: 31 }, { ...later, waitClock: "+30s" }).durations[0])
+    .toMatchObject({ conflicts: 1, atDue: "mismatch" });
+  expect(observerTimeline(trace(chosen, earlier, later)).pairs.some(x => x.label.includes("timed wait for 60s"))).toBe(true);
+});
+
+it("keeps durations with no prompt, a changed plan and interrupted or repeated decisions separate", () => {
+  const events = [wait(2, "a minute"), wait(7, "60s"), wait(8, "30 sec"), wait(10, "08:02"), wait(15, "for 4 minutes")];
+  expect(audit(...events).durations.map(r => r.status)).toEqual(["repeated", "replaced", "replaced", "cutoff-before-due"]);
+  expect(audit(wait(1, "2 min")).durations[0]).toMatchObject({ status: "cutoff-after-due", observedAfterSec: 59, firstAfterSec: null });
+  expect(audit(wait(1, "an hour"), { tick: 6, kind: "sleep", agent: "p" }).durations[0]?.status).toBe("sleep");
+  for (const reason of ["0 min", "10 min after Fred", "2 days", "as", "am", "1.5 min", "soon", "25hr", "10:01"])
+    expect(audit(wait(2, reason)).durations, reason).toEqual([]);
+});
