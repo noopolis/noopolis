@@ -7,7 +7,7 @@ import { attachVehicleWheels, vehicleParts } from "../traffic-rig.ts";
 import { unitOf } from "../look-kit.ts";
 import type { Roadster } from "./roadster.ts";
 import type { Figure } from "./frame.ts";
-import { notifyLibrary } from "./gate.ts";
+import { notifyLibrary } from "./frame.ts";
 
 const HEIGHT = .32, LENGTH = .17, FORWARD = .159;
 const steel = "#9ca6aa", metal = materialRgb(steel);

@@ -7,7 +7,7 @@ import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
 import type { Shown } from "./figure.ts";
 import type { Choice, Figure } from "./frame.ts";
-import { notifyLibrary } from "./gate.ts";
+import { notifyLibrary } from "./frame.ts";
 import { readNear, type NearBody } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";

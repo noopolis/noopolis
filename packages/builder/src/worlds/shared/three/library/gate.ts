@@ -2,7 +2,7 @@
 // after the first picture of such a city; until it is in, everybody stays as they were.
 import { chosenLook, renderLook } from "../../../core/index.ts";
 import { phoneTier, zoomDetail, type ZoomView } from "../quality.ts";
-import { guest, holding, type Library, type PeopleDraws } from "./frame.ts";
+import { guest, holding, notifyLibrary, type Library, type PeopleDraws } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 /** The cities of the Romans (romans.ts), whose dress follows the period. */
@@ -10,21 +10,11 @@ const roman: ReadonlySet<string> = new Set(["rome"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 let activeCrowds = 0, releaseTimer: ReturnType<typeof setTimeout> | undefined;
-const listeners = new Set<() => void>();
 
 /** Drops the decoded people library from JS memory when no crowd is active (phones resting at overview or switching cities). */
 export function releaseLibrary(): void {
   clearTimeout(releaseTimer); releaseTimer = undefined;
   if (activeCrowds === 0 && !waiting) { library = undefined; asked = undefined; }
-}
-
-/** Notifies mounted views that people library assets or GPU state changed. */
-export function notifyLibrary(): void { for (const fn of [...listeners]) fn(); }
-
-/** Subscribes to people library readiness and failure events so quiet views repaint immediately. */
-export function onLibraryLoaded(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
 }
 
 /** Whether a city uses the library people in the Detailed look regardless of current zoom. */
