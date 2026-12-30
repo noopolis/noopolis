@@ -194,7 +194,9 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     return [at[0] + x * cosine - z * sine, at[1] + height(sheet, raised, scale[1]), at[2] + x * sine + z * cosine];
   };
   const close = options.id && (name === "basin" || name === "sink-60" || name === "cooker-60") ? options.id + "/trim" : undefined;
-  let figure = options.figure;
+  // These fixed pieces share a span label so the close kitchen and bathroom can replace them together.
+  const fixed = options.figure ?? (/^(base-60|wall-60|sink-60|kettle|plates|basin|toilet|fridge)$/.test(name) ? "galley/fitted" : undefined);
+  let figure = fixed;
   if (figure !== undefined) m.figure(figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
@@ -204,7 +206,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
       const trim = name === "basin" ? part === "porcelain" || part === "water" || part === "carcass" || part === "glass" || part === "chrome" && y > .81
         : name === "sink-60" ? part === "chrome" || part === "carcass" && y > .84 && p[b * 3 + 1]! > .84 && p[c * 3 + 1]! > .84
         : part === "oven-glass" || part === "handle" && y > .76;
-      const next = trim ? close : undefined;
+      const next = trim ? close : fixed;
       if (next !== figure) { m.figure(next ?? null); figure = next; }
     }
     if (options.bedding) {

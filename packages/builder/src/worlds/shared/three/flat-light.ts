@@ -49,7 +49,7 @@ export function lightField(plan: Plan) {
   field.minFilter = field.magFilter = LinearFilter;
   field.needsUpdate = true;
   // Project low furniture to the floor. Raised tables get a much lighter footprint.
-  const side = 192, pixels = new Uint8Array(side * side).fill(255);
+  const side = 320, pixels = new Uint8Array(side * side).fill(255);
   for (const f of plan.shade) {
     const radius = Math.hypot(f.w, f.d) + .47;
     const bounds = (value: number, span: number) => Math.min(side, Math.max(0, Math.round(side * value / span)));
@@ -57,8 +57,8 @@ export function lightField(plan: Plan) {
     const top = bounds(f.z - radius - back, depth), bottom = bounds(f.z + radius - back, depth);
     for (let j = top; j < bottom; j++) for (let i = lo; i < hi; i++) {
       const dx = left + width * (i + .5) / side - f.x, dz = back + depth * (j + .5) / side - f.z;
-      const x = Math.max(0, Math.abs(dx * f.sin - dz * f.cos) - f.w + .03);
-      const z = Math.max(0, Math.abs(dx * f.cos + dz * f.sin) - f.d + .03);
+      const x = Math.max(0, Math.abs(dx * f.sin - dz * f.cos) - f.w + .015);
+      const z = Math.max(0, Math.abs(dx * f.cos + dz * f.sin) - f.d + .015);
       const k = j * side + i;
       pixels[k] = Math.min(pixels[k]!, 255 * (1 - f.alpha / (1 + 80 * (x * x + z * z))));
     }
@@ -130,7 +130,7 @@ float patchAt(vec3 p,vec3 n){
     float u=abs(dot(d+t*s,vec2(w.w,-w.z)));
     float h=p.y+t*sunDir.y;
     float edge=min(min(${halfWindow} - u, u-.022),min(h-${sill},${lintel}-h));
-    float penumbra=.014+.018*t;
+    float penumbra=.023+.046*t;
     mask=max(mask,smoothstep(-penumbra,penumbra,edge));
   }
   return mask*max(0.,dot(n,sunDir))*smoothstep(.015,.16,sunDir.y);
@@ -141,10 +141,12 @@ vec3 homeLightAt(vec3 point,vec3 N){
   vec2 n=homeXZ(N.xz);
   float day=1.-clamp(nightGlow,0.,1.);
   float key=clamp(.65+.37*dot(n,field.xy*2.-1.)+.18*N.y,.18,1.);
-  vec3 bounce=vec3(.448,.415,.38)*(.88+.12*N.y);
-  vec3 sky=vec3(.89,.99,1.12)*key*(.154+.97*field.z);
+  vec3 bounce=vec3(.342,.312,.286)*(.9+.1*N.y);
+  vec3 sky=vec3(.95,1.,1.09)*key*(.09+1.26*field.z);
   float direct=patchAt(p,N)*smoothstep(.035,.22,field.z);
   vec3 beam=vec3(.94,.775,.535)*direct*clamp(sunGrade.x,0.,1.);
-  vec3 lamp=vec3(1.,.674,.37)*field.w*(.82+.18*N.y);
-  return mix(vec3(.139,.138,.178)+lamp*1.16,bounce+sky+beam+.12*lamp,day);
+  vec3 lamp=vec3(1.,.686,.398)*pow(field.w,.81)*(.91+.14*N.y);
+  float shade=smoothstep(2.1,2.28,p.y)*smoothstep(.87,.99,field.w);
+  lamp+=vec3(.98,.62,.26)*shade;
+  return mix(vec3(.119,.124,.171)+lamp*1.24,bounce+sky+beam+.12*lamp,day);
 }`;

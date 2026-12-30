@@ -38,7 +38,7 @@ test("true widths and window locations survive the turn into a building plan", (
   assert.equal(roomPlan({ ...example(), floor: undefined }), undefined);
 });
 
-test("a wall opens only on the line to a resident, including intersections in reverse", () => {
+test("an indoor sight line never cuts out a partition, even with a resident behind it", () => {
   const w: Wall = { start: [1, -3], along: [0, 1], length: 6, outer: false, windows: [], base: .73 };
   assert.equal(crossing(w, [0, 0], [2, 2]), 4);
   assert.equal(crossing(w, [2, 2], [0, 0]), 4);
@@ -51,7 +51,18 @@ test("a wall opens only on the line to a resident, including intersections in re
   const full = g.drawRange.count;
   assert.ok(full > overhead);
   walls.reveal([-2, 1], 1.6, [[-2, -2]]);
+  assert.equal(g.drawRange.count, full);
+  for (const y of [.7, 1.6]) {
+    walls.reveal([-2, 1], y, [[-2, -2]]);
+    assert.equal(walls.mesh.visible, true);
+    assert.equal(g.drawRange.count, full);
+  }
+  walls.reveal([-4, 1], 1.6, [[-2, 1]]);
+  assert.equal(walls.mesh.visible, false);
   assert.ok(g.drawRange.count < full);
+  walls.reveal([-2, 1], 2.71, []);
+  assert.equal(walls.mesh.visible, false);
+  assert.equal(g.drawRange.count, overhead);
   walls.reveal([-2, 1], 1.6, [[-2, 2]]);
   assert.equal(g.drawRange.count, full);
   assert.ok(g.getAttribute("position").array.every(Number.isFinite));
@@ -103,7 +114,41 @@ test("low furniture darkens the boards only under and around its footprint", () 
   const { field, shade } = lightField(plan);
   const { data, width } = shade.image;
   assert.ok(data);
-  assert.ok(data[96 * width + 96]! < 140);
-  assert.equal(data[96 * width + 5], 255);
+  assert.ok(data[width / 2 * width + width / 2]! < 140);
+  assert.equal(data[width / 2 * width + 5], 255);
   field.dispose(); shade.dispose();
+});
+
+test("the cabinet leaves three millimetres between fronts in the stretched run", async () => {
+  const { kitchenModule } = await import("./flat-kitchen.ts");
+  const m = new RawShaderMaterial();
+  for (const width of [1, 1.41]) {
+    const mesh = kitchenModule({ name: "base-60", scale: [width, 1, width], at: [0, 0, 0], heading: 0 }, 1).mesh(m);
+    const v = mesh.geometry.getAttribute("position"), color = mesh.geometry.getAttribute("color");
+    const extents = [];
+    for (let i = 0; i < v.count; i++) if (Math.round(color.getX(i) * 255) === 0x82 && v.getZ(i) > .3) {
+      extents.push(v.getX(i));
+    }
+    const gap = width * (.6 - (Math.max(...extents) - Math.min(...extents)));
+    assert.ok(Math.abs(gap - .003) < 1e-6);
+    mesh.geometry.dispose();
+  }
+  m.dispose();
+});
+
+test("the fitted shelf clears the tap and the toilet has a continuous turned rim", async () => {
+  const { toilet, vanity } = await import("./flat-bath.ts");
+  const m = new RawShaderMaterial();
+  const unit = .71, sink = vanity({ name: "basin", scale: [.75, unit, .8], at: [0, 0, 0], heading: 0 }).mesh(m);
+  const c = sink.geometry.getAttribute("color"), pos = sink.geometry.getAttribute("position");
+  const shelf: number[] = [];
+  for (let i = 0; i < c.count; i++) if (Math.round(c.getX(i) * 255) === 0xa6) shelf.push(pos.getY(i));
+  assert.ok(shelf.length && Math.min(...shelf) > .86 + .122 / unit + .07);
+  const bowl = toilet().mesh(m), p = bowl.geometry.getAttribute("position");
+  const rim = new Set<number>();
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - .382) < .001) {
+    rim.add(Math.round(Math.atan2(p.getX(i), p.getZ(i) - .068) * 1000));
+  }
+  assert.ok(rim.size >= 48);
+  sink.geometry.dispose(); bowl.geometry.dispose(); m.dispose();
 });

@@ -1,5 +1,6 @@
 import { Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
-import { FRIDGE_OPEN, MODEL_PER_METRE, type PlacedFixture } from "../layout/index.ts";
+import { FRIDGE_OPEN, type PlacedFixture } from "../layout/index.ts";
+import { sinkBowl } from "./flat-vessels.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 const bone = 0xf2eddd, sage = 0x829e92, seam = 0x4c4940, nickel = 0xb9c6c8, bronze = 0x937145;
@@ -19,40 +20,46 @@ function pull(p: Pieces, x: number, y: number, z: number, length: number, vertic
   p.cylinder(0x51514a, x, y, z + .031, .007, .007, length + .026, 0, vertical ? 0 : Math.PI / 2);
 }
 
-function cupboard(p: Pieces, x: number, y: number, z: number, w: number, h: number, paint: number, right = false) {
-  p.box(seam, x, y, z + .007, w, h, .003);
-  p.box(paint, x, y, z + .01, w - .005, h - .007, .004);
-  for (const s of [-1, 1]) {
-    p.box(paint, x + s * (w / 2 - .017), y, z + .015, .027, h - .009, .006);
-    p.box(paint, x, y + s * (h / 2 - .02), z + .015, w - .06, .031, .006);
-    if (h > .3) p.cylinder(bronze, x + (right ? 1 : -1) * (w / 2 - .005), y + s * (h / 2 - .092), z + .018, .005, .005, .048);
-  }
+export const doorGap = .003;
+const panel = .016;
+
+function cupboard(p: Pieces, x: number, y: number, z: number, w: number, h: number, paint: number, ratio: number) {
+  // Adjacent doors share one reveal. Only the horizontal dimensions stretch with the installed run.
+  p.eased(paint, x, y, z - panel / 2, w - doorGap * ratio, h - doorGap, panel, .002);
 }
 
-// The fitted splashback and overhead units use the run depth and the kit's own metre.
 export function kitchenModule(f: PlacedFixture, unit: number): Pieces {
   const p = new Pieces(), sink = f.name === "sink-60", hob = f.name === "cooker-60";
-  const ratio = unit / f.scale[2]!, back = -.31, upper = back + (.17 / MODEL_PER_METRE + .04) * ratio;
-  p.box(0xf0e7d6, 0, 1.67, back - .045, .6, 1.94, .089);
-  p.box(0xc8d7ce, 0, 1.226, back + .042, .6, .652, .012);
+  const ratio = unit / f.scale[0]!, back = -.31, upper = back + .35 * unit / f.scale[2]!;
+  // The slip behind the splashback seals the service recess between the two stretches of wall.
+  p.box(0xf0e7d6, 0, 1.324, back - .045, .6, 2.648, .089);
+  p.box(0xc8d7ce, 0, 1.21, back + .042, .6, .62, .012);
   if (hob) return p;
-  cupboard(p, 0, 1.8, upper, .596, .695, bone);
-  pull(p, 0, 1.5, upper, .16);
-  p.box(0x694e37, 0, .878, .311, .599, .04, .008);
-  p.box(0xc08c5f, 0, .882, .316, .599, .03, .006);
-  p.box(0xe4b683, 0, .899, .315, .599, .004, .008);
-  p.box(0x584935, 0, .854, .291, .598, .012, .032);
+  const depth = upper - back - panel;
+  p.box(0xd9d3c4, 0, 1.8, back + depth / 2, .599, .696, depth);
+  p.box(0x887e6b, 0, 1.8, upper - panel - .002, .6, .697, .004);
+  cupboard(p, 0, 1.8, upper, .6, .7, bone, ratio);
+  pull(p, 0, 1.496, upper, .145);
+  p.box(0x595344, 0, .051, -.035, .598, .102, .54);
+  p.box(0x4c5d56, 0, .481, -.012, .6, .758, .604);
+  const wood = 0xbb926a;
   if (sink) {
+    for (const s of [-1, 1]) p.box(wood, .2705 * s, .88, 0, .059, .04, .62);
+    p.box(wood, 0, .88, -.2515, .482, .04, .117);
+    p.box(wood, 0, .88, .2655, .482, .04, .089);
+    p.append(sinkBowl(), new Matrix4());
     for (const s of [-1, 1]) {
-      cupboard(p, s * .148, .475, .29, .295, .732, sage, s === 1);
-      pull(p, s * .06, .74, .29, .14, true);
+      cupboard(p, s * .15, .481, .306, .3, .758, sage, ratio);
+      pull(p, s * .043, .749, .306, .118, true);
     }
   } else {
-    cupboard(p, 0, .405, .29, .596, .595, sage);
-    cupboard(p, 0, .78, .29, .596, .139, sage);
-    pull(p, .237, .6, .29, .14, true);
-    pull(p, 0, .78, .29, .22);
+    p.box(wood, 0, .88, 0, .6, .04, .62);
+    cupboard(p, 0, .408, .306, .6, .612, sage, ratio);
+    cupboard(p, 0, .787, .306, .6, .146, sage, ratio);
+    pull(p, .243, .595, .306, .14, true);
+    pull(p, 0, .787, .306, .22);
   }
+  p.eased(0xc59d74, 0, .88, .314, .6, .04, .01, .003);
   return p;
 }
 
@@ -94,7 +101,10 @@ export function loaf(): Pieces {
 
 export function fridgeBase(): Pieces {
   const p = new Pieces();
-  p.box(seam, 0, .635, .307, .598, .009, .046);
+  p.eased(0xe4e1d7, 0, .942, -.026, .6, 1.836, .607, .012);
+  p.box(0x585956, 0, .027, -.015, .571, .054, .561);
+  p.eased(bone, 0, .337, .304, .598, .6, .054, .008);
+  p.box(0x878a85, 0, .639, .298, .594, .004, .043);
   pull(p, 0, .56, .32, .3);
   return p;
 }
@@ -102,7 +112,8 @@ export function fridgeBase(): Pieces {
 // Everything attached to the freezer door shares the kit hinge even when it swings outward.
 export function fridgeDoor(f: PlacedFixture, material: RawShaderMaterial) {
   const p = new Pieces();
-  pull(p, -.55, .46, .045, .36, true);
+  p.eased(bone, -.3, .608, .026, .598, 1.216, .055, .009);
+  pull(p, -.55, .46, .054, .36, true);
   p.box(bone, -.279, .674, .056, .182, .319, .002, .047);
   // A child's coloured-pencil sun, house, grass and two windows. No writing.
   p.round(ochre, -.33, .77, .058, .015, .024, .001);

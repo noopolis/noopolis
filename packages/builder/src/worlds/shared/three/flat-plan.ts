@@ -40,7 +40,7 @@ export function roomPlan(flat: OpenFlat): Plan | undefined {
   const { frame, ceiling, passages, partitions } = flat.floor ?? {};
   const bed = flat.beds[0]?.plan.keeper;
   if (!frame?.rings[0] || !bed || !ceiling || !passages || !partitions || frame.underground) return;
-  const unit = bed.scale * MODEL_PER_METRE, floor = bed.at[1] - bed.cover.height, height = (ceiling - floor) / unit;
+  const unit = flat.fixtures.find(f => f.name === "cooker-60")?.scale[1] ?? bed.scale * MODEL_PER_METRE, floor = bed.at[1] - bed.cover.height, height = (ceiling - floor) / unit;
   if (height < 1.95 || height > 6) return;
   const walls: Wall[] = [], zones: Zone[] = [];
   const plan: Plan = { frame, unit, floor, height, walls, zones, shade: [] };
@@ -86,6 +86,21 @@ export function roomPlan(flat: OpenFlat): Plan | undefined {
   }
   for (const [a, b] of partitions) line(local(plan, a), local(plan, b), (a[1]! - floor) / unit, false, false);
   return plan;
+}
+
+// Only an eye within the actual footprint and below the ceiling sees a closed shell.
+// A bounding box would also cover the neighbours in the recesses of this floor.
+export function insideRoom(plan: Plan, at: Pair | undefined, y: number): boolean {
+  if (!at || y < 0 || y >= plan.height) return false;
+  const x = at[0] * plan.unit, z = at[1] * plan.unit;
+  let inside = false;
+  for (const ring of plan.frame.rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [a, b] = ring[j]!, [c, d] = ring[i]!;
+      if ((b > z) !== (d > z) && x < a + (z - b) * (c - a) / (d - b)) inside = !inside;
+    }
+  }
+  return inside;
 }
 
 // The part of the sight line that crosses a wall, in metres along it, or -1 outside the segment.

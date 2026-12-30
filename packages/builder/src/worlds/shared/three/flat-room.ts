@@ -102,7 +102,12 @@ export class FlatRoom {
     }
     if (!flat.lockdown) return;
     for (const name of dining) this.replaced.add(name);
+    if (this.home) this.replaced.add("galley/fitted");
     for (const f of flat.fixtures) {
+      if (this.home?.door && f.name === "fridge" && f.id) {
+        this.replaced.add(f.id + "/on");
+        this.replaced.add(f.id + "/off");
+      }
       if (!f.id || (f.name !== "cooker-60" && f.name !== "basin" && f.name !== "sink-60")) continue;
       this.replaced.add(f.id + "/trim");
       this.replaced.add(f.id + "/on");
@@ -143,7 +148,7 @@ export class FlatRoom {
         const light = new FlatLight(plan);
         this.interior = { plan, light };
         finishRoom(this.surface, plan, light, true);
-        finishRoom(this.trim, plan, light, false);
+        finishRoom(this.trim, plan, light, true);
         finishRoom(this.cotton, plan, light, false);
       }
       if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
@@ -152,7 +157,7 @@ export class FlatRoom {
     }
     if (this.stage === 1) {
       if (this.flat.lockdown) {
-        if (this.interior) this.interior.walls = new FlatWalls(this.interior.plan, this.surface);
+        if (this.interior) this.interior.walls = new FlatWalls(this.interior.plan, this.trim);
         this.ornaments = keepsakes(this.flat, this.surface);
         this.queueWarm(this.ornaments[0]);
       }

@@ -41,7 +41,7 @@ vec3 ceramic(vec2 q,vec3 normal,bool floorTile){
 }
 void roomSurface(inout vec3 ink,vec3 N){
   vec3 p=homePoint(lightPoint);
-  bool floorTile=p.y>-.047 && p.y<-.002 && N.y>.77;
+  bool floorTile=p.y<.016 && N.y>.77 && distance(inkBase,vec3(.847,.745,.573))<.007;
   if(floorTile){
     bool wet=false;
     for(int i=0;i<4;i++){
@@ -57,10 +57,14 @@ void roomSurface(inout vec3 ink,vec3 N){
     ink=ceramic(vec2(side.x>side.y?p.z:p.x,p.y-.9),N,false);
     return;
   }
+  if(distance(inkBase,vec3(.98,.961,.922))<.006){
+    ink=inkBase*(1.+.025*fibre(p.xz*4.3)+.014*fibre(p.xz*64.));
+    return;
+  }
   if(abs(N.y)<.2 && distance(inkBase,vec3(.941,.906,.839))<.009){
     vec2 side=homeXZ(N.xz);
     vec2 uv=vec2(dot(vec2(-side.y,side.x),p.xz),p.y);
-    ink=inkBase*(1.+.033*fibre(uv*66.)+.032*fibre(uv*3.));
+    ink=inkBase*(1.+.035*fibre(uv*66.)+.046*fibre(uv*3.)+.026*fibre(uv*.7));
     for(int i=0;i<4;i++){
       if(i>=baths) break;
       vec4 b=tiledRooms[i];
@@ -69,7 +73,7 @@ void roomSurface(inout vec3 ink,vec3 N){
         if(p.y>1.79) ink*=vec3(.60,.76,.76);
       }
     }
-    ink*=.77+.23*smoothstep(0.,.39,p.y);
+    ink*=(.73+.27*smoothstep(0.,.39,p.y))*(1.-.15*smoothstep(2.26,2.65,p.y));
   }
 }`;
 
@@ -87,17 +91,4 @@ export function finishRoom(material: RawShaderMaterial, plan: Plan, light: FlatL
       (floor ? "  roomSurface(ink,N);\n" : "") + "  bool room=indoorLit>0.5 && sunReceive>0.5;")
     .replace("ink*roomLight(lightPoint,N)", "ink*homeLightAt(lightPoint,N)")
     .replace("roomLight(lightPoint,V)*.22", "vec3(.09,.084,.076)");
-}
-
-export function lightResident(material: RawShaderMaterial): void {
-  if (!material.uniforms["homeField"]) return;
-  material.fragmentShader = material.fragmentShader.replace("vec3 cityLight(vec3 ink,vec3 N,vec2 room){", homeLight + `
-vec3 cityLight(vec3 ink,vec3 N,vec2 room){
-  if(room.x>.5){
-    vec3 fill=homeLightAt(skyWorld,N);
-    float face=max(0.,dot(N,normalize(towardEye(skyWorld))));
-    float day=1.-clamp(nightGlow,0.,1.);
-    vec3 bounce=vec3(.23,.222,.21)*(.45+.55*face)*day;
-    return skyTint(ink*(fill+bounce)+ink*.033*pow(1.-face,3.));
-  }`);
 }

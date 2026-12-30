@@ -1,6 +1,7 @@
 // One immutable mesh per movable object. Never build or upload the component shapes during motion.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Mesh, Vector2,
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix3, Matrix4, Mesh, Vector2, Vector3,
   type Object3D, type RawShaderMaterial } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { TorusGeometry } from "three/src/geometries/TorusGeometry.js";
 import { SphereGeometry } from "three/src/geometries/SphereGeometry.js";
 import { LatheGeometry } from "three/src/geometries/LatheGeometry.js";
@@ -20,11 +21,15 @@ export class Pieces {
     this.xyz.push(...g.getAttribute("position").array);
     this.normals.push(...g.getAttribute("normal").array);
     for (let i = 0; i < g.getAttribute("position").count; i++) this.rgb.push(tint >> 16, (tint >> 8) & 255, tint & 255);
-    for (const index of g.index!.array) this.indices.push(start + index);
+    if (g.index) for (const index of g.index.array) this.indices.push(start + index);
+    else for (let i = 0; i < g.getAttribute("position").count; i++) this.indices.push(start + i);
     g.dispose();
   }
   box(tint: number, x: number, y: number, z: number, w: number, h: number, d: number, roll = 0) {
     this.add(new BoxGeometry(w, h, d), tint, x, y, z, 0, roll);
+  }
+  eased(tint: number, x: number, y: number, z: number, w: number, h: number, d: number, radius: number) {
+    this.add(new RoundedBoxGeometry(w, h, d, 1, radius), tint, x, y, z);
   }
   round(tint: number, x: number, y: number, z: number, r: number, h: number, d: number, roll = 0) {
     this.add(new SphereGeometry(1, 12, 8).scale(r, h, d), tint, x, y, z, 0, roll);
@@ -52,11 +57,11 @@ export class Pieces {
 
   // Pack fixed groups into one indexed draw. Each group can keep its own placement frame.
   append(part: Pieces, matrix: Matrix4): void {
-    const start = this.xyz.length / 3, v = new Vector3();
+    const start = this.xyz.length / 3, v = new Vector3(), normal = new Matrix3().getNormalMatrix(matrix);
     for (let i = 0; i < part.xyz.length; i += 3) {
       v.fromArray(part.xyz, i).applyMatrix4(matrix);
       this.xyz.push(v.x, v.y, v.z);
-      v.fromArray(part.normals, i).transformDirection(matrix);
+      v.fromArray(part.normals, i).applyNormalMatrix(normal);
       this.normals.push(v.x, v.y, v.z);
       this.rgb.push(part.rgb[i]!, part.rgb[i + 1]!, part.rgb[i + 2]!);
     }

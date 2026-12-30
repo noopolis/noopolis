@@ -1,6 +1,6 @@
 import { Matrix4, Shape, ShapeGeometry, Vector2, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import { halfWindow, lintel, pendants, sill } from "./flat-light.ts";
-import { crossing, wallAt, type Pair, type Plan, type Wall } from "./flat-plan.ts";
+import { crossing, insideRoom, wallAt, type Pair, type Plan, type Wall } from "./flat-plan.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 const plaster = 0xf0e7d6, paint = 0xf8f2e7, shadow = 0x997d60, brass = 0xb88b54;
@@ -113,7 +113,13 @@ export class FlatWalls {
     }
     this.ceiling = all.count;
     const ring = plan.frame.rings[0]!.map(([x, z]) => new Vector2(x / plan.unit, -z / plan.unit));
-    all.add(new ShapeGeometry(new Shape(ring)), 0xfaf5eb, 0, h, 0, -Math.PI / 2);
+    const outline = new Shape(ring);
+    all.add(new ShapeGeometry(outline), 0xfaf5eb, 0, h, 0, -Math.PI / 2);
+    all.add(new ShapeGeometry(outline), 0xd8be92, 0, .001, 0, -Math.PI / 2);
+    for (const { box, wet } of plan.zones) if (wet) {
+      const [l = 0, r = 0, b = 0, f = 0] = box;
+      all.box(0xd8be92, (l + r) / 2, .009, (b + f) / 2, r - l, .01, f - b);
+    }
     for (const [x, z] of pendants(plan)) {
       all.cylinder(shadow, x, h - .022, z, .072, .072, .044);
       all.cylinder(0x574a39, x, h - .152, z, .004, .004, .232);
@@ -129,11 +135,12 @@ export class FlatWalls {
 
   // Change the single draw's index range only as a sight line crosses a partition.
   reveal(eye: Pair | undefined, y: number, people: Pair[]): void {
-    const covered = !!eye && y < this.plan.height - .04;
+    const covered = insideRoom(this.plan, eye, y);
+    this.mesh.visible = covered;
     let changed = covered !== this.covered;
     this.covered = covered;
     for (const p of this.panels) {
-      const open = !!eye && people.some(point => crossing(p.wall, eye, point) >= 0);
+      const open = !covered && !!eye && people.some(point => crossing(p.wall, eye, point) >= 0);
       if (open !== p.open) { p.open = open; changed = true; }
     }
     if (!changed) return;

@@ -1,7 +1,9 @@
 import { Matrix4, TubeGeometry, CatmullRomCurve3, Vector3, type Mesh, type RawShaderMaterial } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 import { drainingBoard, fixtureFrame, fridgeBase, fridgeDoor, kitchenModule, loaf } from "./flat-kitchen.ts";
+import { hamper, toilet, vanity } from "./flat-bath.ts";
 import { local, type Plan } from "./flat-plan.ts";
+import { kettle } from "./flat-vessels.ts";
 import { Pieces } from "./flat-utensils.ts";
 import { doors, planMatrix } from "./flat-walls.ts";
 
@@ -79,13 +81,20 @@ export function household(flat: OpenFlat, plan: Plan, material: RawShaderMateria
       const matrix = fixtureFrame(f);
       all.append(kitchenModule(f, unit), matrix);
       if (f === rack) all.append(drainingBoard(), matrix);
-      if (f === bread) all.append(loaf(), matrix);
+      if (f === bread) {
+        all.append(loaf(), matrix);
+        all.append(kettle(), matrix.clone().multiply(new Matrix4().makeTranslation(-.12, .9, -.119))
+          .scale(new Vector3(unit / f.scale[0]!, 1, unit / f.scale[2]!)));
+      }
     }
     if (f.name === "fridge") all.append(fridgeBase(), fixtureFrame(f));
+    if (f.name === "toilet") all.append(toilet(), fixtureFrame(f));
+    if (f.name === "basin") all.append(vanity(f), fixtureFrame(f));
     if (f.name === "shower") {
       const [x, z] = local(plan, f.at);
       const zone = plan.zones.find(q => q.wet && q.box[0]! < x && q.box[1]! > x && q.box[2]! < z && q.box[3]! > z);
       if (zone && zone.box[1]! - zone.box[0]! > 2) {
+        fixed.append(hamper(), new Matrix4().setPosition(zone.box[0]! + .36, 0, zone.box[3]! - .35));
         const rail = new Pieces();
         laundry(rail, 0, .16, 1.98);
         fixed.append(rail, new Matrix4().makeRotationY(Math.PI).setPosition((zone.box[0]! + zone.box[1]!) / 2, 0, zone.box[3]!));
