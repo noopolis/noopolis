@@ -11,7 +11,7 @@ import { amphitheatreFrame } from "../layout/pompeii-amphitheatre-plan.ts";
 import { streetLevel } from "../layout/pompeii-street-level.ts";
 import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import { muleCart, mule } from "./pompeii-mule-cart.ts";
-import { drawnStands } from "./pompeii-stands.ts";
+import { drawnStands, drawStands } from "./pompeii-stands.ts";
 
 beforeAll(async () => { await preloadBodyModels(["people-near", "people-mid", "far", "horse"]); });
 
@@ -78,4 +78,15 @@ test("a full house is worked out once a moment, not in every frame", () => {
   const ask = (minute: number): number => { let blocks = 0; spectatorsAt(map, b, minute, handed, undefined, { sees: () => true, whole: (_block, moment, people) => { blocks++; if (moment < 0) people(handed); return true; } }); return blocks; };
   assert.ok(ask(905) > 100);
   assert.ok(handed.mock.calls.length < 100, `${handed.mock.calls.length} handed one by one: the sellers`);
+});
+
+test("far seats fill up also where going through the house takes the whole time of a frame", () => {
+  const camera = eyeCamera([0, 0, 0], 0, 0, 60, 1280, 800), seats = Array.from({ length: 30 }, (_, i) => ({ bay: i, row: 0, step: 0 }));
+  const stands = { venue: "slow", idOf: ({ bay }: { readonly bay: number }) => `slow.${bay}`, people: (emit: Parameters<Parameters<typeof drawStands<typeof seats[number]>>[0]["people"]>[0]) => { seats.forEach((seat, index) => emit({ index, at: [(index - 15) / M, 0, -60 / M], heading: 0, posture: "seated" }, seat)); } };
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (now += 50));
+  try {
+    const shown = Array.from({ length: seats.length }, () => drawStands(stands, camera, () => false).items.length);
+    assert.ok(shown[0]! > 0, "somebody is there at once"); assert.equal(shown.at(-1), seats.length);
+  } finally { clock.mockRestore(); }
 });

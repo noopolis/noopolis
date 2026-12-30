@@ -12,19 +12,60 @@ import { holding, type Figure } from "./frame.ts";
 import { loadPeopleFile } from "./files-node.ts";
 import { HELD, KEPT, MOST_NEAR } from "./near.ts";
 import { BONES, readNear, readPeople, type PeopleData } from "./pack.ts";
+import { crowdFragment } from "./shader.ts";
 import { splitFigures } from "./split.ts";
 
-let data: PeopleData;
-beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); });
+let data: PeopleData, romans: PeopleData;
+beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); romans = await readPeople((await loadPeopleFile("romans"))!); });
 const ids = Array.from({ length: 3000 }, (_, i) => `crowd.${i}`);
 const figure = (more: Partial<Figure> = {}): Figure => ({ id: "crowd.1", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: .42, act: "stand", stride: 0, room: 0, ...more });
+
+describe("direct sun on skin and hair", () => {
+  it.each([true, false])("keeps the original pigment through the light pass, near %s", (near) => {
+    const source = crowdFragment(near);
+    expect(source).toContain("cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.)");
+    // Open shade has the floor from the soft shadow lookup, even in a fully occluded street.
+    expect(source).toContain("smoothstep(sunShadowSoft,1.,reach)*sunGrade.x*(1.-night)");
+    expect(source).toContain("vec3 diffuse=ink*(sunAmbient*");
+    // Occlusion removes the direct beam but keeps the same sky illumination and source pigment.
+    expect(source).toContain("vec3 shade=diffuse-ink*sunColor*");
+    expect(source).toContain("c=mix(c,shade,mask*sunGrade.x*(1.-night))");
+    expect(source.indexOf("c=mix(c,shade,")).toBeLessThan(source.indexOf("c=mix(c,diffuse+shine,"));
+    expect(source).toContain("c=mix(c,diffuse+shine,mask*sun)");
+    expect(source.indexOf("diffuse+shine")).toBeGreaterThan(source.indexOf("c=mix(personLight"));
+    expect(source.indexOf("diffuse+shine")).toBeLessThan(source.indexOf("c+=ink*(lampLight"));
+  });
+});
+
+it("keeps cloth detail while taking its colour from a broader patch before dyeing", () => {
+  const shader = crowdFragment(true);
+  expect(shader).toContain("textureLod(picture,vUv,3.)");
+  expect(shader).toContain("dot(fine-soft,luma)");
+  expect(shader.indexOf("clothColour(s.rgb")).toBeGreaterThan(0);
+  expect(shader.indexOf("clothColour(s.rgb")).toBeLessThan(shader.indexOf("c*=mix(vec3(1.),vInk"));
+});
+
+it("shades both eye surfaces separately from the skin and lashes on every near body", async () => {
+  for (const { id } of data.persons) {
+    const { places, index, solid, span } = await readNear((await loadPeopleFile(id))!);
+    const count = [0, 0];
+    for (let i = 0; i < places.length; i += 4) if (places[i + 3]) count[places[i]! * span[1] / 65535 + span[0] < 0 ? 0 : 1]!++;
+    expect(count, id).toEqual([73, 73]);
+    for (let i = 0; i < solid; i += 3) {
+      const flags = [0, 1, 2].map(j => places[index[i + j]! * 4 + 3]);
+      if (flags.some(Boolean) && !flags.every(Boolean)) throw new Error(id + " has an eye colour on the eyelid");
+    }
+  }
+  expect(crowdFragment(true)).toContain("vKind==4");
+});
 
 describe("the people files", () => {
   const folder = join(import.meta.dirname, "files");
   it("hold everybody, small for the street and one file for each near body", () => {
     expect(statSync(join(folder, "people.bin")).size).toBeLessThan(5_800_000);
-    const near = readdirSync(folder).filter((f) => f !== "people.bin");
-    expect(near.sort()).toEqual(data.persons.map((p) => p.id + ".bin").sort());
+    const near = readdirSync(folder).filter((f) => f !== "people.bin" && f !== "romans.bin");
+    expect(near.sort()).toEqual([...data.persons, ...romans.persons].map((p) => p.id + ".bin").sort());
+    expect(statSync(join(folder, "romans.bin")).size).toBeLessThan(5_500_000);
     for (const file of near) expect(statSync(join(folder, file)).size, file).toBeLessThan(800_000);
   });
   it("stay inside their textures, every body with every motion", () => {
@@ -48,6 +89,13 @@ describe("the people files", () => {
       expect(!!body.tone).toBe(id === "berlin-f04");
     }
   });
+});
+
+it("the folds of a near body are laid by the size of its picture, 1856 by 1024 for everybody of a modern city", async () => {
+  for (const { id } of data.persons) {
+    const { picture } = await readNear((await loadPeopleFile(id))!), v = new DataView(picture.buffer, picture.byteOffset);
+    expect([v.getUint32(20, true), v.getUint32(24, true)], id).toEqual([1856, 1024]);
+  }
 });
 
 describe("who somebody is", () => {

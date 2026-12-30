@@ -2,11 +2,28 @@
 import type { BufferGeometry, Camera, IUniform, Material, Object3D, WebGLRenderer } from "three";
 import type { AxisView, Point, SceneCamera } from "../../layout/index.ts";
 import type { ProfileLook } from "../../../core/index.ts";
-import type { PeopleData } from "./pack.ts";
+import type { LibraryPerson, PeopleData } from "./pack.ts";
+
+export type Carry = "none" | "bag" | "case" | "stick" | "back";
+
+/** The library person somebody is, as they wear it (choice.ts). */
+export interface Choice {
+  readonly person: LibraryPerson;
+  /** What each colour of the picture is multiplied by: skin, hair, upper and lower clothes, three packed bytes each. The
+   *  fourth bytes of skin, upper and lower hold the hue of their hair as made, or 0 for hats. */
+  readonly inks: readonly [number, number, number, number];
+  readonly carry: Carry;
+  /** A little taller or shorter than the scan. */
+  readonly size: number;
+  /** Seconds into a standing motion, so neighbours never move together. */
+  readonly offset: number;
+}
 
 /** On a bike whose saddle is high or low, behind the box of a cargo bike, or on a scooter. */
-export type Ride = "ride" | "ridelow" | "ridebox" | "scooter";
-export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit" | "type" | Ride;
+export type Ride = "ride" | "ridelow" | "upright" | "uprightlow" | "ridebox" | "scooter";
+/** What a spectator does on a row of the Colosseum. */
+export type Watch = "clap" | "lean" | "raise" | "up" | "upclap" | "rise";
+export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit" | "type" | Ride | Watch;
 
 export interface Figure {
   id: string;
@@ -26,6 +43,8 @@ export interface Figure {
   child?: boolean;
   /** What the profile of a named agent gives their look; none for the crowd. */
   profile?: ProfileLook | undefined;
+  /** Who they are and what they wear, where the place settles it. */
+  wears?: Choice | undefined;
   /** At a formal table: in business clothes, or as the library person named here. */
   formal?: boolean | string;
   /** A venue may limit the available clothes or choose a particular person. */

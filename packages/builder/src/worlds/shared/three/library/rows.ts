@@ -1,8 +1,7 @@
 // The people of one body in one draw call, one row of numbers each.
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material } from "three";
-import type { Choice } from "./choice.ts";
 import type { Shown } from "./figure.ts";
-import type { Figure } from "./frame.ts";
+import type { Choice, Figure } from "./frame.ts";
 
 const PARTS = [["personAt", 4], ["personTurn", 4], ["personNow", 4], ["personThen", 4], ["personPart", 3]] as const;
 
