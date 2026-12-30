@@ -54,11 +54,13 @@ export function shopFrontsOf(city: string): Promise<readonly number[]> | undefin
 }
 
 export class ShopSurface {
-  readonly uniforms = { shopMap: { value: null as Texture | null }, shopSigns: { value: null as Texture | null }, shopFrame: { value: [0, 0, 0, 0] }, shopOn: { value: 0 } };
+  readonly uniforms = { shopMap: { value: null as Texture | null }, shopSigns: { value: null as Texture | null }, shopFrame: { value: [0, 0, 0, 0] }, shopOn: { value: 0 }, shopClock: { value: -1 } };
   private city = "";
   private loading = false;
 
   update(frame: SceneFrame, look: RenderLook): void {
+    const { glow = 0, minute = 1320 } = frame.lighting ?? {};
+    this.uniforms.shopClock.value = glow > 0 ? minute : -1;
     const spec = look === "detailed" ? frame.backdrop?.shopFronts : undefined;
     if ((spec?.city ?? "") === this.city) return;
     this.dispose();

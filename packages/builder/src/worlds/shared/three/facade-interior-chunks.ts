@@ -209,7 +209,7 @@ vec3 interiorWindow(
   // Lit rooms stay readable: the light is shaped, then rolled off before it reaches white.
   vec3 litRoom=rc*roomTint*(.38+1.05*lamp)*(k<.5?1.1:1.);
   litRoom=litRoom/(1.+.55*litRoom);
-  vec3 nightRoom=(lit||redLit)?litRoom*(kind>3.5?.9:1.3):rc*(.04+.12/(1.+.8*depth))+vec3(.01,.014,.024);
+  vec3 nightRoom=(lit||redLit)?litRoom*(${detailed ? "shop&&!classical?1.7:" : ""}kind>3.5?.9:1.3):rc*(.04+.12/(1.+.8*depth))+vec3(.01,.014,.024);
 
   // What hangs in the window: side curtains, a blind part way down, or a net over the lower half.
   if(!classical&&kind<3.5){
