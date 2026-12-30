@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { pinLook, pinQuality } from "../../../core/index.ts";
 import { realRoofs, type RoofedScene } from "./street-real-roofs.ts";
 
-const read = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined)));
+const read = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined as unknown)));
 vi.mock("#city-maps", async importOriginal => ({ ...await importOriginal<object>(), loadCityRoofFaces: read }));
 
 afterEach(() => {
@@ -53,4 +53,25 @@ it("a phone waits for approach, and leaving or changing looks cancels deferred w
   pinLook("pixel");
   other.frame(); other.frame();
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("keeps scene monuments visible while streamed roofs refine and hides them via onRefined", async () => {
+  vi.stubGlobal("location", { search: "" });
+  read.mockResolvedValueOnce({} as unknown);
+  const plainTiles = { left: 0, near: 0, width: 10, depth: 10, levels: [] };
+  const roofTiles = { left: 0, near: 0, width: 10, depth: 10, levels: [] };
+  const span = { first: 12, end: 24, hidden: false };
+  const plain = { tiles: plainTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+  const roofed = { tiles: roofTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+  const scene = {
+    mesh: { backdrop: plain, culledSpans: [span] },
+    monuments: new Set([12]),
+    *roofed() { return roofed; },
+  } as unknown as RoofedScene;
+  const roofs = realRoofs("berlin");
+  expect(await roofs.dress(scene)).toBe(true);
+  expect(scene.mesh.backdrop?.refines).toBe(plainTiles);
+  expect(span.hidden).toBe(false);
+  scene.mesh.backdrop?.onRefined?.();
+  expect(span.hidden).toBe(true);
 });

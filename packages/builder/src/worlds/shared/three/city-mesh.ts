@@ -69,6 +69,8 @@ export interface Backdrop {
   nearbyBuildings?(box: BuildingPrism["box"]): readonly BuildingPrism[];
   readonly tiles: TileSource;
   readonly refines?: TileSource;
+  /** Runs once the tiles of a refining backdrop have finished streaming over the previous ones. */
+  readonly onRefined?: () => void;
   // The L1 radius around the origin that holds all of it.
   readonly reach: number;
   // The ground (left, right, near, far) it draws past the world, when the view may zoom out to all of it (a paged city).

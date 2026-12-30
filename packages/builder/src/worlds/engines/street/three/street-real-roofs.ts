@@ -50,8 +50,12 @@ export function realRoofs(cityId: string): RealRoofs {
     // The look may have changed on the way, or another call may have put the roofs on.
     if (plain || renderLook() !== "detailed") return false;
     plain = scene.mesh.backdrop;
-    scene.mesh.backdrop = stream ? { ...roofed, refines: plain.tiles } : roofed;
-    leaveOut(scene, true);
+    if (stream) {
+      scene.mesh.backdrop = { ...roofed, refines: plain.tiles, onRefined: () => { if (plain && renderLook() === "detailed") leaveOut(scene, true); } };
+    } else {
+      scene.mesh.backdrop = roofed;
+      leaveOut(scene, true);
+    }
     return true;
   }
   return {

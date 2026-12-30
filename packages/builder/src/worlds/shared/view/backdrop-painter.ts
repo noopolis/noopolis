@@ -56,16 +56,23 @@ export function backdropPainter(): BackdropPainter {
   let idle: number | undefined;
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
+  let refining: Backdrop | null = null, settle = false;
   return {
     frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = []) {
+      settle = false;
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
       if (source !== backdrop || photos !== withPhotos) {
+        const refines = Boolean(tiles && backdrop?.refines === tiles.source && photos === withPhotos);
         photos = withPhotos;
-        photoReady = new Set();
-        trees = picked = null;
-        plant = backdrop?.trees ? backdrop : null;
-        if (tiles && backdrop?.refines === tiles.source) tiles.refine(backdrop.tiles);
-        else {
+        if (refines) {
+          plant = backdrop?.trees ? backdrop : null;
+          refining = backdrop ?? null;
+          tiles!.refine(backdrop!.tiles);
+        } else {
+          photoReady = new Set();
+          trees = picked = null;
+          plant = backdrop?.trees ? backdrop : null;
+          refining = null;
           if (tiles) released.push(...tiles.clear());
           tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
         }
@@ -135,6 +142,13 @@ export function backdropPainter(): BackdropPainter {
         trees = backdrop.trees?.() ?? null;
         plant = null;
       }
+      if (refining === backdrop && tiles && !tiles.pending) {
+        refining = null;
+        if (backdrop.onRefined) {
+          backdrop.onRefined();
+          settle = true;
+        }
+      }
       if (trees) {
         // A tree's span in the tiles is keyed -(index + 1).
         const hiddenTrees = new Set<number>();
@@ -170,11 +184,12 @@ export function backdropPainter(): BackdropPainter {
     },
     // A frame that hid the backdrop leaves nothing to build.
     hidden: () => left,
-    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
+    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || refining || settle || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();
-      tiles = source = trees = picked = plant = null;
+      tiles = source = trees = picked = plant = refining = null;
+      settle = false;
     },
   };
 }
