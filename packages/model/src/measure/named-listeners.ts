@@ -1,10 +1,44 @@
-import type { BehaviorTrace } from "./behavior-types.ts";
+import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 import { traceStart } from "./activity-evidence.ts";
 
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
 const first = (s: string) => fold(s.trim().split(/\s/u)[0] ?? "");
 const usable = (s: string) => /^\p{L}{3,}$/u.test(s) && !["someone", "unknown", "somebody"].includes(s);
+
+type At = { t: number; seq?: number | undefined };
+const before = (a: At, b: At) => a.t < b.t || (a.t === b.t && a.seq !== undefined && b.seq !== undefined && a.seq < b.seq);
+
+// Check the frames bracketing onset. A trip, an arrival on the same
+// tick and a gap in the log support different inferences.
+function positions(trace: BehaviorTrace, s: SpeechEvent, listener: string) {
+  const step = trace.simSecondsPerTick;
+  if (!step || !trace.body) return "unknown";
+  const tick = (s.t - traceStart(trace)) / step;
+  if (!Number.isInteger(tick)) return "unknown";
+  const at = (who: string, i: number) => trace.body?.spans.find(b => b.agent === who && b.begin <= i && i < b.end);
+  const relative = (i: number) => {
+    const a = at(s.agent, i), b = at(listener, i);
+    if (!a || !b || !a.place || a.place !== s.place || (s.room && a.room && s.room !== a.room)) return "unknown";
+    if (!b.place) return b.activity === "walking" ? "walking elsewhere" : "unknown";
+    if (a.place !== b.place) return "different place";
+    if (!a.room || !b.room) return "same place";
+    return a.room === b.room ? "same room" : "different room";
+  };
+  const prior = relative(tick - 1), now = relative(tick);
+  return prior === now ? now : "unknown";
+}
+
+function possibleNames(text: string, names: Map<string, Set<string>>) {
+  const candidates = new Set<string>();
+  // A name set off as a vocative, including short greetings. Leave
+  // reports about another person and ordinary subjects alone.
+  for (const m of fold(text).matchAll(/(?:^|[.!?,—]\s*)(?:(?:hey|hi|hello|morning|good morning|hola|buen dia|gracias|thanks)\s+)?@?(\p{L}{3,})(?=\s*[,!?.—]|$)/gu)) {
+    const who = names.get(m[1] ?? "");
+    if (who?.size === 1) for (const id of who) candidates.add(id);
+  }
+  return candidates;
+}
 
 // Recover public first names from speech attribution. A plain id can also be a
 // nickname. Ambiguous and masked names cannot support an inference of intent.
@@ -17,7 +51,13 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
     actors.add(agent);
     names.set(name, actors);
   };
+  const ids = new Set<string>(), duplicates = new Set<string>();
+  for (const span of trace.body?.spans ?? []) register(fold(span.agent), span.agent);
   for (const s of trace.speech) {
+    if (s.kind === "say" && s.line) {
+      if (ids.has(s.line)) duplicates.add(s.line);
+      ids.add(s.line);
+    }
     register(fold(s.agent), s.agent);
     for (const other of Object.keys(s.heardBy ?? {})) register(fold(other), other);
     for (const receipt of Object.values(s.receipts ?? {})) {
@@ -25,14 +65,21 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
     }
   }
   let clear = 0;
-  const rows = [];
+  const rows = [], reception = [];
   for (const s of trace.speech) {
     if (s.kind !== "say" || !s.line) continue;
-    const parts = fold(s.text);
-    const candidates = new Set<string>();
-    for (const m of parts.matchAll(/(?:^|[.!?,—]\s*)@?(\p{L}{3,})(?=\s*[,!?.—])/gu)) {
-      const who = names.get(m[1] ?? "");
-      if (who?.size === 1) for (const id of who) candidates.add(id);
+    const candidates = possibleNames(s.text, names);
+    candidates.delete(s.agent);
+    for (const listener of candidates) {
+      const usable = !duplicates.has(s.line);
+      const band = !usable || !s.heardBy || s.receipts?.[listener]?.invalid ? "unknown" : s.heardBy[listener] ?? "no receipt";
+      const others = usable ? Object.entries(s.heardBy ?? {}).filter(([id, b]) => id !== listener && id !== s.agent
+        && (b === "clear" || b === "partial") && !s.receipts?.[id]?.invalid).map(([id, band]) => ({ id, band })) : [];
+      const previous = trace.speech.findLast(q => q.kind === "say" && q.agent === listener && q.line && !duplicates.has(q.line)
+        && before(q, s) && s.t - q.t <= 300 && (q.to === s.agent || possibleNames(q.text, names).has(s.agent))
+        && prompts.rows.some(p => p.agent === s.agent && p.line === q.line && p.status === "verified" && before(p, s)));
+      reception.push({ earlier: previous?.t ?? s.t, previous: previous?.clock ?? null, t: s.t, clock: s.clock, line: s.line,
+        agent: s.agent, listener, to: s.to ?? null, band, others, position: positions(trace, s, listener) });
     }
     for (const [listener, band] of Object.entries(s.heardBy ?? {})) {
       if (band !== "clear" || s.receipts?.[listener]?.invalid || listener === s.agent) continue;
@@ -45,5 +92,6 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
         afterSec: shown ? shown.t - s.t : null, observedSec: Math.max(0, finish - s.t) });
     }
   }
-  return { clear, rows };
+  const review = reception.filter(r => r.band === "no receipt" || r.band === "gist");
+  return { clear, rows, reception, review };
 }

@@ -28,3 +28,56 @@ it("excludes third-person mentions, ambiguous names and partial or missing speec
   expect(screen(prior, heard, line, notice).rows).toEqual([]);
   expect(screen(prior, heard, line, { ...notice, agent: "x1" }).rows).toMatchObject([{ listener: "x1" }]);
 });
+
+const walkingSample = () => {
+  const prior = "Café, Alma?";
+  const t = make(
+    { kind: "say", tick: 2, line: "p", agent: "lucia", text: prior, place: "flat", room: "kitchen" },
+    { kind: "heard", tick: 4, line: "p", agent: "alma", band: "clear", as: "Lucía" },
+    { kind: "wake", tick: 5, agent: "alma", text: "Lucía said: “Café, Alma?”", heardLines: ["p"] },
+    { kind: "say", tick: 110, agent: "alma", text: "Tienes razón, Lúcia. Vamos.", line: "r", place: "flat", room: "kitchen" },
+    { kind: "heard", tick: 112, line: "r", agent: "diego", band: "partial", text: "... Vamos.", as: "Alma" },
+  );
+  const span = { begin: 0, end: 300, sleeping: false, taskId: "", activity: "", place: "flat", room: "kitchen" };
+  t.body = { frames: 300, spans: [
+    { ...span, agent: "alma" }, { ...span, agent: "lucia", end: 50 },
+    { ...span, agent: "lucia", begin: 50, place: "", room: "", activity: "walking" },
+    { ...span, agent: "diego", room: "living room" },
+  ] };
+  return t;
+};
+
+it("follows the spoken name when another listener receives a fragment", () => {
+  const trace = walkingSample();
+  const n = auditBehavior(trace).review.namedListeners;
+  expect(n.review).toMatchObject([{ listener: "lucia", agent: "alma", band: "no receipt", position: "walking elsewhere",
+    earlier: 2, t: 110, previous: "00:00:02", others: [{ id: "diego", band: "partial" }] }]);
+  expect(observerTimeline(trace).pairs.some(p => p.label.includes("alma named lucia") && p.label.includes("others heard words"))).toBe(true);
+  trace.sense = [];
+  expect(auditBehavior(trace).review.namedListeners.review[0]?.previous).toBeNull();
+});
+
+it("does not claim a separation across missing frames, an arrival or conflicting evidence", () => {
+  const trace = walkingSample();
+  const walking = trace.body?.spans.find(b => b.activity === "walking");
+  if (!trace.body || !walking) throw Error("Missing walk.");
+  walking.begin = 110;
+  expect(auditBehavior(trace).review.namedListeners.review[0]?.position).toBe("unknown");
+  trace.body.spans.push({ ...walking, begin: 50, end: 110, activity: "", place: "flat", room: "kitchen" });
+  expect(auditBehavior(trace).review.namedListeners.review[0]?.position).toBe("unknown");
+  trace.body.spans.push({ ...walking, place: "shop", room: "aisle" });
+  expect(auditBehavior(trace).review.namedListeners.review[0]?.position).toBe("unknown");
+});
+
+it("distinguishes a delayed, masked, voice-only, invalid or missing receipt", () => {
+  const named = { ...line, text: "Morning Zoë, ready?", to: "" };
+  const sample = (record: Record<string, unknown>) => screen(named, { ...notice, ...record });
+  expect(sample({ kind: "listening" }).review).toEqual([]);
+  expect(sample({ band: "partial", text: "Morning ..." }).review).toEqual([]);
+  expect(sample({ band: "partial", text: "Words never spoken." }).review).toEqual([]);
+  expect(sample({ band: "gist" }).review).toMatchObject([{ listener: "zoe", band: "gist" }]);
+  expect(screen(named, named, { ...notice, band: "gist" }).review).toEqual([]);
+  expect(screen({ ...named, text: "Zoe is running late." }, notice).reception).toEqual([]);
+  expect(screen({ ...named, text: "Zoe's keys are lost." }, notice).reception).toEqual([]);
+  expect(screen({ ...named, text: "Pat, seriously?" }, notice).reception).toEqual([]);
+});
