@@ -4,7 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { expect, it } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
 import { fittedCarvings } from "./landmark-carvings.ts";
-import { portrait, portraitSeed, type Portrait } from "./landmark-portraits.ts";
+import { portrait, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: "noImages", loadMaterial: async () => new MeshStandardMaterial() }));
@@ -110,24 +110,44 @@ it("keeps the fixed silhouettes opaque if a close file fails and removes the fro
   expect(feet.every(i => c.getW(i) === 1)).toBe(true);
 });
 
-it("exchanges the angular ornaments only within six metres of the capital", async () => {
+it("exchanges the angular ornaments only within six metres of the capital using one shared geometry", async () => {
   const { poses, hall, places } = await hallKit();
   const columns = places.filter(([name]) => name === "ionic");
   expect(columns).toHaveLength(6);
-  const { geometry, select } = fittedCarvings(hall.geometry, places, poses);
-  const p = geometry.getAttribute("position"), c = geometry.getAttribute("color");
-  for (const column of columns) {
-    const count = (gap: number) => {
+  const { select, capitals } = fittedCarvings(hall.geometry, places, poses);
+  expect(capitals).toBeDefined();
+  expect(capitals!.places).toHaveLength(6);
+  for (const [i, column] of columns.entries()) {
+    const visibleAt = (gap: number) => {
       select(new Vector3(column[4]! + .674 + gap, 16.57, -column[8]!));
-      const sides = new Set<number>();
-      for (let j = 0; j < geometry.drawRange.count; j++) {
-        const k = geometry.index!.getX(j);
-        if (Math.round(c.getX(k) * 255) === 1 && Math.abs(p.getZ(k) + column[8]!) < 1.1) sides.add(p.getY(k));
-      }
-      return sides.size;
+      return capitals!.places[i]!.visible;
     };
-    expect(count(5.96)).toBeGreaterThan(100);
-    expect(count(6.04)).toBe(0);
+    expect(visibleAt(5.96)).toBe(true);
+    expect(visibleAt(6.04)).toBe(false);
+  }
+});
+
+it("loads the compact phone portrait pack without normal maps on phone tier within the 1.5 MB wire budget", async () => {
+  const phonePack = (await loadLandmarkFile("portico-phone"))!;
+  const phoneCasts = (await loadLandmarkFile("stone-casts-phone"))!;
+  expect(phonePack.byteLength + phoneCasts.byteLength).toBeLessThan(1_500_000);
+  const previousWidth = globalThis.innerWidth;
+  Object.defineProperty(globalThis, "innerWidth", { value: 390, configurable: true });
+  try {
+    const portraits = await readPortraits();
+    expect(portraits.size).toBe(sites.length);
+    for (const [name, height] of sites) {
+      const group = portraits.get(name)!;
+      expect(group.normal).toBeUndefined();
+      expect(group.levels).toHaveLength(1);
+      const shape = group.levels[0]!;
+      expect(shape.index!.count / 3).toBeLessThanOrEqual(6000);
+      shape.computeBoundingBox();
+      expect(Math.abs(shape.boundingBox!.min.y)).toBeLessThan(.005);
+      expect(Math.abs(shape.boundingBox!.max.y - height)).toBeLessThan(.025);
+    }
+  } finally {
+    Object.defineProperty(globalThis, "innerWidth", { value: previousWidth, configurable: true });
   }
 });
 

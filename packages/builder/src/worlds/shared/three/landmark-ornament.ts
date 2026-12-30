@@ -1,6 +1,6 @@
 // A repeat of the wrought iron, four inscriptions or reliefs and the face of a fountain spout.
 // Each grey level is a height. The stone shader lights the cuts and the rolled edges in the street.
-import { CanvasTexture } from "three";
+import { CanvasTexture, type RawShaderMaterial, type Texture } from "three";
 import { porticoAtlas } from "./landmark-portico.ts";
 import { phoneTier } from "./quality.ts";
 
@@ -186,6 +186,31 @@ export function monumentOrnament(): CanvasTexture {
   const texture = new CanvasTexture(canvas);
   texture.flipY = false;
   return texture;
+}
+
+export function ornamentSlot(textures: Texture[]) {
+  let texture: CanvasTexture | null = monumentOrnament();
+  textures.push(texture);
+  const set = (mats: RawShaderMaterial[], value: CanvasTexture | null) => {
+    for (const mat of mats) if (mat.uniforms["ornament"]) mat.uniforms["ornament"].value = value;
+  };
+  return {
+    get texture() { return texture; },
+    ensure(...mats: RawShaderMaterial[]) {
+      if (texture) return;
+      texture = monumentOrnament();
+      textures.push(texture);
+      set(mats, texture);
+    },
+    release(...mats: RawShaderMaterial[]) {
+      if (!texture) return;
+      const at = textures.indexOf(texture);
+      if (at >= 0) textures.splice(at, 1);
+      texture.dispose();
+      texture = null;
+      set(mats, null);
+    },
+  };
 }
 
 export const ornamentChunk = `

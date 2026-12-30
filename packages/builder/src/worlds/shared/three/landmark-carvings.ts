@@ -1,26 +1,30 @@
 // A single set of poses and a single relief map serve the whole square. The building already has a reduced casting
 // at each site. Keep it as a shadow caster and while loading, then exchange just those triangles near the eye.
 import {
-  Box3, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3, type RawShaderMaterial, type Texture,
+  Box3, BufferAttribute, BufferGeometry, DataUtils, Float16BufferAttribute, Matrix3, Matrix4, Mesh,
+  MeshStandardMaterial, RawShaderMaterial, Vector3, type Texture,
 } from "three";
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
-import { ionicCarving } from "./landmark-ionic.ts";
+import { sharedIonicCapital, type CapitalPlace, type SharedCapitals } from "./landmark-ionic.ts";
 import { portraitMaps, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
 import { phoneTier } from "./quality.ts";
 
 type Placement = readonly [name: string, ...transform: number[]];
 interface Casts { poses: Map<string, BufferGeometry>; normal: Texture; portraits?: Map<string, Portrait> }
-let library: WeakRef<Casts> | undefined, loading: Promise<Casts | undefined> | undefined;
 
-async function readCasts(): Promise<Casts | undefined> {
-  const phone = phoneTier();
+const LOAD_METRES = 32, EVICT_METRES = 80;
+let shared: (Casts & { phone: boolean }) | undefined, sharedUses = 0;
+let loading: Promise<(Casts & { phone: boolean }) | undefined> | undefined;
+
+async function readCasts(phone: boolean): Promise<(Casts & { phone: boolean }) | undefined> {
   const bytes = await loadLandmarkFile(phone ? "stone-casts-phone" : "stone-casts-near");
   if (!bytes) return;
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
   ]);
+  await MeshoptDecoder.ready;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
   const poses = new Map<string, BufferGeometry>();
@@ -31,15 +35,13 @@ async function readCasts(): Promise<Casts | undefined> {
     mesh.material.dispose();
   }
   if (!normal) return;
-  const result = { poses, normal };
-  library = new WeakRef(result);
-  return result;
+  return (shared = { poses, normal, phone });
 }
 
-function sharedCasts(): Promise<Casts | undefined> {
-  const found = library?.deref();
-  if (found) return Promise.resolve(found);
-  return loading ??= readCasts().finally(() => { loading = undefined; });
+function sharedCasts(): Promise<(Casts & { phone: boolean }) | undefined> {
+  const phone = phoneTier();
+  if (shared && shared.phone === phone) return Promise.resolve(shared);
+  return loading ??= readCasts(phone).finally(() => { loading = undefined; });
 }
 
 async function casts(hall: boolean): Promise<Casts | undefined> {
@@ -53,14 +55,22 @@ function frame(m: readonly number[]): Matrix4 {
     -m[4]!, -m[5]!, -m[6]!, -m[7]!, 0, 0, 0, 1);
 }
 
+const packInt8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v * 127)));
+const packUint16 = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * 65535)));
+
 export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[], poses: Map<string, BufferGeometry>, portraits?: Map<string, Portrait>) {
   const old = base.index!, colours = base.getAttribute("color"), points = base.getAttribute("position");
+  const castIds = (base.userData["castIds"] as Uint8Array | undefined)
+    ?? (base.userData["castIds"] = Uint8Array.from({ length: points.count }, (_, k) => Math.round(colours.getW(k) * 255)));
   const order = new Uint32Array(old.count), start = sites.map(() => -1);
   const samples = sites.map(() => new Float32Array(16)), weights = sites.map(() => new Uint16Array(16));
   const lo = sites.map(() => Infinity), hi = sites.map(() => -Infinity);
-  const siteOf = (k: number) => Math.round(colours.getW(k) * 255);
-  const capital = sites.some(([name]) => name === "ionic") ? ionicCarving() : undefined;
-  const parts = sites.map(([name]) => ({ ionic: name === "ionic", bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][], state: -1, level: -1 }));
+  const siteOf = (k: number) => castIds[k]!;
+  const hasIonic = sites.some(([name]) => name === "ionic");
+  const parts = sites.map(([name]) => ({
+    ionic: name === "ionic", bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][],
+    state: -1, level: -1, capital: undefined as CapitalPlace | undefined,
+  }));
   let stop = 0, total = 0, corners = 0;
   for (let i = 0; i < old.count; i += 3) {
     const id = siteOf(old.getX(i));
@@ -79,6 +89,10 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   }
   // Recover the measured sky exposure up each casting. The back of a niche is much darker than a roof.
   const band = (i: number, y: number) => Math.max(0, Math.min(15, Math.floor((y - lo[i]!) * 16 / (hi[i]! - lo[i]!))));
+  const skyOf = (id: number, y: number) => {
+    const b = band(id, y), count = weights[id]![b]!;
+    return count ? samples[id]![b]! / count : colours.getY(start[id]!);
+  };
   for (let k = 0; k < points.count; k++) {
     const id = siteOf(k);
     if (id === 255) continue;
@@ -88,23 +102,44 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     // The index ranges switch capitals at 6 m. Neither mesh participates in the statue fade at 26 to 30 m.
     if (parts[id]!.ionic) colours.setW(k, 1);
   }
-  if (capital) colours.needsUpdate = true;
-  const groups = sites.map(([name, ...m]) => {
+  if (hasIonic) colours.needsUpdate = true;
+
+  let capitals: SharedCapitals | undefined, ionicBounds: Box3 | undefined;
+  if (hasIonic) {
+    const firstId = sites.findIndex(([name]) => name === "ionic"), [, ...m0] = sites[firstId]!;
+    const orient = frame([m0[0]!, m0[1]!, m0[2]!, 0, m0[4]!, m0[5]!, m0[6]!, 0, m0[8]!, m0[9]!, m0[10]!, 0]);
+    const built = sharedIonicCapital(orient, Math.round(colours.getX(start[firstId]!) * 255), (y) => skyOf(firstId, y), m0[11]!);
+    ionicBounds = built.bounds;
+    capitals = { geometry: built.geometry, places: [] };
+  }
+
+  const groups = sites.map(([name, ...m], id) => {
+    if (name === "ionic" && capitals && ionicBounds) {
+      const offset: readonly [number, number, number] = [m[3]!, m[11]!, -m[7]!];
+      const seed = Math.round(colours.getZ(start[id]!) * 255) % portraitSeed;
+      const place: CapitalPlace = { offset, seed, visible: false };
+      capitals.places.push(place);
+      parts[id]!.capital = place;
+      parts[id]!.bounds.copy(ionicBounds).translate(new Vector3(offset[0], offset[1], offset[2]));
+      return { levels: [] as BufferGeometry[], place: frame(m), slot: undefined as number | undefined };
+    }
     const replacement = portraits?.get(name);
-    const shared = name === "ionic" ? capital : poses.get(name);
-    const levels = replacement?.levels ?? (shared ? [shared] : []);
+    const sharedPose = poses.get(name);
+    const levels = replacement?.levels ?? (sharedPose ? [sharedPose] : []);
     for (const pose of levels) {
       total += pose.getAttribute("position").count;
       corners += pose.index!.count;
     }
     return { levels, place: frame(m), slot: replacement?.slot };
   });
-  const pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), tangent = new Float32Array(total * 4);
-  const uv = new Float32Array(total * 2), tint = new Uint8Array(total * 4), index = new Uint32Array(corners);
+  const pos = new Float32Array(total * 3), norm = new Int8Array(total * 3), tangent = new Uint16Array(total * 4);
+  const uv = new Uint16Array(total * 2), tint = new Uint8Array(total * 4), index = new Uint32Array(corners);
   const v = new Vector3(), n = new Vector3(), t = new Vector3();
   let first = 0, next = 0;
   for (const [id, { levels, place, slot }] of groups.entries()) {
-    const part = parts[id]!, rotation = new Matrix3().getNormalMatrix(place);
+    const part = parts[id]!;
+    if (part.ionic) continue;
+    const rotation = new Matrix3().getNormalMatrix(place);
     const src = start[id]!, finish = Math.round(colours.getX(src) * 255);
     // A missing file keeps the shadow silhouette opaque at every distance.
     if (!levels.length) {
@@ -120,24 +155,26 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
         const k = first + i;
         v.fromBufferAttribute(point, i).applyMatrix4(place).toArray(pos, k * 3);
         bounds.expandByPoint(v);
-        n.fromBufferAttribute(a["normal"]!, i).applyNormalMatrix(rotation).toArray(norm, k * 3);
+        n.fromBufferAttribute(a["normal"]!, i).applyNormalMatrix(rotation).normalize();
+        norm[k * 3] = packInt8(n.x); norm[k * 3 + 1] = packInt8(n.y); norm[k * 3 + 2] = packInt8(n.z);
         if (tan && tex) {
-          t.fromBufferAttribute(tan, i).transformDirection(place).toArray(tangent, k * 4);
-          tangent[k * 4 + 3] = tan.getW(i) * (1 + (light?.getX(i) ?? 1));
-          uv[k * 2] = tex.getX(i);
-          uv[k * 2 + 1] = tex.getY(i);
+          t.fromBufferAttribute(tan, i).transformDirection(place);
+          tangent[k * 4] = DataUtils.toHalfFloat(t.x);
+          tangent[k * 4 + 1] = DataUtils.toHalfFloat(t.y);
+          tangent[k * 4 + 2] = DataUtils.toHalfFloat(t.z);
+          tangent[k * 4 + 3] = DataUtils.toHalfFloat(tan.getW(i) * (1 + (light?.getX(i) ?? 1)));
+          uv[k * 2] = packUint16(tex.getX(i));
+          uv[k * 2 + 1] = packUint16(tex.getY(i));
         }
-        const b = band(id, v.y), count = weights[id]![b]!;
-        const sky = count ? samples[id]![b]! / count : colours.getY(src);
         tint[k * 4] = finish;
-        tint[k * 4 + 1] = Math.round(sky * 255);
+        tint[k * 4 + 1] = Math.round(skyOf(id, v.y) * 255);
         tint[k * 4 + 2] = seed;
-        tint[k * 4 + 3] = part.ionic ? 255 : 254;
+        tint[k * 4 + 3] = 254;
       }
       for (let i = 0; i < pose.index!.count; i++) index[next++] = first + pose.index!.getX(i);
       part.ranges.push([begin, next]);
       // Keep every level on the same ledge, even when packing rounds the feet differently.
-      const lift = part.ionic ? 0 : lo[id]! - bounds.min.y;
+      const lift = lo[id]! - bounds.min.y;
       for (let k = first; k < first + point.count; k++) pos[k * 3 + 1]! += lift;
       bounds.min.y += lift;
       bounds.max.y += lift;
@@ -147,9 +184,9 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(pos, 3));
-  geometry.setAttribute("normal", new BufferAttribute(norm, 3));
-  geometry.setAttribute("tangent", new BufferAttribute(tangent, 4));
-  geometry.setAttribute("uv", new BufferAttribute(uv, 2));
+  geometry.setAttribute("normal", new BufferAttribute(norm, 3, true));
+  geometry.setAttribute("tangent", new Float16BufferAttribute(tangent, 4));
+  geometry.setAttribute("uv", new BufferAttribute(uv, 2, true));
   geometry.setAttribute("color", new BufferAttribute(tint, 4, true));
   const detail = new BufferAttribute(index.slice(), 1);
   geometry.setIndex(detail);
@@ -159,6 +196,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     at += part.coarse.length;
   }
   old.set(order);
+  old.clearUpdateRanges();
   old.addUpdateRange(0, stop);
   old.needsUpdate = true;
 
@@ -169,7 +207,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     let changed = false;
     for (const part of parts) {
       const box = part.bounds;
-      if (!part.ranges.length) continue;
+      if (!part.ranges.length && !part.capital) continue;
       const gap = eye ? box.distanceToPoint(eye) : Infinity;
       const state = part.ionic ? (gap < 6 ? 2 : 0) : gap >= 30 ? 0 :
         box.getCenter(centre).distanceTo(eye!) + centre.distanceTo(box.max) < 26 ? 2 : 1;
@@ -178,21 +216,24 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       if (part.state !== state || part.level !== level) changed = true;
       part.level = level;
       part.state = state;
+      if (part.capital) part.capital.visible = state > 0;
     }
     if (!changed) return;
-    let far = stop, near = 0;
-    for (const { state, coarse, ranges, level } of parts) {
+    let far = stop, near = 0, active = false;
+    for (const { state, coarse, ranges, level, capital } of parts) {
       if (state < 2) {
         old.set(coarse, far);
         far += coarse.length;
       }
+      if (state && capital) active = true;
       if (state && ranges.length) {
-        const [first, end] = ranges[level]!;
-        detail.set(index.subarray(first, end), near);
-        near += end - first;
+        const [firstIdx, endIdx] = ranges[level]!;
+        detail.set(index.subarray(firstIdx, endIdx), near);
+        near += endIdx - firstIdx;
+        active = true;
       }
     }
-    base.setDrawRange(0, near ? far : Infinity);
+    base.setDrawRange(0, active ? far : Infinity);
     geometry.setDrawRange(0, near);
     if (far > stop) {
       old.addUpdateRange(stop, far - stop);
@@ -203,51 +244,138 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       detail.needsUpdate = true;
     }
   }
-  return { geometry, stop, select };
+  return { geometry, stop, select, capitals };
+}
+
+function shiftMaterial(base: RawShaderMaterial, shift: readonly number[]): RawShaderMaterial {
+  return new RawShaderMaterial({
+    name: base.name, vertexShader: base.vertexShader, fragmentShader: base.fragmentShader, glslVersion: base.glslVersion,
+    defines: base.defines, uniforms: { ...base.uniforms, castShift: { value: shift } }, side: base.side, blending: base.blending,
+  });
+}
+
+function removeTexture(textures: Texture[], tex: Texture) {
+  const at = textures.indexOf(tex);
+  if (at >= 0) textures.splice(at, 1);
 }
 
 export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: RawShaderMaterial[], textures: Texture[], load = casts) {
   const sites = building.userData["casts"] as Placement[] | undefined;
   if (!sites?.length) return;
   let close: Mesh | undefined, select: ReturnType<typeof fittedCarvings>["select"] | undefined;
-  let pending = false, disposed = false;
+  let capitals: SharedCapitals | undefined;
+  let capitalMeshes: { mesh: Mesh; place: CapitalPlace; mats: RawShaderMaterial[] }[] = [];
+  let ownedTextures: Texture[] = [], castTex: Texture | undefined, holdsShared = false;
+  let pending = false, disposed = false, epoch = 0;
+  const useShared = load === casts;
   const inverse = new Matrix4(), local = new Vector3();
   const centres = sites.map(([, ...m]) => new Vector3(0, 0, .5).applyMatrix4(frame(m)));
   const base = building.geometry;
-  base.addEventListener("dispose", () => { disposed = true; });
+
+  const release = () => {
+    epoch++; pending = false;
+    select?.(undefined); select = undefined;
+    if (close) { building.remove(close); close.geometry.dispose(); close = undefined; }
+    for (const { mesh, mats } of capitalMeshes) { building.remove(mesh); for (const mat of mats) mat.dispose(); }
+    capitalMeshes = [];
+    capitals?.geometry.dispose(); capitals = undefined;
+    for (const tex of ownedTextures) { removeTexture(textures, tex); tex.dispose(); }
+    ownedTextures = [];
+    if (castTex) {
+      removeTexture(textures, castTex);
+      if (holdsShared) {
+        holdsShared = false;
+        if ((sharedUses = Math.max(0, sharedUses - 1)) === 0 && shared) {
+          shared.normal.dispose();
+          for (const g of shared.poses.values()) g.dispose();
+          shared = undefined;
+        }
+      } else castTex.dispose();
+      castTex = undefined;
+    }
+    for (const mat of materials) {
+      if (mat.uniforms["castNormal"]) mat.uniforms["castNormal"].value = null;
+      for (const key of portraitMaps) if (mat.uniforms[key]) mat.uniforms[key].value = null;
+    }
+  };
+
+  base.addEventListener("dispose", () => {
+    disposed = true;
+    release();
+  });
+
   const put = async () => {
+    const ticket = ++epoch;
     const kit = await load(building.name === "Stone_konzerthaus");
-    if (disposed || !kit) return;
+    if (!kit) { pending = false; return; }
+    if (disposed || ticket !== epoch) {
+      if (useShared) {
+        for (const p of kit.portraits?.values() ?? []) p.normal?.dispose();
+        if (sharedUses === 0 && shared && kit.normal === shared.normal) {
+          shared.normal.dispose();
+          for (const g of shared.poses.values()) g.dispose();
+          shared = undefined;
+        }
+      }
+      return;
+    }
     const fitted = fittedCarvings(base, sites, kit.poses, kit.portraits);
     for (const { normal, slot } of kit.portraits?.values() ?? []) {
+      if (!normal) continue;
+      ownedTextures.push(normal);
       textures.push(normal);
       for (const mat of materials) mat.uniforms[portraitMaps[slot]!] = { value: normal };
     }
     select = fitted.select;
-    const normal = kit.normal.clone();
-    normal.needsUpdate = true;
-    textures.push(normal);
+    castTex = kit.normal;
+    if (useShared) {
+      holdsShared = true;
+      sharedUses++;
+    }
+    if (!textures.includes(castTex)) textures.push(castTex);
     for (const mat of materials) {
-      mat.uniforms["castNormal"]!.value = normal;
+      if (mat.uniforms["castNormal"]) mat.uniforms["castNormal"].value = castTex;
       if (mat.uniforms["castEye"]) mat.uniforms["castEye"].value = local;
     }
     close = new Mesh(fitted.geometry, building.material);
     close.visible = false;
+    close.frustumCulled = false;
     building.add(close);
+    if (fitted.capitals) {
+      capitals = fitted.capitals;
+      capitalMeshes = capitals.places.map((place) => {
+        const shift = [...place.offset, place.seed];
+        const mats = materials.map((mat) => shiftMaterial(mat, shift));
+        const mesh = new Mesh(capitals!.geometry, mats[0]);
+        mesh.visible = false;
+        mesh.frustumCulled = false;
+        building.add(mesh);
+        return { mesh, place, mats };
+      });
+    }
   };
-  return () => {
+
+  const sync = () => {
     const eye = city["viewEye"]?.value as number[] | undefined;
     if (eye?.[3]) local.fromArray(eye).applyMatrix4(inverse.copy(building.matrixWorld).invert());
     else local.set(0, -1000, 0);
-    const near = !!eye?.[3] && centres.some((point) => point.distanceToSquared(local) < 32 ** 2);
+    const near = !!eye?.[3] && centres.some((point) => point.distanceToSquared(local) < LOAD_METRES ** 2);
+    const far = !eye?.[3] || centres.every((point) => point.distanceToSquared(local) > EVICT_METRES ** 2);
     if (close && select) {
+      if (far) { release(); return; }
       select(near ? local : undefined);
       close.visible = near && close.geometry.drawRange.count > 0;
       close.material = building.material;
+      const matIdx = Math.max(0, materials.indexOf(building.material as RawShaderMaterial));
+      for (const item of capitalMeshes) {
+        item.mesh.visible = near && item.place.visible;
+        item.mesh.material = item.mats[matIdx] ?? item.mats[0]!;
+      }
     } else if (near && !pending) {
       pending = true;
       // The packed silhouettes remain in place when the optional close library is unavailable.
-      void put().catch(() => undefined);
+      void put().catch(() => { pending = false; });
     }
   };
+  return Object.assign(sync, { release });
 }

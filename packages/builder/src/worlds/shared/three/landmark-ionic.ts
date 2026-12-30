@@ -1,5 +1,40 @@
 // One capital in forward, left, up metres. Only the eggs and the two scrolls change at close range.
-import { BufferGeometry, Float32BufferAttribute } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Float16BufferAttribute, Float32BufferAttribute, Matrix3, Vector3, type Matrix4 } from "three";
+
+export interface CapitalPlace { offset: readonly [number, number, number]; seed: number; visible: boolean }
+export interface SharedCapitals { geometry: BufferGeometry; places: CapitalPlace[] }
+
+export function sharedIonicCapital(
+  orient: Matrix4, finish: number, skyAt: (y: number) => number, baseY: number,
+): { geometry: BufferGeometry; bounds: Box3 } {
+  const template = ionicCarving();
+  const srcPos = template.getAttribute("position"), srcNorm = template.getAttribute("normal"), srcIdx = template.index!;
+  const n = srcPos.count, rotation = new Matrix3().getNormalMatrix(orient);
+  const pos = new Float32Array(n * 3), norm = new Int8Array(n * 3);
+  const tan = new Uint16Array(n * 4), uv = new Uint16Array(n * 2), tint = new Uint8Array(n * 4);
+  const v = new Vector3(), nm = new Vector3(), bounds = new Box3();
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(srcPos, i).applyMatrix4(orient);
+    v.toArray(pos, i * 3);
+    bounds.expandByPoint(v);
+    nm.fromBufferAttribute(srcNorm, i).applyNormalMatrix(rotation).normalize();
+    norm[i * 3] = Math.max(-127, Math.min(127, Math.round(nm.x * 127)));
+    norm[i * 3 + 1] = Math.max(-127, Math.min(127, Math.round(nm.y * 127)));
+    norm[i * 3 + 2] = Math.max(-127, Math.min(127, Math.round(nm.z * 127)));
+    tint[i * 4] = finish;
+    tint[i * 4 + 1] = Math.round(skyAt(v.y + baseY) * 255);
+    tint[i * 4 + 3] = 255;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(pos, 3));
+  geometry.setAttribute("normal", new BufferAttribute(norm, 3, true));
+  geometry.setAttribute("tangent", new Float16BufferAttribute(tan, 4));
+  geometry.setAttribute("uv", new BufferAttribute(uv, 2, true));
+  geometry.setAttribute("color", new BufferAttribute(tint, 4, true));
+  geometry.setIndex(new BufferAttribute(Uint16Array.from(srcIdx.array as ArrayLike<number>), 1));
+  template.dispose();
+  return { geometry, bounds };
+}
 
 export function ionicCarving() {
   const vertices: number[] = [], indices: number[] = [];

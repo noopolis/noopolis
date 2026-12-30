@@ -6,7 +6,7 @@ import { BufferGeometry, FrontSide, GLSL3, Mesh, NoBlending, RawShaderMaterial, 
 import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
-import { monumentOrnament, ornamentChunk } from "./landmark-ornament.ts";
+import { ornamentChunk, ornamentSlot } from "./landmark-ornament.ts";
 import { portraitMaps, portraitSample } from "./landmark-portraits.ts";
 import { porticoChunk } from "./landmark-portico.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
@@ -47,7 +47,7 @@ out vec4 vCastTangent;
 uniform mat4 projectionMatrix;
 uniform vec4 viewEye;
 ${names}
-uniform mat4 modelMatrix;
+uniform mat4 modelMatrix; uniform vec4 castShift;
 ${eyeDepthUniform}
 out vec3 vOwn;
 out vec3 vOwnNormal;
@@ -57,8 +57,8 @@ flat out ivec3 vKind;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  vKind=ivec3(color.rba*255.+.5);
-  vec3 p=position;
+  vKind=ivec3(color.rba*255.+.5); if(castShift.w>=0.)vKind.y=int(castShift.w);
+  vec3 p=position+castShift.xyz;
   if(vKind.x==FLUTE&&viewEye.w>.5){
     vec3 eye=viewEye.xyz-(modelMatrix*vec4(p,1.)).xyz;
     float metres=length(eye)/length(modelMatrix[0].xyz);
@@ -354,12 +354,12 @@ function toldBy(scene: Object3D, limit: number): { flood: FloodBands; tint: read
 export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressing {
   const flood = new Float32Array(FLOOD_BANDS * 4), told = toldBy(scene, FLOOD_BANDS);
   told.flood.forEach((band, i) => flood.set(band, i * 4));
-  const monument = scene.getObjectByName("Stone_konzerthaus");
-  const ornament = monument && typeof document !== "undefined" ? monumentOrnament() : null;
+  const monument = scene.getObjectByName("Stone_konzerthaus"), textures: Texture[] = [];
+  const decor = monument && typeof document !== "undefined" ? ornamentSlot(textures) : undefined;
   const make = (night: boolean): RawShaderMaterial => new RawShaderMaterial({
     name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,
     ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint },
-      ornament: { value: ornament }, castNormal: { value: null },
+      ornament: { value: decor?.texture ?? null }, castNormal: { value: null }, castShift: { value: [0, 0, 0, -1] },
       ...Object.fromEntries(portraitMaps.map(key => [key, { value: null }])), castEye: { value: [0, -1000, 0] } }, side: FrontSide, blending: NoBlending,
   });
   const day = make(false), night = make(true), meshes: Mesh[] = [];
@@ -385,13 +385,14 @@ export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressi
     }
     shadow.proxy.geometry.setDrawRange(0, count);
   }
-  const textures: Texture[] = ornament ? [ornament] : [];
   const near = meshes[0] && nearbyCarvings(meshes[0], city, [day, night], textures);
   return {
     textures, materials: [day, night], shadows: shadow ? [shadow] : [], ownLight: true,
     sync: () => {
+      decor?.ensure(day, night);
       for (const mesh of meshes) mesh.material = city["lampField"]?.value ? night : day;
       near?.();
     },
+    away: () => { near?.release(); decor?.release(day, night); },
   };
 }

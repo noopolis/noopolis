@@ -253,6 +253,10 @@ export class LandmarkGlbLayer {
    * vehicles and people. `litByPeople` tells that the lights of the people already stand among the frame's objects.
    */
   emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false): void {
+    if (!halls) {
+      const active = draws?.length ? new Set(draws.map((d) => d.id)) : null;
+      for (const [id, entry] of this.loaded) if (entry && !active?.has(id)) entry.away?.();
+    }
     if (!draws?.length) return;
     let drewAny = false, underground = false;
     for (const draw of draws) {

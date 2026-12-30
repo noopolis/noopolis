@@ -80,7 +80,7 @@ describe("carved people", () => {
       expect(sites.length).toBeGreaterThan(50);
       const base = mesh.geometry, proxy = base.getAttribute("color");
       const original = Array.from({ length: proxy.count }, (_, i) => Math.round(proxy.getW(i) * 255));
-      const { geometry, stop } = fittedCarvings(base, sites, poses, portraits);
+      const { geometry, stop, capitals } = fittedCarvings(base, sites, poses, portraits);
       const p = geometry.getAttribute("position"), color = geometry.getAttribute("color");
       const old = base.index!, src = base.getAttribute("position"), low = sites.map(() => Infinity), kind = sites.map(() => -1);
       let failures = 0;
@@ -92,18 +92,29 @@ describe("carved people", () => {
         low[id] = Math.min(low[id]!, src.getY(j));
         kind[id] = proxy.getX(j);
       }
+      if (name === "konzerthaus") {
+        expect(capitals).toBeDefined();
+        expect(capitals!.places).toHaveLength(6);
+        expect(capitals!.geometry.getAttribute("position").count).toBe(capital.getAttribute("position").count);
+        capitals!.geometry.computeBoundingBox();
+        const capMinY = capitals!.geometry.boundingBox!.min.y;
+        for (const place of capitals!.places) expect(place.offset[1] + capMinY).toBeCloseTo(16.257 + .3168 - .277, 3);
+      } else {
+        expect(capitals).toBeUndefined();
+      }
       let start = 0, niches = 0;
       for (const [id, [pose]] of sites.entries()) {
-        const levels = portraits.get(pose)?.levels ?? [pose === "ionic" ? capital : poses.get(pose)!];
+        if (pose === "ionic") continue;
+        const levels = portraits.get(pose)?.levels ?? [poses.get(pose)!];
         const end = start + levels.reduce((sum, level) => sum + level.getAttribute("position").count, 0);
         let foot = Infinity, depth = Infinity, sky = 0;
         for (let i = start; i < end; i++) {
           foot = Math.min(foot, p.getY(i));
           depth = Math.min(depth, p.getX(i));
           sky += color.getY(i);
-          if (color.getX(i) !== kind[id] || Math.round(color.getW(i) * 255) !== (pose === "ionic" ? 255 : 254)) failures++;
+          if (color.getX(i) !== kind[id] || Math.round(color.getW(i) * 255) !== 254) failures++;
         }
-        expect(foot, name + pose).toBeCloseTo(pose === "ionic" ? 16.257 + .3168 - .277 : low[id]!, 3);
+        expect(foot, name + pose).toBeCloseTo(low[id]!, 3);
         expect(sky).toBeGreaterThan(0);
         if (name === "franzoesischer-dom" && (pose === "reader" || pose === "mantle") && sites[id]![4]! > 16 && sites[id]![12]! < 3) {
           expect(foot).toBeCloseTo(2.75, 3);
@@ -192,6 +203,50 @@ describe("carved people", () => {
     expect(mesh.geometry.drawRange.count).toBe(Infinity);
     expect(stoneFragmentShader).toContain("smoothstep(26.,30.,length(castEye-vOwn))");
     expect((await read("stone-casts", "phone")).bytes.byteLength).toBeLessThan(1_500_000);
+  });
+
+  it("releases close meshes, shared capitals and normal maps past 80 m and reloads cleanly on return", async () => {
+    const kit = await library(true);
+    const load = vi.fn(async () => kit);
+    const mesh = (await read("konzerthaus")).scene.children[0] as Mesh;
+    const eye = [55, 2, 0, 1], textures: Texture[] = [];
+    const mat = new RawShaderMaterial({ uniforms: { castNormal: { value: null }, castEye: { value: null }, castShift: { value: [0, 0, 0, -1] } } });
+    const sync = nearbyCarvings(mesh, { viewEye: { value: eye } }, [mat], textures, load)!;
+    sync();
+    expect(load).toHaveBeenCalledTimes(1);
+    await load.mock.results[0]!.value;
+    sync();
+    expect(mesh.children.length).toBe(7); // 1 close mesh + 6 shared capital meshes
+    const closeGeo = (mesh.children[0] as Mesh).geometry;
+    const capGeo = (mesh.children[1] as Mesh).geometry;
+    expect(mesh.children.slice(1).every((m) => (m as Mesh).geometry === capGeo)).toBe(true);
+    const disposed = { close: 0, cap: 0, tex: 0 };
+    closeGeo.addEventListener("dispose", () => { disposed.close++; });
+    capGeo.addEventListener("dispose", () => { disposed.cap++; });
+    const beforeTex = [...textures];
+    expect(beforeTex.length).toBe(9); // 8 portrait normals + 1 cast normal
+    for (const tex of beforeTex) tex.addEventListener("dispose", () => { disposed.tex++; });
+
+    // Move > 80 m away from every carving site on the building.
+    eye[0] = 250;
+    sync();
+    expect(mesh.children).toHaveLength(0);
+    expect(textures).toHaveLength(0);
+    expect(mat.uniforms["castNormal"]!.value).toBeNull();
+    expect(mesh.geometry.drawRange.count).toBe(Infinity);
+    expect(disposed).toEqual({ close: 1, cap: 1, tex: 9 });
+
+    // Return within 32 m and check that carvings and Ionic capitals reload cleanly.
+    eye[0] = 30; eye[1] = 16.5; eye[2] = 3.14;
+    sync();
+    expect(load).toHaveBeenCalledTimes(2);
+    await load.mock.results[1]!.value;
+    sync();
+    expect(mesh.children.length).toBe(7);
+    expect(mesh.children.slice(1).some((m) => m.visible)).toBe(true);
+    sync.release();
+    expect(mesh.children).toHaveLength(0);
+    expect(textures).toHaveLength(0);
   });
 
   it("cuts the free columns from the same grey stone as the facade", () => {
