@@ -171,8 +171,28 @@ export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: Gro
   const sink = new GroundSink(LAYERS, 1 << 14, map.hasTerrain ? map.groundNormal : undefined);
   const palette = groundPalette(map.city), elev = cityRailElevation(map);
   if (parts.terrainBox) {
+    let wayBoxes: [number, number, number, number][] | undefined;
+    if (!parts.roads && parts.ways.length) {
+      wayBoxes = [];
+      for (const wi of parts.ways) {
+        const w = map.ways[wi]!;
+        if (w.flags & WAY_TUNNEL) continue;
+        const pad = (w.width ?? 3) / 2 + 1.5;
+        for (let k = 0; k + 1 < w.points.length; k++) {
+          const a = w.points[k]!, b = w.points[k + 1]!;
+          wayBoxes.push([Math.min(a[0], b[0]) - pad, Math.max(a[0], b[0]) + pad, Math.min(a[1], b[1]) - pad, Math.max(a[1], b[1]) + pad]);
+        }
+      }
+    }
+    const onStreet = (box: [number, number, number, number]): boolean =>
+      !!parts.roads?.meets(box) || (!!wayBoxes && wayBoxes.some((wb) => boxesOverlap(wb, box)));
+    const onSquare = parts.coversOnLand
+      ? (box: [number, number, number, number]): boolean =>
+        parts.cover.some((i) => (map.cover[i]!.kind === "square" || !!map.cover[i]!.name) && boxesOverlap(map.cover[i]!.box, box))
+      : undefined;
     yield* drawTerrainLandInSteps(sink, Layer.land, map, parts.terrainBox, palette.land, undefined,
-      (box) => !!parts.roads?.meets(box) || !!parts.coversOnLand && parts.cover.some((i) => boxesOverlap(map.cover[i]!.box, box)));
+      (box) => onStreet(box) || (!!parts.coversOnLand && parts.cover.some((i) => boxesOverlap(map.cover[i]!.box, box))),
+      (box) => onStreet(box) || !!onSquare?.(box));
   } else if (parts.outline) {
     if (map.hasTerrain) yield* drawTerrainLandInSteps(sink, Layer.land, map, map.bounds, palette.land);
     else sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));

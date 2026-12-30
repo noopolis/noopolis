@@ -18,6 +18,8 @@ export interface CrowdGround {
   shift(x: number, z: number): readonly [number, number];
   /** Changes when a walk's surroundings have to be read again. */
   stamp(walk: WalkPolyline): number;
+  /** Exact drawn ground surface elevation at `(x, z)` on terrain maps. */
+  groundY?(x: number, z: number): number;
 }
 
 /** One walk's nodes, `ROOM_STRIDE` numbers each: x, y, z, the way across (x, z) the room from `low` to `high` along
@@ -68,6 +70,12 @@ export class CrowdRoom {
 
   /** A new frame may work out some more of the room. */
   begin(nodes = NODES_A_FRAME): void { this.left = nodes; }
+
+  /** Exact drawn ground surface elevation at `(x, z)`, when the city has 3D terrain. */
+  groundY(x: number, z: number): number | undefined { return this.ground.groundY?.(x, z); }
+
+  /** Whether a house, water (off bridges), or rail occupies `(x, z)`. */
+  wall(x: number, z: number): boolean { return this.ground.wall(x, z); }
 
   /** A walk's room; until it is known its last one, or its own strip. */
   of(walk: WalkPolyline): WalkRoom {
