@@ -196,6 +196,27 @@ export function visibleFlowVehicles(
 
   const bounded = maxX - minX < 1e5 && maxZ - minZ < 1e5;
   const inNoPop = (x: number, z: number): boolean => bounded && x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+  const routeAtCache = new Map<number, (d: number) => [number, number, number, number]>();
+  const hopCache = new Map<number, ((over: number, fromX: number, fromZ: number) => { route: number; dist: number; spot: [number, number, number, number] } | null) | undefined>();
+  const samplerOf = (r: ViewRoadRoute): ((d: number) => [number, number, number, number]) => {
+    let fn = routeAtCache.get(r.index);
+    if (!fn) { fn = (d: number) => sampleRoadRoute(r, d, driveSide, scale); routeAtCache.set(r.index, fn); }
+    return fn;
+  };
+  const isOpenRoute = (r: ViewRoadRoute): boolean =>
+    r.open ?? Math.hypot(r.points[0]! - r.points[r.points.length - 2]!, r.points[1]! - r.points[r.points.length - 1]!) > .5;
+  const hopOf = (r: ViewRoadRoute) => {
+    if (!r.next) return undefined;
+    if (hopCache.has(r.index)) return hopCache.get(r.index);
+    const tgt = routes[r.next.route], baseD = r.next.dist;
+    const fn = tgt ? (over: number, fromX: number, fromZ: number) => {
+      const atTgt = samplerOf(tgt), p0 = atTgt(baseD);
+      const dist = Math.min(tgt.length - .05, baseD + Math.max(0, over - Math.hypot(p0[0] - fromX, p0[2] - fromZ)));
+      return { route: tgt.index, dist, spot: atTgt(dist) };
+    } : undefined;
+    hopCache.set(r.index, fn);
+    return fn;
+  };
   const readDrive: { id: string; place: number; length: number; pace: number; long: number; wide: number; metre: number; tickSeconds: number; open: boolean; at: (d: number) => [number, number, number, number]; red: () => number } = {
     id: "", place: 0, length: 1, pace: 1, long: 1, wide: 1, metre: driverMetre, tickSeconds, open: false, at: () => [0, ROAD_Y, 0, 0], red: NO_RED,
   };
@@ -205,21 +226,24 @@ export function visibleFlowVehicles(
       const { route, mode, basePhase, speed, residents, count, passers, long, wide, open, at } = work[w]!;
       for (let n = 0; n < count; n++) {
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer, id = `flow/${mode}/${route.index}/${k}`;
-        const read = drivers!.read(id, route.length, open, at);
+        const activeIdx = drivers!.routeOf?.(id), hopped = activeIdx !== undefined && activeIdx !== route.index;
+        const active = hopped ? (routes[activeIdx] ?? route) : route;
+        const activeOpen = hopped ? isOpenRoute(active) : open, activeAt = hopped ? samplerOf(active) : at;
+        const read = drivers!.read(id, active.length, activeOpen, activeAt);
         if (!read || read.hidden || read.x < minX || read.x > maxX || read.z < minZ || read.z > maxZ) continue;
         // Notify any wrapper around drivers.drive (such as verification harnesses) of the emitted car's dist.
-        Object.assign(readDrive, { id, place: read.dist, length: route.length, pace: speed, long, wide, open, at });
+        Object.assign(readDrive, { id, place: read.dist, length: active.length, pace: speed, long, wide, open: activeOpen, at: activeAt });
         const car = drivers!.drive(readDrive) ?? read;
-        if (passer >= 0) {
+        if (passer >= 0 && !hopped) {
           const slotAt = wrap(flowSlot(basePhase, k) * route.length + renderTick * speed, route.length);
           const come = slotAt + (car.dist > slotAt + 1e-3 ? route.length : 0);
           if (passer >= passers!.since(through!.tick - come / speed / through!.pace)[route.index]! && !inNoPop(car.x, car.z)) continue;
         }
-        const stands = car.speed < .05 * speed, alpha = routeEndFade(route, car.dist, speed);
+        const stands = car.speed < .05 * speed, alpha = active.next ? 1 : routeEndFade(active, car.dist, speed);
         if (alpha <= 0) continue;
         const driven = { ...car };
         const travelAt = (t: number): number => { const ago = t - renderTick; return driven.travel + driven.speed * ago + driven.accel * ago * Math.max(0, ago) / 2; };
-        const headingAt = (t: number): number => sampleRoadRoute(route, wrap(t, route.length), driveSide, scale)[3];
+        const headingAt = (t: number): number => sampleRoadRoute(active, wrap(t, active.length), driveSide, scale)[3];
         out.push({
           id, vehicleId: id, mode, at: [car.x, ROAD_Y, car.z], heading: car.heading, scale, moving: !stands, waiting: stands, architecture,
           ...(alpha < 1 && { alpha }), motion: () => routeMotion(travelAt, headingAt, { tick: renderTick, tickSeconds, metre: motionMetre }, stands),
@@ -235,18 +259,22 @@ export function visibleFlowVehicles(
       const { route, mode, basePhase, speed, density, residents, count, passers, long, wide, open, at } = work[w]!;
       for (let n = 0; n < count; n++) {
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer, id = `flow/${mode}/${route.index}/${k}`;
+        const activeIdx = drivers?.routeOf?.(id), hopped = activeIdx !== undefined && activeIdx !== route.index;
+        const active = hopped ? (routes[activeIdx] ?? route) : route;
         const slot = flowSlot(basePhase, k) * route.length, baseRaw = slot + tick * speed;
         if (!emit && drivers && bounded && route.length > 60 && !drivers.has(id)) {
           const rough = at(wrap(baseRaw, route.length));
           if (rough[0] < x0 - 40 || rough[0] > x1 + 40 || rough[2] < z0 - 40 || rough[2] > z1 + 40) continue;
         }
-        const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, tick, speed, scale, density, tickSeconds, strict);
+        const { dist: baseDist, waiting } = hopped ? { dist: 0, waiting: false } : signalControlledDistance(baseRaw, route, signals, tick, speed, scale, density, tickSeconds, strict);
+        const activeAt = hopped ? samplerOf(active) : at, activeOpen = hopped ? isOpenRoute(active) : open;
         const drive: Drive | undefined = drivers && {
-          id, place: baseDist, length: route.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open, at,
-          red: (d, spd) => Math.min(redAhead(route, signals, d, tick, scale, spd), redAhead(route, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
+          id, place: baseDist, length: active.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open: activeOpen,
+          routeIdx: active.index, freeFlow: hopped, at: activeAt, hop: hopOf(active),
+          red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
         };
         let car = drive && drivers!.drive(drive);
-        if (passer >= 0) {
+        if (passer >= 0 && !hopped) {
           const slotAt = wrap(baseRaw, route.length), refDist = car ? car.dist : baseDist;
           const come = slotAt + (refDist > slotAt + 1e-3 ? route.length : 0);
           if (passer >= passers!.since(sessionTick - come / speed / through!.pace)[route.index]! && !(car && !car.hidden && !warming && inNoPop(car.x, car.z))) continue;

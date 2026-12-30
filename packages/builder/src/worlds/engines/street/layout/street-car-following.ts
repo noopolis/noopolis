@@ -2,7 +2,7 @@
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 export interface DrivenCar {
   dist: number; travel: number; speed: number; accel: number; swerve: number;
-  x: number; z: number; heading: number; hidden: boolean;
+  x: number; z: number; heading: number; hidden: boolean; routeIdx?: number;
 }
 export interface GridBody {
   readonly x: number; readonly z: number; readonly prevX: number; readonly prevZ: number;
@@ -16,14 +16,17 @@ interface Body extends GridBody {
   cellMinX: number; cellMaxX: number; cellMinZ: number; cellMaxZ: number;
 }
 interface Seen extends DrivenCar, Body {
-  place: number; stuck: number; avoid: number;
+  place: number; stuck: number; avoid: number; routeIdx: number; prevRouteIdx: number;
   prevDist: number; prevTravel: number; prevSwerve: number; prevHidden: boolean;
 }
 export type RoadSpot = readonly [x: number, y: number, z: number, heading: number];
+export interface RouteHop { readonly route: number; readonly dist: number; readonly spot: RoadSpot }
 export interface Drive {
   readonly id: string; readonly place: number; readonly length: number; readonly pace: number;
   readonly long: number; readonly wide: number; readonly metre: number; readonly tickSeconds: number; readonly open: boolean;
+  readonly routeIdx?: number; readonly freeFlow?: boolean;
   readonly at: (dist: number) => RoadSpot; readonly red: (dist: number, speed: number) => number;
+  readonly hop?: (over: number, fromX: number, fromZ: number) => RouteHop | null;
 }
 export interface RoadDrivers {
   atTick(): number | undefined; renderAt(): number | undefined; interpAlpha?(): number;
@@ -32,6 +35,7 @@ export interface RoadDrivers {
   begin(road: number, keepStatic?: boolean, warmup?: boolean): void; interp(road: number): void; clear(): void;
   block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number, prev?: readonly [number, number, number]): void;
   near?(x: number, z: number, reach: number): readonly GridBody[];
+  routeOf?(id: string): number | undefined;
   drive(car: Drive): DrivenCar | undefined; has(id: string): boolean;
   read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
   free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
@@ -153,31 +157,25 @@ export function roadDrivers(): RoadDrivers {
 
   const interpPose: DrivenCar = { dist: 0, travel: 0, speed: 0, accel: 0, swerve: 0, x: 0, z: 0, heading: 0, hidden: false };
   const readCar = (car: Seen, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar => {
-    if (car.hidden || (car.prevHidden && alpha < 1 - 1e-6)) {
-      interpPose.hidden = true; interpPose.dist = car.dist; return interpPose;
+    if (car.hidden || (car.prevHidden && alpha < 1 - 1e-6)) { interpPose.hidden = true; interpPose.dist = car.dist; return interpPose; }
+    const hopped = car.prevRouteIdx !== car.routeIdx;
+    let dd = hopped ? car.travel - car.prevTravel : car.dist - car.prevDist;
+    if (!hopped && dd < -length * .5) dd += length;
+    if (alpha >= 1 - 1e-6 || (!hopped && Math.abs(dd) < 1e-6 && Math.abs(car.swerve - car.prevSwerve) < 1e-6)) return car;
+    if (!hopped && open && car.dist < car.prevDist) {
+      const d = alpha < .5 ? car.prevDist : car.dist, sw = alpha < .5 ? car.prevSwerve : car.swerve, [ix, iz, , , ih] = poseAt(at(d), sw);
+      return Object.assign(interpPose, { dist: d, travel: car.prevTravel + (car.travel - car.prevTravel) * alpha, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
     }
-    let dd = car.dist - car.prevDist;
-    if (dd < -length * .5) dd += length;
-    if (alpha >= 1 - 1e-6 || (Math.abs(dd) < 1e-6 && Math.abs(car.swerve - car.prevSwerve) < 1e-6)) return car;
-    if (open && car.dist < car.prevDist) {
-      const d = alpha < .5 ? car.prevDist : car.dist, sw = alpha < .5 ? car.prevSwerve : car.swerve;
-      const [ix, iz, , , ih] = poseAt(at(d), sw);
-      Object.assign(interpPose, { dist: d, travel: car.prevTravel + (car.travel - car.prevTravel) * alpha, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
-      return interpPose;
-    }
-    const stepDist = dd * alpha, d = (car.prevDist + stepDist) % length, sw = car.prevSwerve + (car.swerve - car.prevSwerve) * alpha;
+    const stepDist = dd * alpha, d = hopped ? car.dist : (car.prevDist + stepDist) % length, sw = car.prevSwerve + (car.swerve - car.prevSwerve) * alpha;
+    const flip = car.prevCos * car.cos + car.prevSin * car.sin < -.85 ? -1 : 1;
     const [ix, iz, ih] = Math.hypot(car.x - car.prevX, car.z - car.prevZ) < 6
-      ? [car.prevX + (car.x - car.prevX) * alpha, car.prevZ + (car.z - car.prevZ) * alpha, Math.atan2(car.prevSin + (car.sin - car.prevSin) * alpha, car.prevCos + (car.cos - car.prevCos) * alpha)]
+      ? [car.prevX + (car.x - car.prevX) * alpha, car.prevZ + (car.z - car.prevZ) * alpha, Math.atan2(car.prevSin * flip + (car.sin - car.prevSin * flip) * alpha, car.prevCos * flip + (car.cos - car.prevCos * flip) * alpha)]
       : (([x, z, , , h]) => [x, z, h] as const)(poseAt(at(d), sw));
-    Object.assign(interpPose, { dist: d, travel: car.prevTravel + stepDist, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
-    return interpPose;
+    return Object.assign(interpPose, { dist: d, travel: car.prevTravel + stepDist, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
   };
 
   return {
-    atTick: () => road,
-    renderAt: () => lastRender,
-    interpAlpha: () => alpha,
-    bounds: () => cov,
+    atTick: () => road, renderAt: () => lastRender, interpAlpha: () => alpha, bounds: () => cov,
     cover(b) { cov = [b[0], b[1], b[2], b[3]]; },
     begin(now, keepStatic = false, warmup = false) {
       stepping = true; alpha = 1; warming = warmup; clearBlocked(keepStatic);
@@ -198,43 +196,39 @@ export function roadDrivers(): RoadDrivers {
         cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0 });
     },
     near: (x, z, reach) => nearInto(queryBuf, x, z, reach),
+    routeOf: (id) => seen.get(id)?.routeIdx,
     has: (id) => seen.has(id),
     free: (x, z, heading, long, wide, pad = .08) => !hitsAny(null, x, z, Math.cos(heading), Math.sin(heading), long / 2, wide / 2, pad),
-    read(id, length, open, at) {
-      const car = seen.get(id);
-      return car && !stepping ? readCar(car, length, open, at) : undefined;
-    },
-    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red }, dist, hidden) {
+    read(id, length, open, at) { const car = seen.get(id); return car && !stepping ? readCar(car, length, open, at) : undefined; },
+    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red, routeIdx = 0 }, dist, hidden) {
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick;
       const light = hidden ? Infinity : red(dist, pace);
       const speed = light < Infinity ? Math.min(pace, Math.sqrt(2 * brake * Math.max(0, light))) : pace;
       const [x, z, cos, sin, heading] = poseAt(at(dist), 0);
       const car: Seen = {
         dist, travel: dist, speed, accel: 0, swerve: 0, x, z, prevX: x, prevZ: z, cos, sin, prevCos: cos, prevSin: sin, heading, hidden,
-        at: road ?? 0, place, prevDist: dist, prevTravel: dist, prevSwerve: 0, prevHidden: hidden,
+        at: road ?? 0, place, routeIdx, prevRouteIdx: routeIdx, prevDist: dist, prevTravel: dist, prevSwerve: 0, prevHidden: hidden,
         long: long / 2, wide: wide / 2, turn: hashId(id), stuck: 0, avoid: 0, passable: false, mark: 0,
         cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0,
       };
-      seen.set(id, car);
-      if (!hidden) addToGrid(car);
-      return car;
+      seen.set(id, car); if (!hidden) addToGrid(car); return car;
     },
-    drive({ id, place, length, pace, metre, tickSeconds, open, at, red }) {
+    drive({ id, place, length, pace, metre, tickSeconds, open, at, red, freeFlow, hop }) {
       const car = seen.get(id);
       if (!car) return undefined;
       if (!stepping) return readCar(car, length, open, at);
       if (road === undefined || road < car.at) return undefined;
       const step = road - car.at;
       if (step === 0) return car;
-      car.prevDist = car.dist; car.prevTravel = car.travel; car.prevSwerve = car.swerve; car.prevHidden = car.hidden;
+      car.prevDist = car.dist; car.prevTravel = car.travel; car.prevSwerve = car.swerve; car.prevHidden = car.hidden; car.prevRouteIdx = car.routeIdx;
       car.prevX = car.x; car.prevZ = car.z; car.prevCos = car.cos; car.prevSin = car.sin;
       const prevPlace = car.place;
-      const moved = place - prevPlace - Math.round((place - prevPlace) / length) * length;
+      const moved = freeFlow ? pace * step : place - prevPlace - Math.round((place - prevPlace) / length) * length;
       car.at = road; car.place = place;
-      const half = length / 2, lead = prevPlace - car.dist + half, off = lead - Math.floor(lead / length) * length - half;
+      const half = length / 2, lead = prevPlace - car.dist + half, off = freeFlow ? 0 : lead - Math.floor(lead / length) * length - half;
       if (car.hidden) {
-        const entryDist = open && place < 4 ? 0 : place, spot = at(entryDist);
-        if (!warming && (!open || place >= 4) && cov && spot[0] >= cov[0] && spot[0] <= cov[1] && spot[2] >= cov[2] && spot[2] <= cov[3]) return car;
+        const entryDist = open && !hop && place < 4 ? 0 : place, spot = at(entryDist);
+        if (!warming && (!open || Boolean(hop) || place >= 4) && cov && spot[0] >= cov[0] && spot[0] <= cov[1] && spot[2] >= cov[2] && spot[2] <= cov[3]) return car;
         if (hitsAny(car, spot[0], spot[2], Math.cos(spot[3]), Math.sin(spot[3]), car.long, car.wide, SIDE_M * metre)) return car;
         const [sx, sz, sc, ss, sh] = poseAt(spot, 0), light = red(entryDist, pace);
         const spd = light < Infinity ? Math.min(pace, Math.sqrt(2 * BRAKE_MPS2 * metre * tickSeconds * tickSeconds * Math.max(0, light))) : pace;
@@ -313,14 +307,20 @@ export function roadDrivers(): RoadDrivers {
 
       let way = Math.max(0, Math.min(most, speed * step));
       if (open && car.dist + way >= length) {
-        const nextDist = car.dist + way - length, [wx, wz, wc, ws, wh] = poseAt(at(nextDist), 0);
-        if (hitsAny(car, wx, wz, wc, ws, car.long, car.wide, satPad)) {
-          car.hidden = true; car.dist = 0; car.swerve = 0; removeFromGrid(car); return car;
+        const nextHop = !warming ? hop?.(car.dist + way - length, car.x, car.z) : null;
+        if (nextHop) {
+          const [hx, hz, hc, hs, hh] = poseAt(nextHop.spot, 0);
+          if (Math.hypot(hx - car.x, hz - car.z) < 5 && !hitsAny(car, hx, hz, hc, hs, car.long, car.wide, satPad, car.x, car.z, car.cos, car.sin, movePad)) {
+            car.routeIdx = nextHop.route; car.dist = nextHop.dist; car.travel += way; car.swerve = 0; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
+            car.x = hx; car.z = hz; car.cos = hc; car.sin = hs; car.heading = hh; moveInGrid(car); return car;
+          }
+          way = Math.max(0, Math.min(way, length - .15 - car.dist));
+        } else {
+          const nextDist = car.dist + way - length, [wx, wz, wc, ws, wh] = poseAt(at(nextDist), 0);
+          if (hitsAny(car, wx, wz, wc, ws, car.long, car.wide, satPad)) { car.hidden = true; car.dist = 0; car.swerve = 0; removeFromGrid(car); return car; }
+          car.dist = nextDist; car.travel += way; car.swerve = 0; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
+          car.x = wx; car.z = wz; car.cos = wc; car.sin = ws; car.heading = wh; moveInGrid(car); return car;
         }
-        car.dist = nextDist; car.travel += way; car.swerve = 0; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
-        car.x = wx; car.z = wz; car.cos = wc; car.sin = ws; car.heading = wh;
-        moveInGrid(car);
-        return car;
       }
 
       let chosen: [number, number, number, number, number] | null;

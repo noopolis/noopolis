@@ -7,7 +7,6 @@ import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { boxOverlap } from "./street-car-following.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
-import { routeEndFade } from "./street-flow-slots.ts";
 
 const everywhere = [-1e6, 1e6, -1e6, 1e6] as const;
 const scale = PEOPLE_SCALE, dm = 1 / CITY_UNIT;
@@ -197,14 +196,35 @@ it("two buses sharing a lane and a bus passing parked vans keep clear without ov
   assert.equal(worstBusParked, 0, `bus overlapped a parked van by ${worstBusParked.toFixed(2)} m`);
 });
 
-it("real-city road routes form closed continuous loops with zero in-view fades at busy crossings", () => {
+it("real-city open road routes link into connecting streets with zero in-view fades at busy crossings", () => {
   for (const city of ["paris", "berlin", "new-york"] as const) {
     const prep = prepareSession(validateSociety(registryDocument(`society/${city}`)));
     const s = prep.input!.settings;
     const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })!;
-    const openCount = view.routes.filter((r) => r.open || routeEndFade(r, 0.5, 4) < 1).length;
-    assert.equal(openCount, 0, `${city}: expected 0 open routes with mid-street fades, found ${openCount}/${view.routes.length}`);
+    const unlinked = view.routes.filter((r) => r.open && !r.next);
+    assert.equal(unlinked.length, 0, `${city}: expected 0 unlinked open routes, found ${unlinked.length}/${view.routes.length}`);
   }
+  // Verify cars on an open street drive smoothly onto the connecting street at the junction without fading out.
+  const prep = prepareSession(validateSociety(registryDocument("society/paris")));
+  const s = prep.input!.settings;
+  const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })!;
+  const clock = roadClock(), byHour = prep.input!.settings.vehiclesByHour!;
+  const throughFlow: ThroughFlow = { from: 0, every: 60, counts: { car: Array(16).fill(byHour.car[13] ?? 900) } };
+  const crossX = -112, crossZ = -528, bounds: [number, number, number, number] = [crossX - 80, crossX + 80, crossZ - 80, crossZ + 80];
+  let fades = 0, seenCars = 0;
+  for (let j = 0; j < 180; j++) {
+    const t = 120 + j / 6 / 15;
+    const road = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: throughFlow } });
+    const poses = appendRoadTrafficPoses(view, [], { seed: "paris", ...road }, bounds, road.tick, scale, "city");
+    for (const p of poses) {
+      if (!p.id?.startsWith("flow/") || !p.at) continue;
+      if (Math.hypot(p.at[0]! - crossX, p.at[2]! - crossZ) > 65) continue;
+      seenCars++;
+      if (((p as { alpha?: number }).alpha ?? 1) < 1) fades++;
+    }
+  }
+  assert.ok(seenCars > 50, `expected cars passing Paris (-112,-528), saw ${seenCars}`);
+  assert.equal(fades, 0, `expected 0 in-view fades at Paris (-112,-528), found ${fades}`);
 }, 60_000);
 
 it("bus reversing 180 degrees at a terminus stays on its road axis without clipping adjacent cars", () => {

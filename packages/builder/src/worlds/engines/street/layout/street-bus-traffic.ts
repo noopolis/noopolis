@@ -232,7 +232,7 @@ export function prepareRoadTransit(
       }
     }
     // Otherwise hold back along -heading so trailing buses/trams queue cleanly behind leaders or junctions.
-    for (let back = 1 * dm; back <= 40 * dm; back += 1 * dm) {
+    for (let back = 1 * dm; back <= 160 * dm; back += (back < 40 * dm ? 1 : 2) * dm) {
       const nx = tr.x - tr.cos * back, nz = tr.z - tr.sin * back;
       if (!hitsBodies(bodies, atRoad, nx, nz, tr.cos, tr.sin, tr.long, tr.wide, pad)) {
         tr.x = nx; tr.z = nz; tr.prevX = nx; tr.prevZ = nz;
