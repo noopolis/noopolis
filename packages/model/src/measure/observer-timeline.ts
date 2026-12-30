@@ -1,3 +1,4 @@
+import { fixtureTimeline } from "./fixture-timeline.ts";
 import { continuitySummary } from "./continuity-summary.ts";
 import { addressTimeline } from "./address-timeline.ts";
 import { shoppingTimeline } from "./shopping-timeline.ts";
@@ -162,10 +163,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       r.agent + " asked " + r.question.to + " about " + r.peer + " after a change of view · " + r.location)] : []),
     ...c.sameSpeakerIntervals.filter(r => step === 1 && r.words >= 5 && r.untilNextSec <= 1 && r.untilNextSec >= 0)
       .map(r => pair(r, r.agent + " began speaking again " + r.untilNextSec + "s after starting " + r.words + " words")),
-    ...review.fixtures.overlaps.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
-      r.first + " · " + r.firstTask + " and " + r.second + " · " + r.secondTask + " · " + r.seconds + "s overlap"
-      + (r.tool ? " · " + r.tool + " tool IDs" : "") + (r.material ? " · " + r.material + " material IDs" : "")
-      + (r.jointSec === null ? " · no timed frames" : " · both visible doing the work for " + r.jointSec + "s"))),
+    ...fixtureTimeline(review.fixtures, step, pair),
     ...review.handoffContext.offers.map(r => pair({ earlier: r.t, t: r.pickup?.t ?? r.t },
       r.agent + " offered " + r.item + " to " + r.to + " · " + (r.pickup ? "taken in " + r.pickup.delaySec + "s" : r.status)
       + " · " + r.words.length + " nearby spoken starts" + (r.fullWindow ? "" : " (partial window)"))),

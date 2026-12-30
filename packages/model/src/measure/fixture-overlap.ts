@@ -1,3 +1,4 @@
+import { fixtureChanges } from "./fixture-changes.ts";
 import { EXCLUSIVE_HOME_PROPS } from "../bundles/home-equipment.ts";
 import { traceStart, type activityEvidence } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, TaskEvent } from "./behavior-types.ts";
@@ -69,5 +70,5 @@ export function fixtureOverlap(trace: BehaviorTrace, evidence: ReturnType<typeof
     }
     work.push({ prop, agent, label, place, room, zone, tool, material, t, until, depicted });
   }
-  return { usableStarts: work.length, skipped, overlaps };
+  return { changes: fixtureChanges(trace, evidence), usableStarts: work.length, skipped, overlaps };
 }
