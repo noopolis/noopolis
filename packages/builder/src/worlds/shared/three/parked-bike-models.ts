@@ -13,7 +13,7 @@ const chrome = (n: number): Colour => { const [r, g, b] = rgb(n); return [r, g, 
 
 const TYRE = rgb(0x111214), TYRE_DUST = rgb(0x1b1c1e);
 const RIM = gloss(0x52575e), SPOKE = rgb(0x464a50), SPOKE_MID = rgb(0x363a40), HUB = gloss(0x5a6068), CHROME = chrome(0xa8afb6);
-const STEEL_DARK = gloss(0x282c31), BOX_RAIL = gloss(0x1a1c20), LAMP_GLASS = chrome(0x52585c), RUBY_OFF = gloss(0x5a1012);
+const STEEL_DARK = gloss(0x282c31), BOX_RAIL = rgb(0x181a1d), LAMP_GLASS = chrome(0x52585c), RUBY_OFF = gloss(0x5a1012);
 const GRIP = rgb(0x1a1a1c), LOCK_SLEEVE = rgb(0x17181a), LOCK_BRASS = chrome(0xb69444), LOCK_RED = rgb(0x942422);
 const RUST = rgb(0x6c3a1f), RUST_DARK = rgb(0x4f2c18), DUST = rgb(0x4a4640);
 const SADDLE_BLACK = rgb(0x202124), SADDLE_BROWN = rgb(0x4f2f1b), SADDLE_TAN = rgb(0x7c4f2a);

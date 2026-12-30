@@ -100,7 +100,7 @@ it("gives bike-cargo a dark top box rail and a dark two-leg front stand", () => 
   let darkRail = 0, leftFoot = 0, rightFoot = 0, redStand = 0;
   for (let i = 0; i < cargo.length; i += STRIDE) {
     const x = cargo[i]!, y = cargo[i + 1]!, z = cargo[i + 2]!, r = cargo[i + 3]!, b = cargo[i + 5]!;
-    if (x > -0.27 && x < 0.73 && y > 0.835 && y < 0.865 && Math.abs(z) > 0.23 && r < 0.16 && b < -4.5) darkRail++;
+    if (x > -0.27 && x < 0.73 && y > 0.835 && y < 0.865 && Math.abs(z) > 0.23 && r < 0.16 && b >= 0 && b < 0.16) darkRail++;
     if (x > -0.05 && x < 0.20 && y < 0.04) {
       if (r > 0.32) redStand++;
       if (z < -0.18 && r < 0.16) leftFoot++;
