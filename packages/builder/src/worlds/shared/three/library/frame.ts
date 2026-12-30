@@ -65,7 +65,7 @@ export interface Library {
   readonly data: PeopleData;
   readonly Crowd: new (data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera) => PeopleDraws;
   /** Who somebody is by their outfit, where all dress of this library is of one period; undefined where it has none for it. */
-  readonly dress?: ((id: string, outfit: OutfitId | undefined) => Choice | undefined) | undefined;
+  readonly dress?: ((id: string, outfit: OutfitId | undefined, presents?: ProfileLook["presents"]) => Choice | undefined) | undefined;
   /** The top of a figure's head in the world at `seconds` (crown.ts). */
   readonly crown: (f: Figure, data: PeopleData, seconds: number, camera: Pick<SceneCamera, "down">) => Point;
 }

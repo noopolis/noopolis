@@ -4,6 +4,7 @@ import type { OutfitId } from "@noopolis/model";
 import { unitOf } from "../look-kit.ts";
 import { personOf } from "../look-person-traits.ts";
 import { hueOf, packInk } from "./choice.ts";
+import type { ProfileLook } from "../../../core/index.ts";
 import { guest, type Choice, type Figure, type Library } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
@@ -31,6 +32,11 @@ export const ROMANS = {
   corcyrean: { body: "belted", upper: ["teal"], lower: ["umber"] },
   soaked: { body: "belted", upper: ["wet"], lower: ["wet"] },
   soakedrower: { body: "work", upper: ["wet"] },
+  linen: { body: "belted", upper: ["pale"], lower: ["pale"] },
+  chiton: { body: "belted", upper: ["pale", "cream", "undyed", "ochre"], lower: ["madder", "woad", "umber"] },
+  exomis: { body: "work", upper: ["undyed", "brown", "umber", "grey"] },
+  peplos: { body: "dress", upper: ["pale", "cream", "ochre", "madder"], lower: ["woad", "madder", "umber"] },
+  himation: { body: "palla", upper: ["pale", "cream"], lower: ["ochre", "woad", "umber"] },
 } as const satisfies Record<string, Look>;
 export type RomanLook = keyof typeof ROMANS;
 /** Black, brown, chestnut and gone grey; and how much lighter or darker the skin is than the head was made. */
@@ -79,15 +85,25 @@ export function romanOf(look: RomanLook, head: number, tint: number, [cloth, tri
 /** The dress of an outfit of the period, one of them for each person. Players and gladiators have none here, and children no body. */
 const STREET: Partial<Record<OutfitId, readonly RomanLook[]>> = {
   "tunica-poor": ["poor", "poor", "poor", "elder"], "tunica-citizen": ["belted", "belted", "belted", "elder"], tunic: ["belted"], "tunica-servus": ["worker", "poor"], "tunica-opifex": ["worker", "worker", "belted"], "worker-cloak": ["elder", "worker"],
-  toga: ["citizen", "citizen", "knight"], "toga-praetexta": ["senator"], "magistrate-toga": ["senator"], "tunica-femina": ["dress", "dress", "dyed"], "stola-palla": ["matron", "dyed"], "miles-sagum": ["corinthian"], "sacerdos-linen": ["knight"],
+  toga: ["citizen", "citizen", "knight"], "toga-praetexta": ["senator"], "magistrate-toga": ["senator"], "tunica-femina": ["dress", "dress", "dyed"], "stola-palla": ["matron", "dyed"], "miles-sagum": ["corinthian"], "sacerdos-linen": ["linen"],
+  // Athens. A man in a himation has no finished body yet: he goes in the chiton he wore under it. Archers keep their figure.
+  chiton: ["chiton"], himation: ["chiton"], "archon-himation": ["chiton"], "dikastes-cloak": ["chiton"], exomis: ["exomis"], peplos: ["peplos", "peplos", "himation"],
 };
+/** What the men of Athens wear of whom nobody says it. */
+const ATHENIAN = ["chiton", "himation", "exomis"] as const satisfies readonly OutfitId[], GREEK: ReadonlySet<OutfitId> = new Set([...ATHENIAN, "peplos", "archon-himation", "dikastes-cloak"]);
+/** The dresses somebody may have in an outfit; none for players and gladiators. */
+export function looksFor(id: string, outfit: OutfitId | undefined, presents?: ProfileLook["presents"]): readonly RomanLook[] | undefined {
+  const woman = (): boolean => (presents ?? personOf(id, false).presents) === "woman";
+  if (!outfit || GREEK.has(outfit)) return STREET[woman() ? "peplos" : !outfit || outfit === "peplos" ? pick(ATHENIAN, unitOf(id, 90)) : outfit];
+  // A grown figure in a child's tunic is a woman or a man of small means.
+  return STREET[outfit === "tunica-puer" ? woman() ? "tunica-femina" : "tunica-citizen" : outfit];
+}
 /** How many of a hundred have which hair, up to and with it: black, brown, chestnut, grey. */
 const HAIRED = [42, 84, 96, 100];
 const street = new Map<string, Choice>();
 /** Somebody of the streets: the same person in the same dress all day. */
-function dress(id: string, outfit: OutfitId | undefined): Choice | undefined {
-  // A grown figure in a child's tunic is a woman or a man of small means.
-  const looks = outfit && STREET[outfit === "tunica-puer" ? personOf(id, false).presents === "woman" ? "tunica-femina" : "tunica-citizen" : outfit], key = outfit + "|" + id;
+function dress(id: string, outfit: OutfitId | undefined, presents?: ProfileLook["presents"]): Choice | undefined {
+  const looks = looksFor(id, outfit, presents), key = `${outfit}|${presents}|${id}`;
   if (!looks) return undefined;
   let one = street.get(key);
   if (!one) {

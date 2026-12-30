@@ -39,7 +39,7 @@ function seatedOf(map: CityMap, b: MapBuilding): Seated {
 }
 
 /** Is a block in the picture and large enough to see? */
-function inView({ perspective: eye, front, right, down, w, h, ...camera }: SceneCamera, { at: [x, y, z], radius }: Block): boolean {
+export function inView({ perspective: eye, front, right, down, w, h, ...camera }: SceneCamera, { at: [x, y, z], radius }: { readonly at: readonly [number, number, number]; readonly radius: number }): boolean {
   if (!eye) { const p = camera.project([x, y, z]), pad = radius * camera.scale; return camera.scale >= SEEN_PX * M && p.x > -pad && p.y > -pad && p.x < w + pad && p.y < h + pad; }
   const dx = x - eye.eye[0]!, dy = y - eye.eye[1]!, dz = z - eye.eye[2]!, far = Math.hypot(dx, dy, dz);
   if (far <= radius) return true;

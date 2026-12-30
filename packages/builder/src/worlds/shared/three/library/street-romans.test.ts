@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../../core/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
+import { ROMANS, looksFor } from "./romans.ts";
 import { clipOf } from "./figure.ts";
 import type { Library } from "./frame.ts";
 import { loadedPeople, requestLibrary } from "./gate.ts";
@@ -33,6 +34,17 @@ describe("the streets of the Romans", () => {
     for (const outfit of ["histrio", "gladiator-thraex", "gladiator-retiarius"] as const)
       expect(split(outfit, item("crowd.1")).rest, outfit).toHaveLength(1);
     expect(split("tunica-puer", item("crowd.1")).figures, "grown up").toHaveLength(1);
+  });
+  it("dress Athens as Greeks: no toga, no stripe, women in the peplos, whatever they are called", () => {
+    for (const outfit of [undefined, "chiton", "exomis", "himation", "archon-himation", "dikastes-cloak", "peplos"] as const) for (let i = 0; i < 60; i++) for (const presents of ["woman", "man"] as const) {
+      const { person } = romans.dress!("crowd." + i, outfit, presents)!;
+      expect(person.id, `${outfit} ${presents}`).toMatch(presents === "woman" ? /^roman-(dress|palla)-/ : /^roman-(belted|work)-/);
+      for (const look of looksFor("crowd." + i, outfit, presents)!) expect([...(ROMANS[look] as { lower?: readonly string[] }).lower ?? []]).not.toContain("purple");
+    }
+    expect(split("scythian-archer", item("crowd.1")).figures, "the archers of the city").toHaveLength(0);
+  });
+  it("dress a priest of Isis in linen, not in a toga", () => {
+    for (let i = 0; i < 40; i++) expect(romans.dress!("crowd." + i, "sacerdos-linen")!.person.id).toMatch(/^roman-belted-/);
   });
   it("show a motion of their own for all they do there", () => {
     for (const outfit of ["tunica-poor", "toga", "tunica-femina", "stola-palla", "tunica-opifex", "worker-cloak"] as const) for (let i = 0; i < 20; i++) {

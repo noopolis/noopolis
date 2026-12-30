@@ -58,7 +58,7 @@ class HouseCrowd implements PeopleDraws {
 
   private seats({ house, seen, there, does }: HouseFrame, view: AxisView, seconds: number, close: Figure[]): void {
     if (this.house !== house) this.begin(house);
-    const { at, ahead, unit, who, blocks } = house, { picked, tall, steps, rows, now, before } = this, clock = performance.now() / 1000;
+    const { at, ahead, unit, who, blocks, sink } = house, { picked, tall, steps, rows, now, before } = this, clock = performance.now() / 1000;
     const p = view.perspective, { front, right, down, w, h } = view, eye = p?.eye, person = TALL * unit;
     // Who is in the picture and how tall.
     let n = 0;
@@ -94,15 +94,15 @@ class HouseCrowd implements PeopleDraws {
       this.size[i] = level;
       if (level === SINGLE) {
         let f = this.figures.get(i);
-        if (!f) this.figures.set(i, f = { id: "seat." + i, x: at[i * 3]!, y: at[i * 3 + 1]!, z: at[i * 3 + 2]!, ahead: ahead[i * 2]!, across: ahead[i * 2 + 1]!, unit, act: "sit", stride: 0, room: 0, wears: c });
-        f.act = ACTS[act[i]!]!; f.stride = raised[i]! * unit * c.size;
+        if (!f) this.figures.set(i, f = { id: "seat." + i, x: at[i * 3]!, y: 0, z: at[i * 3 + 2]!, ahead: ahead[i * 2]!, across: ahead[i * 2 + 1]!, unit, act: "sit", stride: 0, room: 0, wears: c });
+        f.y = at[i * 3 + 1]! - (sink ? sink[i]! * (1 - raised[i]!) : 0); f.act = ACTS[act[i]!]!; f.stride = raised[i]! * unit * c.size;
         close.push(f);
         continue;
       }
       const left = 1 - (clock - since[i]!) / CHANGE, f = this.at;
       this.show(c, act[i]!, i, seconds, now);
       if (left > 0) this.show(c, was[i]!, i, seconds, before);
-      f.x = at[i * 3]!; f.y = at[i * 3 + 1]!; f.z = at[i * 3 + 2]!; f.ahead = ahead[i * 2]!; f.across = ahead[i * 2 + 1]!; f.unit = unit;
+      f.x = at[i * 3]!; f.y = at[i * 3 + 1]! - (sink ? sink[i]! * (1 - raised[i]!) : 0); f.z = at[i * 3 + 2]!; f.ahead = ahead[i * 2]!; f.across = ahead[i * 2 + 1]!; f.unit = unit;
       const [first, corners] = sizeOf(c.person, level as 1 | 2 | 3, sitsIn(ACTS[act[i]!]!, raised[i]!));
       rows[level - 1]!.add(f, c, c.size, now, left > 0 ? before : now, left > 0 ? left * left * (3 - 2 * left) : 0, first, corners);
     }

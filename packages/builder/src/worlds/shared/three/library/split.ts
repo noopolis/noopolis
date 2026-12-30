@@ -2,6 +2,7 @@
 // passengers, who rides a bike or a scooter, tour guides (only a robot guide holds up a flag), and named agents in the
 // street, on a ride and in the rooms of an open floor. Children on seats and in rooms, drivers, waiters, sleepers, who stands at a window for the street and whoever
 // serves, scans, checks or smokes stay as they are.
+import type { OutfitId } from "@noopolis/model";
 import { MODEL_PER_METRE, robotSeatHeight } from "../../layout/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
 import type { SeatedRider } from "../robot-body-render.ts";
@@ -30,10 +31,12 @@ const outside: ReadonlySet<string> = new Set(["applaud", "cheer", "pots"]);
 /** Whether a named agent wears the library: a person without a figure of their own (a character of their own). */
 const wearsNamed = (id: string, looks: LiveLooks | undefined): boolean => !!looks && !looks.character?.(id);
 type Dress = Library["dress"];
+/** What an ancient city has somebody wear: by the period, else by their role. */
+export const outfitFor = (looks: LiveLooks | undefined, id: string): OutfitId | undefined => looks?.periodOutfit?.(id) ?? looks?.roleOutfit?.(id);
 /** What a named agent does that a motion of the library shows; the rest keeps the figure that does it. */
 const shows = (body: RobotBody): boolean => (!body.activity || body.activity in acts || body.activity === "browsing") && !outside.has(body.rest?.act ?? "");
 const dresses = (body: RobotBody | undefined, id: string | undefined, looks?: LiveLooks, dress?: Dress): boolean =>
-  !!id && (!dress || !body?.look?.child && !looks?.child?.(id) && !!dress(id, looks?.periodOutfit?.(id))) && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
+  !!id && (!dress || !body?.look?.child && !looks?.child?.(id) && !!dress(id, outfitFor(looks, id), looks?.profile?.(id)?.presents)) && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
   && body.rest?.act !== "linen" && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
 
 export const actOf = (moving: boolean, activity: string | undefined, seated = false): Act => seated ? "sit" : moving ? "walk" : acts[activity ?? ""] ?? "stand";
@@ -70,7 +73,7 @@ function rider(item: BodyTraffic, r: RobotBody & Pick<SeatedRider, "id" | "at" |
 }
 
 function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress): Figure {
-  if (dress) { f.wears = dress(f.id, looks?.periodOutfit?.(f.id)); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; return f; }
+  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; return f; }
   if (!f.id.includes(".")) f.profile = looks?.profile?.(f.id);
   return f;
 }
@@ -125,7 +128,7 @@ export function roomFigures<O extends Opened>(overlay: O | undefined, looks: Liv
   const layers = overlay.layers.map((layer) => {
     const { mesh, alpha, first = 0, end = Infinity } = layer, before = layer.hidden ?? overlay.hidden, gone = new Set(before);
     for (const body of mesh.robotBodies) {
-      if (gone.has(body.id) || !sits(body, looks) || dress && !dress(body.id, looks.periodOutfit?.(body.id)) || !mesh.figures.get(body.id)?.some(([a, b]) => a < end && b > first)) continue;
+      if (gone.has(body.id) || !sits(body, looks) || dress && !dress(body.id, outfitFor(looks, body.id), looks?.profile?.(body.id)?.presents) || !mesh.figures.get(body.id)?.some(([a, b]) => a < end && b > first)) continue;
       gone.add(body.id);
       // A floor fades in as it opens: its people come with the second half of it.
       if (alpha <= .5) continue;

@@ -19,6 +19,8 @@ export type LiveLooks = BodyLookOf & {
   custom?: (id: string) => CustomLook | undefined;
   // When the project's skin sets `characters.period`, the Roman period outfit for any named or anonymous id.
   periodOutfit?: (id: string) => OutfitId | undefined;
+  // In an ancient city without a period of its own (Athens): the outfit its skin gives a named agent for their role.
+  roleOutfit?: (id: string) => OutfitId | undefined;
   hasPerson?: boolean;
 };
 
@@ -80,6 +82,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   const periodMap = skinChars?.period
     ? societyOutfits({ teams: project.teams ?? [], people: project.people, civics: project.civics }, skinChars) : undefined;
   if (periodMap) looks.periodOutfit = (id) => periodMap.get(id);
+  else if (skinChars?.variety?.includes("peplos")) {
+    const roles = societyOutfits({ teams: project.teams ?? [], people: project.people, civics: project.civics }, skinChars);
+    looks.roleOutfit = (id) => roles.get(id);
+  }
   looks.hasPerson = hasPerson;
   return looks;
 }

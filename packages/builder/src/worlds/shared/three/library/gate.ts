@@ -4,8 +4,8 @@ import { renderLook } from "../../../core/index.ts";
 import { guest, holding, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
-/** The cities of the Romans (romans.ts), whose dress follows the period. */
-const roman: ReadonlySet<string> = new Set(["rome"]);
+/** The cities of the Romans (romans.ts), whose dress follows the period; those of them who wear a chiton live in Athens. */
+const roman: ReadonlySet<string> = new Set(["rome", "pompeii", "athens"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 

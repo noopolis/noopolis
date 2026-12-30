@@ -5,6 +5,8 @@ import type { Act, Choice, Figure } from "./frame.ts";
 export interface House {
   /** x, y of the feet and z of each, and the way they face. */
   readonly at: Float32Array; readonly ahead: Float32Array;
+  /** Where the rows are lower than a seat: how far each sits under where they stand, world units. */
+  readonly sink?: Float32Array;
   /** World units a metre. */
   readonly unit: number;
   readonly who: readonly Choice[];

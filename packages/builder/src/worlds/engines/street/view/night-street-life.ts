@@ -6,6 +6,7 @@ import { WALK_Y } from "../layout/city-map-levels.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { windowRooms } from "../layout/city-map-window-rooms.ts";
 import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
+import type { VenueShellOf } from "../layout/pompeii-venue-crowd.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
 import { shopLife } from "./ancient-shop-life.ts";
@@ -56,7 +57,7 @@ const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople(); 
 
 const noStands: DrawnStands = { poses: [], items: [] };
 /** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */
-export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs): DrawnStands {
+export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs, again: () => void = () => {}): DrawnStands {
   if (map?.city === "rome" && minute !== undefined) {
     const shops = shopLife(map, minute % 1440, camera), house = colosseumPeople(map, minute % 1440, camera);
     return house ? { poses: [...shops, ...house.poses], items: house.items } : { poses: shops, items: [] };
@@ -66,7 +67,8 @@ export function venueStands(map: CityMap | undefined, minute: number | undefined
   if (!people) return noStands;
   const b = (open?.amount ?? 0) > 0.5 ? venueBuilding(map, AMPHITHEATRE) : undefined, eye = camera.perspective?.eye;
   if (b && opensAs(map, b.index, places) === open?.id) return noStands;
-  const { poses, items } = people.drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), things = [...people.marketItems(map, minute % 1440, camera), ...people.offeringItems(map, minute % 1440, camera), ...people.wallFootItems(map, camera)];
+  const hides = (shell: VenueShellOf) => (x: number, y: number, z: number): boolean => !!eye && shellHides(shell, eye, x, y, z);
+  const { poses, items } = people.seatAmphitheatre(map, minute % 1440, camera, hides, again) ?? people.drawnStands(map, minute % 1440, camera, hides), things = [...people.marketItems(map, minute % 1440, camera), ...people.offeringItems(map, minute % 1440, camera), ...people.wallFootItems(map, camera)];
   return { poses, items: things.length ? [...items, ...things] : items };
 }
 
