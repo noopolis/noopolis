@@ -1,3 +1,4 @@
+import { shelfRecall } from "./society-shelf-recall.ts";
 import { handoffRecall } from "./society-handoff-recall.ts";
 import { purchaseRecall } from "./society-purchase-recall.ts";
 import { recentCustomers } from "./society-counter-memory.ts";
@@ -101,6 +102,7 @@ function conversations(world: World, id: string, minute: number, errand: boolean
   const linked = earlierExchange(world.of(id), replies, world.seconds(), presenting);
   const included = new Set<string>();
   function pair(quote: string, line?: HeardLine) {
+    if (line && quote.endsWith("“" + line.text + "”")) quote += shelfRecall(world, id, line, minute);
     const question = line && ownQuestion(world, id, line);
     if (!question || included.has(question.note) || linked.includes(question.note)
       || remarks.some(r => r.includes("“" + question.text + "”"))) return [quote];
