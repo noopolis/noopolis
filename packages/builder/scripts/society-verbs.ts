@@ -361,7 +361,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const effects = world.record.slice(start).filter(e => e.agent === agentId);
       const ok = outcomeOf(verb, effects);
       if (!ok && ["hand", "take", "use", "go", "leave"].includes(verb)) failedRound = round;
-      if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) options.onMoved?.(agentId, "moved or went to sleep");
+      if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) {
+        world.speech.advance();
+        options.onMoved?.(agentId, "moved or went to sleep");
+      }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
       world.log("verb", { agent: agentId, verb, params, result, ok, place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };

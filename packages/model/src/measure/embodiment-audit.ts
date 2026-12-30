@@ -44,6 +44,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
       summary: kind + " at " + [location, room].filter(Boolean).join("/") + " while body was " + issue });
     return true;
   };
+  const separatedHearing: (Issue & { earlier: number; speaker: string })[] = [];
   let checked = 0;
   const previous = new Map<string, SpeechEvent>();
   const prompts = new Map<string, { t: number; clock: string; agent: string; place: string }[]>();
@@ -72,6 +73,18 @@ export function embodimentAudit(trace: BehaviorTrace) {
       // Samples strictly inside the received portion. A listener may sleep after
       // a cut, or either person after the final word on the settlement tick.
       const until = Math.min(end, availableTo(line, agent));
+      // Normal-volume speech is not usually clear between home rooms. The
+      // recording can lack individual hearing settings, so mark for review.
+      if (band === "clear" && line.volume === "normal" && !line.place.startsWith("passing:") && step > 0) {
+        for (let t = line.t + step; t < until; t += step) {
+          const a = frame(line.agent, t), b = frame(agent, t);
+          if (!a || !b || a.sleeping || b.sleeping || a.place !== line.place || b.place !== line.place || a.room === b.room) continue;
+          if (![a.room, b.room].every(room => homeAreas.has(room) || room === "open room")) continue;
+          separatedHearing.push({ t, earlier: line.t, clock: formatClock(t), speaker: line.agent, agent, place: line.place,
+            summary: "clear speech across rooms · " + line.agent + " in " + a.room + " → " + agent + " in " + b.room });
+          break;
+        }
+      }
       for (const person of [line.agent, agent]) {
         if (sleeping.has(person) || until <= line.t + step) continue;
         const span = spans.get(person)?.find(s => s.sleeping && start + s.end * step > line.t + step && start + s.begin * step < until);
@@ -188,5 +201,5 @@ export function embodimentAudit(trace: BehaviorTrace) {
   // No inference for reroutes, uncompleted journeys or cases whose entire motion can fit between samples.
   const unseenTravel = trips.filter(t => t.status === "arrived" && t.from && t.destination && t.from !== t.destination
     && t.seconds > step && t.observedSec === t.seconds && t.walkingSec === 0);
-  return { checked, errors, trips, noProgress, unseenTravel, stalls: trips.filter(t => t.hold) };
+  return { checked, errors, separatedHearing, trips, noProgress, unseenTravel, stalls: trips.filter(t => t.hold) };
 }

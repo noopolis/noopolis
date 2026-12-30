@@ -181,3 +181,83 @@ it("drops the unheard tail when the speaker leaves, even if the listener stays",
   expect(world.of("diego").heard.at(-1)).toMatchObject({ band: "partial", text: expect.stringMatching(/^My mother .* \.\.\.$/) });
   expect(world.of("diego").heard.at(-1)?.text).not.toContain("cupboard");
 });
+
+it.each(["lucia", "diego"])("clips the words when %s crosses a closed door mid-sentence", async actor => {
+  const { world, view } = setup();
+  const notes: string[] = [];
+  view.simTimeSec = 300;
+  world.clock(1);
+  const { heardDetails } = world.speak("lucia", sentence, "normal", "diego");
+  world.speech.dialogue("lucia", sentence, heardDetails, (id, text) => { if (id === "diego") notes.push(text); });
+  const tools = (id: string) => verbTools({
+    mind, world, transport: { roomMessages: async () => ({ messages: [] }), send: async () => {} },
+    networks: [], phoneRoom: () => "", goPlace: () => {}, board: () => {}, leave: () => {},
+    acted: () => {}, said: () => {}, wake: () => {},
+  }, id);
+  view.simTimeSec += 2;
+  world.clock(2);
+  const go = tools(actor).find(t => t.name === "go");
+  const read = tools("diego").find(t => t.name === "read");
+  if (!go || !read) throw Error("Missing verbs");
+  expect(JSON.stringify(await go.execute("during", { to: "bathroom" }))).toContain("walk into");
+  expect(world.of("diego").heard).toMatchObject([{ band: "partial", untilSec: 302, text: expect.stringMatching(/^My mother .* \.\.\.$/) }]);
+  const result = await read.execute("after", { from: "here" });
+  expect(JSON.stringify(result)).toContain("My mother");
+  view.simTimeSec += 12;
+  world.clock(14);
+  const receipts = world.record.filter(e => e.kind === "heard" && e.agent === "diego");
+  expect(receipts).toMatchObject([{ band: "partial", interrupted: true, text: world.of("diego").heard[0]?.text }]);
+  expect(notes).toHaveLength(1);
+  expect(JSON.stringify([result, notes, receipts, world.of("diego").heard])).not.toContain("cupboard");
+  if (actor === "diego") expect(world.of("alma").heard.at(-1)?.text).toBe(sentence);
+});
+
+it("retains words across a door when shouting still carries clearly or the last word has finished", () => {
+  for (const volume of ["normal", "shout"] as const) {
+    const { world, view } = setup();
+    view.simTimeSec = 300;
+    world.clock(1);
+    world.speak("lucia", sentence, volume, "diego");
+    const end = world.of("lucia").said.at(-1)?.untilSec ?? 0;
+    view.simTimeSec = volume === "normal" ? end : 302;
+    world.of("diego").spot = "bathroom";
+    world.clock(2);
+    view.simTimeSec = end + 1;
+    world.clock(3);
+    expect(world.of("diego").heard).toMatchObject([{ band: "clear", text: sentence }]);
+  }
+});
+
+it("does not restore the end of a sentence on re-entry", () => {
+  const { view, world } = setup();
+  view.simTimeSec = 300;
+  world.speak("lucia", sentence, "normal", "diego");
+  view.simTimeSec += 2;
+  world.of("diego").spot = "bathroom";
+  world.clock(2);
+  view.simTimeSec++;
+  world.of("diego").spot = "kitchen";
+  world.clock(3);
+  view.simTimeSec += 12;
+  world.clock(15);
+  expect(world.of("diego").heard.map(e => e.text).join(" ")).not.toContain("cupboard");
+});
+
+it("lets a goodbye finish on the departure tick but clips longer lines at the next sample", () => {
+  for (const text of ["Morning.", sentence]) {
+    const { view, world, wakes } = setup();
+    view.simTimeSec = 300;
+    world.speak("lucia", text, "normal", "diego");
+    world.of("diego").spot = "bathroom";
+    world.speech.advance();
+    expect(world.of("diego").heard).toEqual([]);
+    expect(wakes.filter(w => w.startsWith("diego:"))).toEqual([]);
+    view.simTimeSec++;
+    world.clock(1);
+    view.simTimeSec += 15;
+    world.clock(16);
+    expect(world.of("diego").heard).toMatchObject(text === sentence
+      ? [{ band: "partial", text: expect.stringMatching(/^My mother/) }] : [{ band: "clear", text }]);
+    expect(JSON.stringify(world.of("diego").heard)).not.toContain("cupboard");
+  }
+});

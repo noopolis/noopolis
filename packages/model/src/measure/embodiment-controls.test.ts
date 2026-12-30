@@ -145,3 +145,21 @@ it("catches successful tools while sleeping, preserving rejected calls and the t
     expect(check(verb(name))).toMatchObject([{ agent: "p", t: 2, summary: expect.stringContaining(name + " while asleep") }]);
   }
 });
+
+it("reviews clear normal-volume words through a change of rooms, allowing shouts, prefixes, studios and end boundaries", () => {
+  const review = (atTick: number, volume = "normal", band = "clear", separate = true) => {
+    const input = record([
+      at(1, "say", { volume, line: "1", estimatedSpeechSec: 6, text: "The milk was by the door" }),
+      at(1, "listening", { agent: "q", line: "1" }),
+      at(band === "partial" ? atTick : 7, "heard", { agent: "q", line: "1", band, ...(band === "partial" && { interrupted: true, text: "The ..." }) }),
+    ], [body(), body({ agent: "q", end: atTick }), body({ agent: "q", begin: atTick, room: separate ? "bathroom" : "kitchen", zone: separate ? "bathroom" : "kitchen" })]);
+    if (!separate) for (const b of input.body?.spans ?? []) b.room = "open room";
+    return auditBehavior(input).embodiment.separatedHearing;
+  };
+  expect(review(1)).toMatchObject([{ agent: "q", t: 2 }]);
+  expect(review(3)).toMatchObject([{ agent: "q", speaker: "p", t: 3, earlier: 1 }]);
+  expect(review(3, "shout")).toEqual([]);
+  expect(review(3, "normal", "partial")).toEqual([]);
+  expect(review(3, "normal", "clear", false)).toEqual([]);
+  expect(review(7)).toEqual([]);
+});

@@ -1,7 +1,31 @@
-import { mergedGist } from "@noopolis/model";
+import { bandOf, hear, mergedGist, reachOf, spotDistance, type Earshot, type Listener, type Utterance } from "@noopolis/model";
 import type { WorldView } from "./society-bodies.ts";
 import { clockSec } from "./society-walking-party.ts";
 import type { AgentState, HeardLine } from "./society-world-types.ts";
+
+/** Hold the initial crowd and hearing constant. Crossing a wall or walking
+ * away can cut a sentence. Walking closer never restores missing words. */
+export function placedVoice(home: boolean, line: Utterance, listener: Listener, quiet: number, seed: string) {
+  const shared = (a: Earshot, b: Earshot) =>
+    home && line.volume === "normal" && a.room === b.room && !a.outside && !b.outside;
+  const sameRoom = shared(line.at, listener.at);
+  const got = sameRoom && listener.hearing.body !== "dog"
+    ? { band: "clear" as const, text: line.text, speaker: line.speaker, who: line.speaker }
+    : hear(line, listener, quiet, seed);
+  if (!got) return undefined;
+  const reach = reachOf(line.volume, listener.hearing.hearing, quiet);
+  const original = spotDistance(line.at, listener.at);
+  function carries(a: Earshot, b: Earshot) {
+    if (shared(a, b)) return true;
+    const distance = spotDistance(a, b);
+    const band = bandOf(distance, reach);
+    if (got?.band === "clear") return band === "clear";
+    // An initial partial mask is only safe to reuse at least as close.
+    if (got?.band === "partial") return distance <= original;
+    return band !== "nothing";
+  }
+  return { got, sameRoom, carries };
+}
 
 export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 export interface Delivery {
@@ -53,6 +77,8 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
     last = now;
     if (!pending.size) return;
     for (const [key, item] of [...pending].sort((a, b) => a[1].end - b[1].end)) {
+      // The first word and the start of a departure can share a tick. Use
+      // the first later position, preserving a short greeting on the way out.
       if (item.end > now && (now <= (item.line.startedSec ?? -Infinity) || item.inRange())) continue;
       pending.delete(key);
       deliver(item, now);

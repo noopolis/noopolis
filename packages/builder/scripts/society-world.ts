@@ -3,14 +3,14 @@ import { openingDeliveries } from "./society-shop-checkout.ts";
 import { bathroomAccess } from "./society-bathroom.ts";
 // World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
-  addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, homeRoomForArea, openPlanHome, heldItemBundles, madeItem, openAccount, placeSetup, spotDistance,
+  addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, heldEntry, homeRoomForArea, openPlanHome, heldItemBundles, madeItem, openAccount, placeSetup, spotDistance,
   thingEntry, tillOf, type Account, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
-import { digest, speechDelivery, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
+import { digest, placedVoice, speechDelivery, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
@@ -207,7 +207,6 @@ export function createWorld(options: WorldOptions) {
     bathroom.settle();
     passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
   }
-  /** Says a line aloud where the speaker stands (or while passing someone on stairs/street). */
   function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[]; passingWhere?: string } {
     if (isSleeping(speaker)) return { heardBy: [], heardDetails: [] };
     const place = placeOf(speaker);
@@ -245,13 +244,13 @@ export function createWorld(options: WorldOptions) {
       }
       const near = new Set(voices.filter((voice) => voice.place === place.id && voice.minute >= view.minute - 1 && voice.speaker !== listenerId
         && voice.speaker !== speaker && spotDistance(voice.at, listenerAt) <= 5).map((voice) => voice.speaker)).size;
-      const clear = place.kind === "home" && volume === "normal" && at.room === listenerAt.room && !at.outside && !listenerAt.outside;
-      const got = clear ? { band: "clear" as const, text, speaker: nameOf(speaker), who: nameOf(speaker) } : hear(
+      const voice = placedVoice(place.kind === "home",
         { id, text, volume, speaker: nameOf(speaker), at },
         { id: listenerId, name: nameOf(listenerId), at: listenerAt, hearing: bodyHearing(spec?.senses), knows: (who) => who === nameOf(speaker) && ((spec?.knows ?? []).includes(speaker) || !listenerAt.outside) },
         crowdQuiet(place.setup.quiet, near), seed,
       );
-      if (!got) continue;
+      if (!voice) continue;
+      const { got, sameRoom: clear } = voice;
       const handle = handles.get(listenerId) ?? "";
       const normText = got.text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
       const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
@@ -266,7 +265,8 @@ export function createWorld(options: WorldOptions) {
       const why = called ? (got.text.includes("?") ? "called?" : "called") : awaited ? "heard " + listener.waitingFor : audible ? (got.text.includes("?") ? "heard?" : "heard") : undefined;
       const line: HeardLine = { ...got, ...(!to && clear && { roomRemark: true }), startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
       deliveries.push({ id: listenerId, listener, line, voiceOnly: spec?.senses?.body === "dog", why, ambient,
-        inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker) });
+        inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker)
+          && voice.carries(earshot(speaker), earshot(listenerId)) });
     }
     for (const delivery of deliveries) heardDetails.push(speech.receive(delivery, someoneCalled));
     return { heardBy, heardDetails };
