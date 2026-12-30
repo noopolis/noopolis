@@ -91,6 +91,7 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
     { label: "sofa", aliases: ["sofa", "couch", "chair"], actions: ["rest", "read"] },
     { label: "desk", aliases: ["desk", "laptop", "computer", "notebook"], actions: ["use laptop", "write"] },
     { label: "sewing table", aliases: ["sewing table", "sewing machine", "singer", "masks"], actions: ["sew mask", "hem"] },
+    { label: "cello case", aliases: ["cello", "instrument"], actions: ["open", "close", "tune", "practice", "play"] },
     { label: "pencils", aliases: ["pencils", "colored pencils", "coloured pencils", "pencil", "sketchbook", "drawing", "crayons"], actions: ["draw", "sketch"] },
   ],
 };
@@ -128,9 +129,10 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { hasGoods?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext { occupied?: ReadonlySet<string>; hasGoods?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
+  if (label === "cello case") return /\bcello\b/i.test(context ?? "");
   if (context === undefined) return true;
   if (label === "sewing table") return /\b(?:sewing|singer|masks?)\b/i.test(context);
   if (label === "pencils") return /\b(?:pencils?|drawings?|sketch(?:book)?|crayons?|homework)\b/i.test(context);
@@ -144,7 +146,7 @@ export function homeRoomThings(room: string | undefined, opts?: PropContext): st
 
 export function homeRoomPropTargets(room: string | undefined, opts?: PropContext): Record<string, string[]> {
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
-  return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].filter((prop) => propAvailable(prop.label, opts?.context)).map((prop) => {
+  return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
     const actions = prop.actions.filter(a => (a !== "unpack groceries" || opts?.hasGoods === true) && (a !== "pour cup" || !!opts?.kettleNote));
     if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
     return [prop.label, actions];
@@ -156,7 +158,7 @@ const durationSeconds: Record<string, number> = {
   "boil water": 90, "make mate": 75, "make coffee": 75, "make tea": 75, "pour cup": 20,
   cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45,
   "get up": 15, "lie down": 120, rest: 120, read: 180, "sew mask": 180, hem: 180,
-  open: 5, close: 5, "look outside": 30, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
+  tune: 60, practice: 300, play: 180, open: 5, close: 5, "look outside": 30, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
 };
 
 export type HomePropMatch =

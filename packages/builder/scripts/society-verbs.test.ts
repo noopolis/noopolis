@@ -12,7 +12,7 @@ const mind = societyModule(await loadMindModule() as unknown as Record<string, u
 const agent = (id: string, name: string, items: AgentMindSpec["items"] = []): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "home", items });
 
 /** Brewed: Max behind the counter, Dev in front of it with cash and a phone, Gus on the terrace; a far park. */
-function cafe() {
+function cafe(handed?: (from: string, to: string, item: string) => void) {
   const clock = { time: "16:00", minute: 960 };
   const where: Record<string, Whereabouts> = { max: { place: "cafe", moving: false }, dev: { place: "cafe", moving: false }, gus: { place: "cafe", moving: false } };
   const view: WorldView = { get time() { return clock.time; }, get minute() { return clock.minute; }, places: [], where: (id) => where[id] ?? { moving: false } };
@@ -40,7 +40,7 @@ function cafe() {
   };
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
-    mind, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
+    mind, world, transport, networks, ...(handed && { handed }), phoneRoom: (a, b) => [a, b].sort().join("--"),
     goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: (who, _place, text, manner) => log.push(who + " " + (manner?.verb ?? "says") + (manner?.spot ? " at the " + manner.spot : "") + ": “" + text + "”"), wake: (who, why) => woken.push(who + ": " + why),
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
@@ -212,4 +212,17 @@ describe("the eight verbs in a cafe", () => {
     stale.reason = "The moment passed.";
     expect(await call("mara", "say", { text: "Morning" })).toBe("The moment passed.");
   });
+});
+
+it("does not apply a handoff effect when something is just offered or offered twice", async () => {
+  const receipts: string[][] = [];
+  const { call, world } = cafe((...args) => receipts.push(args));
+  await call("max", "go", { to: "counter" });
+  await call("dev", "go", { to: "counter" });
+  expect(await call("dev", "hand", { item: "cash 4", to: "@max" })).toContain("hold out");
+  expect(await call("dev", "hand", { item: "cash 4", to: "@max" })).toContain("already");
+  expect(world.offers).toHaveLength(1);
+  expect(receipts).toEqual([]);
+  expect(await call("max", "take", { item: "cash 4" })).toContain("You take cash 4");
+  expect(receipts).toEqual([["dev", "max", "cash"]]);
 });

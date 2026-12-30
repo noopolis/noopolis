@@ -58,6 +58,9 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (!near.length) return "Nobody is close enough to hand that to.";
       const to = who(toRaw);
       if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + toRaw) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
+      if (world.offers.some(o => o.from === agentId && o.to === to && o.item.label === held.label && o.item.count === ref.count)) {
+        return "You are already holding that out. It stays with you until they take it.";
+      }
       const item = { ...held, count: ref.count };
       world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
         { transferId, from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
@@ -65,7 +68,6 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       world.log("hand", { transferId, agent: agentId, to, item: shown });
       options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
       options.wake(to, "offered " + shown);
-      options.handed?.(agentId, to, held.label);
       return "You hold out " + shown + " to " + world.nameOf(to) + ".";
     };
 
@@ -82,6 +84,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         world.offers = world.offers.filter((entry) => entry !== offer);
         const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
         world.log("take", { transferId: offer.transferId, agent: agentId, from: offer.from, item: shown });
+        options.handed?.(offer.from, agentId, offer.item.label);
         giver.notes.push(world.nameOf(agentId) + " took " + shown + " from you.");
         options.acted(agentId, "takes " + shown + " from " + world.nameOf(offer.from));
         return "You take " + shown + " from " + world.nameOf(offer.from) + ".";

@@ -16,8 +16,25 @@ export type HomeActionEvent = Omit<HomeTask, "startedSec"> & { kind: "home-actio
 export type TaskStatus = "completed" | "interrupted";
 export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string) => void;
 
+const EXCLUSIVE = new Set(["kettle", "stove", "shower", "sewing table", "cello case"]);
+
+/** An observer can see occupied equipment in the same room, without seeing another person's plan. */
+export function visibleWork(active: ReadonlyMap<string, HomeTask>, id: string, place: string | undefined, room: string | undefined,
+  nameOf: (who: string) => string, now: number) {
+  const exclusive = new Set<string>(), notes: string[] = [];
+  for (const task of active.values()) {
+    if (!room || !place || task.room !== room || task.place !== place || task.agent === id) continue;
+    const busy = EXCLUSIVE.has(task.prop);
+    if (busy) exclusive.add(task.prop);
+    const remaining = Math.max(1, Math.ceil((task.startedSec + task.durationSec - now) / 10)) * 10;
+    notes.push(`${nameOf(task.agent)} is using the ${task.prop} to ${task.action}.`
+      + (busy ? ` It is occupied for about ${remaining}s. You can wait for the ${task.prop}.` : ""));
+  }
+  return { exclusive, notes };
+}
+
 export function createTasks(world: World, notify?: TaskObserver) {
-  const active = new Map<string, HomeTask>();
+  const active = world.activeTasks;
   let last = -Infinity;
   const end = (agent: string, status: TaskStatus, reason: string) => {
     const task = active.get(agent);
@@ -25,6 +42,14 @@ export function createTasks(world: World, notify?: TaskObserver) {
     active.delete(agent);
     world.log("task_end", { ...task, status, reason });
     notify?.(task, status, reason);
+    if (!task.prop || !EXCLUSIVE.has(task.prop)) return;
+    for (const [id, other] of world.state) {
+      if (id === agent || !other.waitingFor || world.sleeping(id) || world.placeOf(id)?.id !== task.place || world.roomOf(id) !== task.room) continue;
+      const words = new Set(other.waitingFor.toLowerCase().split(/[^a-z]+/));
+      if ([task.prop, ...task.action.split(" ")].some(w => w.length >= 3 && words.has(w))) {
+        world.notify(id, "The " + task.prop + " is free.");
+      }
+    }
   };
   const interrupt = (agent: string, reason: string) => end(agent, "interrupted", reason);
   const start = (task: HomeTask) => {
@@ -49,7 +74,7 @@ export function createTasks(world: World, notify?: TaskObserver) {
   function occupied(agent: string, place: string, prop: string, action: string) {
     const own = active.get(agent);
     if (own?.prop === prop && own.action === action) return "You are already doing that. You can wait for it to finish.";
-    if (!["kettle", "stove", "shower", "sewing table"].includes(prop)) return;
+    if (!EXCLUSIVE.has(prop)) return;
     for (const task of active.values()) if (task.agent !== agent && task.place === place && task.prop === prop) {
       return world.nameOf(task.agent) + " is using the " + prop + ".";
     }

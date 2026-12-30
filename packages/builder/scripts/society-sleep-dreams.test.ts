@@ -205,3 +205,10 @@ describe("circadian sleep physiology, arousal, habits, and Jungian dreaming", ()
     expect(mindSleepOverride("mara")).toBeUndefined();
   });
 });
+
+it("makes a described instrument playable in the right home and room only", () => {
+  const context = "Beside the balcony door, the cello case.";
+  expect(matchHomeProp("living room", "cello case", "play", { context })).toMatchObject({ ok: true, durationSec: 180 });
+  expect(matchHomeProp("kitchen", "cello", "play", { context })).toMatchObject({ ok: false });
+  expect(homeRoomThings("living room", { context: "Bookcase" }).join(" ")).not.toContain("cello");
+});

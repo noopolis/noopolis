@@ -1,3 +1,4 @@
+import { visitPlan } from "./society-continuity.ts";
 import { audibleFor } from "./society-turn-evidence.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
@@ -19,7 +20,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
 
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
-const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
+const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 const FAST_FORWARD_RATE = 30;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
@@ -97,7 +98,9 @@ export function createAutonomy(options: AutonomyOptions) {
   const wake = (id: string, reason: string, atBeat = 0): void => {
     const greeting = /\bwoke up\b/i.test(reason);
     const task = tasks.current(id);
-    const interrupt = /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
+    const conversation = task && reason === "heard" && !QUIET_ACT.has(task.action)
+      && world.of(id).heard.at(-1)?.band === "clear" && peersIn(view.where(id).place, id).length === 1;
+    const interrupt = conversation || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
@@ -125,7 +128,7 @@ export function createAutonomy(options: AutonomyOptions) {
       if (firedLegs.has(key)) continue;
       if (view.minute >= leg.at - 1 && view.minute <= leg.at + 2) {
         firedLegs.add(key);
-        wake(spec.id, "schedule", at);
+        if (!visitPlan(world, spec, view).reached.has(leg.at)) wake(spec.id, "schedule", at);
       }
     }
   };
@@ -238,7 +241,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const here = view.where(spec.id);
     const stamp = dayStamp(view.day, view.time, options.startDate);
     parts.time = stamp;
-    const doing = nowDoing(spec, view, spec.body === "llm" ? undefined : here.activity);
+    const doing = spec.body === "llm" ? "" : nowDoing(spec, view, here.activity);
     const compactCast = parts.people.length ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
@@ -382,11 +385,11 @@ export function createAutonomy(options: AutonomyOptions) {
       view.time + ".",
       people !== prev.people ? "People: " + (people || "none") + "." : "",
       holding !== prev.holding ? "Holding: " + (holding || "none") + "." : "",
-      things !== prev.things && things ? "Things: " + things + "." : "",
+      things !== prev.things ? "Things: " + (things || "none available") + "." : "",
       healthText && healthText !== prev.health ? "Health: " + healthText : "",
       ...otherNews,
     ].filter(Boolean);
-    if (delta.length === 1 && !stanceLines.length) delta.push(nowDoing(spec, view) || "Quiet here.");
+    if (delta.length === 1 && !stanceLines.length) delta.push("Quiet here.");
     return [...delta, ...stanceLines].join("\n");
   };
 

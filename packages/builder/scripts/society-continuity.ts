@@ -1,5 +1,5 @@
-import { spotDistance, reachOf } from "@noopolis/model";
-import type { WorldView } from "./society-bodies.ts";
+import { clockTime, spotDistance, reachOf } from "@noopolis/model";
+import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 const agreement = /\b(?:I['’]ll|we['’]ll|I(?: am|['’]m) going to|agreed|promise|deal|I won['’]t|we won['’]t|let['’]s)\b/i;
@@ -12,9 +12,17 @@ function episodicNote(world: World, e: WorldEntry): string {
   switch (e.kind) {
     case "leave-item": return "left " + String(e.item) + at + (e.spot ? " (" + String(e.spot) + ")" : "");
     case "take": return "took " + String(e.item) + (typeof e.from === "string" ? " from " + world.nameOf(e.from) : at);
-    case "hand": return "offered " + String(e.item) + (typeof e.to === "string" ? " to " + world.nameOf(e.to) : "");
+    case "hand": {
+      const receipt = world.record.findLast(r => r.kind === "take" && r.from === e.agent && r.transferId && r.transferId === e.transferId);
+      const receiver = typeof e.to === "string" ? world.nameOf(e.to) : "";
+      if (receipt) return receiver + " took " + String(e.item) + " from you";
+      const pending = world.offers.some(o => o.transferId && o.transferId === e.transferId);
+      return "offered " + String(e.item) + " to " + receiver + (pending ? " (still held out)" : " (not taken)");
+    }
+    case "verb": return e.ok === false && typeof e.result === "string" ? "unsuccessful " + String(e.verb) + " — " + e.result.slice(0, 90) : "";
     case "bank": return /pay basket/i.test(String(e.action)) ? "paid for " + String(e.item || "shopping") + at : "";
     case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" : "";
+    case "arrive": return e.tick > 0 ? "arrived" + at : "";
     case "task_end": return e.status === "completed" && /unpack|cook|make |wash hands/.test(String(e.action))
       ? "finished " + String(e.action) + at : "";
     default: return "";
@@ -60,4 +68,36 @@ export function physicalContext(world: World, id: string, view: WorldView) {
     far.length ? "Farther away: " + far.join(", ") + ". Ordinary speech might not reach them." : "",
     near.length ? "In talking range: " + near.join(", ") + "." : "No awake person within ordinary talking range.",
   ].filter(Boolean).join(" ");
+}
+
+/** Report plans and actual trips side by side. A trip that really happened early can satisfy a later reminder.
+ * Only a matching departure followed by arrival counts. Initial placement and rerouting do not. */
+export function visitPlan(world: World, spec: AgentMindSpec, view: WorldView) {
+  const plan = [...spec.day ?? []].sort((a, b) => a.at - b.at);
+  const reached = new Map<number, string>();
+  const visits: WorldEntry[] = [];
+  if (!plan.length) return { reached, cue: "" };
+  for (let i = world.record.length - 1; i >= 0; --i) {
+    const e = world.record[i];
+    if (!e || e.minute > view.minute || e.kind === "session") break;
+    if (e.agent === spec.id && (e.kind === "go" || e.kind === "arrive")) visits.push(e);
+  }
+  let departed: WorldEntry | undefined;
+  for (const e of visits.reverse()) {
+    if (e.kind === "go") { departed = e; continue; }
+    if (departed && departed.place === e.place) {
+      const minute = departed.minute;
+      const leg = plan.filter(l => l.to === e.place && !reached.has(l.at) && Math.abs(l.at - minute) <= 60)
+        .sort((a, b) => Math.abs(a.at - minute) - Math.abs(b.at - minute))[0];
+      if (leg) reached.set(leg.at, e.time);
+    }
+    departed = undefined;
+  }
+  const stops = plan.filter(l => Math.abs(l.at - view.minute) <= 60).map(l => {
+    const name = world.places.get(l.to)?.name ?? l.to;
+    const actual = reached.get(l.at);
+    const status = actual ? "already reached at " + actual : view.where(spec.id).to === l.to ? "on the way" : "planned";
+    return clockTime(l.at) + " " + name + " (" + status + ")";
+  });
+  return { reached, cue: stops.length ? "Your itinerary, subject to change. " + stops.join(" → ") + "." : "" };
 }

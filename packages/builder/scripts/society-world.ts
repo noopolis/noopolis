@@ -6,13 +6,14 @@ import {
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
+import { visibleWork, type HomeTask } from "./society-tasks.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
-import { decisionTargetsOf } from "./society-world-targets.ts";
+import { atNames, decisionTargetsOf } from "./society-world-targets.ts";
 
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
@@ -38,17 +39,7 @@ export interface WorldOptions {
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
 
-/** Short @names from first names, unique within the run. */
-export function atNames(agents: readonly { id: string; name: string }[]): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const agent of agents) {
-    const base = (agent.name.split(" ")[0] ?? agent.id).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "") || agent.id;
-    let name = base;
-    for (let n = 2; [...out.values()].includes(name); n += 1) name = base + n;
-    out.set(agent.id, name);
-  }
-  return out;
-}
+export { atNames } from "./society-world-targets.ts";
 
 export function createWorld(options: WorldOptions) {
   const { view, seed } = options;
@@ -73,11 +64,13 @@ export function createWorld(options: WorldOptions) {
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
   const roomWalks = new Map<string, number>();
+  const activeTasks = new Map<string, HomeTask>();
+  const workInSight = (id: string) => visibleWork(activeTasks, id, placeOf(id)?.id, roomOf(id), nameOf, clockSec(view));
   const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
   const propContext = (id: string) => {
     const place = placeOf(id);
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
-    return { hasGoods: of(id).items.some(isGroceryItem), kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
+    return { occupied: workInSight(id).exclusive, hasGoods: of(id).items.some(isGroceryItem), kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
   };
   const shopFloors = new Map<string, ShopFloor>();
   const encounterAt = new Map<string, number>();
@@ -179,7 +172,7 @@ export function createWorld(options: WorldOptions) {
       options.wake(made.agent, made.item.label + " is ready");
     }
     making = making.filter((entry) => entry.ready > view.minute);
-    offers = offers.filter((offer) => view.minute - offer.minute <= 2 && nextTo(offer.from, offer.to));
+    offers = offers.filter((offer) => (view.minute - offer.minute + 1440) % 1440 <= 2 && nextTo(offer.from, offer.to));
     for (const [id, agent] of state) {
       const riding = view.where(id).riding;
       if (riding) agent.boarding = undefined;
@@ -349,7 +342,7 @@ export function createWorld(options: WorldOptions) {
   return {
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
-    state, handles, record, places, log, of, nameOf, placeOf, roomOf, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    activeTasks, workInSight, state, handles, record, places, log, of, nameOf, placeOf, roomOf, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {

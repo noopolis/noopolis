@@ -1,6 +1,6 @@
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
-import { physicalContext, recentExperience } from "./society-continuity.ts";
+import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
@@ -39,7 +39,7 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const hasPhone = world.of(id).items.some(item => /phone/i.test(item.label));
   const contacts = hasPhone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
   const past = recentExperience(world, id, view.minute);
-  const context = [physicalContext(world, id, view), past ? "Earlier today, from your own actions and words: " + past : ""].filter(Boolean);
+  const context = [physicalContext(world, id, view), visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Earlier today, from your own actions and words: " + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",

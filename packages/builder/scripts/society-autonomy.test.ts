@@ -353,3 +353,35 @@ it("retains a person's own decisions across a room change without sharing someon
   expect(recentExperience(world, "diego", view.minute + 61)).toBe("");
   expect(physicalContext(world, "diego", view)).toContain("Already walking");
 });
+
+it("shows an occupied kettle to the same room, wakes someone waiting for it and restores the action on release", () => {
+  const { world, view, autonomy } = setup();
+  view.simTimeSec = 0;
+  world.of("alma").spot = "bedroom";
+  autonomy.startTask("diego", "make coffee", 75, 0, { place: "flat", room: "kitchen", prop: "kettle", taskId: "one" });
+  expect(world.workInSight("lucia").notes[0]).toContain("Diego Ruiz is using the kettle");
+  expect(world.workInSight("alma").notes).toEqual([]);
+  expect(world.workInSight("nico").notes).toEqual([]);
+  expect(world.targets("lucia").fields["use.thing"]).not.toContain("kettle");
+  expect(world.wakeInput("lucia", { reach: [], posts: [], messages: 0 }).things.join(" ")).not.toContain("kettle:");
+  autonomy.noteOutcome("lucia", 0, false, false, "kettle");
+  view.simTimeSec = 75;
+  expect(autonomy.selectWakes(1, new Set()).map(p => p.id)).toEqual(["diego"]);
+  expect(world.targets("lucia").fields["use.thing"]).toContain("kettle");
+  expect(world.of("lucia").notes).toContain("The kettle is free.");
+  expect(world.of("alma").notes).not.toContain("The kettle is free.");
+  view.simTimeSec = 95;
+  expect(autonomy.selectWakes(2, new Set(["diego"])).some(p => p.id === "lucia")).toBe(false);
+  expect(autonomy.selectWakes(3, new Set()).some(p => p.id === "lucia")).toBe(true);
+});
+
+it("hears a conversational partner while boiling water without losing the task", () => {
+  const { world, view, autonomy } = setup();
+  view.simTimeSec = 20;
+  world.of("alma").spot = "bedroom";
+  autonomy.startTask("diego", "make coffee", 75);
+  world.speak("lucia", "Coffee's nearly gone. I'm going to Día later.", "normal");
+  view.simTimeSec = 30;
+  expect(autonomy.selectWakes(1, new Set()).map(p => p.id)).toContain("diego");
+  expect(autonomy.tasks.current("diego")?.action).toBe("make coffee");
+});
