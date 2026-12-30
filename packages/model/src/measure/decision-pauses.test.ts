@@ -44,3 +44,11 @@ it("counts an acknowledged companion wait once and does not invent movement or e
     [wait, { ...go, tick: 1 }], [wait, { ...pause }, go]])
     expect(sample(events).action.at(-1)?.verb).toBe("go");
 });
+
+it("keeps the checkout schedule separate from room contention and rejects malformed delays", () => {
+  const cause = { source: "checkout", delaySec: 17, lateSec: 224 };
+  expect(gaps(sample([pause], cause))).toMatchObject([{ ...cause, seconds: 241 }]);
+  for (const delaySec of [undefined, Infinity, -1, "17"]) {
+    expect(gaps(sample([pause], { ...cause, delaySec }))[0]?.source).toBe("unknown");
+  }
+});

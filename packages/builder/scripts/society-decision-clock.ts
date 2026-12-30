@@ -1,5 +1,6 @@
 import type { WakeTiming } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { reactionSeconds } from "./society-wake-policy.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 type Schedule = Exclude<WakeTiming["source"], "signal">;
@@ -8,6 +9,7 @@ type Schedule = Exclude<WakeTiming["source"], "signal">;
  * can yield while the clock advances. Never include a private signal payload. */
 export function decisionClock() {
   const scheduled = new Map<string, { source: Schedule; due: number; delaySec: number }>();
+  const reconsidered = new Map<string, string>();
   const selections = new Map<string, { at: number; timing: WakeTiming }>();
 
   function schedule(id: string, now: number, delaySec: number, source: Schedule = "routine") {
@@ -44,8 +46,29 @@ export function decisionClock() {
     schedule(id, now, seconds, "visitor");
   }
 
-  return { schedule, visitor, select, timing, due: (id: string) => scheduled.get(id)?.due,
+  /** A customer who paused without choosing a duration may notice another
+   * person at the same counter. Offer one decision per receipt, even if an
+   * earlier interruption wins. Neither the action nor a departure is scripted. */
+  function afterTurn(world: World, spec: AgentMindSpec | undefined, at: number, now: number, own: readonly WorldEntry[]) {
+    visitor(world, spec, at, now, own);
+    if (!spec || spec.stationary || !own.some(e => e.kind === "wait" && e.agent === spec.id)
+      || own.some(e => (e.kind === "wait" && e.for) || ["go", "leave", "board", "spot", "phone-draft", "pick", "bank"].includes(e.kind))) return false;
+    const { id } = spec, place = world.placeOf(id), me = world.of(id);
+    if (place?.kind !== "shop" || me.spot !== "checkout" || me.outside || me.clockWait || me.waitingFor
+      || world.activeTasks.has(id) || world.sleeping(id) || world.isStaff(id, place)) return false;
+    const sale = world.record.findLast(e => e.kind === "session" || e.agent === id && (
+      ["arrive", "leave", "go", "board"].includes(e.kind) || e.kind === "bank" && /^pay basket\b/i.test(String(e.action))));
+    if (sale?.kind !== "bank" || sale.place !== place.id || typeof sale.payment !== "string"
+      || !sale.payment || reconsidered.get(id) === sale.payment) return false;
+    if (![...world.state.keys()].some(peer => peer !== id && !world.isStaff(peer, place) && world.nextTo(id, peer))) return false;
+    reconsidered.set(id, sale.payment);
+    const delay = reactionSeconds("finished checkout", 2, false, hash(id + "/counter/" + sale.payment));
+    schedule(id, now, Math.max(0, (me.said.at(-1)?.untilSec ?? 0) - now) + delay, "checkout");
+    return true;
+  }
+
+  return { schedule, afterTurn, select, timing, due: (id: string) => scheduled.get(id)?.due,
     forget(id: string) { scheduled.delete(id); selections.delete(id); },
-    reset() { scheduled.clear(); selections.clear(); },
+    reset() { scheduled.clear(); selections.clear(); reconsidered.clear(); },
   };
 }
