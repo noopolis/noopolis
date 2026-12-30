@@ -1,5 +1,5 @@
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
-import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
+import { linenFrame, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
@@ -55,7 +55,9 @@ export class FlatTasks {
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
         const lift = (mattressTop * unit - keeper.cover.height) * (1 - body.bed.exit);
-        return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!], character: fitted };
+        // The bed is longer than its sleepers: they move up until the shoulders reach the pillow.
+        const up = (.54 * linenFrame(keeper).unit - .49 * unit) * (1 - body.bed.exit);
+        return { ...item, at: [item.at[0]! + up * item.turn[0]!, item.at[1]! + lift, item.at[2]! + up * item.turn[1]!], character: fitted };
       }
       return { ...item, character: fitted };
     });
