@@ -256,11 +256,11 @@ describe.skipIf(!driver)("transient load retries and stale release reload", () =
         { ["noopolis.view.v2." + society.id]: JSON.stringify({ view: "3d", cityVersion: 2, canvasLayout: 2, focus: society.id, selected: society.rootGroupId || society.id, outline: false, inspectorOpen: false, cityTourSeen: true, ...STREET_CAMERAS["rome"] }) },
         { "noopolis.look": "detailed" });
       await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
-      for (let wait = 0; wait < 40 && !locked; wait++) await page.waitForTimeout(200);
+      for (let wait = 0; wait < 40 && !locked; wait++) await new Promise((done) => setTimeout(done, 200));
       assert.ok(locked, "Rome requested romans-*.js");
       for (let s = 0; s < 600; s++) {
         const fired = await page.evaluate(() => (window as unknown as { __step: (ms: number) => number }).__step(1000));
-        if (fired > 0) await page.waitForTimeout(20);
+        if (fired > 0) await new Promise((done) => setTimeout(done, 20));
         else if (s % 10 === 0) await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
       }
       const hits = server.stats().logs.filter((l) => l.pathname === locked);

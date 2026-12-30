@@ -141,8 +141,7 @@ export function createRetryImport(
         if (depOwn && depOwn.origin === own.origin) files.push({ href: depOwn.href, pathname: depOwn.pathname });
       }
     }
-    let promise!: Promise<unknown>;
-    promise = Promise.resolve().then(async () => {
+    const promise: Promise<unknown> = Promise.resolve().then(async () => {
       try {
         await Promise.all(files.map((file) => warmFile(file.href, file.pathname)));
         const mod = await importer(resolved);
