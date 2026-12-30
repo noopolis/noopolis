@@ -7,14 +7,14 @@ import { drawAwningCloth, drawAwningFrame, type AwningState } from "../layout/co
 import { drawColosseumBelow } from "../layout/colosseum-below.ts";
 import { drawColosseumCavea } from "../layout/colosseum-cavea.ts";
 import { drawColosseumGround } from "../layout/colosseum-ground.ts";
-import { drawColosseumBlocks, drawColosseumCarved, drawColosseumMarble } from "../layout/colosseum-marble.ts";
 import { drawColosseumFoot, drawColosseumOutside } from "../layout/colosseum-outside.ts";
+import { drawColosseumPaved, drawColosseumPlain } from "../layout/colosseum-plain.ts";
 import { colosseumSite, type ColosseumSite } from "../layout/colosseum-plan.ts";
 import { drawColosseumStatues } from "../layout/colosseum-statues.ts";
 
-export type ColosseumPart = "outside" | "cavea" | "marble" | "blocks" | "carved" | "masts" | "figures" | "farFigures";
+export type ColosseumPart = "outside" | "cavea" | "plain" | "paved" | "masts" | "figures" | "farFigures";
 const PARTS: Readonly<Record<ColosseumPart, (m: CitySolids, site: ColosseumSite) => void>> = {
-  outside: drawColosseumOutside, cavea: drawColosseumCavea, marble: drawColosseumMarble, blocks: drawColosseumBlocks, carved: drawColosseumCarved, masts: drawAwningFrame,
+  outside: drawColosseumOutside, cavea: drawColosseumCavea, plain: drawColosseumPlain, paved: drawColosseumPaved, masts: drawAwningFrame,
   farFigures: (m, site) => { drawColosseumStatues(m, site, false); }, figures: (m, site) => { drawColosseumStatues(m, site, true); },
 };
 

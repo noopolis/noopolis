@@ -1,10 +1,9 @@
 // The edge of the Colosseum's arena: its wall of marble with rollers and nets, the two boxes, and the carved stones.
 import { describe, expect, it } from "vitest";
-import { ancientPaint, citySolids } from "../../../shared/layout/index.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
 import { drawBoxes } from "./colosseum-box.ts";
-import { drawCarving } from "./colosseum-carvings.ts";
 import { colosseumSeating } from "./colosseum-crowd.ts";
-import { ovalDepth, ovalPoint, BAYS, BOX, colosseumSite, depthOf, EMPEROR_SIDE, PODIUM, SAND } from "./colosseum-plan.ts";
+import { ovalDepth, BAYS, BOX, colosseumSite, depthOf, EMPEROR_SIDE, PODIUM, SAND } from "./colosseum-plan.ts";
 import { drawArenaNets, drawArenaWall } from "./colosseum-podium.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -48,13 +47,4 @@ describe("the boxes on the short axis", () => {
     expect(Math.min(...box.map(([, , h]) => h))).toBeGreaterThan(Math.max(...senators.map(([, , h]) => h)));
     for (const [u, v] of senators) expect(Math.abs(u) < BOX.half && Math.abs(v) > 20).toBe(false);
   });
-});
-
-it("the carved stones keep their size and look the way they are turned", () => {
-  const [u, v] = ovalPoint(3, 0), at: [number, number, number] = [u / M, 0, v / M], m = citySolids();
-  drawCarving(m, "griffin", at, [0, 1], 1, ancientPaint("whiteMarble", "#e8e2d6"));
-  const points = m.faces.flatMap(({ points: p }) => p.map(([x = 0, y = 0, z = 0]) => [x * M - u, y * M, z * M - v] as const));
-  expect(Math.max(...points.map(([, y]) => y))).toBeCloseTo(1.07, 1);
-  // Its beak is before it, and both sides are alike.
-  expect(Math.max(...points.map(([, , z]) => z))).toBeGreaterThan(.38); expect(Math.max(...points.map(([x]) => x))).toBeCloseTo(-Math.min(...points.map(([x]) => x)), 1);
 });

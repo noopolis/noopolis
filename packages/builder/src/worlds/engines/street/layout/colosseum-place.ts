@@ -15,6 +15,16 @@ export function ringOf(m: CitySolids, site: ColosseumSite, i: number): Ring {
   };
 }
 
+/** The rings are straight within each bay: how many metres before its true ring one stands where something `half` metres wide to
+ * both sides is let into it. */
+export function straightBefore(site: ColosseumSite, bay: number, radius: number, half: number): number {
+  const d = depthOf(radius), [ox, , oz] = site.at(bay, d, 0), [nx, nz] = site.outward(bay, d), [ax, , az] = site.at(bay - .5, d, 0), [bx, , bz] = site.at(bay + .5, d, 0), wide = Math.hypot(bx - ax, bz - az) * CITY_UNIT;
+  return Math.max(...[-1, 0, 1].map((side) => {
+    const own = bay + side * half / wide, i = Math.floor(own + .5), t = own - i + .5, [x0, , z0] = site.at(i - .5, d, 0), [x1, , z1] = site.at(i + .5, d, 0);
+    return ((ox - x0 - (x1 - x0) * t) * nx + (oz - z0 - (z1 - z0) * t) * nz) * CITY_UNIT;
+  }));
+}
+
 /** A place `side` metres along the ring from the middle of a bay. */
 export function across(site: ColosseumSite, bay: number, side: number, radius: number, h: number): Point3 {
   const [x, y, z] = site.at(bay, depthOf(radius), h), [nx, nz] = site.outward(bay, depthOf(radius));
