@@ -158,3 +158,15 @@ Both full observers and both speech readers preferred V39, reversing order in ea
 - Bruno moved from the kitchen to the bedroom at 09:43:47. Two seconds later Martín's prompt said “Just stepped out” and he repeated those words to Valeria. Bruno stayed home. Martín asked Elena, Mara and Nico about him outside the home. At 09:54:39 the reminder even included Mara's report from 09:48:06 about his reading. That report was indirect and did not give his precise location. Repetition is a concern, and the evidence rules out a simple absence of the earlier report.
 
 Replaying the [21 named-listener cases](interaction-validation.md#a-second-person-addressed-in-one-line) through V43 separately reproduced 13 calls and eight mentions without changing the recipients. The replay uses reconstructed clear deliveries. It cannot show how the listeners would have responded.
+
+### Seeing someone leave a room
+
+Across 43 recordings through `bystander40-shop`, `audit.review.rooms.visibility` identified 371 names following “Just stepped out” at a home. It resolved 250 names using unambiguous speech attribution, with usable pre-decision positions for 190. In 182 the other person was in a different room at that address, seven were near a threshold and one was at another place. The other 181 observations remain unknown. A narrow search for a directed question involving “where”, “seen” or “find” and the first name within fifteen minutes found only the Martín example. The wording creates ambiguity often, but the search provides only one example of a possible consequence.
+
+V48 (`6e4d29249`) compares the visible people at two observations, including sleepers. It uses “No longer in view” and “Now in view” and supplies no destination. Compare V47 and V48 from 09:27–10:02 on `almagro-view-27`, using the V33 home scene and Gemini settings. Keep the first complete pair. Check the displayed wording and review the subsequent questions and destinations in context, including any lost legitimate arrival or departure.
+
+### Remembering customers
+
+In the same development set the checkout audit found 74 successful purchases. A coarse screen matched an amount in Nico's prompts at the shop within 90 seconds in 73 cases. Amounts can repeat. Of 241 lines from Nico, the one in the Martín run was the single clear denial of a recent customer's presence found in this review. Quiet business, the state of the street and questions about another shop can all be compatible with several sales. Do not treat the word “quiet” as a contradiction.
+
+Test a short reminder of already observed payments for an on-duty cashier. Compare V48 with the reminder on `almagro-customers-28` from 09:22 to 09:57. Use the same design, settings and selection rule. Check initial notification, subsequent reminder, payment correspondence, exposure to other people and any contradictory or gratuitous references. Give both new pairs two full and two dialogue readings in opposite orders. A trial without an appropriate question can verify delivery but cannot establish a change in truthfulness.
