@@ -300,3 +300,22 @@ The same [ARAS archive](interaction-trials.md#additional-control-for-eating-toge
 At each of the 184 recorded durations, insert second starts 60, 1,200 and 1,201 seconds after completion. Also substitute another actor, an interrupted first bout and a resumed task. All 1,104 classifications and 178 complete follow-ups agreed with the reference calculations. These labels can include time spent on related tasks. The homes differ. They do not prescribe a duration or a number of daily repetitions.
 
 In the first 37 simulations all 68 completed toothbrushing tasks lasted exactly 90 seconds. Only ten of those had a complete follow-up. One was Alma's repeat. There were also 14 repeat hand washes among 99 completions, 11 among the 57 with full follow-up. What preceded them matters. `audit.review.taskRepetition.routines` also reports intervening activity, food or drink commands, the second outcome and whether the new prompt mentioned completing that action. These are leads for review, never a penalty for how frequently someone washes.
+
+### Remembering a finished routine
+
+V44 (`950d62419`) gives people a brief reminder of their own recent personal care. It includes the latest completion of each of three routines in the last 30 minutes, with the time. Starting or interrupting does not qualify. A reminder does not prohibit a second attempt. The default time varies by individual and seed from 90 to 180 seconds for brushing and four to twelve minutes for a shower. The person may choose whole minutes instead. These choices are design assumptions and have no clinical meaning.
+
+Compare V43 and V44 on the V33 home design and Gemini settings above, at 20:47–21:18 with `almagro-bedtime-18`. Record completed, interrupted and incomplete routines. Check actual prompt coverage, repeated starts and opportunity to return after a refused bathroom visit. Keep the couple’s activity before and after the street event visible. Judge action and speech separately with reversed order. A scene without a second brushing does not by itself demonstrate a successful intervention.
+
+## Does reading a second file change the verdict?
+
+In the 13 numbered comparisons 14–26, there were 26 pairs of judges. Each pair read the same two performances, with the order reversed. Ten of 13 action pairs and seven of 13 speech pairs picked the same performance. In the other nine pairs both readers picked their own second file. No split pair picked the first twice. Of the 52 votes, 35 chose B. This is descriptive evidence of an order effect. The cases and the reviewers are not independent human raters.
+
+**A control without comparison.** Repeat the two [drink handoff tests](#testing-physical-continuity-and-the-observers), this time with a fresh reader for each file. Each performance is assigned twice, shuffled. Ask which timed events contradict one another, what is uncertain and what was well supported. Never mention the change or the comparison. The short test used isolated copies. The longer test used the new `eval:blind --handoff-probe --individual` mode.
+
+| Length | Two readers of changed file | Two readers of original |
+|---|---|---|
+| 22 minutes | Both found both drink swaps | Neither alleged a drink swap |
+| 105 minutes | Both found both drink swaps | Neither alleged a drink swap |
+
+Other objections included instant replies, a child visiting a neighboring apartment and whether a photo was sent. Keep those separate from the test key. These checks only establish detection of two conspicuous changes on two known source recordings. They give no assurance that a single reader can detect a subtle problem without a comparison.
