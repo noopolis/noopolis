@@ -73,6 +73,8 @@
   border: 0; border-radius: 0; overflow: hidden; background: var(--base);
 }
 .skin-world-viewer[open] { display: grid; grid-template: 58px minmax(0, 1fr) auto / minmax(0, 1fr); }
+/* A long map credit at large text sizes must leave room for the camera controls below the search bar. */
+.skin-world-viewer .map-dock .map-credit { max-height: 20dvh; overflow-y: auto; overflow-wrap: anywhere; }
 /* The preview's own header: the way back, the world's name and its loading line, never wider than the view. */
 .skin-world-bar {
   display: flex; align-items: center; gap: var(--space-3); min-width: 0; overflow: hidden; padding: 0 var(--space-4);

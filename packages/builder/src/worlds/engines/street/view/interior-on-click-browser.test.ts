@@ -164,7 +164,7 @@ test("following an agent indoors opens their building cutaway automatically and 
     assert.equal(await hint.isVisible(), false);
 
     // First Escape closes the interior while keeping follow active and showing the reopen hint.
-    await page.keyboard.press("Escape");
+    await pane.locator(".orbit-space").press("Escape");
     await page.locator(CLOSED).waitFor();
     assert.equal(await pane.getAttribute("data-following"), "pip-8");
     await hint.waitFor({ state: "visible" });

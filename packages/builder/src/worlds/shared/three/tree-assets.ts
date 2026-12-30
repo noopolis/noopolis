@@ -5,13 +5,21 @@ import { readGlbSliced, type GlbMesh } from "./body-glb.ts";
 
 const files = new Map<string, ReadonlyMap<string, GlbMesh>>();
 const requests = new Map<string, Promise<void>>();
+const loadedListeners = new Set<() => void>();
 let pending = 0;
 export const treeAssetsPending = (): boolean => pending > 0;
 export const treeAssetVersion = (): number => files.size;
+export function onTreeAssetLoaded(listener: () => void): () => void {
+  loadedListeners.add(listener);
+  return () => { loadedListeners.delete(listener); };
+}
 
 export function trackTreeLoad<T>(job: Promise<T>): Promise<T> {
   pending++;
-  return job.finally(() => { pending--; });
+  return job.finally(() => {
+    pending--;
+    for (const listener of loadedListeners) listener();
+  });
 }
 
 export function loadTreeAsset(kind: string): Promise<void> {
