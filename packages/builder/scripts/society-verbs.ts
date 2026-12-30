@@ -1,3 +1,4 @@
+import { entryObservation } from "./society-room-contacts.ts";
 // The eight verbs of Daimon's world verb contract (daimon.world-verbs.v1): read, say, go, leave, wait, use, hand, take.
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
 // browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
@@ -223,6 +224,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.wake(agentId, "browsing");
         return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
       }
+      const priorRoom = world.roomOf(agentId);
       const homeRoom = place?.kind === "home" && !followed ? resolveHomeRoom(to) : undefined;
       const sameRoomSpot = homeRoom && homeRoom === world.zoneOf(agentId)
         ? place?.setup.spots.find(s => !s.outside && s.name.toLowerCase() === to.trim().toLowerCase() && homeRoomOf("home", s.name) === homeRoom) : undefined;
@@ -235,7 +237,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.roomWalks.set(agentId, world.seconds());
         Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: world.roomOf(agentId), durationSec: 10 });
+        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: world.roomOf(agentId), durationSec: 10,
+          ...entryObservation(world, agentId, priorRoom) });
         options.onSpot?.(agentId, place.id, homeRoom);
         options.acted(agentId, "walks into the " + homeRoom);
         const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.zoneOf(other) === homeRoom);
@@ -262,7 +265,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (changedRoom) options.wake(agentId, "moved room");
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
         const room = world.roomOf(agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }) });
+        world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }), ...entryObservation(world, agentId, priorRoom) });
         options.onSpot?.(agentId, place.id, world.zoneOf(agentId) ?? spot);
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
