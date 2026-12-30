@@ -1,0 +1,487 @@
+{
+  "version": 1,
+  "sky": {
+    "dome": "miami-sky-dome.ktx2",
+    "domeBytes": 200318,
+    "ibl": "miami-sky-light.bin",
+    "iblBytes": 196608
+  },
+  "firstViewBytes": 9151462,
+  "totalBytes": 45265918,
+  "parts": {
+    "doral-arrival-houses": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "doral-arrival-houses-near.glb",
+          "bytes": 2217980
+        },
+        "mid": {
+          "file": "doral-arrival-houses-mid.glb",
+          "bytes": 1226364
+        }
+      }
+    },
+    "lion-fountain": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "lion-fountain-near.glb",
+          "bytes": 1479476
+        },
+        "mid": {
+          "file": "lion-fountain-mid.glb",
+          "bytes": 573100
+        },
+        "far": {
+          "file": "lion-fountain-far.glb",
+          "bytes": 309176
+        }
+      }
+    },
+    "entrance-paving": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "entrance-paving-near.glb",
+          "bytes": 952196
+        },
+        "mid": {
+          "file": "entrance-paving-mid.glb",
+          "bytes": 473484
+        },
+        "far": {
+          "file": "entrance-paving-far.glb",
+          "bytes": 38280
+        }
+      }
+    },
+    "doral-fountain-flowerbed": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "doral-fountain-flowerbed-near.glb",
+          "bytes": 808868
+        },
+        "mid": {
+          "file": "doral-fountain-flowerbed-mid.glb",
+          "bytes": 236332
+        },
+        "far": {
+          "file": "doral-fountain-flowerbed-far.glb",
+          "bytes": 86476
+        }
+      }
+    },
+    "doral-hedge": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "doral-hedge-near.glb",
+          "bytes": 362904
+        },
+        "mid": {
+          "file": "doral-hedge-mid.glb",
+          "bytes": 103900
+        },
+        "far": {
+          "file": "doral-hedge-far.glb",
+          "bytes": 19928
+        }
+      }
+    },
+    "doral-tropical-bed": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "doral-tropical-bed-near.glb",
+          "bytes": 1207888
+        },
+        "mid": {
+          "file": "doral-tropical-bed-mid.glb",
+          "bytes": 96128
+        }
+      }
+    },
+    "doral-urn-planter": {
+      "firstView": "near",
+      "lods": {
+        "near": {
+          "file": "doral-urn-planter-near.glb",
+          "bytes": 216904
+        }
+      }
+    },
+    "doral-broadleaf-tree": {
+      "firstView": "near",
+      "lods": {
+        "near": {
+          "file": "doral-broadleaf-tree-near.glb",
+          "bytes": 440924
+        }
+      }
+    },
+    "doral-arrival-details": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "doral-arrival-details-near.glb",
+          "bytes": 3406560
+        },
+        "mid": {
+          "file": "doral-arrival-details-mid.glb",
+          "bytes": 1831040
+        }
+      }
+    },
+    "royal-palm-a": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "royal-palm-a-near.glb",
+          "bytes": 568912
+        },
+        "mid": {
+          "file": "royal-palm-a-mid.glb",
+          "bytes": 368764
+        },
+        "far": {
+          "file": "royal-palm-a-far.glb",
+          "bytes": 145256
+        }
+      }
+    },
+    "royal-palm-b": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "royal-palm-b-near.glb",
+          "bytes": 923168
+        },
+        "mid": {
+          "file": "royal-palm-b-mid.glb",
+          "bytes": 458388
+        },
+        "far": {
+          "file": "royal-palm-b-far.glb",
+          "bytes": 194716
+        }
+      }
+    },
+    "royal-palm-c": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "royal-palm-c-near.glb",
+          "bytes": 813828
+        },
+        "mid": {
+          "file": "royal-palm-c-mid.glb",
+          "bytes": 475416
+        },
+        "far": {
+          "file": "royal-palm-c-far.glb",
+          "bytes": 209664
+        }
+      }
+    },
+    "royal-palm-d": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "royal-palm-d-near.glb",
+          "bytes": 792204
+        },
+        "mid": {
+          "file": "royal-palm-d-mid.glb",
+          "bytes": 473576
+        },
+        "far": {
+          "file": "royal-palm-d-far.glb",
+          "bytes": 209644
+        }
+      }
+    },
+    "royal-palm-e": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "royal-palm-e-near.glb",
+          "bytes": 414056
+        },
+        "mid": {
+          "file": "royal-palm-e-mid.glb",
+          "bytes": 394668
+        },
+        "far": {
+          "file": "royal-palm-e-far.glb",
+          "bytes": 143040
+        }
+      }
+    },
+    "royal-palm-f": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "royal-palm-f-near.glb",
+          "bytes": 601372
+        },
+        "mid": {
+          "file": "royal-palm-f-mid.glb",
+          "bytes": 365016
+        },
+        "far": {
+          "file": "royal-palm-f-far.glb",
+          "bytes": 143852
+        }
+      }
+    },
+    "date-palm": {
+      "firstView": "far",
+      "lods": {
+        "near": {
+          "file": "date-palm-near.glb",
+          "bytes": 656416
+        },
+        "mid": {
+          "file": "date-palm-mid.glb",
+          "bytes": 361328
+        },
+        "far": {
+          "file": "date-palm-far.glb",
+          "bytes": 167332
+        }
+      }
+    },
+    "limousine": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "limousine-near.glb",
+          "bytes": 565500
+        },
+        "mid": {
+          "file": "limousine-mid.glb",
+          "bytes": 456228
+        },
+        "far": {
+          "file": "limousine-far.glb",
+          "bytes": 449132
+        }
+      }
+    },
+    "escort-suv": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "escort-suv-near.glb",
+          "bytes": 477140
+        },
+        "mid": {
+          "file": "escort-suv-mid.glb",
+          "bytes": 374836
+        },
+        "far": {
+          "file": "escort-suv-far.glb",
+          "bytes": 370112
+        }
+      }
+    },
+    "sedan-black": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "sedan-black-near.glb",
+          "bytes": 1534996
+        },
+        "mid": {
+          "file": "sedan-black-mid.glb",
+          "bytes": 1346188
+        },
+        "far": {
+          "file": "sedan-black-far.glb",
+          "bytes": 1315656
+        }
+      }
+    },
+    "suv-black": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "suv-black-near.glb",
+          "bytes": 858660
+        },
+        "mid": {
+          "file": "suv-black-mid.glb",
+          "bytes": 545256
+        },
+        "far": {
+          "file": "suv-black-far.glb",
+          "bytes": 458300
+        }
+      }
+    },
+    "golf-cart": {
+      "firstView": "mid",
+      "lods": {
+        "near": {
+          "file": "golf-cart-near.glb",
+          "bytes": 552712
+        },
+        "mid": {
+          "file": "golf-cart-mid.glb",
+          "bytes": 458716
+        },
+        "far": {
+          "file": "golf-cart-far.glb",
+          "bytes": 450948
+        }
+      }
+    },
+    "press-van": {
+      "lods": {
+        "mid": {
+          "file": "press-van-mid.glb",
+          "bytes": 433252
+        },
+        "far": {
+          "file": "press-van-far.glb",
+          "bytes": 158676
+        }
+      }
+    },
+    "miami-sky": {
+      "firstView": "far",
+      "lods": {
+        "far": {
+          "file": "miami-sky-far.glb",
+          "bytes": 94588
+        }
+      }
+    },
+    "police-motorcycle": {
+      "lods": {
+        "near": {
+          "file": "police-motorcycle-near.glb",
+          "bytes": 1173356
+        },
+        "mid": {
+          "file": "police-motorcycle-mid.glb",
+          "bytes": 441388
+        },
+        "far": {
+          "file": "police-motorcycle-far.glb",
+          "bytes": 307664
+        }
+      }
+    },
+    "venue-lodges-north": {
+      "lods": {
+        "mid": {
+          "file": "venue-lodges-north-mid.glb",
+          "bytes": 1213400
+        },
+        "far": {
+          "file": "venue-lodges-north-far.glb",
+          "bytes": 344668
+        }
+      }
+    },
+    "date-palm-b": {
+      "lods": {
+        "near": {
+          "file": "date-palm-b-near.glb",
+          "bytes": 643208
+        },
+        "mid": {
+          "file": "date-palm-b-mid.glb",
+          "bytes": 311540
+        },
+        "far": {
+          "file": "date-palm-b-far.glb",
+          "bytes": 184204
+        }
+      }
+    },
+    "coconut-palm": {
+      "lods": {
+        "near": {
+          "file": "coconut-palm-near.glb",
+          "bytes": 792204
+        },
+        "mid": {
+          "file": "coconut-palm-mid.glb",
+          "bytes": 341412
+        },
+        "far": {
+          "file": "coconut-palm-far.glb",
+          "bytes": 226620
+        }
+      }
+    },
+    "doral-wall-plants": {
+      "lods": {
+        "near": {
+          "file": "doral-wall-plants-near.glb",
+          "bytes": 967068
+        },
+        "mid": {
+          "file": "doral-wall-plants-mid.glb",
+          "bytes": 333976
+        },
+        "far": {
+          "file": "doral-wall-plants-far.glb",
+          "bytes": 118940
+        }
+      }
+    },
+    "lagoon-bridge": {
+      "lods": {
+        "near": {
+          "file": "lagoon-bridge-near.glb",
+          "bytes": 594768
+        },
+        "mid": {
+          "file": "lagoon-bridge-mid.glb",
+          "bytes": 180832
+        },
+        "far": {
+          "file": "lagoon-bridge-far.glb",
+          "bytes": 61396
+        }
+      }
+    },
+    "doral-golf-course": {
+      "lods": {
+        "near": {
+          "file": "doral-golf-course-near.glb",
+          "bytes": 536716
+        },
+        "mid": {
+          "file": "doral-golf-course-mid.glb",
+          "bytes": 152944
+        },
+        "far": {
+          "file": "doral-golf-course-far.glb",
+          "bytes": 46028
+        }
+      }
+    },
+    "doral-lake-water": {
+      "lods": {
+        "near": {
+          "file": "doral-lake-water-near.glb",
+          "bytes": 16764
+        }
+      }
+    },
+    "doral-street-kit": {
+      "lods": {
+        "near": {
+          "file": "doral-street-kit-near.glb",
+          "bytes": 10476
+        }
+      }
+    }
+  }
+}
