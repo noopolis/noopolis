@@ -1,6 +1,7 @@
 // The kinds of shop a city's shops.json places along its fronts (scripts/city-map-bake-shops.ts), and how the renderer
 // writes them into its map of shops (three/shop-surface.ts).
 
+import { placeAffordances, visitorWindows } from "@noopolis/model";
 import { facadeRand } from "./window-room-kinds.ts";
 
 /** What a shop's window shows, in the file's order from 1 on. */
@@ -45,3 +46,27 @@ export const SHOP_SIGNS: readonly (readonly [words: string, letters: SignLetters
   ["Geschenke", "slanting"], ["Fahrräder", "capitals"], ["Spielwaren", "plain"], ["Papeterie", "serif"], ["Technik", "capitals"], ["Galerie", "serif"], ["Galerie", "capitals"], ["Möbel", "capitals"],
   ["Reinigung", "plain"], ["Reisebüro", "plain"], ["Immobilien", "serif"], ["Bank", "capitals"],
 ];
+
+/** The kind of place whose visiting hours a shop keeps, and how bright its display stays once it has shut. */
+const KEEPS: Record<ShopKind, readonly [place: string, after: number]> = {
+  cafe: ["cafe", .45], restaurant: ["restaurant", .45], bar: ["bar", .45], salon: ["market", .65], pharmacy: ["pharmacy", .65], clothes: ["mall", .65],
+  grocer: ["grocery", .65], goods: ["mall", .65], gallery: ["museum", .65], office: ["office", .65], vacant: ["", 0],
+};
+/** For each kind of shop the minutes it opens and shuts, and the light of its display out of hours. A vacant one never opens. */
+export const SHOP_HOURS: readonly (readonly [opens: number, shuts: number, after: number])[] = SHOP_KINDS.map((kind) => {
+  const [place, after] = KEEPS[kind], [opens, shuts] = (place && visitorWindows(placeAffordances({ kind: place }))[0]) || [2000, 2001];
+  return [opens, shuts, after];
+});
+/** From one o'clock to six the displays burn at half. */
+export const SHOP_SMALL_HOURS = [60, 360] as const;
+/** The minute the light on the pavement stands for: the evening after most shops have shut. */
+const FIELD_MINUTE = 1320;
+
+/** How bright a shop is at a minute of the night (three/shop-front-chunks.ts shopLight): 1 open, less with only the lamps of its display on. */
+export function shopNight(code: number, minute = FIELD_MINUTE): number {
+  const hours = SHOP_HOURS[Math.floor(code / SHOP_VARIANTS) - 1];
+  if (!hours) return 0;
+  const [opens, shuts, after] = hours;
+  if (opens < shuts ? minute >= opens && minute < shuts : minute >= opens || minute < shuts) return 1;
+  return minute >= SHOP_SMALL_HOURS[0] && minute < SHOP_SMALL_HOURS[1] ? after / 2 : after;
+}

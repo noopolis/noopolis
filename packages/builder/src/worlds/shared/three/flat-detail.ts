@@ -100,6 +100,7 @@ export class FlatLayer {
 
   visible(hidden: ReadonlySet<string> | null | undefined, indoor?: boolean, far = false): ReadonlySet<string> | null | undefined {
     if (!indoor) return hidden;
+    if (this.room) this.room.hidden = hidden;
     const changed = !far && this.room && (this.room.fade.near.value || (this.active && !this.home)) ? this.room.replaced : undefined;
     return changed || this.hidden.size ? new Set([...hidden ?? [], ...this.hidden, ...changed ?? []]) : hidden;
   }

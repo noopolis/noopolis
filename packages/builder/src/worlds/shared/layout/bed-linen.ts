@@ -67,6 +67,9 @@ export function linenFrame({ at, cover, heading, scale }: PlacedBed) {
 }
 
 export interface OpenFlat {
+  floor?: Partial<Pick<import("./city-floors.ts").WorldFloor, "frame" | "ceiling" | "partitions" | "passages">> | undefined;
+  eye?: readonly number[] | undefined;
+  front?: readonly number[];
   pending?: boolean;
   preload?: boolean;
   beds: LinenState[];

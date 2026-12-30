@@ -31,9 +31,9 @@ export const jumps = ({ job, ship, n }: Hand): boolean => SHIPS[ship]?.role === 
 const DECK = .72, STERN: Readonly<Record<"steer" | "horn", readonly [number, number, number]>> = { steer: [-4.62, DECK, 0], horn: [-3.75, DECK, .15] };
 const BOW: readonly (readonly [number, number, number])[] = [[4.6, DECK, -.2], [4.35, DECK, .4], [3.55, DECK, -.55], [3.5, DECK, .5]];
 /** Two of a boarded ship's fighters guard its stern, where the others come over. */
-const GUARD: typeof BOW = [[-5.15, DECK, .3], [-4.05, DECK, .72]];
+const GUARD: typeof BOW = [[-5.02, DECK, .18], [-4.05, DECK, .62]];
 /** Where the two that go over stand on the other ship: at its stern. */
-const OVER: readonly (readonly [number, number, number])[] = [[-3.8, DECK, -.75], [-4.7, DECK, -.6]];
+const OVER: readonly (readonly [number, number, number])[] = [[-3.8, DECK, -.68], [-4.64, DECK, -.5]];
 const SWIM = .95, WALK = 1.5;
 
 /** A place on board as metres along the axes. */

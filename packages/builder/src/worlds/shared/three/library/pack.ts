@@ -32,6 +32,8 @@ export interface PeopleData {
   /** Two texels a bone and frame: turn, then place (32767 is 4 m). */
   readonly motion: Int16Array;
   readonly picture: Uint8Array; readonly zones: Uint8Array;
+  /** Frames at the end of the motions that a scene writes itself (live.ts). */
+  readonly live?: Range;
 }
 
 /** Things hang on two bones after the 65 of the body: in the hand and on the back. */

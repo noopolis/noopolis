@@ -2,6 +2,7 @@
 // Buildings between the eye and the disc hide it. The lit side faces the sun.
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, GLSL3, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, type Object3D } from "three";
 import type { AxisView, Vec3 } from "../layout/index.ts";
+import { MOON_MARGIN, MOON_RADIUS, moonShine, moonSurface } from "./moon-surface.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 
 const DISTANCE = 150;
@@ -63,7 +64,8 @@ export class MoonDisc {
     transparent: false,
     blending: NoBlending,
   });
-  private readonly mesh = new Mesh(this.geometry, this.material);
+  private readonly surface = moonSurface(VERT);
+  private readonly mesh = new Mesh<BufferGeometry, RawShaderMaterial>(this.geometry, this.material);
 
   constructor() {
     this.mesh.frustumCulled = false;
@@ -71,11 +73,11 @@ export class MoonDisc {
     this.mesh.visible = false;
   }
 
-  materials(): readonly RawShaderMaterial[] {
-    return [this.material];
+  materials(detailed: boolean): readonly RawShaderMaterial[] {
+    return [detailed ? this.surface : this.material];
   }
 
-  sync(frame: SceneFrame, list: Object3D[], canvas: HTMLCanvasElement): void {
+  sync(frame: SceneFrame, list: Object3D[], canvas: HTMLCanvasElement, detailed = false): void {
     const moon = frame.lighting.moon;
     const placed = moon?.visible ? placeOnSky(frame.view, moon.direction) : null;
     if (!moon || !placed) {
@@ -87,14 +89,21 @@ export class MoonDisc {
       return;
     }
     const [xAxis, yAxis] = litAxes(moon.direction, frame.lighting.sun?.direction ?? moon.direction);
+    const radius = detailed ? DISTANCE * MOON_RADIUS * MOON_MARGIN : RADIUS;
     this.mesh.matrix.set(
-      xAxis[0] * RADIUS, yAxis[0] * RADIUS, moon.direction[0], placed.origin[0],
-      xAxis[1] * RADIUS, yAxis[1] * RADIUS, moon.direction[1], placed.origin[1],
-      xAxis[2] * RADIUS, yAxis[2] * RADIUS, moon.direction[2], placed.origin[2],
+      xAxis[0] * radius, yAxis[0] * radius, moon.direction[0], placed.origin[0],
+      xAxis[1] * radius, yAxis[1] * radius, moon.direction[1], placed.origin[1],
+      xAxis[2] * radius, yAxis[2] * radius, moon.direction[2], placed.origin[2],
       0, 0, 0, 1,
     );
     this.mesh.matrixWorldNeedsUpdate = true;
-    this.material.uniforms["phase"]!.value = moon.illuminated;
+    const { uniforms } = this.mesh.material = detailed ? this.surface : this.material;
+    uniforms["phase"]!.value = moon.illuminated;
+    if (detailed) {
+      const pole = moon.north ?? [0, 1, 0], nx = dot(pole, xAxis), ny = dot(pole, yAxis), n = Math.hypot(nx, ny) || 1;
+      uniforms["north"]!.value = [nx / n, ny / n];
+      uniforms["light"]!.value = moonShine(frame.lighting);
+    }
     this.mesh.visible = true;
     list.push(this.mesh);
     canvas.dataset["moon"] = "1";
@@ -106,6 +115,7 @@ export class MoonDisc {
   dispose(): void {
     this.geometry.dispose();
     this.material.dispose();
+    this.surface.dispose();
   }
 }
 

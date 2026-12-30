@@ -2,12 +2,21 @@ import { roomMetre } from "./flat-furniture.ts";
 import type { Mesh, RawShaderMaterial } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 
+import { chargedPhone } from "./flat-household.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 const pearl = 0xe9e4da, paper = 0xece1c3, steel = 0xb9c4cc, teal = 0x426b70, red = 0xb14f35;
 
-function breakfast() {
+function breakfast(width: number, back: number) {
   const p = new Pieces();
+  // Place settings face each other across the short ends of the table.
+  for (const x of [-width, width]) {
+    p.vessel(pearl, x, back, [[.002, .003], [.084, .003], [.105, .011], [.143, .024],
+      [.145, .028], [.141, .031], [.104, .02], [.082, .012], [.002, .012]], 1, 1);
+    p.ring(teal, x, .029, back, .138, .002);
+    p.eased(0xc28646, x, .023, back, .107, .019, .096, .007);
+    p.eased(0xf0c782, x, .033, back, .093, .003, .084, .001);
+  }
   // A gourd, a metal straw and an enamel flask with its screw cap.
   p.ring(0x51341d, -.11, .006, .08, .036, .005);
   p.round(0x825131, -.11, .048, .08, .047, .047, .047);
@@ -28,26 +37,6 @@ function breakfast() {
   p.box(paper, .115, .003, .085, .152, .006, .176);
   for (let i = 0; i < 6; i++) p.box(0x847962, .099, .0064, .037 + .012 * i, .086 - .014 * Math.sin(i), .0005, .001);
   for (const x of [.173, .183]) p.cylinder(x < .18 ? red : teal, x, .011, .092, .003, .003, .132, Math.PI / 2);
-  return p;
-}
-
-function hallway() {
-  const p = new Pieces();
-  // Two pleated face coverings with a folded edge and elastic loops, laid by the keys.
-  for (const [i, x] of [-.096, .096].entries()) {
-    const cloth = i ? 0x6697ad : 0x9abdc5;
-    p.box(cloth, x, .004, .117, .123, .007, .071);
-    for (let n = -1; n <= 1; n++) p.box(0xb8d4db, x, .009, .117 + n * .016, .118, .003, .005);
-    for (const side of [-1, 1]) {
-      p.box(pearl, x + side * .06, .008, .117, .005, .006, .071);
-      p.ring(pearl, x + side * .062, .002, .117, .028, .0015);
-    }
-  }
-  p.ring(steel, .147, .003, -.081, .016, .002);
-  p.box(steel, .154, .004, -.048, .009, .004, .051);
-  p.box(0x343233, .146, .009, -.064, .023, .009, .02);
-  p.box(0x272326, -.186, .008, -.111, .067, .014, .124);
-  p.box(0x42494e, -.186, .015, -.111, .063, .001, .107);
   return p;
 }
 
@@ -86,8 +75,15 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Mesh[] {
   const table = flat.fixtures.find(f => f.name === "dining-table");
   const bed = flat.beds[0]?.plan.keeper;
   const tableTop = bed && table ? .75 * roomMetre(flat) / table.scale[1]! : .76;
-  if (table) set(table, breakfast(), tableTop, Math.min(table.scale[0]!, table.scale[2]! * .58), table.scale[2]! * .29);
+  if (table) {
+    const unit = Math.min(table.scale[0]!, table.scale[2]! * .58), forward = table.scale[2]! * .29;
+    set(table, breakfast(.434 * table.scale[0]! / unit, -forward / unit), tableTop, unit, forward);
+  }
   const low = flat.fixtures.find(f => f.name === "coffee-table");
-  if (low) set(low, hallway(), .45, Math.min(low.scale[0]! * 1.8, low.scale[2]!));
+  if (low) {
+    const phone = new Pieces();
+    chargedPhone(phone);
+    set(low, phone, .45, Math.min(low.scale[0]! * 1.8, low.scale[2]!));
+  }
   return room;
 }
