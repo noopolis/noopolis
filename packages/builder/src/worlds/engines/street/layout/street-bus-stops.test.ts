@@ -44,3 +44,13 @@ it("a bus held up by traffic dwells at its stop when it gets there and catches u
   assert.ok(stood > 9 && stood < 12, `stood ${stood.toFixed(1)} s of 10`);
   assert.ok(Math.abs(last) * CITY_UNIT < 3, `still ${(last * CITY_UNIT).toFixed(1)} m behind`);
 });
+
+it("a bus that ends where another one stands queues behind it on its line, not beside it on the pavement", () => {
+  const laneZ = .56 * PEOPLE_SCALE, clock = roadClock(), at = (x: number, id: string): RoadTrafficPose => ({ id, mode: "bus", at: [x, ROAD_Y, laneZ], heading: 0, scale: PEOPLE_SCALE, waiting: true });
+  const view = buildSessionRoadTraffic({ signals: [] as never, road: { nodes: nodes.join(","), links: links.join(","), halves: links.map(() => "4").join("") } })!;
+  const road = clock({ renderTick: 0, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: { from: 0, every: 60, counts: { car: Array(16).fill(0) } } } });
+  const out = appendRoadTrafficPoses(view, [at(200, "line-bus/1"), at(198, "line-bus/2")], { seed: "queue", ...road }, [-1e6, 1e6, -1e6, 1e6], road.tick, PEOPLE_SCALE, "city");
+  const [first, second] = ["line-bus/1", "line-bus/2"].map((id) => out.find((p) => p.id === id)!.at!);
+  assert.ok(Math.abs(second![2]! - laneZ) < .05, `it stands ${((second![2]! - laneZ) * CITY_UNIT).toFixed(1)} m beside its line`);
+  assert.ok((first![0]! - second![0]!) * CITY_UNIT > 8.4, `only ${((first![0]! - second![0]!) * CITY_UNIT).toFixed(1)} m behind`);
+});
