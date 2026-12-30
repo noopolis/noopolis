@@ -137,13 +137,13 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       total += pose.getAttribute("position").count;
       corners += pose.index!.count;
     }
-    return { levels, place: frame(m), slot: replacement?.slot };
+    return { levels, place: frame(m), slot: replacement?.slot, isGable: name === "gable" || name === "french-gable" || name === "german-gable" };
   });
   const pos = new Float32Array(total * 3), norm = new Int8Array(total * 3), tangent = new Uint16Array(total * 4);
   const uv = new Uint16Array(total * 2), tint = new Uint8Array(total * 4), index = new Uint32Array(corners);
   const v = new Vector3(), n = new Vector3(), t = new Vector3();
   let first = 0, next = 0;
-  for (const [id, { levels, place, slot }] of groups.entries()) {
+  for (const [id, { levels, place, slot, isGable }] of groups.entries()) {
     const part = parts[id]!;
     if (part.ionic) continue;
     const rotation = new Matrix3().getNormalMatrix(place);
@@ -174,7 +174,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
           uv[k * 2 + 1] = packUint16(tex.getY(i));
         }
         tint[k * 4] = finish;
-        tint[k * 4 + 1] = Math.round(skyOf(id, v.y) * (!tan && light ? light.getX(i) : 1) * 255);
+        tint[k * 4 + 1] = Math.round((isGable ? (light ? light.getX(i) : 1) : skyOf(id, v.y) * (!tan && light ? light.getX(i) : 1)) * 255);
         tint[k * 4 + 2] = seed;
         tint[k * 4 + 3] = 254;
       }

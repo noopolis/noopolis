@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
 import { fittedCarvings } from "./landmark-carvings.ts";
 import { portrait, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
+import { stoneFragmentShader } from "./landmark-stone-shader.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: "noImages", loadMaterial: async () => new MeshStandardMaterial() }));
@@ -307,5 +308,55 @@ it("keeps all four seated carvings clear of the actual bowls and pedestal at eve
       }
       expect(count, name).toBe(0);
     }
+  }
+});
+
+it("binds sculpted gable stone strictly to portrait slots with zero height checks and keeps phone sun hollows", () => {
+  const start = stoneFragmentShader.indexOf("else if(kind==PLASTER||kind==RELIEF)");
+  const end = stoneFragmentShader.indexOf("else if(kind==STATUE)", start);
+  expect(start).toBeGreaterThan(0);
+  expect(end).toBeGreaterThan(start);
+  const reliefBlock = stoneFragmentShader.slice(start, end);
+  const gableLine = stoneFragmentShader.split("\n").find((l) => l.includes("bool hall=") && l.includes("gable=")) ?? "";
+  expect(gableLine.length).toBeGreaterThan(20);
+  expect(reliefBlock).not.toMatch(/vOwn\.y\s*[<>]/);
+  expect(reliefBlock).toContain("vKind.y==(hall?255:248)");
+  expect(gableLine).not.toMatch(/vOwn\.y\s*[<>]/);
+  expect(gableLine).toContain("vKind.y==(hall?255:248)");
+  expect(stoneFragmentShader).toContain("clamp(vOpen,.25,1.)");
+  expect(stoneFragmentShader).toContain("if(gable)open=.88;else if(kind==RELIEF&&!niche&&!hall)open=.55+.45*open;");
+});
+
+it("keeps every non-gable relief uniform foot to head", async () => {
+  const specs = [
+    { building: "deutscher-dom-near", site: "german-gable", slotSeed: 248 },
+    { building: "franzoesischer-dom-near", site: "french-gable", slotSeed: 248 },
+    { building: "konzerthaus-near", site: "gable", slotSeed: 255 },
+  ] as const;
+  for (const s of specs) {
+    const { meshes: [baseMesh] } = await read(s.building);
+    const casts = baseMesh!.userData["casts"] as readonly (readonly [string, ...number[]])[];
+    const gableId = casts.findIndex(([name]) => name === s.site);
+    expect(gableId, s.site).toBeGreaterThanOrEqual(0);
+    const c = baseMesh!.geometry.getAttribute("color")!;
+    const p = baseMesh!.geometry.getAttribute("position")!;
+    // Every non-gable RELIEF vertex (east-porch plaques and unchanged side/back gables) must stay < portraitSeed foot to head.
+    let otherReliefVerts = 0, gableVerts = 0;
+    for (let i = 0; i < c.count; i++) {
+      const finish = Math.round(c.getX(i) * 255), seed = Math.round(c.getZ(i) * 255), castId = Math.round(c.getW(i) * 255);
+      if (castId === gableId) {
+        expect(seed, `${s.building} coarse gable seed`).toBe(s.slotSeed);
+        gableVerts++;
+      } else if (finish === 13) {
+        expect(seed, `${s.building} non-gable relief site ${castId}`).toBeLessThan(portraitSeed);
+        otherReliefVerts++;
+      } else if (finish === 2 && seed === 255) {
+        expect(s.building, "only hall tympanum plaster uses slot 255").toBe("konzerthaus-near");
+        expect(p.getX(i)).toBeGreaterThan(29.5);
+        expect(p.getY(i)).toBeGreaterThan(19.5);
+      }
+    }
+    expect(gableVerts).toBeGreaterThan(400);
+    expect(otherReliefVerts).toBeGreaterThan(500);
   }
 });

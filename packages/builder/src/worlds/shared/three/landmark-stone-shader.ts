@@ -203,7 +203,7 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=1.-(.20+.12*recess)*dirt-.35*seam-.19*recess;
     c=mix(c,vec3(dot(c,vec3(.30,.57,.13))),dirt);
   }else if(kind==PLASTER||kind==RELIEF){
-    bool gf=kind==RELIEF&&vKind.z==254&&vOwn.y>10.,hf=hall&&kind==PLASTER&&vOwn.x>29.4&&vOwn.y>19.5;
+    bool gf=kind==RELIEF&&vKind.y==(hall?255:248),hf=hall&&kind==PLASTER&&vKind.y==255;
     if(gf||hf)c=(hall?vec3(.88,.81,.69)*(hf?.92:1.):vec3(.82,.75,.63))*stoneTint;
     c=weathered(c,kind==RELIEF?vec2(vOwn.x+vOwn.z,vOwn.y):wall,n,gf||hf?.12:.4);
   }else if(kind==STATUE){
@@ -276,15 +276,15 @@ void main(){
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine)*reliefLight;
-  bool hf=floodBands[1].x<25.&&kind==PLASTER&&vOwn.x>29.4&&vOwn.y>19.5,gable=(kind==RELIEF&&vKind.z==254&&vOwn.y>10.)||hf;
+  bool hall=floodBands[1].x<25.,hf=hall&&kind==PLASTER&&vKind.y==255,gf=kind==RELIEF&&vKind.y==(hall?255:248),gable=gf||hf;
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
-  if(vKind.z==254&&abs(vCastTangent.w)>.5){float ao=clamp(abs(vCastTangent.w)-1.,.26,1.);ink*=gable?mix(.31,1.,smoothstep(.25,.95,ao)):ao;}
+  if(gf){float ao=abs(vCastTangent.w)>.5?clamp(abs(vCastTangent.w)-1.,.25,1.):clamp(vOpen,.25,1.);ink*=mix(.28,1.,smoothstep(.25,.95,ao));}else if(vKind.z==254&&abs(vCastTangent.w)>.5)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
   if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85); if(!niche&&!gable&&kind==RELIEF)ink*=.88;
   vec3 lit=sunShade(ink,N,false,shadowVis);
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
-  if(floodBands[1].x<25.&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE||(kind==RELIEF&&vOwn.x>29.5)))open=.24+.76*open;
-  if(gable)open=hf||abs(vCastTangent.w)>.5?.64+.36*open:.38+.62*open;
+  if(hall&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE||(kind==RELIEF&&vOwn.x>29.5)))open=.24+.76*open;
+  if(gable)open=.88;else if(kind==RELIEF&&!niche&&!hall)open=.55+.45*open; // A carved front sees the sky of its wall, not of the gap behind it.
   if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
