@@ -33,7 +33,7 @@ type Dress = Library["dress"];
 /** What a named agent does that a motion of the library shows; the rest keeps the figure that does it. */
 const shows = (body: RobotBody): boolean => (!body.activity || body.activity in acts || body.activity === "browsing") && !outside.has(body.rest?.act ?? "");
 const dresses = (body: RobotBody | undefined, id: string | undefined, looks?: LiveLooks, dress?: Dress): boolean =>
-  !!id && (!dress || !body?.look?.child && !!dress(id, looks?.periodOutfit?.(id))) && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
+  !!id && (!dress || !body?.look?.child && !looks?.child?.(id) && !!dress(id, looks?.periodOutfit?.(id))) && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
   && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
 
 export const actOf = (moving: boolean, activity: string | undefined, seated = false): Act => seated ? "sit" : moving ? "walk" : acts[activity ?? ""] ?? "stand";
