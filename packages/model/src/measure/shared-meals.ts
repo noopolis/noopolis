@@ -43,6 +43,38 @@ export function sharedMeals(trace: BehaviorTrace) {
       overlaps.set(key, pair);
     }
   }
-  return { intervals, pairs: [...overlaps.values()], opportunities: mealOpportunities(trace), sharedSec: shared.reduce((n, i) => n + i.seconds, 0),
+  return { intervals, company: company(trace, intervals), pairs: [...overlaps.values()], opportunities: mealOpportunities(trace), sharedSec: shared.reduce((n, i) => n + i.seconds, 0),
     allPresentEatingSec: shared.filter(i => i.present.length === i.eaters.length).reduce((n, i) => n + i.seconds, 0) };
+}
+
+type Interval = { t: number; place: string; room: string; seconds: number; present: string[]; eaters: string[] };
+
+/** Continuous stretches with company in the same room, measured per eater. Count only
+ * prompts and actions strictly inside the stretch. An onset decision can start the meal
+ * or bring the other person in. A bystander might still be busy or out of arm's reach. */
+function company(trace: BehaviorTrace, intervals: Interval[]) {
+  type Visit = { agent: string; place: string; room: string; t: number; until: number; withAnotherEaterSec: number };
+  const last = new Map<string, Visit>(), visits: Visit[] = [];
+  for (const { t, seconds, place, room, present, eaters } of intervals) {
+    if (present.length < 2) continue;
+    for (const agent of eaters) {
+      const key = JSON.stringify([place, room, agent]);
+      let visit = last.get(key);
+      if (visit?.until !== t) {
+        visit = { agent, place, room, t, until: t, withAnotherEaterSec: 0 };
+        last.set(key, visit);
+        visits.push(visit);
+      }
+      visit.until = t + seconds;
+      if (eaters.length > 1) visit.withAnotherEaterSec += seconds;
+    }
+  }
+  return visits.map(v => {
+    const within = (e: { agent: string; t: number }) => e.agent === v.agent && e.t > v.t && e.t < v.until;
+    const prompts = trace.sense.filter(within);
+    return { ...v, clock: formatClock(v.t), seconds: v.until - v.t,
+      firstPromptSec: prompts[0] ? prompts[0].t - v.t : null, prompts: prompts.length,
+      lines: trace.speech.filter(e => e.kind === "say" && within(e)).length,
+      waits: trace.action.filter(e => e.verb === "wait" && e.ok && within(e)).length };
+  }).sort((a, b) => a.t - b.t);
 }

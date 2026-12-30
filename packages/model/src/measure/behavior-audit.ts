@@ -12,6 +12,7 @@ import { actionRecovery } from "./action-recovery.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
 import { reviewOpportunities } from "./interaction-review.ts";
+import { taskDurations } from "./task-durations.ts";
 import { sharedMeals } from "./shared-meals.ts";
 import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
@@ -234,7 +235,7 @@ export function auditBehavior(trace: BehaviorTrace) {
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
     },
     activity: {
-      meals: sharedMeals(trace), timing: tally(tasks.records.map(t => t.timing ?? "unrecorded")),
+      durations: taskDurations(tasks), meals: sharedMeals(trace), timing: tally(tasks.records.map(t => t.timing ?? "unrecorded")),
       frames: body?.frames ?? null,
       expectedFrames: coverage.ticks, cast: coverage.cast, incompleteActors: coverage.incomplete,
       tasks: tasks.records, orphanTaskIds: tasks.orphanTaskIds, outcomes: tally(tasks.records.map(t => t.status)), errors: tasks.errors,

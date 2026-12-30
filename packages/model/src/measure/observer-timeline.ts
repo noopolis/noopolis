@@ -96,6 +96,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
     ...audit.checkout.attempts.flatMap(r => r.firstPick === null ? [] : [pair({ earlier: r.firstPick, t: r.t },
       r.agent + " · basket $" + r.pickedTotal + ", charged $" + r.amount + " · " + r.status)]),
+    ...audit.activity.meals.company.filter(r => r.seconds >= 60).map(r => pair({ earlier: r.t, t: r.until - 1 },
+      r.agent + " ate in company for " + r.seconds + "s · " + r.prompts + " prompts, " + r.lines + " lines, " + r.waits + " waits")),
     ...audit.activity.meals.opportunities.map(r => pair({ earlier: r.t, t: Math.min(start + trace.durationSec - 1, r.until) },
       r.agent + " near " + r.firstEater + " eating · " + r.observedSec + "s · " + r.status
       + (r.lastEatingSecAgo !== null ? " · ate " + r.lastEatingSecAgo + "s earlier" : "")

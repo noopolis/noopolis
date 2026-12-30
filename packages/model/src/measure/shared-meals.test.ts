@@ -75,3 +75,16 @@ it("clips partial frames, gaps and departures and can see the prompt on the tick
   expect(trial(span("guest", 6, 20), 37)).toMatchObject({ observedSec: 17, status: "recording-ended" });
   expect(meal(household, [], 37).sharedSec).toBe(7);
 });
+
+it("separates company from joint eating, and an opportunity to speak from speech or waiting", () => {
+  const visits = meal([...household, span("guest", 4, 8), span("guest", 12, 14)], [
+    event(4, "wake", { agent: "a" }), event(5, "wake", { agent: "a" }),
+    event(5, "verb", { agent: "a", verb: "wait", ok: true }), event(7, "say", { agent: "a", text: "Hello." }),
+    event(12, "wake", { agent: "a" }), event(13, "wake", { agent: "b" }),
+  ]).company;
+  expect(visits).toMatchObject([
+    { agent: "a", t: 20, seconds: 40, withAnotherEaterSec: 30, prompts: 1, firstPromptSec: 5, waits: 1, lines: 1 },
+    { agent: "b", t: 30, seconds: 35, withAnotherEaterSec: 30, prompts: 0, firstPromptSec: null, waits: 0, lines: 0 },
+  ]);
+  expect(meal([span("guest", 0, 20), span("a", 0, 4, "eat"), span("a", 6, 8, "eat")]).company.map(v => v.seconds)).toEqual([20, 10]);
+});
