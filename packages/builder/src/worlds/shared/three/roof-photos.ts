@@ -131,22 +131,23 @@ function buildRoofBodiesGeometry(file: RoofPhotoBodiesFile, unit: number): Buffe
 
     const r1 = row[9] ?? 120, g1 = row[10] ?? 120, b1 = row[11] ?? 120;
     const r2 = row[12] ?? 90, g2 = row[13] ?? 90, b2 = row[14] ?? 90;
-    let s1r = c01(r1), s1g = c01(g1), s1b = c01(b1);
-    let s2r = c01(r2), s2g = c01(g2), s2b = c01(b2);
-    let s3r = 0.28, s3g = 0.30, s3b = 0.34;
-    let s4r = 0.72, s4g = 0.70, s4b = 0.67;
-    if (kind === 0) { s3r = 0.45; s3g = 0.31; s3b = 0.26; }
+    const cap = (v: number, hi = 0.56): number => Math.min(hi, c01(v));
+    let s1r = cap(r1), s1g = cap(g1), s1b = cap(b1);
+    let s2r = cap(r2), s2g = cap(g2), s2b = cap(b2);
+    let s3r = 0.24, s3g = 0.26, s3b = 0.30;
+    let s4r = 0.52, s4g = 0.50, s4b = 0.48;
+    if (kind === 0) { s3r = 0.38; s3g = 0.25; s3b = 0.20; }
     else if (kind === 1) {
-      const brightDome = r1 > 155;
-      s1r = c01(r1 * 0.92); s1g = c01(g1 * 0.92); s1b = c01(b1 * 0.88);
-      s2r = brightDome ? c01(r2 * 0.96) : 0.14; s2g = brightDome ? c01(g2 * 0.95) : 0.145; s2b = brightDome ? c01(b2 * 0.90) : 0.155;
-      s3r = brightDome ? s1r * 0.84 : 0.20; s3g = brightDome ? s1g * 0.84 : 0.205; s3b = brightDome ? s1b * 0.82 : 0.21;
+      const frosted = r1 > 155;
+      s1r = cap(r1 * 0.64, 0.44); s1g = cap(g1 * 0.63, 0.43); s1b = Math.min(cap(b1 * 0.60, 0.41), Math.max(0.12, s1r - 0.022));
+      s2r = frosted ? 0.35 : 0.12; s2g = frosted ? 0.355 : 0.135; s2b = frosted ? 0.32 : 0.16;
+      s3r = frosted ? 0.28 : 0.18; s3g = frosted ? 0.285 : 0.19; s3b = frosted ? 0.255 : 0.20;
     }
-    else if (kind === 2) { s1r = 0.22; s1g = 0.225; s1b = 0.23; s2r = 0.065; s2g = 0.072; s2b = 0.082; s3r = 0.14; s3g = 0.145; s3b = 0.155; }
-    else if (kind === 3) { s3r = 0.24; s3g = 0.35; s3b = 0.20; s4r = s1r * 0.72; s4g = s1g * 0.70; s4b = s1b * 0.68; }
-    else if (kind === 4) { s3r = 0.20; s3g = 0.22; s3b = 0.24; s4r = Math.min(0.85, s1r + 0.06); s4g = Math.min(0.85, s1g + 0.06); s4b = Math.min(0.85, s1b + 0.06); }
-    else if (kind === 5) { s2r = s1r * 0.82; s2g = s1g * 0.84; s2b = s1b * 0.86; s3r = 0.16; s3g = 0.20; s3b = 0.26; s4r = c01(r2 * 0.88); s4g = c01(g2 * 0.88); s4b = c01(b2 * 0.86); }
-    else { s1r = c01(r1); s1g = c01(g1); s1b = c01(b1); s2r = c01(r2); s2g = c01(g2); s2b = c01(b2); }
+    else if (kind === 2) { s1r = 0.20; s1g = 0.205; s1b = 0.21; s2r = 0.06; s2g = 0.068; s2b = 0.078; s3r = 0.13; s3g = 0.135; s3b = 0.145; }
+    else if (kind === 3) { s3r = 0.22; s3g = 0.32; s3b = 0.18; s4r = s1r * 0.72; s4g = s1g * 0.70; s4b = s1b * 0.68; }
+    else if (kind === 4) { s1r = Math.max(0.36, cap(r1 * 0.68, 0.44)); s1g = Math.max(0.35, cap(g1 * 0.67, 0.43)); s1b = Math.min(cap(b1 * 0.64, 0.41), s1r - 0.022); s2r = cap(r2 * 0.68, 0.40); s2g = cap(g2 * 0.67, 0.39); s2b = Math.min(cap(b2 * 0.64, 0.37), Math.max(0.12, s2r - 0.022)); s3r = 0.18; s3g = 0.20; s3b = 0.22; s4r = Math.min(0.46, s1r + 0.02); s4g = Math.min(0.45, s1g + 0.02); s4b = Math.min(0.43, s4r - 0.022); }
+    else if (kind === 5) { s2r = s1r * 0.80; s2g = s1g * 0.82; s2b = s1b * 0.84; s3r = 0.14; s3g = 0.17; s3b = 0.22; s4r = cap(r2 * 0.70, 0.50); s4g = cap(g2 * 0.68, 0.48); s4b = Math.min(cap(b2 * 0.64, 0.45), Math.max(0.18, s4r - 0.03)); }
+    else { s1r = cap(r1, 0.52); s1g = cap(g1, 0.52); s1b = cap(b1, 0.52); s2r = cap(r2, 0.52); s2g = cap(g2, 0.52); s2b = cap(b2, 0.52); }
 
     for (let v = 0; v < model.length; v += 6) {
       const px = model[v]! * sx;

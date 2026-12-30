@@ -56,7 +56,7 @@ describe("roof photos", () => {
     vi.unstubAllGlobals();
   });
 
-  it("wires shader photo lookup, wall gate, night dimming, matt clay guard, and zinc/glass highlights", () => {
+  it("wires shader photo lookup, wall gate, night dimming, matte roof guard, and capped body albedos", () => {
     expect(ROOF_PHOTO_MODELS.length).toBeLessThanOrEqual(5);
     for (const model of ROOF_PHOTO_MODELS) {
       expect(model.length).toBeGreaterThan(0);
@@ -65,9 +65,16 @@ describe("roof photos", () => {
     }
     for (let i = 0; i < ROOF_PHOTO_SLOTS; i++) expect(roofCoverChunk).toContain(`uniform sampler2D roofPhotoMap${i};`);
     for (const clause of [
-      "if(nY<=.24)return vec4(0.);", "best.a*=smoothstep(.24,.44,nY);", "photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));",
-      "return mix(proc,photoCol,w);", "vec3 outCol=mix(matShaded,baseShaded,w);", "if(cover>3.5){", "if(lo>.76&&(hiC-lo)<.14)",
+      "if(nY<=.22)return vec4(0.);", "best.a*=smoothstep(.22,.34,nY);", "photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));",
+      "return mix(proc,photoCol,w);", "return mix(matShaded,baseShaded,w);",
+      "bool isClayPhoto=photoCol.r>photoCol.g*1.24&&photoCol.r>photoCol.b*1.38;",
+      "float headLap=smoothstep(0.,.17,f);", "float sideGap=smoothstep(0.,.07,u)*(1.-smoothstep(.93,1.,u));",
+      "float ribDark=1.-smoothstep(0.,.065,u);", "float lapDark=1.-smoothstep(0.,.055,sv);",
+      "float gravelW=smoothstep(.10,.21,lum);", "float nearSeam=1.-smoothstep(.016,.064,pxSize);",
     ]) expect(roofCoverChunk).toContain(clause);
+    // Photo-textured roofs stay strictly matte: no HDR flat/zinc white-spot boost and no glossy procedural proc/base streaks.
+    expect(roofCoverChunk).not.toContain("*4.2*");
+    expect(roofCoverChunk).not.toContain("proc/max(base");
     expect(sceneFragmentShader).toContain("shaded=roofPhotoShade(shaded,roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis),ink,lightPoint,N.y,cover,shadowVis);");
   });
 
@@ -115,6 +122,14 @@ describe("roof photos", () => {
     surface.update(frameAt("amsterdam", 20.0, -50, -130), "detailed", renderer);
     expect(surface.bodyFade()).toBe(1);
     expect(surface.uniforms.roofPhotoFades.value[0]).toBe(1);
+    // All roof body vertex colors stay below blown-white threshold (<= 0.58) so skylights and HVAC never glow white on flat roofs.
+    for (const geo of surface.bodies()) {
+      const col = geo.getAttribute("color");
+      expect(col).toBeDefined();
+      for (let i = 0; i < col.count; i++) {
+        expect(Math.max(col.getX(i), col.getY(i), col.getZ(i))).toBeLessThanOrEqual(0.58);
+      }
+    }
 
     const texBefore = texDispose.mock.calls.length, geoBefore = geoDispose.mock.calls.length;
     surface.update(frameAt("amsterdam", 3.5, -50, -130), "detailed", renderer);

@@ -87,9 +87,9 @@ float roofNoise(vec2 q){
   return mix(mix(roofHash(i),roofHash(i+vec2(1.,0.)),w.x),mix(roofHash(i+vec2(0.,1.)),roofHash(i+1.),w.x),w.y);
 }
 // Samples up to 6 whole-house roof photo tiles (each house belongs to exactly one tile inside its padded box,
-// so no tile border ever cuts through a roof). Strictly gated off vertical walls (nY <= 0.24).
+// so no tile border ever cuts through a roof). Strictly gated off vertical walls (nY <= 0.22).
 vec4 sampleRoofPhoto(vec3 p,float nY){
-  if(nY<=.24)return vec4(0.);
+  if(nY<=.22)return vec4(0.);
   vec4 best=vec4(0.);
   vec2 ruv; vec4 s; float a;
   if(roofPhotoFades[0]>.001){ruv=(p.xz-roofPhotoFrames[0].xy)*roofPhotoFrames[0].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap0,ruv);a=s.a*roofPhotoFades[0];if(a>best.a)best=vec4(s.rgb,a);}}
@@ -98,59 +98,115 @@ vec4 sampleRoofPhoto(vec3 p,float nY){
   if(roofPhotoFades[3]>.001){ruv=(p.xz-roofPhotoFrames[3].xy)*roofPhotoFrames[3].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap3,ruv);a=s.a*roofPhotoFades[3];if(a>best.a)best=vec4(s.rgb,a);}}
   if(roofPhotoFades[4]>.001){ruv=(p.xz-roofPhotoFrames[4].xy)*roofPhotoFrames[4].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap4,ruv);a=s.a*roofPhotoFades[4];if(a>best.a)best=vec4(s.rgb,a);}}
   if(roofPhotoFades[5]>.001){ruv=(p.xz-roofPhotoFrames[5].xy)*roofPhotoFrames[5].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap5,ruv);a=s.a*roofPhotoFades[5];if(a>best.a)best=vec4(s.rgb,a);}}
-  best.a*=smoothstep(.24,.44,nY);
+  best.a*=smoothstep(.22,.34,nY);
   return best;
 }
 // Blends orthorectified, de-lit roof photo detail onto real roof planes in Detailed look (0 effect when inactive).
-// At close range (60-80 m), mixes zero-mean slope-aligned tile courses, slate joints, zinc seams, and flat granule grain
-// so steep slopes show clear rows of tiles and flat roofs show crisp matte texture without enlarging the 2048 texture.
+// The photo gives true roof colour and real large features (patches, moss, skylights); from ~100 m down to near
+// (25-40 m), smoothly blends sharp procedural material detail (pantile courses, staggered slate shingles,
+// standing-seam zinc, straight 1 m bitumen roll seams and crushed gravel) in the colour of the photo, with
+// zero jump as the camera descends and zero glazed specular stripes or white-spot injection.
 vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,float near,float s,float t,float fs,float ft){
-  float slopeGate=1.-smoothstep(2.6,3.6,tilt);
-  if(slopeGate<=.001||nY<=.24)return proc;
+  float slopeGate=1.-smoothstep(3.2,4.2,tilt);
+  if(slopeGate<=.001||nY<=.22)return proc;
   vec4 rp=sampleRoofPhoto(p,nY);
   float w=rp.a*slopeGate;
   if(w<=.001)return proc;
   vec3 photoCol=rp.rgb;
-  if(cover<4.5){
-    // Steep pitched roofs (pantile, glazed, slate, zinc): crisp zero-mean tile/slate rows and seams at 60 m and 80 m angle.
-    vec3 micro=clamp(proc/max(base,vec3(.06)),.70,1.30);
-    float steepBoost=mix(.55,1.,smoothstep(.20,.75,tilt));
-    photoCol*=mix(vec3(1.),micro,mix(.26,.88,near)*steepBoost);
-    if(cover<2.5){
-      float rowVis=(1.-smoothstep(.36,.95,fs/${g(PANTILE[0]!)}))*steepBoost*(1.-near*.65);
-      photoCol*=1.+.13*sin(s/${g(PANTILE[0]!)}*6.2832)*rowVis;
-    } else if(cover<3.5){
-      float rowVis=(1.-smoothstep(.36,.95,fs/${g(SLATE[0]!)}))*steepBoost*(1.-near*.65);
-      photoCol*=1.+.10*sin(s/${g(SLATE[0]!)}*6.2832)*rowVis;
+  float pxSize=max(fwidth(p.x),fwidth(p.z));
+  float lum=dot(photoCol,vec3(.2126,.7152,.0722));
+  bool isFlat=nY>.90||cover>=4.5;
+  if(!isFlat){
+    float steepBoost=mix(.65,1.,smoothstep(.15,.55,tilt));
+    bool isClayPhoto=photoCol.r>photoCol.g*1.24&&photoCol.r>photoCol.b*1.38;
+    bool isCopper=photoCol.g>photoCol.r*1.12&&photoCol.b>photoCol.r*1.04;
+    bool isZinc=!isClayPhoto&&(abs(cover-4.)<.5||isCopper);
+    if(isClayPhoto||(!isZinc&&cover<2.5)){
+      // Clay & dark pantiles: curved Dutch S-tile flutes, sharp horizontal course head-laps & natural per-tile tone.
+      float rowVis=(1.-smoothstep(.16,.68,fs/${g(PANTILE[0]!)}))*steepBoost;
+      float colVis=(1.-smoothstep(.16,.68,ft/${g(PANTILE[1]!)}))*steepBoost;
+      float cols=t/${g(PANTILE[1]!)}, u=fract(cols);
+      float wave=sin(6.2832*u);
+      float crown=smoothstep(-.45,.88,wave);
+      float trough=1.-smoothstep(0.,.17,abs(u-.75));
+      float rows=s/${g(PANTILE[0]!)}+.18*(.5+.5*wave), f=fract(rows);
+      float headLap=smoothstep(0.,.17,f);
+      float tileId=roofHash(vec2(floor(cols),floor(rows)));
+      float fineVis=(1.-smoothstep(.008,.032,pxSize))*steepBoost;
+      float grain=(roofNoise(vec2(s,t)*54.)-.5)*.06*fineVis;
+      float pat=mix(1.,mix(.70,1.07,headLap),rowVis)*mix(1.,.93+.13*crown-.12*trough,colVis)*(1.+(tileId-.5)*.14*min(rowVis,colVis)+grain);
+      photoCol*=pat;
+      if(isClayPhoto){
+        float warm=(tileId-.5)*.06*min(rowVis,colVis);
+        photoCol*=vec3(1.+warm,1.,1.-warm);
+      }
+    } else if(isZinc){
+      // Standing-seam zinc / copper: crisp narrow parallel raised seams & subtle horizontal cross-locks.
+      float seamVis=(1.-smoothstep(.14,.62,ft/${g(SEAM)}))*steepBoost;
+      float crossVis=(1.-smoothstep(.08,.36,fs/1.35))*steepBoost;
+      float u=fract(t/${g(SEAM)}), cf=fract(s/1.35);
+      float ribDark=1.-smoothstep(0.,.065,u);
+      float ribLight=smoothstep(.055,.085,u)*(1.-smoothstep(.085,.13,u));
+      float crossLap=1.-smoothstep(0.,.018,cf);
+      float panVar=(roofHash(vec2(floor(t/${g(SEAM)}),3.))-.5)*.09*seamVis;
+      photoCol*=(1.+(panVar-.22*ribDark+.09*ribLight)*seamVis)*(1.-.11*crossLap*crossVis);
     } else {
-      float seamVis=(1.-smoothstep(.32,.88,ft/${g(SEAM)}))*steepBoost*(1.-near*.65);
-      photoCol*=1.+.10*sin(t/${g(SEAM)}*6.2832)*seamVis;
+      // Natural matte slate: crisp staggered running-bond shingles, dark horizontal lap & vertical side gaps.
+      float rowVis=(1.-smoothstep(.16,.68,fs/${g(SLATE[0]!)}))*steepBoost;
+      float colVis=(1.-smoothstep(.16,.68,ft/${g(SLATE[1]!)}))*steepBoost;
+      float rows=s/${g(SLATE[0]!)}, row=floor(rows), f=fract(rows);
+      float cols=t/${g(SLATE[1]!)}+.5*mod(row,2.), u=fract(cols);
+      float headLap=smoothstep(0.,.15,f);
+      float sideGap=smoothstep(0.,.07,u)*(1.-smoothstep(.93,1.,u));
+      float shId=roofHash(vec2(floor(cols),row));
+      float fineVis=(1.-smoothstep(.008,.032,pxSize))*steepBoost;
+      float cleft=(roofNoise(vec2(s*24.,t*64.))-.5)*.06*fineVis;
+      float pat=mix(1.,mix(.66,1.06,headLap),rowVis)*mix(1.,mix(.74,1.03,sideGap),colVis)*(1.+(shId-.5)*.16*min(rowVis,colVis)+cleft);
+      photoCol*=pat;
     }
   } else {
-    // Flat roofs (bitumen/gravel): bandwidth-limited matte granule & felt-roll seam micro-grain (crisp at 60-80 m, shimmer-free at 150 m).
-    float pxSize=max(fwidth(p.x),fwidth(p.z));
-    float nearG1=1.-smoothstep(.022,.058,pxSize), nearG2=1.-smoothstep(.010,.038,pxSize);
-    float g1=roofNoise(p.xz*19.)-0.5, g2=roofNoise(p.xz*43.+vec2(3.1,7.4))-0.5;
-    float grain=1.+g1*.15*nearG1+g2*.11*nearG2;
-    vec3 micro=clamp(proc/max(base,vec3(.06)),.86,1.14);
-    photoCol*=mix(vec3(1.),micro,.35)*grain;
+    // Flat roofs: straight 1 m bitumen roll seams, crisp crushed gravel aggregate & sharp-bordered wear marks.
+    // Smoothly fades in from ~100 m down to 25 m (zero jump, zero effect on 150 m nadir).
+    vec2 fp=vec2(p.x*.914+p.z*.407,-p.x*.407+p.z*.914);
+    bool isSedum=photoCol.g>photoCol.r*1.12&&photoCol.g>photoCol.b*1.08;
+    float nearSeam=1.-smoothstep(.016,.064,pxSize);
+    float nearG1=1.-smoothstep(.012,.054,pxSize);
+    float nearG2=1.-smoothstep(.006,.028,pxSize);
+    if(isSedum){
+      float veg=(roofNoise(fp*18.)-.5)*.18*nearG1+(roofNoise(fp*46.+vec2(3.1,7.4))-.5)*.14*nearG2;
+      photoCol*=1.+veg;
+    } else {
+      float gravelW=smoothstep(.10,.21,lum);
+      float stripU=fp.x/${g(STRIP)}, sv=fract(stripU), sid=floor(stripU);
+      float crossV=fp.y/2.6+.5*mod(sid,2.), cv=fract(crossV);
+      float lapDark=1.-smoothstep(0.,.055,sv);
+      float lapLip=smoothstep(.05,.075,sv)*(1.-smoothstep(.075,.11,sv));
+      float crossDark=1.-smoothstep(0.,.018,cv);
+      float stripVar=(roofHash(vec2(sid,floor(crossV)))-.5)*.09;
+      float bitMicro=(roofNoise(fp*48.+vec2(1.9,5.3))-.5)*.10*nearG2;
+      float bitPat=1.+(stripVar-.24*lapDark+.07*lapLip-.14*crossDark)*nearSeam+bitMicro;
+      // Crushed gravel ballast: sharp multi-scale stone pebbles (zero blurry clouds).
+      float peb1=(roofHash(floor(fp*32.))-.5)*.22*nearG1;
+      float peb2=(roofHash(floor(fp*68.+vec2(5.3,9.1)))-.5)*.18*nearG2;
+      float pebBase=(roofNoise(fp*14.+vec2(2.7,4.1))-.5)*.10*nearG1;
+      float gravPat=1.+peb1+peb2+pebBase-.08*lapDark*nearSeam;
+      // Crisp clear-bordered mineral/puddle contour edge (never fuzzy fog).
+      float pudN=roofNoise(fp*1.25+vec2(4.2,1.8));
+      float pudRing=(smoothstep(.60,.64,pudN)-smoothstep(.64,.70,pudN))*-.08*nearSeam;
+      photoCol*=mix(bitPat,gravPat,gravelW)+pudRing;
+    }
   }
   photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));
   return mix(proc,photoCol,w);
 }
-// Suppresses wet-glass broad specular/Fresnel smears from roofMaterialResponse on photo-textured roofs (preserving crisp
-// matte clay/slate tiles and flat surfaces at oblique 80 m angles) and restores sunlit reflectance strictly on neutral
-// zinc (cover 4) and glass skylights (cover 5, low chroma) above 0.76, never on clay tiles.
+// Keeps photo-textured roofs strictly matte (suppressing broad Fresnel sky reflections and specular glints from
+// roofMaterialResponse across all covers so clay stays rich orange-brown, slate stays dark grey, and flat roofs
+// have no blown white spots at 40-80 m oblique angles).
 vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,float cover,float shadowVis){
   if(cover<.5||cover>5.5)return matShaded;
   float w=sampleRoofPhoto(p,nY).a;
   if(w<=.001)return matShaded;
-  vec3 outCol=mix(matShaded,baseShaded,w);
-  if(cover>3.5){
-    float lo=min(ink.r,min(ink.g,ink.b)), hiC=max(ink.r,max(ink.g,ink.b));
-    if(lo>.76&&(hiC-lo)<.14) outCol+=max(ink-vec3(.76),vec3(0.))*4.2*(.20+.80*shadowVis)*(1.-clamp(nightGlow,0.,1.))*w;
-  }
-  return outCol;
+  return mix(matShaded,baseShaded,w);
 }
 // A roof's colour at p: courses up the slope (s, along it) and tiles across it (t).
 vec3 roofSurface(vec3 base,vec3 p,float cover,float nY){
