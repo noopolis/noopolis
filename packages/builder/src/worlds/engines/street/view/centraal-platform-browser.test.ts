@@ -16,7 +16,7 @@ import { captureSimulationStep, readyTick } from "../../../../../scripts/time-dr
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { trackUnder } from "../layout/centraal-tracks-test-support.ts";
 import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
-import { analyzeStationManifestBalance, assertStationManifestBalance, type ManifestStep } from "./centraal-manifest-balance.ts";
+import { analyzeStationManifestBalance, assertStationManifestBalance, type ManifestStep } from "./centraal-manifest-test-support.ts";
 
 const viewport = { width: 1440, height: 900 };
 const startMinute = 7 * 60 + 45, ticksPerMinute = 4, lastTick = 160;
