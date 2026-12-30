@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
 import { openingReuse, openingShown } from "../../src/measure/repeated-openings.ts";
 import { joinedContributions, joinedPhraseProfile, phraseReuse } from "../../src/measure/phrase-reuse.ts";
+import { sharedCounts } from "../../src/measure/shared-wording.ts";
 import { pairedRepetition, pairCounts } from "../../src/measure/paired-repetition.ts";
 import { spokenAddress } from "../../src/measure/named-listeners.ts";
 import { textArtifact } from "../../src/measure/visible-text.ts";
@@ -65,9 +66,29 @@ function clips(lines: readonly ContextLine[], seconds: number) {
   return windows.map(window => {
     const { eligible, opportunities, spans, rows } = phraseReuse(window);
     return { lines: window.length, eligible, opportunities, spans, hits: rows.length,
+      shared: sharedCounts(window), joinedShared: sharedCounts(joinedContributions(window)),
       pairs: pairCounts(window), joinedPairs: pairCounts(joinedContributions(window)),
       identical: rows.filter(r => r.identical).length, joined: joinedPhraseProfile(window) };
   });
+}
+
+function testShared(lines: readonly ContextLine[]) {
+  let recovered = 0, identical = 0, sameSpeaker = 0, otherRoom = 0, late = 0, tied = 0;
+  for (const line of lines) {
+    const next = { ...line, start: line.start + 30, speaker: "other/" + line.speaker };
+    const count = (change: Partial<ContextLine>) => sharedCounts([line, { ...next, ...change }]);
+    recovered += count({ text: "Yes, " + next.text }).hits;
+    identical += count({}).identical;
+    sameSpeaker += count({ speaker: line.speaker }).hits;
+    otherRoom += count({ room: "other/" + line.room }).hits;
+    late += count({ start: next.start + 1 }).hits;
+    tied += count({ start: line.start }).hits;
+  }
+  const natural = sharedCounts(lines);
+  assert.equal(natural.eligible, recovered);
+  assert.equal(natural.eligible, identical);
+  assert(!sameSpeaker && !otherRoom && !late && !tied);
+  return { ...natural, recovered, identicalControls: identical, sameSpeaker, otherRoom, late, tied };
 }
 
 function testPairRepetition(lines: readonly ContextLine[]) {
@@ -135,7 +156,7 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  return { id, visible, phrases, shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

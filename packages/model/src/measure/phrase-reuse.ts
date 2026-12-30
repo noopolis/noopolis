@@ -72,7 +72,7 @@ export function joinedPhraseProfile(lines: readonly ContextLine[]) {
 
 // A fragment may contain all six words. An ellipsis in a partial
 // receipt is a hole. Never concatenate across it to infer recognition.
-function heard(s: SpeechEvent, id: string, phrase: string) {
+export function heardPhrase(s: SpeechEvent, id: string, phrase: string) {
   const band = s.heardBy?.[id];
   const r = s.receipts?.[id];
   if (!s.heardBy || r?.invalid || band === "pending" || band === "unknown") return "unknown";
@@ -106,8 +106,8 @@ export function repeatedPhrases(trace: BehaviorTrace, prompts: ReturnType<typeof
     const ids = new Set([...Object.keys(first.heardBy ?? {}), ...Object.keys(next.heardBy ?? {}), first.to, next.to]);
     const audience = [...ids].flatMap(id => {
       if (!id || id === first.agent) return [];
-      const initial = source(first) ? heard(first, id, phrase) : "unknown";
-      const later = source(next) ? heard(next, id, phrase) : "unknown";
+      const initial = source(first) ? heardPhrase(first, id, phrase) : "unknown";
+      const later = source(next) ? heardPhrase(next, id, phrase) : "unknown";
       const cue = shown(first, id);
       const reply = cue && chronology.find(r => r.agent === id && before(cue, r) && before(r, next) && shown(r, first.agent));
       return [{ id, initial, later, shown: cue?.clock ?? null, returned: reply?.clock ?? null,
