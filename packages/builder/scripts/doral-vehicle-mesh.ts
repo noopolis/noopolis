@@ -1,7 +1,7 @@
 // Derive each range from the same indexed body. A grille, wheel or glass seam must
 // keep its outline even if that means retaining more faces than the target.
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
-import type { Doc } from "./pack-doral-glb.ts";
+import type { Doc } from "./doral-glb-types.ts";
 import type { LodKey } from "./doral-pack-parts.ts";
 
 const SURFACES = /contactshadow|paint_black|^mat_body|tyre|tire|window|glass|windshield|chrome|mirror/i;

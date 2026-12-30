@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Accessor, Doc, GltfTexture } from "./doral-glb-types.ts";
 import { prepareVehicle } from "./doral-vehicle-mesh.ts";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { PARTS, type LodKey } from "./doral-pack-parts.ts";
@@ -18,32 +19,6 @@ const builderRoot = resolve(here, "..");
 const partsRoot = resolve(process.env["DORAL_PARTS"] ?? "");
 const assetsRoot = resolve(process.env["DORAL_ASSETS"] ?? "");
 const outRoot = join(builderRoot, "public/doral-scene");
-
-interface MeshoptExt {
-  buffer: number; byteOffset?: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string;
-}
-interface View {
-  buffer: number; byteOffset?: number; byteLength: number; byteStride?: number; target?: number;
-  extensions?: { EXT_meshopt_compression?: MeshoptExt; [k: string]: unknown };
-}
-interface Accessor {
-  bufferView?: number; componentType: number; type: string; count: number;
-  sparse?: { indices: { bufferView: number; componentType: number }; values: { bufferView: number } };
-}
-interface GltfTexture { source?: number; sampler?: number; extensions?: Record<string, unknown> }
-interface GltfMaterial {
-  pbrMetallicRoughness?: { baseColorTexture?: { index: number }; metallicRoughnessTexture?: { index: number } };
-  normalTexture?: { index: number }; occlusionTexture?: { index: number }; emissiveTexture?: { index: number };
-}
-export interface Doc {
-  buffers: { uri?: string; byteLength: number; extensions?: Record<string, unknown> }[];
-  bufferViews: View[];
-  accessors: Accessor[];
-  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; targets?: Record<string, number>[] }[] }[];
-  images?: { bufferView: number; mimeType: string; name?: string }[];
-  textures?: GltfTexture[]; materials?: GltfMaterial[];
-  extensionsUsed?: string[]; extensionsRequired?: string[];
-}
 
 type Mode = "ATTRIBUTES" | "TRIANGLES" | "INDICES";
 const componentBytes: Readonly<Record<number, number>> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };

@@ -1,11 +1,10 @@
 // The small villas west of the courts have one portico turned to the footpath.
 // Door centre, end of the landing and tie-in to the path, in metres from the fountain.
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { Surface, surfaceOf } from "../../../shared/three/index.ts";
+import { Surface, surfaceOf, type FacadeStyleId } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { WallStyle } from "../layout/facade-bays.ts";
-import type { Shell } from "./city-backdrop-buildings.ts";
 import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { block } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
@@ -23,7 +22,11 @@ const tile = ["#be6547", "#ae5339", "#ce7754"].map(rgb);
 const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"), teak = rgb("#854a30");
 const gardenGlass = rgb("#263b3d"), brass = rgb("#c59852");
 
-export function villaFinish(shell: Shell): void {
+interface VillaSurface {
+  style: FacadeStyleId; seed: number; wall: Rgb; roof: Rgb; gable?: unknown; spire?: unknown;
+}
+
+export function villaFinish(shell: VillaSurface): void {
   if (shell.style === WallStyle.boat) return;
   shell.wall = plaster[shell.seed % plaster.length]!;
   shell.roof = shell.gable || shell.spire ? tile[shell.seed % tile.length]! : white;

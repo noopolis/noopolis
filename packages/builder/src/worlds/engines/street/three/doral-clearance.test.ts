@@ -1,22 +1,20 @@
 // Check the positions the two renderers actually draw, in metres relative to the fountain.
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
-import { inFootprint, type Point2 } from "../src/worlds/shared/layout/index.ts";
-import { DORAL_PLACEMENTS } from "../src/worlds/shared/three/doral-entrance-placements.ts";
-import { parkingSlotHash } from "../src/worlds/shared/three/doral-aerial-geo.ts";
-import { basins } from "../src/worlds/shared/three/doral-pool.ts";
-import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
-import { useMeasuredDoral } from "../src/worlds/engines/street/layout/doral-venue-test-support.ts";
-import { DetailIndex } from "../src/worlds/engines/street/three/city-detail-index.ts";
-import { LAYERS } from "../src/worlds/engines/street/three/city-ground-layers.ts";
-import { BackdropSink, GroundSink } from "../src/worlds/engines/street/three/city-backdrop-sink.ts";
-import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "../src/worlds/engines/street/three/city-doral-detail.ts";
-import { POOL_SHADES } from "../src/worlds/engines/street/three/doral-umbrellas.ts";
-import { VILLAS, villaPaving } from "../src/worlds/engines/street/three/doral-villas.ts";
-import * as vehicles from "../src/worlds/engines/street/three/city-doral-vehicles.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import { basins, DORAL_PLACEMENTS, parkingSlotHash } from "../../../shared/three/doral-placement-test-support.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { useMeasuredDoral } from "../layout/doral-venue-test-support.ts";
+import { DetailIndex } from "./city-detail-index.ts";
+import { LAYERS } from "./city-ground-layers.ts";
+import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
+import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "./city-doral-detail.ts";
+import { POOL_SHADES } from "./doral-umbrellas.ts";
+import { VILLAS, villaPaving } from "./doral-villas.ts";
+import * as vehicles from "./city-doral-vehicles.ts";
 
 type SurveyRoof = { idx: number; ring10: number[] };
-const survey = JSON.parse(readFileSync(new URL("../public/doral-scene/lidar-site.json", import.meta.url), "utf8")) as {
+const survey = JSON.parse(readFileSync(new URL("../../../../../public/doral-scene/lidar-site.json", import.meta.url), "utf8")) as {
   roofPolys: SurveyRoof[]; townPolys: SurveyRoof[]; trees: number[]; townTrees: number[]; treeStride: number;
   cars: number[]; carKinds: number[]; bays: number[]; lamps: number[];
 };
