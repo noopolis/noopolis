@@ -1,0 +1,45 @@
+import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace } from "./index.ts";
+import { TRACE_METRICS } from "./behavior-invariants.ts";
+
+const home = { agent: "a", place: "flat", room: "living room" };
+const work = { kind: "used", tick: 4, ...home, action: "tune", prop: "cello case", durationSec: 20, taskId: "work" };
+const draft = { kind: "phone-draft", ...home, tick: 8, messageId: "sms", to: "b", characters: 30, typingWpm: 36, durationSec: 10 };
+function pair(task = work, typing = draft, end = 32, cancelAt?: number, interruptedAt?: number) {
+  const events = [
+    { ...home, tick: 0, kind: "arrive" },
+    task, typing,
+    { ...task, kind: "task_end", tick: interruptedAt ?? task.tick + task.durationSec, status: interruptedAt === undefined ? "completed" : "interrupted" },
+    { ...typing, kind: cancelAt === undefined ? "phone" : "phone-cancel", tick: cancelAt ?? typing.tick + 10, text: "x".repeat(30), composed: true },
+  ];
+  return buildBehaviorTrace({ worldEvents: events.filter(e => e.tick < end).sort((a, b) => a.tick - b.tick),
+    durationSec: end, simSecondsPerTick: 1 });
+}
+
+it.each([["cello case", "tune"], ["cello case", "practice"], ["cello case", "play"], ["sewing table", "sew mask"],
+  ["sewing table", "hem"], ["table", "cut cardboard"], ["window", "applaud"], ["sink", "wash hands"]] as const)(
+  "does not credit the full %s work period while typing during %s", (prop, action) => {
+    const trace = pair({ ...work, prop, action });
+    expect(auditBehavior(trace).activity.typing).toMatchObject([{ seconds: 10, exclusive: true, taskId: "work", messageId: "sms" }]);
+    expect(TRACE_METRICS["task-integrity"](trace)).toMatchObject({ ok: false, violations: 1 });
+  });
+
+it("counts only the intersecting observed intervals, including cancellations and cutoff", () => {
+  const see = (trace: ReturnType<typeof pair>) => auditBehavior(trace).activity.typing.map(x => x.seconds);
+  expect(see(pair(work, draft, 13))).toEqual([5]);
+  expect(see(pair(work, draft, 32, 12))).toEqual([4]);
+  expect(see(pair(work, draft, 32, undefined, 9))).toEqual([1]);
+  expect(see(pair(work, draft, 32, undefined, 8))).toEqual([]);
+  expect(see(pair({ ...work, tick: 15 }))).toEqual([3]);
+  expect(see(pair({ ...work, tick: 18 }))).toEqual([]);
+  expect(see(pair(work, { ...draft, tick: 24 }))).toEqual([]);
+  expect(see(pair(work, { ...draft, agent: "b", to: "a" }))).toEqual([]);
+});
+
+it("keeps ambiguous activity overlap available for review without treating it as a violation", () => {
+  for (const [prop, action] of [["desk", "use laptop"], ["window", "look outside"], ["radio", "play"], ["table", "eat"]] as const) {
+    const trace = pair({ ...work, prop, action });
+    expect(auditBehavior(trace).activity.typing).toMatchObject([{ seconds: 10, exclusive: false }]);
+    expect(TRACE_METRICS["task-integrity"](trace).ok).toBe(true);
+  }
+});

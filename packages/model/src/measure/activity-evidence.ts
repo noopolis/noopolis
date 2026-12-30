@@ -1,4 +1,4 @@
-import { EXCLUSIVE_HOME_PROPS } from "../bundles/home-equipment.ts";
+import { EXCLUSIVE_HOME_PROPS, requiresBothHands } from "../bundles/home-equipment.ts";
 import type { BehaviorTrace, BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -52,7 +52,7 @@ export function bodyRecorder() {
 }
 
 export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agent" | "place" | "room" | "t" | "clock" | "seq">): TaskEvent {
-  const duration = ev.durationSec, prop = str(ev.prop) || str(ev.thing);
+  const duration = ev.durationSec, action = str(ev.action), prop = str(ev.prop) || str(ev.thing);
   return {
     ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
     ...(str(ev.ingredient) && { ingredient: str(ev.ingredient) }),
@@ -60,7 +60,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
     ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
     ...(ev.expectsUnpack === true && { expectsUnpack: true }),
-    ...at, ...(prop && { prop }), label: [str(ev.action), prop].filter(Boolean).join(" "), taskId: str(ev.taskId),
+    ...at, ...(action && { action }), ...(prop && { prop }), label: [action, prop].filter(Boolean).join(" "), taskId: str(ev.taskId),
     kind: ev.status === "completed" || ev.status === "interrupted" ? ev.status : "start",
     ...(typeof duration === "number" && Number.isFinite(duration) && duration > 0 && { durationSec: duration }),
     ...(str(ev.reason) && { reason: str(ev.reason) }),
@@ -162,6 +162,24 @@ export function activityEvidence(trace: BehaviorTrace) {
     if (held && held.agent !== task.agent && held.until > task.t) error(task, "overlapping use of exclusive " + task.prop);
     if (!held || held.until <= until) equipment.set(key, { agent: task.agent, until });
   }
+  // Typing ends when entry finishes, even if sending takes longer. Do not
+  // extrapolate an old text without a draft or a task without boundaries.
+  const typing = [];
+  for (const draft of trace.drafts ?? []) {
+    if (draft.kind !== "phone-draft" || !draft.durationSec || !draft.messageId) continue;
+    const cancelled = trace.drafts?.find(d => d.kind === "phone-cancel" && d.agent === draft.agent && d.messageId === draft.messageId);
+    const until = Math.min(end, draft.t + draft.durationSec, cancelled?.t ?? Infinity);
+    for (const task of origins.values()) {
+      if (task.agent !== draft.agent || task.t >= until || !task.durationSec) continue;
+      const from = Math.max(draft.t, task.t);
+      const to = Math.min(until, task.t + task.durationSec, finishes.get(task.taskId)?.t ?? Infinity);
+      if (to <= from) continue;
+      const exclusive = requiresBothHands(task.prop ?? "", task.action ?? "");
+      typing.push({ agent: task.agent, taskId: task.taskId, label: task.label, messageId: draft.messageId,
+        from, to, seconds: to - from, exclusive });
+      if (exclusive) error(task, "two-handed work overlaps text composition");
+    }
+  }
   const orphanTaskIds = new Set<string>();
   const spans = new Map<string, BodySpan[]>();
   for (const span of trace.body?.spans ?? []) {
@@ -217,7 +235,7 @@ export function activityEvidence(trace: BehaviorTrace) {
       agent: task.agent, clock: task.clock, label: task.label, status, depictedSec, taskId: task.taskId,
       expectedSec: Math.max(0, expectedEnd - task.t), declaredSec: task.durationSec ?? null, elapsedSec: finish ? finish.t - task.t : null };
   });
-  return { records, busy, errors, orphanTaskIds: [...orphanTaskIds] };
+  return { records, busy, errors, typing, orphanTaskIds: [...orphanTaskIds] };
 }
 
 /** Longest awake span without observed movement, speech, action or a supported task.

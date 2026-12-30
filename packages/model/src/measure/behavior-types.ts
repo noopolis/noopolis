@@ -24,6 +24,7 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  action?: string;
   prop?: string;
   ingredient?: string;
   toolId?: string;

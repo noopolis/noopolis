@@ -281,7 +281,7 @@ export function auditBehavior(trace: BehaviorTrace) {
       durations: taskDurations(tasks), meals: sharedMeals(trace), timing: tally(tasks.records.map(t => t.timing ?? "unrecorded")),
       frames: body?.frames ?? null,
       expectedFrames: coverage.ticks, cast: coverage.cast, incompleteActors: coverage.incomplete,
-      tasks: tasks.records, orphanTaskIds: tasks.orphanTaskIds, outcomes: tally(tasks.records.map(t => t.status)), errors: tasks.errors,
+      tasks: tasks.records, typing: tasks.typing, orphanTaskIds: tasks.orphanTaskIds, outcomes: tally(tasks.records.map(t => t.status)), errors: tasks.errors,
       longestUnobserved: gaps, scheduleConflicts: scheduleConflicts(trace.sense),
     },
     actions: {
