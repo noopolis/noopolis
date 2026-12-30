@@ -161,6 +161,7 @@ export function backdropPainter(): BackdropPainter {
         groundPatch: backdrop.groundPatch?.(),
         ...(backdrop.houseColors && { houseColors: backdrop.houseColors }),
         ...(backdrop.shopFronts && { shopFronts: backdrop.shopFronts }),
+        ...(backdrop.roofPhotos && { roofPhotos: backdrop.roofPhotos }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };
