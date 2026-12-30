@@ -12,15 +12,17 @@ export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string, 
 function stillHasTools(world: World, task: HomeTask) {
   const ctx = world.propContext(task.agent);
   return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId && ctx.cardboard.some(c => c.id === task.materialId)
-    : [...ctx.drawing, ...ctx.books].some(item => item.id === task.toolId);
+    : [...ctx.drawing, ...ctx.books, ...ctx.laptops].some(item => item.id === task.toolId);
 }
 
 /** Called only after a successful reach has been validated. The live
  * task owner reports the stop to observers. Standalone worlds without
  * a controller still share the physical task state and event log. */
-export function freeHands(world: World, id: string, interrupt?: (agent: string, reason: string) => void) {
+export function freeHands(world: World, id: string, interrupt?: (agent: string, reason: string) => void, movingItem?: string) {
   const current = world.activeTasks.get(id);
-  if (!current || !requiresBothHands(current.prop, current.action)) return;
+  // A portable computer leaves the workstation as soon as it is held out.
+  const unseated = movingItem && current?.action === "use laptop" && current.toolId === movingItem;
+  if (!current || (!requiresBothHands(current.prop, current.action) && !unseated)) return;
   (interrupt ?? createTasks(world).interrupt)(id, "handling an item");
 }
 
@@ -53,8 +55,9 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     interrupt(task.agent, "switched tasks");
     // New work withdraws the outstretched hand. Recipients may still
     // collect items left on a surface, or accept a later fresh offer.
-    if (requiresBothHands(task.prop, task.action) && world.offers.some(o => o.from === task.agent))
-      world.offers = world.offers.filter(o => o.from !== task.agent);
+    const occupied = requiresBothHands(task.prop, task.action);
+    if (world.offers.length && (occupied || task.action === "use laptop"))
+      world.offers = world.offers.filter(o => o.from !== task.agent || (!occupied && o.item.id !== task.toolId));
     active.set(task.agent, task);
   };
   const advance = (now: number): string[] => {

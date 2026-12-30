@@ -73,7 +73,7 @@ export function createWorld(options: WorldOptions) {
   const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
   const propContext = (id: string) => {
     const place = placeOf(id);
-    const busy = (piece: string) => [...activeTasks.values()].some(t => t.agent !== id && t.materialId === piece);
+    const busy = (piece: string) => [...activeTasks.values()].some(t => t.agent !== id && (t.materialId === piece || t.toolId === piece));
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.placedItems?.map(s => s.at) ?? [], ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
     return { ...portableTools(of(id), left, place?.id, zoneOf(id), busy), occupied: workInSight(id).exclusive, ...groceryContext(of(id).items, id),
       kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context, applause: !!view.applause };
@@ -158,7 +158,7 @@ export function createWorld(options: WorldOptions) {
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
     if (!previous.size && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
-    if (!previous.size && inventory.length && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory });
+    if (!previous.size && (inventory.length || options.places.some(p => p.kind === "home")) && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory, laptops: true });
     for (const [id, agent] of state) {
       if (isSleeping(id) && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;

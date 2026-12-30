@@ -118,7 +118,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       }
       const timed = !prop.sleep && prop.durationSec > 0 && !!hooks?.onHomeAction;
       const taskId = "task-" + (world.record.length + 1);
-      const tools = prop.prop === "pencils" ? context.drawing : prop.prop === "book" ? context.books : [];
+      const tools = prop.action === "use laptop" ? context.laptops
+        : prop.prop === "pencils" ? context.drawing : prop.prop === "book" ? context.books : [];
       const tool = prop.action === "cut cardboard" ? context.shears : findItem(tools, thingName) ?? tools[0];
       const stock = prop.action === "cut cardboard" ? context.cardboard[0] : undefined;
       const equipment = { ...(tool && { toolId: tool.id }), ...(stock && { materialId: stock.id }) };

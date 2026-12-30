@@ -54,7 +54,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const location = depositLocation(toRaw, home, world.zoneOf(agentId), me().spot, home ? world.propContext(agentId) : undefined);
       if (place && location) {
         if (location.error) return location.error;
-        freeHands(world, agentId, options.interruptTask);
+        freeHands(world, agentId, options.interruptTask, held.id);
         const transferId = "transfer-" + (world.record.length + 1);
         const item = { ...held, count: ref.count };
         me().items = removeItem(me().items, packageLabel(held), ref.count).items;
@@ -75,7 +75,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (world.offers.some(o => o.from === agentId && o.to === to && packageLabel(o.item) === packageLabel(held) && o.item.count === ref.count)) {
         return "You are already holding that out. It stays with you until they take it.";
       }
-      freeHands(world, agentId, options.interruptTask);
+      freeHands(world, agentId, options.interruptTask, held.id);
       const transferId = "transfer-" + (world.record.length + 1);
       const item = { ...held, count: ref.count };
       world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && packageLabel(offer.item) === packageLabel(held))),
@@ -120,7 +120,10 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       // Name and amount still decide eligibility. Break ties between identical
       // items in one room by the taker's position, preserving order elsewhere.
       if (position) nearby.sort((a, b) => Number(b.spot === position) - Number(a.spot === position));
-      const loose = carriedItem(nearby.map(entry => entry.item), want);
+      const busy = new Set([...world.activeTasks.values()].filter(t => t.agent !== agentId && t.action === "use laptop").map(t => t.toolId));
+      const loose = carriedItem(nearby.filter(entry => !busy.has(entry.item.id)).map(entry => entry.item), want);
+      if (!loose && carriedItem(nearby.filter(entry => busy.has(entry.item.id)).map(entry => entry.item), want))
+        return "Someone is using that laptop.";
       const lying = nearby.find(entry => entry.item === loose);
       const shop = world.shopFloor(place);
       if (!lying && place && shop) {

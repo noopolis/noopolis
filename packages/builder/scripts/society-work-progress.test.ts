@@ -7,7 +7,7 @@ import { createWorkProgress } from "./society-work-progress.ts";
 import { useThing } from "./society-use.ts";
 
 function workbench() {
-  const { world, view } = setup();
+  const { world, view } = setup([{ id: "lucia-laptop", kind: "tool", label: "laptop", count: 1 }]);
   const completed: string[] = [];
   const tasks = createTasks(world, (task, status) => { if (status === "completed") completed.push(task.action); });
   const place = world.places.get("flat");

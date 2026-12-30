@@ -7,7 +7,7 @@ import { createTasks } from "./society-tasks.ts";
 import { useThing } from "./society-use.ts";
 
 function studio(step = 1) {
-  const { world, where, view, wakes } = setup();
+  const { world, where, view, wakes } = setup([{ id: "lucia-laptop", kind: "tool", label: "laptop", count: 1 }]);
   const completed: string[] = [], errors: unknown[] = [];
   const tasks = createTasks(world, (t, state) => { if (state === "completed") completed.push(t.action); });
   const place = world.places.get("flat");
