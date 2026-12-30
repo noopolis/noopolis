@@ -113,3 +113,35 @@ it("shows high loads and repeated open offers as review leads without failing le
   const t = seen([offer, { ...take, tick: 6, transferId: "first" }, renew, take]);
   expect(auditBehavior(t).transfers.repeatedOffers).toEqual([]);
 });
+
+describe("task timing and social attention", () => {
+  const task = { taskId: "a-1", action: "eat", prop: "table", durationSec: 59 };
+  const start = at(1, "used", task);
+  const ended = (status = "completed") => at(60, "task_end", { ...task, status });
+  const joined = (leave = 70) => views((tick, id) => id === "b" && (tick < 10 || tick >= leave)
+    ? { room: "hall" } : id === "a" && tick >= 1 && tick < 60 ? { taskId: task.taskId } : {}, 70);
+  const reply = (tick: number) => [{ ...say, tick }, { ...heard, tick }];
+  const cue = [at(12, "say", { agent: "b", line: "2", text: "Morning." }),
+    at(12, "heard", { agent: "a", band: "clear", line: "2" })];
+  const during = (events: Record<string, unknown>[], body = joined()) =>
+    auditBehavior(seen([spot, start, ...events], 70, body)).conversation.duringTasks;
+
+  it("keeps a visitor and their audible greeting distinct while finding speech tied to completion", () => {
+    expect(during([...cue, ended(), ...reply(60)]).delayedAtCompletion).toMatchObject([
+      { kind: "arrival", afterSec: 50, offsetSec: 0 }, { kind: "audible", afterSec: 48, offsetSec: 0 },
+    ]);
+    expect(during([...cue, ...reply(25), ended(), ...reply(60)]).delayedAtCompletion).toEqual([]);
+    expect(during([...cue, ...reply(50), ended()]).delayed).toBe(2);
+    expect(during([...cue, ended(), ...reply(62)]).delayedAtCompletion).toEqual([]);
+  });
+
+  it("respects silence, interruption, the recording boundary, and people already present or gone", () => {
+    expect(during([ended()]).events).toMatchObject([{ kind: "arrival", afterSec: null, atCompletion: false }]);
+    expect(during([ended("interrupted"), ...reply(60)]).delayedAtCompletion).toEqual([]);
+    expect(during([...reply(60)]).events[0]).toMatchObject({ terminal: "censored", atCompletion: false });
+    expect(during([ended(), ...reply(60)], views(() => ({}), 70)).events).toEqual([]);
+    expect(during([ended(), ...reply(60)], joined(58)).events[0]?.afterSec).toBeNull();
+    expect(during([...reply(12), ...cue, ended()]).events[1]?.afterSec).toBeNull();
+    expect(during([...cue, ...reply(12), ended()]).events[1]?.afterSec).toBe(0);
+  });
+});

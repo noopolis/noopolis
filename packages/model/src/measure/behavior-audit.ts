@@ -1,6 +1,7 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
+import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
 import { reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
 import { compareOnsets } from "./onset-comparison.ts";
@@ -122,6 +123,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
+    duringTasks: taskConversation(trace),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
     words: summarizeTiming(spoken.map(s => s.words)), resolutionSec: trace.simSecondsPerTick ?? null, endsRecorded: timed.filter(s => s.endSec !== undefined).length,
