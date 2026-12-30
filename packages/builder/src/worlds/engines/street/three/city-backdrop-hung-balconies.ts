@@ -10,7 +10,7 @@ import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 type Hung = NonNullable<MapBuilding["balconies"]>[number];
 // A middle tone takes the colour of its house; a light, a red and a dark one stay (shared/three/house-color-chunks.ts).
-const TONES = [[Rail.white, rgb("#f0eee9")], [Rail.red, rgb("#a8452f")], [Rail.glass, rgb("#a3bfcc")], [Rail.plaster, rgb("#b9b6ad")]] as const;
+const TONES = [[Rail.white, rgb("#f0eee9")], [Rail.red, rgb("#a8452f")], [Rail.glass, rgb("#a3bfcc")], [Rail.plaster, rgb("#949189")]] as const;
 const SLAB = rgb("#d8d0bf"), IRON = rgb("#202223"), DEPTH = 0.4, FLUSH = 0.03, HEIGHT = 0.42, STEP = 0.35, END = 0.1;
 /** Iron bars, 28 cm from one to the next. */
 const BAR = 0.018, BAR_STEP = 0.117;

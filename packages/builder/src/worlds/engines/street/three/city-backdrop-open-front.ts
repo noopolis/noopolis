@@ -24,7 +24,8 @@ interface Opening { from: number; to: number; foot: number; head: number; box?: 
 interface Pattern { ground: readonly Opening[]; upper: readonly Opening[]; last?: readonly Opening[]; base?: number }
 const window = (from: number, to: number, foot = m(0.25), head = m(0.65)): Opening => ({ from, to, foot, head });
 const box = (from: number, to: number, kind: "straight" | "bow" = "straight"): Opening => ({ from, to, foot: m(0.3), head: m(0.5), box: kind });
-const BOXES: Pattern = { ground: [window(0.3, 0.7, m(0.7), m(0.8))], upper: [box(0.16, 0.84)] };
+/** Tall windows, and a loggia at the corner. */
+const BOXES: Pattern = { ground: [window(0.24, 0.76, m(0.7), m(0.6))], upper: [window(0.19, 0.81, m(0.35), m(0.55))], last: [box(0.16, 0.84)] };
 const BOWS: Pattern = { ground: [window(0.22, 0.35, m(0.05), m(0.35)), window(0.44, 0.78, m(0.05), m(0.7))], upper: [window(0.22, 0.35, m(0.1), m(0.35)), box(0.4, 0.86, "bow")] };
 /** The long sides of the same house: tall narrow windows, four in a group. */
 const FOURS: Pattern = { ground: [0.09, 0.31, 0.53, 0.75].map((s) => window(s, s + 0.13, m(0.1), m(0.8))), upper: [0.09, 0.31, 0.53, 0.75].map((s) => window(s, s + 0.13, m(0.15), m(0.8))) };
