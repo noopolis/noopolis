@@ -211,3 +211,17 @@ test("the three visitors stand on the carpet outside the chamber and clear of th
     expect((guest.z - centre[2]) / guest.unit).toBeLessThan(-8);
   }
 });
+
+test("foyer light stays on and paired shoe shadows follow the three standing guests", () => {
+  const visitors = { value: true }, floor = foyerFloor(visitors);
+  const shader = { uniforms: {} as Record<string, object>, vertexShader: "", fragmentShader: "#include <color_fragment>" };
+  const mat = floor.material;
+  if (Array.isArray(mat)) throw Error("expected a single foyer material");
+  mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0], {} as WebGLRenderer);
+  expect(shader.uniforms["uGuests"]).toBe(visitors);
+  expect(shader.fragmentShader.match(/contact\(carpet/g)).toHaveLength(3);
+  expect(shader.fragmentShader).toContain("if (uGuests)");
+  expect(shader.fragmentShader).toContain("vec3(.73,.69,.65)");
+  mat.dispose();
+  floor.geometry.dispose();
+});

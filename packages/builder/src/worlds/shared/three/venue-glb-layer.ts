@@ -163,6 +163,7 @@ export class VenueGlbLayer {
     this.courtChanged = this.courtDrawn !== before; // The shells follow one frame later.
   }
 
+  private readonly visitors = { value: false };
   private emitZone(list: Object3D[], lighting: SceneLighting, view: AxisView, opened: boolean): void {
     this.uniforms.detailed.value = renderLook() === "detailed" ? 1 : 0;
     // From 60 m up the air picture shows the houses, and flat views keep the city's own.
@@ -170,7 +171,8 @@ export class VenueGlbLayer {
     if (!eye || (eye[1] ?? 0) * 2.4 >= 60) return;
     const near = (zone: ZoneRuntime): number => Math.hypot((eye[0] ?? 0) - zone.spec.origin[0], (eye[2] ?? 0) - zone.spec.origin[2]);
     const inside = (zone: ZoneRuntime): boolean => zone.spec.id === "plenary" ? !!hallSpot(view) : near(zone) < zone.spec.radius && (eye[1] ?? 0) < zone.spec.maxEyeY;
-    if (!opened && foyerSpot(view)) requestLibrary();
+    this.visitors.value = !opened && !!foyerSpot(view);
+    if (this.visitors.value) requestLibrary();
     const court = this.zones.get("welcome")!;
     const hall = this.zones.get("plenary")!;
     const outside = near(court) < COURT_SEEN || near(hall) < 38
@@ -350,7 +352,7 @@ export class VenueGlbLayer {
           inst.traverse((node) => { if (node instanceof Mesh && !Array.isArray(node.material) && (node.material as Material).name === "Welcome_Card_Plants") this.flowers.push(node); });
         }
         if (asset.key === "plenary") inst.add(hallExits());
-        if (asset.key === HALL_OUTSIDE) inst.add(foyerFloor());
+        if (asset.key === HALL_OUTSIDE) inst.add(foyerFloor(this.visitors));
         targetRoot.add(inst);
       }
       zone.readyCount++;
