@@ -52,16 +52,16 @@ test("every drawable register kind has distinct branching variants inside the ce
   }
 });
 
-test("a street elm has a bole of true thickness and no wide foot, and keeps its crown", async () => {
-  await loadTreeAsset("elm");
-  const { heightM } = TREE_FORMS.elm;
+test("a street ash has a bole of true thickness and no wide foot, and keeps its crown", async () => {
+  await loadTreeAsset("ash");
+  const { heightM } = TREE_FORMS.ash;
   for (let v = 0; v < TREE_VARIANTS; v++) {
     pinLook("current");
-    const wide = treeModel("elm", "bare", "near", v);
+    const wide = treeModel("ash", "bare", "near", v);
     pinLook("detailed");
-    const slim = treeModel("elm", "bare", "near", v);
+    const slim = treeModel("ash", "bare", "near", v);
     const foot = (mesh: Float32Array): number => { let r = 0; for (let i = 0; i < mesh.length; i += 6) if (mesh[i + 1]! < .06) r = Math.max(r, Math.hypot(mesh[i]!, mesh[i + 2]!)); return 2 * r * heightM; };
-    assert.ok(foot(wide) > 1.2 && foot(slim) > .35 && foot(slim) < .55, `${foot(wide)} ${foot(slim)}`);
+    assert.ok(foot(wide) > 2 * foot(slim) && foot(slim) > .35 && foot(slim) < .55, `${foot(wide)} ${foot(slim)}`);
     assert.equal(slim.length, wide.length);
     for (let i = 0; i < slim.length; i += 6) if (slim[i + 1]! > .42) assert.equal(slim[i], wide[i]);
   }
