@@ -1,6 +1,6 @@
 // Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
 // after the first picture of such a city; until it is in, everybody stays as they were.
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import { guest, holding, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
@@ -34,5 +34,6 @@ export function requestLibrary(romans = false): void {
     if (!bytes) return;
     const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals, waitingForBike }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
     library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals, waitingForBike };
-  })().catch(() => { asked = undefined; retryAt = nowMs() + LAYER_RETRY_MS; }).finally(() => { waiting = false; });
+    clearRetryPause("library-gate");
+  })().catch(() => { asked = undefined; retryAt = nextRetryAt("library-gate"); }).finally(() => { waiting = false; });
 }

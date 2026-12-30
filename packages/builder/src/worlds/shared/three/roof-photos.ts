@@ -6,7 +6,7 @@ import {
   BufferGeometry, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture, type WebGLRenderer,
 } from "three";
-import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import { phoneTier, qualityProfile } from "./quality.ts";
@@ -327,8 +327,8 @@ export class RoofPhotoSurface {
     this.indexLoading = true;
     void fetch(url)
       .then((res) => (res.ok ? res.json() as Promise<RoofPhotoIndexFile> : Promise.reject(Error("HTTP " + res.status))))
-      .then((data) => { if (!this.disposed && this.city === targetCity) { this.index = data; this.unit = data.unit || CITY_UNIT; } })
-      .catch(() => { if (this.city === targetCity) this.indexRetryAt = nowMs() + LAYER_RETRY_MS; })
+      .then((data) => { if (!this.disposed && this.city === targetCity) { clearRetryPause("roof-idx:" + targetCity); this.index = data; this.unit = data.unit || CITY_UNIT; } })
+      .catch(() => { if (this.city === targetCity) this.indexRetryAt = nextRetryAt("roof-idx:" + targetCity); })
       .finally(() => { if (this.city === targetCity) this.indexLoading = false; });
   }
 
@@ -356,9 +356,10 @@ export class RoofPhotoSurface {
         tile.texture = tex;
         tile.tier = tier;
         tile.texBytes = Math.round((bitmap.width || 512) * (bitmap.height || 512) * 4 * (4 / 3));
+        clearRetryPause(`roof-${tier}:${targetCity}:${tile.meta.id}`);
         tile.loadedAt = tile.loadedAt || (typeof performance !== "undefined" ? performance.now() : 0);
       })
-      .catch(() => { const until = nowMs() + LAYER_RETRY_MS; if (tier === "near") tile.nearRetryAt = until; else tile.farRetryAt = until; })
+      .catch(() => { const until = nextRetryAt(`roof-${tier}:${targetCity}:${tile.meta.id}`); if (tier === "near") tile.nearRetryAt = until; else tile.farRetryAt = until; })
       .finally(() => { if (tile.loadingTier === tier) tile.loadingTier = null; });
   }
 
@@ -374,9 +375,10 @@ export class RoofPhotoSurface {
         const geo = buildRoofBodiesGeometry(data, this.unit);
         tile.bodyGeo = geo;
         tile.bodyBytes = geo ? ((geo.getAttribute("position")?.count ?? 0) * 6 * 4) : 0;
+        clearRetryPause(`roof-body:${targetCity}:${tile.meta.id}`);
         this.bodyGen++;
       })
-      .catch(() => { tile.bodiesRetryAt = nowMs() + LAYER_RETRY_MS; })
+      .catch(() => { tile.bodiesRetryAt = nextRetryAt(`roof-body:${targetCity}:${tile.meta.id}`); })
       .finally(() => { tile.bodiesLoading = false; });
   }
 }

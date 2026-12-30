@@ -1,5 +1,5 @@
 // The frame and wheels keep their own scale. The two arms share an axle, and each shoe keeps its platform level.
-import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import { crankAngle, MODEL_PER_METRE, RigKind } from "../../layout/index.ts";
 import type { BodyTraffic } from "../body-parts.ts";
 import { cityMesh, materialRgb, type CityMesh } from "../city-mesh.ts";
@@ -73,8 +73,8 @@ export const waitingForBike = () => waiting;
 export function requestRoadster(): Promise<void> {
   if (!asked && nowMs() >= retryAt) {
     waiting = true;
-    asked = import("./roadster.ts").then(module => module.loadRoadster()).then(make => { fitted = make; })
-      .catch(() => { asked = undefined; retryAt = nowMs() + LAYER_RETRY_MS; }).finally(() => { waiting = false; });
+    asked = import("./roadster.ts").then(module => module.loadRoadster()).then(make => { fitted = make; clearRetryPause("pedals"); })
+      .catch(() => { asked = undefined; retryAt = nextRetryAt("pedals"); }).finally(() => { waiting = false; });
   }
   return asked ?? Promise.resolve();
 }

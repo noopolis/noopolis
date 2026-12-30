@@ -8,7 +8,7 @@ import {
 } from "three";
 import type { TreeFrame } from "./tree-field.ts";
 import type { CityPlates } from "@noopolis/model";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { mirroredInView, parkedInView } from "./street-car-range.ts";
 import { phoneTier } from "./quality.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
@@ -85,6 +85,7 @@ export class StreetCarLayer {
       if (!this.disposed && this.fetching.get(key) === request) {
         this.fetching.delete(key);
         this.retryAt.delete(key);
+        clearRetryPause("car:" + key);
         this.models.set(key, model);
       }
       else { model.body.dispose(); model.glass?.dispose(); }
@@ -92,7 +93,7 @@ export class StreetCarLayer {
       if (this.fetching.get(key) === request) {
         this.fetching.delete(key);
         if (this.models.get(key) === null) this.models.delete(key);
-        this.retryAt.set(key, nowMs() + LAYER_RETRY_MS);
+        this.retryAt.set(key, nextRetryAt("car:" + key));
       }
       console.error("StreetCarLayer failed to load", key, error);
     }).finally(() => { if (lod === "close") this.decoding--; });

@@ -8,7 +8,7 @@ import {
 import type { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { loadVenueModel } from "#venue-models";
 import { requestLibrary } from "./library/index.ts";
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { CourtView, limitCourt } from "./doral-textures.ts";
@@ -357,12 +357,13 @@ export class VenueGlbLayer {
         if (asset.key === HALL_OUTSIDE) inst.add(foyerFloor());
         targetRoot.add(inst);
       }
+      clearRetryPause(`venue:${zone.spec.id}:${asset.key}`);
       zone.readyCount++;
     } catch (error) {
       zone.failed = true;
       zone.requested = false;
       zone.loaded.delete(asset.key);
-      zone.retryAt = nowMs() + LAYER_RETRY_MS;
+      zone.retryAt = nextRetryAt(`venue:${zone.spec.id}:${asset.key}`);
       console.warn(`Venue asset ${file} skipped:`, error);
     } finally {
       this.changed = true;

@@ -10,7 +10,7 @@ import {
   CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene, SkinnedMesh,
   type Material, type Object3D, type Texture,
 } from "three";
-import { cinematicLighting, LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { cinematicLighting, clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -220,11 +220,12 @@ export class PersonLayer {
       await this.source.prepare(character.scene, new Scene().add(new HemisphereLight(), new DirectionalLight()));
       if (this.disposed) { release(character.scene); clothes.dispose(); return; }
       this.retryAt.delete(id);
+      clearRetryPause("person:" + id);
       this.loaded.set(id, { character, clothes, clone });
     } catch (error) {
       if (!this.disposed && this.loaded.get(id) === null) {
         this.loaded.delete(id);
-        this.retryAt.set(id, nowMs() + LAYER_RETRY_MS);
+        this.retryAt.set(id, nextRetryAt("person:" + id));
       }
       console.error("Character " + id + " did not load; its people keep their own look.", error);
     }

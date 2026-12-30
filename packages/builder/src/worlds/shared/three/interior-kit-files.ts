@@ -2,7 +2,7 @@
 // few faces a fixture), then the near one. Each hands layout its meshes (adoptInteriorKit); floors laid out from then
 // on draw the models, and `interiorKitVersion` tells a view its open floors may be laid out again. Looks only.
 import { loadModelFile } from "#body-models";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { adoptInteriorKit, adoptStreetKit, hasInteriorKit, hasStreetKit, type KitDetail } from "../layout/index.ts";
 import { readGlbSliced } from "./body-glb.ts";
 
@@ -27,10 +27,10 @@ async function load(detail: KitDetail): Promise<void> {
 export function requestInteriorKit(): void {
   if (asked.has("near") || nowMs() < retryAt) return;
   asked.add("far").add("near");
-  load("far").then(() => load("near")).catch((error: unknown) => {
+  load("far").then(() => load("near")).then(() => { clearRetryPause("interior-kit"); }).catch((error: unknown) => {
     if (!hasInteriorKit("far")) asked.delete("far");
     if (!hasInteriorKit("near")) asked.delete("near");
-    retryAt = nowMs() + LAYER_RETRY_MS;
+    retryAt = nextRetryAt("interior-kit");
     console.error("The interior kit did not load.", error);
   });
 }

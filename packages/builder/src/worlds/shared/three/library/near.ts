@@ -2,7 +2,7 @@
 // a file is in, and beyond the few that are held, the full far body stands there.
 import { BufferAttribute, CustomBlending, DoubleSide, GLSL3, IntType, LessEqualDepth, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type IUniform, type Object3D } from "three";
 import { loadPeopleFile } from "#library-people";
-import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
@@ -102,8 +102,8 @@ export class NearPeople {
       for (const old of this.bodies.keys()) if (this.bodies.size >= this.held && !this.asked.has(old)) this.drop(old);
       const made = body ? new Body(body, this.uniforms, this.reader) : null;
       if (made) await this.build(made.rows.mesh);
-      if (this.gone) made?.dispose(); else { this.retryAt.delete(id); this.bodies.set(id, made); }
-    } catch { this.retryAt.set(id, nowMs() + LAYER_RETRY_MS); } finally { this.loading = false; }
+      if (this.gone) made?.dispose(); else { this.retryAt.delete(id); clearRetryPause("near:" + id); this.bodies.set(id, made); }
+    } catch { this.retryAt.set(id, nextRetryAt("near:" + id)); } finally { this.loading = false; }
   }
 
   private drop(id: string): void { this.bodies.get(id)?.dispose(); this.bodies.delete(id); }

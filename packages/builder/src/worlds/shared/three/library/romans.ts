@@ -1,7 +1,7 @@
 // The dressed Romans of the Colosseum: finished bodies in the dress of a rank, each with several heads. The building hands
 // over its house; until their file is in, everybody there keeps the old figure. The streets of its city wear them too.
 import type { OutfitId } from "@noopolis/model";
-import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import { unitOf } from "../look-kit.ts";
 import { personOf } from "../look-person-traits.ts";
 import { packInk } from "./choice.ts";
@@ -56,7 +56,7 @@ export const puppetOf = (person: LibraryPerson): Puppet | undefined => puppets?.
 export function romansIn(again: () => void): boolean {
   if (!asked && nowMs() >= retryAt) {
     asked = guest.waiting = true;
-    void load().catch(() => { asked = false; retryAt = nowMs() + LAYER_RETRY_MS; }).then(() => { guest.waiting = false; again(); });
+    void load().then(() => { clearRetryPause("library-romans"); }, () => { asked = false; retryAt = nextRetryAt("library-romans"); }).then(() => { guest.waiting = false; again(); });
   }
   return !!library;
 }

@@ -2,7 +2,7 @@
 // Loads zero bytes in Default and Pixel looks and in cities without house-colors.json.
 // Disposes both GPU textures cleanly when leaving the city or Detailed look.
 import { CanvasTexture, ClampToEdgeWrapping, NearestFilter, type Texture } from "three";
-import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import type { HouseColorSpec, SceneFrame } from "./scene-frame.ts";
 
 interface HouseColorsPayload {
@@ -161,6 +161,7 @@ export class HouseColorSurface {
         this.wallTex = rasterizeAtlas(spec, wallBytes, WALL_SIZE);
         this.trimTex = rasterizeAtlas(spec, trimBytes, TRIM_SIZE);
         if (!this.wallTex || !this.trimTex) { this.retryAt = Infinity; return; }
+        clearRetryPause("house-colors:" + targetCity);
         const [minX, maxX, minZ, maxZ] = spec.bounds;
         this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
         this.uniforms.houseWallMap.value = this.wallTex;
@@ -170,7 +171,7 @@ export class HouseColorSurface {
       .catch(() => {
         if (this.city !== targetCity) return;
         this.loading = false;
-        this.retryAt = nowMs() + LAYER_RETRY_MS;
+        this.retryAt = nextRetryAt("house-colors:" + targetCity);
       });
   }
 }

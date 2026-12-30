@@ -3,7 +3,7 @@
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { cityAssetUrl } from "../layout/city-page-files-browser.ts";
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { PhotoFacadeAtlasSpec, PhotoFacadesManifest } from "../../../shared/three/index.ts";
 
@@ -48,11 +48,12 @@ export function ensurePhotoFacadesManifest(city: string): PhotoFacadesManifest |
       if (!r.ok) throw Error("HTTP " + r.status);
       const data = await r.json() as PhotoFacadesManifest;
       retryAt.delete(city);
+      clearRetryPause("photo-manifest:" + city);
       manifests.set(city, data);
       return data;
     })
     .catch(() => {
-      retryAt.set(city, nowMs() + LAYER_RETRY_MS);
+      retryAt.set(city, nextRetryAt("photo-manifest:" + city));
       return null;
     })
     .finally(() => {

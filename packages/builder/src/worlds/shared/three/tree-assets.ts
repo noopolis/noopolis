@@ -1,7 +1,7 @@
 // A species file is requested only at street distance. The field includes this
 // revision in its cache key so even a stationary camera replaces its stand-ins.
 import { loadModelFile } from "#body-models";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh } from "./body-glb.ts";
 
 const files = new Map<string, ReadonlyMap<string, GlbMesh>>();
@@ -30,10 +30,11 @@ export function loadTreeAsset(kind: string): Promise<void> {
     request = trackTreeLoad(Promise.all([loadModelFile("trees/" + kind), import("three/examples/jsm/libs/meshopt_decoder.module.js")]).then(async ([bytes, { MeshoptDecoder }]) => {
       await MeshoptDecoder.ready;
       retryAt.delete(kind);
+      clearRetryPause("tree:" + kind);
       files.set(kind, (await readGlbSliced(bytes, MeshoptDecoder.decodeGltfBuffer)).meshes);
     }).catch((error: unknown) => {
       requests.delete(kind);
-      retryAt.set(kind, nowMs() + LAYER_RETRY_MS);
+      retryAt.set(kind, nextRetryAt("tree:" + kind));
       throw error;
     }));
     requests.set(kind, request);

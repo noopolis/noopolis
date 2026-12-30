@@ -1,7 +1,7 @@
 // One city material for the baked trees and their cards. The depth pass uses the same moving
 // branches, leaf cutouts and complementary coverage, with the cards turned toward the sun.
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
-import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
 import { leafNightChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -284,11 +284,12 @@ export class TreeLayer extends TreeDraws {
     void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadTreeAtlas(renderer))).then(texture => {
       if (this.disposed) return texture.dispose();
       this.atlas.value = texture;
+      clearRetryPause("tree-atlas");
       this.baked.value = true;
       this.generation++; // Refresh the shadow map even if the camera never moved.
     }, (error: unknown) => {
       this.started = false;
-      this.atlasRetryAt = nowMs() + LAYER_RETRY_MS;
+      this.atlasRetryAt = nextRetryAt("tree-atlas");
       console.error("Tree atlas failed to load", error);
     });
   }
@@ -299,11 +300,12 @@ export class TreeLayer extends TreeDraws {
     void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadFoliage(renderer))).then(texture => {
       if (this.disposed) return texture.dispose();
       this.foliage.value = texture;
+      clearRetryPause("tree-foliage");
       this.grown.value = true;
       this.generation++;
     }, (error: unknown) => {
       this.growing = false;
-      this.foliageRetryAt = nowMs() + LAYER_RETRY_MS;
+      this.foliageRetryAt = nextRetryAt("tree-foliage");
       console.error("Leaf pictures failed to load", error);
     });
   }

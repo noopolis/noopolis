@@ -2,7 +2,7 @@
 // the ground along the fronts: the kind and variant of the shop there, its sign, and where the middle of its front lies. Made from shops.json once, freed when the city or the
 // look goes. The other looks and cities without the file load nothing.
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Texture } from "three";
-import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import { SHOP_AWNING, SHOP_CELL } from "../layout/index.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import type { SceneFrame, ShopFrontSpec } from "./scene-frame.ts";
@@ -93,9 +93,10 @@ export class ShopSurface {
       this.uniforms.shopMap.value = map;
       this.uniforms.shopSigns.value = shopSignPicture();
       this.uniforms.shopFrame.value = [bounds[0], bounds[2], width, depth];
+      clearRetryPause("shop:" + city);
       this.uniforms.shopOn.value = 1;
     }).catch(() => {
-      if (this.city === city) { this.city = ""; this.retryAt = nowMs() + LAYER_RETRY_MS; }
+      if (this.city === city) { this.city = ""; this.retryAt = nextRetryAt("shop:" + city); }
     }).finally(() => { if (this.city === city) this.loading = false; });
   }
 }

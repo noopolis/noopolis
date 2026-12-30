@@ -4,7 +4,7 @@ import {
   Camera, Color, DepthTexture, Matrix4, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
   type BufferGeometry, type InstancedBufferGeometry, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import { LAYER_RETRY_MS, nowMs, type RenderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { Bounds3, Occlusion } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
@@ -90,9 +90,9 @@ class LazyRoofPhotos {
       .then(({ RoofPhotoSurface }) => {
         if (this.disposed) return;
         this.surface = new RoofPhotoSurface(this.uniforms);
-        this.surface.update(frame, look, renderer);
+        clearRetryPause("canal-surface"); this.surface.update(frame, look, renderer);
       })
-      .catch(() => { this.retryAt = nowMs() + LAYER_RETRY_MS; })
+      .catch(() => { this.retryAt = nextRetryAt("canal-surface"); })
       .finally(() => { this.loading = false; });
   }
 

@@ -5,7 +5,7 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RGBAFormat, SrcAlphaFactor, UnsignedByteType,
   type Texture, type WebGLRenderer,
 } from "three";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { buildInscriptionAtlas, type PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import { paintingFragmentShader, paintingVertexShader } from "./painting-shader.ts";
 
@@ -84,12 +84,13 @@ export class PaintingSurfaces {
         .then((texture) => {
           if (this.disposed) { texture.dispose(); return; }
           this.art = texture;
+          clearRetryPause("painting-art");
           this.uniforms.paintingArt.value = texture;
           this.uniforms.paintingArtReady.value = 1;
         })
         .catch(() => {
           this.artAttempted = false;
-          this.artRetryAt = nowMs() + LAYER_RETRY_MS;
+          this.artRetryAt = nextRetryAt("painting-art");
         })
         .finally(() => {
           this.loadingArt = false;

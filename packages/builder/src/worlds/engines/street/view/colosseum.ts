@@ -1,7 +1,7 @@
 // Rome's Colosseum after its measured drawings stands in the Detailed look only, in place of the plain body that every look
 // has in the scene. The plain body stays in the scene for picking, and comes back while its own inside is open. This file is
 // all the other cities carry of it.
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh, OwnDraw, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
@@ -34,7 +34,7 @@ export async function loadColosseum(map: CityMap): Promise<void> {
 function fetchFor(map: CityMap, arena: Arena, again: () => void): void {
   if (!arena.loading && (arena.retryAt ?? 0) <= nowMs()) {
     arena.loading = true;
-    void loadColosseum(map).then(again, () => { arena.loading = false; arena.retryAt = nowMs() + LAYER_RETRY_MS; });
+    void loadColosseum(map).then(() => { clearRetryPause("colosseum"); again(); }, () => { arena.loading = false; arena.retryAt = nextRetryAt("colosseum"); });
   }
 }
 

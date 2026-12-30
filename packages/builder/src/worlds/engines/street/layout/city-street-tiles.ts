@@ -1,7 +1,7 @@
 // On-demand street tile loader: strictly gated to the Detailed look (0 bytes requested in Default look).
 // Fetches the tiny street.json index when Detailed look opens, then streams individual centimetre-quantized
 // 48-unit tiles (cities/<city>/street/<col>_<row>.json) only for tiles near the camera.
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import {
   decodeStreetIndex, decodeStreetTile, EMPTY_STREET_TILE,
   type CityStreetIndex, type CityStreetIndexFile, type CityStreetTile, type CityStreetTileFile,
@@ -49,16 +49,17 @@ export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefin
   const job = fetch(url)
     .then(async (res) => {
       if (!res.ok) {
-        if (res.status !== 404) indexRetryAt.set(city, nowMs() + LAYER_RETRY_MS);
+        if (res.status !== 404) indexRetryAt.set(city, nextRetryAt("street-idx:" + city));
         return undefined;
       }
       const decoded = decodeStreetIndex(await res.json() as CityStreetIndexFile);
       indexRetryAt.delete(city);
+      clearRetryPause("street-idx:" + city);
       indexes.set(city, decoded);
       return decoded;
     })
     .catch(() => {
-      indexRetryAt.set(city, nowMs() + LAYER_RETRY_MS);
+      indexRetryAt.set(city, nextRetryAt("street-idx:" + city));
       return undefined;
     })
     .finally(() => {
@@ -96,15 +97,16 @@ export function requestStreetTile(city: string, col: number, row: number): boole
       .then(async (res) => {
         if (!res.ok) {
           if (res.status === 404) tileCache.set(key, EMPTY_STREET_TILE);
-          else tileRetryAt.set(key, nowMs() + LAYER_RETRY_MS);
+          else tileRetryAt.set(key, nextRetryAt("street-tile:" + key));
           return;
         }
         const raw = await res.json() as CityStreetTileFile;
         tileRetryAt.delete(key);
+        clearRetryPause("street-tile:" + key);
         tileCache.set(key, decodeStreetTile(raw, idx.origin, idx.tileSize, col, row, idx.unit));
       })
       .catch(() => {
-        tileRetryAt.set(key, nowMs() + LAYER_RETRY_MS);
+        tileRetryAt.set(key, nextRetryAt("street-tile:" + key));
       })
       .finally(() => {
         pendingTiles.delete(key);

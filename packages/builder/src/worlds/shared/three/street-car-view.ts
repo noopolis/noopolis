@@ -1,6 +1,6 @@
 // Keep the vehicle lighting and the model loader off the other looks' entry path.
 import type { Object3D } from "three";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import type { BodyInstance, CarHolder, SceneFrame } from "./scene-frame.ts";
 import type { StreetCarLayer } from "./street-car-layer.ts";
 import { drivingDistance, mirroredInView, parkedInView } from "./street-car-range.ts";
@@ -25,8 +25,9 @@ export class StreetCarView {
         if (!this.disposed) {
           this.layer = new Layer(...args);
           this.layer.walls = walls;
+          clearRetryPause("street-car-view");
         }
-      }).catch((error: unknown) => { this.retryAt = nowMs() + LAYER_RETRY_MS; console.error("Could not load street vehicles", error); }).finally(() => { this.loading = false; });
+      }).catch((error: unknown) => { this.retryAt = nextRetryAt("street-car-view"); console.error("Could not load street vehicles", error); }).finally(() => { this.loading = false; });
     };
   }
 

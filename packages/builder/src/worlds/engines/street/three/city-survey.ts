@@ -1,7 +1,7 @@
 // Where a city's surveyed streets join the backdrop: in the detailed look a detail tile waits for its survey file and
 // for the code that draws it, both loaded on first need, then draws the surveyed ground over the map's own. Every
 // other look and city runs none of it.
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
 import { hideableOwners, type CityMesh } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { ShiftField } from "../layout/city-survey-shift.ts";
@@ -21,9 +21,10 @@ export const loadSurveyDrawing = (): Promise<void> =>
   loading ??= code().catch(code).then(async ([draw, files]) => {
     await draw.loadParkedVehicles();
     [drawing, tiles] = [draw, files];
+    retryAt = 0; clearRetryPause("city-survey");
   }).catch((error: unknown) => {
     loading = undefined;
-    retryAt = nowMs() + LAYER_RETRY_MS;
+    retryAt = nextRetryAt("city-survey");
     console.warn("The surveyed streets are left out:", error);
   });
 

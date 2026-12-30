@@ -1,5 +1,5 @@
 import { loadModelFile } from "#body-models";
-import { LAYER_RETRY_MS, nowMs, renderLook } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 import { br481Destination, mountDestination, nsSngDestination, type DisplayMount } from "./br481-display.ts";
 import type { CityPlates } from "@noopolis/model";
@@ -60,10 +60,11 @@ export function loadVehicleFile(key: string): Promise<void> {
   if (request) return request;
   const load = (): Promise<Uint8Array> => loadModelFile("vehicles/" + key), job = load().catch(load).then(async bytes => {
     retryAt.delete(key);
+    clearRetryPause("vehicle:" + key);
     files.set(key, await readGlbSliced(bytes));
   }).catch((error: unknown) => {
     loading.delete(key);
-    retryAt.set(key, nowMs() + LAYER_RETRY_MS);
+    retryAt.set(key, nextRetryAt("vehicle:" + key));
     throw error;
   });
   loading.set(key, job);

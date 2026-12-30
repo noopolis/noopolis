@@ -1,5 +1,5 @@
 // Ambient figures are scenery only. They never enter a resident's history or police reports.
-import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import { inFootprint, pointInRing, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -52,9 +52,9 @@ export function opensAs(map: CityMap, index: number, places: OpenedAs): string {
 let loading: Promise<void> | undefined, venues: typeof import("./pompeii-venue-people.ts") | undefined, retryAt = 0;
 /** Fetches the code of Pompeii's people, once. */
 export const loadVenuePeople = (): Promise<void> =>
-  (loading ??= import("./pompeii-venue-people.ts").then((code) => { venues = code; }, (error: unknown) => {
+  (loading ??= import("./pompeii-venue-people.ts").then((code) => { venues = code; clearRetryPause("night-street-life"); }, (error: unknown) => {
     loading = undefined;
-    retryAt = nowMs() + LAYER_RETRY_MS;
+    retryAt = nextRetryAt("night-street-life");
     throw error;
   }));
 /** That code once it is in; the first call starts fetching it. */

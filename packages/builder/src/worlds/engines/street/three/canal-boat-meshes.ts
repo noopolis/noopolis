@@ -2,7 +2,7 @@
 // chunk of their own the first time a city with boats asks for them, each model built once and shared by every boat
 // drawn as it. A triangle's shade follows which way it faces, as the city's boxes are shaded; a lit palette entry glows
 // after dusk.
-import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import { bindFleetPart, cityMesh, finishTintedMesh, illuminated, type CityMesh, type Material } from "../../../shared/three/index.ts";
 import type { CanalBoatModel } from "../layout/city-canal-boats.ts";
 
@@ -18,7 +18,8 @@ export function canalBoatMeshes(): CanalBoatMeshes | undefined {
       const built: Partial<Record<CanalBoatModel, CityMesh>> = {};
       for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = bindFleetPart(boatMesh(model), { name, section: "body", unit: 1 });
       ready = built as CanalBoatMeshes;
-    }).catch(() => { loading = undefined; retryAt = nowMs() + LAYER_RETRY_MS; });
+      clearRetryPause("canal-boats");
+    }).catch(() => { loading = undefined; retryAt = nextRetryAt("canal-boats"); });
   }
   return ready;
 }

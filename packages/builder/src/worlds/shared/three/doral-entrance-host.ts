@@ -1,7 +1,7 @@
 // Zero-cost lazy host for DoralEntranceLayer inside SceneRenderer: never imports GLTFLoader,
 // KTX2Loader, EXRLoader, or MeshoptDecoder unless a Doral frame is actually painted.
 import type { WebGLRenderer } from "three";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { BackdropDraw, CarHolder, LayerDraw, SceneLighting, Span, TileDraw } from "./scene-frame.ts";
 import type { DoralEntranceLayer } from "./doral-entrance-layer.ts";
@@ -85,9 +85,10 @@ export class DoralSceneHost {
         if (this.disposed) return;
         this.layer = new Layer(this.renderer, minPx);
         this.readyDirty = true;
+        clearRetryPause("doral-entrance");
       })
       .catch((err) => {
-        this.retryAt = nowMs() + LAYER_RETRY_MS;
+        this.retryAt = nextRetryAt("doral-entrance");
         console.warn("Doral 3D scene module did not load:", err);
       })
       .finally(() => {
@@ -103,9 +104,10 @@ export class DoralSceneHost {
         if (this.disposed) return;
         this.aerial = new Aerial(this.renderer, phone);
         this.readyDirty = true;
+        clearRetryPause("doral-aerial");
       })
       .catch((err) => {
-        this.aerialRetryAt = nowMs() + LAYER_RETRY_MS;
+        this.aerialRetryAt = nextRetryAt("doral-aerial");
         console.warn("Doral aerial layer did not load:", err);
       })
       .finally(() => {

@@ -3,7 +3,7 @@
 // so the caller draws its stand-in this frame; once the file is in, `bodyModelsVersion` moves on and the look models
 // built from then on use it. Looks only: a model never changes what a body does.
 import { loadBodyFile } from "#body-models";
-import { LAYER_RETRY_MS, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 
 async function readBody(name: string): Promise<GlbModels> {
@@ -26,11 +26,12 @@ export function bodyModels(name: string): GlbModels | undefined {
   asked.add(name);
   readBody(name).then((models) => {
     retryAt.delete(name);
+    clearRetryPause("body:" + name);
     loaded.set(name, models);
     version++;
   }, (error: unknown) => {
     asked.delete(name);
-    retryAt.set(name, nowMs() + LAYER_RETRY_MS);
+    retryAt.set(name, nextRetryAt("body:" + name));
     console.error("Body model " + name + " did not load.", error);
   });
   return undefined;
@@ -47,6 +48,7 @@ export async function preloadBodyModels(names: readonly string[]): Promise<void>
       const models = await readBody(name);
       if (!loaded.has(name)) {
         retryAt.delete(name);
+        clearRetryPause("body:" + name);
         loaded.set(name, models);
         version++;
       }
