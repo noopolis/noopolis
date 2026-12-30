@@ -60,7 +60,7 @@ test("extracts SFT and DPO end-to-end from a real runHeadlessSociety run and gua
   const root = await scratch(t);
   const run = await runHeadlessSociety({
     target: "society/scene-covid-couple", model: { kind: "test" },
-    ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "distill-e2e-seed", outDir: path.join(root, "runs/live"), includePrivate: true,
+    startMinute: 560, ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "distill-e2e-seed", outDir: path.join(root, "runs/live"), includePrivate: true,
   });
   assert.ok(run.privateDir);
   const datasetDir = path.join(root, "dataset");

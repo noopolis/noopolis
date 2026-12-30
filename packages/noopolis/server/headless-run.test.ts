@@ -15,7 +15,8 @@ import { recordRun, type Digest } from "./headless-artifacts.ts";
 import { MEASURE_RECORD, runHeadlessSociety, USAGE_RECORD } from "./headless-run.ts";
 
 const target = "society/scene-covid-couple";
-const options = { target, model: { kind: "test" }, ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "phase0-test" } as const;
+// At 07:00 the default cast can be asleep for this entire sample. Exercise a staffed shop.
+const options = { target, startMinute: 560, model: { kind: "test" }, ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "phase0-test" } as const;
 
 async function scratch(t: TestContext): Promise<string> {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-headless-"));
@@ -165,7 +166,7 @@ test("a failed endpoint call exits 1 without sealing the run or printing credent
   const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("Denied secret-key", { status: 401 }));
   t.onTestFinished(() => { request.mockRestore(); stderr.mockRestore(); });
-  const code = await main(["run", target, "--ticks", "2", "--sim-seconds-per-tick", "60", "--seed", options.seed,
+  const code = await main(["run", target, "--start-minute", "560", "--ticks", "2", "--sim-seconds-per-tick", "60", "--seed", options.seed,
     "--out", out, "--endpoint", "https://example.invalid/v1", "--model", "mock", "--api-key", "secret-key", "--include-private"]);
   assert.equal(code, 1);
   const [url, init] = request.mock.calls[0] ?? [];
@@ -199,7 +200,7 @@ test("endpoint runs record cached token telemetry in usage-summary.json and scal
   t.onTestFinished(() => { mockFetch.mockRestore(); });
 
   const endpointRun = await runHeadlessSociety({
-    target, ticks: 12, simSecondsPerTick: 60, beatTicks: 2, seed: "cache-test", outDir: outEndpoint, includePrivate: true,
+    target, startMinute: options.startMinute, ticks: 12, simSecondsPerTick: 60, beatTicks: 2, seed: "cache-test", outDir: outEndpoint, includePrivate: true,
     caller: "noopolis-calib", councilMode: "selective",
     model: { kind: "endpoint", baseUrl: "https://subproxy.local:8317/v1", model: "gemini-neon", apiKey: "test-key" },
   });

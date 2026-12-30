@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import {
-  blueprintRegistry, chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryBlueprintCatalog, registryKinds, registryLayoutCatalog, registrySkinCatalog,
+  blueprintRegistry, chosenSkin, entryFolder, entryRef, kindFolders, parseBehaviorPack, parseEntryRef, registryBlueprintCatalog, registryKinds, registryLayoutCatalog, registrySkinCatalog,
   sceneKind, sceneLayout, skinLayout, validateSociety,
 } from "@noopolis/model";
 import { readRegistryEntries } from "@noopolis/model/folder";
@@ -29,9 +29,21 @@ test("the registry ships the code license and points readers to city-specific te
   for (const credit of ["cities/", "OpenStreetMap", "ODbL", "CC BY-SA 4.0"]) assert.ok(terms.includes(credit), credit);
 });
 
+test("each shipped behavior pack parses and has a unique id", async () => {
+  const folder = path.join(registryRoot, "evals");
+  const ids = new Set<string>();
+  for (const file of await readdir(folder)) {
+    assert.match(file, /\.eval\.yaml$/u);
+    const pack = parseBehaviorPack(await readFile(path.join(folder, file), "utf8"));
+    assert.ok(!ids.has(pack.id), pack.id);
+    ids.add(pack.id);
+  }
+  assert.ok(ids.size > 0);
+});
+
 test("the registry is one package and each folder holds only its manifest and data", async () => {
   const top = (await readdir(registryRoot)).sort();
-  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "LICENSE.md", "README.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
+  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "LICENSE.md", "README.md", ...Object.values(kindFolders), "cities", "evals", "package.json", "registry.json"].sort());
   for (const entry of entries) {
     const world = "world" in entry ? entry.world : undefined;
     const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),
