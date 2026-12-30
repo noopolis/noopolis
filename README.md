@@ -50,6 +50,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 Use **Build** to change the world. Open **Measure** to add an instrument
 and inspect a run. Project settings include the population, rules and clock.
 
+To check a recorded run for missed speech, interrupted tasks, stalled trips and
+unreconciled purchases, see [interaction evaluation](docs/interaction-calibration.md).
+The [Almagro study](docs/interaction-results.md) shows how to compare the
+minute-by-minute evidence with independent observations.
+
 The editable design is in `noopolis.json`. Group memberships connect residents
 to their homes and daytime places. Agent trips store their destinations, times
 and travel modes. Export writes the agents and teams as nested Spawnfiles.
