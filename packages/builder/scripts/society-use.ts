@@ -135,6 +135,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room !== prop.room && { zone: prop.room }),
         ...(food && { ingredient: food.ingredient }), ...equipment, ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
+      if (!timed) world.homeProps.finishOpening(place.id, prop.prop, prop.action);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
       if (period) hooks?.onHomeAction?.({ ...work, room: prop.room, taskId, durationSec: period.durationSec,
         ...(period.resumedFrom && { resumedFrom: period.resumedFrom }), ...(period.portionSec && { portionSec: period.portionSec }) });

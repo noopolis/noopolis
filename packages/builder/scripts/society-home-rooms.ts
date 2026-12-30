@@ -131,9 +131,28 @@ export function groceryContext(items: readonly CarriedGood[], actor: string) {
     marked: goods.some(g => !canUnpack(g, actor)) };
 }
 
+type Position = "open" | "closed";
+type Handling = { agent: string; place: string; prop: string; action: string };
+const moves = (action: string) => action === "open" || action === "close";
+
 export function createHomePropMemory() {
+  const positions = new Map<string, Map<string, Position>>();
   const kettles = new Map<string, { action: string; by: string; minute: number; cups: number }>();
   return {
+    reset() { positions.clear(); kettles.clear(); },
+    // One window and one case per modeled home. Unknown until the
+    // first completed operation. The visible position carries no actor.
+    finishOpening(place: string, prop: string, action: string) {
+      if ((prop !== "window" && prop !== "cello case") || !moves(action)) return;
+      const states = positions.get(place) ?? new Map<string, Position>();
+      states.set(prop, action === "open" ? "open" : "closed");
+      positions.set(place, states);
+    },
+    openings(place: string | undefined, id: string, tasks: Iterable<Handling>) {
+      if (!place) return {};
+      const movingWindow = Array.from(tasks).some(t => t.place === place && t.agent !== id && t.prop === "window" && moves(t.action));
+      return { positions: positions.get(place), movingWindow };
+    },
     record(placeId: string, prop: string, action: string, by: string, minute: number) {
       if (prop === "kettle" && action !== "pour cup") kettles.set(placeId, { action, by, minute, cups: 4 });
     },
@@ -157,6 +176,8 @@ export function createHomePropMemory() {
 }
 
 interface PropContext {
+  positions?: ReadonlyMap<string, Position> | undefined;
+  movingWindow?: boolean;
   active?: { prop: string; action: string } | undefined;
   laptops?: readonly { id: string; label: string }[]; laptopBusy?: boolean; cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
@@ -185,11 +206,18 @@ function roomProps(room: HomeRoom, opts?: PropContext) {
 }
 
 export function homeRoomThings(room: string | undefined, opts?: PropContext): string[] {
-  return Object.entries(homeRoomPropTargets(room, opts)).map(([label, actions]) =>
-    label + (label === "kettle" && opts?.kettleNote ? " (" + opts.kettleNote + ")" : "") + ": " + actions.join(", ") + workHint(actions));
+  return Object.entries(homeRoomPropTargets(room, opts)).map(([label, actions]) => {
+    const note = label === "kettle" ? opts?.kettleNote : opts?.positions?.get(label);
+    return label + (note ? " (" + note + ")" : "") + ": " + actions.join(", ") + workHint(actions);
+  });
 }
 
-function unavailable(action: string, opts?: PropContext) {
+function unavailable(prop: string, action: string, opts?: PropContext) {
+  if (moves(action)) {
+    if (prop === "window" && opts?.movingWindow) return "The window is being moved.";
+    const position = opts?.positions?.get(prop);
+    if (position === (action === "open" ? "open" : "closed")) return "The " + prop + " is already " + position + ".";
+  }
   if (action === "read" && opts?.books && !opts.books.length) return "You need a book in your hands or on a nearby work surface.";
   if (action === "read" && opts?.active?.action === "read") return "You are already reading.";
   if (action === "wipe groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to wipe.";
@@ -211,7 +239,7 @@ export function homeRoomPropTargets(room: string | undefined, opts?: PropContext
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
   return Object.fromEntries(roomProps(room as HomeRoom, opts).filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
     // Suggest joining only during the event. A spontaneous clap is still a valid action.
-    const actions = prop.actions.filter(action => (action !== "applaud" || opts?.applause) && !unavailable(action, opts));
+    const actions = prop.actions.filter(action => (action !== "applaud" || opts?.applause) && !unavailable(prop.label, action, opts));
     const open = prop.label === "kettle" && opts?.kettleNote
       ? ["pour cup", ...actions.filter(a => a !== "pour cup" && a !== "boil water")] : actions;
     // The ongoing activity is already shown. Starting it again at this
@@ -290,7 +318,7 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
     ?? foundSpec.actions.find(a => asked.startsWith(a + " ") || (wantAct.length > 1 && a.startsWith(wantAct + " ")))
     ?? (foundSpec.sleep && /\b(?:go to sleep|bed|asleep|rest)\b/.test(wantAct) ? "sleep" : undefined)
     ?? (foundSpec.caffeine && /^(mate|coffee|tea)$/.test(wantAct) ? "make " + wantAct : undefined);
-  const missing = action && unavailable(action, opts);
+  const missing = action && unavailable(foundSpec.label, action, opts);
   if (missing) return { ok: false, text: missing };
   if (!action) {
     return { ok: false, text: "The " + foundSpec.label + " can: " + (homeRoomPropTargets(foundRoom, opts)[foundSpec.label] ?? []).join(", ") + "." };

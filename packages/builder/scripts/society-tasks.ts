@@ -36,7 +36,10 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     if (status === "interrupted") world.workProgress.pause(task, now, reason === "typing a text");
     const expectsUnpack = !!notify && unpacking(task.action) && status === "completed";
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
-    if (status === "completed") onFinished?.(task);
+    if (status === "completed") {
+      world.homeProps.finishOpening(task.place, task.prop, task.action);
+      onFinished?.(task);
+    }
     notify?.(task, status, reason, Math.max(0, now - task.startedSec));
     if (!task.prop || !EXCLUSIVE.has(task.prop)) return;
     for (const [id, other] of world.state) {
@@ -61,7 +64,7 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     active.set(task.agent, task);
   };
   const advance = (now: number): string[] => {
-    if (now < last) { active.clear(); world.workProgress.reset(); }
+    if (now < last) { active.clear(); world.workProgress.reset(); world.homeProps.reset(); }
     last = now;
     const done: string[] = [];
     const stop = (id: string, reason: string) => end(id, "interrupted", reason, now);
