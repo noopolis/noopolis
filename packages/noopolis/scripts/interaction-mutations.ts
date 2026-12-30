@@ -1,4 +1,5 @@
 // Repeatable negative controls on a recorded simulation. The original run stays read-only.
+import { equivalents, readings } from "./interaction-equivalents.ts";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { addressedDelivery, evaluateBehaviorPack, parseBehaviorPack, type BehaviorTrace } from "@noopolis/model";
@@ -32,6 +33,22 @@ const edits: Edit[] = [
       return false;
     },
   })),
+  { name: "text present only in a memory", gate: "text-receipt", change(t) {
+    for (const m of t.textPresentations ?? []) {
+      if (!m.messageId || m.via !== "prompt") continue;
+      const w = t.sense.find(w => w.agent === m.agent && w.t === m.t && (w.seq ?? 0) > m.seq && w.text.includes("“" + m.text + "”"));
+      if (!w) continue;
+      w.text = w.text.replaceAll("“" + m.text + "”", () => "“A different message.” Earlier someone said “" + m.text + "”");
+      return true;
+    }
+    return false;
+  } },
+  { name: "misattribute displayed sender", gate: "text-receipt", change(t) {
+    const m = t.textPresentations?.find(e => e.via === "prompt" && e.sender && e.messageId);
+    if (!m) return false;
+    m.sender = "Someone else (@unknown)";
+    return true;
+  } },
   { name: "early text", gate: "text-receipt", change(t) {
     const seen = t.textPresentations?.find(e => e.messageId && t.speech.some(s => s.messageId === e.messageId));
     const sent = seen && t.speech.find(s => s.messageId === seen.messageId);
@@ -171,6 +188,44 @@ const edits: Edit[] = [
     payment.amount = 0;
     return true;
   } },
+  { name: "swap charged recipient", gate: "checkout", change(t) {
+    const purchase = t.stockChanges?.find(g => g.kind === "purchased" && g.forAgent
+      && t.action.some(a => a.seq === g.seq && a.checkout?.marks));
+    if (!purchase) return false;
+    purchase.forAgent = "another person";
+    return true;
+  } },
+  { name: "relabel both sides of a delivery", gate: "physical-transfer", change(t) {
+    if (!t.openingDeliveries) return false;
+    const take = t.transfers?.find(e => e.kind === "take" && e.forAgent && e.transferId);
+    const source = take && t.transfers?.find(s => s.kind !== "take" && s.transferId === take.transferId);
+    if (!source || !take) return false;
+    source.forAgent = take.forAgent = "another person";
+    return true;
+  } },
+  { name: "remove a tool used later", gate: "physical-transfer", change(t) {
+    const id = t.tasks?.find(e => e.toolId)?.toolId;
+    if (!id || !t.portableStock?.some(item => item.id === id)) return false;
+    t.portableStock = t.portableStock.filter(item => item.id !== id);
+    return true;
+  } },
+  { name: "change initial tool location", gate: "physical-transfer", change(t) {
+    const take = t.transfers?.find(e => e.openingItem);
+    const tool = take && t.portableStock?.find(item => item.id === take.openingItem);
+    if (!tool) return false;
+    tool.place = "another home";
+    return true;
+  } },
+  { name: "speech in a different work area", gate: "body-consistency", change(t) {
+    const line = t.speech.find(s => s.kind === "say" && s.zone && !t.state.some(e =>
+      e.t === s.t && e.agent === s.agent && ["spot", "go", "arrive", "sleep"].includes(e.kind))
+      && t.body?.spans.some(b => b.agent === s.agent && b.zone && b.room === s.room
+        && b.begin <= (s.t - (t.startSec ?? 0)) / (t.simSecondsPerTick ?? 1)
+        && b.end > (s.t - (t.startSec ?? 0)) / (t.simSecondsPerTick ?? 1)));
+    if (!line) return false;
+    line.zone = "another work area";
+    return true;
+  } },
   { name: "change received object", gate: "physical-transfer", change(t) {
     const take = t.transfers?.find(e => e.kind === "take" && e.transferId);
     if (!take) return false;
@@ -180,7 +235,7 @@ const edits: Edit[] = [
 ];
 const paths = process.argv.slice(2);
 if (!paths.length) throw Error("Usage: pnpm eval:mutations RUN [RUN ...]");
-let tried = 0, caught = 0;
+let tried = 0, caught = 0, comparable = 0, unchanged = 0;
 for (const path of paths) {
   const { trace } = await readBehaviorRun(path);
   const original = evaluateBehaviorPack(pack, trace);
@@ -196,7 +251,15 @@ for (const path of paths) {
     if (detected) caught++;
     return { name, gate, status: detected ? "detected" : "missed" };
   });
-  process.stdout.write(JSON.stringify({ run: basename(path), clean: original.passed, missing: original.missingEvidence, outcomes }) + "\n");
+  const harmless = equivalents.map(({ name, change }) => {
+    const copy = structuredClone(trace);
+    if (!change(copy)) return { name, status: "no opportunity" };
+    comparable++;
+    const same = readings(evaluateBehaviorPack(pack, copy)) === readings(original);
+    if (same) unchanged++;
+    return { name, status: same ? "unchanged" : "changed" };
+  });
+  process.stdout.write(JSON.stringify({ run: basename(path), clean: original.passed, missing: original.missingEvidence, outcomes, harmless }) + "\n");
 }
-process.stdout.write(JSON.stringify({ tried, caught }) + "\n");
-if (!tried || caught !== tried) process.exitCode = 1;
+process.stdout.write(JSON.stringify({ tried, caught, comparable, unchanged }) + "\n");
+if (!tried || caught !== tried || unchanged !== comparable) process.exitCode = 1;
