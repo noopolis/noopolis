@@ -176,11 +176,19 @@ export function activityEvidence(trace: BehaviorTrace) {
     const cancelled = trace.drafts?.find(d => d.kind === "phone-cancel" && d.agent === draft.agent && d.messageId === draft.messageId);
     const until = Math.min(end, draft.t + draft.durationSec, cancelled?.t ?? Infinity);
     for (const task of origins.values()) {
-      if (task.agent !== draft.agent || task.t >= until || !task.durationSec) continue;
-      const from = Math.max(draft.t, task.t);
-      const to = Math.min(until, task.t + task.durationSec, finishes.get(task.taskId)?.t ?? Infinity);
-      if (to <= from) continue;
+      if (task.agent !== draft.agent || task.t > until || !task.durationSec) continue;
+      const from = Math.max(draft.t, task.t), stop = finishes.get(task.taskId);
+      const to = Math.min(until, task.t + task.durationSec, stop?.t ?? Infinity);
       const exclusive = requiresBothHands(task.prop ?? "", task.action ?? "");
+      if (to <= from) {
+        // A failed ordering has no measurable length. Completion deadlines
+        // are exclusive, but a same-tick cancellation has a sequence number.
+        const seq = Math.max(task.seq, draft.seq);
+        if (exclusive && to === from && from < Math.min(end, task.t + task.durationSec, draft.t + draft.durationSec)
+            && (cancelled?.t !== from || cancelled.seq > seq) && (stop?.t !== from || stop.seq > seq))
+          error({ ...task, t: from, clock: formatClock(from), seq }, "two-handed work and typing started out of order");
+        continue;
+      }
       typing.push({ earlier: Math.min(task.t, draft.t), agent: task.agent, taskId: task.taskId, label: task.label, messageId: draft.messageId,
         from, to, seconds: to - from, exclusive });
       if (exclusive) error({ ...task, t: from, clock: formatClock(from), seq: Math.max(task.seq, draft.seq) },

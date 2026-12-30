@@ -72,3 +72,21 @@ it("preserves unstarted work only when setting it aside preceded the draft", () 
   expect(check(message, cancel, start, pause)).toContain("resumption inconsistent with interrupted work");
   expect(check(start, message, pause, cancel)).toContain("resumption inconsistent with interrupted work");
 });
+
+it("detects an impossible start between draft and cancellation on one tick without inventing seconds of work", () => {
+  const start = { ...work, tick: 8 }, stop = { ...start, kind: "task_end", status: "interrupted" };
+  const cancel = { ...draft, kind: "phone-cancel" };
+  const check = (...events: Record<string, unknown>[]) => auditBehavior(buildBehaviorTrace({
+    worldEvents: [{ ...home, tick: 0, kind: "arrive" }, ...events], durationSec: 20, simSecondsPerTick: 1,
+  })).activity;
+  for (const rows of [[draft, start, stop, cancel], [draft, start, cancel, stop], [start, draft, stop, cancel],
+    [start, draft, cancel, stop], [draft, start, stop, { ...cancel, tick: 12 }]]) {
+    const a = check(...rows);
+    expect(a.typing).toEqual([]);
+    expect(a.errors).toMatchObject([{ issue: "two-handed work and typing started out of order" }]);
+  }
+  expect(check(start, stop, draft, cancel).errors).toEqual([]);
+  expect(check(draft, cancel, start, stop).errors).toEqual([]);
+  expect(check(draft, { ...start, tick: 18 }, { ...stop, tick: 18 }, { ...cancel, tick: 18 }).errors).toEqual([]);
+  expect(check(draft, { ...start, action: "listen" }, { ...stop, action: "listen" }, cancel).errors).toEqual([]);
+});
