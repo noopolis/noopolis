@@ -65,7 +65,8 @@ vec4 foliageAt(vec2 at,vec4 mask){
 }`;
 
 export const foliageLightChunk = `
-float leafGreen(vec3 paint){ return clamp((paint.g-paint.r)*20.,0.,1.); }
+// Fresh leaves in spring are nearly as red as green; only autumn is redder.
+float leafGreen(vec3 paint){ return clamp(1.+(paint.g-paint.r)*14.,0.,1.); }
 // Each twig has its own tone. In autumn some are still green and some brown already.
 vec3 leafInk(vec3 paint){
   vec3 ink=crownInk(paint);
