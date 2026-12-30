@@ -81,16 +81,36 @@ export interface IdleGap { agent: string; place: string; clock: string; fromSec:
 /** Body frames cover the whole cast at each tick in headless society runs. */
 export function bodyCoverage(trace: BehaviorTrace) {
   const ticks = trace.simSecondsPerTick ? Math.ceil(trace.durationSec / trace.simSecondsPerTick) : null;
-  const agents = new Map<string, number>();
-  for (const stream of [trace.state, trace.sense, trace.action, trace.speech, trace.tasks ?? []]) {
-    for (const row of stream) agents.set(row.agent, 0);
+  const agents = new Map<string, { begin: number; end: number }[]>();
+  for (const stream of [trace.state, trace.sense, trace.action, trace.speech, trace.tasks ?? [], trace.transfers ?? []]) {
+    for (const row of stream) if (row.agent) agents.set(row.agent, []);
+  }
+  // Pantry rows without a particular actor use the household as the ledger owner.
+  for (const event of trace.mind) if (event.agent && (event.kind !== "pantry" || event.agent !== event.place)) agents.set(event.agent, []);
+  for (const line of trace.speech) {
+    for (const listener of Object.keys(line.heardBy ?? {})) if (listener) agents.set(listener, []);
+  }
+  for (const e of trace.transfers ?? []) {
+    const other = e.kind === "hand" ? e.to : e.kind === "take" ? e.from : "";
+    if (other) agents.set(other, []);
   }
   for (const span of trace.body?.spans ?? []) {
-    const width = Math.max(0, Math.min(ticks ?? span.end, span.end) - Math.max(0, span.begin));
-    agents.set(span.agent, (agents.get(span.agent) ?? 0) + width);
+    const intervals = agents.get(span.agent) ?? [];
+    intervals.push(span);
+    agents.set(span.agent, intervals);
   }
-  return { ticks, cast: agents.size, incomplete: Array.from(agents, ([agent, frames]) => ({ agent, frames }))
-    .filter(a => ticks !== null && a.frames !== ticks) };
+  const incomplete: { agent: string; frames: number }[] = [];
+  if (ticks !== null) for (const [agent, intervals] of agents) {
+    let frames = 0, end = 0, invalid = false;
+    for (const span of intervals.sort((a, b) => a.begin - b.begin)) {
+      if (!Number.isSafeInteger(span.begin) || !Number.isSafeInteger(span.end)
+          || span.begin < end || span.end <= span.begin || span.end > ticks) invalid = true;
+      frames += Math.max(0, Math.min(ticks, span.end) - Math.max(end, span.begin));
+      end = Math.max(end, span.end);
+    }
+    if (invalid || frames !== ticks) incomplete.push({ agent, frames });
+  }
+  return { ticks, cast: agents.size, incomplete };
 }
 
 type TaskError = TaskEvent & { issue: string };

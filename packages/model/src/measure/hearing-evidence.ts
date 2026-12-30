@@ -77,33 +77,40 @@ export function beforeReceipt(w: Pick<SenseEvent, "agent" | "seq">, s: SpeechEve
   return w.seq !== undefined && receipt !== undefined && w.seq <= receipt;
 }
 
-/** An omitted ID can hide an early quotation. Check only unambiguous,
- * attributed cues in the wake format. A prior use of the same words, a quote
- * nested inside other text, or a legacy wake without cue IDs is inconclusive. */
-function earlyQuotes(lines: Iterable<SpeechEvent>) {
-  const byListener = new Map<string, { s: SpeechEvent; text: string }[]>();
-  const first = new Set<string>();
+/** Check the direct, attributed speech slots separately from the declared ids.
+ * A valid prefix must not license a second slot with the unheard suffix.
+ * An identical line heard earlier is ambiguous, as is a quote in a memory. */
+function unexpectedQuotes(lines: Iterable<SpeechEvent>) {
+  type Candidate = { s: SpeechEvent; permitted: boolean };
+  const byListener = new Map<string, Map<string, Candidate[]>>();
   for (const s of lines) {
     if (!s.line || !s.text) continue;
-    const key = JSON.stringify([s.agent, s.text]);
-    if (first.has(key)) continue;
-    first.add(key);
     for (const [agent, r] of Object.entries(s.receipts ?? {})) {
       if (!r.as) continue;
-      const list = byListener.get(agent) ?? [];
-      const full = r.as + " said: “" + s.text + "”";
-      list.push({ s, text: full });
-      if (r.words) list.push({ s, text: r.as + " (partly heard) said: “" + r.words + "”" });
-      byListener.set(agent, list);
+      const cues = byListener.get(agent) ?? new Map<string, Candidate[]>();
+      const add = (quote: string, permitted: boolean) => {
+        const options = cues.get(quote) ?? [];
+        options.push({ s, permitted });
+        cues.set(quote, options);
+      };
+      const band = s.heardBy?.[agent];
+      add(r.as + " said: “" + s.text + "”", band === "clear");
+      if (r.words) add(r.as + " (partly heard) said: “" + r.words + "”", band === "partial");
+      byListener.set(agent, cues);
     }
   }
   return (w: SenseEvent) => {
-    if (!w.heardLines || !w.text.includes("said: “")) return [];
-    const rows = w.text.split("\n").map(row => row.replace(/^(?:New: )?(?:Earlier, )?/u, ""));
-    return (byListener.get(w.agent) ?? []).filter(({ s, text }) =>
-      s.line && !w.heardLines?.includes(s.line) && s.t <= w.t
-      && (w.t < availableTo(s, w.agent) || beforeReceipt(w, s))
-      && rows.some(row => row === text || row.startsWith(text + " ")));
+    const cues = byListener.get(w.agent), bad = new Set<string>();
+    if (!w.heardLines || !cues || !w.text.includes("said: “")) return bad;
+    const rows = w.text.split(/\n| \| /u).map(row => row.replace(/^(?:New: )?(?:Earlier, )?/u, ""));
+    for (const [text, options] of cues) {
+      if (!rows.some(row => row === text || row.startsWith(text + " "))) continue;
+      const possible = options.filter(({ s }) => s.t <= w.t);
+      if (possible.some(({ s, permitted }) => permitted && w.t >= availableTo(s, w.agent) && !beforeReceipt(w, s))) continue;
+      const id = possible.at(-1)?.s.line;
+      if (id) bad.add(id);
+    }
+    return bad;
   };
 }
 
@@ -121,10 +128,11 @@ export function promptEvidence(trace: BehaviorTrace) {
       errors.push({ clock: s.clock, place: s.place, agent: person, summary: "words incompatible with " + s.line });
     }
   }
-  const unlisted = earlyQuotes(lines.values());
+  const unexpected = unexpectedQuotes(lines.values());
   for (const w of trace.sense) {
-    for (const { s } of unlisted(w)) errors.push({ clock: w.clock, place: w.place, agent: w.agent,
-      summary: s.line + " unlisted spoken cue before receipt" });
+    const bad = unexpected(w);
+    for (const id of bad) if (!w.heardLines?.includes(id)) errors.push({ clock: w.clock, place: w.place, agent: w.agent,
+      summary: id + " unlisted spoken cue without an available receipt" });
     let after = 0;
     const seen = new Set<string>();
     for (const id of w.heardLines ?? []) {
@@ -134,8 +142,8 @@ export function promptEvidence(trace: BehaviorTrace) {
       const quote = prefix + "“" + words + "”";
       let offset = words ? w.text.indexOf(quote, after) : -1;
       while (offset > 0 && as && /[\p{L}\p{N}]/u.test(w.text[offset - 1] ?? "")) offset = w.text.indexOf(quote, offset + 1);
-      const outOfOrder = s && beforeReceipt(w, s);
-      const status = outOfOrder || !s || !band || band === "gist" || band === "pending" || seen.has(id) ? "unsupported"
+      const outOfOrder = s && (w.t < availableTo(s, w.agent) || beforeReceipt(w, s));
+      const status = bad.has(id) || outOfOrder || !s || !band || band === "gist" || band === "pending" || seen.has(id) ? "unsupported"
         : !words || (!w.text && !w.promptRecorded) ? "unknown" : offset < 0 ? "mismatch" : "verified";
       if (status === "verified") after = offset + quote.length;
       if (status === "unsupported" || status === "mismatch") {

@@ -75,6 +75,45 @@ const edits: Edit[] = [
     seen.t = sent.t - 1;
     return true;
   } },
+  { name: "append the unheard full line beside a valid partial receipt", gate: "prompt-delivery", change(t) {
+    for (const w of t.sense) for (const id of w.heardLines ?? []) {
+      const s = t.speech.find(e => e.line === id && e.heardBy?.[w.agent] === "partial");
+      const name = s?.receipts?.[w.agent]?.as;
+      if (!s || !name || !s.text || t.speech.some(e => e !== s && e.text === s.text && e.agent === s.agent)) continue;
+      w.text += "\n" + name + " said: “" + s.text + "”";
+      return true;
+    }
+    return false;
+  } },
+  { name: "listener asleep inside a complete sentence", gate: "body-consistency", change(t) {
+    if (!t.body || t.startSec === undefined || !t.simSecondsPerTick) return false;
+    for (const line of t.speech) {
+      if (line.kind !== "say" || (line.estimatedSpeechSec ?? 0) <= t.simSecondsPerTick) continue;
+      const tick = (line.t - t.startSec) / t.simSecondsPerTick + 1;
+      const span = t.body.spans.find(s => line.heardBy?.[s.agent] === "clear" && !s.sleeping && s.begin <= tick && tick < s.end);
+      if (!span || !Number.isSafeInteger(tick)) continue;
+      const split = [{ ...span, end: tick }, { ...span, begin: tick, end: tick + 1, sleeping: true }, { ...span, begin: tick + 1 }];
+      t.body.spans.splice(t.body.spans.indexOf(span), 1, ...split.filter(s => s.begin < s.end));
+      return true;
+    }
+    return false;
+  } },
+  { name: "add a listener with no body", gate: "missing:actor coverage", change(t) {
+    const line = t.speech.find(s => s.kind === "say" && s.heardClear);
+    if (!line || !t.body || t.body.spans.some(s => s.agent === "extra-listener")) return false;
+    line.heardBy = { ...line.heardBy, "extra-listener": "clear" };
+    line.receipts = { ...line.receipts, "extra-listener": {} };
+    line.heardClear++;
+    return true;
+  } },
+  { name: "balance a missing frame with an overlap", gate: "missing:actor coverage", change(t) {
+    const span = t.body?.spans.find(s => s.end - s.begin > 3);
+    if (!span || !t.body) return false;
+    // Duplicate the first sample and remove the second. The sum of span lengths doesn't change.
+    t.body.spans.splice(t.body.spans.indexOf(span), 1, { ...span, end: span.begin + 1 },
+      { ...span, end: span.begin + 1 }, { ...span, begin: span.begin + 2 });
+    return true;
+  } },
   { name: "read ahead", gate: "body-consistency", change(t) {
     const d = addressedDelivery(t).find(row => row.status === "presented" && row.presentedAfterSec !== null);
     const line = d && t.speech.find(s => s.line === d.line);

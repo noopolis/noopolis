@@ -130,6 +130,13 @@ describe("speech spans and recording boundaries", () => {
     expect(seen.conversation.directed[0]).toMatchObject({ firstPrompt: true, presentedAfterSec: 2 });
     expect(seen.embodiment.errors).toEqual([]);
     expect(auditBehavior(view(10, { ...shown, tick: 2 }, cut)).embodiment.errors[0]?.summary).toContain("before modeled");
+    for (const extra of ["\n" + cue, "\nEarlier, " + cue, " | " + cue]) {
+      const leaked = view(10, cut, { ...shown, text: shown.text + extra });
+      expect(evaluateBehaviorPack(pack, leaked).failedGates).toContain("delivery");
+      expect(auditBehavior(leaked).conversation.prompts.verified).toBe(0);
+    }
+    expect(evaluateBehaviorPack(pack, view(12, cut, shown, { ...wake, tick: 9, heardLines: [] })).failedGates).toContain("delivery");
+    expect(evaluateBehaviorPack(pack, view(12, cut, { ...shown, text: shown.text + "\nMemory of a previous day: " + cue })).failedGates).not.toContain("delivery");
     const late = { ...cut, text: "... blue tin." };
     expect(auditBehavior(view(10, late)).conversation.prompts.errors[0]?.summary).toContain("incompatible");
     expect(auditBehavior(view(10, { ...cut, band: "clear", text: utterance })).conversation.prompts.errors).toHaveLength(1);

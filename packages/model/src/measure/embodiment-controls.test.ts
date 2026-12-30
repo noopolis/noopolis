@@ -96,3 +96,39 @@ it("checks reach for groceries on home surfaces while keeping a shop counter dis
     [body({ end: 1 }), body({ begin: 1, place: "shop", room: "checkout" })]);
   expect(auditBehavior(visit).embodiment.errors).toEqual([]);
 });
+
+describe("hearing needs a body over the actual interval", () => {
+  const line = at(1, "say", { agent: "p", line: "1", text: "The keys are in the blue tin.", estimatedSpeechSec: 6 });
+  const begin = at(1, "listening", { agent: "q", line: "1" });
+  const full = at(7, "heard", { agent: "q", line: "1", band: "clear", as: "Pat" });
+  const interrupted = at(3, "heard", { agent: "q", line: "1", band: "partial", text: "The keys ...", interrupted: true });
+  const sleeper = (agent: string, start: number, end = 10) => [
+    body({ agent, end: start }), body({ agent, begin: start, end, sleeping: true }), body({ agent, begin: end }),
+  ];
+  it("rejects a complete receipt when the listener or speaker slept through part of it", () => {
+    for (const agent of ["p", "q"]) {
+      const other = body({ agent: agent === "q" ? "p" : "q" });
+      const input = record([line, begin, at(2, "sleep", { agent }), at(6, "wake-up", { agent }), full], [other, ...sleeper(agent, 2, 6)]);
+      expect(auditBehavior(input).embodiment.errors).toMatchObject([{ agent, t: 2, summary: expect.stringMatching(/asleep/) }]);
+      expect(auditBehavior(record([line, begin, full], [other, ...sleeper(agent, 7)])).embodiment.errors).toEqual([]);
+      expect(auditBehavior(record([line, begin, interrupted], [other, ...sleeper(agent, 3)])).embodiment.errors).toEqual([]);
+    }
+  });
+  it("tracks a silent listener and cannot fill a missing body interval using another frame twice", () => {
+    const q = body({ agent: "q" });
+    for (const partial of [[], [{ ...q, end: 3 }, { ...q, begin: 2, end: 5 }, { ...q, begin: 6 }]]) {
+      const t = record([line, begin, full], [body(), ...partial]);
+      const audit = auditBehavior(t);
+      expect(interactionEvidence(t, audit)).toContain("actor coverage");
+      expect(audit.activity.cast).toBe(2);
+    }
+    const observed = record([line, begin, full], [body(), q]);
+    expect(interactionEvidence(observed, auditBehavior(observed))).not.toContain("actor coverage");
+  });
+});
+
+it("does not invent a missing actor when the household itself owns a pantry entry", () => {
+  const trace = record([at(1, "pantry", { homeId: "flat", action: "pantry-consumed", agent: "", item: "bread", remaining: 2 })], [body()]);
+  expect(trace.mind.some(e => e.agent === "flat")).toBe(true);
+  expect(auditBehavior(trace).activity.incompleteActors).toEqual([]);
+});

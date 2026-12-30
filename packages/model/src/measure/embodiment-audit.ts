@@ -62,12 +62,25 @@ export function embodimentAudit(trace: BehaviorTrace) {
           summary: "speech from " + line.zone + " while body was in " + body.zone });
       }
     }
+    const sleeping = new Set<string>();
     for (const [agent, band] of Object.entries(line.heardBy ?? {})) {
       if (band === "pending" && line.t + Math.ceil((line.estimatedSpeechSec ?? 0) / step) * step < end) {
         errors.push({ t: line.t, agent, clock: line.clock, place: line.place, summary: "missing hearing receipt for " + line.line });
       }
       if (band !== "clear" && band !== "partial") continue;
       if (check({ ...line, agent }, line.place, "", "hearing")) checked++;
+      // Samples strictly inside the received portion. A listener may sleep after
+      // a cut, or either person after the final word on the settlement tick.
+      const until = Math.min(end, availableTo(line, agent));
+      for (const person of [line.agent, agent]) {
+        if (sleeping.has(person) || until <= line.t + step) continue;
+        const span = spans.get(person)?.find(s => s.sleeping && start + s.end * step > line.t + step && start + s.begin * step < until);
+        if (!span) continue;
+        const t = Math.max(line.t + step, start + span.begin * step);
+        errors.push({ t, clock: formatClock(t), agent: person, place: line.place,
+          summary: "asleep during " + (person === agent ? "hearing " : "speech ") + line.line });
+        sleeping.add(person);
+      }
     }
     const prior = previous.get(line.agent);
     if (prior?.estimatedSpeechSec && line.t < prior.t + prior.estimatedSpeechSec) {
