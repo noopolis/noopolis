@@ -83,3 +83,35 @@ it("compares the chosen surface with identical stock at the actor's recorded pos
   expect(inspect(deposit, near, act, { ...far, tick: 3 }, { ...act, tick: 3 }).choices).toHaveLength(1);
   expect(observerTimeline(trace(stock, deposit, far, act)).pairs.some(p => p.label.includes("took cotton mask from sewing table"))).toBe(true);
 });
+
+it("a desk is not evidence of a device, and old recordings without device identities stay unverified", () => {
+  const work = { ...draw, thing: "desk", room: "living room", action: "use laptop", toolId: undefined };
+  const stock = { ...opening, laptops: true, items: [{ id, item: "laptop", owner: "b" }] };
+  const check = (...rows: Record<string, unknown>[]) => auditBehavior(trace(...rows)).transfers.portable;
+  expect(check(opening, work)).toMatchObject({ errors: [], devices: [{ recorded: false }] });
+  for (const items of [[], stock.items]) {
+    expect(check({ ...stock, items }, work).errors[0]?.summary).toContain("missing or different tool");
+  }
+  const assigned = { ...work, toolId: id };
+  expect(check(stock, assigned).errors[0]?.summary).toContain("out of reach");
+  expect(check({ ...stock, items: [{ id, owner: "a", item: "laptop bag" }] }, assigned).errors[0]?.summary)
+    .toContain("missing or different tool");
+  expect(check(stock, { ...assigned, agent: "b" })).toMatchObject({ errors: [], devices: [{ recorded: true, toolId: id }] });
+  expect(TRACE_METRICS["transfer-integrity"](trace(stock, assigned))).toMatchObject({ ok: false, violations: 1 });
+});
+
+it("one laptop cannot do simultaneous work or disappear and return inside one uninterrupted session", () => {
+  const stock = { ...opening, laptops: true, items: [{ id, item: "laptop", place: "flat", spot: "desk" }] };
+  const start = { ...draw, tick: 1, thing: "desk", room: "living room", action: "use laptop" };
+  const use = (agent: string, tick: number) => ({ ...start, agent, tick, taskId: agent });
+  const done = { ...start, kind: "task_end", tick: 6, prop: "desk", status: "completed", taskId: "a" };
+  const check = (...rows: Record<string, unknown>[]) => auditBehavior(trace(stock, use("a", 1), ...rows)).transfers.portable;
+  expect(check(use("b", 2)).errors[0]?.summary).toContain("already in use");
+  expect(check(done, use("b", 6)).errors).toEqual([]);
+  expect(check({ ...done, toolId: "other" }).errors[0]?.summary).toContain("different tool");
+  const pickup = { ...take, tick: 2, item: "laptop", agent: "b", room: "living room", spot: "desk" };
+  const putBack = { ...pickup, tick: 3, kind: "leave-item", openingItem: undefined, transferId: "return" };
+  expect(check(pickup).errors[0]?.summary).toContain("moved during");
+  expect(check({ ...pickup, itemId: "", openingItem: "" }).errors[0]?.summary).toContain("tool identity");
+  expect(check(pickup, putBack, done).errors.map(e => e.summary)).toContain("laptop out of reach for a");
+});

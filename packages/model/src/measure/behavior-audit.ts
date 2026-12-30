@@ -334,6 +334,7 @@ export function interactionEvidence(trace: BehaviorTrace, audit: BehaviorAudit) 
     ...(audit.embodiment.noProgress.length ? ["travel progress"] : []),
     ...(audit.embodiment.stalls.some(t => t.unresolved) ? ["progress after prolonged stop"] : []),
     ...(audit.embodiment.unseenTravel.length ? ["travel depiction"] : []),
+    ...(audit.transfers.portable.devices.some(r => !r.recorded) ? ["laptop identity"] : []),
     ...(audit.transfers.portable.supplies.some(r => !r.recorded) ? ["cutting material identity"] : []),
     ...(!observedExchange ? ["audible interaction"] : []),
     ...(conversation.missingLocation ? ["speech locations"] : []),

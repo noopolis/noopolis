@@ -296,6 +296,12 @@ const edits: Edit[] = [
     t.mind.splice(t.mind.indexOf(row), 1);
     return true;
   } },
+  { name: "use a desk without its laptop", gate: "physical-transfer", change(t) {
+    const work = t.tasks?.find(e => e.kind === "start" && e.label === "use laptop desk" && e.toolId);
+    if (!t.laptopStock || !work) return false;
+    delete work.toolId;
+    return true;
+  } },
   { name: "remove a tool used later", gate: "physical-transfer", change(t) {
     const id = t.tasks?.find(e => e.toolId)?.toolId;
     if (!id || !t.portableStock?.some(item => item.id === id)) return false;

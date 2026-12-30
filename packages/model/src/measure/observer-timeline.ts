@@ -121,6 +121,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     bodyMinutes: { complete: complete.length, affected: complete.filter(m => m.bodyConflicts.length > 0).length },
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
+    laptopSessions: audit.transfers.portable.devices.length, missingLaptopIds: audit.transfers.portable.devices.filter(r => !r.recorded).length,
     surfaceChoices: audit.transfers.portable.choices,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
     questionWindows: { total: c.questionWindows.length, over30Sec: longWindows.length,

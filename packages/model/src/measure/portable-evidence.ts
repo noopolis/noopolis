@@ -1,4 +1,4 @@
-import { cardboardSupply } from "../bundles/home-equipment.ts";
+import { cardboardSupply, LAPTOP_LABEL } from "../bundles/home-equipment.ts";
 import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import type { BehaviorTrace, PortableItem, TaskEvent, TransferEvent } from "./behavior-types.ts";
 
@@ -47,7 +47,10 @@ export function portableEvidence(trace: BehaviorTrace) {
   const cutting = (trace.tasks ?? []).filter(t => t.kind === "start" && t.label === "cut cardboard table");
   const supplies = cutting.map(t => ({ agent: t.agent, t: t.t, clock: t.clock, taskId: t.taskId, materialId: t.materialId ?? null,
     recorded: !!t.materialId && !!trace.portableStock }));
-  const result = () => ({ supplies, recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
+  const devices = (trace.tasks ?? []).filter(t => t.kind === "start" && t.label === "use laptop desk")
+    .map(t => ({ agent: t.agent, t: t.t, clock: t.clock, place: t.place, taskId: t.taskId, toolId: t.toolId ?? null,
+      recorded: !!t.toolId && !!trace.portableStock }));
+  const result = () => ({ supplies, devices, recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
   if (!trace.portableStock) {
     const modern = trace.tasks?.find(e => e.toolId || e.materialId) ?? trace.transfers?.find(e => /^(?:entry|placed)\//.test(e.itemId ?? ""));
     if (modern) errors.push({ clock: modern.clock, agent: modern.agent, place: modern.place, summary: "tool evidence without opening stock" });
@@ -80,14 +83,19 @@ export function portableEvidence(trace: BehaviorTrace) {
       }
       const usage = working.get(e.taskId);
       const id = kind === "start" ? e.toolId : usage?.tool;
-      const expected = material(e.label);
+      // Historical inventories could include a placed laptop but omit
+      // personally held ones. Never infer an empty home from those logs.
+      const computing = e.label === "use laptop desk";
+      const expected = computing && (trace.laptopStock || id) ? LAPTOP_LABEL : material(e.label);
       if (!id && !(kind === "start" && expected)) continue;
       checked++;
       const tool = tracked.get(id ?? "");
-      if (!tool || (e.toolId && e.toolId !== id) || !expected?.test(tool.item)) {
+      if (!tool || ((e.toolId || computing) && e.toolId !== id) || !expected?.test(tool.item)) {
         fail("missing or different tool for " + e.taskId);
         continue;
       }
+      if (computing && kind === "start" && [...working.values()].some(u => u.tool === tool.id && !u.lost))
+        fail("laptop already in use for " + e.taskId);
       if (kind === "start") working.set(e.taskId, { start: e, tool: tool.id, lost: false });
       else working.delete(e.taskId);
       if (!inReach(tool, e) || usage?.lost) {
@@ -98,7 +106,8 @@ export function portableEvidence(trace: BehaviorTrace) {
       continue;
     }
     const id = e.itemId || e.openingItem || "";
-    if (!tracked.has(id) && !e.openingItem && !/^(?:entry|placed)\//.test(id)) continue;
+    if (!tracked.has(id) && !e.openingItem && !/^(?:entry|placed)\//.test(id)
+      && !(trace.laptopStock && LAPTOP_LABEL.test(e.item))) continue;
     checked++;
     const tool = tracked.get(id);
     if (!tool || e.itemId !== id || (e.openingItem && id !== e.openingItem) || e.item !== tool.item || e.count !== 1) {
@@ -130,7 +139,10 @@ export function portableEvidence(trace: BehaviorTrace) {
       if (usage.tool === tool.id && !inReach(tool, usage.start, true)) usage.lost = true;
     }
     for (const usage of working.values()) {
-      if (usage.tool === tool.id && !inReach(tool, usage.start)) usage.lost = true;
+      if (usage.tool === tool.id && !inReach(tool, usage.start)) {
+        if (!usage.lost && usage.start.label === "use laptop desk") fail("laptop moved during " + usage.start.taskId);
+        usage.lost = true;
+      }
     }
     tool.steps.push({ agent, clock, place, kind, t, seq });
   }

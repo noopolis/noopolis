@@ -19,3 +19,6 @@ export function requiresBothHands(prop: string, action: string): boolean {
 export function cardboardSupply(label: string): boolean {
   return /^(?:(?:a|an|the|big|large|small|empty|flat|folded|spare|corrugated|brown|old|some|piece of|sheet of) )*cardboard(?: (?:box|sheet|pieces?|scraps?))?$/iu.test(label.trim().replace(/\s+/gu, " "));
 }
+
+/** An item label, not a desk, charger or promise of internet access. */
+export const LAPTOP_LABEL = /\blaptop(?: computer)?$/iu;

@@ -199,6 +199,7 @@ export interface BehaviorTrace {
   openingDeliveries?: { owner: string; item: string; count: number; forAgent: string }[];
   transfers?: TransferEvent[];
   portableStock?: PortableItem[];
+  laptopStock?: boolean;
   stockChanges?: GoodsChange[];
   startSec?: number;
   tasks?: TaskEvent[];

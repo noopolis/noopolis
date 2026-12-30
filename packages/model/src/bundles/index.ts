@@ -18,5 +18,5 @@ export * from "./package-items.ts";
 export * from "./live-edit.ts";
 export * from "./place-money.ts";
 export { waitDurationSec } from "./wait-duration.ts";
-export { cardboardSupply, EXCLUSIVE_HOME_PROPS, requiresBothHands } from "./home-equipment.ts";
+export { cardboardSupply, EXCLUSIVE_HOME_PROPS, LAPTOP_LABEL, requiresBothHands } from "./home-equipment.ts";
 export { counterNotice, type CounterNotice } from "./counter-notice.ts";
