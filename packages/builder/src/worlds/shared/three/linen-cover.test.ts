@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { RawShaderMaterial, type Mesh, type Object3D } from "three";
+import { RawShaderMaterial, SkinnedMesh, Vector3, type Mesh, type Object3D } from "three";
+import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { setRenderLook } from "../../core/index.ts";
-import { bedMotion, linenAt, linenFrame, type LinenPlan, type PlacedBed } from "../layout/index.ts";
+import { bakeBones, bedMotion, linenAt, linenFrame, rigTargets, skinPoint, type BedMotion, type LinenPlan, type OpenFlat, type PlacedBed } from "../layout/index.ts";
+import { preloadBodyModels } from "./body-models.ts";
+import type { BodyPart, BodyTraffic } from "./body-parts.ts";
+import { cityMesh } from "./city-mesh.ts";
+import { untexturedCharacter } from "./custom-layer-fit-test-support.ts";
 import { flatDetail, flatPreload, FlatLayer } from "./flat-detail.ts";
+import { mattressTop } from "./flat-furniture.ts";
 import { FlatRoom } from "./flat-room.ts";
+import { FlatTasks } from "./flat-tasks.ts";
 import { Fabric } from "./linen-geometry.ts";
 import { coverPatches, drape, hamper } from "./linen-cover.ts";
 import { mattress, pillows, weights } from "./linen-pad.ts";
+import { personRig, poseRig } from "./person-glb-rig.ts";
+import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
 
 const berths: PlacedBed[] = [-1, 1].map(side => ({ id: String(side), at: [side * .37, .45, .34], heading: -Math.PI / 2, scale: 1,
@@ -172,3 +181,172 @@ test("the pillow centres and the foot of the duvet follow both sleepers", () => 
     assert.ok(height(sheet, side * .37, 1.68, .035) > .3);
   }
 });
+
+interface SheetTri { ax: number; ay: number; az: number; bx: number; by: number; bz: number; cx: number; cy: number; cz: number; minX: number; maxX: number; minZ: number; maxZ: number }
+
+function sheetSurface(state: ReturnType<typeof linenAt>, sleeps: ReadonlyMap<string, BedMotion>, metre: number, rise: number) {
+  const { width } = linenFrame(state.plan.keeper), loads = weights(state, sleeps, metre), pts: [number, number, number][] = [];
+  drape((x, y, z) => pts.push([x, rise ? y + rise * Math.min(1, Math.max(0, (y + .154) / .12)) : y, z]), width, state, loads, 0);
+  const cols = coverPatches[0][1], rows = coverPatches[0][0], stride = rows + 1;
+  const byCol: SheetTri[][] = Array.from({ length: cols }, () => []);
+  const push = (col: number, a: [number, number, number], b: [number, number, number], c: [number, number, number]) => byCol[col]!.push({
+    ax: a[0], ay: a[1], az: a[2], bx: b[0], by: b[1], bz: b[2], cx: c[0], cy: c[1], cz: c[2],
+    minX: Math.min(a[0], b[0], c[0]), maxX: Math.max(a[0], b[0], c[0]), minZ: Math.min(a[2], b[2], c[2]), maxZ: Math.max(a[2], b[2], c[2]),
+  });
+  const hemPts = Array.from({ length: cols + 1 }, (_, i) => [pts[i * stride]![0], pts[i * stride]![2]] as const);
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const p00 = pts[i * stride + j]!, p01 = pts[i * stride + j + 1]!, p10 = pts[(i + 1) * stride + j]!, p11 = pts[(i + 1) * stride + j + 1]!;
+    push(i, p00, p01, p10); push(i, p01, p11, p10);
+  }
+  const half = width * .5 + .053;
+  const colOf = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor((x / half + 1) * cols * .5)));
+  const hemAt = (x: number) => hemPts[colOf(x)]![1];
+  const heightAt = (x: number, z: number): number | undefined => {
+    let maxY: number | undefined;
+    const center = colOf(x), lo = Math.max(0, center - 3), hi = Math.min(cols - 1, center + 3);
+    for (let col = lo; col <= hi; col++) for (const t of byCol[col]!) {
+      if (x < t.minX || x > t.maxX || z < t.minZ || z > t.maxZ) continue;
+      const d = (t.bx - t.ax) * (t.cz - t.az) - (t.cx - t.ax) * (t.bz - t.az);
+      if (Math.abs(d) < 1e-12) continue;
+      const u = ((x - t.ax) * (t.cz - t.az) - (t.cx - t.ax) * (z - t.az)) / d;
+      if (u < -1e-5 || u > 1 + 1e-5) continue;
+      const v = ((t.bx - t.ax) * (z - t.az) - (x - t.ax) * (t.bz - t.az)) / d;
+      if (v < -1e-5 || u + v > 1 + 1e-5) continue;
+      const y = t.ay + u * (t.by - t.ay) + v * (t.cy - t.ay);
+      if (maxY === undefined || y > maxY) maxY = y;
+    }
+    return maxY;
+  };
+  return { hemAt, heightAt };
+}
+
+test("other modern sleepers (3-berth family, GLB adults and child, procedural double and single, robot) stay under the duvet", async () => {
+  await preloadBodyModels(["people-near", "robot"]);
+  const glbCache = new Map<string, { scene: Object3D; rig: ReturnType<typeof personRig> }>();
+  const loadGlb = async (character: string) => {
+    let entry = glbCache.get(character);
+    if (!entry) {
+      const parsed = await untexturedCharacter(character.replaceAll("/", "-") + ".glb");
+      const scene = clone(parsed.scene);
+      entry = { scene, rig: personRig(scene) };
+      glbCache.set(character, entry);
+    }
+    return entry;
+  };
+  const closeCam = { w: 1280, h: 860, scale: 600, down: [0, -1, 0] as const, project: () => ({ x: 640, y: 430, depth: 0 }) };
+  const makeBeds = (entries: readonly { id: string; offset: number; scale: number; edge: number }[], unit: number, width: number): PlacedBed[] =>
+    entries.map(e => ({ id: e.id, at: [0, .31 * unit, e.offset * unit], heading: 0, scale: e.scale * unit,
+      cover: { id: entries[0]!.id, edge: e.edge, length: 1.81 * unit, width: width * unit, height: .31 * unit, offset: e.offset * unit } }));
+
+  const cases = [
+    { label: "almagro-vega-3berth-lockdown", unit: .5874, metre: .4167, width: 1.86, lockdown: true,
+      berths: [{ id: "lucia", offset: -.613, scale: 1, edge: -1 }, { id: "diego", offset: 0, scale: 1, edge: 0 }, { id: "alma", offset: .613, scale: .77, edge: 1 }],
+      chars: new Map([["lucia", "almagro/lucia"], ["diego", "almagro/diego"], ["alma", "almagro/child"]]), children: new Set(["alma"]) },
+    { label: "almagro-couple-lockdown", unit: .5874, metre: .4167, width: 1.86, lockdown: true,
+      berths: [{ id: "ines", offset: -.37, scale: 1, edge: -1 }, { id: "tomas", offset: .37, scale: 1, edge: 1 }],
+      chars: new Map([["ines", "almagro/ines"], ["tomas", "almagro/tomas"]]), children: new Set<string>() },
+    { label: "almagro-single", unit: .5874, metre: .4167, width: 1.35, lockdown: false,
+      berths: [{ id: "rosa", offset: 0, scale: 1, edge: -1 }],
+      chars: new Map([["rosa", "almagro/rosa"]]), children: new Set<string>() },
+    { label: "berlin-double", unit: .5874, metre: .4167, width: 1.86, lockdown: false,
+      berths: [{ id: "stefan", offset: -.37, scale: 1, edge: -1 }, { id: "katrin", offset: .37, scale: 1, edge: 1 }],
+      chars: new Map<string, string>(), children: new Set<string>() },
+    { label: "amsterdam-single", unit: .5874, metre: .4167, width: 1.35, lockdown: false,
+      berths: [{ id: "noor", offset: 0, scale: 1, edge: -1 }],
+      chars: new Map<string, string>(), children: new Set<string>() },
+    { label: "amsterdam-small-double", unit: .326, metre: .231, width: 1.86, lockdown: false,
+      berths: [{ id: "emre", offset: -.37, scale: 1, edge: -1 }, { id: "selin", offset: .37, scale: 1, edge: 1 }],
+      chars: new Map<string, string>(), children: new Set<string>() },
+    { label: "berlin-child-single", unit: .5874, metre: .4167, width: 1.35, lockdown: false,
+      berths: [{ id: "jonas", offset: 0, scale: .77, edge: -1 }],
+      chars: new Map<string, string>(), children: new Set(["jonas"]) },
+    { label: "berlin-mixed-robot", unit: .5874, metre: .4167, width: 1.86, lockdown: false,
+      berths: [{ id: "kemal", offset: -.37, scale: 1, edge: -1 }, { id: "aylin", offset: .37, scale: 1, edge: 1 }],
+      chars: new Map<string, string>(), children: new Set<string>(), robots: new Set(["aylin"]) },
+  ];
+
+  const countPokes = async (parts: readonly BodyPart[], keeper: PlacedBed, surface: ReturnType<typeof sheetSurface>, unit: number, metre: number, id: string) => {
+    const mine = parts.filter(p => p.id === id), charPart = mine.find(p => p.character);
+    const { origin, heading } = linenFrame(keeper), c = Math.cos(heading), s = Math.sin(heading);
+    let pokes = 0;
+    const check = (wx: number, wy: number, wz: number) => {
+      const dx = wx - origin[0], dy = wy - origin[1], dz = wz - origin[2];
+      const bx = (-s * dx + c * dz) / unit, by = dy / unit, bz = (-c * dx - s * dz) / unit;
+      if (bz < surface.hemAt(bx) + .01) return;
+      const sy = surface.heightAt(bx, bz);
+      if (sy !== undefined && (by - sy) * unit / metre > .003) pokes++;
+    };
+    if (charPart?.character) {
+      const draw = charPart.character, { scene, rig } = await loadGlb(draw.character);
+      const size = charPart.scale, sc = size * draw.legs / rig.legLength;
+      scene.position.set(charPart.at[0]!, charPart.at[1]!, charPart.at[2]!);
+      scene.rotation.set(0, Math.atan2(charPart.turn[0]!, charPart.turn[1]!), 0);
+      scene.scale.setScalar(sc);
+      poseRig(rig, draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces), size / sc);
+      scene.updateMatrixWorld(true);
+      const v = new Vector3();
+      scene.traverse(node => {
+        if (!(node instanceof SkinnedMesh) || !node.visible) return;
+        const pos = node.geometry.getAttribute("position");
+        for (let i = 0; i < pos.count; i++) { node.getVertexPosition(i, v).applyMatrix4(node.matrixWorld); check(v.x, v.y, v.z); }
+      });
+    } else for (const part of mine) {
+      const [tc = 1, ts = 0] = part.turn, [ax = 0, ay = 0, az = 0] = part.at;
+      const skin = part.mesh.skin;
+      if (skin && part.pose) {
+        const verts = part.mesh.packedVertices ?? new Float32Array(part.mesh.vertices);
+        const buf = skin.buffer ?? bakeBones(verts, skin.rest, skin.measures, skin.bone);
+        for (let vi = 0; vi < verts.length / 6; vi++) {
+          const p = skinPoint([verts[vi * 6]!, verts[vi * 6 + 1]!, verts[vi * 6 + 2]!], buf[vi * 2]!, buf[vi * 2 + 1]!, part.pose);
+          check(ax + part.scale * (tc * p[0] - ts * p[2]), ay + part.scale * p[1], az + part.scale * (ts * p[0] + tc * p[2]));
+        }
+      } else for (const face of part.mesh.faces) for (const [x = 0, y = 0, z = 0] of face.points) {
+        check(ax + part.scale * (tc * x - ts * z), ay + part.scale * y, az + part.scale * (ts * x + tc * z));
+      }
+    }
+    return pokes;
+  };
+
+  setRenderLook("detailed");
+  try {
+    for (const tc of cases) {
+      const placed = makeBeds(tc.berths, tc.unit, tc.width);
+      const bedPlan: LinenPlan = { keeper: placed[0]!, berths: placed, habit: "make", start: 452, replace: 562 };
+      const looks = Object.assign((id: string) => tc.robots?.has(id) ? "robot" as const : "person" as const, {
+        character: (id: string) => tc.chars.get(id),
+        child: (id: string) => tc.children.has(id),
+      }) as NonNullable<Parameters<typeof trafficInstances>[4]>;
+      const mesh = cityMesh();
+      mesh.looks = looks;
+      for (const minute of [180, 1415]) {
+        const state = linenAt(bedPlan, minute);
+        const flat: OpenFlat = {
+          beds: [state], near: true, lockdown: tc.lockdown,
+          fixtures: [{ name: "cooker-60", at: [9, 0, 9], heading: 0, scale: [tc.metre, tc.metre, tc.metre] }],
+        };
+        const poses = placed.map(b => ({ id: b.id, mode: "walk" as const, posture: "sleeping" as const, at: b.at, heading: b.heading, scale: b.scale, bed: bedMotion(b.cover, b.id, minute, 0), roomLight: 4 }));
+        const traffic = trafficInstances(poses, "modern", {}, undefined, looks) as BodyTraffic[];
+        const raw = (robotBodyFrame(closeCam, mesh, null, traffic, Infinity, null, { tick: minute }).traffic ?? []) as BodyPart[];
+        const tasks = new FlatTasks();
+        const tucked = tasks.update(flat, traffic, raw, 0) as BodyPart[];
+        tasks.dispose();
+        const sleeps = new Map(poses.map(p => [p.id, p.bed]));
+        const rise = tc.lockdown ? (mattressTop * tc.metre - placed[0]!.cover.height) / tc.unit : 0;
+        const surface = sheetSurface(state, sleeps, tc.metre, rise);
+        for (const b of placed) {
+          const pokes = await countPokes(tucked, placed[0]!, surface, tc.unit, tc.metre, b.id);
+          assert.equal(pokes, 0, `${tc.label} ${b.id} at ${minute} had ${pokes} protruding vertices`);
+        }
+        if (tc.label === "berlin-double" && minute === 180) {
+          // Verify the check fails without the tucked pose rule.
+          const rawPokes = await countPokes(raw, placed[0]!, surface, tc.unit, tc.metre, "katrin");
+          assert.ok(rawPokes > 100, `expected raw double sleeper to poke before fix, got ${rawPokes}`);
+        }
+        if (tc.label === "berlin-mixed-robot" && minute === 1415) {
+          const rawPokes = await countPokes(raw, placed[0]!, surface, tc.unit, tc.metre, "aylin");
+          assert.ok(rawPokes > 100, `expected raw robot sleeper to poke before fix, got ${rawPokes}`);
+        }
+      }
+    }
+  } finally { setRenderLook("current"); }
+}, 30000);
