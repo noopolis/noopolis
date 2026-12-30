@@ -214,6 +214,47 @@ At 09:22:15 in V64 Lucía offered to pick up flour and coffee. Diego's “Yeah, 
 
 Two development cases split and three were ambiguous. All three false alarms in discovery were someone repeating Rosa's list. “Yerba too” escaped the revised rule in the reserved set. We froze the revision at `4ca6ce4bf` before reading those labels. These are 308 correlated examples with same-model judgments. The reserved set was held back from this revision only. Use the identical rule and new judges on V65 and V66. Keep the separate affirmation control because “both” itself names no products.
 
+## The next two matched recordings
+
+Four readers per pair saw the same complete interval. Two saw actions as well as speech. Two saw only speech. The order was reversed within each view. All 32 quoted excerpts matched the files and times supplied. These readers used the same model. Their preferences describe two performances, with one sample per version in each setting.
+
+| Observation | V64 | V65 | V63 | V66 |
+| --- | ---: | ---: | ---: | ---: |
+| Minutes, same setting within pair | 45 | 45 | 38 | 38 |
+| Resolved decisions | 634 | 562 | 499 | 506 |
+| Including waits | 120 | 99 | 89 | 98 |
+| Spoken lines | 236 | 186 | 189 | 207 |
+| Verified speech presentations | 327 | 228 | 251 | 281 |
+| Completed / interrupted / cut off tasks | 114 / 5 / 5 | 110 / 6 / 9 | 90 / 4 / 5 | 85 / 2 / 5 |
+| Direct reply reminders with the question | 0/257 | 167/194 | 0/154 | 237/246 |
+| Two selected answers still shown in order | 288/288 | 199/199 | 140/140 | 169/169 |
+| Blind choices with activity | 2 | 0 | 1 | 1 |
+| Blind choices from speech | 2 | 0 | 0 | 2 |
+
+All four recordings passed the 11 checks. All decisions had explicit outcomes. The prompt check found no conflicts with the recorded receipts. The independent distance check below shows why a consistent receipt can still be implausible.
+
+**Allocation, V64 and V65.** In V65, 159 of the 167 recovered questions immediately preceded the answer. The 27 missing instances were a single exchange. At 09:29:15 Lucía asked about heading down to Día. At 09:29:16 Tomás asked a question too. A reply at 09:29:18 might refer to something else. Keeping these reminders unpaired was defensible. Two other prompts had insufficient evidence to check both answers. Quotes from earlier visits still lacked the question in 95 of 106 reminders.
+
+The readers preferred V64's return to the shoe measurement and the pencils. They questioned repeated greetings and people talking past one another in V65. Separate readers who saw only V65 liked the reimbursement of $48. A complaint about who handed over an item needs caution. At 09:28:38 the pickup preceded an offer at 09:28:43. The order warrants inspection without settling the meaning of a later remark.
+
+**Projects, V63 and V66.** In V66 all 237 included questions were adjacent to the answer. Two more prompts lacked sufficient evidence to verify two-answer retention. None of 77 earlier-visit reminders included its question. Five laptop starts had five verified device IDs. There were 11 outgoing drafts, one line during a draft and no early claim of sending. Both activity readers chose the second file, so their choices canceled. Both speech readers preferred V66. They liked the scissors warning that reappeared ten minutes later, the slippers drawing and the return to sewing. They questioned Tomás asking a similar question twice in V63. The activity readers also liked the change of plan in V63 after an objection to using the lift.
+
+**Did anyone use the pantry?** Five V66 tasks stored 13 entries. Nine residents saw the retrieval option in 27 prompts. One used it. At 09:30:59 Rosa changed her order to milk and yerba without bread. Lucía repeated it at 09:31:07. At 09:42:58 she took an intact pack of yerba back out. She left the two items at the door by 09:44:18 and collected $227 at 09:44:31. Rosa picked up the yerba at 09:44:51 and stored it at 09:45:53. No repeat pickup was observed. None of these purchases had a full 30 minutes of follow-up. This demonstrates one successful handoff, with too little observation to estimate a change in duplicate shopping.
+
+## What the shopping screening rule missed
+
+Before tuning on V65 and V66, the frozen rule found 11 of 16 agreed requests, raised one false alarm in 16 agreed nonrequests and left seven cases split between readers. The false alarm was a report about what was on a shelf. Requiring evidence of an earlier offer before interpreting a short list, and separating someone else's list from one's own request, helped on the familiar clips. After revision the screen found 146 of 151 requests with no false alarms in 184 agreed nonrequests across the 347 earlier and fresh cases. Twelve cases were uncertain or disputed. This is a fit to inspected material.
+
+In a separate 32-case writing exercise the first version caught seven of 14 requests and made three false alarms. The tuned version got all 28 agreed cases right. On 32 new examples with two new readers, the same version caught 11 of 14 requests and flagged four of 14 nonrequests. Four cases were unclear. Quantity corrections, indirect requests and questions about price still cause trouble. These written controls are challenges to the rule, with no claim about the frequency of such utterances. **Keep request detection as a prompt for review.**
+
+**Product details.** At 09:21:45 in V66 Lucía checked the kind of flour Diego wanted. His 09:21:47 reply specified 000. She saw it at 09:21:50, explicitly selected 0000 at 09:34:58 and paid at 09:37:05. It was the only flour available. The [variant check](../packages/model/src/measure/shopping-variants.ts) found two matching milk descriptions and this discrepancy in 63 runs. Deliberate substitution is possible. Independently, three tests reproduced a mechanical error. The resolver lost numeric grades and could return a different product for a specific request. [The fix](../packages/builder/scripts/society-shop-labels.test.ts) requires all specified details when selecting, reserving, returning or releasing a product. Repeating 516 recorded shelf choices against fresh stock gave the original selection each time. Checkout collections were outside that test.
+
+## Pausing after payment
+
+The [review](../packages/model/src/measure/checkout-windows.ts) follows the buyer after a sale. Of 130 verified payments, 121 had a recorded departure. Eleven buyers' visits included at least two minutes at the counter after payment. In 22 visits there were 35 complete inactive waits. Of those waits, 26 had no given reason, 15 started beside another customer and six coincided with another sale. Eight ended without known timing evidence, 24 with a signal and three on the normal schedule. The last three were all Vale. The waits lasted 259 seconds in V61, 254 in V64 and 227 in V65. Someone nearby does not prove obstruction.
+
+**V68.** The [decision clock](../packages/builder/scripts/society-decision-clock.ts) offers one earlier opportunity to reconsider after an unspecified wait at a shared counter following payment. The buyer decides whether to leave. Another signal can still arrive first. Replaying the 35 recorded waits and the people present in isolation yielded 11 eligible opportunities. Seven would come sooner, including Vale's three after 18, 19 and 20 seconds respectively. Five negative controls per eligible wait gave no extra decision. This measures new opportunities, with no evidence yet that Vale would move sooner.
+
 ## Replaying the missing question
 
 **V67 (`559e4922b`).** In both prompt formats the simulator can now put a person's own question beside a full quote from an earlier visit. It retains the earlier selection and its order. A passing greeting, location without words, incomplete quote, unread answer, overheard exchange, intervening direct remark or a new session cannot supply this pairing.
@@ -245,3 +286,17 @@ In V52 Lucía picked flour at 09:33:22 and bread at 09:34:38. Tomás described b
 **Sampling log.** The Gemini V69 attempt reached tick 183 and failed with HTTP 429. The requested retry delay exceeded three days. There was no sealed run. No conclusion about behavior follows. The verified interval reader passed the cutoff and tail integrity tests on earlier recordings.
 
 **Separate Sonnet plan.** Try the same 20 minutes on the existing Sonnet 5.5 Low endpoint, V69 first, then V66 from its pinned source if service is available. Use the same fixture, settings, seed, review and evidence rules on both sides. Never pair across providers. If only V69 seals, use the single-run readings with no preference vote. Keep failed starts. The matched replays of measured movement and recorded prompts remain independent of this test.
+
+**Sonnet and local pilots.** The second endpoint returned HTTP 429 at tick 7 with a retry delay of more than four days. No run sealed. Before considering an independent local comparison, check the first 120 seconds of the same fixture with seed `almagro-local-check-01`, four wakes of history and the unchanged endpoint tool interface. Require complete decisions and evidence of an exchange before using a local model in a behavioral comparison. The first pilot with Qwen 2.5 3B resolved one action out of 14 decisions. Eleven produced no action, one read was empty and one action was refused. Only one person spoke. Keep these provider checks separate from the 63 earlier observations.
+
+The second pilot with Llama 3.2 3B resolved six actions and one wait in 14 decisions. Five returned no action, one read was empty and one action was refused. Its only spoken line, Diego at 09:21:07, consisted of “Can” and a stray backslash. This was already in the parameters of the successful verb, before any listener or screen processed it. The stored evidence does not locate the fault any earlier.
+
+[Visible text](../packages/model/src/measure/visible-text.ts) now screens the public output for a stranded backslash, damaged characters, empty display text and serialized action or model delimiters. It keeps normal fragments and pauses. Of 7,715 lines across the original 63 recordings, none triggered this review. Of the first three local pilots, only Diego’s line triggered it. A test on 41,245 CHiME-6 lines and then 46,367 more caught every injected stray final backslash and left both the originals and controls with an added ellipsis alone. These are checks for particular defects in a transcript. They do not determine whether a line makes sense.
+
+## When a question really was repeated
+
+The [question review](../packages/model/src/measure/repeated-openings.ts) follows a speaker and an addressee between locations for one hour. It looks for short repeated questions and greetings, then distinguishes a recorded reply from evidence that a listener was shown it. Inspect missing words in the question and the identity presented to the listener separately. A new visit, uncertainty about the reply or a fresh reason to ask can make repetition appropriate.
+
+Using the [exchange controls](../packages/model/scripts/interaction-controls/exchanges.ts), the first ten CHiME-6 dinners had 173 repeated questions out of 5,783 eligible instances and two repeated greetings out of 15. In the next ten these counts were 229 of 7,447 and 19 of 35. The human control follows the speaker alone. There are no reliable addressees for this purpose. Repeating each of the 13,280 eligible openings in isolation was detected every time. Changing the second speaker prevented every match. In 4,716 and 6,201 terminal questions, hide a word in the question or hide a word in an added two-word prefix. Both renderings carry the same number of words. All 10,917 pairs were separated correctly. The masks were constructed. These sessions have been used in development.
+
+In the 63 recorded simulations there were seven repeated questions among 1,958 eligible questions and 18 repeated greetings among 713. Six of the questions were Bruno’s. All seven had evidence of an intact first question and a response. Six of the replies were clear. Six of the repeated questions were intact. At 09:29:19 in V65 Lucía asked Tomás about Inés. At 09:42:01 she asked again. The second receipt omitted the name. The first reply appeared to her as an unidentified voice with only nine of 13 words. Someone watching the complete transcript sees a different exchange. Neither the missing words nor a repeated question can establish her motive.
