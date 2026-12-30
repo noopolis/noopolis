@@ -135,9 +135,10 @@ def windows(body, spec, start, end, hand, levels):
             ceiling = levels[index+1][0]-.605 if index+1<len(levels) else height-.174
             seat = min(floor+.46,ceiling-.93)
             if step>.63 and seat>.27:
-                body.seat(centre,seat,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
-                if step>1.64:
-                    body.seat(centre+.61,seat,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
+                for seat_along in ((centre, centre+.61) if step>1.64 else (centre,)):
+                    over_wheel = spec.get("bus") and not index and floor < .98 and any(abs(seat_along - axle) < .76 for axle in spec["axles"])
+                    seat_y = min(1.13, ceiling-.93) if over_wheel else seat
+                    body.seat(seat_along,seat_y,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
             if bay%2==0:
                 body.tube("#d1a739",(centre-step*.38,floor,cross*.49),(centre-step*.38,upper+.1,cross*.49),.021,5)
     wall(paint["body"],bottom,height-.13)
@@ -239,6 +240,11 @@ def coach(spec, driving, near):
         for axle in spec["axles"]:
             for hand in (-1,1):
                 body.wheel(axle,.49,hand*(width/2-.084),.49,.25)
+                if near and floor < .98:
+                    by_door = hand > 0 and any(abs(axle - door_at) < .9 for door_at in doorways)
+                    box_w = .26 if by_door else .62
+                    box_h = 1.02 - floor
+                    body.box("#49494a",(axle,floor+box_h/2,hand*(width/2-.032-box_w/2)),(1.12,box_h,box_w))
     else:
         pivots = [half-spec["pivot"],-half+spec["pivot"]]
         if spec["articulated"]:
