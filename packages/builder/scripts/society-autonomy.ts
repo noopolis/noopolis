@@ -5,7 +5,7 @@ import { visitPlan } from "./society-continuity.ts";
 import { audibleFor, conversationCue, REACTION, turnRecorder } from "./society-turn-evidence.ts";
 import { tableAttention } from "./society-shared-attention.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
-import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
+import { breaksQuiet, reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
 import { networkName, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
@@ -112,7 +112,9 @@ export function createAutonomy(options: AutonomyOptions) {
     const conversation = task && !QUIET_ACT.has(task.action) && task.room !== "bathroom"
       && (reason === "entered room" || (reason === "heard" && world.of(id).heard.at(-1)?.band === "clear"
         && (task.action === "eat" || peersIn(view.where(id).place, id).length === 1)));
-    const interrupt = conversation || (task && reason === "schedule") || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
+    const noticed = task && reason === "heard" && task.room !== "bathroom" && task.action !== "call"
+      && breaksQuiet(world.of(id), task.startedSec);
+    const interrupt = conversation || noticed || (task && reason === "schedule") || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
     const now = nowSec(atBeat);

@@ -1,3 +1,4 @@
+import type { AgentState } from "./society-world-types.ts";
 import { spokenWords } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 
@@ -42,4 +43,14 @@ export function reactionSeconds(reason: string, priority: number, greeting: bool
                   ? [6, 15]
                   : [8, 18];
     return minSec + (h % Math.max(1, maxSec - minSec + 1));
+}
+
+/** Clear, untargeted speech breaking a quiet stretch at home can draw
+ * attention even during a book. Count only what this person said or heard. */
+export function breaksQuiet(me: AgentState, started: number) {
+  const line = me.heard.at(-1);
+  if (!line?.roomRemark || line.called || line.band !== "clear" || line.startedSec === undefined) return false;
+  const since = line.startedSec - 60;
+  return started <= since && !me.said.some(s => s.untilSec !== undefined && s.untilSec > since)
+    && !me.heard.some(h => h !== line && h.untilSec !== undefined && h.untilSec > since);
 }

@@ -132,3 +132,57 @@ it("can interrupt a solitary meal for a planned departure without silently cance
   expect(select(30)).not.toContain("lucia");
   expect(autonomy.tasks.current("lucia")?.taskId).toBe("lucia-meal");
 });
+
+function readers() {
+  const scene = kitchen();
+  for (const id of ["lucia", "diego"]) {
+    scene.autonomy.startTask(id, "read", 900, 0, { taskId: id + "-book", prop: "book", place: "flat", room: "kitchen" });
+  }
+  const selected = (s: number) => scene.select(s).filter(id => id !== "alma" && id !== "nico");
+  return { ...scene, selected };
+}
+
+it("lets someone notice a voice after quiet without prescribing any reply or ending their work", async () => {
+  const { world, autonomy, view, agents, advance, selected } = readers();
+  advance(150);
+  world.speak("alma", "Morning.", "normal");
+  expect(selected(150)).toEqual([]);
+  expect(selected(151)).toEqual([]);
+  const heard = [];
+  for (let s = 152; s <= 159; s++) {
+    const choices = selected(s);
+    expect(choices.length).toBeLessThanOrEqual(1);
+    for (const id of choices) {
+      const observer = agents.find(a => a.id === id);
+      if (!observer) throw Error("Missing actor");
+      const parts = wakeParts(world.wakeInput(id, { posts: [], messages: 0, reach: [] }));
+      const fresh = await autonomy.enrichWake(observer, parts, "", "");
+      logWake(world, id, s, autonomy.formatDeltaWake(observer, parts, "", true), fresh, view);
+      expect(fresh.map(line => line.text)).toContain("Morning.");
+      heard.push(id);
+      autonomy.noteOutcome(id, s, false, false);
+    }
+  }
+  expect(new Set(heard)).toEqual(new Set(["diego", "lucia"]));
+  expect(world.record.filter(r => r.kind === "say")).toHaveLength(1);
+  for (const id of heard) expect(autonomy.tasks.current(id)?.taskId).toBe(id + "-book");
+  advance(160);
+  world.speak("alma", "I left my pencils here.", "normal");
+  expect(selected(170)).toEqual([]);
+  advance(240);
+  world.speak("alma", "There is someone outside.", "normal");
+  expect(selected(250)).toHaveLength(1);
+});
+
+it("does not force attention for a whisper, another listener's line or background activity", () => {
+  for (const which of ["whisper", "addressed", "fresh", "other room"]) {
+    const { world, selected, advance } = readers();
+    const t = which === "fresh" ? 10 : 150;
+    if (which === "other room") world.of("alma").spot = "living room";
+    advance(t);
+    world.speak("alma", "The pencils are here.", which === "whisper" ? "whisper" : "normal",
+      which === "addressed" ? "lucia" : undefined);
+    expect(selected(t + 10)).toEqual(which === "addressed" ? ["lucia"] : []);
+    expect(selected(t + 11)).toEqual([]);
+  }
+});
