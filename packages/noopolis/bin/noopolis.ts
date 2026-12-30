@@ -258,14 +258,12 @@ async function grade(argv: string[]): Promise<number> {
     const { endpoint, "judge-model": model, "api-key": apiKey } = values;
     if ((endpoint || model || apiKey) && !(endpoint && model)) throw Error("Supply both --judge-model and --endpoint");
     code = 1;
-    const { gradeHeadlessRun } = await import("../server/headless-grade.ts");
+    const { gradeHeadlessRun, formatDialogueGrade } = await import("../server/headless-grade.ts");
     const report = await gradeHeadlessRun({
       runDir, ...(values.out ? { outPath: values.out } : {}),
       ...(endpoint && model ? { judge: { endpoint, model, ...(apiKey ? { apiKey } : {}) } } : {}),
     });
-    const { grade, score, findings } = report.deterministic;
-    const lines = ["Realism " + grade + " (" + score + "/100)", ...findings];
-    if (report.judge) lines.push("Judge " + report.judge.overallScore + "/100", ...report.judge.fixes);
+    const lines = formatDialogueGrade(report);
     process.stdout.write((values.json ? JSON.stringify(report, null, 2) : lines.join("\n")) + "\n");
     return 0;
   } catch (error) {

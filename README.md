@@ -52,8 +52,11 @@ and inspect a run. Project settings include the population, rules and clock.
 
 To check a recorded run for missed speech, interrupted tasks, stalled trips and
 unreconciled purchases, see [interaction evaluation](docs/interaction-calibration.md).
-The [Almagro study](docs/interaction-results.md) shows how to compare the
-minute-by-minute evidence with independent observations.
+Use `noopolis eval <run-dir>` for those checks. The older `noopolis grade`
+command reports a dialogue heuristic. Neither score measures a percentage
+of human realism. The [Almagro study](docs/interaction-results.md) and
+[follow-up trials](docs/interaction-trials.md) compare the minute-by-minute
+evidence with independent observations.
 
 The editable design is in `noopolis.json`. Group memberships connect residents
 to their homes and daytime places. Agent trips store their destinations, times

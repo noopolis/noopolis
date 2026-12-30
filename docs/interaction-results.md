@@ -4,6 +4,12 @@ This experiment asks whether we can trust the records of what people did, whethe
 
 See [methods, source credits, limitations and commands](interaction-calibration.md). Keep the recordings local. The tables below use aggregate observations and brief examples from the simulation.
 
+### Why the old score can mislead
+
+On the original and V22 Sonnet shopping recordings, `noopolis grade` gave the same 95 dialogue points. The [interaction checks](interaction-calibration.md) found six body conflicts in the original and zero in V22. Both missed the scene convention requiring someone to catch words at normal volume. Three lines in the original and two in V22 reached listeners only as a voice. In V22 these were Nico's greetings at 09:21:03 and 09:31:36. They may be plausible unsuccessful attempts.
+
+A two-line monologue also earned the full 100 legacy points in a test. The formula penalizes long gaps, repetition and other transcript patterns. A missing opportunity can incur no penalty. For compatibility, the numeric fields remain in JSON with the scope and number of speaker changes. The command line labels the heuristic and withholds the transcript score without a same-place speaker change. Use `noopolis eval <run-dir>` to inspect event and frame evidence. The [follow-up trials](interaction-trials.md) include examples where all applicable checks passed and the judges still found problems.
+
 ## How we tested the evaluator
 
 - **Known timing changes.** In the reserved Buenos Aires conversations and English dinner parties, the seven original recordings were closer to the development timing distributions than all five distortions in each recording. That gives 35 paired comparisons, also 35 when restricted to the first 12 minutes. These share recordings. Short development excerpts missed two changes in one party. The simulation records speech starts, so the signed human gaps cannot be applied to it directly.

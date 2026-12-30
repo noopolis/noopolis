@@ -105,7 +105,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
   ];
   for (const v of report.rubricVerdicts ?? []) {
-    lines.push(`Judge ${v.id}: ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`,
+    lines.push(`Rubric ${v.id} · judge rating ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`,
       ...v.worstMoments.map(m => `  ${m.clock} [${m.criterion}] “${m.quote}” — ${m.why}`),
       ...v.fixes.map((f) => "  fix: " + f));
   }

@@ -109,6 +109,7 @@ function gaps(values: number[]) {
 }
 
 interface Room {
+  lastSpeaker: string;
   count: number;
   last: number;
   block: Block;
@@ -126,17 +127,19 @@ export function gradeRealism(input: RealismInput) {
   const roboticLeaks = { count: 0, examples: [] as string[] };
   const examples: string[] = [];
   let total = 0, wordCount = 0, short = 0, stories = 0, bundles = 0, repeats = 0;
-  let councilCount = 0;
+  let councilCount = 0, speakerChanges = 0;
   for (const row of records(input.councils ?? [])) if (row.agent) councilCount++;
 
   for (const { kind, seconds, place, agent, text, block } of realismTurns(input)) {
     if (kind !== "say") continue;
     let room = rooms.get(place);
     if (!room) {
-      room = { count: 0, last: seconds, block, asker: "", questions: [] };
+      room = { lastSpeaker: "", count: 0, last: seconds, block, asker: "", questions: [] };
       rooms.set(place, room);
     }
     const gap = seconds - room.last;
+    if (room.lastSpeaker && agent && room.lastSpeaker !== agent && gap >= 0 && gap <= session) speakerChanges++;
+    room.lastSpeaker = agent;
     if (room.count && room.block === block && gap <= session) {
       if (block.tier === "social") socialTimes.push(gap);
       if (block.tier === "quiet") quietTimes.push(gap);
@@ -205,7 +208,10 @@ export function gradeRealism(input: RealismInput) {
   if (roboticLeaks.count) findings.push(roboticLeaks.count + " turns contained boilerplate or simulation language.");
   if (dumped.size) findings.push(dumped.size + " rooms opened with backstory keywords.");
   return {
-    score, grade, findings, subscores, utterancesTotal: total, activeRooms: rooms.size, councilCount,
+    // Keep numeric fields stable for existing scripts. One line can earn full
+    // legacy points because there are no measurable delays or repetitions.
+    scope: "Legacy dialogue heuristic. Human realism is uncalibrated. Hearing, bodies and task outcomes are unchecked.",
+    speakerChanges, score, grade, findings, subscores, utterancesTotal: total, activeRooms: rooms.size, councilCount,
     utterancesByPlace: Object.fromEntries([...rooms].map(([place, room]) => [place, room.count])),
     socialGapSec, quietGapSec, questionReplyLagSec, turnShape, repetition, roboticLeaks, earlySeedDump,
   };

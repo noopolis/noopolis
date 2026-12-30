@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type TestContext } from "vitest";
-import { gradeHeadlessRun } from "./headless-grade.ts";
+import { gradeHeadlessRun, formatDialogueGrade } from "./headless-grade.ts";
 
 async function fixture(ctx: TestContext) {
   const runDir = await mkdtemp(join(tmpdir(), "noopolis-grade-"));
@@ -25,6 +25,8 @@ test("read-only deterministic grading with optional output", async (ctx) => {
   const report = await gradeHeadlessRun({ runDir });
   expect(report.deterministic.questionReplyLagSec.median).toBe(10);
   expect(report.deterministic.utterancesTotal).toBe(2);
+  expect(report.deterministic.speakerChanges).toBe(1);
+  expect(formatDialogueGrade(report).join(" ")).toMatch(/Legacy dialogue heuristic.*Transcript score.*noopolis eval/u);
   expect(report.judge).toBeUndefined();
   expect(await readdir(runDir, { recursive: true })).toEqual(before);
   const outPath = join(runDir, "grade.json");
@@ -64,4 +66,16 @@ test("HTTP judge receives public windows only and fenced scores are validated", 
   expect(body).not.toContain("secret thought");
   verdict.embodiedBelief = 6;
   await expect(gradeHeadlessRun({ runDir, judge })).rejects.toThrow("Invalid judge rating");
+});
+
+test("a monologue can retain legacy points without claiming to measure a conversation", async ctx => {
+  const runDir = await fixture(ctx);
+  const path = join(runDir, "organization/raw/noopolis/world.jsonl");
+  const speech = (tick: number, text: string) => JSON.stringify({ tick, kind: "say", agent: "a", place: "home", text });
+  await writeFile(path, [speech(0, "Where is it?"), speech(2, "There.")].join("\n"));
+  const report = await gradeHeadlessRun({ runDir });
+  expect(report.deterministic).toMatchObject({ score: 100, speakerChanges: 0 });
+  const display = formatDialogueGrade(report).join(" ");
+  expect(display).toContain("Insufficient dialogue");
+  expect(display).not.toContain("/100");
 });
