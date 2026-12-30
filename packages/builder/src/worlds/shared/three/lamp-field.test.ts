@@ -94,6 +94,8 @@ describe("lamp field", () => {
     expect(spot(field, -7, 0)[3]).toBe(0);
     expect(spot(field, 1.4, -7)[3]).toBe(64);
     expect(spot(field, 7, 0)[3]).toBeGreaterThan(200);
+    // Nor does it draw cones on the vault above.
+    expect(lampFieldChunk).toContain("s.z*=1.-nightRoof(before);");
   });
 
   it("lets street lamps on hills keep their long reach, and tells their hills from an old city's by the sign", () => {

@@ -193,7 +193,9 @@ float nightRoof(highp vec2 p){
 // The lamps' light on a wall: strongest at the height of the light, turned by the wall's side to it, and held back
 // above it, where a lantern's hood shades it.
 float wallLamp(highp vec3 p,vec3 N){
-  vec4 s=lampsNear(p.xz+N.xz*${glsl(FRONT)});
+  highp vec2 before=p.xz+N.xz*${glsl(FRONT)};
+  vec4 s=lampsNear(before);
+  s.z*=1.-nightRoof(before);
   vec2 way=s.xy+N.xz*${glsl(FRONT)};
   float rise=p.y-lightFloor-s.w-${glsl(FIELD_HEIGHT)},d2=dot(way,way);
   float front=clamp(dot(N.xz,way)/sqrt(d2+rise*rise+.04)*.8+.2,0.,1.);
