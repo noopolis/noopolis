@@ -166,9 +166,10 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
     await dock(page, false);
   };
   // Doors open over DOOR_TICKS and riders rise and walk the aisle before stepping out onto the platform mid-dwell.
-  // With working multi-mode transfers, Sprinter tick 26 alightings rise from 840 to 1,081, raising secondsScale so
-  // alighting starts and completes earlier in the dwell; scan from tick + 1 for the first mid-alighting pair.
-  const scanPoints: readonly [number, number][] = [[1, 0.25], [1, 0.5], [1, 0.75], [2, 0.25]];
+  // With working multi-mode transfers, Sprinter tick 26 gains 9 boarding riders alongside its 16 seated alightings
+  // (1,081 total alightings vs 840), raising secondsScale (1.6 to 1.8) so the doorway crossing wave finishes between
+  // render ticks +0.80 and +0.95; scan the dwell at finer steps and capture a second frame 0.25 ticks later.
+  const scanPoints: readonly [number, number][] = [[1, 0.75], [1, 0.85], [1, 0.9], [2, 0.05], [2, 0.25]];
   let chosen: Arrival | undefined, firstPoint: [number, number] | undefined;
   for (const candidate of candidates) {
     for (const [offset, fraction] of scanPoints) {
@@ -183,7 +184,7 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
   }
   assert.ok(chosen && firstPoint, `a train must set riders down at the platform by ${clockAt(lastTick)} (${candidates.map(c => c.train + "@" + c.tick + ": " + c.riders.size).join(", ")})`);
   const [firstOffset, firstFraction] = firstPoint;
-  const secondPoint: [number, number] = firstFraction + 0.25 < 1 ? [firstOffset, firstFraction + 0.25] : [firstOffset + 1, 0];
+  const secondPoint: [number, number] = [firstOffset + Math.floor(firstFraction + 0.25), Number(((firstFraction + 0.25) % 1).toFixed(2))];
   const shots: { picture: PNG; riders: string[] }[] = [];
   for (const [point, name] of [[firstPoint, "a"], [secondPoint, "b"]] as const) {
     if (name === "b") await settle(chosen.tick + point[0], point[1]);
