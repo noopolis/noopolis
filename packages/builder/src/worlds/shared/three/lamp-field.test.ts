@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader, Surface } from "./ground-shader.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
-import { boundsRound, FIELD_REACH, FIELD_TEXEL, groundGlowChunk, groundLampChunk, lampFall, lampFieldChunk, lampFieldInSteps, lampShare, layPart, leafNightChunk, type LampField, type LitFront } from "./lamp-field.ts";
+import { boundsRound, FIELD_REACH, FIELD_TEXEL, groundGlowChunk, groundLampChunk, lampFall, lampFieldChunk, lampFieldInSteps, lampShare, layPart, leafNightChunk, streetNightChunk, streetNightLitChunk, type LampField, type LitFront } from "./lamp-field.ts";
 import { photoFacadeFragmentShader } from "./photo-facade-shader.ts";
 import type { LightMap } from "./light-map.ts";
 import type { SceneMaterials } from "./scene-material.ts";
@@ -284,5 +284,30 @@ describe("lamp field", () => {
     for (const line of [...crowns, ...plants]) expect(line).toContain("leafNight(c)");
     for (const line of crowns) expect(line).toContain("woodNight(c)");
     for (const shader of [trees, sceneFragmentShader]) expect(shader.replace(leafNightChunk, "")).not.toContain("vec3(.56,.65,.76)");
+  });
+
+  it("lights a bus, a tram and a car by the street and by the lamp beside them", () => {
+    const [before, after] = [sceneFragmentShader.indexOf(streetNightChunk), sceneFragmentShader.indexOf(streetNightLitChunk)];
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBeGreaterThan(before);
+    const luma = (c: number[]): number => c[0]! * 0.2126 + c[1]! * 0.7152 + c[2]! * 0.0722;
+    const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+    const [, own, sky, hue, glow, least] = /lit=mix\(vec3\(moon\),c,([\d.]+)\)\*([\d.]+)\+mix\(vec3\(paint\),ink,([\d.]+)\)\*mix\(vec3\(([\d.,]+)\),.*\+vec3\(([\d.]+)\);/.exec(streetNightChunk) ?? [];
+    const knee = Number(/c\/=1\.\+nightLuma\(c\)\*([\d.]+)\*nightGlow/.exec(streetNightLitChunk)?.[1]);
+    const spill = /c\+=max\(vec3\(0\.\),\(ink\+NIGHT_SHEEN\)\*nightSpill\(lightPoint,N\)/.test(streetNightLitChunk) ? 1 : 0;
+    // The side of a vehicle in the moonlight of before, and the lamp's light that falls on it.
+    const shown = (ink: number[], lamp: number): number => {
+      const old = ink.map(v => v * 0.06), light = glow!.split(",").map(Number);
+      const c = ink.map((v, i) => mix(luma(old), old[i]!, Number(own)) * Number(sky) + mix(luma(ink), v, Number(hue)) * light[i]! + Number(least) + spill * v * lamp);
+      return luma(c) / (1 + luma(c) * knee);
+    };
+    // The yellow of Berlin, the white of Amsterdam, the green of Paris, dark paint.
+    for (const paint of [[0.95, 0.72, 0.05], [0.9, 0.9, 0.9], [0.1, 0.45, 0.35], [0.08, 0.08, 0.09]]) {
+      expect(shown(paint, 0)).toBeGreaterThan(luma(paint) * 0.06 * 2);
+      expect(shown(paint, 0.4)).toBeGreaterThan(shown(paint, 0) * 1.25);
+      expect(shown(paint, 2)).toBeLessThan(0.45);
+    }
+    // Boats, people and rooms keep their own light.
+    expect(streetNightChunk).toMatch(/streetBody=streetNight>0\. && nightGlow>0\. && isTraffic<1\.5 && smoothLit<\.5 && abs\(indoorLit\)<\.5/);
   });
 });
