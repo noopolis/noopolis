@@ -288,7 +288,9 @@ export function installCityRoadTraffic(
   // A run saved before the kerb places and street widths keeps the input it was recorded with.
   if (legacy) delete session.trafficRoad.halves;
   else {
-    const places = Object.values(session.trafficPlaces), kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places);
+    const places = Object.values(session.trafficPlaces);
+    const busPaths = Object.values(world.services ?? {}).flatMap(({ mode, stops }) => mode === "bus" ? stops?.flatMap(({ path }) => path ? [path] : []) ?? [] : []);
+    const kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places, busPaths);
     places.forEach((place, i) => { session.trafficPlaces![place.id] = { ...place, spots: kerbside[i]! }; });
   }
 

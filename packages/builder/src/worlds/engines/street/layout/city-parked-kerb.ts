@@ -17,12 +17,12 @@ import type { ViewRoadRoute } from "./street-route-loops.ts";
 
 export type ParkedSpot = readonly [x: number, y: number, z: number, heading: number];
 interface Kerb { a: Point2; b: Point2; ux: number; uz: number; half: number; cycle: number; right: boolean; left: boolean }
-interface Lane { x: number; z: number; c: number; s: number }
+interface Lane { x: number; z: number; c: number; s: number; wide: number }
 interface Body { long: number; wide: number }
 
 const m = (metres: number): number => metres / CITY_UNIT;
 const body = (size: { length: number; width: number }): Body => ({ long: m(size.length / 2), wide: m(size.width / 2) });
-const CAR = body(VEHICLE_SIZES.sedan), VAN = body(VEHICLE_SIZES.van);
+const CAR = body(VEHICLE_SIZES.sedan), VAN = body(VEHICLE_SIZES.van), BUS = body(VEHICLE_SIZES.bus);
 /** How far a car that moves may stand over the kerb and away from it, what stays free to walk beside it, and how far a place may move along its street. */
 const OVER_KERB = m(1.1), FROM_KERB = m(.5), WALK = m(.9), REACH = m(150), SIDE_STEP = m(.1), SIDE_MOST = m(3.4);
 /** Free side between a parked car and a passing van, in order of preference: the last lets it reach 5 cm into the lane. */
@@ -37,7 +37,7 @@ const file = <T>(cells: Map<number, T[]>, key: number, item: T): void => { const
 
 export function kerbSpots(
   map: CityMap, stops: CityStopObstacles, routes: readonly ViewRoadRoute[], doors: readonly Point2[], scale: number,
-  places: readonly { readonly kind: string; readonly spots: readonly ParkedSpot[] }[],
+  places: readonly { readonly kind: string; readonly spots: readonly ParkedSpot[] }[], busPaths: readonly (readonly number[][])[] = [],
 ): ParkedSpot[][] {
   const all = places.flatMap(({ spots }) => spots), close = (x: number, z: number, reach: number): boolean =>
     all.some((spot) => Math.abs(spot[0] - x) < reach && Math.abs(spot[2] - z) < reach);
@@ -55,8 +55,16 @@ export function kerbSpots(
   for (const route of routes) for (let d = 0; d < route.length; d += .3) {
     const [x, , z, h] = sampleSmoothedLaneCurve(route.points, route.cumLen, route.headings!, d);
     if (!close(x, z, REACH + 3)) continue;
-    const lane = { x, z, c: Math.cos(h), s: Math.sin(h) };
+    const lane = { x, z, c: Math.cos(h), s: Math.sin(h), wide: VAN.wide };
     line.push(lane); eachCell(x - 2.6, x + 2.6, z - 2.6, z + 2.6, (k) => file(lanes, k, lane));
+  }
+  // The buses drive their own lines, also where no car may go.
+  for (const path of busPaths) for (let i = 0; i + 1 < path.length; i++) {
+    const [, ax = 0, , az = 0] = path[i]!, [, bx = 0, , bz = 0] = path[i + 1]!, far = Math.hypot(bx - ax, bz - az);
+    for (let d = 0; far > 1e-3 && d < far; d += .5) {
+      const x = ax + (bx - ax) * d / far, z = az + (bz - az) * d / far;
+      if (close(x, z, REACH + 3)) eachCell(x - 2.6, x + 2.6, z - 2.6, z + 2.6, (k) => file(lanes, k, { x, z, c: (bx - ax) / far, s: (bz - az) / far, wide: BUS.wide }));
+    }
   }
   const clearance = stopClearanceIndex(map), taken: { spot: ParkedSpot; size: Body }[] = [];
 
@@ -98,7 +106,7 @@ export function kerbSpots(
   };
   const inLane = (x: number, z: number, h: number, size: Body, gap: number): boolean => {
     const c = Math.cos(h), s = Math.sin(h);
-    return (lanes.get(cellOf(x, z)) ?? []).some((lane) => boxOverlap(x, z, c, s, size.long, size.wide, lane.x, lane.z, lane.c, lane.s, VAN.long, VAN.wide, gap) > 0);
+    return (lanes.get(cellOf(x, z)) ?? []).some((lane) => boxOverlap(x, z, c, s, size.long, size.wide, lane.x, lane.z, lane.c, lane.s, VAN.long, lane.wide, gap) > 0);
   };
   const isFree = ([x, , z, h]: ParkedSpot, size: Body): boolean => {
     const c = Math.cos(h), s = Math.sin(h);
