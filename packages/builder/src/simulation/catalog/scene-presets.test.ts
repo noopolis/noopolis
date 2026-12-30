@@ -157,6 +157,22 @@ test("Almagro neighbours coordinate Dia trips together with zero stray cohorts a
   const routes = Object.values(world.routes ?? {});
   const visitors = project.people.filter(p => (p.trips?.length ?? 0) > 0);
   assert.deepEqual(visitors.map(p => p.id).sort(), ["lucia", "nico", "tomas", "vale"]);
+  const lucia = visitors.find(person => person.id === "lucia");
+  const tomas = visitors.find(person => person.id === "tomas");
+  assert.ok(lucia?.trips && tomas?.trips);
+  const [out, back, drop, home] = lucia.trips;
+  assert.ok(out && back && drop && home && drop.to === "home-rosa" && home.to === out.from);
+  assert.equal(out.departure, tomas.trips[0]?.departure);
+  assert.equal(back.departure, tomas.trips[1]?.departure);
+  assert.ok(lucia.seed?.includes(drop.departure) && project.prompt?.includes(drop.departure),
+    "the delivery time must agree with Lucía’s memory and the scene brief");
+  for (const [index, trip] of lucia.trips.entries()) {
+    const next = lucia.trips[index + 1];
+    if (!next) continue;
+    const route = routes.find(r => r.from === trip.from && r.to === trip.to);
+    assert.ok(route?.travel_ticks && trip.to === next.from);
+    assert.ok(minute(trip.departure) + route.travel_ticks * tickMinutes(world.clock) < minute(next.departure));
+  }
   for (const person of visitors) {
     const [out, back] = person.trips!;
     assert.ok(out && back && out.to === "dia-market" && out.from === back.to && out.to === back.from);

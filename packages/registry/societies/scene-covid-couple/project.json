@@ -865,7 +865,7 @@
             "id": "lucia-back",
             "from": "dia-market",
             "to": "home-vega",
-            "departure": "09:40",
+            "departure": "10:15",
             "mode": "Walk",
             "minutes": 4,
             "party": "dia-morning-run",
@@ -877,7 +877,7 @@
             "id": "drop-rosa",
             "from": "home-vega",
             "to": "home-rosa",
-            "departure": "09:45",
+            "departure": "10:35",
             "mode": "Walk",
             "minutes": 4,
             "channels": []
@@ -886,7 +886,7 @@
             "id": "back-from-rosa",
             "from": "home-rosa",
             "to": "home-vega",
-            "departure": "09:55",
+            "departure": "10:55",
             "mode": "Walk",
             "minutes": 4,
             "channels": []
