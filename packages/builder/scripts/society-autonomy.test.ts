@@ -199,16 +199,17 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     expect(autonomy.selectWakes(13, new Set()).map((a) => a.id)).toEqual(["julian"]);
   });
 
-  it("labels sleeping housemates as asleep and isolates rooms for acoustics and nextTo", () => {
+  it("sees a sleeper only in the bedroom and keeps acoustics and reach room-specific", () => {
     const { where, world } = setup();
     where["diego"] = { place: "flat", moving: false, activity: "kitchen" };
     where["lucia"] = { place: "flat", moving: false, sleeping: true };
     where["alma"] = { place: "flat", moving: false, activity: "living" };
     const input = world.wakeInput("diego", { reach: [], posts: [], messages: 0 });
-    expect(input.people.find((p) => p.name.includes("Lucía"))?.at).toBe("bedroom, asleep");
-    expect(input.people.find((p) => p.name.includes("Alma"))?.at).toBe("living room");
+    expect(input.people).toEqual([]);
     expect(world.nextTo("diego", "alma")).toBe(false);
     expect(input.spots).toEqual(["living room", "bedroom", "bathroom"]);
+    world.of("diego").spot = "bedroom";
+    expect(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }).people.map(p => p.at)).toEqual(["bedroom, asleep"]);
   });
 });
 

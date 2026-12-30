@@ -1,8 +1,7 @@
 import { visitPlan } from "./society-continuity.ts";
-import { audibleFor, conversationCue } from "./society-turn-evidence.ts";
+import { audibleFor, conversationCue, turnRecorder } from "./society-turn-evidence.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
-// Pure decoupled sensory perception, organic wake rhythm, and associative memory for autonomous LLM bodies.
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
 import { networkName, phoneRoom, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
@@ -20,7 +19,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
 
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
-const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
+const MED_WAKE = /^(?:blocked action|arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 const FAST_FORWARD_RATE = 30;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
@@ -244,7 +243,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const stamp = dayStamp(view.day, view.time, options.startDate);
     parts.time = stamp;
     const doing = spec.body === "llm" ? "" : nowDoing(spec, view, here.activity);
-    const compactCast = parts.people.length ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
+    const compactCast = parts.people.length && world.placeOf(spec.id)?.kind === "home" ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
     const { selected } = audibleFor(world, spec.id, view.minute);
@@ -395,5 +394,6 @@ export function createAutonomy(options: AutonomyOptions) {
     return [...delta, ...stanceLines].join("\n");
   };
 
-  return { wake, tasks, startTask, advanceTasks, selectWakes, noteOutcome, enrichWake, formatDeltaWake };
+  const recordTurn = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
+  return { wake, tasks, startTask, advanceTasks, selectWakes, noteOutcome, recordTurn, enrichWake, formatDeltaWake };
 }

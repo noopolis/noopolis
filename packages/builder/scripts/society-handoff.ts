@@ -38,7 +38,13 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       }
       const ref = readItemRef(str(params, "item"));
       const held = carriedItem(me().items, ref.label);
-      if (ref.count < 1 || !held || held.count < ref.count) return "You do not hold " + str(params, "item") + ".";
+      if (ref.count < 1 || !held || held.count < ref.count) {
+        const available = place?.kind === "home" && world.roomOf(agentId) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
+          ? world.homeProps.drink(place.id) : undefined;
+        const hint = available && [available, "cup of " + available, "cup"].includes(ref.label.toLowerCase())
+          ? " It is hot in the kettle. Use kettle / pour cup first." : "";
+        return "You do not hold " + str(params, "item") + "." + hint;
+      }
       if (place && (!toRaw || /^(?:here|door|doorway|front door|doormat|mat|floor|table|counter|landing|outside)$/i.test(toRaw))) {
         const door = place.kind === "home" && /^(?:door|doorway|front door|doormat|mat|landing|outside)$/i.test(toRaw);
         const room = world.roomOf(agentId);

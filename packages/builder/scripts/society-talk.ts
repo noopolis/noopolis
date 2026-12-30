@@ -37,6 +37,7 @@ export const PATIENCE = 5;
 export interface TalkOptions {
   agents: readonly AgentMindSpec[];
   view: WorldView;
+  roomOf?: (id: string) => string | undefined;
   cast: (id: string) => string;
   /** The conversation the agent took part in, as "Name: text", oldest first: what it heard and what it said itself. */
   heard: (agent: string) => string[];
@@ -133,7 +134,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const w = view.where(id);
     if (w.sleeping || w.moving || !w.place) return undefined;
     if (placeKind.get(w.place) !== "home") return w.place;
-    return w.place + "\0" + (homeRoomOf("home", undefined, w.activity, w.sleeping) ?? "living room");
+    return w.place + "\0" + (options.roomOf?.(id) ?? homeRoomOf("home", undefined, w.activity, w.sleeping) ?? "living room");
   };
   const placeOfKey = (key: string): string => key.split("\0")[0] ?? key;
   const pulse = talkPulse(options.news);

@@ -135,6 +135,10 @@ export function createWorld(options: WorldOptions) {
     const pa = placeOf(a);
     return !!pa && pa === placeOf(b) && (pa.kind === "home" || (of(a).spot ?? "") === (of(b).spot ?? "")) && roomOf(a) === roomOf(b) && of(a).outside === of(b).outside;
   };
+  const inSight = (id: string, other: string): boolean => {
+    const place = placeOf(id);
+    return !!place && placeOf(other) === place && (place.kind !== "home" || nextTo(id, other));
+  };
   const isStaff = (id: string, place: Pick<WorldPlace, "setup">): boolean => place.setup.staff.includes(id);
   const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
   /** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
@@ -280,7 +284,7 @@ export function createWorld(options: WorldOptions) {
   function people(id: string): WakePerson[] {
     const place = placeOf(id);
     if (!place) return view.where(id).moving ? passingPeople(id, passingNear(id), view, nameOf, handles) : [];
-    return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
+    return options.agents.filter((agent) => agent.id !== id && inSight(id, agent.id)).map((agent) => {
       const other = of(agent.id), asleep = isSleeping(agent.id);
       const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
       const base = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
@@ -344,7 +348,7 @@ export function createWorld(options: WorldOptions) {
   return {
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
-    activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, inSight, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {

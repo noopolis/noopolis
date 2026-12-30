@@ -215,7 +215,7 @@ export function createTalkBridge(options: TalkBridgeOptions) {
 
   const talk = !agents.some((agent) => options.speak(agent)) ? undefined : roomTalk({
     agents,
-    view,
+    view, roomOf: world.roomOf,
     startDate: options.startDate,
     cast: (id) => [options.cast(id), placeScene(world.placeOf(id), world.of(id))].filter(Boolean).join(" "),
     news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id, elapsedNow()),

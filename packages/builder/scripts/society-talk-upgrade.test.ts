@@ -91,7 +91,7 @@ describe("Qwen3 thinking stripping, memory-backed Jungian councils, and fair roo
       julian: { place: "flat", moving: false, activity: "tv" },
     };
     const talk = roomTalk({
-      agents,
+      agents, roomOf: () => "living room",
       view: { time: "19:50", minute: 1190, day: 1, places: [{ id: "flat", name: "The flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
       startDate: "2020-03-25",
       cast: () => "With you: Julián (watching TV on the sofa).",
@@ -109,4 +109,18 @@ describe("Qwen3 thinking stripping, memory-backed Jungian councils, and fair roo
     expect(prompts.some((p) => p.includes("Day 2 (Thu 26 Mar), 19:50"))).toBe(true);
     expect(prompts.some((p) => p.includes("Right now you are reading a book."))).toBe(true);
   });
+});
+
+it("does not pair mechanical speakers behind walls even with the same activity", async () => {
+  const talk = roomTalk({
+    agents: ["ana", "leo"].map(id => ({ id, name: id, body: "mechanical", rules: "deterministic", voice: true, home: "flat" })),
+    view: { time: "10:00", minute: 600, day: 0, places: [{ id: "flat", name: "Home", kind: "home" }],
+      where: () => ({ place: "flat", moving: false, activity: "read" }) },
+    roomOf: id => id === "ana" ? "bedroom" : "kitchen",
+    localModel: false, cast: () => "", heard: () => [], say: () => undefined, said: () => undefined,
+    speak: () => async () => { throw Error("a separate room cannot join this conversation"); },
+    failed: error => { throw error; },
+  });
+  talk(0);
+  await new Promise(resolve => setTimeout(resolve, 0));
 });

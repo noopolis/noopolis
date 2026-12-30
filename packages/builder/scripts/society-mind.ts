@@ -277,7 +277,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const beforeRecord = world.record.length;
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const recent = world.record.slice(beforeRecord).filter((entry) => entry.agent === spec.id);
-      autonomy.noteOutcome(spec.id, at, recent.some((entry) => entry.kind === "say"), recent.some((entry) => ["go", "leave", "board", "used", "hand", "take", "phone", "post"].includes(entry.kind)), me.waitingFor);
+      autonomy.recordTurn(spec.id, at, recent, me.waitingFor);
       const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
       world.log("decided", { agent: spec.id, beat: at, text: choice.text, outcome: turnOutcome(recent, reply) });
       if (!stopped && !world.sleeping(spec.id)) acted(spec, choice, at);

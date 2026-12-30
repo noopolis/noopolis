@@ -102,7 +102,7 @@ describe("a room's pulse", () => {
     ];
     let seq = 0;
     const talk = roomTalk({
-      agents, localModel: false, cast: () => "",
+      agents, localModel: false, cast: () => "", roomOf: () => "kitchen",
       view: { time: "10:00", get day() { return clock.day; }, get minute() { return clock.minute; }, places: [{ id: "flat", name: "Flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
       heard: () => [],
       say: () => { spokenAt.push(clock.minute); },

@@ -62,3 +62,26 @@ export function conversationCue(selected: readonly Pick<HeardLine, "called" | "b
     ? "Answer as you would in person. Often just the missing detail is enough. Explain if it matters."
     : "A quick reaction can be a single word or sound. If the action speaks for itself, just do it. Let a finished exchange end.";
 }
+
+/** A failed physical attempt is feedback, even when the same turn ended in speech.
+ * Offer one chance to look again, never an automatic retry. Respect an explicit pause, a new
+ * action and work already in progress. Bound the stimulus even if a model repeats the failure.
+ */
+export function turnRecorder(
+  note: (id: string, at: number, spoke: boolean, acted: boolean, waiting?: string) => void,
+  wake: (id: string, reason: string, at: number) => void, seconds: (at: number) => number,
+  occupied: (id: string) => boolean,
+) {
+  const blockedAt = new Map<string, number>();
+  const physical = new Set(["use", "take", "hand", "go", "leave"]);
+  const acts = new Set(["go", "leave", "board", "used", "hand", "leave-item", "return-item", "take", "phone", "post", "bank", "pick", "spot"]);
+  return (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
+    note(id, at, own.some(e => e.kind === "say"), own.some(e => acts.has(e.kind)), waitingFor);
+    const last = own.findLast(e => e.kind === "verb" && (physical.has(String(e.verb)) || (e.verb === "wait" && e.ok === true)));
+    if (last?.ok !== false || waitingFor || occupied(id) || /^You are already|^You wait/u.test(String(last.result))) return;
+    const now = seconds(at), prior = blockedAt.get(id);
+    if (prior !== undefined && now >= prior && now - prior < 60) return;
+    blockedAt.set(id, now);
+    wake(id, "blocked action", at);
+  };
+}

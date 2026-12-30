@@ -27,6 +27,7 @@ function episodicNote(world: World, e: WorldEntry): string {
       return "unsuccessful " + String(e.verb) + " " + what + " — " + e.result.slice(0, 90);
     }
     case "bank": return /pay basket/i.test(String(e.action)) ? "paid for " + String(e.item || "shopping") + at : "";
+    case "poured": return "poured " + String(e.item) + at;
     case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" : "";
     case "arrive": return e.tick > 0 ? "arrived" + at : "";
     case "task_end": return e.status === "completed" && /unpack|cook|make |wash hands/.test(String(e.action))
@@ -72,15 +73,18 @@ export function physicalContext(world: World, id: string, view: WorldView) {
   const place = world.placeOf(id);
   if (!place) return "";
   const spot = world.of(id).spot ?? world.roomOf(id);
+  const hot = place.kind === "home" && world.roomOf(id) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
+    ? world.homeProps.drink(place.id) : undefined;
   const near: string[] = [], far: string[] = [];
   for (const other of world.state.keys()) {
-    if (id === other || world.placeOf(other) !== place || world.sleeping(other)) continue;
+    if (id === other || !world.inSight(id, other) || world.sleeping(other)) continue;
     const close = place.kind === "home" ? world.nextTo(id, other)
       : spotDistance(world.earshot(id), world.earshot(other)) <= reachOf("normal", 1, place.setup.quiet);
     (close ? near : far).push(world.nameOf(other));
   }
   return [
     spot ? "Here: " + spot + "." : "",
+    hot ? "There is hot " + hot + " in the kettle. To pass someone a cup, use kettle / pour cup first. Only a filled cup in your hands can be handed over." : "",
     far.length ? "Farther away: " + far.join(", ") + ". Ordinary speech might not reach them." : "",
     near.length ? "In talking range: " + near.join(", ") + "." : "No awake person within ordinary talking range.",
   ].filter(Boolean).join(" ");

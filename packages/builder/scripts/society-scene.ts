@@ -9,7 +9,7 @@ export function sceneCast(world: World, agents: readonly ScenePerson[], id: stri
   const place = world.placeOf(id);
   if (!place) return "";
   const roles = place.setup.roles;
-  const here = agents.filter((agent) => world.placeOf(agent.id) === place);
+  const here = agents.filter((agent) => world.inSight(id, agent.id));
   const viewer = here.find((agent) => agent.id === id);
   const describe = (agent: ScenePerson): string => {
     const state = world.state.get(agent.id);
@@ -30,5 +30,5 @@ export function sceneCast(world: World, agents: readonly ScenePerson[], id: stri
   const others = here.filter((agent) => agent.id !== id).map(describe);
   return [self && "Your role here: " + describe(self) + ".", others.length
     ? "With you at " + place.name + ": " + others.join(". ") + "."
-    : "You are alone at " + place.name + "."].filter(Boolean).join(" ");
+    : place.kind === "home" ? "No one else is visible in this room." : "You are alone at " + place.name + "."].filter(Boolean).join(" ");
 }

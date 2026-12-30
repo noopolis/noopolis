@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { wakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
-import { recentExperience, visitPlan } from "./society-continuity.ts";
+import { sceneCast } from "./society-scene.ts";
+import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { conversationCue, groundedSituation } from "./society-turn-evidence.ts";
 import { createTasks } from "./society-tasks.ts";
 import { useThing } from "./society-use.ts";
@@ -132,4 +133,19 @@ it("allows brief responses only as an option after clear, recent direct conversa
   expect(conversationCue([line], 403)).toBe("");
   expect(conversationCue([{ ...line, called: false }], 400)).toBe("");
   expect(conversationCue([{ ...line, band: "partial" }], 400)).toBe("");
+});
+
+it("hides people and hot drinks behind a wall without muting a call across it", () => {
+  const { spec, world, view } = errand();
+  const cast = [spec, { ...spec, id: "q", name: "Pat" }];
+  world.of("p").spot = "bedroom";
+  world.of("q").spot = "kitchen";
+  world.homeProps.record("flat", "kettle", "make mate", "Pat", world.homeMinute());
+  expect(sceneCast(world, cast, "p")).not.toContain("Pat");
+  expect(physicalContext(world, "p", view)).not.toMatch(/Pat|hot mate/);
+  const hearing = world.speak("q", "Alex, are you up?", "shout", "p");
+  expect(hearing.heardBy).toContain("p");
+  world.of("p").spot = "kitchen";
+  expect(sceneCast(world, cast, "p")).toContain("Pat");
+  expect(physicalContext(world, "p", view)).toContain("pour cup first");
 });
