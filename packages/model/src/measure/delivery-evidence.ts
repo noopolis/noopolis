@@ -12,7 +12,7 @@ export function readDeliveryStock(snapshots: readonly Record<string, unknown>[])
 
 /** Check the available quantity for a named delivery. An offer leaves the goods
  * with the giver. A deposit moves them off the person and into that single drop. */
-export function deliveryEvidence(trace: BehaviorTrace, receipts: Map<TransferEvent, TransferEvent>) {
+export function deliveryEvidence(trace: BehaviorTrace, receipts: Map<TransferEvent, TransferEvent>, retrieved: ReadonlySet<number>) {
   const held = new Map<string, number>(), deposits = new Map<string, number>();
   const invalid = new Set<TransferEvent>();
   const errors: { clock: string; agent: string; place: string; summary: string }[] = [];
@@ -46,6 +46,7 @@ export function deliveryEvidence(trace: BehaviorTrace, receipts: Map<TransferEve
     };
     if (!valid(quantity)) { bad(); continue; }
     if (kind === "take") {
+      if (retrieved.has(e.seq)) { add(k, quantity); continue; }
       const prior = sources.get(e);
       if (!prior || invalid.has(prior)) { bad(); continue; }
       if (prior.kind === "leave-item") {

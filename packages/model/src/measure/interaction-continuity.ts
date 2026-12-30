@@ -1,3 +1,4 @@
+import { pantryPickups, storageEvidence } from "./storage-evidence.ts";
 import { audienceContext, normalSpeechHearing } from "./audience-context.ts";
 import { requiresBothHands } from "../bundles/home-equipment.ts";
 import { handlingEvidence } from "./handling-time.ts";
@@ -31,13 +32,17 @@ function staleOffer(trace: BehaviorTrace, source: TransferEvent, take: TransferE
 
 /** An item leaving someone's hands is not proof another person received it.
  * Earlier recordings have no transfer ids. Pair those only when there is a unique compatible source. */
-export function transferEvidence(trace: BehaviorTrace) {
+export function transferEvidence(trace: BehaviorTrace, retrieved = pantryPickups(storageEvidence(trace))) {
   const end = traceStart(trace) + trace.durationSec;
   const sources: TransferEvent[] = [], receipts = new Map<TransferEvent, TransferEvent>();
   const unmatched: TransferEvent[] = [], inconsistent: TransferEvent[] = [];
   const ids = new Set<string>();
   const opening = new Map<string, TransferEvent>();
   for (const row of trace.transfers ?? []) {
+    if (row.pantryTask) {
+      if (!retrieved.has(row.seq)) inconsistent.push(row);
+      continue;
+    }
     if (row.openingItem) {
       if (row.kind !== "take" || row.transferId || row.from || (row.count ?? 1) !== 1 || opening.has(row.openingItem)) inconsistent.push(row);
       else opening.set(row.openingItem, row);
@@ -58,7 +63,7 @@ export function transferEvidence(trace: BehaviorTrace) {
     else if (row.transferId) inconsistent.push(row);
     else unmatched.push(row);
   }
-  const { invalid, ...deliveries } = deliveryEvidence(trace, receipts);
+  const { invalid, ...deliveries } = deliveryEvidence(trace, receipts, retrieved);
   for (const event of invalid) if (!inconsistent.includes(event)) inconsistent.push(event);
   for (const [source, take] of receipts) if (invalid.has(source) || invalid.has(take)) receipts.delete(source);
   const records = sources.map(s => {

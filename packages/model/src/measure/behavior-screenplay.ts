@@ -155,6 +155,7 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     const item = n + e.item;
     const description = e.kind === "hand" ? "offers " + item + (e.to ? " to " + e.to : "")
       : e.kind === "leave-item" ? "puts down " + item
+      : e.pantryTask ? "takes " + item + " from the pantry"
       : e.from ? "takes " + item + " from " + e.from : "picks up " + item;
     lines.push({ participants: [e.agent, e.to, e.from].filter(Boolean), t: e.t, seq: e.seq, place: e.place,
       text: `${e.clock} [${where}] *${e.agent} ${description}*` });

@@ -109,7 +109,8 @@ export interface MindEvent {
   portion?: { taskId: string; item: string; remaining: number | null };
   /** A physical attempt failed before a simultaneous say. Counts decisions, not retries or corrections. */
   reconsidered?: boolean;
-  addition?: { staple: string; count: number; taskId: string; sourceLabel: string };
+  addition?: { staple: string; count: number; taskId: string; sourceLabel: string; remaining?: number | null };
+  withdrawal?: { staple: string; sourceLabel: string; taskId: string; removed: number; remaining: number | null; forAgent?: string };
   beat?: number;
   outcome?: string;
   stance?: string;
@@ -166,6 +167,7 @@ export interface PortableItem {
 }
 
 export interface TransferEvent {
+  pantryTask?: string;
   forAgent?: string;
   itemId?: string;
   count?: number; openingItem?: string;

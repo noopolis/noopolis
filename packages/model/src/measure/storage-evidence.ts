@@ -1,3 +1,4 @@
+import { pantryRetrievals } from "./pantry-retrieval.ts";
 import { pantryStaple, pantryUnitsPerPackage } from "../behavior/pantry.ts";
 import type { BehaviorTrace, GoodsChange } from "./behavior-types.ts";
 
@@ -59,5 +60,11 @@ export function storageEvidence(trace: BehaviorTrace) {
     orphan.add(e.taskId);
     errors.push({ t: e.t, clock: e.clock, agent: e.agent, place: e.place, summary: e.taskId + " inventory change without a completed unpack" });
   }
-  return { rows, errors, verified: rows.filter(r => r.status === "verified").length, required: rows.filter(r => r.required).length };
+  const taken = pantryRetrievals(trace, new Set(rows.filter(r => r.status === "verified").map(r => r.taskId)));
+  errors.push(...taken.errors);
+  return { rows, errors, withdrawals: taken.withdrawals, verified: rows.filter(r => r.status === "verified").length, required: rows.filter(r => r.required).length };
+}
+
+export function pantryPickups(storage: ReturnType<typeof storageEvidence>) {
+  return new Set(storage.withdrawals.flatMap(e => e.valid && e.pickupSeq !== null ? [e.pickupSeq] : []));
 }

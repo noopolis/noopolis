@@ -36,7 +36,8 @@ import { checkoutEvidence } from "./checkout-evidence.ts";
 import { availableTo, beforeReceipt, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { portionEvidence } from "./portion-evidence.ts";
-import { storageEvidence } from "./storage-evidence.ts";
+import { repeatShopping } from "./pantry-retrieval.ts";
+import { pantryPickups, storageEvidence } from "./storage-evidence.ts";
 import { presentedGroceries, shoppingRequests } from "./shopping-requests.ts";
 import { fixtureOverlap } from "./fixture-overlap.ts";
 import { handoffContext } from "./handoff-context.ts";
@@ -271,15 +272,16 @@ export function auditBehavior(input: BehaviorTrace) {
   const attempted = trace.action.filter(a => ATTEMPT_VERBS.has(a.verb));
   const conversation = conversationEvidence(trace), body = trace.body;
   const deliberations = trace.mind.filter(m => m.kind === "deliberation");
-  const transfers = transferEvidence(trace), texts = textEvidence(trace);
-  const itemHistory = followItems(trace, transfers.records), checkout = checkoutEvidence(trace);
+  const storage = storageEvidence(trace), retrieved = pantryPickups(storage);
+  const transfers = transferEvidence(trace, retrieved), texts = textEvidence(trace);
+  const itemHistory = followItems(trace, transfers.records, retrieved), checkout = checkoutEvidence(trace);
   const context = handoffContext(trace, transfers);
   const available = presentedGroceries(trace, conversation.directed, texts);
   return {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
+    review: { ...reviewOpportunities(trace), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
       ...indoorWalks(trace, conversation.directed), approaches, offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
@@ -292,7 +294,7 @@ export function auditBehavior(input: BehaviorTrace) {
       handoffContext: context, returnedItems: returnedItems(trace, transfers, conversation.prompts), fixtures: fixtureOverlap(trace, tasks),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,
-    transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,
+    transfers, storage, portions: portionEvidence(trace), itemHistory,
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),

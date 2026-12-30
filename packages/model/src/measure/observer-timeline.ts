@@ -273,6 +273,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       return prior ? [pair({ earlier: prior.t, t: step.t }, tool.item + " · " + prior.agent + " " + prior.kind
         + " → " + step.agent + " " + step.kind + " · " + (step.t - prior.t) + "s")] : [];
     })),
+    ...review.repeatShopping.rows.map(r => pair(r, r.buyer + " · picks " + r.item + " again after " + r.storedBy
+      + " put it away · " + (r.paid ? "later purchase recorded" : "no later purchase recorded"))),
+    ...audit.storage.withdrawals.map(r => pair(r, r.agent + " · takes " + r.item + " from pantry · " + (r.valid ? "verified" : "conflict"))),
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · packages " + r.unpackedUnits + ", inventory added " + r.pantryUnits
       + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units")

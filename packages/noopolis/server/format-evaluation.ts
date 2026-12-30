@@ -71,6 +71,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       `  Kitchen portions · ${portions.claims.filter(c => c.explicit).length}/${portions.claims.length} reservations recorded at start · ${portions.errors.length} conflicts · ${portions.displays.filter(d => d.excess).length}/${portions.displays.length} displays above available stock`,
       ...portions.displays.filter(d => d.excess).slice(0, 4).map(d => `    ${d.clock} ${d.agent} saw ${d.listed} ready · at most ${d.available} available · ${d.confirmed ? "confirmed" : "inferred from later consumption"}`),
     ] : []),
+    ...storage.withdrawals.slice(0, 6).map(r => `    ${r.clock} ${r.agent} takes ${r.count} × ${r.item} from pantry · ${r.valid ? "verified" : "conflict"}`),
+    ...review.repeatShopping.rows.slice(0, 6).map(r => `    ${r.clock} ${r.buyer} picks ${r.item} again after ${r.storedBy} put it away · ${r.paid ? "later purchase recorded" : "no later purchase recorded"}`),
     ...(storage.rows.length ? [`  Unpacking — ${storage.verified}/${storage.required} identified pantry transfers verified, ${storage.rows.length} completed tasks`] : []),
     ...storage.rows.slice(0, 6).map(r => `    ${r.clock} ${r.agent} — ${r.status}, packages ${r.unpackedUnits}, inventory added ${r.pantryUnits}${r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units"}`),
     ...(itemHistory.length ? [`  Last matched event for bought goods and accepted cups ${JSON.stringify(inventory)} (by label)`] : []),

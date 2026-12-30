@@ -1,3 +1,4 @@
+import { recordPantry } from "./pantry-retrieval.ts";
 import { observedTiming, companionWait } from "./decision-pauses.ts";
 import { counterNotice } from "../bundles/counter-notice.ts";
 import { entrySight } from "./room-crossings.ts";
@@ -155,7 +156,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     if (agent && (kind === "bank" || kind === "unpacked")) stockChanges.push(...stockChange(ev, { agent, t: seconds, seq, clock, place: evPlace }));
     if (kind.startsWith("phone-")) recordText(texts, ev, { agent, t: seconds, seq, clock, place: evPlace });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
-      transfers.push({ ...(str(ev.forAgent) && { forAgent: str(ev.forAgent) }), ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
+      transfers.push({ ...(str(ev.pantryTask) && { pantryTask: str(ev.pantryTask) }),
+        ...(str(ev.forAgent) && { forAgent: str(ev.forAgent) }), ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
         ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
         from: str(ev.from), to: str(ev.to), transferId: str(ev.transferId) });
     }
@@ -251,15 +253,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       ].filter(Boolean).join(" ");
       mind.push({ t: seconds, seq, clock, agent, kind: "interoception", place: evPlace, winner: str(ev.driver), pushesCount: 0, text: summary });
     } else if (kind === "pantry") {
-      const home = str(ev.homeId) || evPlace;
-      const item = str(ev.item);
-      const rem = finite(ev.remaining) ? " (rem=" + ev.remaining + ")" : "";
-      const addition = ev.action === "pantry-restocked" && finite(ev.added) && Number.isSafeInteger(ev.added) && ev.added > 0
-        ? { staple: item, count: ev.added, taskId: str(ev.taskId), sourceLabel: str(ev.sourceLabel) } : undefined;
-      mind.push({ t: seconds, seq, clock, agent: agent || home, kind: "pantry", place: home, winner: str(ev.action),
-        ...(ev.action === "pantry-consumed" || ev.action === "pantry-prepared" ? {
-          portion: { taskId: str(ev.taskId), item, remaining: finite(ev.remaining) ? ev.remaining : null },
-        } : {}), pushesCount: 0, text: str(ev.text) || (item + rem).trim(), ...(addition && { addition }) });
+      mind.push(recordPantry(ev, { t: seconds, seq, clock, agent, place: evPlace }));
     } else if (kind === "wake" && agent) {
       if (!agentFirstWake.has(agent)) agentFirstWake.set(agent, seconds);
       const text = str(ev.text);

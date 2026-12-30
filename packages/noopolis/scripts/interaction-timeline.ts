@@ -41,7 +41,7 @@ for (const path of positionals) {
   if (values.out) runs.push(run);
   if (values.summary) {
     const { itemHistory, openingTools, ...totals } = summary;
-    const last = Object.fromEntries(["purchased", "deposited", "received", "unpacked", "drunk"].map(status =>
+    const last = Object.fromEntries(["purchased", "deposited", "received", "unpacked", "retrieved", "drunk"].map(status =>
       [status, itemHistory.filter(row => row.last === status).reduce((n, row) => n + row.count, 0)]));
     process.stdout.write(JSON.stringify({ name: run.name, integrity: recording.integrity, project: manifest.projectId, seed: manifest.seed, packId,
       passed, coverage, failedGates, missingEvidence, ...totals, openingToolCount: openingTools?.length ?? null, last }) + "\n");

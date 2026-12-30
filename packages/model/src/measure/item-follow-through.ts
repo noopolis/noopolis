@@ -2,8 +2,8 @@ import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, GoodsChange } from "./behavior-types.ts";
 
 type Where = Pick<GoodsChange, "t" | "seq" | "clock" | "agent" | "place">;
-type Position = "purchased" | "deposited" | "received" | "unpacked" | "drunk";
-type Step = Where & { kind: Position; spot?: string; transferId?: string };
+type Position = "purchased" | "deposited" | "received" | "unpacked" | "retrieved" | "drunk";
+type Step = Where & { kind: Position; taskId?: string; spot?: string; transferId?: string };
 interface Batch {
   forAgent?: string; item: string; count: number; note: string; source: "ledger" | "printed" | "cup";
   steps: Step[]; owner: string; deposit: string; ambiguous: boolean;
@@ -44,7 +44,7 @@ export function stockChange(ev: Readonly<Record<string, unknown>>, point: Where)
 /** Goods of one label stack. Match by holder, label, quantity and event order.
  * The timeline supports "a matching item was taken", never proof that two same-labelled units were identical.
  */
-export function followItems(trace: BehaviorTrace, transfers: readonly { receiptSeq: number | null }[]) {
+export function followItems(trace: BehaviorTrace, transfers: readonly { receiptSeq: number | null }[], retrieved: ReadonlySet<number>) {
   const end = traceStart(trace) + trace.durationSec;
   const batches: Batch[] = [];
   const received = new Set(transfers.map(t => t.receiptSeq));
@@ -62,12 +62,14 @@ export function followItems(trace: BehaviorTrace, transfers: readonly { receiptS
     }
     if (e.kind === "hand") continue; // The giver still holds it.
     const taking = e.kind === "take";
-    if (taking && !received.has(e.seq)) continue;
+    const back = taking && retrieved.has(e.seq);
+    if (taking && !back && !received.has(e.seq)) continue;
     const delivery = "forAgent" in e ? e.forAgent : undefined;
     const matching = batches.filter(b => b.forAgent === delivery && norm(b.item) === norm(e.item) &&
-      (taking ? e.from ? b.owner === e.from : !!e.transferId && b.deposit === e.transferId : b.owner === e.agent));
-    const kind = e.kind === "take" ? "received" : e.kind === "leave-item" ? "deposited" : e.kind;
-    const step: Step = { ...position(e), kind, ...("transferId" in e && { transferId: e.transferId, spot: e.spot }) };
+      (back ? b.steps.at(-1)?.kind === "unpacked" && b.steps.at(-1)?.taskId === e.pantryTask && b.steps.at(-1)?.place === e.place
+        : taking ? e.from ? b.owner === e.from : !!e.transferId && b.deposit === e.transferId : b.owner === e.agent));
+    const kind = back ? "retrieved" : e.kind === "take" ? "received" : e.kind === "leave-item" ? "deposited" : e.kind;
+    const step: Step = { ...position(e), kind, ...(e.kind === "unpacked" && e.taskId && { taskId: e.taskId }), ...("transferId" in e && { transferId: e.transferId, spot: e.spot }) };
     let left = e.count ?? 1;
     // An indistinguishable choice also affects what is left in the bag.
     if (matching.length > 1) for (const b of matching) b.ambiguous = true;
