@@ -216,7 +216,9 @@ export function prepareRoadTransit(
       back += Math.hypot(x - px, z - pz); px = x; pz = z;
       if (back > .5 * dm && backTo(x, z, h, back)) return;
     }
-    if (room && besides(-Infinity, Infinity)) return; // two buses at one terminus: beside each other, not in the houses behind
+    // Two buses at one terminus: behind the one that goes the same way, else beside each other, not in the houses behind.
+    const queued = bodies.some((o) => o.turn === -2 && !o.passable && tr.cos * o.cos + tr.sin * o.sin > .9 && hitsBodies([o], atRoad, tr.x, tr.z, tr.cos, tr.sin, tr.long, tr.wide, pad));
+    if (!queued && room && besides(-Infinity, Infinity)) return;
     for (let back = 1 * dm; back <= 160 * dm; back += (back < 40 * dm ? 1 : 2) * dm) if (backTo(tr.x - tr.cos * back, tr.z - tr.sin * back, tr.h, back)) return;
   };
 
