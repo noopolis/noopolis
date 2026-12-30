@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace } from "./index.ts";
 import { textArtifact, visibleText } from "./visible-text.ts";
 
 it("flags damaged or serialized output even when the decision and first word are valid", () => {
@@ -20,4 +21,19 @@ it("reports each channel once with a citation, excluding source words from the s
   expect(report.checked).toBe(4);
   expect(report.rows.map(r => [r.kind, r.seq])).toEqual([["say", 5], ["phone", null], ["post", null]]);
   expect(JSON.stringify(report)).not.toContain("Private");
+});
+
+it("does not silently discard blank outputs or count them as conversation", () => {
+  const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 10, worldEvents: [
+    { tick: 1, kind: "say", text: "" }, { tick: 2, kind: "post", text: "  " }, { tick: 3, kind: "phone" },
+    { tick: 4, kind: "say", text: "\u200b" }, { tick: 5, kind: "say", text: "Mm..." },
+    { tick: 6, kind: "verb", verb: "say", ok: false, result: "Say something: text is empty." },
+  ].map(e => ({ ...e, agent: "a", place: "hall" })) });
+  const audit = auditBehavior(trace);
+  expect(trace.speech.map(s => s.text)).toEqual(["Mm..."]);
+  expect(audit.conversation.utterances).toBe(1);
+  expect(audit.review.visibleText).toMatchObject({ checked: 5, rows: [
+    { t: 1, issue: "no visible text" }, { t: 2, issue: "no visible text" },
+    { t: 3, issue: "missing output field" }, { t: 4, issue: "no visible text" },
+  ] });
 });

@@ -222,6 +222,8 @@ export interface BehaviorTrace {
   sense: SenseEvent[];
   action: ActionEvent[];
   mind: MindEvent[];
+  /** Empty output events are auditable but do not create turns or reply opportunities. */
+  blankOutputs?: (Pick<SpeechEvent, "agent" | "kind" | "clock" | "t" | "seq"> & { missing: boolean })[];
   speech: SpeechEvent[];
 }
 

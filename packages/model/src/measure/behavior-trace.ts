@@ -87,6 +87,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const action: ActionEvent[] = [];
   const mind: MindEvent[] = [];
   const speech: SpeechEvent[] = [];
+  const blankOutputs: NonNullable<BehaviorTrace["blankOutputs"]> = [];
 
   let day = 0, seconds = 0, seq = 0, firstSec: number | undefined, lastMinute: number | undefined, lastTick: number | undefined, tickBase = 0;
   const agentPlace = new Map<string, string>();
@@ -321,7 +322,10 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       mind.push({ t: seconds, seq, clock, agent, kind: "decision", ...(finite(ev.beat) && { beat: ev.beat }), outcome: str(ev.outcome), ...(ev.reconsidered === true && { reconsidered: true }), place: evPlace, winner: "", pushesCount: 0, text: str(ev.text) });
     } else if ((kind === "say" || kind === "phone" || kind === "post") && agent) {
       const text = str(ev.text);
-      if (!text) continue;
+      if (!/[^\s\p{Cc}\p{Cf}]/u.test(text)) {
+        blankOutputs.push({ t: seconds, seq, clock, agent, kind, missing: typeof ev.text !== "string" });
+        continue;
+      }
       const roomKey = [kind, evPlace, evRoom].join("/");
       const prev = lastRoomSpeaker.get(roomKey);
       // Compatibility for custom packs. This is an onset difference, never a verified reply.
@@ -381,6 +385,6 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     endClock: formatClock(seconds),
     ...(step !== undefined && { simSecondsPerTick: step }),
     asleepAtStart: [...asleepAtStart].sort(),
-    state, sense, action, mind, speech,
+    state, sense, action, mind, speech, ...(blankOutputs.length && { blankOutputs }),
   };
 }

@@ -1,4 +1,4 @@
-import type { SpeechEvent } from "./behavior-types.ts";
+import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 
 /** Review the line that left the speaker, never a partially heard copy.
  * These are concrete rendering artifacts. A fragment, punctuation, emoji,
@@ -19,10 +19,12 @@ export function textArtifact(text: string) {
 }
 
 type Line = Pick<SpeechEvent, "agent" | "kind" | "clock" | "t" | "seq" | "text">;
-export function visibleText(lines: readonly Line[]) {
+export function visibleText(lines: readonly Line[], blank: BehaviorTrace["blankOutputs"] = []) {
   const rows = lines.flatMap(({ agent, kind, clock, t, seq, text }) => {
     const issue = textArtifact(text);
     return issue ? [{ agent, kind, clock, t, seq: seq ?? null, issue }] : [];
   });
-  return { checked: lines.length, rows };
+  const issues = blank.map(({ agent, kind, t, clock, seq, missing }) => ({ agent, kind, clock, t, seq: seq ?? null,
+    issue: missing ? "missing output field" : "no visible text" }));
+  return { checked: lines.length + blank.length, rows: [...rows, ...issues].sort((a, b) => a.t - b.t || (a.seq ?? Infinity) - (b.seq ?? Infinity)) };
 }
