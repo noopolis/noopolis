@@ -131,6 +131,13 @@ export function provideSurvey(city: string, file: CitySurveyIndexFile, parts: Re
   }
 }
 
+/** Drops survey tiles idle for at least `idleMs` (used when resting at city overview). */
+export function sweepSurveyTiles(idleMs = 12_000, now = performance.now()): number {
+  let dropped = 0;
+  for (const [key, { used }] of tiles) if (now - used >= idleMs) { tiles.delete(key); dropped++; }
+  return dropped;
+}
+
 /** Forgets every city's survey (tests). */
 export function resetSurvey(): void {
   indexes.clear();
