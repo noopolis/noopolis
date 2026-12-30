@@ -29,8 +29,8 @@ function kitchen() {
     world.of(id).spot = "kitchen";
     return useThing(world, id, "table", requested, () => {}, {
       checkHomeAction: tasks.occupied, reservePantry: (_agent, place, action, taskId) => pantry.claim(place, action, taskId),
-      onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, portionSec) {
-        tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(portionSec && { portionSec }) });
+      onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, portionSec, resumedFrom) {
+        tasks.start({ agent, place, room, prop, action, durationSec, taskId, ...(resumedFrom && { resumedFrom }), startedSec: world.seconds(), ...(portionSec && { portionSec }) });
       },
     });
   };
@@ -122,4 +122,22 @@ it("keeps the last reserved serving out of immediate consumption and a fridge in
   expect(pantry.describe("flat", "kitchen")).toContain("in use");
   pantry.settle("kettle", false);
   expect(pantry.consume("flat", "tea")).toBe(true);
+});
+
+it("keeps a diner's partially eaten serving if an immediate interruption follows resuming", () => {
+  const { world, time, tasks, eat, fractions, consumed } = kitchen();
+  expect(eat("lucia", "eat for 10 min")).toContain("600s");
+  time(120);
+  tasks.interrupt("lucia", "doorbell");
+  time(140);
+  expect(eat("lucia")).toContain("480s remaining");
+  tasks.interrupt("lucia", "another interruption");
+  time(160);
+  expect(eat("lucia")).toContain("480s remaining");
+  expect(time(640)).toEqual(["lucia"]);
+  expect(fractions).toEqual([0.2, 0.8]);
+  expect(consumed).toHaveLength(1);
+  const audit = auditBehavior(buildBehaviorTrace({ worldEvents: world.record, durationSec: 641, simSecondsPerTick: 1 }));
+  expect(audit.portions.errors).toEqual([]);
+  expect(audit.activity.errors).toEqual([]);
 });

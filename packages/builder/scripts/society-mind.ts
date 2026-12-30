@@ -166,9 +166,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot,
       onMoved: autonomy.tasks.interrupt, checkHomeAction: writing.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
-      onHomeAction: (agent, place, room, prop, action, durationSec, taskId, toolId, portionSec) => {
+      onHomeAction: (agent, place, room, prop, action, durationSec, taskId, toolId, portionSec, resumedFrom) => {
         if (stopped || spec.body !== "llm") return;
-        autonomy.startTask(agent, action, durationSec, Math.max(0, beat - 1), { place, room, prop, taskId, ...(toolId && { toolId }), ...(portionSec && { portionSec }) });
+        autonomy.startTask(agent, action, durationSec, Math.max(0, beat - 1), { place, room, prop, taskId, ...(toolId && { toolId }), ...(portionSec && { portionSec }), ...(resumedFrom && { resumedFrom }) });
         post({ kind: "home-action", agent, place, room, prop, action, durationSec, taskId });
         onCognition(agent, { kind: "task", title: prop, text: action + " (" + durationSec + "s)" });
       },

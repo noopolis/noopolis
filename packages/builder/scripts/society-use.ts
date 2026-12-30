@@ -15,7 +15,7 @@ import type { World, WorldPlace } from "./society-world.ts";
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
 export interface UseHooks {
-  onHomeAction?: (agent: string, place: string, room: string, prop: string, action: string, durationSec: number, taskId: string, toolId?: string, portionSec?: number) => void;
+  onHomeAction?: (agent: string, place: string, room: string, prop: string, action: string, durationSec: number, taskId: string, toolId?: string, portionSec?: number, resumedFrom?: string) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
   reservePantry?: (agent: string, place: string, action: string, taskId: string) => string | { ingredient: string } | undefined;
   inspectPantry?: (agent: string, place: string) => string;
@@ -128,7 +128,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
         ...(food && { ingredient: food.ingredient }), ...(tool && { toolId: tool.id }), ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
-      if (period) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, period.durationSec, taskId, tool?.id, period.portionSec);
+      if (period) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, period.durationSec, taskId, tool?.id, period.portionSec, period.resumedFrom);
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
       if (period) return `You start to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
       if (prop.action === "unpack groceries" && context.marked) return "You unpack the unmarked groceries and your own, keeping the other packages separate.";

@@ -90,7 +90,7 @@ export function createAutonomy(options: AutonomyOptions) {
     return min * 60 + hash(seed + "/rhythm/" + id + "/" + view.minute) % 41 - 20;
   };
 
-  const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId" | "toolId" | "portionSec">) => {
+  const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId" | "toolId" | "portionSec" | "resumedFrom">) => {
     const info = data ?? { taskId: "task-" + world.record.length, place: world.placeOf(id)?.id ?? "", room: world.roomOf(id) ?? "", prop: "" };
     const station = world.roomOf(id) === "open room" ? { zone: info.room, room: "open room" } : {};
     const task = { ...info, ...station, agent: id, action, durationSec, startedSec: nowSec(at) };

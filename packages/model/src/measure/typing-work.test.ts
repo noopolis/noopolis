@@ -54,3 +54,21 @@ it("locates a conflict when the second activity starts, keeping the earlier cont
   expect(link).toMatchObject({ first: { index: 0, clock: "00:00:04" }, last: { index: 9, clock: "00:09:30" } });
   expect(link?.label).toContain("10s");
 });
+
+it("preserves unstarted work only when setting it aside preceded the draft", () => {
+  const start = { ...work, action: "practice", durationSec: 300 };
+  const pause = { ...start, kind: "task_end", status: "interrupted", reason: "typing a text" };
+  const message = { ...draft, tick: 4 };
+  const cancel = { ...message, kind: "phone-cancel" };
+  const resume = { ...start, taskId: "resumed", timing: "remaining", resumedFrom: "work", tick: 14 };
+  function check(...events: Record<string, unknown>[]) {
+    const trace = buildBehaviorTrace({ durationSec: 20, simSecondsPerTick: 1, worldEvents: [
+      { ...home, kind: "arrive", tick: 0 }, ...events, resume,
+    ] });
+    return auditBehavior(trace).activity.errors.map(e => e.issue);
+  }
+  expect(check(start, pause, message, cancel)).toEqual([]);
+  expect(check(message, start, pause, { ...cancel, tick: 14 })).toContain("resumption inconsistent with interrupted work");
+  expect(check(message, cancel, start, pause)).toContain("resumption inconsistent with interrupted work");
+  expect(check(start, message, pause, cancel)).toContain("resumption inconsistent with interrupted work");
+});

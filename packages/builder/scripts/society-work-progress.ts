@@ -58,7 +58,8 @@ export function createWorkProgress(meal?: (agent: string) => number, seed?: stri
   function pause(task: HomeTask, now: number, keepUnstarted = false) {
     if (!resumable.has(task.action) || !task.prop || !task.place || !task.room) return;
     const elapsed = now - task.startedSec;
-    if ((elapsed > 0 || (keepUnstarted && elapsed === 0)) && elapsed < task.durationSec) {
+    // An immediate second interruption cannot erase work already done before resuming.
+    if ((elapsed > 0 || ((keepUnstarted || task.resumedFrom) && elapsed === 0)) && elapsed < task.durationSec) {
       paused.set(key(task), { ...task, at: now, remainingSec: task.durationSec - elapsed });
     }
   }

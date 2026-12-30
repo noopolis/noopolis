@@ -27,8 +27,8 @@ function studio(step = 1) {
   };
   const use = (thing = "cello case", what = "tune", who = "lucia") => useThing(world, who, thing, what, () => {}, {
     checkHomeAction: phone.occupied,
-    onHomeAction(agent, place, room, prop, action, durationSec, taskId) {
-      tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds() });
+    onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, _portion, resumedFrom) {
+      tasks.start({ agent, place, room, prop, action, durationSec, taskId, ...(resumedFrom && { resumedFrom }), startedSec: world.seconds() });
     },
   });
   const text = "Does six still work for you?";
@@ -112,4 +112,20 @@ it("sends a draft during quiet work without a hand cue and releases a cancelled 
   expect(m.use()).toContain("50s remaining");
   expect(m.audit().activity.errors).toEqual([]);
   expect(m.audit().texts.timing.drafts.map(d => d.status)).toEqual(["sent", "cancelled"]);
+});
+
+it("retains already earned work after another immediate switch on resuming", async () => {
+  const m = studio();
+  expect(m.use("cello case", "practice for 5 min")).toContain("300s");
+  m.time(70);
+  const end = m.write();
+  m.time(end);
+  await m.flight.idle();
+  expect(m.use("cello case", "practice")).toContain("230s remaining");
+  expect(m.use("window", "look outside")).toContain("30s");
+  m.time(end + 30);
+  expect(m.use("cello case", "practice")).toContain("230s remaining");
+  m.time(end + 260);
+  expect(m.completed).toEqual(["look outside", "practice"]);
+  expect(m.audit().activity.errors).toEqual([]);
 });
