@@ -10,7 +10,7 @@ import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 type Hung = NonNullable<MapBuilding["balconies"]>[number];
 // A middle tone takes the colour of its house; a light, a red and a dark one stay (shared/three/house-color-chunks.ts).
-const TONES = [[Rail.white, rgb("#e6e4de")], [Rail.red, rgb("#a8452f")], [Rail.glass, rgb("#a3bfcc")], [Rail.plaster, rgb("#b9b6ad")]] as const;
+const TONES = [[Rail.white, rgb("#f0eee9")], [Rail.red, rgb("#a8452f")], [Rail.glass, rgb("#a3bfcc")], [Rail.plaster, rgb("#b9b6ad")]] as const;
 const SLAB = rgb("#d8d0bf"), IRON = rgb("#202223"), DEPTH = 0.4, FLUSH = 0.03, HEIGHT = 0.42, STEP = 0.35, END = 0.1;
 /** Iron bars, 28 cm from one to the next. */
 const BAR = 0.018, BAR_STEP = 0.117;
@@ -53,10 +53,8 @@ type Flat = readonly [number, number];
 
 /** What closes a balcony between two points of its edge, over its floor at `y`. */
 function rail(sink: BackdropSink, floors: number, [px, pz]: Flat, [rx, rz]: Flat, y: number, light: number): void {
-  const upright = (ax: number, az: number, bx: number, bz: number, lo: number, hi: number, color: Rgb): void => {
+  const upright = (ax: number, az: number, bx: number, bz: number, lo: number, hi: number, color: Rgb): void =>
     sink.quad([ax, lo, az], [bx, lo, bz], [bx, hi, bz], [ax, hi, az], color, light);
-    sink.quad([bx, lo, bz], [ax, lo, az], [ax, hi, az], [bx, hi, bz], color, light * 0.6);
-  };
   const tone = TONES.find(([bit]) => hasPart(floors, bit))?.[1], glass = hasPart(floors, Rail.glass);
   if (tone) {
     upright(px, pz, rx, rz, y - (glass ? 0 : 0.08), y + HEIGHT, tone);
