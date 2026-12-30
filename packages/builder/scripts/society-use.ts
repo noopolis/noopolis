@@ -3,7 +3,7 @@ import { reservationMark } from "./society-shop-checkout.ts";
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
 import {
-  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, nextPaymentNumber, paymentId, removeItem, tillOf,
+  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, nextPaymentNumber, paymentId, packageLabel, removeItem, tillOf,
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
@@ -32,7 +32,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     ? findItem(me.items, "cup of " + thingName) : undefined);
   if (held?.use) {
     if (said.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
-    me.items = removeItem(me.items, held.label, 1).items;
+    me.items = removeItem(me.items, packageLabel(held), 1).items;
+    world.pruneOffers();
     world.log("used", { agent: agentId, item: held.label, action: held.use });
     if (held.use === "drink" && /\b(mate|coffee|tea)\b/i.test(held.label)) hooks?.onCaffeine?.(agentId);
     acted(agentId, (held.use === "drink" ? "drinks" : "eats") + " the " + held.label);
@@ -147,7 +148,10 @@ function act(world: World, agentId: string, found: ThingSetup, said: string, act
     const done = bank(world, agentId, found, action, match, acted, place?.id);
     if (!done.ok || !action.gives) return done.text;
     paid = done.text + " ";
-  } else for (const need of action.needs) me.items = removeItem(me.items, need.label, need.count).items;
+  } else if (action.needs.length) {
+    for (const need of action.needs) me.items = removeItem(me.items, need.label, need.count).items;
+    world.pruneOffers();
+  }
   if (action.wears || action.takesOff) {
     const done = world.dress(agentId, { wears: action.wears, takesOff: action.takesOff }, found.label);
     if (/^You (put on|take off) /.test(done)) acted(agentId, done.replace(/^You put/, "puts").replace(/^You take/, "takes").replace(/\.$/, ""));
@@ -198,6 +202,7 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
   const done = moveMoney({ from: move.from, to: move.to, sum, max: move.max }, { items: me.items, account }, other, world.newId("cash"));
   if (!done.ok) return refused(done.why);
   me.items = action.needs.reduce((items, need) => removeItem(items, need.label, need.count).items, done.items);
+  world.pruneOffers();
   if (done.account) world.accounts.set(agentId, done.account);
   if (party && done.other) world.accounts.set(party, done.other);
   const text = action.name.replace("{amount}", String(sum)).replace("{person}", party && move.to === "person" ? world.nameOf(party) : "");

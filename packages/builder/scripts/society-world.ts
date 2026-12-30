@@ -1,3 +1,4 @@
+import { supportedOffers } from "./society-offers.ts";
 import { chooseWait, settleWait } from "./society-wait-clock.ts";
 import { openingDeliveries } from "./society-shop-checkout.ts";
 import { bathroomAccess } from "./society-bathroom.ts";
@@ -55,8 +56,6 @@ export function createWorld(options: WorldOptions) {
   const record: WorldEntry[] = [];
   let clockAt: number | undefined, sessions = 0;
   const packages = options.packages ?? [];
-  // Every agent's bank account while Banking is installed, and each place's till ("place:<id>"): a payroll's opens with
-  // the owner's money, one paid only by card opens at 0 on its first sale.
   const banking = packages.includes(bankingPackage.id);
   const accounts = new Map<string, Account>([
     ...options.agents.flatMap((agent) => (agent.bank && banking ? [[agent.id, openAccount(agent.bank)] as const] : [])),
@@ -64,6 +63,7 @@ export function createWorld(options: WorldOptions) {
   ]);
   const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
+  const pruneOffers = () => { if (offers.length) offers = supportedOffers(offers, state); };
   let left: Left[] = entranceItems(options.places);
   const inventory = portableStock(left, state), parcels = openingDeliveries(state);
   let making: Making[] = [];
@@ -129,7 +129,6 @@ export function createWorld(options: WorldOptions) {
     // A room of a place ("cafe/common") is in that place.
     return where.moving || !where.place ? undefined : places.get(where.place) ?? places.get(where.place.split("/")[0] ?? "");
   };
-  /** The lines that board where an agent stands. */
   const linesAt = (id: string): { line: string; name: string }[] => {
     const where = view.where(id);
     return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
@@ -142,7 +141,7 @@ export function createWorld(options: WorldOptions) {
   const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
-    return !!pa && pa === placeOf(b) && (pa.kind === "home" || (of(a).spot ?? "") === (of(b).spot ?? "")) && zoneOf(a) === zoneOf(b) && of(a).outside === of(b).outside;
+    return !!pa && !isSleeping(a) && !isSleeping(b) && pa === placeOf(b) && (pa.kind === "home" || (of(a).spot ?? "") === (of(b).spot ?? "")) && zoneOf(a) === zoneOf(b) && of(a).outside === of(b).outside;
   };
   const inSight = (id: string, other: string): boolean => {
     const place = placeOf(id);
@@ -188,7 +187,7 @@ export function createWorld(options: WorldOptions) {
       options.wake(made.agent, made.item.label + " is ready");
     }
     making = making.filter((entry) => entry.ready > view.minute);
-    offers = offers.filter((offer) => (view.minute - offer.minute + 1440) % 1440 <= 2 && nextTo(offer.from, offer.to));
+    offers = supportedOffers(offers, state).filter((offer) => (view.minute - offer.minute + 1440) % 1440 <= 2 && nextTo(offer.from, offer.to));
     for (const [id, agent] of state) {
       const riding = view.where(id).riding;
       if (riding) agent.boarding = undefined;
@@ -283,13 +282,14 @@ export function createWorld(options: WorldOptions) {
   function people(id: string): WakePerson[] {
     const place = placeOf(id);
     if (!place) return view.where(id).moving ? passingPeople(id, passingNear(id), view, nameOf, handles) : [];
+    const here = supportedOffers(offers, state).filter(o => o.to === id && nextTo(o.from, id));
     return options.agents.filter((agent) => agent.id !== id && inSight(id, agent.id)).map((agent) => {
       const other = of(agent.id), asleep = isSleeping(agent.id);
-      const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
+      const offered = here.filter(o => o.from === agent.id).map(o => heldEntry(o.item)).join(" and ");
       const base = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
       const bags = !asleep && other.items.some(isGroceryItem);
       const at = asleep ? (base ? base + ", asleep" : "asleep") : bags ? (base ? base + ", carrying groceries" : "carrying groceries") : base;
-      return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offer && heldEntry(offer.item) };
+      return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offered || undefined };
     });
   }
 
@@ -340,7 +340,7 @@ export function createWorld(options: WorldOptions) {
     };
   }
   const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
-    id, place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
+    id, place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
     homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
   }));
 
@@ -387,7 +387,7 @@ export function createWorld(options: WorldOptions) {
     /** How many messages of a room an agent has read. */
     cursor: (agent: string, room: string): number => cursors.get(agent + "/" + room) ?? 0,
     setCursor: (agent: string, room: string, read: number): void => { cursors.set(agent + "/" + room, read); },
-    get offers() { return offers; }, set offers(next: Offer[]) { offers = next; },
+    pruneOffers, get offers() { return offers; }, set offers(next: Offer[]) { offers = next; },
     get left() { return left; }, set left(next: Left[]) { left = next; },
     get making() { return making; }, set making(next: Making[]) { making = next; },
     find: (list: readonly string[], text: string): string | undefined => list.find((entry) => norm(entry) === norm(text)) ?? list.find((entry) => norm(entry).startsWith(norm(text)) && norm(text).length > 2),

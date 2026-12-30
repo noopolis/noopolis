@@ -1,7 +1,4 @@
-// Coordinates toggleable cognitive/bodily layers for autonomous LLM agents:
-// Barrett allostasis (`society-interoception.ts`), household pantry (`society-pantry.ts`), Friston surprise
-// (`society-surprise.ts`), CoALA 4-way memory (`society-coala-memory.ts`), Concordia components
-// (`society-components.ts`), Dual-Process S1/S2 (`society-deliberation.ts`), and pluggable Psyche lenses.
+// Coordinates cognition, bodily needs and pantry inventory for autonomous agents.
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { addProspectiveIntention, hybridCoalaRecall, listTypedMemories, upsertProceduralRule, upsertSemanticBelief, upsertTheoryOfMind } from "./society-coala-memory.ts";
 import { assembleMindComponents, createPlanStore, type ActivePlan } from "./society-components.ts";
@@ -14,6 +11,7 @@ import { deriveCognitiveStyle, getPsychePlugin, type CognitiveStyle } from "./so
 import type { SocietyModule } from "./society-payload.ts";
 import { createSurpriseSystem, type SurpriseObservation } from "./society-surprise.ts";
 export interface CognitionWorld {
+  pruneOffers?(): void;
   of(id: string): { spot?: string | undefined; items: (CarriedGood & { id?: string })[]; heard: { text: string; speaker?: string | null | undefined; read: boolean; band: string }[] };
   placeOf(id: string): { id: string; name: string; kind: string } | undefined;
   roomOf(id: string): string | undefined;
@@ -151,6 +149,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
         if (cfg.pantry) pantry.restock(homeId, packed, taskId ? { taskId, agent: agentId } : undefined);
         w.log("unpacked", { agent: agentId, place: homeId, goods: packed, ...(taskId && { taskId, tracksStock: cfg.pantry }) });
         me.items = me.items.filter(item => !goods.includes(item));
+        w.pruneOffers?.();
       }
     }
   };

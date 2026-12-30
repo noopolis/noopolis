@@ -52,6 +52,7 @@ export function payBasketAtTill(
   const done = moveMoney({ from: method, to: "place", sum: total }, { items: me.items, account }, other, world.newId("cash"));
   if (!done.ok) return done.why;
   me.items = done.items;
+  world.pruneOffers?.();
   if (done.account) world.accounts.set(agentId, done.account);
   if (done.other) world.accounts.set(party, done.other);
   const bought: string[] = [];

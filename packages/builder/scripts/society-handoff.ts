@@ -1,3 +1,4 @@
+import { offerSource } from "./society-offers.ts";
 import { reservationMark } from "./society-shop-checkout.ts";
 import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
 import { collectHold, holdsForAgent, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
@@ -54,7 +55,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         if (location.error) return location.error;
         const item = { ...held, count: ref.count };
         me().items = removeItem(me().items, packageLabel(held), ref.count).items;
-        world.offers = world.offers.filter(o => o.from !== agentId || packageLabel(o.item) !== packageLabel(held));
+        world.pruneOffers();
         const dropSpot = location.spot;
         const deposit = { place: place.id, spot: dropSpot, item, transferId };
         world.left = [...world.left, deposit];
@@ -93,14 +94,13 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const offer = offers.find(entry => entry.item === offered);
       if (offer) {
         const giver = world.of(offer.from);
-        const offeredTool = offer.item.kind === "tool";
-        const source = offeredTool ? giver.items.find(item => item.id === offer.item.id && item.kind === "tool" && item.label === offer.item.label)
-          : findItem(giver.items, packageLabel(offer.item));
-        if (!source || source.delivery?.agent !== offer.item.delivery?.agent || source.count < offer.item.count) return world.nameOf(offer.from) + " no longer holds it.";
+        const source = offerSource(giver.items, offer.item);
+        if (!source) return world.nameOf(offer.from) + " no longer holds it.";
         giver.items = giver.items.flatMap(item => item !== source ? [item] : item.count > offer.item.count
           ? [{ ...item, count: item.count - offer.item.count }] : []);
         world.addItem(agentId, offer.item);
-        world.offers = world.offers.filter(entry => entry !== offer && !(offeredTool && entry.from === offer.from && entry.item.id === offer.item.id));
+        world.offers = world.offers.filter(entry => entry !== offer);
+        world.pruneOffers();
         const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
         world.log("take", { transferId: offer.transferId, place: world.placeOf(agentId)?.id, spot: me().spot, agent: agentId, from: offer.from, item: shown, count: offer.item.count, ...identity(offer.item) });
         options.handed?.(offer.from, agentId, offer.item.label);
