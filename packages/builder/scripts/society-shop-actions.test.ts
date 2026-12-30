@@ -17,7 +17,7 @@ function scene(signs?: string[]) {
     if (!choice) throw Error("Missing choice for " + name + " " + JSON.stringify(args));
     return call(who, choice.name, choice.arguments);
   };
-  return { ...fixture, choose, action };
+  return { ...fixture, choose, action, packet };
 }
 
 it("lets a constrained shopper pick from the visible shelf and actually pay for the choice", async () => {
@@ -100,4 +100,29 @@ it("can still select a local offer when a shelf is present and loses both out of
   await choose("go", { to: "aisle 1" });
   expect(listed()).not.toContain("red apples");
   expect(listed()).not.toContain("paperback");
+});
+
+it("accepts a real item and beneficiary for staff without offering stock or giving customers the staff command", async () => {
+  const { packet, world, action, choose } = scene();
+  await choose("go", { to: "checkout" });
+  const reservation = { thing: "checkout till", action: "set aside milk for Lucia" };
+  const schema = () => JSON.stringify(packet("nico")?.request.response_format);
+  expect(schema()).not.toContain("<item>");
+  expect(schema()).not.toContain("La Serenísima whole milk");
+  expect(action("lucia", "use", reservation)).toBeUndefined();
+  expect(await choose("use", reservation, "nico")).toContain("You set aside");
+  expect(await choose("use", { ...reservation, action: "release reserved milk to @lucia" }, "nico")).toContain("You hand reserved");
+  expect(world.shopFloor(world.placeOf("lucia"))?.baskets.get("lucia")).toMatchObject([{ reserved: true, qty: 1 }]);
+  expect(await choose("use", { ...reservation, action: "set aside alcohol gel for Rosa" }, "nico")).toContain("No such stocked item");
+  expect(action("nico", "use", { ...reservation, action: "set aside <item> for <name>" })).toBeUndefined();
+});
+
+it("ties a reservation addressed by a known handle to the name that can claim it", async () => {
+  const { choose, action, world } = scene();
+  const hold = (person: string) => ({ thing: "checkout till", action: "set aside milk for " + person });
+  expect(action("nico", "use", { ...hold("Lucia"), action: "release reserved milk to @lucia" })).toBeUndefined();
+  expect(await choose("use", hold("@nowhere"), "nico")).toContain("Nobody called");
+  expect(await choose("use", hold("@lucia"), "nico")).toContain("You set aside");
+  await choose("go", { to: "checkout" });
+  expect(world.targets("lucia").fields["take.item"]).toContain("reserved La Serenísima whole milk");
 });

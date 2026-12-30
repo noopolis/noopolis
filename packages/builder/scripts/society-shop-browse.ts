@@ -329,8 +329,9 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
 
 // The constrained model grammar otherwise reintroduces the machine bundle's direct sales.
 export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets, minute: number): DecisionTargets {
-  const options = targets.dependent?.["use.action"]?.options;
-  if (!floor || !options) return targets;
+  const use = targets.dependent?.["use.action"];
+  if (!floor || !use) return targets;
+  const { options } = use;
   const aisle = spot ? resolveShopSection(floor, spot) : undefined;
   const section = aisle?.id;
   if (aisle && !staff) {
@@ -350,15 +351,18 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
   }
   const actions: string[] = [];
   if (staff) {
-    actions.push("set aside <item> for <name>");
-    if (floor.holds.some((h) => !h.collected)) actions.push("release reserved <item> to <name>");
+    // The clerk fills in an item and a person. Enumerating the entire
+    // warehouse would leak stock. The till checks any actual request.
+    const reserve = "set aside [^<>]+ for [^<>]+";
+    const release = floor.holds.some(h => !h.collected) ? "|release reserved [^<>]+ to [^<>]+" : "";
+    use.patterns = { "checkout till": "^(" + reserve + release + ")$" };
   }
   else if (norm(spot ?? "") === "checkout") {
     for (const hold of holdsForAgent(floor, name)) actions.push("collect reserved " + hold.item.label);
     if (basketTotal(floor, id)) actions.push("pay basket by debit card", "pay basket in cash");
   }
   for (const label of Object.keys(options)) if (/^checkout till$/i.test(label)) delete options[label];
-  if (actions.length) options["checkout till"] = actions;
+  if (staff || actions.length) options["checkout till"] = actions;
   targets.fields["use.thing"] = Object.keys(options).length ? Object.keys(options) : ["none"];
   return targets;
 }

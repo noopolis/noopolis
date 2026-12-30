@@ -6,9 +6,10 @@
 import type { ChatTool } from "./chat-adapter.ts";
 
 /** A field's listed values, or values that depend on an earlier field (a thing's actions). */
-export interface DecisionField { name: string; optional?: boolean; options?: string[]; by?: { field: string; options: Record<string, string[]> } }
+interface Choices { options: Record<string, string[]>; patterns?: Record<string, string> }
+export interface DecisionField { name: string; optional?: boolean; options?: string[]; by?: Choices & { field: string } }
 /** This turn's targets by "tool.field", and fields whose values depend on another field's pick. */
-export interface DecisionTargets { fields: Record<string, string[]>; dependent?: Record<string, { on: string; options: Record<string, string[]> }> }
+export interface DecisionTargets { fields: Record<string, string[]>; dependent?: Record<string, Choices & { on: string }> }
 export interface DecisionTool { name: string; description: string; fields: DecisionField[] }
 export interface Decision { name: string; arguments: Record<string, string> }
 
@@ -32,7 +33,7 @@ export function decisionTools(tools: readonly ChatTool[], targets?: DecisionTarg
         const fieldName = { name, ...(extra.includes(name) && { optional: true }) };
         const key = tool.function.name + "." + name;
         const dependent = targets?.dependent?.[key];
-        if (dependent) return { ...fieldName, by: { field: dependent.on, options: dependent.options } };
+        if (dependent) return { ...fieldName, by: { field: dependent.on, options: dependent.options, ...(dependent.patterns && { patterns: dependent.patterns }) } };
         const options = targets?.fields[key] ?? field?.enum?.filter((value): value is string => typeof value === "string");
         return options?.length ? { ...fieldName, options } : fieldName;
       }),
@@ -49,6 +50,8 @@ export function decisionSchema(tools: readonly DecisionTool[]): object {
       arguments: {
         type: "object",
         properties: Object.fromEntries(tool.fields.map((field) => {
+          const pattern = field.by?.patterns?.[fixed[field.by.field]?.[0] ?? ""];
+          if (pattern) return [field.name, { type: "string", pattern }];
           const options = fixed[field.name] ?? field.options;
           return [field.name, options ? { type: "string", enum: options } : { type: "string" }];
         })),
@@ -71,8 +74,9 @@ export function decisionSchema(tools: readonly DecisionTool[]): object {
 }
 
 const dependentKeys = (options: Record<string, string[]>): string[] => (Object.keys(options).length ? Object.keys(options) : ["none"]);
+const fieldPattern = (field: DecisionField, values: Record<string, string>) => field.by?.patterns?.[values[field.by.field] ?? ""];
 const fieldOptions = (field: DecisionField, values: Record<string, string>): string[] | undefined =>
-  field.by ? field.by.options[values[field.by.field] ?? ""] ?? ["none"] : field.options;
+  fieldPattern(field, values) ? undefined : field.by ? field.by.options[values[field.by.field] ?? ""] ?? ["none"] : field.options;
 
 /** Tokens for a decision written in one go (WebLLM): `perField` for each field of the longest action, and room for
  * the JSON around them. A flat cap cut a message off mid-text, and the call was lost. */
@@ -99,7 +103,8 @@ export function readDecision(text: string, tools: readonly DecisionTool[], stric
       if (field.optional && !Object.hasOwn(args, field.name)) continue;
       const value = args[field.name];
       const options = fieldOptions(field, values);
-      if (typeof value !== "string" || (options && !options.includes(value))) return null;
+      const pattern = fieldPattern(field, values);
+      if (typeof value !== "string" || (options && !options.includes(value)) || (pattern && !new RegExp(pattern, "u").test(value))) return null;
       values[field.name] = value;
     }
     return { name: tool.name, arguments: values };

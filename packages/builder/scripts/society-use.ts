@@ -81,7 +81,10 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       }
       const match = /^set aside\s+(.+?)\s+for\s+(.+)$/i.exec(said.trim());
       if (!match) return "Use the checkout till to set aside <item> for <name> or release reserved <item> to <name>.";
-      const result = reserveItemFor(shop, match[1]!, match[2]!);
+      const beneficiary = match[2]!.trim();
+      const contact = beneficiary.startsWith("@") ? world.who(beneficiary) : undefined;
+      if (beneficiary.startsWith("@") && !contact) return "Nobody called " + beneficiary + " here.";
+      const result = reserveItemFor(shop, match[1]!, contact ? world.nameOf(contact) : beneficiary);
       if (result.ok) {
         world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
         acted(agentId, "sets aside " + match[1] + " for " + match[2]);
