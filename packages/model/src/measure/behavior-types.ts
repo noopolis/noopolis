@@ -18,7 +18,13 @@ export interface BodySpan {
   end: number;
 }
 
+export interface PassingDistance {
+  line: string; speaker: string; listener: string; since: number;
+  horizontal: number; vertical: number; metres: number;
+}
+
 export interface BodyRecord {
+  passingDistances?: PassingDistance[];
   frames: number;
   spans: BodySpan[];
 }

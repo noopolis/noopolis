@@ -1,3 +1,4 @@
+import { observationRows as rowsOf } from "./observation-rows.ts";
 import { recordPantry } from "./pantry-retrieval.ts";
 import { observedTiming, companionWait } from "./decision-pauses.ts";
 import { counterNotice } from "../bundles/counter-notice.ts";
@@ -40,14 +41,6 @@ const failedResult = (result: string): boolean => FAILED_RESULT.test(result) || 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const joinList = (v: unknown, sep: string): string => (Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x.trim() : String(x))).filter(Boolean).join(sep) : "");
-
-function* rowsOf(source: string | Iterable<object | string>): Generator<Record<string, unknown>> {
-  for (const row of typeof source === "string" ? source.split("\n") : source) {
-    if (typeof row === "string" && !row.trim()) continue;
-    const value: unknown = typeof row === "string" ? JSON.parse(row) : row;
-    if (value && typeof value === "object" && !Array.isArray(value)) yield value as Record<string, unknown>;
-  }
-}
 
 export { formatClock } from "./trace-clock.ts";
 

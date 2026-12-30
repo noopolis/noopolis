@@ -1,3 +1,4 @@
+import { passingSampler } from "./passing-hearing.ts";
 import { formatClock } from "./trace-clock.ts";
 import { EXCLUSIVE_HOME_PROPS, requiresBothHands } from "../bundles/home-equipment.ts";
 import type { BehaviorTrace, BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
@@ -6,8 +7,9 @@ const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "o
 const str = (v: unknown) => typeof v === "string" ? v : "";
 
 /** Stream frames into constant-state intervals. Never interpolate through missing observations. */
-export function bodyRecorder() {
+export function bodyRecorder(passing?: { events: readonly Record<string, unknown>[]; step: number }) {
   const record: BodyRecord = { frames: 0, spans: [] };
+  const sample = passing && passingSampler(passing.events, passing.step, record);
   const last = new Map<string, BodySpan>();
   const progress = new Map<string, number>(), positions = new Map<string, number[]>();
   let previousTick = -1;
@@ -22,6 +24,7 @@ export function bodyRecorder() {
       }
       previousTick = tick;
       record.frames++;
+      sample?.(tick, frame.agents);
       for (const a of frame.agents as unknown[]) {
         if (!obj(a) || typeof a.id !== "string") throw Error("Missing body id");
         const prev = last.get(a.id);

@@ -351,6 +351,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       r.agent + " mentioned " + r.activity + " · " + a.status + (a.active ? " (already active)" : "")))),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
     ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after clear in-person speech")),
+    ...c.passingHearing.review.map(r => pair(r, r.agent + " to " + r.listener + " · clear receipt · "
+      + r.status + " after " + r.outsideAfterSec + "s · " + r.firstOutsideM + " m")),
     ...c.repeatedOpenings.rows.map(r => pair(r, r.agent + " repeated a " + r.kind + " to " + r.to
       + " · first " + r.opening.band + " · repeat " + r.repeat.band
       + (r.reply ? " · intervening line at " + r.reply.at + " · " + r.reply.band + (r.reply.shownWords === null

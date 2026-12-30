@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { bodyRecorder } from "@noopolis/model";
+import { bodyRecorder, observationRows } from "@noopolis/model";
 import { WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
 
 const WORLD = "organization/raw/noopolis/world.jsonl";
@@ -27,8 +27,8 @@ function fileCheck(files: unknown[], path: string) {
   };
 }
 
-async function recordedBodies(dir: string, files: unknown[] | undefined) {
-  const recorder = bodyRecorder();
+async function recordedBodies(dir: string, files: unknown[] | undefined, passing?: Parameters<typeof bodyRecorder>[0]) {
+  const recorder = bodyRecorder(passing);
   const check = files && fileCheck(files, WORLD_FRAMES_RELATIVE_PATH);
   const stream = createReadStream(join(dir, WORLD_FRAMES_RELATIVE_PATH));
   if (check) stream.on("data", check.update);
@@ -57,10 +57,14 @@ export async function readObservations(dir: string, manifest: Record<string, unk
   const events = await readFile(join(dir, WORLD));
   check?.update(events);
   check?.verify();
-  const body = await recordedBodies(dir, files);
+  const worldEvents = [...observationRows(events.toString("utf8"))];
+  // Only headless frames have a documented scale of one unit per metre.
+  const passing = manifest.schema === "noopolis.headless-run.v1" && typeof manifest.simSecondsPerTick === "number"
+    ? { events: worldEvents, step: manifest.simSecondsPerTick } : undefined;
+  const body = await recordedBodies(dir, files, passing);
   if (sealed && (!body || manifest.framesCount !== body.frames || manifest.ticks !== body.frames ||
     typeof manifest.simSecondsPerTick !== "number" || !Number.isSafeInteger(manifest.simSecondsPerTick) || manifest.simSecondsPerTick < 1)) {
     throw Error("Recording frame count or tick settings disagree with the manifest.");
   }
-  return { worldEvents: events.toString("utf8"), body, integrity: sealed ? "checked" as const : "unverified" as const };
+  return { worldEvents, body, integrity: sealed ? "checked" as const : "unverified" as const };
 }

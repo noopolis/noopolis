@@ -1,3 +1,4 @@
+import { passingHearing } from "./passing-hearing.ts";
 import { shoppingVariants } from "./shopping-variants.ts";
 import { beforeCheckout, shoppingFollowup } from "./shopping-followup.ts";
 import { householdTiming } from "./household-timing.ts";
@@ -205,6 +206,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
+    passingHearing: passingHearing(trace),
     answerContext: answerContext(trace, prompts, linkedInputs), repeatedOpenings: repeatedOpenings(trace, prompts, linkedInputs),
     prompts, promptLinks, wordAccess: wordAccess(trace, prompts), sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null, linkedInputs), duringTasks: taskConversation(trace, prompts),
     middleTurns: [null, 6].map(join => middleTurns(segments, join, linkedInputs)),
