@@ -58,6 +58,8 @@ export interface CompilePopulationOptions {
   walkSpeedScale?: number | undefined;
   /** Deterministic morning wake-up spread in minutes so cohorts do not all plan on tick 0. */
   staggerWakeMinutes?: number | undefined;
+  /** Compatibility mode for pre-transfer saved runs without a stored session input. */
+  legacyOpening?: boolean | undefined;
 }
 
 export interface CompiledPopulation {
@@ -226,7 +228,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
         ? staggerWakeGoal(homeAnchor, loweredGoals[0], options.staggerWakeMinutes)
         : undefined;
       const itinerary = !bucket.usePlanner && (homeRail || workRail)
-        ? railGoals(activities, loweredGoals, homeRail, workRail, startMinute) : loweredGoals;
+        ? railGoals(activities, loweredGoals, homeRail, workRail, startMinute, !options.legacyOpening) : loweredGoals;
       const goals = wakeGoal ? [wakeGoal, ...itinerary] : itinerary;
 
       const params: Record<string, unknown> = {

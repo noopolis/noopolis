@@ -165,13 +165,15 @@ export function openWorldWorker(): Worker {
 
 interface WorkerReply { type?: string; message?: string; frame?: unknown }
 
-export async function checkWorldInput(input: SessionInput, signal?: AbortSignal): Promise<void> {
+export const CHECK_WORLD_TIMEOUT_MS = 60_000;
+
+export async function checkWorldInput(input: SessionInput, signal?: AbortSignal, timeoutMs = CHECK_WORLD_TIMEOUT_MS): Promise<void> {
   await loadEngine();
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const worker = openWorldWorker();
     const abort = () => finish(signal?.reason);
-    const timer = setTimeout(() => finish(new Error("The session took too long to open.")), 15000);
+    const timer = setTimeout(() => finish(new Error("The session took too long to open.")), timeoutMs);
     function finish(error?: unknown) {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);

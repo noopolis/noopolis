@@ -107,9 +107,9 @@ test("the government panel beside the city edits roles, ranks, permissions and h
 
 test("a senator enacts a law scheduled by day and clock time: it shows in the history, the rulebook in force and the replay", options, async (t) => {
   const rome = registryDocument("society/rome");
-  // Rome opens on Monday at 06:15, 30 s a tick: 06:16 is tick 2. Cities open at 1x; at 60x each tick is the half second
+  // Start before the agenda, since Rome now opens at 10:30 (#126). At 06:15 the vote is two ticks away. Cities open at 1x; at 60x each tick is the half second
   // playToTick steps the clock by.
-  rome.liveSession = { ...rome.liveSession, ticks: 24, speed: 60 };
+  rome.liveSession = { ...rome.liveSession, startMinute: 375, ticks: 24, speed: 60 };
   if (rome.civics) rome.civics.agenda = [];
   const page = await open(t, rome, true);
   await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();

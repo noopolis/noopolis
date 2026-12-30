@@ -51,8 +51,8 @@ export interface SceneRenderer {
   upload(vertices: Vertices, terrain?: boolean): void;
   uploadFloor(vertices: Vertices): boolean;
   warmAncient(): void;
-  // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
-  uploading(): boolean;
+  // Whether backdrop uploads (night light, shadows, paintings, canal) are still pending; asyncOnly skips per-rAF redraws.
+  uploading(): boolean; uploadingAsyncOnly?(): boolean;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   // People the last paint drew as their authored characters (person-glb-layer.ts).
@@ -371,8 +371,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
-    // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
+    uploadingAsyncOnly: () => materials.paintingsPending() && !(light.pending() || sun.pending() || canal.pending() || (detailedLook && materials.photoFacadesPending())),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),

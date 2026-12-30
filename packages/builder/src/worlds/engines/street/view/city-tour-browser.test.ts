@@ -287,7 +287,7 @@ test("an organization that opens on its own floor stays in the street once its i
   await page.getByRole("button", { name: "Close interior" }).click();
   await page.locator('[data-tour="idle"]').waitFor();
   // Run past the time the intro would take to fly back in and confirm the visitor still owns this view.
-  await idleFor(page, 6000);
+  await idleFor(page, 6000, { passing: "undrawn" });
   assert.equal(await pane.getAttribute("data-tour"), "idle");
   assert.equal(await pane.getAttribute("data-cutaway"), "");
   assert.deepEqual(await page.evaluate(() => window.tourPhases.map((p) => p.phase)), ["idle"]);

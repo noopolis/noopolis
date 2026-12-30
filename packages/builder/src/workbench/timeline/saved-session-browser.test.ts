@@ -48,6 +48,8 @@ async function inspect(page: Page, name: string) {
   assert.match(minds, /paid a wage of 60/);
   const follow = panel.getByRole("button", { name: "Follow Stefan Becker", exact: true }).first();
   await follow.click();
+  // Wait for the flight to Stefan to finish before operating the restored sheet.
+  await page.locator('.orbit-pane[data-following="stefan-becker"][data-follow-at]:not([data-camera-transition])').waitFor();
   const inspector = page.locator('#inspector[data-entity="stefan-becker"]');
   await inspector.locator('button[data-action="tab"][data-id="live"]').first().click();
   const holding = inspector.getByLabel("Holding now", { exact: true });
@@ -122,6 +124,18 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   await saved.click();
   await page.locator(settled).getByRole("button", { name: "Play live simulation" }).waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem("saw-opening")), "yes");
+  const savedInputMatches = await page.evaluate((id) => new Promise<boolean>((resolve) => {
+    const req = indexedDB.open("noopolis-saved-runs", 1);
+    req.onerror = () => resolve(false);
+    req.onsuccess = () => {
+      const tx = req.result.transaction("checkpoint");
+      const store = tx.objectStore("checkpoint");
+      const head = store.get(id), input = store.get([id, "input"]);
+      tx.oncomplete = () => resolve(Boolean(head.result?.source && input.result?.input && input.result?.source === head.result?.source));
+      tx.onerror = () => resolve(false);
+    };
+  }), town.id);
+  assert.equal(savedInputMatches, true, "reopening a saved run preserves its recorded session input alongside the checkpoint");
   assert.deepEqual(await inspect(page, "reopen"), before);
   await page.reload();
   await page.locator(settled).getByRole("button", { name: "Play live simulation" }).waitFor();
