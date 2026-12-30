@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode } from "../layout/index.ts";
+import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode, shopNight } from "../layout/index.ts";
 import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { shopCells, shopFrontsOf, ShopSurface } from "./shop-surface.ts";
@@ -57,4 +57,31 @@ test("only the Detailed look knows shops", () => {
     assert.ok(shopFrontsOf("berlin"));
     assert.equal(asked.length, 1);
   } finally { globalThis.fetch = real; }
+});
+
+test("a shop window keeps the hours of its kind after dusk, with no two of a kind apart", () => {
+  const at = (kind: Parameters<typeof shopCode>[0], minute: number): number[] => [...new Set(Array.from({ length: SHOP_VARIANTS }, (_, i) => shopNight(shopCode(kind, i), minute)))];
+  assert.deepEqual(at("clothes", 20 * 60), [1]);
+  assert.deepEqual(at("restaurant", 22 * 60 + 10), [1]);
+  assert.deepEqual(at("bar", 60), [1]);
+  assert.deepEqual(at("vacant", 20 * 60), [0]);
+  // Shut, its display stays softly lit, and burns lower in the small hours.
+  const [late] = at("clothes", 22 * 60 + 10), [small] = at("clothes", 3 * 60);
+  assert.ok(late! > .1 && late! < .9 && small! < late!);
+  // Most shops of the city still show light at ten in the evening.
+  const lit = rows.filter(([code]) => shopNight(code & 255, 22 * 60) > .1);
+  assert.ok(lit.length > rows.length * .9);
+});
+
+test("the shader reads the clock by night alone: the program of the day knows no hours, no boards and no new shop light", () => {
+  const surface = new ShopSurface();
+  surface.update({ backdrop: {}, lighting: { glow: 1, minute: 1330 } } as unknown as SceneFrame, "detailed");
+  assert.equal(surface.uniforms.shopClock.value, 1330);
+  // The night's own text goes; what follows its #else stays.
+  const day = facadeDetailedFragmentShader.replace(/#ifdef NIGHT_LAMPS\n((?:(?!#(?:else|endif|if))[^])*)(?:#else\n?((?:(?!#(?:endif|if))[^])*))?#endif/g, (_, _night: string, other = "") => other);
+  for (const own of ["shopClock", "SHOP_HOURS", "signNight", "1.7:", "smoothstep(.1,.9,open)"]) {
+    assert.ok(facadeDetailedFragmentShader.includes(own), own);
+    assert.ok(!day.includes(own), own);
+  }
+  assert.match(day, /draw<\.68\?\.42/);
 });

@@ -3,7 +3,7 @@
 // The floor is one space over all windows of the shop: a back wall, a ceiling and a floor, a counter, and flat cut-outs
 // (tables, dressed figures, plants, lamps) standing at their depth, met by the same view ray as the rooms of
 // facade-interior-chunks.ts. Heights and widths are in units of 2.4 m. Plain strings only: no three.js import.
-import { AWNING_CLOTHS, AWNING_FALL, AWNING_TOP, SHOP_CELL, SHOP_KINDS, SHOP_VARIANTS, type ShopKind } from "../layout/index.ts";
+import { AWNING_CLOTHS, AWNING_FALL, AWNING_TOP, SHOP_CELL, SHOP_HOURS, SHOP_KINDS, SHOP_SMALL_HOURS, SHOP_VARIANTS, type ShopKind } from "../layout/index.ts";
 import { SIGN_COLUMNS, SIGN_ROWS } from "./shop-signs.ts";
 import { SHOP_MIDDLE } from "./shop-surface.ts";
 
@@ -35,7 +35,20 @@ vec3 shopPaint(float code){
   float tone=shopRand(code,0.,4.);
   return tone<.46?vec3(.085,.09,.095):tone<.62?vec3(.30,.31,.31):tone<.74?vec3(.15,.10,.07):tone<.84?vec3(.07,.12,.11):tone<.90?vec3(.13,.05,.05):vec3(.70,.69,.65);
 }
-/** How bright a shop is at night: 1 open, less with only the lamps of its display on. */
+/** How bright a shop is: 1 open, less with only the lamps of its display on. After dusk it keeps its hours (shop-kinds.ts);
+ * the program of the day has only the lamps deep in the shop, some on and some not. */
+#ifdef NIGHT_LAMPS
+uniform float shopClock;
+const vec3 SHOP_HOURS[${SHOP_HOURS.length}]=vec3[${SHOP_HOURS.length}](${SHOP_HOURS.map((row) => `vec3(${row.map((v) => v.toFixed(2)).join(",")})`).join(",")});
+float shopLight(float code){
+  int kind=int(code/${SHOP_VARIANTS}.);
+  if(kind<1||kind>${SHOP_HOURS.length})return 0.;
+  vec3 hours=SHOP_HOURS[kind-1];
+  bool late=shopClock>=hours.x,early=shopClock<hours.y;
+  if(hours.x<hours.y?late&&early:late||early)return 1.;
+  return hours.z*(shopClock>=${SHOP_SMALL_HOURS[0]}.&&shopClock<${SHOP_SMALL_HOURS[1]}.?.5:1.);
+}
+#else
 float shopLight(float code){
   int kind=int(code/${SHOP_VARIANTS}.);float draw=shopRand(code,0.,5.);
   if(${kindIs("vacant")})return 0.;
@@ -43,6 +56,7 @@ float shopLight(float code){
   if(${kindIs("grocer")})return draw<.75?1.:.3;
   return draw<.12?1.:draw<.68?.42:draw<.8?.16:0.;
 }
+#endif
 vec3 shopTone(float code){
   int kind=int(code/${SHOP_VARIANTS}.);
   return ${kindIs("grocer", "pharmacy", "office")}?vec3(.93,.97,1.):${kindIs("bar")}?vec3(1.,.70,.44):${kindIs("gallery", "salon", "clothes")}?vec3(1.,.94,.84):vec3(1.,.80,.54);
@@ -213,10 +227,17 @@ vec3 shopWindow(vec3 wallBase,vec3 dayGlass,vec3 N,mat3 frame,float code,vec2 at
   float corner=.6+.4*smoothstep(0.,.3,min(hp.y,H-hp.y));
   vec3 day=sunShadeWith(vec3(1.),0.,1.);
   vec3 dayRoom=rc*corner*(.13+.55/(1.+1.5*depth))*vec3(.90,.95,1.)*day*1.6+tone*(lamps*.55+glow*rc*.35)*step(.3,open)*day;
-  // By night the open shop is bright to its back wall; a closed one keeps the lamps over its display.
+  // By night the open shop is bright to its back wall; a closed one keeps the lamps over its display, and an empty one still
+  // has the lit street in its glass.
+#ifdef NIGHT_LAMPS
+  float reach=open>.9?.62+.38/(1.+.35*depth):open*(.65+1.5/(1.+9.*depth*depth));
+  vec3 nightRoom=rc*tone*corner*reach*1.25;
+  nightRoom=nightRoom/(1.+.5*nightRoom)+tone*(lamps*1.3+glow*rc*1.1)*smoothstep(.1,.9,open)+rc*.012+vec3(.03,.028,.025);
+#else
   float reach=open>.9?.62+.38/(1.+.35*depth):open*1.5/(1.+9.*depth*depth);
   vec3 nightRoom=rc*tone*corner*reach*1.25;
   nightRoom=nightRoom/(1.+.5*nightRoom)+tone*(lamps*1.3+glow*rc*1.1)*step(.2,open)+rc*.012+vec3(.008,.011,.018);
+#endif
   // Paper on the glass, notices, and the frosted band of an office.
   float cell=floor(at.x/.34),r=shopRand(code,cell,41.);vec2 note=vec2((fract(at.x/.34)-.5)*.34,at.y);
   float paper=0.;vec3 sheet=vec3(.7);
