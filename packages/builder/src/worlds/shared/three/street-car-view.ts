@@ -1,6 +1,5 @@
 // Keep the vehicle lighting and the model loader off the other looks' entry path.
 import type { Object3D } from "three";
-import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import type { BodyInstance, CarHolder, SceneFrame } from "./scene-frame.ts";
 import type { StreetCarLayer } from "./street-car-layer.ts";
 import { drivingDistance, mirroredInView, parkedInView } from "./street-car-range.ts";
@@ -12,22 +11,27 @@ const plainPlate = { color: "#eceeec" } as const;
 export class StreetCarView {
   private layer: StreetCarLayer | undefined;
   private disposed = false;
-  private retryAt = 0;
+  private failed: Promise<unknown> | undefined;
   loading = false;
   private readonly start: () => void;
   private readonly empty = new Set<never>();
 
   constructor(walls: TileOcclusion, ...args: ConstructorParameters<typeof StreetCarLayer>) {
     this.start = () => {
-      if (this.loading || this.disposed || nowMs() < this.retryAt) return;
+      if (this.loading || this.disposed) return;
+      const request = import("./street-car-layer.ts");
+      if (request === this.failed) return;
       this.loading = true;
-      import("./street-car-layer.ts").then(({ StreetCarLayer: Layer }) => {
+      request.then(({ StreetCarLayer: Layer }) => {
+        this.failed = undefined;
         if (!this.disposed) {
           this.layer = new Layer(...args);
           this.layer.walls = walls;
-          clearRetryPause("street-car-view");
         }
-      }).catch((error: unknown) => { this.retryAt = nextRetryAt("street-car-view"); console.error("Could not load street vehicles", error); }).finally(() => { this.loading = false; });
+      }).catch((error: unknown) => {
+        this.failed = request;
+        console.error("Could not load street vehicles", error);
+      }).finally(() => { this.loading = false; });
     };
   }
 

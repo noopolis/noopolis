@@ -2,24 +2,26 @@
 // chunk of their own the first time a city with boats asks for them, each model built once and shared by every boat
 // drawn as it. A triangle's shade follows which way it faces, as the city's boxes are shaded; a lit palette entry glows
 // after dusk.
-import { clearRetryPause, nextRetryAt, nowMs } from "../../../core/index.ts";
 import { bindFleetPart, cityMesh, finishTintedMesh, illuminated, type CityMesh, type Material } from "../../../shared/three/index.ts";
 import type { CanalBoatModel } from "../layout/city-canal-boats.ts";
 
 interface BoatTriangles { palette: (string | string[])[]; triangles: number[]; colours: number[] }
 export type CanalBoatMeshes = Readonly<Record<CanalBoatModel, CityMesh>>;
 
-let loading: Promise<void> | undefined, ready: CanalBoatMeshes | undefined, retryAt = 0;
+let loading: Promise<void> | undefined, ready: CanalBoatMeshes | undefined, failed: Promise<unknown> | undefined;
 
 /** The boats' meshes once their chunk is in; the first call starts fetching it. */
 export function canalBoatMeshes(): CanalBoatMeshes | undefined {
-  if (!ready && !loading && nowMs() >= retryAt) {
-    loading = import("./canal-boat-data.ts").then(({ canalBoatData: models }) => {
-      const built: Partial<Record<CanalBoatModel, CityMesh>> = {};
-      for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = bindFleetPart(boatMesh(model), { name, section: "body", unit: 1 });
-      ready = built as CanalBoatMeshes;
-      clearRetryPause("canal-boats");
-    }).catch(() => { loading = undefined; retryAt = nextRetryAt("canal-boats"); });
+  if (!ready && !loading) {
+    const request = import("./canal-boat-data.ts");
+    if (request !== failed) {
+      loading = request.then(({ canalBoatData: models }) => {
+        failed = undefined;
+        const built: Partial<Record<CanalBoatModel, CityMesh>> = {};
+        for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = bindFleetPart(boatMesh(model), { name, section: "body", unit: 1 });
+        ready = built as CanalBoatMeshes;
+      }).catch(() => { failed = request; loading = undefined; });
+    }
   }
   return ready;
 }

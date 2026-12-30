@@ -1,7 +1,7 @@
 // Rome's Colosseum after its measured drawings stands in the Detailed look only, in place of the plain body that every look
 // has in the scene. The plain body stays in the scene for picking, and comes back while its own inside is open. This file is
 // all the other cities carry of it.
-import { clearRetryPause, nextRetryAt, nowMs, renderLook } from "../../../core/index.ts";
+import { renderLook } from "../../../core/index.ts";
 import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh, OwnDraw, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
@@ -11,7 +11,7 @@ import type { ArenaView, LiveColosseum, LiveGround, LiveModels } from "./colosse
 const NAME = "Amphitheatrum Flavium";
 interface Place { readonly shell?: { readonly first?: number | undefined; readonly end?: number | undefined } | undefined }
 interface Opened { readonly id?: string | null | undefined; readonly amount?: number | undefined; readonly inside?: { readonly index: number } | undefined }
-interface Arena { readonly b: MapBuilding; id?: string; live?: LiveColosseum; loading?: boolean; retryAt?: number }
+interface Arena { readonly b: MapBuilding; id?: string; live?: LiveColosseum; loading?: boolean }
 
 const arenas = new WeakMap<CityMap, Arena | null>(), told = new WeakSet<HTMLElement>();
 /** Whether the house of the new body is in the picture, and whether the new body or its opened ground floor hides the plain one's seats. */
@@ -32,9 +32,9 @@ export async function loadColosseum(map: CityMap): Promise<void> {
 }
 
 function fetchFor(map: CityMap, arena: Arena, again: () => void): void {
-  if (!arena.loading && (arena.retryAt ?? 0) <= nowMs()) {
+  if (!arena.loading) {
     arena.loading = true;
-    void loadColosseum(map).then(() => { clearRetryPause("colosseum"); again(); }, () => { arena.loading = false; arena.retryAt = nextRetryAt("colosseum"); });
+    void loadColosseum(map).then(again, () => { arena.loading = false; });
   }
 }
 

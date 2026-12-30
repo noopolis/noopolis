@@ -13,7 +13,7 @@ function exportList(code: string): { body: string; exports: string } | null {
   return { body: code.slice(0, found.index), exports: "{" + pairs.join(",") + "}" };
 }
 
-const chunkImport = /(?:globalThis\.__nImp\(|import\()"\.\/([^"/]+\.js)"(?:,import\.meta\.url)?\)/g;
+const chunkImport = /(?:globalThis\.__nImp\(|import\()"\.\/([^"/]+\.js)"(?:,import\.meta\.url(?:,\[[^\]]*\])?)?\)/g;
 /** A chunk that imports nothing, as an expression that evaluates it once and gives its exports. */
 export function chunkFactory(code: string, name: string): string {
   const split = exportList(code) ?? { body: code, exports: "{}" };

@@ -1,7 +1,6 @@
 // Zero-cost lazy host for DoralEntranceLayer inside SceneRenderer: never imports GLTFLoader,
 // KTX2Loader, EXRLoader, or MeshoptDecoder unless a Doral frame is actually painted.
 import type { WebGLRenderer } from "three";
-import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { BackdropDraw, CarHolder, LayerDraw, SceneLighting, Span, TileDraw } from "./scene-frame.ts";
 import type { DoralEntranceLayer } from "./doral-entrance-layer.ts";
@@ -65,8 +64,8 @@ export class DoralSceneHost {
   private aerial: DoralAerialLayer | null = null;
   private loading = false;
   private loadingAerial = false;
-  private retryAt = 0;
-  private aerialRetryAt = 0;
+  private failed: Promise<unknown> | undefined;
+  private failedAerial: Promise<unknown> | undefined;
   private disposed = false;
   private readyDirty = false;
   /** The eye stands in a closed hall that is drawn: nothing outside it is. */
@@ -77,18 +76,20 @@ export class DoralSceneHost {
   }
 
   private ensure(view: AxisView): void {
-    if (this.layer || this.loading || this.disposed || nowMs() < this.retryAt) return;
+    if (this.layer || this.loading || this.disposed) return;
+    const request = import("./doral-entrance-layer.ts");
+    if (request === this.failed) return;
     this.loading = true;
     const minPx = Math.min(view.w, view.h);
-    void import("./doral-entrance-layer.ts")
+    void request
       .then(({ DoralEntranceLayer: Layer }) => {
+        this.failed = undefined;
         if (this.disposed) return;
         this.layer = new Layer(this.renderer, minPx);
         this.readyDirty = true;
-        clearRetryPause("doral-entrance");
       })
       .catch((err) => {
-        this.retryAt = nextRetryAt("doral-entrance");
+        this.failed = request;
         console.warn("Doral 3D scene module did not load:", err);
       })
       .finally(() => {
@@ -97,17 +98,19 @@ export class DoralSceneHost {
   }
 
   private ensureAerial(phone: boolean): void {
-    if (this.aerial || this.loadingAerial || this.disposed || nowMs() < this.aerialRetryAt) return;
+    if (this.aerial || this.loadingAerial || this.disposed) return;
+    const request = import("./doral-aerial-layer.ts");
+    if (request === this.failedAerial) return;
     this.loadingAerial = true;
-    void import("./doral-aerial-layer.ts")
+    void request
       .then(({ DoralAerialLayer: Aerial }) => {
+        this.failedAerial = undefined;
         if (this.disposed) return;
         this.aerial = new Aerial(this.renderer, phone);
         this.readyDirty = true;
-        clearRetryPause("doral-aerial");
       })
       .catch((err) => {
-        this.aerialRetryAt = nextRetryAt("doral-aerial");
+        this.failedAerial = request;
         console.warn("Doral aerial layer did not load:", err);
       })
       .finally(() => {

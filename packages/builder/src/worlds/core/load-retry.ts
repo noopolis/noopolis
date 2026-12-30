@@ -1,8 +1,10 @@
 // Central retry for transient own-origin network/5xx failures (429, 500, 502, 503, 504) on dynamic
 // imports and GET fetches, plus stale-release detection when hashed build assets return 404.
-// Installed once at app and worker boot; zero extra requests when loads succeed on the first try.
+// Module chunks are always fetched and imported under their single bare URL so no module runs twice.
+import { clearRetryPause, nextRetryAt, nowMs } from "./retry-pause.ts";
 
 export const RETRY_DELAYS: readonly number[] = [400, 1500, 4000];
+export const BOOT_RETRY_KEY = "noopolis:boot-retry";
 const HASHED_ASSET = /\/assets\/[^/]+-[\w-]{6,}\.\w+$/;
 
 export interface LoadRetryOptions {
@@ -11,13 +13,14 @@ export interface LoadRetryOptions {
   readonly onStaleRelease?: () => void;
 }
 
-type DynamicImporter = (specifier: string, baseUrl?: string) => Promise<unknown>;
+type DynamicImporter = (specifier: string, baseUrl?: string, deps?: readonly string[]) => Promise<unknown>;
 type RetryHost = typeof globalThis & { __nImp?: DynamicImporter };
 
 const isRetryStatus = (s: number): boolean => s === 429 || (s >= 500 && s <= 504 && s !== 501);
 const isHttp = (u: URL): boolean => /^https?:$/.test(u.protocol);
+const isStaleError = (e: unknown): boolean => e instanceof Error && e.message.startsWith("stale:");
 
-/** Appends or replaces the cache-busting retry attempt parameter on a URL. */
+/** Appends or replaces the cache-busting retry attempt parameter on a data URL. */
 export function withRetryParam(rawUrl: string, attempt: number): string {
   const url = new URL(rawUrl);
   url.searchParams.set("_r", String(attempt));
@@ -72,46 +75,102 @@ export function createRetryFetch(baseFetch: typeof fetch, options: LoadRetryOpti
   };
 }
 
-/** Wraps dynamic `import()` with backoff retries, a changed query string, and 404 stale-release detection. */
+/** Warms each chunk and its static imports via fetch under their single bare URL, then runs import() once.
+ *  After a failed burst, enforces a growing pause (5 s..5 min) and returns the same rejected promise without
+ *  making requests during the pause. */
 export function createRetryImport(
   importer: (url: string) => Promise<unknown>,
   baseFetch: typeof fetch | undefined,
   options: LoadRetryOptions = {},
 ): DynamicImporter {
   const delays = options.delays ?? RETRY_DELAYS;
-  return async (specifier: string, baseUrl?: string): Promise<unknown> => {
-    const resolved = /^[./]/.test(specifier) && baseUrl?.startsWith("http") ? new URL(specifier, baseUrl).href : specifier;
-    try {
-      return await importer(resolved);
-    } catch (firstError) {
-      const own = ownHttpUrl(resolved, options.baseHref ?? globalThis.location?.href);
-      if (!own) throw firstError;
-      for (let i = 1, probed = false; i <= delays.length; i++) {
-        await sleep(delays[i - 1]!);
-        const nextUrl = withRetryParam(own.href, i);
+  const warmed = new Set<string>();
+  const warming = new Map<string, Promise<void>>();
+  const inFlight = new Map<string, Promise<unknown>>();
+  const cooldowns = new Map<string, { until: number; rejected: Promise<unknown> }>();
+
+  const warmFile = (url: string, pathname: string): Promise<void> => {
+    if (!baseFetch || warmed.has(url)) return Promise.resolve();
+    const active = warming.get(url);
+    if (active) return active;
+    const task = (async () => {
+      for (let i = 0; ; i++) {
+        let retry = i < delays.length, failure: unknown;
         try {
-          return await importer(nextUrl);
-        } catch (error) {
-          if (!probed && baseFetch && HASHED_ASSET.test(own.pathname)) {
-            probed = true;
-            if (await baseFetch(nextUrl, { method: "HEAD" }).then((r) => r.status, () => 0) === 404) {
-              options.onStaleRelease?.();
-              throw error;
-            }
+          const res = await baseFetch(url, i ? { credentials: "same-origin", cache: "reload" } : { credentials: "same-origin" });
+          if (res.status === 404 && HASHED_ASSET.test(pathname)) {
+            options.onStaleRelease?.();
+            throw new Error("stale:" + url);
           }
-          if (i === delays.length) throw error;
+          if (res.ok) {
+            await res.arrayBuffer();
+            warmed.add(url);
+            return;
+          }
+          void res.body?.cancel().catch(() => {});
+          if (!isRetryStatus(res.status)) retry = false;
+          failure = new Error("fetch " + res.status + ": " + url);
+        } catch (error) {
+          if (isStaleError(error)) throw error;
+          failure = error;
         }
+        if (!retry) throw failure;
+        await sleep(delays[i]!);
       }
-      throw firstError;
+    })().finally(() => { warming.delete(url); });
+    warming.set(url, task);
+    return task;
+  };
+
+  return (specifier: string, baseUrl?: string, deps?: readonly string[]): Promise<unknown> => {
+    if (!/^(?:[./]|https?:)/.test(specifier)) return importer(specifier);
+    const httpBase = baseUrl?.startsWith("http") ? baseUrl : undefined;
+    const resolved = /^[./]/.test(specifier) && httpBase ? new URL(specifier, httpBase).href : specifier;
+    const own = ownHttpUrl(resolved, options.baseHref ?? globalThis.location?.href);
+    if (!own) return importer(resolved);
+    const active = inFlight.get(resolved);
+    if (active) return active;
+    const paused = cooldowns.get(resolved);
+    if (paused && nowMs() < paused.until) return paused.rejected;
+    const pauseKey = "imp:" + resolved;
+    const files: Array<{ href: string; pathname: string }> = [{ href: own.href, pathname: own.pathname }];
+    if (deps) {
+      const depBase = httpBase ?? resolved;
+      for (const dep of deps) {
+        const depOwn = ownHttpUrl(dep, depBase);
+        if (depOwn && depOwn.origin === own.origin) files.push({ href: depOwn.href, pathname: depOwn.pathname });
+      }
     }
+    let promise!: Promise<unknown>;
+    promise = Promise.resolve().then(async () => {
+      try {
+        await Promise.all(files.map((file) => warmFile(file.href, file.pathname)));
+        const mod = await importer(resolved);
+        clearRetryPause(pauseKey);
+        cooldowns.delete(resolved);
+        return mod;
+      } catch (error) {
+        cooldowns.set(resolved, { until: isStaleError(error) ? Infinity : nextRetryAt(pauseKey), rejected: promise });
+        throw error;
+      } finally {
+        inFlight.delete(resolved);
+      }
+    });
+    promise.catch(() => {});
+    inFlight.set(resolved, promise);
+    return promise;
   };
 }
 
 let installed = false, staleNotified = false, onStale: (() => void) | undefined;
 
+/** True once a hashed build asset returned 404 in this tab, signalling a newer release replaced it. */
+export const isStaleRelease = (): boolean => staleNotified;
+
 /** Installs global fetch and dynamic-import retry once per realm (window or worker). */
 export function installLoadRetry(options: LoadRetryOptions = {}): void {
   if (options.onStaleRelease) onStale = options.onStaleRelease;
+  try { globalThis.sessionStorage?.removeItem(BOOT_RETRY_KEY); } catch { /* opaque origin or worker */ }
   if (installed) return;
   installed = true;
   const host: RetryHost = globalThis;
