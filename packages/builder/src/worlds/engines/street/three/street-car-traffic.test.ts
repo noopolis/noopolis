@@ -32,7 +32,7 @@ for (const city of ["new-york", "berlin"]) for (const hour of [13, 18]) {
     let frames = 0, bodies = 0, mirrors = 0;
     for (let step = 0; step < 100; step++) {
       const road = clock({ renderTick: step * .4, tickSeconds: input.minutesPerTick! * 60, playbackSecondsPerTick: 1, flows: sample.flows });
-      const poses: readonly (RoadTrafficPose & { alpha?: number })[] = appendRoadTrafficPoses(view, [], {
+      const poses: readonly RoadTrafficPose[] = appendRoadTrafficPoses(view, [], {
         crowdAt: {}, parkedAt, flowsByProfile: sample.flows?.byProfile, seed: project.id, residentScale: RESIDENT_SCALE, ...road,
       }, [-450, 450, -450, 450], road.tick, PEOPLE_SCALE, "modern");
       if (step < 5) continue; // Allow the road clock to settle.

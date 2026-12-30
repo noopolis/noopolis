@@ -1,12 +1,12 @@
 // What a driver is told about its vehicle and its road, and what it answers.
-import type { GridBody } from "./street-box-overlap.ts";
+import type { GridBody, RoadSpot } from "./street-box-overlap.ts";
 import type { Room } from "./street-road-room.ts";
+export type { RoadSpot };
 
 export interface DrivenCar {
   dist: number; travel: number; speed: number; accel: number; swerve: number;
   x: number; z: number; heading: number; hidden: boolean; routeIdx?: number | undefined;
 }
-export type RoadSpot = readonly [x: number, y: number, z: number, heading: number];
 export interface RouteHop { readonly route: number; readonly dist: number; readonly spot: RoadSpot }
 export interface Drive {
   readonly id: string; readonly place: number; readonly length: number; readonly pace: number;

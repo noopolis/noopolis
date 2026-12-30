@@ -13,7 +13,7 @@ test("even after a long wait drivers stay behind a wreck until clearance", () =>
     const next = drivers.enter(rear, -4, false);
     for (let tick = 1; tick <= 180; tick++) {
       drivers.begin(tick);
-      drivers.block(7, 0, angle, 2, 1, false, false, 0, true);
+      drivers.block(7, 0, angle, 2, 1, false, false, 0, undefined, true);
       drivers.drive({ ...car, place: tick });
       drivers.drive({ ...rear, place: tick - 4 });
       assert.ok(pose.dist < 5.5);
@@ -37,7 +37,7 @@ test("repainting a paused accident replaces transient obstacles and keeps the dr
   drivers.enter({ id: "car", place: 0, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
     at: x => [x > 270 ? x - 300 : x, 0, 0, 0], red: () => Infinity }, 0, false);
   for (let i = 0; i < 50; i++) {
-    drivers.block(7, 0, 0, 2, 1, false, false, 0, true);
+    drivers.block(7, 0, 0, 2, 1, false, false, 0, undefined, true);
     assert.ok(!drivers.free(7, 0, 0, 2, .8));
     drivers.begin(20);
     assert.ok(drivers.free(7, 0, 0, 2, .8));
@@ -56,7 +56,7 @@ test("queuing behind an incident never disables cross-street deadlock swerving a
   // Hold carA behind an incident block so it queues and stops.
   for (let t = 1; t <= 8; t++) {
     drivers.begin(t);
-    drivers.block(7, 0, 0, 2, 1, false, false, 0, true);
+    drivers.block(7, 0, 0, 2, 1, false, false, 0, undefined, true);
     drivers.drive({ ...carA, place: t });
   }
   assert.equal(a.speed, 0);
@@ -81,7 +81,7 @@ test("a car delayed by an incident keeps moving if its slot wraps while waiting 
   // Hold behind incident until place wraps well ahead of car (delayed = true).
   for (let t = 1; t <= 12; t++) {
     drivers.begin(t);
-    drivers.block(6, 0, 0, 2, 1, false, false, 0, true);
+    drivers.block(6, 0, 0, 2, 1, false, false, 0, undefined, true);
     drivers.drive({ ...car, place: t % length });
   }
   // Incident clears while red signal holds the car as place passes +half and wraps to negative off.
@@ -106,7 +106,7 @@ test("a stopped car overlapped by an incident block stays in its lane instead of
   const pose = drivers.enter(car, 0, false);
   for (let t = 1; t <= 10; t++) {
     drivers.begin(t);
-    drivers.block(pose.x + .4, 0, 0, 2.2, 1.0, false, false, 0, true);
+    drivers.block(pose.x + .4, 0, 0, 2.2, 1.0, false, false, 0, undefined, true);
     drivers.drive({ ...car, place: t });
     assert.ok(Math.abs(pose.swerve) < 0.1, `car must not jump sideways into oncoming lane, swerve=${pose.swerve}`);
   }
@@ -127,7 +127,7 @@ test("a car stopped behind an incident keeps delayed across a full slot wrap and
   // Hold behind incident long enough for place to pass +half, wrap to negative, pass 0 while stopped, and wrap negative again.
   for (let t = 1; t <= 50; t++) {
     drivers.begin(t);
-    drivers.block(6, 0, 0, 2, 1, false, false, 0, true);
+    drivers.block(6, 0, 0, 2, 1, false, false, 0, undefined, true);
     drivers.drive({ ...car, place: t % length });
   }
   const stoppedAt = pose.dist;

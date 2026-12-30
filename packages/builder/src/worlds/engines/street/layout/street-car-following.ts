@@ -1,7 +1,7 @@
 // How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, roomToBend, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
-import type { Drive, DrivenCar, RoadDrivers, RoadSpot } from "./street-drive.ts";
+import type { DrivenCar, RoadDrivers, RoadSpot } from "./street-drive.ts";
 export type { GridBody };
 export type { Drive, DrivenCar, RoadDrivers, RoadSpot, RouteHop } from "./street-drive.ts";
 interface Body extends GridBody {
@@ -222,7 +222,7 @@ export function roadDrivers(): RoadDrivers {
             : (Math.abs(car.swerve) > .15 * metre ? car.swerve <= across : defLeft);
           if (goLeft) shiftLeft = Math.min(shiftLeft, across - clear);
           else shiftRight = Math.max(shiftRight, across + clear);
-        } else if ((other.turn >= 0 || !other.passable) && facing < -.7 && along > -(car.long + oHalfL) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
+        } else if (!other.incident && (other.turn >= 0 || !other.passable) && facing < -.7 && along > -(car.long + oHalfL) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
           const share = clear - Math.abs(across);
           if (car.stuck > 1 && other.speed < .05 * pace) passing = 4; // face to face where the street is too narrow for two
           if (across < 0) shiftRight = Math.max(shiftRight, share);
@@ -364,7 +364,7 @@ export function roadDrivers(): RoadDrivers {
         }
         // Two cars that merge side by side or stand face to face leave less than the usual room: after a while the one that can go goes.
         if (way === 0) {
-          const over = within(car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve))), waited = car.stuck >= 2;
+          const over = within(car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve))), waited = car.stuck >= 2 && !car.delayed;
           // A car that already stands in the way of cyclists leaves it: standing there helps nobody.
           const inWay = nearby.some((o) => isCyclist(o) && boxOverlap(car.x, car.z, car.cos, car.sin, car.long, car.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, -BIKE_M * metre) > 0);
           const ways = [[waited ? Math.min(most, .4 * pace * step) : 0, car.swerve, -BIKE_M * metre], [0, waited || inWay ? over : car.swerve, -Infinity], [inWay ? Math.min(mostCars, .7 * pace * step) : 0, car.swerve, -Infinity]] as const;

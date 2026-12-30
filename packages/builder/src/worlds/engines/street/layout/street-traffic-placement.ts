@@ -8,7 +8,7 @@ import { metres, roadVehicleSize, VEHICLE_SIZES } from "../../../shared/layout/i
 import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
 import { placeRiders } from "./street-cycle-riders.ts";
 import { buildLaneOffsetLookup } from "./street-road-trail.ts";
-import { buildRoadRoom, type RoadRoom } from "./street-road-room.ts";
+import { buildRoadRoom } from "./street-road-room.ts";
 import { SIM_STEP, type RoadDrivers } from "./street-car-following.ts";
 import { prepareRoadTransit } from "./street-bus-traffic.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";

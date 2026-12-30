@@ -173,7 +173,6 @@ export function passingLane(
     if (cached !== undefined) return cached;
   }
   const passSign = driveSide === "left" ? 1 : -1;
-  const minShiftM = wreckHalfM + vehicleHalfM + 0.08;
   if (!map) {
     const shift = passSign * (Math.max(wreckHalfM, 1.32) + vehicleHalfM + 0.45) / U;
     if (key) passCache.set(key, shift);

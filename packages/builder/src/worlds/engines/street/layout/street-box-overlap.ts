@@ -1,5 +1,5 @@
 // Boxes of vehicles on the ground: where they are, whether two overlap and how far one is behind the other.
-import type { RoadSpot } from "./street-drive.ts";
+export type RoadSpot = readonly [x: number, y: number, z: number, heading: number];
 
 export interface GridBody {
   readonly x: number; readonly z: number; readonly prevX: number; readonly prevZ: number;
