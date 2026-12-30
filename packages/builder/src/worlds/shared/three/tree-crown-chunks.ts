@@ -25,6 +25,7 @@ export const crownVertexChunk = `uniform bool detailed;
 uniform vec3 sunDir;
 out vec3 crown;
 flat out vec3 crownSpan;
+vec3 crownPlace;
 ${light}
 // A point of the tree (in its height, turned and leaning) on a sphere of radius 1 that stands for the crown. The planes of a
 // near tree carry the light at their corners instead: a bough is larger than a plane, and one leaf never stands out of it.
@@ -33,6 +34,7 @@ void crownVertex(vec3 p,vec2 lean,vec3 at,bool card){
   vec3 span=vec3(.5*itemTurnStep.z*itemIdle.x,.5*(1.-low),itemAtScale.w*2.4);
   crown=(p-vec3(lean.x*p.y,.5*(1.+low),lean.y*p.y))/span.xyx;
   crownSpan=span;
+  crownPlace=crown;
   if(!card) crown=vec3(crownLight(crown,at,span,0.,0.),0.);
 }`;
 
