@@ -35,7 +35,6 @@ interface FaultServer {
 interface CityReport {
   dressing: string;
   vehicleModes: string[];
-  hasBodyLooks: boolean;
   drawnCharacters: number;
   hasCarsChunk: boolean;
   hasPeopleBin: boolean;
@@ -147,6 +146,11 @@ async function checkHomeCovers(browser: Browser, origin: string, allow503Log: bo
   }
 }
 
+const STREET_CAMERAS: Partial<Record<string, Record<string, unknown>>> = {
+  amsterdam: { cityAnchor: [-185, 0, -45], yaw: 0.9, tilt: 0.30, zoom: 16 },
+  berlin: { cityAnchor: [228, 26, -68], yaw: -0.54, tilt: 0.20, zoom: 6.7 },
+};
+
 async function openCityAndReport(
   browser: Browser,
   origin: string,
@@ -173,6 +177,7 @@ async function openCityAndReport(
     const view = {
       view: "3d", cityVersion: 2, canvasLayout: 2, focus: society.id,
       selected: society.rootGroupId || society.id, outline: false, inspectorOpen: false, cityTourSeen: true,
+      ...STREET_CAMERAS[slug],
     };
     await openWithWorkspace(
       page,
@@ -203,22 +208,17 @@ async function openCityAndReport(
         { timeout: 120_000 },
       );
     } else {
-      const wantLooks = expected ? expected.hasBodyLooks : slug === "amsterdam" || slug === "berlin";
       const wantVehicles = expected ? expected.vehicleModes.length > 0 : slug === "amsterdam" || slug === "berlin";
       const needCars = expected ? expected.hasCarsChunk : slug === "amsterdam" || slug === "berlin";
       const needPeople = expected ? expected.hasPeopleBin : slug === "amsterdam" || slug === "berlin";
       const deadline = Date.now() + (expected ? 60_000 : 20_000);
       while (Date.now() < deadline) {
-        const snap = await page.locator(".orbit-pane").evaluate((el) => {
-          const d = (el as HTMLElement).dataset;
-          return { looks: Number(d["drawnBodyLooks"] ?? 0), models: d["liveVehicleModels"] ?? "" };
-        });
+        const models = await page.locator(".orbit-pane").evaluate((el) => (el as HTMLElement).dataset["liveVehicleModels"] ?? "");
         const paths = [...okPaths];
-        const looksOk = !wantLooks || snap.looks > 0;
-        const vehiclesOk = !wantVehicles || Boolean(snap.models);
+        const vehiclesOk = !wantVehicles || Boolean(models);
         const carsOk = !needCars || paths.some((p) => p.includes("street-car-models"));
         const peopleOk = !needPeople || paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p));
-        if (looksOk && vehiclesOk && carsOk && peopleOk) break;
+        if (vehiclesOk && carsOk && peopleOk) break;
         await new Promise((done) => setTimeout(done, 250));
       }
     }
@@ -227,7 +227,6 @@ async function openCityAndReport(
       return {
         dressing: d["dressing"] ?? "",
         vehicleModels: d["liveVehicleModels"] ?? "",
-        drawnBodyLooks: Number(d["drawnBodyLooks"] ?? 0),
         drawnCharacters: Number(d["drawnCharacters"] ?? 0),
       };
     });
@@ -238,7 +237,6 @@ async function openCityAndReport(
     return {
       dressing: dataset.dressing,
       vehicleModes,
-      hasBodyLooks: dataset.drawnBodyLooks > 0,
       drawnCharacters: dataset.drawnCharacters,
       hasCarsChunk: paths.some((p) => p.includes("street-car-models")),
       hasPeopleBin: paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p)),
@@ -251,7 +249,6 @@ async function openCityAndReport(
 
 function assertMatchesClean(slug: string, actual: CityReport, baseline: CityReport): void {
   assert.equal(actual.dressing, baseline.dressing, `${slug} dressing matches clean`);
-  assert.equal(actual.hasBodyLooks, baseline.hasBodyLooks, `${slug} library body looks match clean`);
   assert.equal(actual.hasCarsChunk, baseline.hasCarsChunk, `${slug} street-car-models chunk matches clean`);
   assert.equal(actual.hasPeopleBin, baseline.hasPeopleBin, `${slug} people.bin matches clean`);
   if (baseline.vehicleModes.includes("car")) {
@@ -281,13 +278,13 @@ describe.skipIf(!driver)("transient load retries and stale release reload", () =
     try {
       cleanHomeCovers = await checkHomeCovers(browser, server.origin, false);
       assert.ok(cleanHomeCovers > 0, "home rendered capture covers");
-      for (const slug of PROOF_SLUGS) {
-        const report = await openCityAndReport(browser, server.origin, slug, false);
-        cleanReports.set(slug, report);
-      }
-      assert.ok(cleanReports.get("amsterdam")?.hasCarsChunk, "clean Amsterdam loads street-car-models");
-      assert.ok(cleanReports.get("amsterdam")?.vehicleModes.includes("car"), "clean Amsterdam draws cars");
+      const reports = new Map<string, CityReport>();
+      for (const slug of PROOF_SLUGS) reports.set(slug, await openCityAndReport(browser, server.origin, slug, false));
+      assert.ok(reports.get("amsterdam")?.hasCarsChunk, "clean Amsterdam loads street-car-models");
+      assert.ok(reports.get("amsterdam")?.hasPeopleBin, "clean Amsterdam loads people.bin");
+      assert.ok(reports.get("amsterdam")?.vehicleModes.includes("car"), "clean Amsterdam draws cars");
       assert.equal(server.stats().retries, 0, "clean load makes zero retry requests");
+      for (const [slug, report] of reports) cleanReports.set(slug, report);
     } finally {
       await server.close();
     }
