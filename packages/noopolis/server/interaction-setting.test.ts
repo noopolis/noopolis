@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { comparisonInputs, matchedKey, reviewerSetting } from "./interaction-setting.ts";
+import { comparisonInputs, matchedKey, reviewerSetting, sceneContext } from "./interaction-setting.ts";
 
 const project = {
   id: "demo", people: [{ id: "j", mind: { body: "llm" }, instructions: "do not publish", trips: [
@@ -44,4 +44,13 @@ test("a same-ID scene with a different departure cannot provide a judge's backgr
   await expect(reviewerSetting(path, project.id, meta.comparison)).rejects.toThrow("background differs");
   expect(await reviewerSetting(undefined, project.id, meta.comparison)).toBe("");
   expect(await reviewerSetting(path, project.id)).toContain("10:10");
+});
+
+test("use only the household roster and explicitly labelled children from the review background", () => {
+  const doc = { ...project, teams: [{ groupType: "Household", id: "a" }, { groupType: "Class", id: "b" }],
+    people: [{ id: "j", teamIds: ["a"] }, { id: "c", householdRole: "child", teamIds: ["a", "b"], instructions: "private" }] };
+  const context = sceneContext({ society: doc }, project.id);
+  expect(context.households).toEqual([{ home: "a", members: ["j", "c"], children: ["c"] }]);
+  expect(JSON.stringify(context)).not.toContain("private");
+  expect(sceneContext(project, project.id).households).toEqual([]);
 });

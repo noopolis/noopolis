@@ -1,3 +1,5 @@
+import { householdPresence } from "./household-presence.ts";
+import { roomCrossings } from "./room-crossings.ts";
 import { publicSound } from "./public-sound.ts";
 import { sharedReplies } from "./shared-replies.ts";
 import { speechRhythm } from "./speech-rhythm.ts";
@@ -230,7 +232,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     conversation,
     review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
-      publicSound: publicSound(trace, tasks),
+      households: householdPresence(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,

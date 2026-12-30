@@ -59,6 +59,7 @@ export interface StateEvent {
   from?: string;
   /** Where or how the run found the agent, not something they did. */
   initial?: boolean;
+  sight?: { id: string; by: string[]; note: string };
 }
 
 export interface SenseEvent {
@@ -67,6 +68,7 @@ export interface SenseEvent {
   visibleTasks?: string[];
   speakingLines?: string[];
   heardApplause?: string;
+  sightIds?: string[];
   beat?: number;
   t: number; seq?: number; clock: string; agent: string; place: string; room: string;
   seenPeopleCount: number; sameRoomAwake: number; sleepersPresent: number;
@@ -164,6 +166,8 @@ export interface PublicSound {
 }
 
 export interface BehaviorTrace {
+  /** Optional matched roles supplied alongside a recording for review. */
+  households?: { home: string; members: string[]; children: string[] }[];
   publicSounds?: PublicSound[];
   textPresentations?: TextPresentation[];
   openingAccountIds?: string[];

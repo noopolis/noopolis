@@ -1,3 +1,4 @@
+import { entrySight } from "./room-crossings.ts";
 import { readDeliveryStock } from "./delivery-evidence.ts";
 // Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
 // `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
@@ -184,7 +185,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
       closeDwell(agent, seconds, p, room, s, s);
-      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...(initial && { initial }) });
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight), ...(initial && { initial }) });
     } else if (kind === "go" && agent) {
       const dest = str(ev.place);
       const fromPlace = agentPlace.get(agent) || "";
@@ -282,6 +283,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
         ...(typeof ev.text === "string" && { promptRecorded: true }),
         ...(str(ev.heardApplause) && { heardApplause: str(ev.heardApplause) }),
+        ...(Array.isArray(ev.sightIds) && { sightIds: ev.sightIds.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.visibleTasks) && { visibleTasks: ev.visibleTasks.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.heardLines) && { heardLines: ev.heardLines.map(str).filter(Boolean) }),

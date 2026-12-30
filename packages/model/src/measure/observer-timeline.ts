@@ -63,6 +63,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const c = audit.conversation;
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
+    households: audit.review.households, roomChanges: audit.review.rooms,
     start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
     switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,
     lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
@@ -92,6 +93,12 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...review.households.flatMap(h => h.intervals.map(p => pair({ earlier: p.earlier, t: p.t - (step ?? 1) },
+      h.child + " home · " + (p.state === "away" ? "other residents away" : "another resident at the threshold") + " for " + p.seconds + "s"
+        + (p.after === "cutoff" ? " · cut off" : "") + (p.visitorsSeenInside.length ? " · visitor present during interval" : "")))),
+    ...review.rooms.crossings.map(r => pair({ earlier: r.t, t: r.t + (r.nextPromptSec ?? 0) },
+      r.entrant + " entered the " + r.room + (r.arrivalFirst ? " before " : " after ") + r.agent + " left on the same tick"
+        + (r.shown ? " · entry shown at next prompt" : ""))),
     ...review.publicSound.events.map(e => pair({ earlier: e.t, t: Math.max(e.t, e.t + e.observedSec - (step ?? 1)) },
       "Street applause · " + e.notices.filter(n => n.prompt).length + "/" + e.notices.length + " in range received a prompt")),
     ...c.sharedReplies.links.map(r => pair(r, r.first + " and " + r.next + " used the same " + r.words + " words"

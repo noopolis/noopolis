@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { reviewGuide } from "./interaction-guide.ts";
-import { reviewerSetting } from "./interaction-setting.ts";
+import { reviewerContext } from "./interaction-setting.ts";
 import { readObservations } from "./recorded-observations.ts";
 import {
   auditBehavior, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay,
@@ -165,9 +165,9 @@ export async function evalHeadlessRun(options: EvalOptions): Promise<HeadlessEva
   const { trace, run, manifest, body } = await readBehaviorRun(options.runDir, true);
   const packPath = options.packPath ? resolve(options.packPath) : DEFAULT_PACK;
   const pack = parseBehaviorPack(await readFile(packPath, "utf8"));
-  const audit = auditBehavior(trace);
+  const { text: setting, households } = await reviewerContext(options.scenePath, run.projectId, manifest.comparison);
+  const audit = auditBehavior({ ...trace, households });
   const evaluation = evaluateBehaviorPack(pack, trace);
-  const setting = await reviewerSetting(options.scenePath, run.projectId, manifest.comparison);
   for (const rubric of evaluation.rubrics) {
     if (!rubric.screenplay.trim()) continue;
     const rule = pack.rules.find(r => r.id === rubric.id);
