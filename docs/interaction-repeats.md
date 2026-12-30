@@ -45,3 +45,70 @@ In [the V33 long run](interaction-trials.md), Bruno ate from 09:22:14 to 09:32:4
 - **Replay.** In an isolated household, apply each recorded completion time to one diner. Keep each following prompt time and the original presence of a completion notice. The [memory function](../packages/builder/scripts/society-continuity.ts) supplied the missing reminder at all 1,440 later opportunities, including the five second starts. No cue reached the comparison resident. A [separate test](../packages/builder/scripts/society-routine.test.ts) exercises a late question, deliberation and both prompt formats. The replay fixes timing and does not generate new decisions.
 
 **Follow-up specified before sampling.** Compare V57 and V58 with the [pantry follow-up](interaction-followup.md#packages-and-contents) conditions, 09:20–11:05, seed `almagro-recording-07`. Keep the first sealed recording per version. Inspect explicit feedback, actual questions, replies, interrupted portions and fresh starts. Check other failures even if no one asks about a meal. Obtain two activity and two speech readings, with orders reversed. Treat this as returning to a known scene. No question means no direct replication of the denial.
+
+## First grocery, 09:21–09:46
+
+| Evidence | Original | V33 |
+|---|---:|---:|
+| One-second body frames | 1,500 | 1,500 |
+| Body contradictions / affected minutes | 1 / 1 | 0 / 0 |
+| Spoken starts / up to three words | 117 / 0 | 113 / 34 |
+| Recorded refusals of attempted actions | 7 | 1 |
+| Transfers with identified receipt / offers | 1 / 3 | 9 / 15 |
+| Checks with coverage at registration | 5 of 11 | 11 of 11 |
+| Readers choosing the recording, activity / speech only | 0 / 0 | 2 / 2 |
+
+The original has good moments. Vale finds the flour around 09:34 and follows up about school by phone at 09:40:20. At 09:41:58 Inés catches the word “supposedly”. But Lucía sets out for Inés and Tomás's home at 09:37:42, switches to her own at 09:38:10 and again at 09:39:32, then arrives at Inés's at 09:40:40. She sets out again at 09:40:45, arriving home at 09:41:47. The old decision outcomes and task boundaries are incomplete.
+
+The revision has Alma quoting “She said in a minute” with some uncertainty at 09:24:40. Bruno's request for scissors at 09:30:50 pays off with tabs for the garage at 09:41:22–09:43:43. Of 361 explicit decisions, none lacked outcomes. All 147 verifiable listener prompts matched. All three shoppers who paid set out 24, 18 and 27 seconds later.
+
+Rosa asks for eggs at 09:24:33. Lucía leaves eggs, bread and milk at her door at 09:41:39. Rosa's question at 09:41:41 preceded delivery of the whole line. Lucía states the correct 257 pesos at 09:41:44 (110 + 85 + 62). Rosa sees the amount at 09:41:48 and immediately offers that sum. Lucía collects at 09:41:50. The recording does not time cash preparation. Rosa has four prompts with groceries available and explicitly waits at 09:41:52. No pickup by Rosa is recorded before cutoff.
+
+**Disagreement with the frozen evaluator.** V33 passed all 11 registered checks. The [package check](interaction-followup.md#packages-and-contents) catches a different transaction at 09:37:37. Tomás puts away one half-dozen and gets one egg. One of two unpackings failed, with four of nine expected units credited overall. Keep the old pass and the new failure visible.
+
+Readers also noticed two “Here” / “Thanks” exchanges within five seconds. At 09:24:30–32 Tomás passed tea to Inés, at 09:24:34–35 Mara passed mate to Julián. Both exchanges accompany actual transfers. Across the first 52 recordings through the second V33 breakfast, take consecutive same-room lines by different speakers up to 15 seconds apart. For 3,152 comparisons with another such pair starting within 30 seconds in a different building, with four different people, three matched both lines after normalization. Two were morning greetings and one was this case. Do not treat a stock phrase as a contradiction.
+
+## When did the listener have the words?
+
+All four readers flagged Tomás's reply at 09:37:49 in the original. Lucía had started a 23-word line one second earlier. The question came last. The [access check](../packages/model/src/measure/word-access.ts) now inspects the first prompt containing the words even without an explicit reply link. It accepts verified line IDs or a unique exact older quotation, including partial hearing. It excludes ambiguous repeats and invalid masks. Count to the earliest possible position of the last delivered word. Allow an extra tick in the elapsed time, including for ties. This bounds the required pace from below. It does not establish comprehension.
+
+| Sample | Available / eligible | Over 240 words/min | Over 300 | Over 360 |
+|---|---:|---:|---:|---:|
+| CHiME-6 development, 10 sessions | 41,245 / 41,245 | 931 | 103 | 5 |
+| CHiME-6 check, 10 sessions | 46,367 / 46,367 | 1,141 | 155 | 16 |
+| First original grocery, unique quotes | 154 / 174 | 30 | 21 | 9 |
+| First V33 grocery, IDs | 147 / 157 | 0 | 0 | 0 |
+
+Run `pnpm --silent eval:access --reserved` on the [existing speech controls](interaction-calibration.md). These are reused sessions. For positive-duration segments assume the whole line is available at its annotated end, sampled at one second. Moving the grid by half a second gives 911 / 122 / 11 and 1,140 / 141 / 16 flags respectively. Of 22,626 initially unflagged check segments with over one second of delay, compressing access to one second raises 6,566 flags above 300. Adding two seconds raises none. Use 300 for review only.
+
+In the original, Tomás gets a partial quotation including word 23 after one second. Even allowing two seconds this requires 690 words/min. The original ID-only test had zero opportunities. In the 52 recordings, 694 of 767 older listener cases had usable quotations. Of these, 51 exceeded 300 across five of six runs, covering 48 distinct lines. Among 6,805 of 7,267 usable ID cases all 18 flags were in the V13 errand. Timed delivery affects this measure by construction. A low count does not prove the dialogue makes sense.
+
+## Second breakfast, 07:17–07:42
+
+**All four readers preferred the original.** This reverses the first comparison. No violation of body location was found in either 1,500-frame recording.
+
+| Evidence | Original | V33 |
+|---|---:|---:|
+| Spoken starts / up to three words | 46 / 8 | 19 / 11 |
+| Lines including “morning” / only “morning” | 10 / 4 | 8 / 5 |
+| Shared eating, summed room-seconds | 180 | 672 |
+| All three Vegas eating together, seconds | 174 | 401 |
+| Receipts / offers | 0 / 0 | 2 / 2 |
+| Checks with coverage at registration | 4 of 11 | 8 of 11 |
+| Readers choosing the recording, activity / speech only | 2 / 2 | 0 / 0 |
+
+Alma sustains a wish across the original. She corrects crayons to pencils at 07:33:47. Diego follows at 07:37:49. At 07:39:51 she wants to draw for Mara. At 07:40:27 she says “No ruler. Just sit next to me.” The tin at 07:39:24 has no recorded pickup. Alma says nobody answered at 07:26:21 even though Diego's “Not yet. Yeah, last scoop” at 07:18:38 reached her prompt a second later. That line responded to two questions, so the addressee can be misunderstood. A further sign of awkward timing is Vale's “Already said morning” 52 seconds after Martín's greeting at 07:39:10.
+
+V33 handles routines better. Diego takes coffee at 07:23:00 and drinks it after cooking at 07:23:54. Bruno asks about his father at 07:41:16 and finds him at 07:41:38. But eight of only 19 lines involve greetings. Lucía defers the pencils at 07:21:24 until after breakfast. Alma's 750-second serving starts at 07:30:48. At 07:34:38 and 07:38:33 she chooses to wait while eating. Her scheduled finish is 07:43:18, 78 seconds beyond the end. Calling this a forgotten promise or forcing an interruption would be unwarranted.
+
+The original has 167 inferred decisions and six refused actions. The first three eating spans all last 180 seconds, without verified endings. V33 has 123 acts, 28 waits, four refusals and 30 of 30 checked listener prompts. Seventeen lines had a named addressee and six were questions. More physical detail does not settle the readers' preference.
+
+## Visitor left at the door
+
+At 09:41:50 of the first revised grocery recording, Lucía collects the money, thanks Rosa and offers to help later by text. Her next decision is to leave at 09:45:54. A [visitor check](../packages/model/src/measure/visitor-pauses.ts) uses a resident list including people who live alone. A door conversation in your own home does not qualify.
+
+Using the six households shared by the first 53 recordings, 175 spoken starts at someone else's front door include 38 same-tick moves. Of the 137 observable pauses, 120 were at most 20 seconds, nine lasted 230–256 seconds. During those nine, nobody else spoke at the home and no visitor chose to wait. At the next prompt all nine visitors initiated departure. Only one case records the scheduler source, a routine interval of 237 seconds in V41. Keep it unknown in the other eight.
+
+V59 (`0fcf12cbb`) gives an idle visitor one decision 12–20 seconds after the expected end of speech. This is a trial setting. A stimulus can arrive sooner. Movement, an ongoing task or a chosen wait take priority. It does not choose an action or repeat the timer on its own. Replaying the nine actual line IDs, durations and times in the isolated [clock](../packages/builder/scripts/society-decision-clock.ts) schedules a decision 14–23 seconds after onset, 174 seconds combined against 2,165 recorded. All nine controls with an explicit wait kept the original times. This replay tests availability only.
+
+**Follow-up specified before sampling.** With the same household fixture, 13 people, one-second beats and model as the other household comparisons, take the first sealed V58 and V59 recording from 09:20 to 09:59, seed `almagro-visitors-35`. Check every doorway conversation including immediate movement, explicit waits, truncation, other voices, decisions after a visitor timer, departures before exchanges finish and extra lines. Use two blind activity readers and two speech readers, reversing order. A scene with no relevant visit leaves the new behavior untested.
