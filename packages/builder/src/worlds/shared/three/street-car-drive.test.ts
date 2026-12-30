@@ -78,7 +78,8 @@ test("the canal fleet follows registrations while preserving distinct shades for
 
 test("the renderer waits until a moving or parked body first enters the picture", () => {
   const view = new StreetCarView({} as never);
-  const draw = (z: number) => view.draw({ view: eye, backdrop: { tiles: [{ tile: { cars: [{ at: [0, 0, z] }] } }] } } as never, [], null, () => {});
+  const frame = (z: number, glows?: readonly object[]): Parameters<StreetCarView["draw"]> => [{ view: eye, lighting: { glows }, backdrop: { tiles: [{ tile: { cars: [{ at: [0, 0, z] }] } }] } } as never, [], null, () => {}];
+  const draw = (z: number) => view.draw(...frame(z));
   try {
     assert.equal(view.loading, false);
     draw(-8);
@@ -88,6 +89,13 @@ test("the renderer waits until a moving or parked body first enters the picture"
     draw(8);
     assert.equal(view.loading, true);
   } finally { view.dispose(); }
+
+  // The light a tram throws on the road at night is drawn by the same layer.
+  const lit = new StreetCarView({} as never);
+  try {
+    lit.draw(...frame(80, [{}]));
+    assert.equal(lit.loading, true);
+  } finally { lit.dispose(); }
 
   const road = new StreetCarView({} as never);
   try {
