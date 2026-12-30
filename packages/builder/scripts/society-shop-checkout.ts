@@ -11,6 +11,17 @@ function markedFor(world: ShopWorldLike, note?: string) {
   return agent && names.length === 1 ? { agent, name } : undefined;
 }
 
+/** A separate record at collection lets an observer compare a later bill with the original hold. */
+export function reservationMark(world: ShopWorldLike, floor: ShopFloor, shopper: string) {
+  const note = floor.baskets.get(shopper)?.at(-1)?.hold?.note ?? "";
+  return { reserved: true, reservationNote: note, forAgent: markedFor(world, note)?.agent ?? "" };
+}
+
+export function openingDeliveries(state: ReadonlyMap<string, { items: Item[] }>) {
+  return [...state].flatMap(([owner, s]) => s.items.flatMap(i => i.delivery && i.kind === "goods"
+    ? [{ owner, item: i.label, forAgent: i.delivery.agent, count: i.count }] : []));
+}
+
 /** Total unpaid cost in a shopper's basket. */
 export const basketTotal = (floor: ShopFloor, agentId: string): number =>
   (floor.baskets.get(agentId) ?? []).reduce((sum, entry) => sum + entry.item.price * entry.qty, 0);
@@ -60,7 +71,7 @@ export function payBasketAtTill(
   world.log("bank", {
     agent: agentId, from: method, to: "place", sum: total, party, thing: "checkout till", action: "pay basket " + how,
     payment: paymentId(nextPaymentNumber(world.record)), place: place.id, item: bought.join(", "),
-    basketVersion: 1, goods: marked.map(({ entry: e, delivery }) => ({ ...(delivery && { forAgent: delivery.agent }), label: e.item.label, count: e.qty, unitPrice: e.item.price,
+    basketVersion: 2, goods: marked.map(({ entry: e, delivery }) => ({ ...(delivery && { forAgent: delivery.agent }), label: e.item.label, count: e.qty, unitPrice: e.item.price,
       reserved: !!e.reserved, ...(e.hold?.note && { note: e.hold.note }) })),
     sellerBalance: world.accounts.get(party)?.balance ?? total,
     buyerBalance: method === "cash" ? cashLeft : done.account?.balance ?? 0,

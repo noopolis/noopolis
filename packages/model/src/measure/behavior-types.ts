@@ -71,8 +71,9 @@ export interface SenseEvent {
 }
 
 export interface ActionEvent {
+  reservation?: { note: string; forAgent: string };
   reserved?: boolean;
-  checkout?: { id: string; method: string; party: string; structured: boolean; priced: boolean };
+  checkout?: { marks?: boolean; id: string; method: string; party: string; structured: boolean; priced: boolean };
   requestedAction?: string;
   outcomeSource?: "explicit" | "inferred";
   t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
@@ -157,6 +158,7 @@ export interface TextPresentation {
 export interface BehaviorTrace {
   textPresentations?: TextPresentation[];
   openingAccountIds?: string[];
+  openingDeliveries?: { owner: string; item: string; count: number; forAgent: string }[];
   transfers?: TransferEvent[];
   portableStock?: PortableItem[];
   stockChanges?: GoodsChange[];

@@ -107,3 +107,29 @@ it("returns the chosen carton at the original section or checkout and charges on
     expect(evidence.review.shoppingRequests).toHaveLength(reserved ? 0 : 1);
   }
 });
+
+it("detects a recipient changed after collection, including when the price and product never change", async () => {
+  const { world, audit } = await purchase();
+  const bank = world.record.find(e => e.kind === "bank");
+  if (!bank || !Array.isArray(bank.goods)) throw Error("Missing itemized checkout");
+  const goods = bank.goods as { forAgent?: string; note?: string }[];
+  const marked = goods.find(g => g.forAgent);
+  if (!marked) throw Error("Missing marked carton");
+  expect(audit().checkout.errors).toEqual([]);
+  marked.forAgent = "nico";
+  expect(audit().checkout.errors).toHaveLength(1);
+  marked.forAgent = "rosa";
+  marked.note = "for Another Person";
+  expect(audit().checkout.errors).toHaveLength(1);
+});
+
+it("detects an invented delivery label on both halves of a transfer", async () => {
+  const { world, call, home, audit } = await purchase();
+  home();
+  await call("lucia", "hand", { item: labeled, to: "@rosa" });
+  await call("rosa", "take", { item: "milk" });
+  expect(audit().transfers.inconsistent).toEqual([]);
+  for (const e of world.record.filter(e => e.kind === "hand" || e.kind === "take")) e.forAgent = "nico";
+  expect(audit().transfers.inconsistent.length).toBeGreaterThan(0);
+  expect(audit().review.shoppingRequests[0]?.receipt).toBeNull();
+});

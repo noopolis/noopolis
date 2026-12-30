@@ -1,3 +1,4 @@
+import { reservationMark } from "./society-shop-checkout.ts";
 // Using a thing (TOOLS_DESIGN.md section 2, docs/banking.md): the one generic `use` every body goes through. An LLM
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
@@ -55,7 +56,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
         if (result.ok) {
           world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
           if (result.picked) {
-            world.log("pick", { agent: target, place: place.id, section: "checkout", reserved: true, item: result.picked.label, price: result.picked.price });
+            world.log("pick", { agent: target, place: place.id, section: "checkout", ...reservationMark(world, shop, target), item: result.picked.label, price: result.picked.price });
             world.notify(target, world.nameOf(agentId) + " handed you the reserved " + result.picked.label + " at checkout");
           }
           acted(agentId, "hands reserved " + (result.picked?.label ?? release[1]) + " to " + world.nameOf(target));
@@ -79,7 +80,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       if (me.spot?.trim().toLowerCase() !== "checkout") return "Go to the checkout to collect your reservation.";
       const result = collectHold(shop, agentId, world.nameOf(agentId), said);
       if (result.picked) {
-        world.log("pick", { agent: agentId, place: place.id, section: "checkout", reserved: true, item: result.picked.label, price: result.picked.price });
+        world.log("pick", { agent: agentId, place: place.id, section: "checkout", ...reservationMark(world, shop, agentId), item: result.picked.label, price: result.picked.price });
         acted(agentId, "collects reserved " + result.picked.label + " at checkout");
       }
       return result.text;

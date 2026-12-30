@@ -1,3 +1,4 @@
+import { reservationMark } from "./society-shop-checkout.ts";
 import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
 import { collectHold, holdsForAgent, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
 import { depositLocation, withinReach } from "./society-home-rooms.ts";
@@ -115,7 +116,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
           ? collectHold(shop, agentId, world.nameOf(agentId), query) : undefined;
         const picked = hold?.ok ? hold : pickShelfItem(shop, agentId, sec, query, world.minute());
         if (picked.ok && picked.picked) {
-          world.log("pick", { agent: agentId, place: place.id, section: sec.name, ...(hold?.ok && { reserved: true }), item: picked.picked.label, price: picked.picked.price });
+          world.log("pick", { agent: agentId, place: place.id, section: sec.name, ...(hold?.ok && reservationMark(world, shop, agentId)), item: picked.picked.label, price: picked.picked.price });
           options.acted(agentId, "picks " + picked.picked.label + " in " + sec.name);
           options.wake(agentId, "browsing");
         }

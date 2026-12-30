@@ -1,3 +1,4 @@
+import { readDeliveryStock } from "./delivery-evidence.ts";
 // Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
 // `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
 import { formatClock } from "./trace-clock.ts";
@@ -83,6 +84,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
+  const parcels = rawEvents.filter(e => e.kind === "delivery-stock");
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
   const reception = indexHearing(rawEvents, step);
@@ -308,6 +310,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const seen = inspectedSections.get(agent);
       action.push({
         t: seconds, seq, clock, agent, verb: "pick", place: evPlace, room: sec, spot: sec,
+        ...(typeof ev.reservationNote === "string" && { reservation: { note: ev.reservationNote, forAgent: str(ev.forAgent) } }),
         ok: true, result: (ev.reserved ? "collected reserved " : "picked ") + str(ev.item), item: str(ev.item), section: sec, to: "",
         amount: finite(ev.price) ? ev.price : 0, inspectedBeforePick: Boolean(sec && seen?.has(sec.toLowerCase())),
       });
@@ -320,7 +323,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       action.push({
         t: seconds, seq, clock, agent, verb: "bank", place: evPlace, room: evRoom, spot: evSpot,
         ...(/^pay basket\b/i.test(actName) && { checkout: { id: str(ev.payment), method: str(ev.from), party: str(ev.party),
-          structured: Array.isArray(ev.goods), priced: ev.basketVersion === 1 } }),
+          structured: Array.isArray(ev.goods), priced: ev.basketVersion === 1 || ev.basketVersion === 2, marks: ev.basketVersion === 2 } }),
         ok: true, result: actName, item: str(ev.item), section: evSpot, to: str(ev.to),
         amount: finite(ev.sum) ? ev.sum : 0, inspectedBeforePick: inspected,
       });
@@ -379,6 +382,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   }
   return {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
+    ...(parcels.length && { openingDeliveries: readDeliveryStock(parcels) }),
     ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)) }),
     tasks, transfers, stockChanges, textPresentations, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),

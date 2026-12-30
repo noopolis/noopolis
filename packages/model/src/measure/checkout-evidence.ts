@@ -5,15 +5,18 @@ const how = (s: string) => /\b(cash|credit|debit)\b/iu.exec(s)?.[1]?.toLowerCase
 const paid = (s: string) => /^Paid \$([\d.]+)(?:\s|$)/u.exec(s)?.[1];
 const total = (picks: ActionEvent[]) => picks.reduce((sum, p) => sum + p.amount, 0);
 
-function sameGoods(picks: ActionEvent[], goods: GoodsChange[], priced: boolean) {
-  const key = (item: string, price?: number, reserved?: boolean) => JSON.stringify(priced ? [item, price, reserved] : [item]);
+function sameGoods(picks: ActionEvent[], goods: GoodsChange[], priced: boolean, marks: boolean) {
+  const key = (item: string, price?: number, reserved?: boolean, note?: string, who?: string) =>
+    JSON.stringify(marks ? [item, price, reserved, note ?? "", who ?? ""] : priced ? [item, price, reserved] : [item]);
   const counts = new Map<string, number>();
   for (const p of picks) {
-    const id = key(p.item, p.amount, p.result.startsWith("collected reserved "));
+    const reserved = p.result.startsWith("collected reserved ");
+    if (marks && reserved !== !!p.reservation) return false;
+    const id = key(p.item, p.amount, reserved, p.reservation?.note, p.reservation?.forAgent);
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   for (const g of goods) {
-    const id = key(g.item, g.unitPrice, g.reserved);
+    const id = key(g.item, g.unitPrice, g.reserved, g.note, g.forAgent);
     counts.set(id, (counts.get(id) ?? 0) - g.count);
   }
   return [...counts.values()].every(n => n === 0);
@@ -72,7 +75,7 @@ export function checkoutEvidence(trace: BehaviorTrace) {
       if (priced && !row.result.endsWith("You now hold: " + bank.item + ".")) issues.push("receipt items");
       if (priced && !picks.length) issues.push("no observed picks");
       if (picks.length && total(picks) !== bank.amount) issues.push("basket total");
-      if ((data?.structured || priced) && (!sameGoods(picks, goods, priced) || !goods.length ||
+      if ((data?.structured || priced) && (!sameGoods(picks, goods, priced, !!data?.marks) || !goods.length ||
         goods.some(g => g.agent !== agent || g.place !== place || g.t !== t))) issues.push("basket items");
     } else if (row.ok) issues.push("checkout succeeded without a recorded payment");
     else if (cash && /no (?:bank )?account (?:here|for you)|you (?:have no|need a) bank account/i.test(row.result)) {
@@ -82,6 +85,7 @@ export function checkoutEvidence(trace: BehaviorTrace) {
     const picks = payment?.picks;
     attempts.push({ agent, clock, place, cash, ok: row.ok, amount: payment?.bank.amount ?? null,
       pickedTotal: picks?.length ? total(picks) : null, units: picks?.length ?? 0, firstPick: picks?.[0]?.t ?? null, t,
+      marks: payment?.bank.checkout?.marks && !issues.length ? payment.picks.filter(p => p.reservation).length : null,
       status: issues.length ? "conflict" : !payment ? "refused" : payment.bank.checkout?.priced ? "verified"
         : payment.bank.checkout?.structured ? "itemized" : picks?.length ? "total-only" : "payment-only" });
   }

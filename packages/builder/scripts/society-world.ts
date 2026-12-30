@@ -1,3 +1,4 @@
+import { openingDeliveries } from "./society-shop-checkout.ts";
 import { bathroomAccess } from "./society-bathroom.ts";
 // World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
@@ -64,7 +65,7 @@ export function createWorld(options: WorldOptions) {
   const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
   let left: Left[] = entranceItems(options.places);
-  const inventory = portableStock(left, state);
+  const inventory = portableStock(left, state), parcels = openingDeliveries(state);
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
@@ -158,6 +159,7 @@ export function createWorld(options: WorldOptions) {
 
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
+    if (!previous.size && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
     if (!previous.size && inventory.length && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory });
     for (const [id, agent] of state) {
       if (isSleeping(id) && agent.spot) agent.spot = undefined;

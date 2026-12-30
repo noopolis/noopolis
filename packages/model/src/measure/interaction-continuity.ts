@@ -1,3 +1,4 @@
+import { deliveryEvidence } from "./delivery-evidence.ts";
 import type { BehaviorTrace, SpeechEvent, TransferEvent } from "./behavior-types.ts";
 import { portableEvidence } from "./portable-evidence.ts";
 import { traceStart } from "./activity-evidence.ts";
@@ -31,6 +32,9 @@ export function transferEvidence(trace: BehaviorTrace) {
     else if (row.transferId) inconsistent.push(row);
     else unmatched.push(row);
   }
+  const { invalid, ...deliveries } = deliveryEvidence(trace, receipts);
+  for (const event of invalid) if (!inconsistent.includes(event)) inconsistent.push(event);
+  for (const [source, take] of receipts) if (invalid.has(source) || invalid.has(take)) receipts.delete(source);
   const records = sources.map(s => {
     const receipt = receipts.get(s);
     return { ...s, status: receipt ? "received" : "no-recorded-receipt",
@@ -47,7 +51,7 @@ export function transferEvidence(trace: BehaviorTrace) {
   const failedAttempts = trace.action.filter(a => !a.ok && (a.verb === "hand" || a.verb === "take")).map(a => ({
     agent: a.agent, clock: a.clock, place: a.place, item: a.item, verb: a.verb, result: a.result,
   }));
-  return { records, portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
+  return { records, deliveries, portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */
