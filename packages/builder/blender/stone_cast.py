@@ -10,11 +10,12 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from stone_pose import pose, ARMS, POET
+from stone_pose import pose, ARMS, POET, BEASTS
 
 OUT = Path(os.environ.get("STONE_CASTS", "/tmp/stone-casts"))
-TARGET = {**dict.fromkeys(POET, 2496), "reader": 2480, "mantle": 2450, "book": 1940, "raised": 1900, "seated": 1780,
-          "resting": 1610, "reaching": 1680, "rider": 1600}
+TARGET = {**dict.fromkeys(POET, 2496), **dict.fromkeys(BEASTS, 2450), "apollo": 2100, "harp": 2100,
+          "reader": 2480, "mantle": 2450, "book": 1940, "raised": 1900, "seated": 1780,
+          "resting": 1610, "reaching": 1680, "rider": 2170}
 SIDE = 384
 
 
@@ -43,22 +44,37 @@ def apply(obj, kind, **settings):
 
 def cast(kind, kit):
     high = surface(kind, *pose(kind, kit))
-    apply(high, "REMESH", mode="VOXEL", voxel_size=.0034 if kind in POET else .0035 if kind in ("reader", "mantle") else .0045)
+    if kind in BEASTS:
+        # The animal files draw both sides. Weld the part seams and orient each shell before taking its volume.
+        parts = bmesh.new()
+        parts.from_mesh(high.data)
+        bmesh.ops.remove_doubles(parts, verts=list(parts.verts), dist=.00003)
+        bmesh.ops.delete(parts, geom=[v for v in parts.verts if not v.link_faces], context="VERTS")
+        bmesh.ops.holes_fill(parts, edges=[e for e in parts.edges if e.is_boundary], sides=0)
+        bmesh.ops.recalc_face_normals(parts, faces=list(parts.faces))
+        parts.to_mesh(high.data)
+        parts.free()
+        high.data.update()
+    apply(high, "REMESH", mode="VOXEL", voxel_size=.0028 if kind in POET else .0035 if kind in ("reader", "mantle") else .0045)
     apply(high, "SMOOTH", factor=.51, iterations=3)
-    # Keep only the connected stone under the breast. Trim any whisker of cloth left outside the cut.
     bm = bmesh.new()
     bm.from_mesh(high.data)
-    seed = min(bm.verts, key=lambda v: (v.co.x - .10)**2 + v.co.y**2 + (v.co.z - .53)**2)
-    if kind in ("resting", "reaching"):
-        seed = min(bm.verts, key=lambda v: (v.co.x - .1)**2 + v.co.y**2 + (v.co.z - .09)**2)
-    seen, todo = {seed}, [seed]
-    while todo:
-        current = todo.pop()
-        for edge in current.link_edges:
-            other = edge.other_vert(current)
-            if other not in seen:
-                seen.add(other)
-                todo.append(other)
+    # Hair and armour can leave tiny isolated islands. Keep the connected surface of the casting.
+    remaining = set(bm.verts)
+    seen = set()
+    while remaining:
+        todo = [remaining.pop()]
+        shell = set(todo)
+        while todo:
+            current = todo.pop()
+            for edge in current.link_edges:
+                other = edge.other_vert(current)
+                if other in remaining:
+                    remaining.remove(other)
+                    shell.add(other)
+                    todo.append(other)
+        if len(shell) > len(seen):
+            seen = shell
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if v not in seen], context="VERTS")
     bm.to_mesh(high.data)
     bm.free()
@@ -72,7 +88,7 @@ def cast(kind, kit):
     # More edges at the lips, fingers and book. Long folds tolerate much larger triangles.
     focus = low.vertex_groups.new(name="face")
     focus.add(list(range(len(low.data.vertices))), 1., "REPLACE")
-    focus.add([v.index for v in low.data.vertices if v.co.z > .79 and v.co.x > .02], .35, "REPLACE")
+    focus.add([v.index for v in low.data.vertices if v.co.z > .81 and v.co.x > -.025], .08, "REPLACE")
     count = sum(len(p.vertices) - 2 for p in low.data.polygons)
     apply(low, "DECIMATE", ratio=TARGET[kind] / count, vertex_group=focus.name, vertex_group_factor=2.2, use_collapse_triangulate=True)
     apply(low, "TRIANGULATE")
@@ -113,6 +129,28 @@ def bake(high, low):
     return rgb
 
 
+def shelter(points, normals, triangles):
+    """Short rays in the casting's own frame find the shadow in the eye sockets, fingers and pleats."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(points.tolist(), triangles.tolist(), all_triangles=True)
+    visible = []
+    i = np.arange(32) + .5
+    angle, radius = i * 2.399963, np.sqrt(i / len(i))
+    rays = np.column_stack((np.cos(angle) * radius, np.sin(angle) * radius, np.sqrt(1 - radius * radius)))
+    for point, n in zip(points, normals):
+        start = Vector(point + n * .0018)
+        side = np.cross(n, (0, 0, 1) if abs(n[2]) < .9 else (0, 1, 0))
+        side /= max(np.linalg.norm(side), 1e-8)
+        shade = 0.
+        for ray in rays @ np.array((side, np.cross(n, side), n)):
+            gap = tree.ray_cast(start, Vector(ray), .095)[3]
+            if gap is not None:
+                shade += 1. - gap / .095
+        visible.append(1. - .82 * shade / len(rays))
+    return np.array(visible)
+
+
 def save(kind, obj, rgb):
     mesh = obj.data
     mesh.calc_tangents()
@@ -122,13 +160,15 @@ def save(kind, obj, rgb):
     indices = np.array([loop.vertex_index for loop in mesh.loops])
     tangent = np.array([(*loop.tangent, loop.bitangent_sign) for loop in mesh.loops])
     print("extents", p.min(0).round(3), p.max(0).round(3), "normal spread", round(rgb[:, :, 0].std(), 2), flush=True)
-    np.savez(OUT / (kind + ".npz"), p=p, n=n, faces=indices.reshape(-1, 3), uv=uv, tangent=tangent, rgb=rgb)
+    faces = indices.reshape(-1, 3)
+    np.savez(OUT / (kind + ".npz"), p=p, n=n, faces=faces, uv=uv, tangent=tangent, rgb=rgb,
+             light=shelter(p, n, faces))
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
     people = json.loads(subprocess.check_output(["node", "--conditions=noopolis-source", str(HERE / "stone_people.mjs")]))
-    for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ARMS):
+    for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*ARMS, *BEASTS]):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sculpt, reduced = cast(name, people)
         save(name, reduced, bake(sculpt, reduced))

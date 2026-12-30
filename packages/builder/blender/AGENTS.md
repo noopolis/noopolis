@@ -296,6 +296,7 @@ light. Run from `packages/builder`, then pack. Names after `--` build only those
 ```sh
 blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/stone_cast.py
 node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-raw.glb src/worlds/shared/three/landmarks/stone-casts-near.glb
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-mobile.glb src/worlds/shared/three/landmarks/stone-casts-phone.glb
 blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/build_gendarmenmarkt.py
 for name in franzoesischer-dom deutscher-dom konzerthaus; do
   node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/gendarmenmarkt/$name-raw.glb src/worlds/shared/three/landmarks/$name-near.glb
@@ -313,7 +314,8 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
 | `stone_people.mjs`, `stone_pose.py` | Read the people library and pose the hands, heads, hair and bodies. |
-| `stone_drapery.py`, `stone_cast.py`, `stone_library.py` | Fit the robes, bake normals from the high surface and pack all poses into one optional file. |
+| `stone_drapery.py`, `stone_cast.py`, `stone_library.py` | Fit the robes, bake the normals and pack the desktop and phone versions. Only the matching file loads near a figure. |
+| `stone_poet.py`, `stone_beasts.py` | Fit the poet, seated figures, riders and chariot to the square. |
 | `masonry_figures.py` | Fit the reduced shadows and record the scale and location of each full casting. |
 | `masonry_carving.py` | Carved faces, robes and reclining figures in the east porch of the French tower. |
 

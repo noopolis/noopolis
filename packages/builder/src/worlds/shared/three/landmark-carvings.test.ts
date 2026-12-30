@@ -32,7 +32,8 @@ describe("carved people", () => {
     const pixels = PNG.sync.read(Buffer.from(await parser.getDependency("bufferView", images[0].bufferView)));
     const { poses } = await library();
     expect([...poses.keys()].sort()).toEqual([
-      "book", "drama", "lyre", "mantle", "poet", "raised", "reaching", "reader", "resting", "rider", "scroll", "seated", "tablet",
+      "apollo", "book", "drama", "griffin", "harp", "lion", "lyre", "mantle", "panther", "poet", "raised",
+      "reaching", "reader", "resting", "rider", "scroll", "seated", "tablet",
     ]);
     const tiles = new Set<number>();
     for (const [name, shape] of poses) {
@@ -40,11 +41,15 @@ describe("carved people", () => {
       expect(shape.index!.count / 3, name).toBeLessThan(2501);
       const uv = shape.getAttribute("uv"), t = shape.getAttribute("tangent");
       expect(t.itemSize).toBe(4);
+      const light = shape.getAttribute("color");
+      const openness = Array.from({ length: light.count }, (_, i) => light.getX(i));
+      expect(Math.min(...openness), name).toBeLessThan(.78);
+      expect(Math.max(...openness), name).toBeGreaterThan(.95);
       const faces = new Set<number>();
       let cuts = 0, good = 0;
       for (let k = 0; k < uv.count; k++) {
         const x = Math.floor(pixels.width * uv.getX(k)), y = Math.floor(pixels.height * uv.getY(k));
-        faces.add(Math.floor(x / 288) + 4 * Math.floor(y / 288));
+        faces.add(Math.floor(x / 256) + 5 * Math.floor(y / 256));
         const first = 4 * (y * pixels.width + x);
         if (Math.abs(t.getW(k)) > .99) good++;
         if (Math.abs(pixels.data[first]! - 128) + Math.abs(pixels.data[first + 1]! - 128) > 24) cuts++;
@@ -124,6 +129,11 @@ describe("carved people", () => {
     await load.mock.results[0]!.value;
     sync();
     expect(mesh.children[0]!.visible).toBe(true);
+    // The silhouettes and fixed stone shared a draw before the library arrived.
+    // Upload the reordered front of that buffer as well as the visible silhouettes.
+    const ranges = mesh.geometry.index!.updateRanges;
+    expect(ranges[0]?.start).toBe(0);
+    expect(ranges.reduce((n, r) => n + r.count, 0)).toBe(mesh.geometry.drawRange.count);
     expect(mesh.geometry.drawRange.count).toBeLessThan(mesh.geometry.index!.count);
     expect(textures).toHaveLength(1);
     expect(mat.uniforms["castNormal"]!.value.source).toBe(kit.normal.source);

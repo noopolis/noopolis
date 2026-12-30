@@ -91,6 +91,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     const part = parts[id]!;
     part.first = next;
     const pose = poses.get(name)!, a = pose.attributes, point = a["position"]!, tex = a["uv"]!, tan = a["tangent"]!;
+    const light = a["color"]!;
     const place = frame(m), rotation = new Matrix3().getNormalMatrix(place);
     const src = start[id]!, finish = Math.round(colours.getX(src) * 255), seed = Math.round(colours.getZ(src) * 255);
     for (let i = 0; i < point.count; i++) {
@@ -99,7 +100,8 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       part.bounds.expandByPoint(v);
       n.fromBufferAttribute(a["normal"]!, i).applyNormalMatrix(rotation).toArray(norm, k * 3);
       t.fromBufferAttribute(tan, i).transformDirection(place).toArray(tangent, k * 4);
-      tangent[k * 4 + 3] = tan.getW(i);
+      // Handedness uses the sign. Store the short-range visibility in the magnitude.
+      tangent[k * 4 + 3] = tan.getW(i) * (1 + light.getX(i));
       uv[k * 2] = tex.getX(i);
       uv[k * 2 + 1] = tex.getY(i);
       const b = band(id, v.y), count = weights[id]![b]!;
@@ -132,6 +134,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     at += part.coarse.length;
   }
   old.set(order);
+  old.addUpdateRange(0, stop);
   old.needsUpdate = true;
 
   // Only rewrite the two visible index ranges when an edge of the fade passes a figure.

@@ -7,6 +7,7 @@ import math
 import numpy as np
 from gendarmenmarkt_monument import build_monument
 from masonry_figures import Figures
+from masonry_carving import theatre_scene
 from masonry_mesh import Masonry, Side
 from masonry_orders import brackets, entablature, flight, gable, ionic
 
@@ -150,7 +151,10 @@ def hall(m: Masonry, figures: Figures) -> None:
         m.face([(u1, north, HALL_EAVE + 0.03), (u0, north, HALL_EAVE + 0.03), (u0, mid, HALL_APEX + 0.05), (u1, mid, HALL_APEX + 0.05)], "roof")
     for side in (Side(m, (FRONT + 0.1, south), (FRONT + 0.1, north)), Side(m, (REAR, north), (REAR, south))):
         gable(side, 0, side.length, HALL_EAVE, HALL_APEX, 0.8, thick=0.7)
-        figures.relief(side, 0, side.length, HALL_EAVE, HALL_APEX)
+        if side.out[0] > 0:
+            theatre_scene(figures, side, HALL_EAVE, upper=True)
+        else:
+            figures.relief(side, 0, side.length, HALL_EAVE, HALL_APEX)
     for u in (FRONT - 0.9, REAR + 1.0):
         for v in (HALL_S + 0.7, HALL_N - 0.7):
             m.box(u - 1.0, u + 1.0, v - 1.0, v + 1.0, HALL_EAVE, 29.9)
@@ -160,11 +164,11 @@ def hall(m: Masonry, figures: Figures) -> None:
     m.box(FRONT - 3.6, FRONT + 0.6, mid - 1.5, mid + 1.5, HALL_APEX - 0.6, HALL_APEX + 0.75)
     top = HALL_APEX + 0.75
     for way in (-1, 1):
-        figures.put("griffin", FRONT - 0.75, mid + way * 0.85, top, 0.0, 2.7, "verdigris", 520, 1.0)
+        figures.put("griffin", FRONT - 0.75, mid + way * 1.02, top, way * .045, 2.72, "verdigris", 490, 1.01)
         with m.at(FRONT - 3.0, mid + way * 0.95, top + 0.75, math.pi / 2):
             Side(m, (0, 0), (1, 0)).ring(0.0, 0.0, 0.75, 0.55, 0.09, "verdigris")
     m.box(FRONT - 3.7, FRONT - 2.2, mid - 0.7, mid + 0.7, top + 0.75, top + 1.5, "verdigris")
-    figures.put("raised", FRONT - 2.9, mid, top + 1.3, 0.0, 2.9, "verdigris", 420, 1.15)
+    figures.put("apollo", FRONT - 2.9, mid, top + 1.5, 0.0, 3.25, "verdigris", 480, 1.08)
     m.box(REAR + 0.2, REAR + 3.4, mid - 1.3, mid + 1.3, HALL_APEX - 0.6, HALL_APEX + 0.6)
     figures.put("griffin", REAR + 1.6, mid, HALL_APEX + 0.6, math.pi, 3.6, "verdigris", 420, 1.0)
 
@@ -211,13 +215,14 @@ def porch(m: Masonry, figures: Figures) -> None:
     wide, apex = HALF + 0.92, 22.7
     front_side = Side(m, (beam, MIDDLE - wide), (beam, MIDDLE + wide))
     gable(front_side, 0, 2 * wide, EAVE, apex, 0.92, thick=0.6)
-    figures.relief(front_side, 0, 2 * wide, EAVE, apex)
+    theatre_scene(figures, front_side, EAVE)
     for way in (-1, 1):
         m.face([(FRONT, MIDDLE + way * wide, EAVE + 0.03), (beam + 0.92, MIDDLE + way * wide, EAVE + 0.03), (beam + 0.92, MIDDLE, apex + 0.06), (FRONT, MIDDLE, apex + 0.06)][::-way], "roof")
     for v, h in ((MIDDLE - HALF + 0.4, EAVE), (MIDDLE, apex - 0.9), (MIDDLE + HALF - 0.4, EAVE)):
         m.box(27.7, 29.7, v - 1.0, v + 1.0, h, h + 1.25)
         m.box(27.6, 29.8, v - 1.1, v + 1.1, h + 1.25, h + 1.45, bottom=True)
-        figures.put("book", 28.7, v, h + 1.45, 0.0, 3.0)
+        kind = "book" if v < MIDDLE else "mantle" if v == MIDDLE else "raised"
+        figures.put(kind, 28.7, v, h + 1.45, 0.0, 2.85, "bronze", 300, 1.05, 1.)
     # The podium's two sides, each with the passage under the porch.
     for a, b in (((EDGE, north), (FRONT, north)), ((FRONT, south), (EDGE, south))):
         side = Side(m, a, b)
@@ -241,7 +246,11 @@ def stairs(m: Masonry, figures: Figures) -> None:
         m.moulding([(0, BASE - 0.75), (0.1, BASE - 0.7), (0.1, BASE - 0.42), (0.26, BASE - 0.3), (0.26, BASE - 0.02), (-1.4, BASE)], path)
         mid = (v0 + v1) / 2
         m.box(33.8, 38.1, mid - 0.95, mid + 0.95, BASE - 0.02, BASE + 0.28, "verdigris")
-        figures.put("rider", 35.9, mid, BASE + 0.28, 0.0, 3.0, "verdigris", 900, 1.0)
+        lion = mid > MIDDLE
+        figures.put("lion" if lion else "panther", 35.9, mid, BASE + .28, 0., 2.25 if lion else 2.16,
+                    "verdigris", 550, 1.)
+        figures.put("rider" if lion else "harp", 35.78, mid, BASE + 1.12, .07 if lion else -.10,
+                    2.24, "verdigris", 310, 1.05)
 
 
 def build_theatre(m: Masonry, figures: Figures) -> None:

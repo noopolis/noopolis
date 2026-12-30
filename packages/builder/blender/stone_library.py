@@ -38,7 +38,7 @@ def write_library(root, phone=False):
     files = sorted(root.glob("*.npz"))
     columns = math.ceil(math.sqrt(len(files)))
     rows = math.ceil(len(files) / columns)
-    side = 96 if phone else 288
+    side = 96 if phone else 256
     pixels = np.full((side * rows, side * columns, 3), [128, 128, 255], dtype=np.uint8)
     meshes, views, accessors, data = [], [], [], bytearray()
 
@@ -50,11 +50,14 @@ def write_library(root, phone=False):
         data.extend(b"\0" * (-len(data) % 4))
         return len(views) - 1
 
-    def attribute(values, position=False):
+    def attribute(values, position=False, light=False):
         indices = values.ndim == 1
-        view = put(values.astype("<u4" if indices else "<f4").tobytes(), 34963 if indices else 34962)
+        data = np.rint(values * 255).astype("u1") if light else values.astype("<u4" if indices else "<f4")
+        view = put(data.tobytes(), 34963 if indices else 34962)
         attr = {"bufferView": view, "componentType": 5125 if indices else 5126, "count": len(values),
                 "type": "SCALAR" if indices else f"VEC{values.shape[1]}"}
+        if light:
+            attr.update(componentType=5121, normalized=True)
         if position:
             attr.update(min=values.min(0).tolist(), max=values.max(0).tolist())
         accessors.append(attr)
@@ -65,6 +68,11 @@ def write_library(root, phone=False):
         x, y = k % columns, k // columns
         # The first stored row is v=0, matching the unflipped texture coordinates.
         src = tile["rgb"].astype("f")
+        # Preserve the shallow muscles of the smooth cat when packing the normal palette.
+        if file.stem == "panther":
+            n = src / 127.5 - 1.
+            n[:, :, :2] *= 2.25
+            src = 127.5 * (1. + n / np.maximum(1e-6, np.linalg.norm(n, axis=2, keepdims=True)))
         # Area filtering at the same sample centres for both tiers.
         edges = np.linspace(0, len(src), side + 1)
         cells = np.arange(len(src))
@@ -83,6 +91,8 @@ def write_library(root, phone=False):
         verts = corners[first]
         attributes = {"POSITION": attribute(tile["p"][verts], True), "NORMAL": attribute(tile["n"][verts]),
                       "TEXCOORD_0": attribute(uv[first]), "TANGENT": attribute(tangent[first])}
+        light = tile["light"][verts]
+        attributes["COLOR_0"] = attribute(np.column_stack((light, light, light, np.ones(len(light)))), light=True)
         meshes.append({"name": file.stem, "primitives": [{"attributes": attributes, "indices": attribute(indices.ravel()), "material": 0}]})
     image = put(normal_png(pixels))
     doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(files)))}],

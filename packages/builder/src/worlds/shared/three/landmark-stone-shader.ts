@@ -213,6 +213,7 @@ void main(){
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine);
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
+  if(vKind.z==254)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
   if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85);
   if(!niche&&kind==RELIEF)ink*=.88;
   vec3 lit=sunShade(ink,N,false,shadowVis);

@@ -18,7 +18,7 @@ def drape(add, rows):
 
 
 def robe(add, kind, bones):
-    seated = kind in ("seated", "rider")
+    seated = kind == "seated"
     arts = kind in ("lyre", "drama", "tablet", "scroll")
     way = -1 if kind in ("reader", "book", "reaching") else 1
     # Hem, calf, knee, belt, rib cage, shoulder and neck. The cloth lies outside the underlying skin.
@@ -30,6 +30,8 @@ def robe(add, kind, bones):
     c, s = np.cos(a), np.sin(a)
     rows = []
     for h in np.linspace(pattern[0, 0], pattern[-1, 0], 146):
+        if kind in ("rider", "harp") and h < .39:
+            continue
         depth, wide = (np.interp(h, pattern[:, 0], col) for col in pattern.T[1:])
         hem = np.clip((.52 - h) * 9, 0, 1)
         slope = a + .17 * np.cos(7 * h + 2 * a) + .08 * way * h
@@ -38,6 +40,12 @@ def robe(add, kind, bones):
         sash = .009 * np.cos(114 * fall) + .004 * np.sin(224 * fall)
         tuck = .018 * np.exp(-((fall - .677) / .013) ** 2)
         r = (hem * folds + (1 - hem) * (sash + tuck + .004 * np.sin(8 * slope)))
+        if arts or kind == "poet":
+            # Broad diagonal folds hang between the shoulder and the opposite waist.
+            fall = h + .14 * s + .074 * s * s + .032 * np.sin(2 * a + 8 * h)
+            ridge = .013 * np.cos(83 * fall) + .0045 * np.cos(151 * fall - 1.8 * s)
+            relief = .009 * np.sin(12 * slope + 11 * h) + .005 * np.sin(27 * slope + h * 5)
+            r = hem * folds + (1 - hem) * (.59 * ridge + .64 * relief)
         r += .008 * np.exp(-((h - .025) / .006) ** 2)
         centre = .018 + .035 * hem * (1 - s) * .5
         row = np.column_stack((centre + c * (depth + r), h + .011 * np.sin(slope * 3) * hem, s * (wide + r)))
@@ -60,9 +68,9 @@ def robe(add, kind, bones):
         if kind == "poet" and h < .735:
             # A fold of the cloak caught at the breast, across the left leg, exposing the right boot.
             drop = np.clip((.66 - h) * 3.8, 0, 1)
-            row[:, 1] += drop * np.maximum(.0, .46 * s + .32 * c) * (.79 - h)
-            row[:, 0] -= drop * (.045 + .056 * s)
-            row[:, 2] -= drop * .033
+            row[:, 1] += drop * np.maximum(.0, .23 * s + .12 * c) * (.79 - h)
+            row[:, 0] -= drop * (.008 + .042 * s)
+            row[:, 2] -= drop * .017
             row[:, 0] += .017 * np.cos(slope * 6 + h * 12) * np.clip(c, 0, 1)
         rows.append(row[::-1])
     drape(add, rows)
@@ -80,8 +88,8 @@ def sleeves(add, paths):
             v = np.cross(axis, u)
             rows = []
             for t in np.linspace(-.11, 1.06 if not i else .86, 34):
-                r = (.046 if i else .057) - .009 * t
-                gather = .004 * np.cos(35 * t + 3 * np.sin(a)) + .005 * np.sin(7 * a + t * 1.4)
+                r = (.040 if i else .052) - .01 * t
+                gather = .003 * np.cos(21 * t + 2 * np.sin(a)) + .003 * np.sin(7 * a + t * 1.4)
                 p = (np.outer(np.cos(a), u) + np.outer(np.sin(a), v)) * (r + gather)[:, None]
                 p[:, 1] -= .016 * (1 - np.cos(a))
                 rows.append(p + start + delta * t)

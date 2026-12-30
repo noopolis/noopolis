@@ -4,6 +4,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 from people_mesh import JOINTS
 from stone_poet import ARTS, POET, attributes, bearing
+from stone_beasts import BEASTS, MUSICIANS, animal, instrument
 from stone_drapery import robe, sleeves, pages
 
 # Elbow, wrist and fingertips, left and right. The reader supports the open leaves with both hands.
@@ -17,7 +18,13 @@ REST = [((.055, .60, -.16), (.205, .564, -.095), (.262, .541, -.075)),
         ((.095, .617, .129), (.15, .742, .082), (.11, .802, .056))]
 ARMS = {**POET, "reader": READ, "book": READ, "mantle": OPEN, "raised": LIFT, "seated": REST,
         "reaching": [OPEN[0], ((.087, .818, .208), (.139, .83, .351), (.156, .84, .419))],
-        "resting": [REST[0], OPEN[1]], "rider": [REST[0], LIFT[1]]}
+        "resting": [REST[0], OPEN[1]], "rider": [
+            ((.095, .65, -.204), (.15, .772, -.129), (.133, .819, -.061)),
+            ((.105, .653, .17), (.169, .779, .089), (.129, .817, .035))],
+        "harp": [((.102, .616, -.169), (.23, .692, -.101), (.267, .746, -.052)),
+                 ((.082, .587, .153), (.211, .656, .084), (.263, .695, .036))],
+        "apollo": [((.041, .6, -.187), (.177, .685, -.19), (.201, .734, -.134)),
+                   ((.08, .891, .17), (.114, 1.033, .183), (.136, 1.105, .16))]}
 
 
 def turn(angle, axis):
@@ -33,7 +40,7 @@ def joints(kind):
 
     reading = kind in ("reader", "book")
     slouch = .10 if reading else -.05
-    seated = kind in ("seated", "rider") or kind in ARTS
+    seated = kind == "seated" or kind in MUSICIANS or kind in ARTS
     chest = turn(-slouch if not seated else -.16, "Z") @ turn(.085 if reading else -.085, "X")
     if kind in POET:
         twist, look, bow = bearing(kind)
@@ -59,6 +66,9 @@ def joints(kind):
         if kind in ARTS:
             thigh = turn(way * .13 + twist * .45, "Y") @ turn(1.55 + way * .08, "Z")
             shin = turn(-.32 if (way < 0) == (kind in ("lyre", "tablet")) else .11, "Z")
+        if kind in MUSICIANS:
+            thigh = turn(-way * 1.01, "X") @ turn(.50, "Z")
+            shin = turn(-.26, "Z")
         set_joint(j, thigh, rest[j])
         knee = thigh @ rest[j + 1] + poses[j][1]
         set_joint(j + 1, shin, knee)
@@ -80,19 +90,9 @@ def skin(source, bones):
     return out
 
 
-def carved_face(p):
-    # Undercut the brow, lids, nose and lips of the existing face before reducing the mesh.
-    x, y, z = p.T
-    def mark(h, width, distance, height):
-        return np.exp(-((y - h) / height) ** 2 - ((abs(z) - distance) / width) ** 2)
-    cut = .006 * mark(.935, .021, .031, .005) - .009 * mark(.919, .017, .032, .007)
-    cut += .006 * mark(.923, .016, .03, .002) + .004 * mark(.914, .016, .031, .002)
-    cut += .008 * mark(.9, .009, 0, .023) - .006 * mark(.889, .004, .011, .003)
-    cut += .004 * mark(.876, .019, 0, .004) - .005 * mark(.872, .017, 0, .002)
-    p[:, 0] += cut * np.clip((x - .04) / .025, 0, 1)
-
-
 def pose(kind, kit):
+    if kind in BEASTS:
+        return animal(kind, kit)
     bones, paths = joints(kind)
     points, faces = [], []
 
@@ -103,14 +103,14 @@ def pose(kind, kit):
     reading = kind in ("reader", "book")
     hair = "long" if kind in ARTS or kind in ("mantle", "raised", "resting") else "curly"
     for name in ("figure", "legs", "arms-bare", "head", hair, "beard"):
-        if name == "beard" and (hair == "long" or kind in ("rider", "poet")):
+        if name == "beard" and (hair == "long" or kind in (*MUSICIANS, "apollo", "poet", "book")):
             continue
         data = kit[name]
+        if name == "head":
+            data = kit["muse" if kind in ARTS or kind in ("mantle", "raised", "resting") else "profile"]
         if name in ("head", "curly", "long", "beard"):
             local = np.array(data["points"])
-            if name == "head":
-                carved_face(local)
-            else:
+            if name != "head":
                 x, y, z = local.T
                 if name == "beard":
                     local[:, 0] += .017 + .005 * np.cos(z * 320 + y * 58)
@@ -119,6 +119,12 @@ def pose(kind, kit):
                     strand = .004 * np.cos(np.arctan2(z, x) * 25 + y * 42)
                     local[:, 0] += strand
                     local[:, 2] += .8 * strand
+                    # Keep the heavy locks off the eyes. Draw them back towards the nape.
+                    local[:, 0] -= .038 * np.clip((x + .015) * 11, 0, 1)
+                    local[:, 1] += .036 * np.clip((x - .018) * 21, 0, 1) * np.clip((.97 - y) * 17, 0, 1)
+                    local[:, 2] *= .83
+                    if hair == "curly":
+                        local[:, 1] = .913 + (local[:, 1] - .913) * .78
                 # A closed return under the hair and beard joins their cut edges to the head.
                 inner = local + (np.array((.01, .913, 0)) - local) * (.56 if name == "beard" else .28)
                 n = len(local)
@@ -131,13 +137,15 @@ def pose(kind, kit):
             data = {**data, "points": local}
             high = skin(data, bones)
             pivot = np.array([.005, .785, 0, 1]) @ bones[3].T
-            factor = (.78 if kind == "poet" else .815) if kind in POET else .86
+            factor = (.85 if kind == "poet" else .88) if kind in POET else .875
             high = pivot + (high - pivot) * factor
         else:
             high = skin(data, bones)
         add(high, data["faces"])
     robe(add, kind, bones)
-    if kind not in ARTS:
+    if kind in MUSICIANS or kind == "apollo":
+        instrument(add, kind, paths)
+    elif kind not in ARTS:
         sleeves(add, paths)
     if kind in POET:
         attributes(add, kind, paths)

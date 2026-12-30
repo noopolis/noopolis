@@ -5,10 +5,10 @@ from stone_drapery import drape
 
 # Targets at elbow, wrist, fingertips in the people's forward, up, right frame.
 POET = {
-    "poet": [((.073, .602, -.169), (.151, .711, -.090), (.152, .759, -.018)),
-             ((.058, .588, .18), (.157, .634, .065), (.166, .657, -.024))],
-    "lyre": [((.046, .6, -.159), (.188, .539, -.121), (.225, .466, -.115)),
-             ((.126, .612, .111), (.24, .502, .082), (.26, .425, .084))],
+    "poet": [((.074, .584, -.169), (.153, .68, -.086), (.159, .731, -.012)),
+             ((.076, .572, .17), (.169, .611, .066), (.159, .621, -.025))],
+    "lyre": [((.139, .627, -.158), (.268, .562, -.151), (.333, .502, -.151)),
+             ((.143, .622, .095), (.246, .527, .039), (.285, .467, -.012))],
     "drama": [((.08, .61, -.11), (.193, .526, -.112), (.249, .499, -.074)),
               ((.018, .578, .171), (.134, .472, .185), (.216, .443, .195))],
     "tablet": [((.10, .621, -.146), (.239, .648, -.103), (.291, .611, -.075)),
@@ -47,21 +47,21 @@ def sheet(add, a, b, wide, thick):
 def attributes(add, kind, paths):
     left, right = [np.array(p[2]) * .57 + np.array(p[3]) * .43 for p in paths]
     if kind == "poet":
-        rod(add, left + [.012, -.109, -.083], left + [.006, .053, .049], .022)
-        rod(add, left + [.012, -.113, -.086], left + [.006, .058, .054], .012)
+        rod(add, left + [.012, -.095, -.071], left + [.006, .030, .015], .022)
+        rod(add, left + [.012, -.100, -.074], left + [.006, .035, .018], .012)
     elif kind == "lyre":
-        # The yoke hangs from the right hand. The sound box rests on the same step as the hem.
-        x, y, z = right + [.006, -.012, .038]
+        # The yoke hangs from the fingers. The sound box rests on the same step as the hem.
+        x, y, z = left + [.015, -.024, .058]
         rod(add, (x, y, z - .112), (x, y, z + .112), .014)
         for side in (-1, 1):
             last = (x, y, z + side * .086)
-            for dx, dy, dz, r in [(.008, -.058, .073, .018), (.025, -.143, .095, .022),
-                                  (.033, -.213, .087, .026), (.033, -.248, .051, .031), (.034, -.259, 0., .035)]:
+            for dx, dy, dz, r in [(.008, -.058, .073, .018), (.018, -.143, .095, .022),
+                                  (.006, -.24, .087, .026), (-.014, -.275, .051, .031), (-.023, -.296, 0., .035)]:
                 nxt = (x + dx, y + dy, z + side * dz)
                 rod(add, last, nxt, r * .88, r)
                 last = nxt
         for dz in np.linspace(-.053, .053, 6):
-            rod(add, (x, y, z + dz), (x + .033, y - .244, z + dz), .0045, sides=8)
+            rod(add, (x, y, z + dz), (x - .018, y - .279, z + dz), .0045, sides=8)
     elif kind == "drama":
         rod(add, right + [.065, .011, -.055], right + [-.082, -.019, .064], .015)
         rod(add, right + [.046, -.024, -.088], right + [.079, .044, -.012], .012)
