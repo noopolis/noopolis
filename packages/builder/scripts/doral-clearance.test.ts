@@ -75,7 +75,7 @@ function roadside(add: (s: Shape) => void): void {
   let count = 0;
   try {
     for (const role of Object.keys(sizes) as (keyof typeof vehicles)[]) {
-      vi.spyOn(vehicles, role).mockImplementation((_sink, x, _y, z, turn) => {
+      vi.spyOn(vehicles, role).mockImplementation((_sink: unknown, x: number, _y: number, z: number, turn: number) => {
         const [u, v] = metres([x, z]);
         const kind = Math.hypot(u, v) < 35 ? "stand-in" : Math.abs(x + 113) < 3 && Math.abs(z - 34) < 9 ? "bridge" : "outside";
         add(shape(`${role} ${count++}`, kind, [rect([u, v], turn, ...sizes[role])]));
