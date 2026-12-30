@@ -202,7 +202,7 @@ def add_facade_openings_and_balconies(
         if not is_lobby:
             add_balustrade_run(col, p0 + out * 0.18, p1 + out * 0.18, z_parapet, 1.05, baluster_mesh, mats["trim"], newel_every=4.5, prefix=f"{name}_RoofBal_{idx}")
 
-        # Bay rhythm matching real Trump National Doral (~4.3m bay spacing; curved bays >=2.1m get 1 centered bay)
+        # Bay rhythm matching real Doral (~4.3m bay spacing; curved bays >=2.1m get 1 centered bay)
         bays = max(1, round(length / 4.35))
         step = length / bays
         if length >= 3.0 or idx % 2 == 0:

@@ -1,4 +1,4 @@
-// Ground-level exterior detail for Trump National Doral Miami & 2026 G20 Summit, drawn per 48-unit detail tile:
+// Ground-level exterior detail for Doral Miami & 2026 G20 Summit, drawn per 48-unit detail tile:
 // - Main Entrance Arrival Motor Court & Ornate Lion Fountain with Presidential & G20 motorcade
 // - Palm-lined Entrance Boulevard, Stone-Arch Balustraded Bridge, Gatehouse & Monument Sign
 // - G20 NSSE Security Checkpoints, Concrete Jersey Barriers, Perimeter Fencing & Road Closures (NW 87th / NW 36th)
@@ -173,7 +173,7 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
   m.box(cx, y0 + u(3.4), cz, u(6.2), u(0.3), u(4.4), TRIM, yaw);
   m.box(cx, y0 + u(3.7), cz, u(4.8), u(1.2), u(3.2), TERRACOTTA, yaw);
   m.box(cx, y0 + u(1.1), cz, u(3.6), u(1.4), u(3.65), illuminated("#466276", true), yaw);
-  // Flanking cream limestone resort monument walls + gold Trump National Doral plaque + lift-gate arms.
+  // Flanking cream limestone resort monument walls + gold Doral plaque + lift-gate arms.
   for (const side of [-1, 1]) {
     const offset = u(side > 0 ? 10.5 : -19.5);
     const wx = cx - s * offset, wz = cz + c * offset;
@@ -276,7 +276,7 @@ function drawGolfCourseDetail(sink: BackdropSink, ground: GroundSink, sq: readon
   if (m.faces.length) appendFaces(sink, m.faces);
 }
 
-/** Draws all bespoke Trump National Doral exterior detail & G20 motorcades owned by this 48-unit tile. */
+/** Draws all bespoke Doral exterior detail & G20 motorcades owned by this 48-unit tile. */
 export function drawDoralDetail(
   sink: BackdropSink,
   ground: GroundSink,
@@ -338,7 +338,7 @@ export function drawDoralDetail(
   if (inTile(sq, -127.6, 23.5)) drawLakeSprayFountain(sink, -127.6, 23.5, 0.3);
   if (inTile(sq, -245, -108)) drawLakeSprayFountain(sink, -245, -108);
   if (inTile(sq, -206, -12)) {
-    // Lined-up white Trump National Doral golf carts by the clubhouse starter plaza.
+    // Lined-up white Doral golf carts by the clubhouse starter plaza.
     for (let i = 0; i < 6; i++) {
       drawGolfCart(sink, -204 - i * 1.45, yRoad, -10 - i * 0.85, -0.68);
     }

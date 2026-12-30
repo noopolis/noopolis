@@ -1,4 +1,4 @@
-// The G20 plenary room in the Legends Ballroom at Trump National Doral Miami (14-15 December 2026),
+// The G20 plenary room in the Legends Ballroom at Doral Miami (14-15 December 2026),
 // matched to public photographs of the plenary: warm ivory curved G20 MIAMI 2026 backdrop with pale silver-blue
 // star bands, cream wainscoting walls with double brushed-gold horizontal trim, pleated champagne side drapes,
 // satin walnut oval plenary ring table with inner curved AV tables, cream leather tall-back armchairs, aides' row,

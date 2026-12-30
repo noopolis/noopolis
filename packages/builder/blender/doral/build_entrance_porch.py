@@ -1,4 +1,4 @@
-"""Build the low, wide Trump National Doral main entrance Porte-Cochere & low clubhouse reception.
+"""Build the low, wide Doral main entrance Porte-Cochere & low clubhouse reception.
 
 Matches the photos:
 - Low wide classical cornice beam (eave z=4.15..4.85m, width 34m spanning y=-17..+17m)

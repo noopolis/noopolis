@@ -1,7 +1,7 @@
-// Bespoke landmarks of Trump National Doral Miami (2026 G20 Leaders' Summit venue):
+// Bespoke landmarks of Doral Miami (2026 G20 Leaders' Summit venue):
 // - Legends Ballroom: wide limestone parapet roof deck, central sandy-terracotta hipped monitor, grand arched windows
 //   and colonnaded motorcade arrival portico (matched to USGS NAIP aerial and resort photography).
-// - The Trump Spa at Doral: cross-shaped pale-sand terracotta hipped roof crowned by its octagonal blue-glass skylight
+// - the resort spa: cross-shaped pale-sand terracotta hipped roof crowned by its octagonal blue-glass skylight
 //   dome, arched stucco facade and south turquoise lap pool.
 // - Resort Villa Lodges (Lodges 1-10 and hotel block): 3-storey cream Mediterranean stucco villas with arched ground
 //   loggias, recessed shaded balconies with cream balustrades and warm sandy-terracotta barrel-tile hipped roofs.
@@ -16,7 +16,7 @@ import type { Point2 } from "./street-path-types.ts";
 
 const m2u = (m: number): number => m / CITY_UNIT;
 
-/** Calibrated Trump National Doral material palette sampled from USGS NAIP aerial and resort photographs. */
+/** Calibrated Doral material palette sampled from USGS NAIP aerial and resort photographs. */
 export const DORAL_RESORT_LOOK = {
   stucco: "#f3ede0",
   limestone: "#ece5d5",
@@ -69,7 +69,7 @@ function drawBalustradeRail(m: CitySolids, e: Edge, y: number, out: number, heig
   }
 }
 
-/** Draws a 3-storey Trump National Doral Mediterranean resort villa lodge (Lodges 1-10 and hotel block). */
+/** Draws a 3-storey Doral Mediterranean resort villa lodge (Lodges 1-10 and hotel block). */
 export function drawDoralVillaLodge(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return b.top;
@@ -122,7 +122,7 @@ export function drawDoralVillaLodge(m: CitySolids, map: CityMap, b: MapBuilding)
   return eave + rise;
 }
 
-/** Draws the resort hotel block OSM names "Trump National Doral Miami" among the villa lodges. */
+/** Draws the resort hotel block OSM names "Doral Miami" among the villa lodges. */
 export function drawDoralClubhouse(m: CitySolids, map: CityMap, b: MapBuilding): number {
   return drawDoralVillaLodge(m, map, b);
 }
@@ -192,7 +192,7 @@ export function drawDoralBallroom(m: CitySolids, map: CityMap, b: MapBuilding): 
   return cupBase + m2u(1.1);
 }
 
-/** Draws The Trump Spa at Doral with its pale-sand terracotta hipped roof and octagonal blue-glass skylight dome. */
+/** Draws the resort spa with its pale-sand terracotta hipped roof and octagonal blue-glass skylight dome. */
 export function drawDoralSpa(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return b.top;
@@ -223,7 +223,7 @@ export function drawDoralSpa(m: CitySolids, map: CityMap, b: MapBuilding): numbe
     }
   }
 
-  // Iconic octagonal blue-glass skylight dome crowning The Trump Spa (visible in NAIP aerial & lake fountain photo).
+  // Iconic octagonal blue-glass skylight dome crowning the resort spa (visible in NAIP aerial & lake fountain photo).
   const domeBase = eave + rise - m2u(0.4);
   const domeR = m2u(4.8);
   const oct = polygon(frame.cx, frame.cz, domeR, 8, frame.yaw + Math.PI / 8);

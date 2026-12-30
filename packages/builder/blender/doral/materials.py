@@ -1,4 +1,4 @@
-"""PBR material library for Trump National Doral built from CC0 photo-scanned maps."""
+"""PBR material library for Doral built from CC0 photo-scanned maps."""
 from __future__ import annotations
 
 import os
@@ -245,7 +245,7 @@ def make_cloth_color(name: str, color: tuple[float, float, float], roughness: fl
 
 
 def build_doral_materials() -> dict[str, bpy.types.Material]:
-    """Return the calibrated set of photorealistic Trump National Doral materials (warm white in sun, no green cast)."""
+    """Return the calibrated set of photorealistic Doral materials (warm white in sun, no green cast)."""
     return {
         # Warm Florida cream stucco measured from the photos (#f0e2c6, no grey concrete.)
         "stucco": make_scanned_material(

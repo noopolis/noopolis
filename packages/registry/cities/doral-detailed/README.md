@@ -1,4 +1,4 @@
-# Trump National Doral, Miami
+# Doral, Miami
 
 Map data © OpenStreetMap contributors (ODbL)
 

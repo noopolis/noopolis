@@ -1,11 +1,11 @@
 """Build, render (Cycles Metal GPU), bake AO, and export the G20 Presidential Bilateral Room (venue-bilateral-room).
 
 Matched via 14-point PnP camera solve (RMS 4.94 px @ 1280x853, bilateral-spec.json) to the photo
-(bilateral signing room, Dec 14 2026, Trump National Doral Miami):
+(bilateral signing room, Dec 14 2026, Doral Miami):
   - Cream damask G20 wallpapered walls with raised white picture-frame moldings, wainscoting & tall baseboards
   - Raised 3D circular brushed-gold MIAMI G20 2026 wall seal medallion centered at (0.0, 2.26, 2.35), radius 0.68m
   - Right-wall crisp white 2-panel classical door with polished brass lever handle
-  - Iconic Trump National Doral royal-navy & warm-cream diamond medallion woven ballroom carpet
+  - Iconic Doral royal-navy & warm-cream diamond medallion woven ballroom carpet
   - Four deep-folded gravity-draped national flags (US, India, US, India) on brass poles with gold spear finials
   - Royal-blue pleated velvet-draped bilateral table with raised Presidential Seal medallion, wood-mounted
     INDIA & UNITED STATES G20 nameplates, signing folders, two cream leather brass-nailhead armchairs,

@@ -1,4 +1,4 @@
-// The main clubhouse of Trump National Doral Miami (OpenStreetMap way 109228391), modelled from USGS NAIP aerial
+// The main clubhouse of Doral Miami (OpenStreetMap way 109228391), modelled from USGS NAIP aerial
 // orthophotos and resort photography (2024-2026): two-storey cream limestone Italianate colonnade, balustraded upper
 // verandas, flanking pale sandy-terracotta barrel-tile wings, southeast oval pavilion, circular Crystal Ballroom drum
 // with fluted Corinthian pilasters, floor-to-ceiling illuminated French doors, flat balustraded roof with classical
@@ -165,7 +165,7 @@ function drawClubhouseGolfTerrace(m: CitySolids, y0: number, tx: number, tz: num
   hipRoof(m, polygon(ksX, ksZ, m2u(3.2), 8), y0 + m2u(2.8), m2u(1.5), LOOK.terracotta);
 }
 
-/** Draws the Trump National Doral Main Clubhouse with its Crystal Ballroom drum, colonnade, flags, and terrace. */
+/** Draws the Doral Main Clubhouse with its Crystal Ballroom drum, colonnade, flags, and terrace. */
 export function drawDoralMainClubhouse(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return b.top;

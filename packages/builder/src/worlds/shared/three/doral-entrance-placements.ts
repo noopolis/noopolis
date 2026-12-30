@@ -1,4 +1,4 @@
-// Exact Trump National Doral Main Entrance placements in glTF metres relative to the Lion Fountain
+// Exact Doral Main Entrance placements in glTF metres relative to the Lion Fountain
 // center (Builder [-151.5, GROUND_Y, -13.5], 1 scene unit = 2.4 m), plus grounded contact-shadow decals.
 import { DORAL_ARRIVAL_CROWNS } from "./doral-arrival-crowns.ts";
 

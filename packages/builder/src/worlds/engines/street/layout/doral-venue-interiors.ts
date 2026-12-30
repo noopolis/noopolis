@@ -1,4 +1,4 @@
-// Shared interior floor and fixture palette for Trump National Doral Miami, plus the clubhouse and hotel salons.
+// Shared interior floor and fixture palette for Doral Miami, plus the clubhouse and hotel salons.
 // The Legends Ballroom G20 plenary lives in doral-venue-plenary.ts.
 import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";

@@ -1,4 +1,4 @@
-// Sculpted true-scale 3D vehicles for the 2026 G20 Miami Summit at Trump National Doral, reusing the street
+// Sculpted true-scale 3D vehicles for the 2026 G20 Miami Summit at Doral, reusing the street
 // engine's automotive geometry builders (carBody, headLamps, topAt, wheel) for realistic sloped hoods, raked glass
 // cabins, arched wheel cutouts, cylindrical spoked wheels, side mirrors, chrome grilles, fender flags, and lights.
 import { citySolids, illuminated, selfLit, type CitySolids } from "../../../shared/layout/index.ts";
@@ -162,7 +162,7 @@ export function drawCharterBus(sink: BackdropSink, cx: number, y0: number, cz: n
   }, cx, y0, cz, yaw);
 }
 
-/** Trump National Doral Resort Electric Golf Cart (2.4 m) with canopy roof, seats, spoked wheels, and golf bags. */
+/** Doral Resort Electric Golf Cart (2.4 m) with canopy roof, seats, spoked wheels, and golf bags. */
 export function drawGolfCart(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number): void {
   appendLocalVehicle(sink, (v) => {
     const wid = u(1.2), r = u(0.23);

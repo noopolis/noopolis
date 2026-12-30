@@ -1,6 +1,6 @@
 # Doral nature assets (Blender)
 
-Procedural and photo-scanned nature parts for Trump National Doral, Miami:
+Procedural and photo-scanned nature parts for Doral, Miami:
 palms, hedges, flowers, low plants, entrance paving and kerbs, Bermuda lawn,
 December Miami HDR sky and horizon, golf course, lakes, stone bridge and roads.
 

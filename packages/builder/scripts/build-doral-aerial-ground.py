@@ -1,4 +1,4 @@
-"""Build full-resolution orthophoto draping textures for Trump National Doral Aerial:
+"""Build full-resolution orthophoto draping textures for Doral Aerial:
   1. doral-aerial-ground.webp (1500x1080 RGBA WebP, <= 1.2 MB):
      - Full-res public NAIP orthophoto draped over open ground, roads, parking, freeform Lagoon Pools +
        pale sand deck + bridge, and 4 crisp dark-green tennis courts with white lines.

@@ -1,4 +1,4 @@
-"""Assemble the Trump National Doral Main Entrance scene and render Cycles Metal GPU proofs.
+"""Assemble the Doral Main Entrance scene and render Cycles Metal GPU proofs.
 
 Imports READY .glb parts from the parts folder when available, with clean
 Context_StandIn placeholders for parts still in flight.
@@ -27,7 +27,7 @@ from entrance_environment import (
 
 def _build_standin_context(col: bpy.types.Collection, spec: dict, mats: dict[str, bpy.types.Material]) -> None:
     """Mount the available models and use textured stand-ins for missing pieces."""
-    # 1. Ground lawn, horizon & motor court paving (prefer real nature agent GLBs.)
+    # 1. Ground lawn, horizon & motor court paving.
     lawn_glb = _find_part_glb("doral-lawn")
     paving_glb = _find_part_glb("entrance-paving")
     horizon_glb = _find_part_glb("miami-sky")
@@ -88,7 +88,7 @@ def _build_standin_context(col: bpy.types.Collection, spec: dict, mats: dict[str
     if flower_glb:
         _import_glb_at(col, flower_glb, (0.0, 0.0, 0.01), 0.0, 1.0, "Part_FountainFlowerbed")
 
-    # 2. Lion Fountain: use real models/lion-fountain .glb if ready, else sculpted classical stone stand-in
+    # 2. Lion Fountain: use the carved stone fallback if the fountain model is missing.
     lf_glb = _find_part_glb("lion-fountain")
     if lf_glb:
         _import_glb_at(col, lf_glb, (0.0, 0.0, 0.0), 0.0, 1.0, "Part_LionFountain")

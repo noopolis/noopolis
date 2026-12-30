@@ -304,7 +304,7 @@ def main() -> None:
     s_club = _export_lods(club, "venue-clubhouse", ratios=(0.15, 0.06, 0.025))
     s_lodges = _export_lods(lodges, "venue-lodges-north", ratios=(0.12, 0.05, 0.02))
 
-    # Copy runtime-ready GLBs into Builder's shared/three/venues/ for direct Three.js mounting.
+    # Copy the packed venue models for display.
     os.makedirs(BUILDER_VENUES, exist_ok=True)
     for pid in ("venue-porte-cochere", "venue-clubhouse", "venue-lodges-north"):
         for lod in ("near", "mid"):

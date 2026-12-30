@@ -193,7 +193,7 @@ def _export_lods(
 
 def _write_plenary_spec() -> None:
     """Write exact glTF seat table, camera, and warm broadcast lighting spec."""
-    # Enriched per-seat coordinates for people agent (g20.log): exact chair cushion, table rim, nameplate, mic & hands.
+    # Seat coordinates include the cushion, table rim, nameplate, microphone and hands.
     rx, ry = 12.0, 5.8
     angles = _seat_angles(rx, ry, 39, SEAT_START_ANGLE)
     seats = []

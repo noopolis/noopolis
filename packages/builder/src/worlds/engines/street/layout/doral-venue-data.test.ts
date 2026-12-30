@@ -1,4 +1,4 @@
-// Verifies Trump National Doral Miami venue geometry, heights, golf landscape, trees, December sun date,
+// Verifies Doral Miami venue geometry, heights, golf landscape, trees, December sun date,
 // and G20 plenary fixtures against OpenStreetMap, Miami-Dade open data, and public summit records.
 import assert from "node:assert/strict";
 import { test } from "vitest";
