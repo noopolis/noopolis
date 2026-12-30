@@ -7,7 +7,7 @@ import type { LibraryPerson } from "./pack.ts";
 
 /** So near nobody comes into view beside their double, metres, and how many others they try. */
 export const APART = 6, TRIES = 5;
-type Who = Pick<Figure, "id" | "profile" | "formal" | "among">;
+type Who = Pick<Figure, "id" | "profile" | "child" | "formal" | "among">;
 /** A named agent is always the same person, whoever stands beside them. */
 const named = ({ id }: Who): boolean => !id.includes(".");
 
@@ -34,7 +34,7 @@ export class Cast {
       let best = this.who(f), far = room(best);
       const tried = new Set([best.person]);
       for (let i = 0; i < TRIES && far < APART; i++) {
-        const next = choose(f.id, f.among?.(this.persons, f.formal) ?? this.persons, undefined, tried, f.formal);
+        const next = choose(f.id, f.among?.(this.persons, f.formal) ?? this.persons, undefined, tried, f.child, f.formal);
         if (!next) break;
         tried.add(next.person);
         const now = room(next);

@@ -6,13 +6,13 @@ import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import type { Rings } from "./city-map-bake-survey-geometry.ts";
 
 /** What the fetch asks the open map for. */
-export const SURFACE_QUERY = `(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"]["surface"];way["area"="yes"]["surface"="sett"];way["place"="square"]["surface"="sett"];);out tags geom;`;
+export const SURFACE_QUERY = `(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"]["surface"];way["highway"="service"]["area"!="yes"]["surface"~"^(sett|cobblestone|unhewn_cobblestone)$"];way["area"="yes"]["surface"="sett"];way["place"="square"]["surface"="sett"];);out tags geom;`;
 export interface OpenWay { id: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] }
 
 // Pieces with setts in the open map that are asphalt on photos of 2017 to 2024, that cross a wide asphalt street to a
 // paved mouth, or that were a building site: Hegelplatz, Marlene-Dietrich-Platz, Reichstagufer, Saarbrücker Straße,
-// Claire-Waldoff-Promenade, Karl-Marx-Allee, Alex-Wedding-Straße, Joachim-Karnatz-Allee, Unterbaumstraße.
-const ASPHALT: ReadonlySet<number> = new Set([122820534, 1119838636, 305640730, 671587649, 194073677, 4606254, 896703364, 1167428150, 310849037, 1095407472, 261565091, 977762573]);
+// Claire-Waldoff-Promenade, Karl-Marx-Allee, Alex-Wedding-Straße, Joachim-Karnatz-Allee, Unterbaumstraße. The last yard entrance is surveyed asphalt.
+const ASPHALT: ReadonlySet<number> = new Set([122820534, 1119838636, 305640730, 671587649, 194073677, 4606254, 896703364, 1167428150, 310849037, 1095407472, 261565091, 977762573, 23129533]);
 // Setts up to this long (m) are small ones. Where the map gives no size, a carriageway has large ones, as nine in ten
 // of the survey's have, and a square small ones.
 const SMALL = .13;
@@ -28,12 +28,12 @@ export function openMaterial({ id, tags = {} }: OpenWay, square: boolean): Surve
 }
 
 /** The ways as map features: streets as lines and squares as outlines, with their material or none. */
-export function surfaceFeatures(ways: readonly OpenWay[]): { type: "Feature"; properties: { material: string; square: boolean }; geometry: { type: string; coordinates: unknown } }[] {
+export function surfaceFeatures(ways: readonly OpenWay[]): { type: "Feature"; properties: { material: string; square: boolean; service?: boolean }; geometry: { type: string; coordinates: unknown } }[] {
   return ways.flatMap((way) => {
     const line = (way.geometry ?? []).map(({ lat, lon }) => [lon, lat]), square = way.tags?.["area"] === "yes" || way.tags?.["place"] === "square";
     const material = openMaterial(way, square) ?? "asphalt";
     if (line.length < (square ? 4 : 2) || square && !material.endsWith("sett")) return [];
-    return [{ type: "Feature" as const, properties: { material, square }, geometry: square ? { type: "Polygon", coordinates: [line] } : { type: "LineString", coordinates: line } }];
+    return [{ type: "Feature" as const, properties: { material, square, ...(way.tags?.["highway"] === "service" && !square && { service: true }) }, geometry: square ? { type: "Polygon", coordinates: [line] } : { type: "LineString", coordinates: line } }];
   });
 }
 

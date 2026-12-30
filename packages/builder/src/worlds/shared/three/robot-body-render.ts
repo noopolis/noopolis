@@ -380,7 +380,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       const small = !item.body?.carrierMesh && tiny(item.at, item.scale);
       const plain = (mesh: BodyPart["mesh"]): BodyPart => ({ mesh, id: item.id ?? "", at: item.at, scale: item.scale, turn: item.turn, step: item.step, ink: item.ink,
         palette: look.palette, roomLight: item.roomLight, deformation: item.deformation ?? undefined, alpha: item.alpha, rig: item.rig });
-      if (small && limit > 0 && look.look === "person" && look.pose === "standing" && item.id !== selectedId && !item.riders && !item.canopy) {
+      if ((small || item.body?.distant) && limit > 0 && look.look === "person" && look.pose === "standing" && item.id !== selectedId && !item.riders && !item.canopy) {
         expanded.push(plain(distantPerson(look.child)));
         continue;
       }
