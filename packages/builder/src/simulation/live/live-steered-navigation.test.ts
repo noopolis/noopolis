@@ -163,3 +163,41 @@ test("a new destination on the stairs supersedes the original apartment visit in
   }
   expect([...stops]).toEqual(["dia-market"]);
 });
+
+test("a passing pedestrian returns through a narrow stairway without getting pinned beside a resident", () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
+  const agents = project.people.map(p => p.id).sort();
+  const liveSession = { ...project.liveSession, agents, simSecondsPerTick: 1, startMinute: 560, ticks: 1080 };
+  const files = compileProject({ ...project, liveSession }, liveSessionFiles);
+  const input = sessionInput(files);
+  input.seed = "v121-errand";
+  const { world } = parseProjectWorld(files, input.settings.world);
+  const nav = world.navigation!;
+  const starts = nav.foot_starts as Record<string, number>;
+  const positions = nav.nodes as number[][];
+  const resident = positions[starts.ines!]!;
+  const clearance = (nav.foot_clearance as Record<string, number>)[String(starts.ines)]!;
+  const distance = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+  for (const back of [310, 332, 350]) {
+    const session = createSession(structuredClone(input));
+    const legs = [[22, "tomas", "dia-market"], [37, "vale", "dia-market"], [227, "vale", "home-sosa"],
+      [276, "lucia", "dia-market"], [back, "tomas", "home-ines-tomas"]] as const;
+    let close = Infinity, atHome = false, reachedShop = false, nearestResident = Infinity;
+    for (let t = 0; t < back + 245; t++) {
+      const { frame } = session.step();
+      for (const [at, actor, to] of legs) if (at === t) session.act?.([{ actor, to, act_id: actor + t }]);
+      const a = frame.agents.find(p => p.id === "tomas")!, b = frame.agents.find(p => p.id === "lucia")!;
+      if (a.place === "dia-market") reachedShop = true;
+      if (t <= back) continue;
+      if (a.place === "home-ines-tomas") { atHome = true; break; }
+      if (a.at && b.at) close = Math.min(close, distance(a.at, b.at));
+      if (a.at) nearestResident = Math.min(nearestResident, distance(a.at, resident));
+    }
+    expect(reachedShop).toBe(true);
+    expect(close).toBeGreaterThanOrEqual(clearance - 1e-6);
+    expect(nearestResident).toBeGreaterThanOrEqual(clearance - 1e-6);
+    expect(nearestResident).toBeLessThan(1);
+    expect(atHome, "return trip at tick " + back).toBe(true);
+  }
+});
