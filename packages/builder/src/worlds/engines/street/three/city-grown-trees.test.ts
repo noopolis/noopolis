@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "vitest";
+import { pinLook } from "../../../core/index.ts";
+import { loadGrownTrees, TREE_CARD } from "../../../shared/three/index.ts";
+import { TREE_VARIANTS } from "../layout/city-tree-plan.ts";
+import { TREE_FORMS } from "../layout/city-tree-species.ts";
+import { GROWN_KINDS } from "./city-grown-trees.ts";
+import { treeModel, type DrawnKind, type TreeLod } from "./city-tree-models.ts";
+
+afterEach(() => pinLook(null));
+
+const leaves = (m: Float32Array): number[] => { const at: number[] = []; for (let i = 0; i < m.length; i += 36) if (m[i + 5]! >= 512 && m[i + 5]! < 1024) at.push(i); return at; };
+
+test("the grown trees of the Detailed look keep their size, their thickness and their cover at every step", async () => {
+  pinLook("detailed");
+  for (const kind of Object.keys(GROWN_KINDS) as DrawnKind[]) {
+    assert.equal(treeModel(kind, "full", "close", 0), TREE_CARD, "a card until the file is in");
+    await loadGrownTrees(kind);
+    const shapes = new Set<string>(), { heightM, width, trunk } = TREE_FORMS[kind];
+    for (let v = 0; v < TREE_VARIANTS; v++) {
+      const model = (lod: TreeLod, stage: "full" | "sparse" | "bare" = "full"): Float32Array => treeModel(kind, stage, lod, v);
+      const close = model("close"), near = model("near");
+      assert.equal(model("close"), close);
+      assert.ok(close.length <= 12000 * 18 && near.length < close.length * .45, `${kind} ${close.length / 18} ${near.length / 18}`);
+      const cover = (m: Float32Array): number => leaves(m).reduce((sum, i) => sum + Math.hypot(m[i + 6]! - m[i]!, m[i + 7]! - m[i + 1]!, m[i + 8]! - m[i + 2]!) * Math.hypot(m[i + 12]! - m[i + 6]!, m[i + 13]! - m[i + 7]!, m[i + 14]! - m[i + 8]!), 0);
+      assert.ok(Math.abs(cover(near) / cover(close) - 1) < .15, `${cover(near)} ${cover(close)}`);
+      for (const mesh of [close, near]) {
+        let top = 0, reach = 0, west = 1, east = -1, bark = 0;
+        for (let i = 0; i < mesh.length; i += 6) {
+          const y = mesh[i + 1]!, r = Math.hypot(mesh[i]!, mesh[i + 2]!), wood = mesh[i + 5]! >= 1024;
+          assert.ok(mesh.subarray(i, i + 6).every(Number.isFinite) && mesh[i + 5]! >= 512);
+          top = Math.max(top, y); reach = Math.max(reach, r); bark += +wood;
+          if (wood && y > .06 && y < .15) { west = Math.min(west, mesh[i]!); east = Math.max(east, mesh[i]!); }
+          assert.ok(wood || y > trunk * .45, "no leaf near the ground");
+        }
+        assert.ok(top > .95 && top < 1.06 && reach > width * .42 && reach < width * .68, `${kind} ${top} ${reach}`);
+        assert.ok(bark && (east - west) * heightM > .4 && (east - west) * heightM < .75, `${(east - west) * heightM}`);
+      }
+      assert.ok(leaves(model("close", "sparse")).length < leaves(close).length * .6);
+      const twigs = model("close", "bare");
+      assert.equal(twigs.length, close.length);
+      assert.ok(leaves(twigs).every(i => Math.floor((twigs[i + 5]! - 512) / 2) === GROWN_KINDS[kind]!.twigs), "winter shows bare twigs");
+      shapes.add(close.slice(0, 600).join());
+    }
+    assert.equal(shapes.size, TREE_VARIANTS);
+  }
+});

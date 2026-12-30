@@ -46,8 +46,12 @@ const GOLDEN: Golden = {
   // Surface rail waiting poses at Centraal (3 lines x 2 directions) sit on mapped platforms at y=0.82 clear of tracks
   // without invalidating baked road stop obstacle hashes. Session input also carries per-stop transit dwell_ticks
   // across all 16 services and metric office desk seat walk nodes while keeping roadSections, signals and openings intact.
-  sessionBytes: 2665427,
-  session: "b19823940784bb57",
+  // Opening mid-day splits 228 cohorts into 470 and records journeys already under way (#126).
+  // Multi-mode opening transfers, planner latency shift, and 8h return give-up on inbound visitors drop stranded
+  // overnight Dam Square cohorts to zero (425 cohorts, 2,992,893 bytes); #170 keeps waiting transit riders on their
+  // way (448 cohorts, 3,037,805 bytes) and #174 adds all-day street traffic metadata (+1,398 bytes, 3,039,203 bytes).
+  sessionBytes: 3039203,
+  session: "68ef265c6a2c41e8",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {

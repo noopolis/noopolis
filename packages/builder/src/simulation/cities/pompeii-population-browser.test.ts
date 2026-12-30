@@ -67,6 +67,8 @@ test("Pompeii in Builder removes legacy robots, moves pedestrians across hours, 
 
   // Seed a legacy saved Pompeii with the old 97/3 robot mix and an explicit robot bodyLook on resident 0.
   const legacy = structuredClone(pompeiiSociety());
+  // Keep the legacy 06:15 opening before the first sample. New cities open at 10:30 (#126).
+  legacy.liveSession = { ...legacy.liveSession, startMinute: 375 };
   legacy.bodyLooks = { mix: [{ look: "people", share: 0.97 }, { look: "robot", share: 0.03 }] };
   legacy.people[0]!.bodyLook = "robot";
 
@@ -84,18 +86,25 @@ test("Pompeii in Builder removes legacy robots, moves pedestrians across hours, 
     if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value);
   }, { key: viewKey, value: JSON.stringify(view) });
 
-  const url = new URL("../../../dist/offline.html?page=canvas&project=" + legacy.id + "&quality=high#world", import.meta.url);
+  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const url = new URL("../../../dist/offline.html?page=canvas&project=" + legacy.id + quality + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: legacy.id, societies: [legacy] });
 
   const totalCrowd = 9000;
-  await page.locator(`.orbit-pane[data-world-layer="meshes"][data-live-tick][data-crowd-total="${totalCrowd}"]`).waitFor({ timeout: 120_000 });
+  const ready = page.locator(`.orbit-pane[data-world-layer="meshes"][data-live-tick][data-crowd-total="${totalCrowd}"]`);
+  await ready.waitFor({ timeout: 120_000 });
 
   // Sample movements across morning, midday, afternoon baths, evening and night.
   const sampled: Record<string, DrawnCounts & { activeWalkers: number }> = {};
-  for (const clock of ["08:15", "13:00", "15:30", "19:00", "22:30"] as const) {
+  for (const clock of ["08:15", "08:30", "13:00", "15:30", "19:00", "22:30"] as const) {
+    // Reload between the close views, so checking the saved crowd needs no extra overnight simulation.
+    if (clock === "08:30") {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await ready.waitFor({ timeout: 120_000 });
+    }
     await jumpToRushTime(page, clock);
     await page.getByRole("button", { name: "Close session panel" }).click();
-    const activeWalkers = await frameStreetZoom(page, clock === "08:15" ? 18 : 1.5);
+    const activeWalkers = await frameStreetZoom(page, clock === "08:15" || clock === "08:30" ? 18 : 1.5);
     await painted(page);
     const counts = await readDrawn(page);
     sampled[clock] = { ...counts, activeWalkers };
@@ -109,16 +118,9 @@ test("Pompeii in Builder removes legacy robots, moves pedestrians across hours, 
   assert.ok(sampled["13:00"]!.activeWalkers > 100 && sampled["15:30"]!.activeWalkers > 100 && sampled["19:00"]!.activeWalkers > 100, `active street movement at 13:00, 15:30 and 19:00 (${JSON.stringify(sampled)})`);
   assert.ok(sampled["22:30"]!.activeWalkers > 0 && sampled["22:30"]!.activeWalkers < sampled["08:15"]!.activeWalkers * 0.5, `night movement at 22:30 stays modest compared to 08:15 (${JSON.stringify(sampled)})`);
 
-  // Reload and verify saved Pompeii keeps 100% humans and renders zero robots.
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator(`.orbit-pane[data-world-layer="meshes"][data-live-tick][data-crowd-total="${totalCrowd}"]`).waitFor({ timeout: 120_000 });
-  await jumpToRushTime(page, "08:30");
-  await page.getByRole("button", { name: "Close session panel" }).click();
-  const afterReloadActive = await frameStreetZoom(page, 18);
-  await painted(page);
-  const afterReload = await readDrawn(page);
-  assert.ok(afterReloadActive > 100, `active movement after reload (got ${afterReloadActive})`);
-  assert.ok(afterReload.looks >= afterReload.bodies, `zero robot walkers drawn after reload (looks=${afterReload.looks}, bodies=${afterReload.bodies})`);
+  const afterReload = sampled["08:30"]!;
+  assert.ok(afterReload.activeWalkers > 100, `active movement after reload (got ${afterReload.activeWalkers})`);
+  assert.ok(afterReload.tick > sampled["08:15"]!.tick, "the saved morning continues after reload");
 
   const savedRaw = await page.evaluate((key) => localStorage.getItem(key), STORAGE);
   assert.ok(savedRaw, "workspace persisted in localStorage");

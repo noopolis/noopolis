@@ -230,11 +230,16 @@ export function installPopulationCohorts(
   world: LiveWorld,
   session: SessionSettings,
   getStreets: LiveStreetsReader,
+  legacyOpening = false,
 ): ReadonlyMap<string, string> | undefined {
   if (!project.population && !project.populationSettings) return;
   const streets = getStreets();
   const settings = projectPopulation(project, (slug, version) => {
-    const preset = populations.preset(slug, version);
+    const raw = populations.preset(slug, version);
+    const preset = legacyOpening && slug === "amsterdam-centre" && raw?.groups
+      ? { ...raw, groups: raw.groups.map((group) => group.routine?.activities ? { ...group, routine: { ...group.routine,
+        activities: group.routine.activities.map((a) => a.id === "depart" && "giveUpMinutes" in a && a.giveUpMinutes === 480 ? { ...a, giveUpMinutes: undefined } : a) } } : group) }
+      : raw;
     if (!preset?.groups || slug !== "amsterdam-centre" || streets?.city.mapCity === "amsterdam") return preset;
     const venues = new Set([...project.teams, ...(project.outdoorPlaces ?? [])].map(place => place.id));
     return { ...preset, groups: preset.groups.map(group => ({ ...group,
@@ -305,6 +310,7 @@ export function installPopulationCohorts(
     startMinute: DAY_START, wholeDay: true, // openCrowdDay moves the day to the session's opening
     walkSpeedScale: speedScale,
     staggerWakeMinutes: 20,
+    ...(legacyOpening && { legacyOpening: true }),
   });
   if (!compiled.memberCount) return;
   for (const address of addresses) bakedById.set(address.id, address);
