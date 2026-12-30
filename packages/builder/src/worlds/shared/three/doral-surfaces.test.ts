@@ -48,3 +48,15 @@ test("close broadleaf trees fork above the flare and have a soil bed around it",
   expect(p.count / 3).toBeLessThan(830);
   tree.dispose();
 });
+
+test("the day and night shaders of the drive can share a scope", () => {
+  const mat = surface("doral-arrival-details", "Arrival_StampedConcrete");
+  const shader = {
+    uniforms: {}, vertexShader: "#include <project_vertex>",
+    fragmentShader: "#include <map_fragment>\n#include <dithering_fragment>",
+  };
+  mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0], {} as Parameters<typeof mat.onBeforeCompile>[1]);
+  expect(shader.fragmentShader).toContain("vec2 court");
+  expect(shader.fragmentShader).not.toContain("float court =");
+  mat.dispose();
+});

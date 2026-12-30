@@ -55,8 +55,8 @@ export const ARRIVAL_ROAD = METRES + `
   float road = (0.62 * light + 0.047 * sheen * (1.0 - uDoralNight)) * (1.0 + 0.10 * wear + 0.17 * grain * scatter);
   vec2 slabAt = at.xz / 1.2;
   ${STONE_JOINTS}
-  float court = 1.0 - step(14.4, length(at.xz));
-  gl_FragColor.rgb = mix(vec3(0.98, 1.0, 1.025) * road, vec3(1.06, 1.0, 0.9) * light * 1.78 * slab, court);
+  float inCourt = 1.0 - step(14.4, length(at.xz));
+  gl_FragColor.rgb = mix(vec3(0.98, 1.0, 1.025) * road, vec3(1.06, 1.0, 0.9) * light * 1.78 * slab, inCourt);
   gl_FragColor.rgb *= mix(1.0, 0.63, uDoralWet);
 ` + CANOPY_LIGHT;
 
