@@ -96,13 +96,16 @@ function drawDoorWall(m: CitySolids, site: ColosseumSite, bay: number, [radius, 
     piece(from, a, foot); piece(a, b, foot + GATE_HOLE.high); from = b;
   }
   if (radius !== HIGH_WALL.radius || SEAT_DOORS.some((door) => door.radius === radius && door.bay === bay)) { piece(from, .5, foot); return; }
-  // Windows light the passage behind the high wall, between its doors: one in a bay, in a frame of marble, let into the wall.
+  // Windows light the passage behind the high wall, between its doors: one in a bay, let into the wall in a frame of marble.
   const { half, low, high, frame, deep } = WINDOW, w = half / long, f = (half + frame) / long;
   piece(from, -f, foot); piece(f, .5, foot); piece(-f, f, foot, low - frame); piece(-f, f, high + frame);
-  for (const s of [-1, 1]) piece(Math.min(s * w, s * f), Math.max(s * w, s * f), low - frame, high + frame, MARBLE_SHADE);
-  piece(-w, w, low - frame, low, MARBLE_SHADE); piece(-w, w, high, high + frame, MARBLE_SHADE);
-  for (const s of [-w, w]) m.face([p(s, low), p(s, low, deep), p(s, high, deep), p(s, high)], MARBLE_SHADE, light * .7);
-  for (const h of [low, high]) m.face([p(-w, h), p(w, h), p(w, h, deep), p(-w, h, deep)], MARBLE_SHADE, h === low ? .8 : .4);
+  /** The four sides of a hole `out` metres wider than the window: from one depth to another, or as wide as to another hole. */
+  const round = (out0: number, deep0: number, out1: number, deep1: number, shade: number): void => {
+    const at = (k: number, out: number, back: number): Point3 => p((k === 1 || k === 2 ? 1 : -1) * (half + out) / long, k > 1 ? high + out : low - out, back);
+    for (let k = 0; k < 4; k++) m.face([at(k, out0, deep0), at((k + 1) % 4, out0, deep0), at((k + 1) % 4, out1, deep1), at(k, out1, deep1)], MARBLE, light * shade * (out0 === out1 ? [.8, .75, .45, .75][k]! : 1));
+  };
+  // Its outer side, a broad band, a step back, a narrow band, and the sides of the hole.
+  round(frame, 0, frame, -CLEAR, 1.1); round(frame, -CLEAR, .1, -CLEAR, 1.12); round(.1, -CLEAR, .1, -.04, 1); round(.1, -.04, 0, -.04, 1.04); round(0, -.04, 0, deep, .95);
   m.face([p(-w, low, deep), p(w, low, deep), p(w, high, deep), p(-w, high, deep)], DARK, 1);
 }
 /** A window of the high wall: half its width, its heights, how wide its frame is and how far back it is dark, metres. */
@@ -112,7 +115,8 @@ function drawWalks(ring: Ring): void {
   const second = RANKS[2]!, third = RANKS[3]!;
   ring(WALKWAY.to, WALKWAY.top, second.radius[0], WALKWAY.top, MARBLE);
   ring(HIGH_WALL.radius - .35, HIGH_WALL.top - .7, HIGH_WALL.radius - .35, HIGH_WALL.top, MARBLE);
-  ring(HIGH_WALL.radius, HIGH_WALL.top - .7, HIGH_WALL.radius - .35, HIGH_WALL.top - .7, MARBLE_SHADE, .6);
+  // The ledge rests on a sloping moulding: a level underside flickers for an eye at its height.
+  ring(HIGH_WALL.radius, HIGH_WALL.top - .95, HIGH_WALL.radius - .35, HIGH_WALL.top - .7, MARBLE_SHADE, .75);
   ring(HIGH_WALL.radius - .35, HIGH_WALL.top, third.radius[0], HIGH_WALL.top, MARBLE);
   ring(COLONNADE.wall, COLONNADE.floor, RANKS[4]!.radius[0], COLONNADE.floor, STONE);
 }

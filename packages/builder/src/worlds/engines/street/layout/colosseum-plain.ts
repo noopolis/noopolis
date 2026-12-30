@@ -42,11 +42,14 @@ export function drawColosseumPaved(m: CitySolids, site: ColosseumSite): void {
       ring(from, h - CLEAR, to, h - CLEAR, JOINT, .7);
       const rows = Math.max(1, Math.round((to - from) / .82)), deep = (to - from) / rows, [x0, , z0] = site.at(bay - .5, depthOf(from), h), [x1, , z1] = site.at(bay + .5, depthOf(from), h);
       const long = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) * CITY_UNIT / 1.25)), gap = .004 / (Math.hypot(x1 - x0, z1 - z0) * CITY_UNIT);
-      for (let row = 0; row < rows; row++) for (let i = 0; i <= long; i++) {
-        const lay = (row % 2) * .5 + .14 * Math.sin(bay * 7.1 + row * 2.3 + k), a = Math.max(-.5, (i - 1 + lay) / long - .5) + gap, b = Math.min(.5, (i + lay) / long - .5) - gap;
-        if (b - a < .02) continue;
-        const d0 = depthOf(from + deep * row + .004), d1 = depthOf(from + deep * (row + 1) - .004), tone = .9 + .09 * Math.abs(Math.sin(bay * 12.9 + row * 78.2 + i * 37.7 + k));
-        m.face([site.at(bay + a, d0, h), site.at(bay + b, d0, h), site.at(bay + b, d1, h), site.at(bay + a, d1, h)], FLOOR, tone);
+      for (let row = 0; row < rows; row++) {
+        const lay = (row % 2) * .5 + .14 * Math.sin(bay * 7.1 + row * 2.3 + k), d0 = depthOf(from + deep * row + .004), d1 = depthOf(from + deep * (row + 1) - .004);
+        // No joint close to the end of the bay: the sliver beside it would stay open.
+        const joints = [-.5, ...Array.from({ length: long + 1 }, (_, i) => (i + lay) / long - .5).filter((t) => Math.abs(t) < .46), .5];
+        for (let i = 0; i + 1 < joints.length; i++) {
+          const a = joints[i]! + gap, b = joints[i + 1]! - gap, tone = .9 + .09 * Math.abs(Math.sin(bay * 12.9 + row * 78.2 + i * 37.7 + k));
+          m.face([site.at(bay + a, d0, h), site.at(bay + b, d0, h), site.at(bay + b, d1, h), site.at(bay + a, d1, h)], FLOOR, tone);
+        }
       }
     }
   }
