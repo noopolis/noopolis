@@ -5,6 +5,10 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { depthOf, type ColosseumSite } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
+/** No face lies nearer than this over another one of another colour, metres: seen from the far side of the house the two
+ * would break into crumbs. What lies in a wall is let into it. */
+export const CLEAR = .1;
+
 /** Timber with its boards along `x`, `z`; any other paint as it is. */
 export const laid = (paint: Material, x: number, z: number): Material => typeof paint !== "string" && "finish" in paint && paint.finish === "timber" ? grained(paint, x, z) : paint;
 
