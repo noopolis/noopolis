@@ -31,6 +31,14 @@ function distToRing(x: number, z: number, ring: readonly Point2[]): number {
 /** True if `(x, z)` lies inside a building in `local`. */
 export const localInBuilding = (local: LocalObstacles, x: number, z: number): boolean => local.buildings.some(({ rings }) => inRings(rings, x, z));
 
+/** Whether houses hide the stop from somebody at `(x, z)`, as in a closed courtyard; the corner of a house does not. */
+export function localBehindHouse(local: LocalObstacles, [x, z]: Point2, [rx, rz]: Point2): boolean {
+  const far = Math.hypot(rx - x, rz - z), steps = Math.ceil(far / 0.2);
+  let inside = 0;
+  for (let i = 1; i < steps; i++) if (localInBuilding(local, x + (rx - x) * i / steps, z + (rz - z) * i / steps)) inside++;
+  return inside * far / steps > 1.05;
+}
+
 /** True if `(x, z)` violates any clearance in `local`; `beside` is the extra margin to buildings and passing vehicles; `strict` blocks cycleways, barriers, doors and parked cars. */
 export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0, beside = extraMargin, strict = true): boolean {
   const rClear = STOP_ROAD_CLEARANCE + extraMargin;

@@ -75,10 +75,10 @@ describe("stops beside the buses and trams", () => {
     const map = cityMap("florence"), network = resolveCityTransit(florenceSociety());
     assert.ok(network);
     const hung = resolveRealTransitStops(map, network, RESIDENT_SCALE).stops.filter(({ placement }) => placement.form === "wall");
-    assert.deepEqual(hung.map(({ hubId }) => hubId), ["hub-olio-duomo"]);
+    assert.deepEqual(hung.map(({ hubId }) => hubId).sort(), ["hub-agnolo", "hub-malborghetto", "hub-olio-duomo", "hub-oriuolo-duomo", "hub-pucci-duomo"]);
     const vehicles = [...unpackVehicles(vehiclesPassingStops(map, network, RESIDENT_SCALE))], index = stopClearanceIndex(map);
-    for (const { placement: { center: [x, z], facing: [fx, fz], ride, walkAt, box } } of hung) {
-      assert.ok(Math.hypot(ride[0] - x, ride[1] - z) < 1.5, "at the stop, not down the street");
+    for (const { hubId, placement: { center: [x, z], facing: [fx, fz], ride, walkAt, box } } of hung) {
+      assert.ok(Math.hypot(ride[0] - x, ride[1] - z) < (hubId === "hub-olio-duomo" ? 1.5 : 1.7), "at the stop, not down the street");
       assert.ok(index.inGroundBuilding(x - fx * .05, z - fz * .05) && !index.inGroundBuilding(x + fx * .05, z + fz * .05), "flat on the wall, facing the street");
       assert.ok(!vehicles.some((vehicle) => inTheWay(vehicle, x + fx * box.frontV, z + fz * box.frontV, .05 - STOP_VEHICLE_CLEARANCE)), "a hand clear of the buses");
       assert.ok(!vehicles.some((vehicle) => inTheWay(vehicle, walkAt[0], walkAt[1], -.05)), "its people stand where there is room");
@@ -87,6 +87,19 @@ describe("stops beside the buses and trams", () => {
       const lowest = Math.min(...mesh.faces.flatMap(({ points }) => points.map((point) => point[1] ?? 0)));
       assert.ok((lowest - WALK_Y) * CITY_UNIT > 2.35, `2.4 m up, over the heads (${((lowest - WALK_Y) * CITY_UNIT).toFixed(2)} m)`);
     }
+  });
+
+  for (const [city, make] of CITIES) test(`${city}: nobody waits behind a house, as in a closed courtyard, out of sight of the stop`, () => {
+    const map = cityMap(city), network = resolveCityTransit(make()), index = stopClearanceIndex(map);
+    assert.ok(network);
+    const hidden = resolveRealTransitStops(map, network, RESIDENT_SCALE).stops.filter(({ mode }) => mode === "bus" || mode === "tram").flatMap(({ key, placement: { ride, walkAt } }) => {
+      const far = Math.hypot(ride[0] - walkAt[0], ride[1] - walkAt[1]), steps = Math.max(1, Math.ceil(far / .1));
+      let inside = 0;
+      for (let i = 1; i < steps; i++) if (index.inGroundBuilding(walkAt[0] + (ride[0] - walkAt[0]) * i / steps, walkAt[1] + (ride[1] - walkAt[1]) * i / steps)) inside++;
+      // The corner of a house may stand between them.
+      return inside * far / steps * CITY_UNIT > 2.7 ? [`${key} ${(inside * far / steps * CITY_UNIT).toFixed(1)} m of houses`] : [];
+    });
+    assert.deepEqual(hidden, []);
   });
 
   test("baked stop placements reproduce fresh solving identically for every real-transit city", () => {

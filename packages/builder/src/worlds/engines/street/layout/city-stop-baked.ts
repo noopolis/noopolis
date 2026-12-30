@@ -42,7 +42,7 @@ export interface RawStopCluster {
   members: { serviceId: string; stopId: string; reverseId?: string }[];
 }
 
-const SOLVER_VERSION = 4;
+const SOLVER_VERSION = 5;
 const FORM_TO_CHAR: Readonly<Record<StopForm, string>> = { shelter: "s", platform: "p", pole: "o", entrance: "e", wall: "w" };
 const CHAR_TO_FORM: Readonly<Record<string, StopForm>> = { s: "shelter", p: "platform", o: "pole", e: "entrance", w: "wall" };
 
