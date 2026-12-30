@@ -21,7 +21,7 @@ import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import { surveyStep } from "../three/city-survey.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { placeRiders } from "../layout/street-cycle-riders.ts";
+import { createRiderClearance, placeRiders, riderObstacles } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdRoom } from "./crowd-ground.ts";
@@ -348,10 +348,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const openArea = cutawayArea(city, overlay);
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
+      const riderSpace = library && cycleLinks ? createRiderClearance(scale) : undefined;
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: street,
-        y: ROAD_Y, library: !!library, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
-        // The ridden bike only draws close up; a far rider is a dot and needs no pose.
-        eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, ...cycleAppearance(id, slot, models[slot], local) } : undefined)) : 0;
+        y: ROAD_Y, library: !!library, obstacles: library ? riderObstacles(vehicles, scale) : undefined, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => {
+        if (riderSpace) { riderSpace.add(at[0]!, at[2]!, at[3]!); reserved.push({ x: at[0]!, y: at[1]!, z: at[2]! }); }
+        pushWalker(at, "green", id, false, moving, eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, ...cycleAppearance(id, slot, models[slot], local) } : undefined);
+      }) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
@@ -361,40 +363,24 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
           const { id, x, y, z, heading, moving, activity } = person;
           if (platformRiders.has(id)) return;
-          const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const [dx, dz] = person.stride === undefined ? [0, 0] : surveyStep(city.mapCity ?? "", "walkShift", x, z);
-          pushWalker(spot(x + dx, y, z + dz, heading, person.stride ?? 0), group, id, false, moving, undefined, 1, false, false, activity);
+          if (riderSpace?.hits(x + dx, z + dz, heading)) return;
+          pushWalker(spot(x + dx, y, z + dz, heading, person.stride ?? 0), groupCycle[hashId(id) % groupCycle.length] ?? "blue", id, false, moving, undefined, 1, false, false, activity);
         }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []), wallBlocked);
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
-        const idx = getCrowdIndex(needStreets);
-        const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
-        const bounds = visibleGroundBounds(camera, groundY, 12);
-        // A real eye's box round the ground it sees holds as much ground again beside it: skip that before placing.
-        const view = visibleGroundEdges(camera, groundY, 12);
+        const idx = getCrowdIndex(needStreets), groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
+        const bounds = visibleGroundBounds(camera, groundY, 12), view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
-          index: idx,
-          bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
-          crowd: walkCrowd,
-          walkLinks,
-          recordedMoving: recordedCohortMoving,
-          seed,
-          renderTick,
-          residentScale: street,
-          openCutaway: openArea,
-          maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
-          emit: (at, group, id, moving, groupSize, guide, child) => pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide),
-            Boolean(child), moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing"),
+          index: idx, bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
+          crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick, residentScale: street,
+          openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
+          emit: (at, group, id, moving, groupSize, guide, child) => {
+            if (riderSpace?.hits(at[0]!, at[2]!, at[3]!)) return;
+            pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child), moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing");
+          },
         });
       }
-
-      return {
-        dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
-        robots, far,
-        vehicles: keptVehicles,
-        drawnWalkers,
-        drawnDots: dotCount,
-        drawnRobots: robots.length,
-      };
+      return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null, robots, far, vehicles: keptVehicles, drawnWalkers, drawnDots: dotCount, drawnRobots: robots.length };
     },
   };
 }

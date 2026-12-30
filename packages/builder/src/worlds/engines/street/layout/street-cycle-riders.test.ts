@@ -3,7 +3,7 @@ import { CITY_UNIT, worldUnitsPerMeter } from "@noopolis/model";
 import { CYCLE_ROW_STRIDE } from "../../../core/index.ts";
 import { RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { boxOverlap } from "./street-box-overlap.ts";
-import { placeRiders } from "./street-cycle-riders.ts";
+import { createRiderClearance, placeRiders, riderObstacles } from "./street-cycle-riders.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
 import { crowdClock } from "./street-walk-pace.ts";
 
@@ -174,4 +174,27 @@ it("gives road traffic the same library-spaced cyclist places in Detailed look a
   const afterToggle = appendRoadTrafficPoses(toggleView, [], { cycleClock: cClock, residentScale: RESIDENT_SCALE, library: true, seed: "town", ...r2 }, all, r2.tick, scale, "city")
     .filter((p) => p.id?.startsWith("flow/") && ((p as { alpha?: number }).alpha ?? 1) === 1);
   expect(hitsAt(afterToggle, ridersAt(cClock, true))).toBe(0);
+});
+
+it("queues cyclists behind a stopped car on their link and clears overlapping walkers", () => {
+  const scale = 0.73, metre = worldUnitsPerMeter(scale), dm = 1 / CITY_UNIT;
+  const rows = [0, 0, 80 * metre, 0, 12, 0, 0, 0, 0];
+  const stoppedCar = { mode: "car", at: [40 * metre, ROAD_Y, 0], heading: 0 };
+  const obs = riderObstacles([stoppedCar], scale);
+  expect(obs).toHaveLength(1);
+  const space = createRiderClearance(scale);
+  let placed = 0;
+  for (const clock of [0, 0.5, 1.0, 1.5]) {
+    placeRiders({ rows, bounds: [-100, 300, -100, 100], clock, residentScale: scale, y: ROAD_Y, library: true, obstacles: obs, maxTotal: 200 }, (at) => {
+      placed++;
+      const ov = boxOverlap(at[0]!, at[2]!, Math.cos(at[3]!), Math.sin(at[3]!), 1.75 * dm / 2, 0.56 * dm / 2, 40 * metre, 0, 1, 0, 4.7 * dm / 2, 1.83 * dm / 2, 0);
+      expect(ov * CITY_UNIT).toBeLessThanOrEqual(0.05);
+      if (clock === 0) {
+        space.add(at[0]!, at[2]!, at[3]!);
+        expect(space.hits(at[0]!, at[2]!, 0)).toBe(true);
+        expect(space.hits(at[0]!, at[2]! + 2 * dm, 0)).toBe(false);
+      }
+    });
+  }
+  expect(placed).toBeGreaterThan(20);
 });

@@ -53,3 +53,22 @@ describe("the crowd beside a measured landmark", () => {
     }
   });
 });
+
+describe("the crowd beside a separated cycleway", () => {
+  it("keeps Amsterdam Jodenbreestraat footway walkers off the parallel red cycleway", () => {
+    const length = Math.hypot(279.5 - 310, 185 - 206);
+    const index = buildCrowdWalkIndex([{ from: [310, .33, 206], to: [279.5, .33, 185], length, surface: "sidewalk" } as StreetEdge], []);
+    const room = crowdRoom({ mapCity: "amsterdam" })(index)!;
+    room.begin(Infinity);
+    const { nodes, count } = room.of(index.polylines[0]!);
+    expect(count).toBeGreaterThan(5);
+    // The parallel cycleway runs through (294.9, 199.5) with half-width 0.42: no free band may reach onto it.
+    let nearest = Infinity;
+    for (let i = 0; i < count; i++) {
+      const [x, , z, nx, nz, low, high, , , hidden] = nodes.subarray(i * ROOM_STRIDE);
+      if (hidden) continue;
+      for (const o of [low!, (low! + high!) / 2, high!]) nearest = Math.min(nearest, Math.hypot(x! + nx! * o - 294.9, z! + nz! * o - 199.5));
+    }
+    expect(nearest).toBeGreaterThan(0.5);
+  });
+});
