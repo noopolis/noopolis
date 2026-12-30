@@ -3,7 +3,7 @@
 // - Palm-lined Entrance Boulevard, Stone-Arch Balustraded Bridge, Gatehouse & Monument Sign
 // - G20 NSSE Security Checkpoints, Concrete Jersey Barriers, Perimeter Fencing & Road Closures (NW 87th / NW 36th)
 // - Blue Monster Golf Course: fairway mowing stripes, ornate golf fountain (way 901046847), lake spray fountains,
-//   striped flagsticks, golf carts, turquoise Lagoon Resort Pool Complex, 4 tennis courts, and Marine One LZ.
+//   striped flagsticks, golf carts, turquoise Lagoon Resort Pool Complex, 4 tennis courts, and helicopter landing zone.
 import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y, WALK_Y, WATER_Y } from "../layout/city-map-levels.ts";
@@ -12,14 +12,20 @@ import { appendFaces } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
+import { POOL_SHADES, poolShade } from "./doral-umbrellas.ts";
 import { drawDoralCarParks } from "./city-doral-parking.ts";
 import {
-  drawCharterBus, drawGolfCart, drawMarineOneHelicopter, drawPoliceCruiser, drawPoliceMotorcycle,
+  drawCharterBus, drawGolfCart, drawVipHelicopter, drawPoliceCruiser, drawPoliceMotorcycle,
   drawPresidentialLimo, drawRescueAmbulance, drawSecretServiceSuv, drawVipVan,
 } from "./city-doral-vehicles.ts";
 
 const u = (m: number): number => m / CITY_UNIT;
 const TAU = Math.PI * 2;
+export const CHECKPOINTS = [
+  [-84, 97, -2.36, true], [-79, 118, 1.57, false], [-80.5, -18, 1.57, false], [-128, 146, 0, true],
+] as const;
+export const NETS = [[-221.8, 58.5], [-213.4, 58.2], [-220.8, 74.7], [-212.4, 74.2]] as const;
+export const PINS = [[-216, -24], [-222, -32], [-234, -44], [-255, 22], [-282, 42]] as const;
 const LIMESTONE = "#ece5d5", TRIM = "#f7f3ea", TERRACOTTA = "#cfa882", BRONZE = "#2f2a24";
 const WATER_TURQ = "#2db2cc", SPRAY = "#edf6fa", HEDGE = "#2f602b", FLOWER_RED = "#c8242e", FLOWER_PINK = "#d84a76";
 const CONCRETE = "#c8c5bc", FENCE_METAL = "#383e45", TENT_WHITE = "#f5f4f0", SIGN_GREEN = "#1a6840";
@@ -211,18 +217,12 @@ function drawSecurityCheckpoint(sink: BackdropSink, cx: number, cz: number, yaw:
 /** Crisp white pool deck umbrellas & tennis nets over the full-res draped NAIP orthophoto pools & dark-green courts. */
 function drawPoolAndTennis(sink: BackdropSink, _ground: GroundSink, sq: readonly [number, number, number, number]): void {
   if (inTile(sq, -141, 21)) {
-    const m = citySolids();
-    const y0 = GROUND_Y + 0.04;
-    for (const [ux, uz] of [[-139.8, -0.8], [-133.2, -0.4], [-152.2, 9.1], [-148, 7.9], [-148.6, 3.9], [-137, -3.4], [-144.8, 5.3]] as const) {
-      m.box(ux, y0, uz, u(0.08), u(2.3), u(0.08), BRONZE);
-      m.oval(ux, y0 + u(2.25), uz, u(1.45), u(1.45), "#f5f0e2", 8);
-    }
-    appendFaces(sink, m.faces);
+    for (const [x, z] of POOL_SHADES) poolShade(sink, x, z);
   }
   if (inTile(sq, -223, 62)) {
     const m = citySolids();
     const y0 = GROUND_Y + 0.04;
-    for (const [cx, cz] of [[-221.8, 58.5], [-213.4, 58.2], [-220.8, 74.7], [-212.4, 74.2]] as const) {
+    for (const [cx, cz] of NETS) {
       m.box(cx, y0 + 0.01, cz, u(10.8), u(0.92), u(0.08), "#f0eee8");
     }
     appendFaces(sink, m.faces);
@@ -246,9 +246,8 @@ function drawGolfCourseDetail(sink: BackdropSink, ground: GroundSink, sq: readon
     }
   }
   // Striped black-and-white golf flagsticks on key putting greens near the clubhouse & 18th hole.
-  const pins: readonly (readonly [number, number])[] = [[-216, -24], [-222, -32], [-234, -44], [-255, 22], [-282, 42]];
   const m = citySolids();
-  for (const [px, pz] of pins) {
+  for (const [px, pz] of PINS) {
     if (!inTile(sq, px, pz)) continue;
     for (let k = 0; k < 6; k++) {
       m.box(px, GROUND_Y + u(k * 0.36), pz, u(0.05), u(0.36), u(0.05), k % 2 === 0 ? "#f7f5f0" : "#1c1f24");
@@ -280,12 +279,12 @@ export function drawDoralDetail(
     drawSecretServiceSuv(sink, -158.6, yRoad + 0.02, -7.8, 0.85, true);
     drawSecretServiceSuv(sink, -163.4, yRoad + 0.02, -16.8, 1.24, true);
     drawSecretServiceSuv(sink, -154.6, yRoad + 0.02, -5.2, 0.25, true);
-    // Leading Miami-Dade Police Interceptor Cruiser & 3 Police Escort Motorcycles clearing the arrival roundabout.
+    // Leading Miami-Dade Police Cruiser & 3 Police Escort Motorcycles clearing the arrival roundabout.
     drawPoliceCruiser(sink, -145.4, yRoad + 0.02, -9.0, -0.45);
     drawPoliceMotorcycle(sink, -142.2, yRoad + 0.02, -11.4, -0.82);
     drawPoliceMotorcycle(sink, -143.2, yRoad + 0.02, -13.6, -1.05);
     drawPoliceMotorcycle(sink, -145.6, yRoad + 0.02, -18.2, -2.15);
-    // Black VIP Delegation Sprinter Vans arriving along the north/east motor court curve.
+    // Black VIP Delegation Passenger Vans arriving along the north/east motor court curve.
     drawVipVan(sink, -149.4, yRoad + 0.02, -22.2, -2.85);
     drawVipVan(sink, -155.8, yRoad + 0.02, -23.4, 2.88);
     const flatEnd = sink.floats / 6;
@@ -310,13 +309,10 @@ export function drawDoralDetail(
   }
 
   // 3. G20 NSSE Security Checkpoints & Road Closures (NW 87th Ave at x=-80 & NW 36th St per Dec 14-15 record).
-  if (inTile(sq, -84.0, 97.0)) drawSecurityCheckpoint(sink, -84.0, 97.0, -2.36, true);
-  if (inTile(sq, -79.0, 118.0)) {
-    drawSecurityCheckpoint(sink, -79.0, 118.0, 1.57, false);
-    drawCharterBus(sink, -78.8, yRoad, 108.0, -1.57);
+  for (const [x, z, turn, tent] of CHECKPOINTS) {
+    if (inTile(sq, x, z)) drawSecurityCheckpoint(sink, x, z, turn, tent);
   }
-  if (inTile(sq, -80.5, -18.0)) drawSecurityCheckpoint(sink, -80.5, -18.0, 1.57, false);
-  if (inTile(sq, -128.0, 146.0)) drawSecurityCheckpoint(sink, -128.0, 146.0, 0, true);
+  if (inTile(sq, -79, 118)) drawCharterBus(sink, -78.8, yRoad, 108.0, -1.57);
 
   // 4. Golf Course Landmarks: Bronze Putting-Green Fountain, Blue Monster Lake Fountains, Golf Carts, Pool & Tennis.
   if (inTile(sq, -227.1, -36.6)) drawGolfBronzeFountain(sink, -227.1, -36.6);
@@ -328,14 +324,14 @@ export function drawDoralDetail(
       drawGolfCart(sink, -204 - i * 1.45, yRoad, -10 - i * 0.85, -0.68);
     }
   }
-  // 5. Marine One VIP Helicopter Landing Zone on the northwest Blue Monster practice lawn.
+  // 5. VIP Helicopter Landing Zone on the northwest Blue Monster practice lawn.
   if (inTile(sq, -268, -72)) {
     const pad = citySolids();
     pad.oval(-268, yRoad, -72, u(10.5), u(10.5), "#545860", 24);
     pad.oval(-268, yRoad + 0.015, -72, u(9.2), u(9.2), "#e8d66a", 24);
     pad.oval(-268, yRoad + 0.025, -72, u(8.6), u(8.6), "#545860", 24);
     appendFaces(sink, pad.faces);
-    drawMarineOneHelicopter(sink, -268, yRoad + 0.03, -72, 0.52);
+    drawVipHelicopter(sink, -268, yRoad + 0.03, -72, 0.52);
   }
 
   drawPoolAndTennis(sink, ground, sq);

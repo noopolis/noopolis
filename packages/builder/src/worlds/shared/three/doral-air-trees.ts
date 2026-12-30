@@ -59,9 +59,9 @@ export class DoralAirTrees {
       const spread = kind < 4 ? 1 : 0.9;
       protos[0]!.computeBoundingSphere();
       list.forEach((t, j) => {
-        const at = new Matrix4().makeTranslation(t.x, GROUND_Y + 0.04, t.z);
-        // No two palms stand the same: a quarter in height, up to six degrees of lean, their own turn, crown and green.
-        const own = kind < 4 ? parkingSlotHash(j * 3 + 1, kind + 41) : 0.5, bend = kind < 4 ? 0.21 : 0, tone = parkingSlotHash(j + 7, kind + 5) - 0.5;
+        const at = new Matrix4().makeTranslation(t.x, GROUND_Y, t.z);
+        // No two palms stand the same: a quarter in height, up to two degrees of lean, their own turn, crown and green.
+        const own = kind < 4 ? parkingSlotHash(j * 3 + 1, kind + 41) : 0.5, bend = kind < 4 ? 0.045 : 0, tone = parkingSlotHash(j + 7, kind + 5) - 0.5;
         rotM.makeRotationFromEuler(tilt.set((parkingSlotHash(j, kind + 13) - 0.5) * bend, t.yaw, (parkingSlotHash(j, kind + 29) - 0.5) * bend, "XZY"));
         const oval = kind < 4 ? 0 : 0.36 * (parkingSlotHash(j * 7 + 1, kind) - 0.5); // no broad crown is round
         sclM.makeScale(t.cr * spread * (1 + oval) * (0.84 + 0.32 * own), t.h * (0.80 + 0.40 * own ** 0.8), t.cr * spread * (1 - oval) * (0.84 + 0.32 * own));

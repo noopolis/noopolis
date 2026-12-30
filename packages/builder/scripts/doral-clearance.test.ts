@@ -1,0 +1,152 @@
+// Check the positions the two renderers actually draw, in metres relative to the fountain.
+import { readFileSync } from "node:fs";
+import { expect, test, vi } from "vitest";
+import { inFootprint, type Point2 } from "../src/worlds/shared/layout/index.ts";
+import { DORAL_PLACEMENTS } from "../src/worlds/shared/three/doral-entrance-placements.ts";
+import { parkingSlotHash } from "../src/worlds/shared/three/doral-aerial-geo.ts";
+import { basins } from "../src/worlds/shared/three/doral-pool.ts";
+import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { useMeasuredDoral } from "../src/worlds/engines/street/layout/doral-venue-test-support.ts";
+import { DetailIndex } from "../src/worlds/engines/street/three/city-detail-index.ts";
+import { LAYERS } from "../src/worlds/engines/street/three/city-ground-layers.ts";
+import { BackdropSink, GroundSink } from "../src/worlds/engines/street/three/city-backdrop-sink.ts";
+import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "../src/worlds/engines/street/three/city-doral-detail.ts";
+import { POOL_SHADES } from "../src/worlds/engines/street/three/doral-umbrellas.ts";
+import * as vehicles from "../src/worlds/engines/street/three/city-doral-vehicles.ts";
+
+type SurveyRoof = { idx: number; ring10: number[] };
+const survey = JSON.parse(readFileSync(new URL("../public/doral-scene/lidar-site.json", import.meta.url), "utf8")) as {
+  roofPolys: SurveyRoof[]; townPolys: SurveyRoof[]; trees: number[]; townTrees: number[]; treeStride: number;
+  cars: number[]; carKinds: number[]; bays: number[]; lamps: number[];
+};
+const rows = (items: number[], stride: number) => Array.from({ length: items.length / stride }, (_, i) => items.slice(i * stride, (i + 1) * stride));
+const metres = ([x, z]: Point2): Point2 => [(x + 151.5) * 2.4, (z + 13.5) * 2.4];
+type Ring = readonly Point2[];
+type Kind = "wall" | "water" | "bridge" | "arrival" | "stand-in" | "outside";
+interface Shape {
+  id: string; kind: Kind; rings: readonly Ring[]; left: number; right: number; low: number; high: number;
+  crown?: Shape | undefined;
+}
+
+function shape(id: string, kind: Kind, rings: readonly Ring[], crown?: Shape): Shape {
+  const xx = rings[0]!.map(p => p[0]), zz = rings[0]!.map(p => p[1]);
+  return { id, kind, rings, left: Math.min(...xx), right: Math.max(...xx), low: Math.min(...zz), high: Math.max(...zz), crown };
+}
+
+function rect([x, z]: Point2, angle: number, length: number, width: number): Ring {
+  const c = Math.cos(angle), s = Math.sin(angle), a = length / 2, b = width / 2;
+  return [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [x + c * u! - s * v!, z + s * u! + c * v!]);
+}
+
+const disc = ([x, z]: Point2, r: number): Ring => Array.from({ length: 24 }, (_, i) =>
+  [x + r * Math.cos(i * Math.PI / 12), z + r * Math.sin(i * Math.PI / 12)]);
+
+function crosses(a: Point2, b: Point2, c: Point2, d: Point2): boolean {
+  const side = (p: Point2, q: Point2, r: Point2) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+}
+
+function overlaps(a: Shape, b: Shape): boolean {
+  if (a.right < b.left || a.left > b.right || a.high < b.low || a.low > b.high) return false;
+  return a.rings.some(r => r.some((p, i) => inFootprint(p, b.rings) ||
+    b.rings.some(s => s.some((q, j) => crosses(p, r.at(i - 1)!, q, s.at(j - 1)!))))) ||
+    b.rings[0]!.some(p => inFootprint(p, a.rings));
+}
+
+function parking(add: (s: Shape) => void): void {
+  const bodies = [[4.9, 1.84], [5.6, 2.1], [5.9, 2.1], [12, 2.56]] as const;
+  const place = (id: string, x: number, z: number, yaw: number, kind: number) =>
+    add(shape(id, "outside", [rect(metres([x, z]), Math.PI / 2 - yaw * Math.PI / 180, ...bodies[kind - 1]!)]));
+  rows(survey.cars, 6).forEach(([x, z, a], i) => place(`car ${i}`, x! / 100, z! / 100, a!, survey.carKinds[i]!));
+  rows(survey.bays, 4).forEach(([x, z, a, kind], j) => {
+    if (!kind || kind === 5) return;
+    const i = 4 * j, jitter = (n: number, k: number) => parkingSlotHash(n, k) - .5;
+    place(`bay ${j}`, x! / 100 + jitter(i * 7 + 3, 11) * .16, z! / 100 + jitter(i, 3) * .16, a! + jitter(i, 17) * 3, kind);
+  });
+}
+
+function roadside(add: (s: Shape) => void): void {
+  const sizes: Record<keyof typeof vehicles, readonly [number, number]> = {
+    drawPresidentialLimo: [5.56, 2.06], drawSecretServiceSuv: [5.7, 2.16], drawPoliceCruiser: [5.25, 2.05],
+    drawPoliceMotorcycle: [2.2, .9], drawVipVan: [5.9, 2.12], drawCharterBus: [12, 2.56], drawRescueAmbulance: [6.4, 2.3],
+    drawGolfCart: [2.65, 1.36], drawVipHelicopter: [16, 5.5],
+  };
+  const map = cityMap("doral"), square = map.bounds;
+  let count = 0;
+  try {
+    for (const role of Object.keys(sizes) as (keyof typeof vehicles)[]) {
+      vi.spyOn(vehicles, role).mockImplementation((_sink, x, _y, z, turn) => {
+        const [u, v] = metres([x, z]);
+        const kind = Math.hypot(u, v) < 35 ? "stand-in" : Math.abs(x + 113) < 3 && Math.abs(z - 34) < 9 ? "bridge" : "outside";
+        add(shape(`${role} ${count++}`, kind, [rect([u, v], turn, ...sizes[role])]));
+      });
+    }
+    drawDoralDetail(new BackdropSink(), new GroundSink(LAYERS), new DetailIndex(map),
+      { square, box: square, ways: [], rails: [], platforms: [], furniture: [], barriers: [], quays: [] });
+  } finally { vi.restoreAllMocks(); }
+  expect(count).toBe(30);
+}
+
+test("all surveyed and staged objects clear one another, the shoreline, pool edges and both wall maps", () => {
+  useMeasuredDoral();
+  const map = cityMap("doral"), items: Shape[] = [], obstructions: Shape[] = [];
+  const add = (s: Shape) => { items.push(s); };
+  for (const b of map.buildings) {
+    if (b.index !== 183) obstructions.push(shape(`house ${b.index}`, "wall", b.rings.map(r => r.map(metres))));
+  }
+  for (const b of [...survey.roofPolys, ...survey.townPolys]) {
+    // The open porte cochere covers a drive, with no enclosing walls.
+    if (b.idx !== 183) obstructions.push(shape(`roof ${b.idx}`, "wall", [rows(b.ring10, 2).map(([x, z]) => metres([x! / 10, z! / 10]))]));
+  }
+  map.water.forEach((body, i) => obstructions.push(shape(`lake ${i}`, "water", body.map(r => r.map(metres)))));
+  basins.forEach((ring, i) => obstructions.push(shape(`pool ${i}`, "water", [ring])));
+  POOL_SHADES.forEach((p, i) => add(shape(`shade ${i}`, "outside", [disc(metres(p), 1.45)])));
+  NETS.forEach((p, i) => add(shape(`net ${i}`, "outside", [rect(metres(p), 0, 10.8, .08)])));
+  PINS.forEach((p, i) => add(shape(`pin ${i}`, "outside", [disc(metres(p), .06)])));
+  for (const [u, v, angle, tent] of CHECKPOINTS) {
+    const [x, z] = metres([u, v]), c = Math.cos(angle), s = Math.sin(angle);
+    const at = (a: number, b: number): Point2 => [x + a * c - b * s, z + a * s + b * c];
+    for (const side of [-1, 1]) {
+      add(shape(`barrier ${u}/${side}`, "outside", [rect(at(0, 9.5 * side), angle, .68, 15.5)]));
+      if (tent) for (const along of [1.4, 6.6]) add(shape(`tent ${u}/${side}/${along}`, "outside", [disc(at(along, side * 2.6), .08)]));
+    }
+  }
+  const [gx, gz] = metres([-94, 86]), turn = -2.36;
+  add(shape("gatehouse", "outside", [rect([gx, gz], turn, 5.2, 3.6)]));
+  for (const offset of [-19.5, 10.5]) add(shape(`gate wing ${offset}`, "outside",
+    [rect([gx - Math.sin(turn) * offset, gz + Math.cos(turn) * offset], turn, 1.2, 7.5)]));
+  parking(add);
+  roadside(add);
+  rows(survey.lamps, 2).forEach(([x, z], i) => add(shape(`lamp ${i}`, "outside", [disc(metres([x! / 10, z! / 10]), .13)])));
+  rows([...survey.trees, ...survey.townTrees], survey.treeStride).forEach(([u, v, h, spread, kind], i) => {
+    const p = metres([u! / 10, v! / 10]), [x, z] = p;
+    if (Math.hypot(x, z) < 60 || Math.hypot(x + 73.2, z - 70.8) < 36) return; // replaced by the two courts
+    const radius = Math.max(2, spread! / 10), palm = kind! < 4;
+    const reach = Math.max(palm ? 1.25 : 1, .59 * radius, palm ? .04 * h! / 10 + .14 * radius : 0);
+    const trunk = Math.max(.24, radius * (palm ? .045 : .055));
+    add(shape(`tree ${i}`, "outside", [disc(p, trunk)], shape(`crown ${i}`, "outside", [disc(p, reach)])));
+  });
+  const sizes: Record<string, readonly [number, number]> = {
+    limousine: [5.56, 2.1], "escort-suv": [5.7, 2.17], "sedan-black": [4.87, 2.03], "suv-black": [5.35, 2.43], "golf-cart": [2.6, 1.3],
+  };
+  for (const { key, part, pos: [x, , z], rotY, crownOnly } of DORAL_PLACEMENTS) {
+    const body = sizes[part];
+    if (body) add(shape(key, "arrival", [rect([x, z], Math.PI / 2 - rotY, ...body)]));
+    if (part.includes("palm") && !crownOnly || part.includes("urn")) add(shape(key, "arrival", [disc([x, z], part.includes("urn") ? .48 : .22)]));
+  }
+  expect(items.length).toBeGreaterThan(3800);
+  const hits: string[] = [];
+  for (const [i, a] of items.entries()) {
+    for (const b of obstructions) {
+      if (b.kind === "water" && a.kind === "bridge") continue; // deck spans the lagoon
+      const footprint = b.kind === "wall" ? a.crown ?? a : a;
+      if (overlaps(footprint, b)) hits.push(`${footprint.id} in ${b.id}`);
+    }
+    for (let j = 0; j < i; j++) {
+      const b = items[j]!;
+      if (a.kind === "arrival" && b.kind === "stand-in") continue; // mutually exclusive
+      if (overlaps(a, b)) hits.push(`${a.id} on ${b.id}`);
+    }
+  }
+  expect(hits).toEqual([]);
+});
