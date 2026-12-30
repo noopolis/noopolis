@@ -9,6 +9,7 @@ import {
 import type { TrafficPlace, TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { roadLaneOffset } from "./street-road-curves.ts";
+import { sideStreetShare } from "./through-traffic.ts";
 
 export interface TrafficRoadNode { readonly index: number; readonly at: Point3; readonly heading: number }
 export interface TrafficRoadLink {
@@ -225,20 +226,22 @@ export function unpackBakedTraffic(
   };
 }
 
+/** The car roads as a session file holds them. */
+export interface SessionTrafficRoadMeta {
+  readonly nodes: string; readonly links: string; readonly offsets?: string | undefined;
+  readonly kerbRadiusU?: number | undefined; readonly mergeTaperRatio?: number | undefined;
+  readonly signalNodes?: Readonly<Record<number, number>> | undefined;
+  /** "1" for each link of a side street, and how much through traffic one takes beside a main street. */
+  readonly sides?: string | undefined; readonly sideShare?: number | undefined;
+}
+
 /** Packs road geometry, per-link lane offsets and local norms into compact session settings metadata. */
 export function packSessionTrafficRoad(
   plan: CityRoadTrafficPlan,
   residentScale: number,
   kerbRadiusU: number,
   mergeTaperRatio: number,
-): {
-  nodes: string;
-  links: string;
-  offsets: string;
-  kerbRadiusU: number;
-  mergeTaperRatio: number;
-  signalNodes?: Record<number, number>;
-} {
+): SessionTrafficRoadMeta {
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const flatNodes: number[] = [], flatLinks: number[] = [], flatOffsets: number[] = [];
   for (const node of plan.nodes) flatNodes.push(round2(node.at[0]), round2(node.at[2]));
@@ -255,6 +258,8 @@ export function packSessionTrafficRoad(
     offsets: flatOffsets.join(","),
     kerbRadiusU: round2(kerbRadiusU),
     mergeTaperRatio: round2(mergeTaperRatio),
+    sides: plan.links.map((link) => (link.section.startsWith("rm/") ? 0 : 1)).join(""),
+    sideShare: round2(sideStreetShare(plan.cityId)),
     ...(Object.keys(signalNodes).length ? { signalNodes } : {}),
   };
 }
