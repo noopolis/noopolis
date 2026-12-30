@@ -1,4 +1,5 @@
 // Repeatable negative controls on a recorded simulation. The original run stays read-only.
+import { readAhead } from "./interaction-availability.ts";
 import { equivalents, readings } from "./interaction-equivalents.ts";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
@@ -135,7 +136,7 @@ const edits: Edit[] = [
     const d = addressedDelivery(t).find(row => row.status === "presented" && row.presentedAfterSec !== null);
     const line = d && t.speech.find(s => s.line === d.line);
     if (!line || !d || d.presentedAfterSec === null) return false;
-    line.estimatedSpeechSec = d.presentedAfterSec + 1;
+    readAhead(line, d.to, d.presentedAfterSec);
     return true;
   } },
   { name: "invent successful action", gate: "complete-turn", change(t) {

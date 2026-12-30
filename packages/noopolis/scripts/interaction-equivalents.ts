@@ -7,7 +7,7 @@ export const equivalents: Control[] = [
   { name: "same events a day later", change(t) {
     if (t.startSec === undefined) return false;
     t.startSec += 86400;
-    for (const rows of [t.state, t.sense, t.action, t.mind, t.tasks, t.transfers, t.stockChanges, t.textPresentations, t.speech]) {
+    for (const rows of [t.state, t.sense, t.action, t.mind, t.tasks, t.transfers, t.stockChanges, t.textPresentations, t.drafts, t.publicSounds, t.speech]) {
       for (const row of rows ?? []) row.t += 86400;
     }
     for (const line of t.speech) if (line.endSec !== undefined) line.endSec += 86400;
@@ -24,7 +24,7 @@ export const equivalents: Control[] = [
   } },
   { name: "rename message identifiers", change(t) {
     if (!t.textPresentations?.some(e => e.messageId)) return false;
-    for (const e of [...t.textPresentations, ...t.speech]) if (e.messageId) e.messageId += "-renamed";
+    for (const e of [...t.textPresentations, ...t.drafts ?? [], ...t.speech]) if (e.messageId) e.messageId += "-renamed";
     return true;
   } },
   { name: "rename handoff identifiers", change(t) {
