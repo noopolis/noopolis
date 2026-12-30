@@ -61,12 +61,14 @@ it("shades both eye surfaces separately from the skin and lashes on every near b
 
 describe("the people files", () => {
   const folder = join(import.meta.dirname, "files");
-  it("hold everybody, small for the street and one file for each near body", () => {
+  it("hold everybody, small for the street, one file for each near body, the joints and the arms of the crews", () => {
+    const show = ["roman-arms-1.bin", "roman-arms-2.bin", "roman-arms-3.bin", "roman-joints.bin"];
     expect(statSync(join(folder, "people.bin")).size).toBeLessThan(5_800_000);
     const near = readdirSync(folder).filter((f) => f !== "people.bin" && f !== "romans.bin");
-    expect(near.sort()).toEqual([...data.persons, ...romans.persons].map((p) => p.id + ".bin").sort());
+    expect(near.sort()).toEqual([...[...data.persons, ...romans.persons].map((p) => p.id + ".bin"), ...show].sort());
     expect(statSync(join(folder, "romans.bin")).size).toBeLessThan(5_500_000);
     for (const file of near) expect(statSync(join(folder, file)).size, file).toBeLessThan(800_000);
+    for (const file of show) expect(statSync(join(folder, file)).size, file).toBeLessThan(150_000);
   });
   it("stay inside their textures, every body with every motion", () => {
     const frames = data.motion.length / 8 / BONES, corners = data.shape.length / 8;

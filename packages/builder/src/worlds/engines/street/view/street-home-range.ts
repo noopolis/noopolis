@@ -6,6 +6,12 @@ import type { StreetCut } from "./street-playback-types.ts";
 export const modernHome = (project: Society): boolean =>
   ["buenos-aires-almagro", "berlin", "amsterdam", "paris", "tokyo", "new-york"].includes(project.worldLayout ?? "");
 
+const couple = ["almagro/mara", "almagro/julian"] as const;
+
+// Bind to the assigned characters, never a project id, a display name or an order.
+export const coupleFlat = (project: Society): boolean =>
+  couple.every(character => project.people.some(person => person.character === character));
+
 function inRange(cut: StreetCut, camera: SceneCamera, lockdown: boolean, check: (m: number) => boolean): boolean {
   const eye = camera.perspective?.eye, beds = cut.inside?.beds;
   if (!beds?.length) return false;

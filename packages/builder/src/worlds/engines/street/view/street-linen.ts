@@ -3,7 +3,7 @@ import { parse } from "yaml";
 import type { NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
-import { modernHome, nearHome, preloadHome } from "./street-home-range.ts";
+import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -22,7 +22,7 @@ function wake(schedule: Schedule, home: string, id: string): number {
 
 export function streetLinen(project: Society, schedule: Schedule) {
   const modern = modernHome(project);
-  const lockdown = project.id === "society-scene-covid-couple";
+  const lockdown = coupleFlat(project);
   const homes = new Map<string, string>();
   let near = false;
   let previous: readonly PlacedBed[] | undefined, previousDay = -1, seed: string | undefined;

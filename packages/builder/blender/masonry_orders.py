@@ -52,20 +52,51 @@ def column(mesh: Masonry, h0: float, h1: float, r: float, cap: float, sides: int
         capital(mesh, r * 0.86, cap, finish)
 
 
+def shaft(mesh: Masonry, r: float, low: float, neck: float) -> None:
+    """Two arrises and the hollow of each flute. The shader eases the depth to zero in the distance."""
+    count = 24 * 3
+    angles = np.repeat(np.arange(24), 3) + np.tile([-.41, 0., .41], 24)
+    angles *= math.tau / 24
+    ring = np.column_stack((np.cos(angles), np.sin(angles)))
+    k = np.arange(count)
+    j = (k + 1) % count
+    side = np.vstack((np.column_stack((k, j, j + count)), np.column_stack((k, j + count, k + count))))
+    loops = [(r, low), (.976 * r, low + (neck - low) * .48), (.86 * r, neck)]
+    points = np.vstack([np.column_stack((ring * radius, np.full(count, h))) for radius, h in loops])
+    normals = np.tile(np.column_stack((ring, np.full(count, .009))), (len(loops), 1))
+    mesh.add(points, np.vstack([side + i * count for i in range(len(loops) - 1)]), normals, "flute")
+    mesh.seed[-1][:] = 2 * (mesh.next_seed // 2) + np.tile(k % 3 == 1, len(loops))
+
+
 def ionic(mesh: Masonry, h0: float, h1: float, r: float, finish: str = "column") -> None:
-    """An Ionic column whose two scrolls look along u, from its foot to the top of its slab."""
+    """An Ionic column with two tori, a fluted shaft and an egg band under the scrolls."""
     mesh.fresh()
-    p, low, neck = 1.36 * r, h0 + 0.92 * r, h1 - 1.05 * r
-    mesh.box(-p, p, -p, p, h0, h0 + 0.26 * r, finish)
-    mesh.lathe([(1.34 * r, h0 + 0.26 * r), (1.38 * r, h0 + 0.40 * r), (1.28 * r, h0 + 0.54 * r), (1.12 * r, h0 + 0.62 * r), (1.20 * r, h0 + 0.80 * r), (1.04 * r, low)], 16, finish, crease=1.0)
-    mesh.lathe([(1.04 * r, low), (r, low + 0.2), (0.985 * r, low + (neck - low) * 0.4), (0.93 * r, low + (neck - low) * 0.72), (0.86 * r, neck)], 16, finish)
-    mesh.lathe([(0.90 * r, neck), (0.90 * r, neck + 0.08), (0.86 * r, neck + 0.1), (0.86 * r, neck + 0.45 * r), (1.12 * r, neck + 0.72 * r)], 16, finish)
-    mesh.box(-1.0 * r, 1.0 * r, -1.06 * r, 1.06 * r, neck + 0.62 * r, neck + 0.90 * r, finish, bottom=True)
+    p, low, neck = 1.36 * r, h0 + .80, h1 - 1.05 * r
+    mesh.box(-p, p, -p, p, h0, h0 + .17, finish)
+    base = [(1.26, .17), (1.36, .20), (1.39, .27), (1.35, .34), (1.10, .45),
+            (1.13, .50), (1.22, .53), (1.26, .60), (1.21, .66), (1.08, .68), (1., .80)]
+    mesh.lathe([(a * r, h0 + h) for a, h in base], 16, finish, crease=1.28)
+    shaft(mesh, r, low, neck)
+    mesh.lathe([(.80 * r, neck), (.93 * r, neck + .028), (.93 * r, neck + .083),
+                (.86 * r, neck + .1), (.86 * r, neck + .28), (1.12 * r, neck + .42)], 16, finish)
+    mesh.box(-r, r, -1.06 * r, 1.06 * r, neck + .39, neck + .90 * r, finish, bottom=True)
+    first = mesh.count
+    for k in range(20):
+        with mesh.at(0, 0, neck, math.tau * k / 20):
+            # The pointed ends rest on the bead. The inner halves lie within the echinus.
+            egg = [(.56, 0, .085), (.56, .075, .205), (.56, .056, .28),
+                   (.56, 0, .302), (.56, -.056, .28), (.56, -.075, .205)]
+            for a, b in zip(egg, egg[1:] + egg[:1]):
+                mesh.face([a, b, (.65, 0, .207)], finish)
     face = Side(mesh, (0, 0), (0, 1))
     for s in (-1.12 * r, 1.12 * r):
-        face.ring(s, neck + 0.48 * r, 0.42 * r, 0.0, 0.98 * r, finish, 10)
-        face.ring(s, neck + 0.48 * r, 0.20 * r, 0.0, 1.05 * r, finish, 8)
-    mesh.box(-1.12 * r, 1.12 * r, -1.2 * r, 1.2 * r, neck + 0.90 * r, h1, finish, bottom=True)
+        face.ring(s, neck + .48 * r, .42 * r, 0., .98 * r, finish, 12)
+        face.ring(s, neck + .48 * r, .32 * r, .27 * r, 1.01 * r, finish, 8)
+        face.ring(s, neck + .48 * r, .14 * r, 0., 1.05 * r, finish, 6)
+    with mesh.at(0, 0, neck):
+        placement = np.column_stack((mesh.turn, mesh.move))
+        mesh.casts.append((first, mesh.count, "ionic", placement.round(6).ravel().tolist()))
+    mesh.box(-1.12 * r, 1.12 * r, -1.2 * r, 1.2 * r, neck + .90 * r, h1, finish, bottom=True)
 
 
 def pilaster(side: Side, s: float, h0: float, h1: float, w: float, out: float, cap: float, finish: str = "stone") -> None:

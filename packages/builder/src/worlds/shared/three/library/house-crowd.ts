@@ -49,8 +49,7 @@ class HouseCrowd implements PeopleDraws {
     for (const rows of this.rows) rows.begin();
     if (frame) this.seats(frame, view, seconds, close);
     const more = this.crowd.emit(close, view, seconds, list, casters);
-    // This card holds the Romans, not the people of a modern city.
-    if (holding.delete(this.canvas)) this.ready = true;
+    this.ready = holding.get(this.canvas) === this.data;
     this.told(this.ready);
     if (this.ready) for (const rows of this.rows) if (rows.send()) list.push(rows.mesh);
     if (frame && this.crowd.waiting()) setTimeout(frame.again, AGAIN);
