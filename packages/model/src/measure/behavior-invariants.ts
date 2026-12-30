@@ -1,5 +1,6 @@
 // Whole-run measures a single-row filter cannot express: failure rates, stillness, room hops and System 2 share.
 // Eval packs name them as a distribution rule's `metric`.
+import { textEvidence } from "./text-evidence.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
 
@@ -135,6 +136,10 @@ function transferIntegrity(trace: BehaviorTrace): MetricReading {
 }
 
 export const TRACE_METRICS = {
+  "text-integrity": (trace: BehaviorTrace) => {
+    const { checked, errors } = textEvidence(trace);
+    return integrity(checked, errors, "matched messages and first presentations");
+  },
   "checkout-integrity": (trace: BehaviorTrace) => {
     const { attempts, errors } = checkoutEvidence(trace);
     return integrity(attempts.length, errors, "recorded checkout attempts");

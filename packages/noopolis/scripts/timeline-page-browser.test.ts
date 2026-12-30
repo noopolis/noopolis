@@ -15,7 +15,9 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
     ...observerTimeline(buildBehaviorTrace({ durationSec: 125, simSecondsPerTick: 1, worldEvents: [
       { tick: 0, minute: 439, kind: "arrive", place: "home", agent: "p" },
       { tick: 8, kind: "say", agent: "p", text: "Where is q today?" },
+      { tick: 15, kind: "task_end", taskId: "a", agent: "p", action: "make coffee", status: "completed" },
       { tick: 62, kind: "say", agent: "q", text: name + " <i>Hi</i>" },
+      { tick: 115, kind: "task_end", taskId: "b", agent: "p", action: "make coffee", status: "completed" },
       { tick: 121, kind: "verb", agent: "p", verb: "take", ok: false, result: "Nothing here." },
     ] })),
   });
@@ -35,6 +37,10 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   expect(await events.textContent()).toContain("No matching");
   await page.locator("#jump").click();
   expect(await events.textContent()).toContain("Nothing here");
+  await page.locator("#first").click();
+  expect(await events.locator(".marked time").first().textContent()).toBe("07:19:15");
+  await page.locator("#last").click();
+  expect(await events.locator(".marked time").first().textContent()).toBe("07:20:55");
   await page.locator("#metric").selectOption({ index: 4 });
   expect(await page.locator("#compare .value").first().textContent()).toBe("—");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

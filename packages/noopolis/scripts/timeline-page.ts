@@ -46,6 +46,8 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #events p{padding:3px 4px;overflow-wrap:anywhere;font-size:13px}#events p:first-child{padding-top:0}
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
 #events .action{color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
+#pairs{margin-top:11px;padding-block:9px;border-block:1px solid var(--line)}#pair{max-width:100%;flex:1;min-width:min(100%,250px)}
+#pairs button{font-size:12px;font-variant-numeric:tabular-nums}#events .marked{box-shadow:inset 3px 0 var(--walk);padding-left:9px}
 details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 @media(max-width:510px){.metric{font-size:12px;gap:7px;grid-template-columns:minmax(70px,30%) 1fr auto}
 #names{font-size:11px}.nav{gap:5px}.nav button{padding:5px 7px}h2{font-size:15px}}
@@ -56,6 +58,8 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <p id="result"></p><div id="legend" class="legend"></div>
 <div id="view"><div id="names"></div><div id="scroll"><div id="map"></div></div></div>
 <p class="guide">Columns count minutes from the start. Pick one or use the arrow keys. Color shows one event or activity per person. Hover for the counts.</p>
+<div id="pairs" hidden><div class="row"><strong>Review together</strong><select id="pair" aria-label="Related moments"></select>
+<button id="first"></button><button id="last"></button></div><p class="guide">Follow either time to compare the two moments. These are leads for review. A repeat may be intentional.</p></div>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
 <button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
 <p id="details" aria-live="polite"></p><div id="events" tabindex="0" aria-label="Observed events in this minute"></div>

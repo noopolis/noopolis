@@ -15,7 +15,7 @@ function actorMinute() {
 export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(trace)) {
   const start = traceStart(trace), step = trace.simSecondsPerTick;
   const people = new Set<string>();
-  for (const source of [trace.body?.spans ?? [], trace.speech, trace.sense, trace.state, trace.action, trace.tasks ?? []]) {
+  for (const source of [trace.body?.spans ?? [], trace.speech, trace.sense, trace.textPresentations ?? [], trace.state, trace.action, trace.tasks ?? []]) {
     for (const e of source) if (e.agent && !e.agent.startsWith("place:")) people.add(e.agent);
   }
   const cast = [...people].sort();
@@ -64,6 +64,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
       distance: p.distance, reference: p.reference?.counts ?? null })),
     references: c.referenceOnsets, fast: c.reciprocal.wouldExceed240.length, reciprocal: c.reciprocal.samples,
+    texts: { sent: audit.texts.records.length, checked: audit.texts.checked, errors: audit.texts.errors.length,
+      unlinked: audit.texts.unlinked, presented: audit.texts.records.filter(r => r.status === "presented").length },
     addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
@@ -71,7 +73,20 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null).length,
     attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
   };
-  return { summary, cast, minutes };
+  const pair = (row: { earlier: number; t: number }, label: string) => ({
+    label, first: { index: minute(row.earlier), clock: formatClock(row.earlier) },
+    last: { index: minute(row.t), clock: formatClock(row.t) },
+  });
+  const review = audit.review;
+  const pairs = [
+    ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
+    ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after speaking in person")),
+    ...review.recurringQuestions.map(r => pair(r, r.agent + " asked about “" + r.shared.join(", ") + "” twice · hearing " + r.replyHeard)),
+    ...review.pickupRetries.map(r => pair(r, r.attempts + " failed pickups of " + r.item)),
+    ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),
+    ...review.whereabouts.map(r => pair(r, r.agent + " asked about " + r.other + " after speaking")),
+  ].filter(r => minutes[r.first.index] && minutes[r.last.index]).sort((a, b) => a.last.index - b.last.index);
+  return { summary, cast, minutes, pairs };
 }
 
 export type ObserverTimeline = ReturnType<typeof observerTimeline>;

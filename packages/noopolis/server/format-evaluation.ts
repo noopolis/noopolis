@@ -4,7 +4,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const ev = report.evaluation;
   const { embodiment, transfers, review, checkout, conversation, actions, activity, decisions, questions } = report.audit;
   const onset = conversation.onsetSec;
-  const { itemHistory } = report.audit;
+  const { itemHistory, texts } = report.audit;
   const inventory: Record<string, number> = {};
   for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
   const lines = [
@@ -31,6 +31,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       return `    ${b.item} ${b.note} — ${last?.clock} ${last?.kind} at ${last?.place}, ${b.observedAfterSec}s to cutoff`;
     }),
     `  Review cues — repeated failed pickups ${review.pickupRetries.length}, interface language after refusal ${review.interfaceSpeech.length}, whereabouts after contact ${review.whereabouts.length}`,
+    ...(texts.records.length ? [`  Texts sent ${texts.records.length}, verified presentations ${texts.checked - texts.errors.length}, unknown ${texts.records.filter(r => r.status === "unknown").length}, no recorded presentation ${texts.records.filter(r => r.status === "no-presentation-recorded").length}, inconsistencies ${texts.errors.length}, unlinked presentations ${texts.unlinked}`] : []),
+    ...review.textsAfterContact.slice(0, 3).map(r => `    ${r.clock} ${r.agent} texted ${r.to} — ${r.text.slice(0, 105)} | ${r.contact.clock} ${r.contact.agent} at ${r.contact.place} — ${r.contact.text.slice(0, 105)}`),
+    ...review.recurringQuestions.slice(0, 3).map(r => `    ${r.clock} ${r.agent} question to ${r.to} shares “${r.shared.join(", ")}” with one at ${r.earlierAt} and a response at ${r.responseAt} (hearing ${r.replyHeard})`),
+    ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
     ...review.pickupRetries.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups of ${r.item} by ${r.people.join(", ")} in ${r.durationSec}s`),
     ...review.interfaceSpeech.slice(0, 3).map(r => `    ${r.clock} ${r.agent} after ${r.verb} ${r.item} — ${r.text.slice(0, 120)}`),
     ...review.whereabouts.slice(0, 3).map(r => `    ${r.clock} ${r.agent} about ${r.other}, ${r.afterSec}s after contact — ${r.text.slice(0, 120)}`),

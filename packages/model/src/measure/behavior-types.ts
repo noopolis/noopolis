@@ -92,6 +92,7 @@ export interface MindEvent {
 }
 
 export interface SpeechEvent {
+  messageId?: string;
   line?: string;
   to?: string;
   heardBy?: Record<string, string>;
@@ -119,7 +120,12 @@ export interface TransferEvent {
   item: string; from: string; to: string; transferId: string;
 }
 
+export interface TextPresentation {
+  t: number; seq: number; clock: string; agent: string; from: string; text: string; messageId: string; via: "read" | "prompt";
+}
+
 export interface BehaviorTrace {
+  textPresentations?: TextPresentation[];
   openingAccountIds?: string[];
   transfers?: TransferEvent[];
   stockChanges?: GoodsChange[];

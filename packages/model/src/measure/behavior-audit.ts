@@ -1,4 +1,5 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
+import { textEvidence } from "./text-evidence.ts";
 import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
@@ -200,7 +201,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     review: reviewOpportunities(trace),
-    checkout: checkoutEvidence(trace),
+    texts: textEvidence(trace), checkout: checkoutEvidence(trace),
     transfers, itemHistory: followItems(trace, transfers.records),
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),

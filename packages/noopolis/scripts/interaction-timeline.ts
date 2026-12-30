@@ -17,8 +17,8 @@ const runs: TimelineRun[] = [];
 for (const path of positionals) {
   const { trace, manifest } = await readBehaviorRun(path);
   const { coverage, failedGates, missingEvidence, passed, packId } = evaluateBehaviorPack(pack, trace);
-  const { summary, cast, minutes } = observerTimeline(trace);
-  const run = { name: basename(path), summary, cast, minutes, coverage, failedGates, missingEvidence, passed, packId };
+  const { summary, cast, minutes, pairs } = observerTimeline(trace);
+  const run = { name: basename(path), summary, cast, minutes, pairs, coverage, failedGates, missingEvidence, passed, packId };
   if (values.out) runs.push(run);
   if (values.summary) {
     const { itemHistory, ...totals } = summary;

@@ -6,7 +6,7 @@ import { stockChange } from "./item-follow-through.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
 import {
-  type GoodsChange, type TaskEvent,
+  type GoodsChange, type TaskEvent, type TextPresentation,
   type TransferEvent,
   type ActionEvent,
   type BehaviorTrace,
@@ -106,6 +106,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     heardByLine.set(line, stats);
   }
 
+  const textPresentations: TextPresentation[] = [];
   const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
   const state: StateEvent[] = [];
   const sense: SenseEvent[] = [];
@@ -170,9 +171,10 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     if (agent && (kind === "home-action" || kind === "task_end" || (kind === "used" && ev.instant !== true && (finite(ev.durationSec) || str(ev.room))))) {
       tasks.push(taskEvent(ev, { agent, place: evPlace, room: evRoom, clock, seq, t: seconds }));
     }
-    if (agent && (kind === "bank" || kind === "unpacked")) {
-      stockChanges.push(...stockChange(ev, { agent, t: seconds, seq, clock, place: evPlace }));
-    }
+    if (agent && (kind === "bank" || kind === "unpacked")) stockChanges.push(...stockChange(ev, { agent, t: seconds, seq, clock, place: evPlace }));
+    if (agent && kind === "phone-presented" && (ev.via === "prompt" || ev.via === "read")) textPresentations.push({
+      agent, t: seconds, seq, clock, messageId: str(ev.messageId), from: str(ev.from), text: str(ev.text), via: ev.via,
+    });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
       transfers.push({ kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item),
         ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
@@ -354,6 +356,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       speech.push({
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
         called: [...new Set(called.get(str(ev.line)))], line: str(ev.line), to: str(ev.to), heardBy: Object.fromEntries(listeners.get(str(ev.line)) ?? []),
+        ...(kind === "phone" && str(ev.messageId) && { messageId: str(ev.messageId) }),
         ...(finite(ev.estimatedSpeechSec) && ev.estimatedSpeechSec > 0 && { estimatedSpeechSec: ev.estimatedSpeechSec }),
         ...(finite(ev.endSec) && ev.endSec >= seconds && { endSec: ev.endSec }),
         volume, text, words, sameRoomAwake, isSolo: kind === "say" && volume === "normal" && sameRoomAwake === 0,
@@ -385,7 +388,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   }
   return {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
-    tasks, transfers, stockChanges, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    tasks, transfers, stockChanges, textPresentations, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

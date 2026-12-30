@@ -216,3 +216,26 @@ it("checks paid baskets against distinct ledger entries and distinguishes ordina
   expect(check(success, debit).errors).toHaveLength(1);
   expect(check({ ...debit, agent: "b" }, success).errors).toHaveLength(1);
 });
+
+it("surfaces a follow-up after contact and preserves a partially heard response to a repeated question", () => {
+  const speech = (tick: number, who: string, to: string, text: string, band: string) => [
+    at(tick, "say", { agent: who, to, line: String(tick), text }),
+    at(tick, "heard", { agent: to, band, line: String(tick), called: true }),
+  ];
+  const { review } = auditBehavior(seen([
+    ...speech(1, "a", "b", "Any deliveries?", "clear"),
+    ...speech(3, "b", "a", "No deliveries today.", "partial"),
+    ...speech(7, "a", "b", "Did we get any deliveries?", "clear"),
+    at(9, "phone", { to: "b", text: "Was wondering how you're doing." }),
+    at(12, "phone", { to: "c", text: "Will you be in?" }),
+  ]));
+  expect(review.recurringQuestions).toMatchObject([{ shared: ["deliveries"], replyHeard: "partial" }]);
+  expect(review.textsAfterContact).toMatchObject([{ to: "b", afterSec: 2, contact: { clock: "00:00:07" } }]);
+});
+
+it("distinguishes an interrupted preparation from doing the same preparation twice", () => {
+  const finish = (tick: number, status: string) => at(tick, "task_end", { taskId: "task-" + tick, status, action: "make coffee", prop: "kettle" });
+  const { review } = auditBehavior(seen([finish(1, "completed"), finish(3, "interrupted"),
+    at(5, "bank", { action: "pay basket in cash", goods: [{ label: "coffee", count: 1 }] }), finish(12, "completed")]));
+  expect(review.repeatedPreparation).toMatchObject([{ agent: "a", afterSec: 11, interveningPurchaseOrReceipt: true }]);
+});

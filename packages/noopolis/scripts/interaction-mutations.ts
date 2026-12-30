@@ -16,6 +16,13 @@ const edits: Edit[] = [
       return true;
     },
   })),
+  { name: "early text", gate: "text-receipt", change(t) {
+    const seen = t.textPresentations?.find(e => e.messageId && t.speech.some(s => s.messageId === e.messageId));
+    const sent = seen && t.speech.find(s => s.messageId === seen.messageId);
+    if (!seen || !sent) return false;
+    seen.t = sent.t - 1;
+    return true;
+  } },
   { name: "read ahead", gate: "body-consistency", change(t) {
     const d = addressedDelivery(t).find(row => row.status === "presented" && row.presentedAfterSec !== null);
     const line = d && t.speech.find(s => s.line === d.line);

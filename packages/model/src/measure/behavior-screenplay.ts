@@ -161,13 +161,17 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
       lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (belief revised: ${m.agent} [${m.winner}] = "${clipText(m.text, 140)}")` });
     }
   }
+  for (const row of trace.textPresentations ?? []) {
+    if (!inWindow(row.t, "")) continue;
+    lines.push({ participants: [row.agent], t: row.t, seq: row.seq, place: "", text: `${row.clock} [phone] *${row.agent} is shown a text from ${row.from}*` });
+  }
   for (const sp of trace.speech) {
     if (!inWindow(sp.t, sp.place)) continue;
     const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
     const heard = Object.entries(sp.heardBy ?? {}).map(([who, band]) => who + " " + band).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ participants: [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    lines.push({ participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
   return lines.sort((a, b) => a.t - b.t || a.seq - b.seq);

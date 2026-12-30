@@ -28,7 +28,7 @@ function pickupRetries(trace: BehaviorTrace) {
   return groups.flatMap(rows => {
     const first = rows[0], last = rows.at(-1);
     if (!first || !last || rows.length < 2) return [];
-    return [{ item: first.item, place: first.place, clock: first.clock, durationSec: last.t - first.t, attempts: rows.length,
+    return [{ earlier: first.t, t: last.t, item: first.item, place: first.place, clock: first.clock, durationSec: last.t - first.t, attempts: rows.length,
       people: [...new Set(rows.map(row => row.agent))], details: rows.map(({ agent, clock, room, result }) => ({ agent, clock, room, result })) }];
   });
 }
@@ -41,7 +41,7 @@ function interfaceSpeech(trace: BehaviorTrace) {
   return trace.speech.flatMap(line => {
     if (!mentions.test(line.text)) return [];
     const attempt = failed.findLast(a => a.agent === line.agent && order(a, line) < 0 && line.t - a.t <= 15);
-    return attempt ? [{ agent: line.agent, clock: line.clock, text: line.text, attemptedAt: attempt.clock,
+    return attempt ? [{ earlier: attempt.t, t: line.t, agent: line.agent, clock: line.clock, text: line.text, attemptedAt: attempt.clock,
       place: attempt.place, verb: attempt.verb, item: attempt.item || attempt.to, result: attempt.result }] : [];
   });
 }
@@ -65,7 +65,7 @@ function whereabouts(trace: BehaviorTrace) {
         const name = normalize(other);
         if (!name || !["where is ", "wheres ", "have you seen ", "did you see ", "donde esta ", "viste a "].some(prefix => text.includes(" " + prefix + name + " "))
           && ![" in ", " here ", " home ", " around "].some(s => text.includes(" is " + name + s))) continue;
-        rows.push({ agent: line.agent, other, clock: line.clock, text: line.text, contactAt: contact.clock,
+        rows.push({ earlier: contact.t, t: line.t, agent: line.agent, other, clock: line.clock, text: line.text, contactAt: contact.clock,
           contactPlace: contact.place, afterSec: line.t - contact.t });
       }
     }
@@ -77,7 +77,76 @@ function whereabouts(trace: BehaviorTrace) {
   return rows;
 }
 
+/** Show a text alongside the last clear, directed meeting. A follow-up by phone can be entirely normal. */
+function textsAfterContact(trace: BehaviorTrace) {
+  const recent = new Map<string, SpeechEvent>();
+  const rows = [];
+  const pair = (a: string, b: string) => JSON.stringify([a, b].sort());
+  for (const line of trace.speech) {
+    if (!line.to) continue;
+    const id = pair(line.agent, line.to);
+    if (line.kind === "say" && line.heardBy?.[line.to] === "clear") recent.set(id, line);
+    if (line.kind !== "phone") continue;
+    const meeting = recent.get(id);
+    if (!meeting || line.t - meeting.t > 3600) continue;
+    rows.push({ earlier: meeting.t, t: line.t, clock: line.clock, agent: line.agent, to: line.to, text: line.text, afterSec: line.t - meeting.t,
+      contact: { agent: meeting.agent, clock: meeting.clock, place: meeting.place, text: meeting.text } });
+  }
+  return rows;
+}
+
+/** Two questions sharing vocabulary with a reply in between. Lexical overlap is weaker than identical intent. */
+function recurringQuestions(trace: BehaviorTrace) {
+  const ignored = new Set("what whats where when which would could should have there here that this they them your about going just okay with from were been will then over still right also some youre youve dont want need know como donde esta para pero algo".split(" "));
+  const topics = (line: SpeechEvent) => {
+    const names = normalize(line.agent + " " + line.to).split(" ");
+    const clauses = line.text.match(/[^.!?？]+[?？]/gu) ?? [];
+    return new Set(normalize(clauses.join(" ")).split(" ").filter(w => w.length >= 4 && !ignored.has(w) && !names.includes(w)));
+  };
+  const questions = new Map<string, { asked: SpeechEvent; response?: SpeechEvent }>();
+  const rows = [];
+  for (const line of trace.speech) {
+    if (line.kind !== "say" || !line.to) continue;
+    const prior = questions.get(JSON.stringify([line.to, line.agent]));
+    if (prior && !prior.response) prior.response = line;
+    if (!/[?？]/u.test(line.text) || line.heardBy?.[line.to] !== "clear") continue;
+    const id = JSON.stringify([line.agent, line.to]);
+    const old = questions.get(id);
+    if (old?.response && line.t - old.asked.t <= 300) {
+      const before = topics(old.asked);
+      const responseWords = new Set(normalize(old.response.text).split(" "));
+      const same = normalize(old.asked.text) === normalize(line.text);
+      const shared = [...topics(line)].filter(w => before.has(w) && (same || responseWords.has(w)));
+      if (shared.length) rows.push({ earlier: old.asked.t, t: line.t, agent: line.agent, to: line.to, clock: line.clock, text: line.text, shared,
+        earlierAt: old.asked.clock, earlierQuestion: old.asked.text, responseAt: old.response.clock, response: old.response.text,
+        replyHeard: old.response.heardBy?.[line.agent] ?? "unconfirmed" });
+    }
+    questions.set(id, { asked: line });
+  }
+  return rows;
+}
+
+/** A repeated preparation may be for a second person or a different batch. Preserve both completion times. */
+function repeatedPreparation(trace: BehaviorTrace) {
+  const previous = new Map<string, NonNullable<BehaviorTrace["tasks"]>[number]>();
+  const rows = [];
+  for (const e of trace.tasks ?? []) {
+    if (e.kind !== "completed" || !/^(?:wipe groceries|unpack|make|cook|heat food|write list|set table)\b/iu.test(e.label)) continue;
+    const id = JSON.stringify([e.agent, e.place, e.room, normalize(e.label)]);
+    const prior = previous.get(id);
+    if (prior && prior.taskId !== e.taskId && e.t - prior.t <= 600) {
+      const added = (trace.stockChanges ?? []).some(s => s.agent === e.agent && s.kind === "purchased" && order(s, prior) > 0 && order(s, e) < 0);
+      const taken = (trace.transfers ?? []).some(t => t.agent === e.agent && t.kind === "take" && order(t, prior) > 0 && order(t, e) < 0);
+      rows.push({ earlier: prior.t, t: e.t, agent: e.agent, clock: e.clock, place: e.place, label: e.label, priorAt: prior.clock,
+        afterSec: e.t - prior.t, interveningPurchaseOrReceipt: added || taken });
+    }
+    previous.set(id, e);
+  }
+  return rows;
+}
+
 /** Screens to direct a reviewer, never thresholds for how quiet, sociable or successful a person ought to be. */
 export function reviewOpportunities(trace: BehaviorTrace) {
-  return { pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace) };
+  return { pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
+    textsAfterContact: textsAfterContact(trace), recurringQuestions: recurringQuestions(trace), repeatedPreparation: repeatedPreparation(trace) };
 }

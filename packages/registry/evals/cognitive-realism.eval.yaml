@@ -76,6 +76,14 @@ rules:
     metric: checkout-integrity
     gate: true
 
+  - id: text-receipt
+    name: Texts shown to recipients match a prior send to that person
+    kind: distribution
+    category: epistemic
+    stream: speech
+    metric: text-integrity
+    gate: true
+
   - id: physical-transfer
     name: A recorded receipt matches one deposit or direct offer
     kind: distribution

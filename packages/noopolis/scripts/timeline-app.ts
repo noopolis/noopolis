@@ -72,7 +72,7 @@ export function timelineApp() {
     }
   };
   let current = 0;
-  const show = (i: number, focus = false) => {
+  const show = (i: number, focus = false, mark = "") => {
     const r = picked(), m = r.minutes[i];
     if (!m) return;
     current = i;
@@ -98,9 +98,12 @@ export function timelineApp() {
     for (const { text: s } of relevant) {
       const line = el("p", "", s.includes("(failed:") ? "fault" : s.includes("] *") ? "action" : "");
       line.append(el("time", s.slice(0, 8)), s.slice(9).replace(/\*$/u, "").replace("] *", "] "));
+      if (mark && s.startsWith(mark)) line.classList.add("marked");
       transcript.append(line);
     }
     transcript.scrollTop = 0;
+    const marked = transcript.querySelector(".marked");
+    if (marked) transcript.scrollTop = marked.getBoundingClientRect().top - transcript.getBoundingClientRect().top - 20;
   };
   function load() {
     chart();
@@ -133,6 +136,20 @@ export function timelineApp() {
       map.append(b);
     });
     get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
+    const selector = get<HTMLSelectElement>("pair");
+    get("pairs").hidden = !r.pairs.length;
+    selector.replaceChildren(...r.pairs.map((row, j) => new Option((j + 1) + " · " + row.label)));
+    const link = () => {
+      const row = r.pairs[selector.selectedIndex];
+      if (!row) return;
+      for (const which of ["first", "last"] as const) {
+        const point = row[which], button = get(which);
+        button.textContent = (which === "first" ? "Earlier " : "Later ") + point.clock;
+        button.onclick = () => { person.selectedIndex = 0; show(point.index, false, point.clock); };
+      }
+    };
+    selector.onchange = link;
+    link();
     get("stock").hidden = !m.itemHistory.length;
     items.replaceChildren();
     for (const line of m.itemHistory) {
