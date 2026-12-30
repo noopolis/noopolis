@@ -50,6 +50,11 @@ vec3 folded(vec3 N,vec3 P,vec2 uv){
   if(d==0.) return N;
   return normalize((T*e.x+B*e.y)*inversesqrt(d)+N*sqrt(max(0.,1.-dot(e,e))));
 }
+// Two cloths meet in one clean line: where their shares cross, a pixel wide, however coarse the picture is.
+vec2 woven(vec2 w){
+  float all=w.x+w.y,wide=fwidth(w.y); if(all<.5||wide<=0.) return w;
+  float cut=clamp((w.y-.5*all)/max(wide,.04)+.5,0.,1.); return all*vec2(1.-cut,cut);
+}
 vec4 strandInk(){
   float c=vStrand.x,t=vStrand.y,ao=vStrand.z,mel=vStrand.w,fill=vWide.y,card=vWide.z,cut=1.-c*c;
   vec3 ramp=mix(toneRoot,toneTip,smoothstep(.04,.86,t));

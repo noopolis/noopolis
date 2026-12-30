@@ -3,15 +3,15 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { sitsIn, sitting, sizeOf, type Shown } from "./figure.ts";
 import { loadPeopleFile } from "./files-node.ts";
-import { BONES, FRAMES_ACROSS, laySeats, MOTION_WIDTH, readNear, readPeople, type LibraryPerson, type PeopleData, type Range } from "./pack.ts";
+import { BONES, FRAMES_ACROSS, cornerOf, laySeats, MOTION_WIDTH, readNear, readPeople, type LibraryPerson, type PeopleData, type Range } from "./pack.ts";
 
 let romans: PeopleData;
 beforeAll(async () => { romans = await readPeople((await loadPeopleFile("romans"))!); });
 const shown = (sits: number): Shown => ({ a: 0, b: 0, mix: 0, hand: undefined, back: undefined, sits });
 
 /** A corner of the far shape where the body holds it in a frame, metres. */
-function placeIn({ shape, motion, span }: PeopleData, corner: number, frame: number): [number, number, number] {
-  const c = corner * 8, far = (v: number): number => v / 65535 * span[1] + span[0], p = [far(shape[c]! & 65535), far(shape[c]! >>> 16), far(shape[c + 1]! & 65535)] as const, out: [number, number, number] = [0, 0, 0];
+function placeIn({ shape, motion, span }: PeopleData, [own, c]: readonly [number, number], frame: number): [number, number, number] {
+  const far = (v: number): number => v / 65535 * span[1] + span[0], p = [far(shape[own]! & 65535), far(shape[own]! >>> 16), far(shape[own + 1]! & 65535)] as const, out: [number, number, number] = [0, 0, 0];
   for (let k = 0; k < 4; k++) {
     const weight = (shape[c + 4]! >>> 8 * k & 255) / 255, bone = shape[c + 3]! >>> 8 * k & 255;
     if (!weight) continue;
@@ -43,20 +43,20 @@ describe("clothes on a seat", () => {
     const moves = [[1, 0, -1], [2, 1, 0], [-3, 0, 0], [4, 4, 4], [-4, -4, -4]], packed = new Uint8Array(30);
     moves.flatMap((row) => row.map((v, i) => { const d = v - (row[i - 1] ?? 0); return (d << 1 ^ d >> 31) & 65535; })).forEach((v, i) => { packed[i] = v & 255; packed[15 + i] = v >> 8; });
     const { shape: out, corners, persons } = laySeats(shape, 4, [{ id: "a", falls: 1, levels: [one, none, none, none] } as unknown as LibraryPerson, { id: "b", levels: [one, none, none, none] } as unknown as LibraryPerson], packed);
-    const place = (i: number) => [out[i * 8]! & 65535, out[i * 8]! >>> 16, out[i * 8 + 1]! & 65535], turn = (i: number) => [out[i * 8 + 1]! << 8 >> 24, out[i * 8 + 1]! >> 24];
-    expect(corners).toBe(8);
-    expect(persons[0]!.seats![0]).toEqual([4, 4]); expect(persons[1]!.seats).toBeUndefined();
-    expect([4, 5, 6, 7].map(place)).toEqual([[116, 232, 252], [1000, 65535, 0], [116, 232, 252], [0, 6, 7]]);
-    expect(turn(4)).toEqual([32, -32]);
-    expect([4, 5, 6, 7].map((i) => out[i * 8 + 2])).toEqual([70, 71, 72, 73]);
-    expect([0, 1, 2, 3].map(place)).toEqual([[100, 200, 300], [1000, 65535, 0], [100, 200, 300], [5, 6, 7]]);
+    const at = (sits: boolean, i: number) => cornerOf({ shape: out }, sits ? persons[0]!.seats![0][0] : 0, i), place = (sits: boolean) => (i: number) => { const [c] = at(sits, i); return [out[c]! & 65535, out[c]! >>> 16, out[c + 1]! & 65535]; }, turned = at(true, 0)[0] + 1;
+    expect(corners).toBe(7); // eight texels, three for the seated corners and one for each empty size
+    expect(persons[0]!.seats![0]).toEqual([-8, 4]); expect(persons[1]!.seats).toBeUndefined();
+    expect([0, 1, 2, 3].map(place(true))).toEqual([[116, 232, 252], [1000, 65535, 0], [116, 232, 252], [0, 6, 7]]);
+    expect([out[turned]! << 8 >> 24, out[turned]! >> 24]).toEqual([32, -32]);
+    expect([0, 1, 2, 3].map((i) => out[at(true, i)[1] + 2])).toEqual([70, 71, 72, 73]);
+    expect([0, 1, 2, 3].map(place(false))).toEqual([[100, 200, 300], [1000, 65535, 0], [100, 200, 300], [5, 6, 7]]);
   });
   it("hang together in every size: no side of a triangle grows long on the seat, nothing is under the floor", () => {
     const falls = romans.persons.filter((p) => p.seats), { shape, span } = romans, far = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
     const rest = (c: number): number[] => [shape[c * 8]! & 65535, shape[c * 8]! >>> 16, shape[c * 8 + 1]! & 65535].map((v) => v / 65535 * span[1]);
     expect(falls.length).toBeGreaterThan(8);
     for (const p of falls) for (const [size, [first, count]] of p.seats!.entries()) {
-      const at = Array.from({ length: count }, (_, i) => placeIn(romans, first + i, p.clips["sit"]![0])), stood = p.levels[size]![0];
+      const at = Array.from({ length: count }, (_, i) => placeIn(romans, cornerOf(romans, first, i), p.clips["sit"]![0])), stood = p.levels[size]![0];
       const torn = at.filter((a, i) => { const j = i % 3 === 2 ? i - 2 : i + 1, was = far(rest(stood + i), rest(stood + j)); return far(a, at[j]!) > Math.max(was * 1.5, was + .06) + .05; });
       expect(torn.length, `${p.id} size ${size}`).toBe(0);
       expect(Math.min(...at.map(([, y]) => y)), p.id).toBeGreaterThan(-.06);

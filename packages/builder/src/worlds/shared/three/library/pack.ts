@@ -6,7 +6,7 @@ export type Triple = readonly [number, number, number];
 export type Clip = readonly [first: number, frames: number, step: number, walk: number, things: { readonly hand?: Held; readonly back?: Held }];
 /** Which thing, the bone it hangs on, its size. */
 export type Held = readonly [thing: number, on: number, size: number];
-/** The first corner and how many. */
+/** The first corner and how many. Of a seated size (`laySeats`) it is minus its first texel. */
 export type Range = readonly [first: number, count: number];
 
 export interface LibraryPerson {
@@ -87,36 +87,43 @@ export function layShape(packed: Uint32Array, corners: number): Uint32Array {
   return out;
 }
 
-/** The seated shapes behind the standing ones: the same corners at other places. Each distinct place of a size is stored once,
- *  in the order its corners name it: how far it moves in steps of 16, then the way out, all as changes with the sign in the
- *  lowest bit, first the low bytes of all numbers, then the high ones. */
+/** The seated shapes behind the standing ones. A seated size is a texel with the first standing corner, then two corners a
+ *  texel: only their places and the way out, all the rest is read from the standing corner. Its range starts at minus that
+ *  texel. In the file each distinct place of a size is stored once, in the order its corners name it: how far it moves in
+ *  steps of 16, then the way out, all as changes with the sign in the lowest bit, first the low bytes, then the high ones. */
 export function laySeats(shape: Uint32Array, corners: number, persons: readonly LibraryPerson[], packed: Uint8Array): { shape: Uint32Array; corners: number; persons: LibraryPerson[] } {
   const high = packed.length / 2, each = high / 5, moves = new Int16Array(high);
   for (let k = 0; k < 5; k++) for (let i = 0, value = 0; i < each; i++) {
     const change = packed[k * each + i]! | packed[high + k * each + i]! << 8;
     moves[k * each + i] = value += change >> 1 ^ -(change & 1);
   }
-  let end = corners, from = 0;
-  const more = persons.reduce((n, p) => p.falls ? n + p.levels.reduce((sum, [, count]) => sum + count, 0) : n, 0);
-  const out = new Uint32Array(rows((corners + more) * 2, SHAPE_WIDTH) * 4), to = (value: number) => Math.min(65535, Math.max(0, value));
+  let end = corners * 2, from = 0;
+  const texels = (count: number): number => 1 + Math.ceil(count / 2);
+  const more = persons.reduce((n, p) => p.falls ? n + p.levels.reduce((sum, [, count]) => sum + texels(count), 0) : n, 0);
+  const out = new Uint32Array(rows(end + more, SHAPE_WIDTH) * 4), to = (value: number) => Math.min(65535, Math.max(0, value));
   out.set(shape.subarray(0, corners * 8));
   const seated = (first: number, count: number): Range => {
     const met = new Map<number, number>(), start = end;
-    for (let i = 0; i < count; i++, end++) {
-      const a = (first + i) * 8, xy = out[a]!, z = out[a + 1]! & 65535, key = xy * 65536 + z;
+    out[start * 4] = first; end += texels(count);
+    for (let i = 0; i < count; i++) {
+      const a = (first + i) * 8, c = (start + 1) * 4 + i * 2, xy = out[a]!, z = out[a + 1]! & 65535, key = xy * 65536 + z;
       let at = met.get(key);
       if (at === undefined) met.set(key, at = from + met.size);
       const by = (k: number) => moves[k * each + at]!, turn = (k: number) => Math.min(127, Math.max(-127, by(k) * 8)) & 255;
-      out.copyWithin(end * 8, a, a + 8);
-      out[end * 8] = (to((xy & 65535) + by(0) * 16) | to((xy >>> 16) + by(1) * 16) << 16) >>> 0;
-      out[end * 8 + 1] = (to(z + by(2) * 16) | turn(3) << 16 | turn(4) << 24) >>> 0;
+      out[c] = (to((xy & 65535) + by(0) * 16) | to((xy >>> 16) + by(1) * 16) << 16) >>> 0;
+      out[c + 1] = (to(z + by(2) * 16) | turn(3) << 16 | turn(4) << 24) >>> 0;
     }
     from += met.size;
-    return [start, count];
+    return [-start, count];
   };
   // One size after the other, in the order the places are stored.
   const seats = ([a, b, c, d]: LibraryPerson["levels"]): LibraryPerson["levels"] => [seated(...a), seated(...b), seated(...c), seated(...d)];
-  return { persons: persons.map((p) => p.falls ? { ...p, seats: seats(p.levels) } : p), shape: out, corners: end };
+  return { persons: persons.map((p) => p.falls ? { ...p, seats: seats(p.levels) } : p), shape: out, corners: Math.ceil(end / 2) };
+}
+
+/** Where a corner of a range is stored: the number that holds its place, and the one its bones and colours count from. */
+export function cornerOf({ shape }: Pick<PeopleData, "shape">, first: number, i: number): readonly [place: number, rest: number] {
+  return first < 0 ? [(1 - first) * 4 + i * 2, (shape[-first * 4]! + i) * 8] : [(first + i) * 8, (first + i) * 8];
 }
 
 export async function readPeople(bytes: Uint8Array): Promise<PeopleData> {
