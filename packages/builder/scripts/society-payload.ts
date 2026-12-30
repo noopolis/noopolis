@@ -1,10 +1,11 @@
 // The parts of the mind payload a society uses, typed once. Each comes from Daimon, Mneme or Moltnet unchanged.
+import type { ProviderWait } from "./society-retry.ts";
 export type BrowserEngine = "transformers" | "webllm";
 /** What a mind run needs to reach one model. Keys travel only to the mind worker. */
 export type RunModel =
   | { source: "test"; ref: string; provider: string; model: string }
   | { source: "hosted"; ref: string; provider: string; model: string; key: string }
-  | { source: "endpoint"; ref: string; provider: string; model: string; baseUrl: string; key: string; headers?: Record<string, string> | undefined; historyWakes?: number | undefined }
+  | { source: "endpoint"; ref: string; provider: string; model: string; baseUrl: string; key: string; headers?: Record<string, string> | undefined; historyWakes?: number | undefined; providerWait?: ProviderWait | undefined }
   | { source: "browser"; ref: string; provider: string; model: string; engine: BrowserEngine; dtype?: string | undefined };
 export interface ToolResult { content: { type: string; text?: string }[]; details: unknown }
 export interface AgentTool { name: string; execute: (id: string, params: object) => Promise<ToolResult> }

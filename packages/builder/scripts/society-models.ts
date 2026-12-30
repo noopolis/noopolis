@@ -3,6 +3,7 @@
 import { hash, type AgentMindSpec, type MindPlace } from "./society-bodies.ts";
 import { boundedHistory, chatStream, compactWakeHistory, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatMessage, type ChatReply, type ChatTool, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
+import { retryAfterMs, sendWithBackoff, type ProviderWait } from "./society-retry.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { RunModel, SocietyModule, StreamFn } from "./society-payload.ts";
 
@@ -45,6 +46,7 @@ export interface EndpointOptions {
   historyWakes?: number | undefined;
   /** Retry attempts on transient HTTP 429/5xx or network errors (defaults to 3 on real `fetch`, 0 on custom test `send`). */
   retries?: number | undefined;
+  providerWait?: ProviderWait | undefined;
   /** When true, ends a wake locally (0 tokens) right after a terminal verb (`say`/`wait`/`go`/`leave`) or max rounds,
    * avoiding wasted closing-narration HTTP turns and Anthropic cache busts, and compacts verbose tool descriptions. */
   fastClose?: boolean | undefined;
@@ -79,14 +81,6 @@ export function parseEndpointUsage(raw: EndpointUsage | undefined): ChatReply["u
 }
 
 const supportsPromptCacheKey = (model: string): boolean => /^(?:gpt-|o[134](?:-|$)|codex)/i.test(model);
-
-const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
-const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
-  if (signal?.aborted) { reject(signal.reason ?? Error("Aborted")); return; }
-  const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
-  const onAbort = (): void => { clearTimeout(timer); reject(signal?.reason ?? Error("Aborted")); };
-  signal?.addEventListener("abort", onAbort, { once: true });
-});
 
 const COMPACT_DESC: Readonly<Record<string, string>> = {
   read: "Check older history (new speech, signs, texts, and Agora posts arrive in wakes automatically).",
@@ -214,22 +208,17 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     const bodyText = JSON.stringify(hooks ? await hooks.payload(payload) : payload);
     const url = baseUrl.replace(/\/+$/, "") + "/chat/completions";
     const headers = { ...options?.headers, "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) };
-    let response: Response | undefined;
-    let lastErr: unknown;
-    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-      try {
-        response = await send(url, { method: "POST", headers, body: bodyText, ...(signal && { signal }) });
-        if (response.ok || !RETRY_STATUS.has(response.status) || attempt === maxRetries) break;
-        await response.text().catch(() => "");
-      } catch (error) {
-        lastErr = error;
-        if (signal?.aborted || attempt === maxRetries) throw error;
-      }
-      await sleep(500 * Math.pow(2, attempt), signal);
-    }
-    if (!response) throw lastErr instanceof Error ? lastErr : Error("Endpoint request failed.");
+    const response = await sendWithBackoff(send, url, { method: "POST", headers, body: bodyText, ...(signal && { signal }) },
+      maxRetries, options?.providerWait);
     await hooks?.response(response.status, headerRecord(response.headers));
-    if (!response.ok) throw Error("The endpoint answered " + response.status + ": " + (await response.text()).slice(0, 200));
+    if (!response.ok) {
+      const pause = retryAfterMs(response);
+      if (pause) {
+        await response.body?.cancel().catch(() => undefined);
+        throw Error("The endpoint answered " + response.status + " (retry after " + Math.ceil(pause / 1000) + "s)");
+      }
+      throw Error("The endpoint answered " + response.status + ": " + (await response.text()).slice(0, 200));
+    }
     const body = await response.json() as { usage?: EndpointUsage; choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
     const parsedUsage = parseEndpointUsage(body.usage);
     const usage = parsedUsage && { usage: parsedUsage };
@@ -288,7 +277,7 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
       return {
         model: endpointModel(run), key: run.key,
         stream: () => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
-          endpointComplete(run.baseUrl, run.key, run.model, fetch, { ...(run.headers && { headers: run.headers }), ...(historyWakes && { historyWakes }), fastClose: true })),
+          endpointComplete(run.baseUrl, run.key, run.model, fetch, { headers: run.headers, historyWakes, providerWait: run.providerWait, fastClose: true })),
       };
     }
     case "browser": {

@@ -83,6 +83,20 @@ For the second reading, floor start times to a one-second grid. Join consecutive
 
 For both readings, each of the eight development and eight reserved originals was closer to the reference than either extreme alteration. One alteration imposed a minimum of eight words per segment and one capped every segment at three words. These deliberately large distortions test sensitivity at the extremes. A closer distribution can still describe banal, nonsensical or badly timed talk. A household with an errand to complete may differ from a dinner party. Do not enforce a word limit, give a credit for brevity or turn distance into a realism score.
 
+## Running a live comparison
+
+Use the same model, scene, seed, duration, tick size and deliberation settings in each pair. Record independent repeats because a seed controls the environment but cannot force identical model completions.
+
+```sh
+node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts run society/scene-covid-couple \
+  --endpoint "$URL" --model "$MODEL" --out "$RUN" --seed almagro-example \
+  --start-minute 560 --ticks 1080 --sim-seconds-per-tick 1 --beat-ticks 1 \
+  --llm-agents all --mind-preset deep --psyche jungian --deliberation adaptive \
+  --provider-wait-sec 7200
+```
+
+The last option allows up to 7,200 seconds of extended wall-clock pauses requested by a provider through `Retry-After` on HTTP 429 or 503. Overlapping pauses share the budget. The simulated clock stays fixed. The default only permits short transient retries. A persistent error, or a pause exceeding the budget, fails the run and leaves no sealed recording. Keep failed attempts in the experiment log. Deliberate model latency via `--sim-latency-ms` is a different experiment that advances the world before actions land.
+
 ## Testing a change against a recording
 
 ```sh

@@ -160,6 +160,35 @@ test("run parses endpoint options, explains usage and distinguishes invalid argu
   assert.ok(stderr.mock.calls.every(([text]) => !String(text).includes("secret")));
 });
 
+test("provider pauses hold the clock and a rate limit beyond budget never seals a run", async (t) => {
+  const root = await scratch(t);
+  const request = vi.spyOn(globalThis, "fetch");
+  t.onTestFinished(() => { request.mockRestore(); });
+  const limit = (s: number) => new Response("do not echo private diagnostic", { status: 429, headers: { "retry-after": String(s) } });
+  const config = { ...options, ticks: 2, model: { kind: "endpoint", baseUrl: "https://example.invalid/v1", model: "test" } } as const;
+  const args = [target, "--endpoint", config.model.baseUrl, "--model", "test", "--provider-wait-sec"];
+  assert.equal(parseRunArgs([...args, "900"]).providerWaitSec, 900);
+  for (const value of ["0", "-1", "300.5", "86401"]) assert.throws(() => parseRunArgs([...args, value]));
+  assert.throws(() => parseRunArgs([target, "--test-model", "--provider-wait-sec", "1"]));
+  request.mockImplementation(async () => limit(6068));
+  await assert.rejects(runHeadlessSociety({ ...config, outDir: path.join(root, "failed"), providerWaitSec: 1 }),
+    /^Error: Model call failed at tick 0 \(HTTP 429, retry after 6068s\)$/u);
+  assert.deepEqual(await readdir(root), []);
+  const waits: number[] = [];
+  vi.useFakeTimers({ toFake: ["Date"] });
+  t.onTestFinished(() => { vi.useRealTimers(); });
+  request.mockResolvedValueOnce(limit(6068)).mockImplementation(async () => Response.json({ choices: [{ message: { content: "Quiet." } }] }));
+  const delayed = await runHeadlessSociety({ ...config, outDir: path.join(root, "after"), providerWaitSec: 6068,
+    onProviderWait: sec => { waits.push(sec); vi.setSystemTime(Date.now() + sec * 1000); } });
+  const plain = await runHeadlessSociety({ ...config, outDir: path.join(root, "before") });
+  assert.deepEqual(waits, [6068]);
+  assert.equal(delayed.usage.providerWaitMs, 6068000);
+  assert.equal(plain.usage.providerWaitMs, undefined);
+  assert.equal(delayed.manifest.framesCount, 2);
+  const frames = (dir: string) => readFile(path.join(dir, WORLD_FRAMES_RELATIVE_PATH), "utf8");
+  assert.equal(await frames(delayed.outDir), await frames(plain.outDir));
+}, 30000);
+
 test("a failed endpoint call exits 1 without sealing the run or printing credentials", async (t) => {
   const root = await scratch(t);
   const out = path.join(root, "failed");

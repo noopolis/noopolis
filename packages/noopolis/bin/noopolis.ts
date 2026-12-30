@@ -25,7 +25,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n" +
   "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n" +
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
-  "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>])\n" +
+  "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>] [--provider-wait-sec N])\n" +
   "                    [--council-mode always|selective] [--history-wakes N] [--start-minute N] [--llm-agents ids|all]\n" +
   "                    [--mind-preset lite|everyday|deep] [--psyche none|jungian|bdi|ifs|big5] [--deliberation s1|adaptive|s2]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
@@ -84,7 +84,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     args: argv, allowPositionals: true,
     options: {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
-      caller: string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
+      caller: string, "provider-wait-sec": string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
       "mind-preset": string, psyche: string, deliberation: string,
       "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "sim-latency-ms": string, "include-private": { type: "boolean" },
     },
@@ -97,7 +97,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
   if (values.days && values.ticks) throw Error("Choose either --days or --ticks.");
   let model: HeadlessOptions["model"];
   if (values["test-model"]) {
-    if (values.endpoint || values.model || values["api-key"]) throw Error("--test-model cannot be combined with endpoint options.");
+    if (values.endpoint || values.model || values["api-key"] || values["provider-wait-sec"]) throw Error("--test-model cannot be combined with endpoint options.");
     model = { kind: "test" };
   } else {
     if (!values.endpoint || !values.model) throw Error("Choose --test-model or supply both --endpoint and --model.");
@@ -106,6 +106,11 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     model = { kind: "endpoint", baseUrl: values.endpoint, model: values.model, ...(values["api-key"] && { apiKey: values["api-key"] }) };
   }
   const options: HeadlessOptions = { target, model };
+  if (values["provider-wait-sec"] !== undefined) {
+    const n = Number(values["provider-wait-sec"]);
+    if (!/^\d+$/u.test(values["provider-wait-sec"]) || n < 1 || n > 86400) throw Error("Expected 1..86400 for --provider-wait-sec.");
+    options.providerWaitSec = n;
+  }
   if (values.seed) options.seed = values.seed;
   if (values.out) options.outDir = values.out;
   if (values.caller) options.caller = values.caller;
@@ -168,12 +173,15 @@ async function run(argv: string[]): Promise<number> {
   }
   try {
     const { runHeadlessSociety } = await import("../server/headless-run.ts");
-    const { outDir, privateDir, manifest, usage } = await runHeadlessSociety(options);
+    const { outDir, privateDir, manifest, usage } = await runHeadlessSociety({ ...options,
+      onProviderWait: seconds => process.stderr.write(`Provider requested a pause of ${seconds}s. Simulation clock held.\n`),
+    });
     process.stdout.write(`Run: ${outDir}\nTicks: ${manifest.ticks}\nFrames: ${manifest.framesCount}\n`);
     if (usage.calls > 0) {
       const pct = (usage.cacheHitRate * 100).toFixed(1);
       process.stdout.write(`Calls: ${usage.calls} | Tokens: in=${usage.inputTokens} out=${usage.outputTokens} cacheRead=${usage.cacheReadTokens} (${pct}%)\n`);
     }
+    if (usage.providerWaitMs) process.stdout.write(`Provider holds: ${usage.providerWaitMs}ms\n`);
     if (privateDir) process.stdout.write(`Private: ${privateDir}\n`);
     return 0;
   } catch (error) {

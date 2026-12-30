@@ -39,6 +39,7 @@ export interface HeadlessUsageSummary {
   /** The simulated latency per call and the ticks it held minds back, when a run asks for it. */
   latencyMs?: number;
   latencyTicks?: number;
+  providerWaitMs?: number;
 }
 
 export interface HeadlessOptions {
@@ -55,6 +56,9 @@ export interface HeadlessOptions {
   mindConfig?: MindConfigInput;
   caller?: string;
   historyWakes?: number;
+  /** Total extra wall-clock holds for 429/503 Retry-After responses. Off by default. */
+  providerWaitSec?: number;
+  onProviderWait?: (seconds: number) => void;
   model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string };
   includePrivate?: boolean;
   /** Simulated time each model call takes, in milliseconds: the world moves on and the answer lands late, as in the
@@ -62,13 +66,15 @@ export interface HeadlessOptions {
   simLatencyMs?: number;
 }
 
-const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOptions, "caller" | "historyWakes">): RunModel => choice.kind === "test"
+const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOptions, "caller" | "historyWakes" | "providerWaitSec" | "onProviderWait">): RunModel => choice.kind === "test"
   ? { source: "test", ref: "faux/faux-1", provider: "faux", model: "faux-1" }
   : {
     source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl,
     key: choice.apiKey ?? process.env["SUBSCRIPTIONS_PROXY_KEY"] ?? process.env["OPENAI_API_KEY"] ?? "",
     headers: { "X-Caller": options.caller ?? process.env["NOOPOLIS_CALLER"] ?? "noopolis" },
     historyWakes: options.historyWakes ?? 16,
+    ...(options.providerWaitSec && { providerWait: { limitMs: options.providerWaitSec * 1000, reservedMs: 0, untilMs: 0,
+      ...(options.onProviderWait && { onWait: options.onProviderWait }) } }),
   };
 
 async function design(target: string): Promise<{ project: Society; root: string }> {
@@ -230,7 +236,10 @@ async function execute(options: HeadlessOptions) {
   const seed = options.seed ?? project.id, beatTicks = options.beatTicks ?? 1;
   const outDir = path.resolve(options.outDir ?? path.join(root, RUNS_RELATIVE_DIR, randomUUID()));
   const { settings, input, simSecondsPerTick, totalTicks } = compile(project, options, seed);
+  if (options.providerWaitSec !== undefined && (options.model.kind !== "endpoint" || !Number.isSafeInteger(options.providerWaitSec)
+    || options.providerWaitSec < 1 || options.providerWaitSec > 86400)) throw Error("Expected a provider wait budget of 1..86400 seconds for an endpoint.");
   const model = runModel(options.model, options);
+  const waitStats = () => model.source === "endpoint" && model.providerWait?.reservedMs ? { providerWaitMs: model.providerWait.reservedMs } : {};
   const councilMode: CouncilMode = options.councilMode ?? (options.model.kind === "endpoint" ? "selective" : "always");
   const info = { projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
   const byPurpose: Record<string, number> = {};
@@ -288,8 +297,9 @@ async function execute(options: HeadlessOptions) {
             if (typeof tok.cacheWrite === "number") cacheWriteTokens += tok.cacheWrite;
           }
           if (call.stop === "error" || call.stop === "aborted" || call.error) {
-            const status = typeof call.error === "string" && /^The endpoint answered (\d{3})/u.exec(call.error)?.[1];
-            throw Error("Model call failed at tick " + result.frame.tick + (status ? " (HTTP " + status + ")" : ""));
+            const match = typeof call.error === "string" ? /^The endpoint answered (\d{3})(?: \(retry after (\d+)s\))?/u.exec(call.error) : null;
+            const status = match ? " (HTTP " + match[1] + (match[2] ? ", retry after " + match[2] + "s" : "") + ")" : "";
+            throw Error("Model call failed at tick " + result.frame.tick + status);
           }
         }
         // Recorded once the tick's minds have settled, so tick 0 already shows who is asleep and in which room.
@@ -315,7 +325,7 @@ async function execute(options: HeadlessOptions) {
       const councilsFile = privateFiles.find((file) => file.path === "organization/private/noopolis/councils.jsonl");
       if (councilsFile) measure.ingestCouncils(councilsFile.text);
       const usageSummary: HeadlessUsageSummary = {
-        calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+        ...waitStats(), calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
         cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
         totalMs: Math.round(totalMs), byPurpose, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
       };
@@ -328,7 +338,7 @@ async function execute(options: HeadlessOptions) {
     return files;
   });
   const usage: HeadlessUsageSummary = {
-    calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+    ...waitStats(), calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
     cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
     totalMs: Math.round(totalMs), byPurpose, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
   };
