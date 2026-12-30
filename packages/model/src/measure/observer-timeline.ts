@@ -91,6 +91,20 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · itemized " + r.unpackedUnits + ", inventory added " + r.pantryUnits)),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
+    ...c.questionWindows.filter(w => w.afterOnsetSec > 30).flatMap(w => {
+      const related = [];
+      if (w.firstText) related.push(pair({ earlier: w.earlier, t: w.firstText.t },
+        w.agent + " asked · " + w.to + " texted " + (w.firstText.to || "someone") + " " + (w.firstText.t - w.earlier) + "s later"));
+      if (w.firstAction) related.push(pair({ earlier: w.earlier, t: w.firstAction.t },
+        w.agent + " asked · " + w.to + " · " + w.firstAction.verb + " " + (w.firstAction.t - w.earlier) + "s later"));
+      const closed = w.status === "address-back" ? "next address back" : w.status === "new-question" ? "new question" : "recording ends";
+      const when = w.status === "end-of-recording" ? Math.max(w.from, w.until - (step ?? 1)) : w.until;
+      related.push(pair({ earlier: w.earlier, t: when }, w.agent + " → " + w.to + " · " + w.afterOnsetSec + "s until " + closed
+        + " · after presentation " + w.togetherSec + "s together, " + w.apartSec + "s apart"
+        + (w.asleepSec ? ", " + w.asleepSec + "s asleep" : "") + (w.unknownSec ? ", " + w.unknownSec + "s unknown" : "")
+        + (w.unknownSec && w.listenerElsewhereSec ? " · " + w.to + " outside original room " + w.listenerElsewhereSec + "s" : "")));
+      return related;
+    }),
     ...c.duringTasks.delayedAtCompletion.flatMap(r => r.nextSpeech === null ? [] : [pair({ earlier: r.from, t: r.nextSpeech },
       r.agent + " spoke to " + r.other + " near task completion, " + r.afterSec + "s after " + r.kind + " cue")]),
     ...review.taskMentions.flatMap(r => r.attempts.map(a => pair({ earlier: r.t, t: a.t },

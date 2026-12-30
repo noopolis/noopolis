@@ -1,3 +1,4 @@
+import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
 import { promptEvidence } from "./hearing-evidence.ts";
@@ -157,7 +158,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
     continuousReferenceOnsets: compareOnsets(continuous, step),
     byLength: switchLoad(switches),
     referenceOnsets: compareOnsets(switches.map(s => s.onset), step),
-    switches, directed, questions: directed.filter(q => q.question),
+    switches, directed, questions: directed.filter(q => q.question), questionWindows: questionWindows(trace, directed),
   };
 }
 
