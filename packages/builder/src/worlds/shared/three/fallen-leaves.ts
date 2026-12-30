@@ -115,9 +115,12 @@ export const pitEarthChunk = `vec3 pitEarth(vec3 c,vec2 p,float px){
   c=mix(c,vec3(.42,.40,.36)*(.7+.5*hash(floor(g*34.)+9.)),step(.93,stone)*near*.8);
   float grows=smoothstep(.56,.74,noise(g*1.35+31.)*.5+noise(g*5.3)*.5);
   if(grows>.01){
-    float way=noise(g*2.2)*6.3;
-    vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
-    float blade=mix(.5,noise(q*vec2(26.,120.))*.6+noise(q.yx*vec2(31.,105.)+7.)*.4,near);
+    float blade=.5;
+    if(near>0.){
+      float way=noise(g*2.2)*6.3;
+      vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
+      blade=mix(.5,noise(q*vec2(26.,120.))*.6+noise(q.yx*vec2(31.,105.)+7.)*.4,near);
+    }
     vec3 green=mix(vec3(.07,.11,.05),vec3(.18,.25,.11),smoothstep(.3,.75,blade));
     green=mix(dot(green,vec3(.3,.59,.11))*vec3(1.15,1.02,.72),green,.45+.55*seasonGreen);
     c=mix(c,green,grows*mix(.5,smoothstep(.3,.5,blade+.3*grows-.12),near));
@@ -132,9 +135,12 @@ export const lawnChunk = `vec3 lawnGround(vec3 c,vec2 p,float px){
   float w=px*2.4,near=1.-smoothstep(.012,.06,w),broad=noise(g*.33)*.6+noise(g*1.3+7.)*.4,tuft=noise(g*5.3)*.55+noise(g*14.)*.45;
   c=mix(dot(c,vec3(.3,.59,.11))*vec3(.72,.93,.62),c*vec3(.84,.93,.95),.3);
   c*=mix(vec3(.82,.88,.74),vec3(1.14,1.12,1.),smoothstep(.2,.8,broad))*mix(1.,.62+.76*tuft,1.-smoothstep(.05,.25,w));
-  float way=noise(g*1.1)*9.;
-  vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
-  float blade=noise(q*vec2(24.,130.))*.55+noise(q.yx*vec2(28.,110.)+7.)*.45;
+  float blade=.5;
+  if(near>0.){
+    float way=noise(g*1.1)*9.;
+    vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
+    blade=noise(q*vec2(24.,130.))*.55+noise(q.yx*vec2(28.,110.)+7.)*.45;
+  }
   c*=mix(vec3(1.),mix(vec3(.5,.56,.46),vec3(1.5,1.44,1.3),smoothstep(.25,.78,blade)),near);
   // Moss where it is damp, straw where it is dry.
   c=mix(c,c*vec3(.93,.98,.62),.7*smoothstep(.62,.74,noise(g*.8+41.)));
