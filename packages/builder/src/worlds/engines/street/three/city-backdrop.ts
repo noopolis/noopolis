@@ -250,6 +250,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings, ...(facadeMode === 2 && { ironRails: true }) },
     }),
     ...(map.city === "berlin" && { shopFronts: { city: map.city, bounds: map.bounds } }),
+    ...(map.city === "amsterdam" && { roofPhotos: { city: map.city } }),
     ...(city?.definition.plates && { plates: city.definition.plates }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),

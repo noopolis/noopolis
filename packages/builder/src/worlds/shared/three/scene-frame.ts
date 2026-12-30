@@ -185,6 +185,7 @@ export interface BackdropDraw {
   groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
   shopFronts?: ShopFrontSpec;
+  roofPhotos?: RoofPhotoSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
@@ -202,6 +203,11 @@ export interface HouseColorSpec {
 export interface ShopFrontSpec {
   readonly city: string;
   readonly bounds: readonly [number, number, number, number];
+}
+
+// Streamed aerial roof photos and 3D roof bodies loaded lazily in Detailed look (roof-photos.ts).
+export interface RoofPhotoSpec {
+  readonly city: string;
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.
