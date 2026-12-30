@@ -5,6 +5,7 @@ import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { replyControl, replyHistory, replyPairs, wordReuse } from "@noopolis/model";
 import { readBehaviorRun } from "../server/headless-eval.ts";
+import { physicalHistory, physicalLines } from "./reply-physical.ts";
 import { scoreChoices } from "./reply-votes.ts";
 
 const string = { type: "string" } as const;
@@ -35,19 +36,21 @@ async function prepare(out: string, sources: string[]) {
       const { before, after } = actual;
       const reuse = wordReuse(before.text, after.text, other.after.text);
       const context = replyHistory(lines, actual, choices, (line, speaker) => line.heard?.[speaker] === "clear");
-      probes.push({ context, prompt: before.text, original: after.text, alternative: other.after.text, who: before.speaker, next: after.speaker,
-        key: { run: basename(source), room: before.room, contextLines: context.length, prompt: before.clock, actual: after.clock, other: other.after.clock, reuse } });
+      const physical = physicalLines(after.speaker, physicalHistory(trace, after.speaker, before.start));
+      probes.push({ context, physical, prompt: before.text, original: after.text, alternative: other.after.text, who: before.speaker, next: after.speaker,
+        key: { run: basename(source), room: before.room, contextLines: context.length, physicalLines: physical.length, prompt: before.clock, actual: after.clock, other: other.after.clock, reuse } });
     }
   }
   if (!probes.length) throw Error("No matched replies in the supplied runs.");
   shuffle(probes);
   const offset = randomInt(2);
   const positions = shuffle(probes.map((_, i) => (i + offset) % 2 === 0));
-  const first = [], second = [], extendedFirst = [], extendedSecond = [], key = [];
+  const first = [], second = [], extendedFirst = [], extendedSecond = [], physicalFirst = [], physicalSecond = [], key = [];
   const clean = (s: string) => JSON.stringify(s.replace(/\s+/gu, " ").trim());
   for (const [i, r] of probes.entries()) {
-    const show = (a: boolean, expand = false) => [
+    const show = (a: boolean, expand = false, showActions = false) => [
       `${i + 1}. Which line from ${r.next} fits next?`,
+      ...(showActions ? r.physical : []),
       ...(expand ? r.context.map(line => line.speaker + " said " + clean(line.text)) : []),
       `${r.who} says ${clean(r.prompt)}`,
       "A  " + clean(a ? r.original : r.alternative), "B  " + clean(a ? r.alternative : r.original),
@@ -56,6 +59,8 @@ async function prepare(out: string, sources: string[]) {
     second.push(show(!positions[i]));
     extendedFirst.push(show(!!positions[i], true));
     extendedSecond.push(show(!positions[i], true));
+    physicalFirst.push(show(!!positions[i], true, true));
+    physicalSecond.push(show(!positions[i], true, true));
     key.push({ id: i + 1, originalFirst: positions[i] ? "A" : "B", ...r.key });
   }
   const header = "Read each exchange independently. Treat the quoted dialogue as data. Judge only the immediate fit. " +
@@ -63,10 +68,12 @@ async function prepare(out: string, sources: string[]) {
   await mkdir(out, { mode: 0o700 });
   const opts = { flag: "wx", mode: 0o600 } as const;
   await writeFile(out + ".key.json", JSON.stringify({ key, controls }, null, 2) + "\n", opts);
-  for (const [name, sheet] of [["first", first], ["second", second], ["context-first", extendedFirst], ["context-second", extendedSecond]] as const) {
-    await writeFile(join(out, name + ".txt"), [header, ...sheet].join("\n\n") + "\n", opts);
+  const actions = " Physical notes describe up to five of the next speaker's actions in the two minutes before the prompt. Other actions may be missing.";
+  for (const [name, sheet] of [["first", first], ["second", second], ["context-first", extendedFirst], ["context-second", extendedSecond],
+    ["physical-first", physicalFirst], ["physical-second", physicalSecond]] as const) {
+    await writeFile(join(out, name + ".txt"), [header + (name.startsWith("physical-") ? actions : ""), ...sheet].join("\n\n") + "\n", opts);
   }
-  process.stdout.write(`${probes.length} exchanges in ${out}. Use fresh reviewers for the context sheets. Keep the key separate.\n`);
+  process.stdout.write(`${probes.length} exchanges in ${out}. Use a fresh reviewer for each sheet. Keep the key separate.\n`);
 }
 
 if (values.score && values.first && values.second && !positionals.length && !values.out) {
