@@ -3,7 +3,9 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { StoneMesh, type StoneArrays } from "./carved-stone-mesh.ts";
 import { openStonePack } from "./carved-stone-pack.ts";
+import { carvedStoneFragment } from "./carved-stone-shader.ts";
 import { CarvedStones, levelOf, type OwnStage } from "./carved-stone.ts";
+import { nightModelLitChunk } from "./lamp-field.ts";
 
 /** Six times the volume a closed body holds; positive when all its triangles look outward. */
 const volume = ({ position: p, index }: StoneArrays): number => {
@@ -72,4 +74,8 @@ it("sends the places of its stones again only when a look around changes who is 
   expect(first.at).toEqual([-4, 0, 4]); expect(again).toEqual(first);
   expect(aside.count).toBeLessThan(3); expect(back.at).toEqual([-4, 0, 4]);
   stones.dispose();
+});
+
+it("a carved stone is as bright at night as the seats it stands between", () => {
+  for (const shader of [nightModelLitChunk, carvedStoneFragment]) expect(shader).toMatch(/#if[^\n]*NIGHT_LAMPS[^#]*nightModelGain\(\);[^#]*#endif/);
 });

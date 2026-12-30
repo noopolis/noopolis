@@ -188,5 +188,9 @@ void main(){
   vec3 way=reflect(-V,N),mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.4,way.y))*mix(1.,.05,nightGlow);
   lit=mix(lit,mirror*sky,shine*(.08+.5*rim)*sky);
   if(sunShadowParams.x>=-.5)lit+=sunColor*pow(max(dot(N,normalize(V+sunDir)),0.),30.)*shine*.6*shadowVis*sky*(1.-nightGlow);
-  fragColor=vec4(skyTint(nightFront(lit,ink*sky,frontSpill(skyWorld,N)*sky,.6)),1.);
+  vec3 c=nightFront(lit,ink*sky,frontSpill(skyWorld,N)*sky,.6);
+#ifdef NIGHT_LAMPS
+  c*=nightModelGain();
+#endif
+  fragColor=vec4(skyTint(c),1.);
 }`;
