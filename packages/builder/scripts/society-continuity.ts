@@ -102,12 +102,19 @@ export function recentExperience(world: World, id: string, minute: number, prese
   const physical: string[] = [], remarks: string[] = [], errands: string[] = [];
   const record = world.record, place = world.placeOf(id);
   const errand = (place?.kind === "shop" && !world.isStaff(id, place)) || world.of(id).items.some(isGroceryItem);
-  const messages: string[] = [];
+  const messages: string[] = [], routines = new Map<string, string>();
   let purchases = 0, handled = 0;
   for (let i = record.length - 1; i >= 0; i--) {
     const e = record[i];
     if (!e || e.kind === "session" || ago(minute, e.minute) > 180) break;
     if (e.agent !== id || (e.kind === "phone-presented" && e.via === "prompt" && e.minute === minute && e.tick === world.currentTick())) continue;
+    // A short personal reminder survives a change of room or five intervening
+    // actions. An aborted routine or another person's trip leaves no such cue.
+    if (e.kind === "task_end" && e.status === "completed" && typeof e.action === "string" &&
+        /^(brush teeth|wash face|take shower)$/.test(e.action) && ago(minute, e.minute) <= 30) {
+      if (!routines.has(e.action)) routines.set(e.action, e.time + " you finished " + e.action);
+      continue;
+    }
     if (errand && e.kind === "phone-presented") {
       if (messages.length < 2) messages.push(e.time + " " + episodicNote(world, e));
       continue;
@@ -133,7 +140,7 @@ export function recentExperience(world: World, id: string, minute: number, prese
       remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
     }
   }
-  return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
+  return [...physical.reverse(), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
 }
 
 /** What the speaker can estimate by distance. Do not reveal the identities or hearing of

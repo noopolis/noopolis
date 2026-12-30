@@ -5,26 +5,31 @@ import type { HomeTask } from "./society-task-state.ts";
 const flexible = new Set(["applaud", "eat", "read", "write", "use laptop", "practice", "play", "watch", "draw", "sketch", "rest", "sew mask", "hem"]);
 const resumable = new Set([...flexible, "write list", "cut cardboard", "tune"]);
 resumable.delete("applaud"); // A fresh act, never a request to finish earlier applause.
+// Leaving the bathroom ends the routine. A second choice starts a fresh action.
+const personal = new Map([["brush teeth", 5], ["take shower", 30]]);
 const minutesPattern = /\s+for\s+(\d+)\s*(?:m|min(?:ute)?s?)\.?$/;
 
 export function workPeriod(action: string, requested: string, fallback: number) {
   const match = minutesPattern.exec(requested);
   if (!match && /\s+for\s+[+\-.\d]/.test(requested)) return { error: "Give a whole number of minutes, e.g. for 5 min." };
   if (!match) return { durationSec: fallback, selected: false };
-  if (!flexible.has(action)) return { error: "The time needed for " + action + " is fixed." };
+  if (!flexible.has(action) && !personal.has(action)) return { error: "The time needed for " + action + " is fixed." };
   const minutes = Number(match[1]);
-  const max = action === "eat" ? 60 : action === "applaud" ? 10 : 120;
+  const max = action === "eat" ? 60 : action === "applaud" ? 10 : personal.get(action) ?? 120;
   if (minutes < 1 || minutes > max) return { error: "Choose 1 to " + max + " minutes for " + action + "." };
   return { durationSec: minutes * 60, selected: true };
 }
 
 /** Small local models select from an enum. Endpoint models can specify any whole number of minutes. */
 export function workChoices(action: string) {
+  if (action === "brush teeth") return [action, action + " for 1 min", action + " for 2 min", action + " for 3 min"];
+  if (action === "take shower") return [action, action + " for 5 min", action + " for 10 min", action + " for 15 min"];
   if (action === "applaud") return [action, action + " for 2 min", action + " for 3 min"];
   return flexible.has(action) ? [action, action + " for 5 min", action + " for 15 min"] : [action];
 }
 
 export function workHint(actions: readonly string[]) {
+  for (const [action, max] of personal) if (actions.includes(action)) return ` (optional: ${action} for 1–${max} min)`;
   const open = actions.filter(a => flexible.has(a));
   if (open.includes("eat")) return " (optional: eat for N min)";
   return open.length ? " (optional: for N min)" : "";
@@ -45,7 +50,7 @@ const horizonSec = 30 * 60;
 
 /** An interrupted work period has a remaining balance, never completion effects.
  * It is local to its worker and station. An explicit new time request supersedes the old plan. */
-export function createWorkProgress(meal?: (agent: string) => number) {
+export function createWorkProgress(meal?: (agent: string) => number, seed?: string) {
   const paused = new Map<string, Work & { taskId: string; remainingSec: number; at: number; portionSec?: number }>();
   function expire(now: number) {
     for (const [id, entry] of paused) if (entry.at > now || now - entry.at > horizonSec) paused.delete(id);
@@ -69,7 +74,14 @@ export function createWorkProgress(meal?: (agent: string) => number) {
     paused.delete(key(work));
     const resumed = previous && !selected ? previous : undefined;
     const eating = work.action === "eat";
-    const seconds = resumed?.remainingSec ?? (eating && !selected ? meal?.(work.agent) : undefined) ?? durationSec;
+    // The same person has a usual pace. Explicit choices always take precedence.
+    // These are engineering defaults, independent of research-only label data.
+    let usual = eating && !selected ? meal?.(work.agent) : undefined;
+    if (!selected && seed !== undefined && personal.has(work.action)) {
+      const pace = hash(seed + "/" + work.action + "/" + work.agent);
+      usual = work.action === "brush teeth" ? 90 + 15 * (pace % 7) : 240 + 60 * (pace % 9);
+    }
+    const seconds = resumed?.remainingSec ?? usual ?? durationSec;
     const portion = eating ? { portionSec: resumed?.portionSec ?? seconds } : {};
     if (resumed) return { ...portion, durationSec: seconds, resumedFrom: resumed.taskId, timing: "remaining" };
     return { ...portion, durationSec: seconds, timing: selected ? "choice" : "default" };
