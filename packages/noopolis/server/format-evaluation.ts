@@ -14,6 +14,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
     `  Speaker changes after hearing the previous line in this prompt ${conversation.promptLinkedOnsetSec.samples}, p50/p95 ${conversation.promptLinkedOnsetSec.p50 ?? "—"}/${conversation.promptLinkedOnsetSec.p95 ?? "—"}s`,
     `  Reciprocal turns within 30s needing over 240 wpm to finish before the next onset ${conversation.reciprocal.wouldExceed240.length}/${conversation.reciprocal.samples} (overlap possible)`,
+    `  Same wording from different people in ≤3s, 5+ words ${conversation.sharedReplies.links.length}/${conversation.sharedReplies.opportunities} candidate pairs | prompts with speech already in progress ${conversation.sharedReplies.recorded ? conversation.sharedReplies.notices : "unknown"}`,
     ...(conversation.rhythm.available ? [
       `  Five consecutive starts in ≤6s ${conversation.rhythm.dense.length}/${conversation.rhythm.windows} | evenly spaced ${conversation.rhythm.regular.length} | multi-speaker windows, gaps ≤30s, windows can overlap`,
     ] : []),

@@ -1,3 +1,4 @@
+import { sharedReplies } from "./shared-replies.ts";
 import { speechRhythm } from "./speech-rhythm.ts";
 import { groceryMentions, receivedCosts } from "./errand-evidence.ts";
 import { mediaReferences } from "./media-references.ts";
@@ -154,7 +155,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    prompts, rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null), duringTasks: taskConversation(trace, prompts),
+    prompts, sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null), duringTasks: taskConversation(trace, prompts),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,

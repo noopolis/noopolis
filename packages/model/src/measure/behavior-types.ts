@@ -65,6 +65,7 @@ export interface SenseEvent {
   promptRecorded?: boolean;
   heardLines?: string[];
   visibleTasks?: string[];
+  speakingLines?: string[];
   beat?: number;
   t: number; seq?: number; clock: string; agent: string; place: string; room: string;
   seenPeopleCount: number; sameRoomAwake: number; sleepersPresent: number;
