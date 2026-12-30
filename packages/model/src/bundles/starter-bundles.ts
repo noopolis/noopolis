@@ -1,6 +1,6 @@
 // The starter bundles (TOOLS_DESIGN.md section 2), and the wardrobe the Clothing package adds to homes. Data only:
 // the eight verbs and the hearing rule are the only code, and every action here is carried out by the one generic `use`.
-import type { Bundle } from "./bundle-schema.ts";
+import { HOME_SURFACES, type Bundle } from "./bundle-schema.ts";
 import { bankingBundles, byCard, inCash } from "./banking-bundles.ts";
 
 const starters: Bundle[] = [
@@ -24,6 +24,12 @@ const starters: Bundle[] = [
       quiet: { type: "number", label: "Quiet (1 calm, 0.3 loud)", default: 1, min: 0.3, max: 1, step: 0.1 },
     },
     quiet: "{quiet}", rules: "{rules}", spots: ["{spots}"], signs: ["{signs}"], entryItems: "{entryItems}",
+  },
+  {
+    id: "household-items", name: "Household items", on: ["place"], needs: ["room-with-rules"],
+    description: "One portable item per line. Each starts on the named surface and stays where someone puts it.",
+    params: Object.fromEntries(HOME_SURFACES.map(at => [at.replaceAll(" ", ""), { type: "list" as const, label: "On the " + at, default: [] }])),
+    placedItems: HOME_SURFACES.map(at => ({ at, items: "{" + at.replaceAll(" ", "") + "}" })),
   },
   {
     id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],

@@ -15,7 +15,7 @@ const cafe: AttachedBundle[] = [
 describe("bundles", () => {
   it("lists the starters, the wardrobe and the banking bundles, and offers only those a browser run carries out", () => {
     for (const bundle of starterBundles.values()) expect(bundleSchema.parse(bundle)).toEqual(bundle);
-    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "household-items", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
       "wardrobe", "cash-machine", "payroll", "phone-banking"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("boardable-vehicle");
@@ -28,6 +28,17 @@ describe("bundles", () => {
     const setup = placeSetup([{ bundle: "room-with-rules", params: { entryItems: [" key ", "key", " "], signs: ["Tote here"] } }]);
     expect(setup.entryItems).toEqual(["key", "key"]);
     expect(setup.signs).toEqual([{ text: "Tote here", big: false }]);
+  });
+
+  it("resolves a finite inventory at multiple surfaces without interpreting signs as objects", () => {
+    const room = { bundle: "room-with-rules", params: { signs: ["A drawing of a key"], entryItems: ["bag"] } };
+    const supplies = { bundle: "household-items", params: { desk: ["key", "key", " "], fridge: [" pencils "], sewingtable: ["cotton mask"] } };
+    expect(checkBundles([supplies], "place")).toContainEqual({ bundle: "household-items", message: "Household items needs Room with rules on the same place." });
+    expect(checkBundles([room, supplies], "place")).toEqual([]);
+    expect(placeSetup([room]).placedItems).toBeUndefined();
+    expect(placeSetup([room, supplies])).toMatchObject({ entryItems: ["bag"], placedItems: [
+      { at: "fridge", label: "pencils" }, { at: "desk", label: "key" }, { at: "desk", label: "key" }, { at: "sewing table", label: "cotton mask" },
+    ] });
   });
 
   it("resolves a cafe: rules in bundle order, spots, a menu sign, a staff machine per menu row", () => {

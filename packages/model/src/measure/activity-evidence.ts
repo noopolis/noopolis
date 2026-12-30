@@ -54,6 +54,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
   const duration = ev.durationSec;
   return {
     ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
+    ...(str(ev.toolId) && { toolId: str(ev.toolId) }),
     ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
     ...(ev.expectsUnpack === true && { expectsUnpack: true }),
@@ -119,7 +120,7 @@ export function activityEvidence(trace: BehaviorTrace) {
     const previous = origins.get(task.resumedFrom ?? ""), stop = previous && finishes.get(previous.taskId);
     if (!task.taskId || task.timing !== "remaining" || !previous || !stop || stop.kind !== "interrupted"
         || previous.agent !== task.agent || !task.place || previous.place !== task.place || !task.room || previous.room !== task.room
-        || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || previous.t >= stop.t
+        || previous.toolId !== task.toolId || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || previous.t >= stop.t
         || !previous.durationSec || !task.durationSec || resumed.has(previous.taskId)
         || Math.abs(previous.durationSec - (stop.t - previous.t) - task.durationSec) > 1e-6) {
       error(task, "resumption inconsistent with interrupted work");

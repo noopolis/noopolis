@@ -1,0 +1,132 @@
+import { auditBehavior, buildBehaviorTrace } from "@noopolis/model";
+import { expect, it } from "vitest";
+import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { handoffTools } from "./society-handoff.ts";
+import { createTasks } from "./society-tasks.ts";
+import { useThing } from "./society-use.ts";
+import { createWorld, worldPlace } from "./society-world.ts";
+
+function home() {
+  const place = worldPlace({ id: "flat", kind: "home", name: "Flat", bundles: [
+    { bundle: "room-with-rules", params: { signs: ["A picture of pencils and a crayon drawing on the wall."] } },
+    { bundle: "household-items", params: { fridge: ["Pat's colored pencils"], desk: ["key", "key"] } },
+  ] });
+  const agents = ["Pat", "Sam"].map((name): AgentMindSpec => ({
+    items: [{ id: name + "-book", label: "book", kind: "tool", count: 1 }],
+    id: name.toLowerCase(), name, home: place.id, body: "llm", rules: "deterministic", voice: false,
+  }));
+  const view: WorldView = { places: [place], minute: 480, time: "08:00", tick: 0, simTimeSec: 28800,
+    where: () => ({ place: place.id, moving: false }) };
+  const world = createWorld({ seed: "tools", agents, places: [place], view, wake() {} });
+  world.settle(new Map());
+  const completed: string[] = [];
+  const tasks = createTasks(world, (task, status) => { if (status === "completed") completed.push(task.action); });
+  const act = (id: string) => handoffTools({ world, wake() {}, acted() {} }, id, (params, key) => String(Reflect.get(params, key) ?? ""));
+  const draw = (id: string, name: string) => useThing(world, id, name, "draw", () => {}, {
+    checkHomeAction: tasks.occupied,
+    onHomeAction(agent, place, room, prop, action, durationSec, taskId, toolId) {
+      tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(toolId && { toolId }) });
+    },
+  });
+  const advance = (tick: number) => {
+    view.tick = tick;
+    view.simTimeSec = 28800 + tick;
+    tasks.advance(world.seconds());
+  };
+  const evidence = () => auditBehavior(buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: 1, durationSec: 330 }));
+  return { world, act, draw, advance, tasks, completed, evidence };
+}
+
+it("moves one set of pencils from the fridge through two pairs of hands to a shared desk", () => {
+  const { world, act, draw, advance, tasks, completed, evidence } = home();
+  const visible = (id: string) => world.wakeInput(id, { posts: [], messages: 0, reach: [] }).things.join(" ");
+  expect(visible("pat")).not.toContain("pencils");
+  expect(draw("pat", "pencils")).toContain("need pencils");
+  expect(act("pat").take({ item: "pencils" })).toContain("Nothing");
+  world.of("pat").spot = "kitchen";
+  expect(visible("pat")).toContain("Pat's colored pencils on the fridge (take)");
+  expect(visible("pat")).not.toContain("pencils: draw");
+  expect(draw("pat", "pencils")).toContain("need pencils");
+  expect(act("pat").take({ item: "coloured pencil" })).toContain("You take");
+  expect(visible("pat")).toContain("pencils: draw");
+  expect(visible("sam")).not.toContain("pencils: draw");
+  world.of("pat").spot = "living room";
+  expect(act("pat").hand({ item: "pencils", to: "@sam" })).toContain("hold out");
+  expect(draw("sam", "pencils")).toContain("need pencils");
+  advance(5);
+  expect(act("sam").take({ item: "colored pencils" })).toContain("You take");
+  expect(draw("pat", "pencils")).toContain("need pencils");
+  expect(act("sam").hand({ item: "pencils", to: "desk" })).toContain("on the desk");
+  expect(draw("pat", "Pat's colored pencils")).toContain("180s");
+  expect(tasks.current("pat")?.toolId).toBe("placed/flat/0");
+  advance(55);
+  expect(act("sam").take({ item: "pencils" })).toContain("You take");
+  advance(56);
+  expect(tasks.current("pat")).toBeUndefined();
+  expect(completed).toEqual([]);
+  expect(draw("pat", "pencils")).toContain("need pencils");
+  expect(draw("sam", "drawing book")).toContain("180s");
+  advance(236);
+  expect(completed).toEqual(["draw"]);
+  world.settle(new Map());
+  expect(world.left.filter(t => t.item.label.includes("pencils"))).toEqual([]);
+  expect(world.record.filter(e => e.kind === "portable-stock")).toHaveLength(1);
+  const audit = evidence();
+  expect(audit.activity.errors).toEqual([]);
+  expect(audit.transfers.inconsistent).toEqual([]);
+  expect(audit.transfers.portable.errors).toEqual([]);
+  const pencil = audit.transfers.portable.tools.find(t => t.id === "placed/flat/0");
+  expect(pencil?.owner).toBe("sam");
+  expect(pencil?.steps.map(s => s.kind)).toEqual(["take", "hand", "take", "leave-item", "start", "take", "start", "completed"]);
+});
+
+it("preserves distinct physical copies with identical labels", () => {
+  const { world, act, evidence } = home();
+  for (const id of ["pat", "sam"]) expect(act(id).take({ item: "key" })).toContain("You take");
+  expect(act("pat").take({ item: "key" })).toContain("Nothing");
+  const key = (id: string) => world.of(id).items.find(i => i.label === "key")?.id;
+  expect(key("pat")).toBeDefined();
+  expect(key("pat")).not.toBe(key("sam"));
+  expect(act("pat").hand({ item: "key", to: "@sam" })).toContain("hold out");
+  expect(act("sam").take({ item: "key" })).toContain("You take");
+  expect(act("sam").hand({ item: "key", to: "desk" })).toContain("on the desk");
+  const audit = evidence().transfers.portable;
+  expect(audit.errors).toEqual([]);
+  expect(audit.tools.filter(t => t.item === "key").map(t => t.owner).sort()).toEqual(["", "sam"]);
+});
+
+it("can read a book you carry in the kitchen and loses it when passed to someone else", () => {
+  const { world, act, tasks, advance, completed, evidence } = home();
+  for (const who of ["pat", "sam"]) world.of(who).spot = "kitchen";
+  const read = () => useThing(world, "pat", "book", "read for 5 minutes", () => {}, {
+    onHomeAction(agent, place, room, prop, action, durationSec, taskId, toolId) {
+      tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(toolId && { toolId }) });
+    },
+  });
+  expect(read()).toContain("300s");
+  expect(world.targets("pat").fields["use.thing"]).toContain("book");
+  advance(10);
+  expect(act("pat").hand({ to: "@sam", item: "book" })).toContain("hold out");
+  advance(12);
+  expect(tasks.current("pat")).toMatchObject({ action: "read", toolId: "Pat-book" });
+  expect(act("sam").take({ item: "book" })).toContain("You take");
+  advance(13);
+  expect(tasks.current("pat")).toBeUndefined();
+  expect(read()).toContain("need a book");
+  expect(completed).toEqual([]);
+  expect(evidence().transfers.portable.errors).toEqual([]);
+});
+
+it("cannot swap an offered copy for another with the same name", () => {
+  const { world, act } = home();
+  const pat = world.of("pat");
+  const original = pat.items[0];
+  if (!original) throw Error("missing fixture book");
+  expect(act("pat").hand({ item: "book", to: "@sam" })).toContain("hold out");
+  pat.items = [{ ...original, id: "unrelated-book" }];
+  expect(act("sam").take({ item: "book" })).toContain("no longer holds");
+  pat.items.push(original);
+  expect(act("sam").take({ item: "book" })).toContain("You take");
+  expect(pat.items.map(i => i.id)).toEqual(["unrelated-book"]);
+  expect(world.of("sam").items.map(i => i.id)).toEqual(["Sam-book", "Pat-book"]);
+});

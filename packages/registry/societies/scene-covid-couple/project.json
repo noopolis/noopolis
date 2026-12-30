@@ -208,11 +208,19 @@
                 "cloth shopping tote"
               ],
               "signs": [
-                "On the fridge: Rosa's shopping list (milk, bread, blood-pressure check) and Alma's colored pencils.",
+                "On the fridge: Rosa's shopping list (milk, bread, blood-pressure check).",
                 "On the bookshelf: Lucía’s English crime novel, Diego’s baking notebook, and Alma’s illustrated animal encyclopedia.",
                 "In the living room: the television playing cartoons before dinner and evening news once Alma sleeps."
               ],
               "quiet": 0.85
+            }
+          },
+          {
+            "bundle": "household-items",
+            "params": {
+              "fridge": [
+                "Alma's colored pencils"
+              ]
             }
           },
           {
@@ -256,12 +264,21 @@
                 "sewing table"
               ],
               "signs": [
-                "On the Singer table: neatly stitched double-layer cotton masks for the building.",
+                "On the Singer table: a paper pattern for double-layer cotton masks for the building.",
                 "By the landline phone: Eduardo's Córdoba number and the SAME 107 emergency line.",
                 "Beside her armchair: a stack of library novels, reading glasses, and the little radio tuned to Radio Mitre.",
                 "On the cabinet: a small television she switches on for the 19:30 news and evening telenovela."
               ],
               "quiet": 0.95
+            }
+          },
+          {
+            "bundle": "household-items",
+            "params": {
+              "sewingtable": [
+                "cotton mask",
+                "cotton mask"
+              ]
             }
           },
           {
@@ -360,6 +377,14 @@
                 "In the living room: the TV replaying classic football matches and the nightly Ministry of Health report."
               ],
               "quiet": 0.85
+            }
+          },
+          {
+            "bundle": "household-items",
+            "params": {
+              "table": [
+                "Bruno's colored pencils"
+              ]
             }
           },
           {

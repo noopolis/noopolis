@@ -46,7 +46,7 @@ function AddPicker({ team, templates, packages }: { team: Team; templates: Retur
         <select aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
           <option value="">Add from the library...</option>
           <optgroup label="Bundles">
-            {offeredBundles("place", packages).filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
+            {offeredBundles("place", packages).filter((bundle) => !attached.has(bundle.id) && (bundle.id !== "household-items" || team.groupType === "Household")).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
           </optgroup>
           {templates.length > 0 && (
             <optgroup label="My templates">

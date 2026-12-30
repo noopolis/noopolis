@@ -51,6 +51,10 @@ describe("controls from observer review", () => {
     expect(check(call).embodiment.errors).toEqual([]);
     expect(check(offer).embodiment.errors[0]?.summary).toMatch(/across areas/);
     expect(check(at(2, "say", { room, text: "Hi", zone: "living room" })).embodiment.errors[0]?.summary).toMatch(/speech from/);
+    const take = { room, itemId: "placed/flat/1", item: "pencils", spot: "fridge" };
+    expect(check(at(2, "take", take)).embodiment.errors).toEqual([]);
+    expect(check(at(2, "take", { ...take, agent: "q" })).embodiment.errors[0]?.summary).toMatch(/fridge.*bedroom/);
+    expect(check(at(2, "take", { ...take, agent: "q" }), at(2, "spot", { agent: "q", spot: "bedroom" })).embodiment.errors).toEqual([]);
     const job = { room, zone: "bedroom", taskId: "job", action: "read", prop: "book", durationSec: 2 };
     expect(check(at(2, "used", job), at(4, "task_end", { ...job, status: "completed" })).activity.errors)
       .toMatchObject([{ issue: "body contradicts task" }]);

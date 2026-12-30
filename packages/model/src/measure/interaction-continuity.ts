@@ -1,4 +1,5 @@
 import type { BehaviorTrace, SpeechEvent, TransferEvent } from "./behavior-types.ts";
+import { portableEvidence } from "./portable-evidence.ts";
 import { traceStart } from "./activity-evidence.ts";
 
 /** An item leaving someone's hands is not proof another person received it.
@@ -22,7 +23,7 @@ export function transferEvidence(trace: BehaviorTrace) {
       continue;
     }
     const possible = sources.filter(s => !receipts.has(s) && (row.transferId ? row.transferId === s.transferId : !s.transferId)
-      && (s.count ?? 1) === (row.count ?? 1) && s.item === row.item && (!row.place || !s.place || row.place === s.place)
+      && s.itemId === row.itemId && (s.count ?? 1) === (row.count ?? 1) && s.item === row.item && (!row.place || !s.place || row.place === s.place)
       && (row.from ? s.kind === "hand" && s.agent === row.from && s.to === row.agent
         : s.kind === "leave-item" && s.spot === row.spot));
     const match = possible.length === 1 ? possible[0] : undefined;
@@ -46,7 +47,7 @@ export function transferEvidence(trace: BehaviorTrace) {
   const failedAttempts = trace.action.filter(a => !a.ok && (a.verb === "hand" || a.verb === "take")).map(a => ({
     agent: a.agent, clock: a.clock, place: a.place, item: a.item, verb: a.verb, result: a.result,
   }));
-  return { records, openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
+  return { records, portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */

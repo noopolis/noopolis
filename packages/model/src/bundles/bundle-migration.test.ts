@@ -56,3 +56,21 @@ describe("network migration", () => {
     expect(text).toContain("Reach: Internet");
   });
 });
+
+it("previews only the household supplies within reach of the first spot", () => {
+  const s = oldProject();
+  const home = s.teams.find(t => t.id === "home");
+  if (!home) throw Error("missing fixture home");
+  const preview = (spot: string) => {
+    home.bundles = [
+      { bundle: "room-with-rules", params: { spots: [spot], entryItems: ["shopping bag"] } },
+      { bundle: "household-items", params: { desk: ["a pen"], fridge: ["pencils"] } },
+    ];
+    return previewWake(s, home, undefined);
+  };
+  expect(preview("kitchen")).toContain("pencils on the fridge (take)");
+  expect(preview("kitchen")).not.toContain("a pen");
+  expect(preview("studio")).toContain("a pen on the desk (take)");
+  expect(preview("living room")).toContain("shopping bag at the doorway (take)");
+  expect(preview("bedroom")).not.toMatch(/pencils|shopping bag|a pen/);
+});

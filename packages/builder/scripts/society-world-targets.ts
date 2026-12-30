@@ -14,11 +14,15 @@ export const postSpot = (place: TargetPlace | undefined): string | undefined =>
 
 /** Seed physical stock once per world. Each copy has its own identity, even for identical labels. */
 export function entranceItems(places: readonly (TargetPlace & { kind: string })[]): Left[] {
-  return places.flatMap(place => (place.setup.entryItems ?? []).map((label, index): Left => {
-    const id = "entry/" + place.id + "/" + index;
-    return { place: place.id, spot: place.kind === "home" ? "doorway" : undefined, openingItem: id,
-      item: { id, label, kind: "tool", count: 1 } };
-  }));
+  return places.flatMap(place => {
+    const stock = (id: string, label: string, spot?: string): Left => ({
+      place: place.id, spot, openingItem: id, item: { id, label, kind: "tool", count: 1 },
+    });
+    const entry = (place.setup.entryItems ?? []).map((label, index) =>
+      stock("entry/" + place.id + "/" + index, label, place.kind === "home" ? "doorway" : undefined));
+    if (place.kind !== "home") return entry;
+    return [...entry, ...place.setup.placedItems?.map(({ at, label }, i) => stock("placed/" + place.id + "/" + i, label, at)) ?? []];
+  });
 }
 
 export interface TargetsInput {

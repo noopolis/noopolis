@@ -31,6 +31,7 @@ export interface PlaceSetup {
   spots: SpotSetup[];
   signs: SignSetup[];
   entryItems?: string[];
+  placedItems?: { at: string; label: string }[];
   things: ThingSetup[];
   networks: NetworkRecipe[];
   staff: string[];
@@ -203,6 +204,9 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
     }
     const items = bundle.entryItems && wholeList(bundle.entryItems, params);
     if (items?.length) setup.entryItems = [...setup.entryItems ?? [], ...items];
+    for (const { at, items } of bundle.placedItems ?? []) {
+      for (const label of wholeList(items, params) ?? []) (setup.placedItems ??= []).push({ at, label });
+    }
     for (const sign of bundle.signs ?? []) {
       if (typeof sign === "string") for (const text of wholeList(sign, params) ?? [fill(sign, params)]) { if (text) setup.signs.push({ text, big: false }); }
       else { const text = fill(sign.text, params); if (text) setup.signs.push({ text, big: sign.big === true, ...(sign.at && { at: sign.at }) }); }
@@ -240,13 +244,21 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
 /** The bundles a place carries when its author attached none: open space outdoors, a plain room indoors. */
 export const defaultBundles = (outdoor: boolean): AttachedBundle[] => [{ bundle: outdoor ? "open-space" : "room-with-rules" }];
 
-/** A studio is declared by a single indoor "open room" spot. Its bed, seating and counter
+/** A single "studio" or "open room" spot declares a shared living space. Its bed, seating and counter
  * are separate positions within earshot. An enclosed bathroom and the outside remain separate. */
 export function openPlanHome(setup: Pick<PlaceSetup, "spots">): boolean {
   const inside = setup.spots.filter(s => !s.outside);
-  return inside.length === 1 && inside[0]?.name.trim().toLowerCase() === "open room";
+  return inside.length === 1 && /^(?:open room|studio)$/i.test(inside[0]?.name.trim() ?? "");
 }
 
 export function homeRoomForArea(area: string | undefined, openPlan: boolean) {
   return openPlan && (area === "living room" || area === "kitchen" || area === "bedroom") ? "open room" : area;
+}
+
+/** Physical areas represented in both household stock and actor positions. */
+export function householdSurfaceArea(spot: string) {
+  if (["fridge", "table", "counter", "kitchen table", "dining table"].includes(spot)) return "kitchen";
+  if (["desk", "sofa", "sewing table", "doorway", "open room", "studio"].includes(spot)) return "living room";
+  if (spot === "bed") return "bedroom";
+  return undefined;
 }

@@ -7,6 +7,12 @@ export type HomeActionEvent = Omit<HomeTask, "startedSec"> & { kind: "home-actio
 export type TaskStatus = "completed" | "interrupted";
 export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string) => void;
 
+function stillHasTools(world: World, task: HomeTask) {
+  const ctx = world.propContext(task.agent);
+  return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId
+    : [...ctx.drawing, ...ctx.books].some(item => item.id === task.toolId);
+}
+
 export function createTasks(world: World, notify?: TaskObserver) {
   const active = world.activeTasks;
   let last = -Infinity;
@@ -42,6 +48,7 @@ export function createTasks(world: World, notify?: TaskObserver) {
       else if (task.place && world.placeOf(id)?.id !== task.place) stop(id, "left the place");
       else if (task.room && world.roomOf(id) !== task.room) stop(id, "left the room");
       else if (task.zone && world.zoneOf(id) !== task.zone) stop(id, "left the work area");
+      else if (task.toolId && !stillHasTools(world, task)) stop(id, "materials out of reach");
       else if (task.action === "cut cardboard" && !world.propContext(id).scissors) stop(id, "no longer holding scissors");
       else if ((task.action === "wipe groceries" || task.action === "unpack groceries") && !world.propContext(id).hasGoods) stop(id, "no longer holding groceries");
       else if (now >= task.startedSec + task.durationSec) {

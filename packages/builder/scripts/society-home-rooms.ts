@@ -1,7 +1,7 @@
 // Maps an agent's indoor home spot or routine activity to a physical room name ("bedroom", "bathroom", "kitchen",
 // "living room") for realistic room-to-room acoustics, indoor walking, room-aware presence, and in-sight home signs.
 import { workHint, workPeriod } from "./society-work-progress.ts";
-import { pantryStaple } from "@noopolis/model";
+import { HOME_SURFACES, householdSurfaceArea, pantryStaple } from "@noopolis/model";
 import type { PlaceKind } from "./society-bodies.ts";
 
 export const HOME_ROOMS = ["kitchen", "living room", "bedroom", "bathroom"] as const;
@@ -32,6 +32,8 @@ export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, acti
   if (placeKind !== "home") return undefined;
   if (sleeping) return "bedroom";
   const s = (spot ?? "").toLowerCase();
+  const surface = householdSurfaceArea(s);
+  if (surface) return surface;
   if (s) {
     if (/bed|dormitorio|child/.test(s)) return "bedroom";
     if (/bath|baño|toilet/.test(s)) return "bathroom";
@@ -86,7 +88,6 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
   ],
   bedroom: [
     { label: "bed", aliases: ["bed", "mattress"], actions: ["get up", "sleep", "nap", "lie down"], sleep: true },
-    { label: "book", aliases: ["book", "novel", "notebook"], actions: ["read"] },
   ],
   "living room": [
     { label: "window", aliases: ["balcony", "balcony door", "living room window"], actions: ["open", "close", "look outside"] },
@@ -95,7 +96,6 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
     { label: "desk", aliases: ["desk", "laptop", "computer", "notebook"], actions: ["use laptop", "write"] },
     { label: "sewing table", aliases: ["sewing table", "sewing machine", "singer", "masks"], actions: ["sew mask", "hem"] },
     { label: "cello case", aliases: ["cello", "instrument"], actions: ["open", "close", "tune", "practice", "play"] },
-    { label: "pencils", aliases: ["pencils", "colored pencils", "coloured pencils", "pencil", "sketchbook", "drawing", "crayons"], actions: ["draw", "sketch"] },
   ],
 };
 
@@ -130,14 +130,29 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext { books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
   if (context === undefined) return true;
   if (label === "sewing table") return /\b(?:sewing|singer|masks?)\b/i.test(context);
-  if (label === "pencils") return /\b(?:pencils?|drawings?|sketch(?:book)?|crayons?|homework)\b/i.test(context);
   return true;
+}
+
+const pencils: HomePropSpec = {
+  label: "pencils", aliases: ["pencils", "colored pencils", "coloured pencils", "pencil", "sketchbook", "drawing", "drawing book", "crayons"],
+  actions: ["draw", "sketch"],
+};
+
+function roomProps(room: HomeRoom, opts?: PropContext) {
+  const props = [...HOME_ROOM_PROPS[room]];
+  if (opts?.books?.length || (room === "bedroom" && !opts?.books)) {
+    props.push({ label: "book", aliases: ["book", "novel", "paperback", ...opts?.books?.map(item => normProp(item.label)) ?? []], actions: ["read"] });
+  }
+  if (opts?.drawing?.length && room !== "bathroom") {
+    props.push({ ...pencils, aliases: [...pencils.aliases, ...opts.drawing.map(item => normProp(item.label))] });
+  }
+  return props;
 }
 
 export function homeRoomThings(room: string | undefined, opts?: PropContext): string[] {
@@ -159,14 +174,14 @@ function unavailable(action: string, opts?: PropContext) {
 
 export function homeRoomPropTargets(room: string | undefined, opts?: PropContext): Record<string, string[]> {
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
-  return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
+  return Object.fromEntries(roomProps(room as HomeRoom, opts).filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
     const actions = prop.actions.filter(action => !unavailable(action, opts));
     if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
     return [prop.label, actions];
   }));
 }
 
-const surfaces = ["desk", "sofa", "bed", "fridge", "table", "sewing table"];
+const surfaces: readonly string[] = HOME_SURFACES;
 
 /** Only offer locations that exist in this room. “Here” always means putting an item down locally. */
 export function homeDropTargets(room: string | undefined, props: Readonly<Record<string, readonly string[]>>) {
@@ -217,10 +232,16 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
   let foundRoom: HomeRoom | undefined;
   let foundSpec: HomePropSpec | undefined;
   for (const r of [...HOME_ROOMS].sort((a, b) => Number(b === room) - Number(a === room))) {
-    const spec = HOME_ROOM_PROPS[r].find((p) => propAvailable(p.label, opts?.context) && (p.label === wantThing || p.aliases.includes(wantThing)));
+    const spec = roomProps(r, r === room ? opts : { books: [] }).find((p) => propAvailable(p.label, opts?.context) && (p.label === wantThing || p.aliases.includes(wantThing)));
     if (spec) { foundRoom = r; foundSpec = spec; break; }
   }
-  if (!foundRoom || !foundSpec) return undefined;
+  if (!foundRoom || !foundSpec) {
+    if (wantThing === "book" && /^read/.test(normProp(said))) return { ok: false, text: "You need a book in your hands or on a nearby work surface." };
+    if (pencils.aliases.includes(wantThing) && /^(?:draw|sketch)\b/.test(normProp(said))) {
+      return { ok: false, text: "You need pencils or crayons in hand or on a nearby work surface to draw." };
+    }
+    return undefined;
+  }
   if (room && room !== foundRoom) {
     return { ok: false, text: "The " + foundSpec.label + " is in the " + foundRoom + ". Walk to " + foundRoom + " first." };
   }

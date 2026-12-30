@@ -14,6 +14,7 @@ import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } f
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
+import { portableTools, portableStock } from "./society-portable.ts";
 import { createWorkProgress } from "./society-work-progress.ts";
 import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
 
@@ -62,6 +63,7 @@ export function createWorld(options: WorldOptions) {
   const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
   let left: Left[] = entranceItems(options.places);
+  const inventory = portableStock(left, state);
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
@@ -71,9 +73,8 @@ export function createWorld(options: WorldOptions) {
   const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
   const propContext = (id: string) => {
     const place = placeOf(id);
-    const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
-    return { occupied: workInSight(id).exclusive, hasGoods: of(id).items.some(isGroceryItem),
-      scissors: of(id).items.some(i => i.kind === "tool" && /\bscissors\b/i.test(i.label) && i.count > 0),
+    const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.placedItems?.map(s => s.at) ?? [], ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
+    return { ...portableTools(of(id), left, place?.id, zoneOf(id)), occupied: workInSight(id).exclusive, hasGoods: of(id).items.some(isGroceryItem),
       kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
   };
   const shopFloors = new Map<string, ShopFloor>();
@@ -155,6 +156,7 @@ export function createWorld(options: WorldOptions) {
 
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
+    if (!previous.size && inventory.length && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory });
     for (const [id, agent] of state) {
       if (isSleeping(id) && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;
@@ -290,7 +292,7 @@ export function createWorld(options: WorldOptions) {
   const goTargets = (id: string): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
     if (aboard(view.where(id).riding) || fixed(id)) return { spots: [], places: [], lines: [] };
-    const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot && !(studios.has(here.id) && name.trim().toLowerCase() === "open room")) : [];
+    const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot && !(studios.has(here.id) && /^(?:open room|studio)$/i.test(name.trim()))) : [];
     const shop = shopFloorOf(here);
     const extraSpots = shop ? shopSectionNames(shop, of(id).spot) : homeRoomExits(here?.kind, zoneOf(id));
     return {

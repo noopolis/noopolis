@@ -24,8 +24,8 @@ export function workHint(actions: readonly string[]) {
   return actions.some(a => flexible.has(a)) ? " (optional: for N min)" : "";
 }
 
-type Work = Pick<HomeTask, "agent" | "prop" | "action" | "place" | "room">;
-const key = (t: Work) => JSON.stringify([t.agent, t.place, t.room, t.prop, t.action]);
+type Work = Pick<HomeTask, "agent" | "prop" | "action" | "place" | "room" | "toolId">;
+const key = (t: Work) => JSON.stringify([t.agent, t.place, t.room, t.prop, t.action, t.toolId]);
 const horizonSec = 30 * 60;
 
 /** An interrupted work period has a remaining balance, never completion effects.

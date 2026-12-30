@@ -147,10 +147,12 @@ function deliveryIntegrity(trace: BehaviorTrace, onlyQuestions: boolean): Metric
 }
 
 function transferIntegrity(trace: BehaviorTrace): MetricReading {
-  const { records, inconsistent } = transferEvidence(trace);
+  const { records, inconsistent, portable } = transferEvidence(trace);
   const receipts = records.filter(r => r.transferId && r.status === "received");
-  return integrity(receipts.length + inconsistent.length, inconsistent.map(r => ({ ...r,
-    summary: `${r.transferId} — duplicate source or receipt without matching item and participants` })), "identified transfers");
+  const violations = inconsistent.map(r => ({ ...r,
+    summary: `${r.transferId} — duplicate source or receipt without matching item and participants` }));
+  const errors = [...violations, ...portable.errors];
+  return integrity(Math.max(receipts.length + inconsistent.length + portable.checked, errors.length), errors, "identified transfers and portable item checks");
 }
 
 export const TRACE_METRICS = {

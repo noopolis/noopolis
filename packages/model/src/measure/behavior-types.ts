@@ -23,6 +23,7 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  toolId?: string;
   zone?: string;
   timing?: "choice" | "remaining" | "default";
   resumedFrom?: string;
@@ -132,7 +133,12 @@ export interface GoodsChange {
   kind: "purchased" | "unpacked"; source: "ledger" | "printed"; item: string; note: string; count: number;
 }
 
+export interface PortableItem {
+  id: string; item: string; owner: string; place: string; spot: string;
+}
+
 export interface TransferEvent {
+  itemId?: string;
   count?: number; openingItem?: string;
   kind: "hand" | "take" | "leave-item";
   t: number; seq: number; clock: string; agent: string; place: string; spot: string;
@@ -147,6 +153,7 @@ export interface BehaviorTrace {
   textPresentations?: TextPresentation[];
   openingAccountIds?: string[];
   transfers?: TransferEvent[];
+  portableStock?: PortableItem[];
   stockChanges?: GoodsChange[];
   startSec?: number;
   tasks?: TaskEvent[];

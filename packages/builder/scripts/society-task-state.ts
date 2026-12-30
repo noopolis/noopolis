@@ -5,6 +5,7 @@ export interface HomeTask {
   place: string;
   room: string;
   zone?: string;
+  toolId?: string;
   prop: string;
   action: string;
   startedSec: number;

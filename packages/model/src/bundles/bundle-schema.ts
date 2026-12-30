@@ -82,6 +82,9 @@ export const actionSchema = z.object({
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });
 
+/** Household surfaces where an author can leave portable items. Doors use entryItems. */
+export const HOME_SURFACES = ["table", "fridge", "desk", "sofa", "bed", "sewing table"] as const;
+
 export const bundleSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
   name: label,
@@ -100,6 +103,7 @@ export const bundleSchema = z.object({
   signs: z.array(signSchema).optional(),
   /** A list parameter naming portable items present at the entrance on day one. */
   entryItems: z.string().optional(),
+  placedItems: z.array(z.object({ at: z.enum(HOME_SURFACES), items: label })).optional(),
   things: z.record(z.string(), thingSchema).optional(),
   networks: z.union([z.array(z.enum(NETWORK_RECIPES)), z.string()]).optional(),
   staff: z.string().optional(),

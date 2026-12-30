@@ -1,0 +1,99 @@
+import { householdSurfaceArea } from "../bundles/place-setup.ts";
+import type { BehaviorTrace, PortableItem, TaskEvent, TransferEvent } from "./behavior-types.ts";
+
+const string = (x: unknown) => typeof x === "string" ? x : "";
+
+export function readPortableStock(raw: unknown): PortableItem[] {
+  if (!Array.isArray(raw)) return [{ id: "", item: "", place: "", spot: "", owner: "" }];
+  return (raw as unknown[]).map(row => {
+    const data = row && typeof row === "object" ? row as Record<string, unknown> : {};
+    return { id: string(data.id), item: string(data.item), place: string(data.place), spot: string(data.spot), owner: string(data.owner) };
+  });
+}
+
+type Event = TransferEvent | TaskEvent;
+type Step = Pick<Event, "clock" | "agent" | "place" | "seq" | "t" | "kind">;
+type Problem = Pick<Step, "clock" | "agent" | "place"> & { summary: string };
+type Usage = { start: TaskEvent; tool: string; lost: boolean };
+type Tool = PortableItem & { steps: Step[]; deposit: string };
+const surfaces = new Set(["desk", "table", "sewing table"]);
+function material(label: string): RegExp | undefined {
+  if (/^(?:draw|sketch) pencils$/.test(label)) return /\b(?:pencils?|crayons?)\b/i;
+  if (label === "read book") return /\b(?:book|novel|paperback)\b/i;
+  if (label === "cut cardboard table") return /\bscissors\b/i;
+  return undefined;
+}
+
+function inReach(tool: Tool, task: TaskEvent) {
+  return tool.owner === task.agent || (!tool.owner && task.place === tool.place && surfaces.has(tool.spot)
+    && householdSurfaceArea(tool.spot) === (task.zone ?? task.room) && task.label !== "cut cardboard table");
+}
+
+/** Follow physical copies from the declared initial stock. Offers alone never change possession.
+ * Older logs without a stock declaration cannot establish that a named tool ever existed. */
+export function portableEvidence(trace: BehaviorTrace) {
+  const tracked = new Map<string, Tool>(), errors: Problem[] = [];
+  let checked = 0;
+  for (const original of trace.portableStock ?? []) {
+    if (!original.id || !original.item || !!original.place === !!original.owner || tracked.has(original.id)) {
+      errors.push({ agent: original.owner, place: original.place, clock: trace.startClock, summary: "invalid or duplicate initial tool " + original.id });
+      continue;
+    }
+    tracked.set(original.id, { ...original, deposit: "", steps: [] });
+  }
+  const result = () => ({ recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors });
+  if (!trace.portableStock) {
+    const modern = trace.tasks?.find(e => e.toolId) ?? trace.transfers?.find(e => /^(?:entry|placed)\//.test(e.itemId ?? ""));
+    if (modern) errors.push({ clock: modern.clock, agent: modern.agent, place: modern.place, summary: "tool evidence without opening stock" });
+    return result();
+  }
+  const events: Event[] = [...trace.transfers ?? [], ...trace.tasks ?? []].sort((a, b) => a.seq - b.seq);
+  const working = new Map<string, Usage>();
+  for (const e of events) {
+    const { agent, clock, place, kind, t, seq } = e;
+    const fail = (summary: string) => errors.push({ clock, agent, place, summary });
+    if ("taskId" in e) {
+      if (kind === "interrupted") { working.delete(e.taskId); continue; }
+      const usage = working.get(e.taskId);
+      const id = kind === "start" ? e.toolId : usage?.tool;
+      const expected = material(e.label);
+      if (!id && !(kind === "start" && expected)) continue;
+      checked++;
+      const tool = tracked.get(id ?? "");
+      if (!tool || (e.toolId && e.toolId !== id) || !expected?.test(tool.item)) {
+        fail("missing or different tool for " + e.taskId);
+        continue;
+      }
+      if (kind === "start") working.set(e.taskId, { start: e, tool: tool.id, lost: false });
+      else working.delete(e.taskId);
+      if (!inReach(tool, e) || usage?.lost) {
+        fail(tool.item + " out of reach for " + e.taskId);
+        continue;
+      }
+      tool.steps.push({ agent, clock, place, kind, t, seq });
+      continue;
+    }
+    const id = e.itemId || e.openingItem || "";
+    if (!tracked.has(id) && !e.openingItem && !/^(?:entry|placed)\//.test(id)) continue;
+    checked++;
+    const tool = tracked.get(id);
+    if (!tool || e.itemId !== id || (e.openingItem && id !== e.openingItem) || e.item !== tool.item || e.count !== 1) {
+      fail("tool identity or count disagrees with opening stock for " + e.item);
+      continue;
+    }
+    if (kind === "take") {
+      const available = e.from ? tool.owner === e.from && e.from !== agent
+        : !tool.owner && tool.place === place && tool.spot === e.spot && (e.openingItem ? !tool.deposit : !!e.transferId && e.transferId === tool.deposit);
+      if (!available) { fail(e.item + " taken from the wrong person or surface"); continue; }
+      Object.assign(tool, { owner: agent, place: "", spot: "", deposit: "" });
+    } else {
+      if (agent !== tool.owner) { fail(e.item + " offered or left by a non-holder"); continue; }
+      if (kind === "leave-item") Object.assign(tool, { owner: "", place, spot: e.spot, deposit: e.transferId });
+    }
+    for (const usage of working.values()) {
+      if (usage.tool === tool.id && !inReach(tool, usage.start)) usage.lost = true;
+    }
+    tool.steps.push({ agent, clock, place, kind, t, seq });
+  }
+  return result();
+}

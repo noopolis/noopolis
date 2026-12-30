@@ -3,6 +3,7 @@
 import { formatClock } from "./trace-clock.ts";
 import { spokenWords } from "./conversation-timing.ts";
 import { indexHearing } from "./hearing-evidence.ts";
+import { readPortableStock } from "./portable-evidence.ts";
 import { stockChange } from "./item-follow-through.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
@@ -82,6 +83,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
+  const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
   const reception = indexHearing(rawEvents, step);
   const textPresentations: TextPresentation[] = [];
@@ -154,7 +156,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agent, t: seconds, seq, clock, messageId: str(ev.messageId), from: str(ev.from), text: str(ev.text), via: ev.via,
     });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
-      transfers.push({ kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
+      transfers.push({ ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
         ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
         from: str(ev.from), to: str(ev.to), transferId: str(ev.transferId) });
     }
@@ -375,6 +377,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   }
   return {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
+    ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)) }),
     tasks, transfers, stockChanges, textPresentations, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),

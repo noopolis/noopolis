@@ -96,6 +96,11 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
     ...audit.checkout.attempts.flatMap(r => r.firstPick === null ? [] : [pair({ earlier: r.firstPick, t: r.t },
       r.agent + " · basket $" + r.pickedTotal + ", charged $" + r.amount + " · " + r.status)]),
+    ...audit.transfers.portable.tools.flatMap(tool => tool.steps.flatMap((step, i) => {
+      const prior = tool.steps[i - 1];
+      return prior ? [pair({ earlier: prior.t, t: step.t }, tool.item + " · " + prior.agent + " " + prior.kind
+        + " → " + step.agent + " " + step.kind + " · " + (step.t - prior.t) + "s")] : [];
+    })),
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · itemized " + r.unpackedUnits + ", inventory added " + r.pantryUnits)),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),

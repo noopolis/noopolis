@@ -156,7 +156,15 @@ test("Almagro neighbours coordinate Dia trips together with zero stray cohorts a
   assert.ok(flat);
   const doorway = teamSetup(project, flat);
   assert.deepEqual(doorway.entryItems, ["spray bottle of diluted alcohol", "cloth shopping tote"]);
-  assert.ok(!doorway.signs.some(s => s.text.includes("tote")), "a sign cannot keep promising a tote already taken");
+  assert.deepEqual(doorway.placedItems, [{ at: "fridge", label: "Alma's colored pencils" }]);
+  assert.ok(!doorway.signs.some(s => /tote|pencils/.test(s.text)), "a sign cannot keep promising portable items already taken");
+  const supplies = (id: string) => {
+    const team = project.teams.find(t => t.id === id);
+    assert.ok(team);
+    return teamSetup(project, team).placedItems;
+  };
+  assert.deepEqual(supplies("home-sosa"), [{ at: "table", label: "Bruno's colored pencils" }]);
+  assert.deepEqual(supplies("home-rosa"), Array(2).fill({ at: "sewing table", label: "cotton mask" }));
   const party = world.groups?.["dia-morning-run"];
   assert.ok(party && party.members.includes("lucia") && party.members.includes("tomas"), "Lucia and Tomas walk to Dia together");
   const routes = Object.values(world.routes ?? {});

@@ -1,3 +1,4 @@
+import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import { availableTo } from "./hearing-evidence.ts";
 import { formatClock } from "./trace-clock.ts";
 import { traceStart } from "./activity-evidence.ts";
@@ -83,7 +84,16 @@ export function embodimentAudit(trace: BehaviorTrace) {
   for (const transfer of trace.transfers ?? []) {
     const other = transfer.kind === "hand" ? transfer.to : transfer.kind === "take" ? transfer.from : "";
     if (check(transfer, transfer.place, "", "transfer")) checked++;
-    if (!other) continue;
+    if (!other) {
+      const area = householdSurfaceArea(transfer.spot ?? "");
+      const actor = frame(transfer.agent, transfer.t), where = actor?.zone ?? actor?.room;
+      if (area && where && where !== "open room" && area !== where && !settledLater(transfer)
+          && /^(?:placed|entry)\//.test(transfer.itemId ?? "")) {
+        errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
+          summary: "transfer at " + transfer.spot + " while body was in " + where });
+      }
+      continue;
+    }
     const partner = { ...transfer, agent: other };
     if (check(partner, transfer.place, "", "transfer")) checked++;
     if (settledLater(transfer) || settledLater(partner)) continue;
