@@ -238,7 +238,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const place = view.where(spec.id).place ?? view.where(spec.id).to;
     const from = placeName(view, place);
     const act_id = "mind-" + spec.id + "-" + tag + at;
-    const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, ...(action.with?.length && { with: action.with }), act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
+    const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, ...(view.where(spec.id).moving && { replan: true }), ...(action.with?.length && { with: action.with }), act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
     if (spec.voice && !world.sleeping(spec.id)) void flight.track(narrate(spec, action, at, from, place)).catch((error: unknown) => state(scrub(error)));
   };

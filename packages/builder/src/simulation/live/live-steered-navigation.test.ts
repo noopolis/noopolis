@@ -138,3 +138,28 @@ test("bonded pairs, trios, and quartets sync outside Palacio Raggio and form abr
       && proj[1]!.f - proj[2]!.f > 0.4;
   })).toBe(true);
 });
+
+test("a new destination on the stairs supersedes the original apartment visit in the bundled engine", () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
+  const agents = project.people.map(({ id }) => id);
+  const input = sessionInput(compileProject({ ...project, liveSession: {
+    ...project.liveSession, agents, startMinute: 560, ticks: 300, simSecondsPerTick: 1,
+  } }, liveSessionFiles));
+  input.seed = "v121-errand";
+  const session = createSession(input);
+  const stops = new Set<string>();
+  for (let t = 0; t <= 270; ++t) {
+    if (t === 11) session.act?.([{ actor: "tomas", act_id: "visit", to: "home-vega" }]);
+    if (t === 50) session.act?.([{ actor: "tomas", act_id: "redirect", to: "dia-market", replan: true }]);
+    const { frame, actResults } = session.step();
+    const agent = frame.agents.find(a => a.id === "tomas");
+    if (t === 49) expect(agent?.to).toBe("home-vega");
+    if (t === 50) {
+      expect(actResults).toContainEqual(expect.objectContaining({ act_id: "redirect", accepted: true }));
+      expect(agent?.to).toBe("dia-market");
+    }
+    if (t >= 50 && agent?.place) stops.add(agent.place);
+  }
+  expect([...stops]).toEqual(["dia-market"]);
+});

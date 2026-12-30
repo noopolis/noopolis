@@ -2,7 +2,7 @@
 // to walk to a place, maybe `with` others who set out for it too, `affordance:board` to board a chosen line at the stop serving where the agent stands, and
 // `affordance:leave` to get off at the stop its vehicle stands at.
 export type BodyAct =
-  | { actor: string; act_id: string; action?: "go"; to: string; with?: readonly string[] }
+  | { actor: string; act_id: string; action?: "go"; to: string; with?: readonly string[]; replan?: true }
   | { actor: string; act_id: string; action: "board"; line: string }
   | { actor: string; act_id: string; action: "leave"; to?: string };
 
@@ -15,13 +15,14 @@ export function isBodyAct(value: unknown): value is BodyAct {
   if (typeof act.actor !== "string" || typeof act.act_id !== "string") return false;
   if (act.action === "board") return typeof act.line === "string";
   if (act.action === "leave") return act.to === undefined || typeof act.to === "string";
-  return (act.action === undefined || act.action === "go") && typeof act.to === "string" && (act.with === undefined || isNames(act.with));
+  return (act.action === undefined || act.action === "go") && typeof act.to === "string"
+    && (act.replan === undefined || act.replan === true) && (act.with === undefined || isNames(act.with));
 }
 
 const simfileAct = (act: BodyAct): { action: string; input: object } =>
   act.action === "board" ? { action: "affordance:board", input: { line: act.line } }
     : act.action === "leave" ? { action: "affordance:leave", input: act.to ? { to: act.to } : {} }
-      : { action: "affordance:go", input: { to: act.to, ...(act.with?.length && { with: [...act.with] }) } };
+      : { action: "affordance:go", input: { to: act.to, ...(act.replan && { replan: true }), ...(act.with?.length && { with: [...act.with] }) } };
 
 /** Riders whose vehicle stands at a stop other than the one they boarded at, as the frame shows them. */
 export function stoppedRiders(frame: {

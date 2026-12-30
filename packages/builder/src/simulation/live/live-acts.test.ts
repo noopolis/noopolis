@@ -39,3 +39,12 @@ test("a go names who sets out together, and an empty list names nobody", () => {
     expect.objectContaining({ action: "affordance:go", input: { to: "market" } }),
   ]);
 });
+
+test("a mid-walk change of destination explicitly asks the engine to replan", () => {
+  const change = { actor: "dev", act_id: "turn", to: "market", replan: true, with: ["gus"] } as const;
+  expect(isBodyAct(change)).toBe(true);
+  expect(isBodyAct({ ...change, replan: "true" })).toBe(false);
+  const queue = createActQueue();
+  queue.add([change]);
+  expect(queue.drain(50, new Set())).toMatchObject([{ input: { to: "market", replan: true, with: ["gus"] } }]);
+});

@@ -88,7 +88,7 @@ export interface WorldView {
 }
 
 /** A body act for the live world: walk to a place, maybe with others setting out too, board a line at the stop serving this place, or get off. */
-export type BodyGo = { act_id: string } & ({ to: string; with?: string[] } | { action: "board"; line: string } | { action: "leave"; to?: string });
+export type BodyGo = { act_id: string } & ({ to: string; with?: string[]; replan?: true } | { action: "board"; line: string } | { action: "leave"; to?: string });
 
 export type BodyAction =
   | { kind: "go"; to: string; with?: string[]; text: string; reason: string }
@@ -206,6 +206,7 @@ export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" |
   + " Each wake tells you where you are (or what just changed here). Act with your verbs: read what is new, say things (aloud, to an @name, on a network, or on:'phone'), go, leave, wait, use (exact thing/action names), hand (or to:'door' to set items down), take. New speech, signs, texts, and Agora posts already appear directly in each wake—only call read to check older history."
   + " Combine verbs in one turn if needed (e.g. hand + say, or say + go); calling say, wait, or go finishes your turn. Every spoken line MUST call say (never write speech as plain text without calling say). Inside say(text), write ONLY the exact words spoken out loud—never narrate your own movements, gestures, sipping, chewing, or looks (use go/use/hand/take for physical actions)."
   + " You do NOT have to reply to every remark—call wait() with no `for` for ordinary quiet pauses, or wait(for: ...) only when genuinely waiting for a person or event."
+  + " At home take only what is offered or left in reach. Hearing about an item does not put it there. If you cannot find it, ask, improvise with something you have or move on. Speak about your surroundings in your own words."
   + " At home, normal speech only carries inside the SAME room. To talk to someone in another room (kitchen, living room, bedroom, bathroom), walk there first with go(to: room) or wait quietly—never shout across closed bathroom or bedroom doors for casual chat. Never speak aloud to someone listed as asleep."
   + " Inside your home, room objects (kettle, stove, fridge, sink, shower, bed, book, tv, sofa) work via use in their room; use(thing: 'bed', action: 'sleep') when ready to sleep or nap. Treat morning/evening habit cues as natural impulses you may follow or skip."
   + " On waking up, act like a real sleepy person—stretch, use the bathroom, walk to the kitchen for coffee/mate, a quiet 'morning' once you see each other, or silence—never announce your day's errands out loud to an empty room, and never launch into arguments or interrogations the moment someone wakes up; let ordinary morning life unfold first."
