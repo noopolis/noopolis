@@ -12,8 +12,7 @@ import { choose, chooseHousehold, isCovered } from "./library/choice.ts";
 import { measureResident } from "./library/near.ts";
 import { readNear, readPeople, type PeopleData } from "./library/pack.ts";
 import { bedHairOf, roomFigures, splitFigures } from "./library/split.ts";
-import { berlinSociety } from "../../../simulation/cities/berlin-society.ts";
-import { amsterdamSociety } from "../../../simulation/cities/amsterdam-society.ts";
+import { amsterdamSociety, berlinSociety } from "../../../simulation/cities/index.ts";
 import { liveBodyLooks, setRenderLook, type LiveLooks } from "../../core/index.ts";
 import { clothes } from "./flat-apparel.ts";
 import { personOf } from "./look-person-traits.ts";
@@ -209,7 +208,7 @@ test("every Berlin and Amsterdam home has unique base bodies, matching ages, ide
       const body = nearChild(id, raw, data.joints);
       const person = data.persons.find(p => p.id === id)!;
       const tall = person.sex === "m", m = measureResident(id, body, tall);
-      const draw = tuckedIn({ id, character: "library:" + id, measures, rest, legs, pose, time: 0, blink: true, talk: 0, metre: .709 }, sleep);
+      const draw = { ...tuckedIn({ id, character: "library:" + id, measures, rest, legs, pose, time: 0, blink: true, talk: 0 }, sleep), metre: .709 };
       const bones = new Int16Array(67 * 8);
       poseResident(bones, draw, tall, m, person.kind.includes("c") ? CHILD : 1);
       const o = 54 * 8, qx = bones[o]! / 32767, qy = bones[o + 1]! / 32767, qz = bones[o + 2]! / 32767, qw = bones[o + 3]! / 32767;

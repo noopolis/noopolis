@@ -204,7 +204,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       });
       const bodies = frameWork("bodies", ms => {
         try { return bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)); }
-        finally { mesh.looks = baseLooks; }
+        finally { if (baseLooks === undefined) delete mesh.looks; else mesh.looks = baseLooks; }
       });
       const flat = home.prepare(overlay?.flat, fleet, bodies, idleTime(motion, motionTick(motion)) ?? 0, roster, loaded?.data.joints);
       posed = bodies.acts;

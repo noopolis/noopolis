@@ -107,20 +107,21 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
 /** Household-aware deterministic choice: adults first, then children, so no two residents of one home share a base scan. */
 export function chooseHousehold(id: string, persons: readonly LibraryPerson[], looks?: LiveLooks, child = !!looks?.child?.(id)): Choice {
   const members = looks?.household?.(id);
-  if (!members || members.length < 2) return choose(id, persons, looks?.profile?.(id), undefined, child);
+  if (!looks || !members || members.length < 2) return choose(id, persons, looks?.profile?.(id), undefined, child);
+  const l = looks;
   const ordered = [
-    ...members.filter((m) => !looks.child?.(m)),
-    ...members.filter((m) => !!looks.child?.(m)),
+    ...members.filter((m) => !l.child?.(m)),
+    ...members.filter((m) => !!l.child?.(m)),
   ];
   const taken = new Set<string>();
   for (const m of ordered) {
-    const isChild = m === id ? child : !!looks.child?.(m);
+    const isChild = m === id ? child : !!l.child?.(m);
     const pool = taken.size ? persons.filter((p) => !taken.has(fileOf(p.id))) : persons;
-    const picked = choose(m, pool.length ? pool : persons, looks.profile?.(m), undefined, isChild);
+    const picked = choose(m, pool.length ? pool : persons, l.profile?.(m), undefined, isChild);
     if (m === id) return picked;
     taken.add(fileOf(picked.person.id));
   }
-  return choose(id, persons, looks.profile?.(id), undefined, child);
+  return choose(id, persons, l.profile?.(id), undefined, child);
 }
 
 /** Remembers who everybody is, so the same id is worked out once. */
