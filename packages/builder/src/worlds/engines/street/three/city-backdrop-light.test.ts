@@ -5,6 +5,8 @@ import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layo
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
 import type { CitySurveyTile } from "../layout/city-map-survey.ts";
 import { layPart, type LampField, type LightMap } from "../../../shared/three/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { unmappedLamps } from "./city-street-light.ts";
 import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
 
 const survey = vi.hoisted(() => ({ tiles: [] as [string, unknown][] }));
@@ -116,6 +118,18 @@ describe("the lamps of the street tiles", () => {
   };
   const lightAt = ({ frame: [l, n, w, d], data, width, height }: LampField, x: number, z: number): number =>
     data[(Math.floor((z - n) / d * height) * width + Math.floor((x - l) / w * width)) * 4 + 2]!;
+
+  it("are assumed along the streets of a city whose map knows few, and nowhere near one it knows", () => {
+    const tokyo = cityMap("tokyo"), streets = tokyo.ways.filter(({ kind }) => kind === "main").slice(0, 40), few: CityMap = Object.assign(Object.create(tokyo), { ways: streets, rails: [] });
+    const all = (known: Point2[]): Point2[] => { const steps = unmappedLamps(few, known); for (;;) { const step = steps.next(); if (step.done) return step.value; } };
+    const free = all([]), known = free[0]!;
+    expect(free.length).toBeGreaterThan(10);
+    const left = all([known]);
+    expect(left.length).toBeLessThan(free.length);
+    for (const [x, z] of left) expect(Math.hypot(x - known[0], z - known[1])).toBeGreaterThan(12);
+    const steps = unmappedLamps(map, []);
+    expect(steps.next()).toEqual({ done: true, value: [] });
+  });
 
   it("shine out of a gate on its own side only", () => {
     const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };

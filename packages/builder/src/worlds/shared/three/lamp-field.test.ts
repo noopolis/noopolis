@@ -1,7 +1,8 @@
-import { RawShaderMaterial } from "three";
+import { RawShaderMaterial, type Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
-import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
+import { groundDetailedFragmentShader, groundFragmentShader, Surface } from "./ground-shader.ts";
+import { LampFieldTexture } from "./lamp-field-texture.ts";
 import { boundsRound, FIELD_REACH, FIELD_TEXEL, groundGlowChunk, groundLampChunk, lampFall, lampFieldChunk, lampFieldInSteps, lampShare, layPart, type LampField, type LitFront } from "./lamp-field.ts";
 import { photoFacadeFragmentShader } from "./photo-facade-shader.ts";
 import type { LightMap } from "./light-map.ts";
@@ -51,21 +52,83 @@ describe("lamp field", () => {
   });
 
   it("lays the light of a lit shop front on the pavement before it, and none on hills", () => {
-    const fronts: LitFront[] = [[[-2.8, 0], [2.8, 0], 0.8]];
-    const field = run(lampFieldInSteps([-14, 14, -14, 14], [], () => [], undefined, fronts));
+    const fronts: LitFront[] = [[[-2.8, 0], [2.8, 0], 0.8]], open = 64;
+    const field = run(lampFieldInSteps([-14, 14, -14, 14], [], () => [], {}, fronts));
     const [foot, near, far] = [0, 1.4, 4.2].map((z) => spot(field, 0, z)[3]!) as [number, number, number];
-    expect(foot).toBeCloseTo(204, -1);
+    expect(foot).toBeCloseTo(open + 191 * 0.8, -1);
     expect(near).toBeLessThan(foot);
-    expect(near).toBeGreaterThan(40);
-    expect(far).toBe(0);
-    const hills = run(lampFieldInSteps([-14, 14, -14, 14], [[0, 0]], () => [], { rise: 1, at: () => 0 }, fronts));
+    expect(near).toBeGreaterThan(open + 30);
+    expect(far).toBe(open);
+    // The house stands to the left of the way: the light ends inside its front rooms and never comes out at the back.
+    expect(spot(field, 0, -1.4 * 2)[3]).toBe(open);
+    expect(spot(field, 0, -1.4)[3]).toBe(open);
+    const hills = run(lampFieldInSteps([-14, 14, -14, 14], [[0, 0]], () => [], { hills: { rise: 1, at: () => 0 } }, fronts));
     expect(spot(hills, 0, 0)[3]).toBe(0);
   });
 
   it("gives an old city's flames their short reach and a street lamp a long one", () => {
-    const lit = (hills?: { rise: number; at: () => number }): number => spot(run(lampFieldInSteps([-14, 14, -14, 14], [[0, 0]], () => [], hills)), 5.6, 0)[2]!;
+    const lit = (hills?: { rise: number; at: () => number; old?: boolean }): number => spot(run(lampFieldInSteps([-14, 14, -14, 14], [[0, 0]], () => [], hills && { hills })), 5.6, 0)[2]!;
     expect(lit()).toBeGreaterThan(5);
-    expect(lit({ rise: 1, at: () => 0 })).toBe(0);
+    expect(lit({ rise: 1, at: () => 0, old: true })).toBe(0);
+    expect(lit({ rise: 1, at: () => 0 })).toBeGreaterThan(5);
+  });
+
+  it("gives a lawn, a bed and bare soil a third to 0.6 of the light of the paving beside them, and no gloss, as in photos", () => {
+    const soft = Number(/NIGHT_SOFT=([\d.]+)/.exec(lampFieldChunk)?.[1]);
+    // Berlin and Paris at night: 0.31, 0.37 and 0.73 in linear light. The picture shows about the power 2.2 of the shader's light.
+    expect(soft ** 2.2).toBeGreaterThan(0.3);
+    expect(soft ** 2.2).toBeLessThan(0.6);
+    expect(groundGlowChunk).toMatch(/if\(softGround\(code\)\)lit\*=mix\(1\.,NIGHT_SOFT,nightGlow\);\s+else lit\+=nightSheen\(/);
+    const rule = /bool softGround\(float code\)\{return (.*?);\}/.exec(lampFieldChunk)![1]!;
+    const isSoft = (code: number): boolean => new Function("code", "return " + rule)(code) as boolean;
+    const { plain, grass, bed, woods, gravel, pit, ...paved } = Surface;
+    for (const code of [plain, grass, bed, woods, gravel, pit]) expect(isSoft(code)).toBe(true);
+    for (const code of Object.values(paved)) expect(isSoft(code)).toBe(false);
+  });
+
+  it("keeps the light of the street out from under a station's roof, and marks the roof for the ground there", () => {
+    const fronts: LitFront[] = [[[4, 0], [10, 0], 1]], roofed = (x: number): boolean => x < 0;
+    const field = run(lampFieldInSteps([-14, 14, -14, 14], [], () => [], { roofed }, fronts));
+    expect(spot(field, -7, 0)[3]).toBe(0);
+    expect(spot(field, 1.4, -7)[3]).toBe(64);
+    expect(spot(field, 7, 0)[3]).toBeGreaterThan(200);
+  });
+
+  it("lets street lamps on hills keep their long reach, and tells their hills from an old city's by the sign", () => {
+    const rise = (old?: boolean): number | undefined => run(lampFieldInSteps([-3, 3, -3, 3], [[0, 0]], () => [], { hills: { rise: 20, at: () => 10, ...(old && { old }) } })).rise;
+    expect([rise(), rise(true)]).toEqual([-20, 20]);
+    const field = run(lampFieldInSteps([-3, 3, -3, 3], [[0, 0]], () => [], { hills: { rise: 20, at: () => 10 } }));
+    expect(spot(field, 0, 0)[3]).toBe(128);
+    expect(lampFieldChunk).toContain("s.a*abs(lampRise)");
+  });
+
+  it("works a large field out in bands, each lamp the same on both sides of a seam", () => {
+    const lamps: Point2[] = [[0, 96 * FIELD_TEXEL], [3, 97 * FIELD_TEXEL]], bounds = [-14, 14, 0, 200 * FIELD_TEXEL] as const;
+    const field = run(lampFieldInSteps(bounds, lamps, () => []));
+    const moved = run(lampFieldInSteps([-14, 14, 0, 60 * FIELD_TEXEL], lamps.map(([x, z]) => [x, z - 70 * FIELD_TEXEL]), () => []));
+    for (let row = 18; row < 36; row++) for (const x of [-7, 0, 2.8]) expect(spot(field, x, (row + 70) * FIELD_TEXEL)).toEqual(spot(moved, x, row * FIELD_TEXEL));
+  });
+
+  it("gives a finished field back once the card has it, where no lamp comes in later, and works it out again for a new context", () => {
+    const source = (fixed: boolean): LightMap => ({ width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1],
+      lamps: { all: () => lampFieldInSteps([-3, 3, -3, 3], [[0, 0]], () => []), more: () => undefined, fixed: () => fixed, later: () => [], lay: () => [] } });
+    const upload = (texture: Texture): void => texture.onUpdate?.(texture);
+    for (const fixed of [true, false]) {
+      const field = new LampFieldTexture(), map = source(fixed);
+      let ready = field.of(map);
+      for (let i = 0; i < 50 && !ready; i++) ready = field.of(map);
+      const { texture } = ready!, bytes = (): number => (texture.image as { data: Uint8Array }).data.length;
+      expect(bytes()).toBeGreaterThan(0);
+      upload(texture);
+      expect(bytes() > 0).toBe(!fixed);
+      expect(texture.source.dataReady).toBe(!fixed);
+      expect(field.of(map)?.texture).toBe(texture);
+      // The card lost it: the same texture goes up a second time, now empty.
+      upload(texture);
+      let again = field.of(map);
+      for (let i = 0; i < 50 && !again; i++) again = field.of(map);
+      expect(again!.texture === texture).toBe(!fixed);
+    }
   });
 
   it("takes lamps that come in later as if they had been there from the start", () => {
@@ -90,7 +153,7 @@ describe("lamp field", () => {
     expect(pending(false, true)).toBe(false);
   });
 
-  it("lights no wall before the night programs are linked beside the frames and have drawn once, frames apart", async () => {
+  it.each([[false, "frames apart at dusk"], [true, "at once after a jump into the night"]])("lights no wall before the night programs are linked beside the frames and have drawn once (jump %s: %s)", async (jump) => {
     const given: unknown[] = [], made = (): object => ({});
     const materials = { lightWith: (light: { lamps?: unknown } | null) => given.push(light?.lamps), model: made, facade: made, ground: made, groundSunken: made, groundTerrain: made } as unknown as SceneMaterials;
     const map: LightMap = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1],
@@ -99,7 +162,7 @@ describe("lamp field", () => {
     let linked = (): void => {}, asked = 0;
     const drawn: unknown[] = [];
     const frame = (): unknown => {
-      night.apply(materials, map, true, true);
+      night.apply(materials, map, true, true, jump ? 1 : 0.01);
       const lamps = given.at(-1);
       night.link(materials, {}, () => { asked++; return new Promise<void>((done) => { linked = done; }); }, (_geometry, material) => { drawn.push(material); });
       return lamps;
@@ -119,7 +182,7 @@ describe("lamp field", () => {
     }
     // The plain walls, the house walls, the merged blocks and the flat ground: this city has no sunken water, hills or photos.
     expect(new Set(drawn).size).toBe(4);
-    for (const [i, n] of at.slice(1).entries()) expect(n - at[i]!).toBeGreaterThan(10);
+    for (const [i, n] of at.slice(1).entries()) expect(jump ? at[i]! + 3 - n : n - at[i]! - 10).toBeGreaterThan(0);
     expect(frame()).toBeDefined();
     expect(asked).toBe(1);
     expect(night.pending()).toBe(false);
@@ -135,7 +198,7 @@ describe("lamp field", () => {
 
   it("reaches only the Detailed look's night programs", () => {
     // The define is set by night alone (scene-material.ts). Without it no program holds any of this.
-    const without = (shader: string): string => shader.replace(/#if(def NIGHT_LAMPS| defined\(NIGHT_LAMPS\))[\s\S]*?#(else|endif)/g, "");
+    const without = (shader: string): string => shader.replace(/#if(def NIGHT_LAMPS| defined\(NIGHT_LAMPS\)|ndef STATIC_EXTERIOR)[\s\S]*?\n#(else|endif)/g, "");
     for (const shader of [facadeFragmentShader, groundFragmentShader, sceneFragmentShader, facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader])
       expect(/lampField|lampsNear|night(Wall|Knee|Model)|NIGHT_GROUND|groundLamp/.test(without(shader))).toBe(false);
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);

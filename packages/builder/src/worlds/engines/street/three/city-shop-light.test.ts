@@ -14,7 +14,7 @@ describe("the light of the shops on the pavement", () => {
     const steps = guessedFronts(map);
     let step = steps.next();
     while (!step.done) step = steps.next();
-    expect(step.value.map(([a, b]) => [a, b])).toEqual([[[4, 0], [8, 0]], [[8, 4], [4, 4]]]);
+    expect(step.value.map(([a, b]) => [a, b])).toEqual([[[8, 0], [4, 0]], [[4, 4], [8, 4]]]);
   });
 
   it("leaves a vacant shop of the file dark, whatever hangs over it", () => {

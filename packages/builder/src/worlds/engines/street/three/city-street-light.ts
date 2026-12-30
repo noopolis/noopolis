@@ -4,7 +4,9 @@
 import type { CityStreetLight } from "@noopolis/model";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WAY_TUNNEL } from "../layout/city-map-format.ts";
+import { cityById } from "../layout/city-registry.ts";
 import { cityDistrictAt } from "../layout/city-streetscape.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 
 export type LightSplat = (x: number, z: number, reach: number, peak: number, channel: number) => void;
 
@@ -76,4 +78,18 @@ export function* splatCityStreetLight(
       }
     }
   }
+}
+
+// How far a mapped lamp keeps the assumed ones away, in units: about the spacing of lamps along a street.
+const MAPPED_NEAR = 12;
+
+/** The street lamps the baked light assumes where the map knows none near: the field of single lamps takes them too. */
+export function* unmappedLamps(map: CityMap, known: readonly Point2[]): Generator<void, Point2[]> {
+  const config = cityById(map.city).definition.night?.streetLight, lamps: Point2[] = [], cells = new Set<number>();
+  if (!config) return lamps;
+  const cell = (v: number): number => Math.floor(v / MAPPED_NEAR);
+  for (const [x, z] of known) cells.add(cellKey(cell(x), cell(z)));
+  const near = (x: number, z: number): boolean => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => cells.has(cellKey(cell(x) + i, cell(z) + j))));
+  yield* splatCityStreetLight(map, config, (x, z, _reach, _peak, channel) => { if (channel === 0 && !near(x, z)) lamps.push([x, z]); });
+  return lamps;
 }

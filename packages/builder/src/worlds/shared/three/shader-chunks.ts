@@ -183,7 +183,7 @@ uniform float nightGlow;
 uniform float sunReceive;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
-${lampFieldChunk}${streetNightUniform}
+${streetNightUniform + "\n" + lampFieldChunk}
 ${sunFragmentChunk()}
 uniform float opacity;
 out vec4 fragColor;

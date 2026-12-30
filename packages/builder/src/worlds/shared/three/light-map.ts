@@ -27,7 +27,8 @@ export interface LampField {
   readonly width: number;
   readonly height: number;
   /** Four bytes a spot: the way to the lamps east and south (128 is none), their unblocked share, and the light of the shop
-   * fronts. On hills the last is the height of the ground instead, in shares of `rise` units. */
+   * fronts (none under a station's roof). On hills the last is the height of the ground instead, in shares of `rise` units,
+   * which is below 0 where street lamps stand on them and not the flames of an old city. */
   readonly data: Uint8Array;
   readonly rise?: number;
   readonly frame: readonly [number, number, number, number];
@@ -38,6 +39,8 @@ export interface LampSource {
   all(): Generator<void, LampField>;
   /** The field round the next lamps that came in later, on the grid of the whole, or undefined when there are none. */
   more(): Generator<void, LampField> | undefined;
+  /** Whether none ever comes in later, so that the field may go once the card has it. */
+  fixed?(): boolean;
   /** The lamps that have come in later so far. */
   later(): readonly Point2[];
   /** Lays the pools and heads of such lamps into a copy of the baked night light. Gives the rows of bytes it changed. */

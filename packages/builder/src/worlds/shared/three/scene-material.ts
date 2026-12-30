@@ -137,8 +137,7 @@ export class SceneMaterials {
     this.light.lampField.value = light?.lamps?.texture ?? null; this.light.streetNight.value = light?.lamps && !light.rise ? 1 : 0;
     if (light?.lamps) this.light.lampFrame.value = light.lamps.frame.map((n, i) => i < 2 ? n : 1 / n);
     if (!light) return;
-    const [left, near, width, depth] = light.frame;
-    lightFrame.value = [left, near, 1 / width, 1 / depth];
+    lightFrame.value = light.frame.map((n, i) => i < 2 ? n : 1 / n);
     lightFloor.value = light.floor; this.light.lightRise.value = light.rise ?? 0; this.light.lampRise.value = light.lamps?.rise ?? 0; this.light.nightLamp.value = [...(light.lamp ?? lamplight)];
     lightSources.value = [...light.sources];
     lightAccent.value = [...(light.accent ?? [1, 0.07, 0.16])];

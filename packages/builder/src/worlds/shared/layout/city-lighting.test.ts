@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { daylightLight } from "@noopolis/model";
+import type { CityAir } from "@noopolis/model";
 import { cityLighting } from "./city-lighting.ts";
 import { dayOfYear, type SunContext } from "./sun-position.ts";
 import { lunarPositionAtDate } from "./moon-position.ts";
@@ -194,10 +198,31 @@ describe("Detailed daylight shade white balance", () => {
     }
     // The day keeps every number.
     for (const minute of [480, 720, 960]) assert.deepEqual(light(city, minute, 1, true).sun!.ambient, light(AMSTERDAM, minute, 1, true).sun!.ambient);
-    // Dusk runs through: no five minutes change a lamp-lit city more than the dusk of every other look already does at most.
-    const ease = (t: number): number => { const x = Math.min(1, Math.max(0, (t - 1020) / 120)); return 1 - x * x * (3 - 2 * x); };
-    const steps = (at: SunContext, detailed: boolean): number[] => Array.from({ length: 36 }, (_, n) => 960 + n * 5).map((t) =>
-      Math.max(...light(at, t + 5, ease(t + 5), detailed).sun!.ambient.map((v, i) => Math.abs(v - light(at, t, ease(t), detailed).sun!.ambient[i]!))));
-    expect(Math.max(...steps(city, true))).toBeLessThanOrEqual(Math.max(...steps(city, false)));
+  });
+
+  // What each city was like before its lamps lit it: the largest step in five minutes of dusk or dawn, of the brightness
+  // and of the colour of its street light, then of its sky overhead.
+  test.each([
+    ["berlin", 0.0355, 0.1173, 0.1437, 0.2157], ["amsterdam", 0.0422, 0.1286, 0.1666, 0.2302], ["paris", 0.0452, 0.1412, 0.1401, 0.1922],
+    ["new-york", 0.0388, 0.1358, 0.1469, 0.2069], ["tokyo", 0.0284, 0.0997, 0.1357, 0.1549], ["florence", 0.0419, 0.1416, 0.1698, 0.2340],
+    ["buenos-aires", 0.0159, 0.0996, 0.1402, 0.1580], ["evian", 0.0446, 0.1321, 0.1763, 0.2311], ["doral", 0.0487, 0.1505, 0.1770, 0.2227],
+  ] as const)("dusk and dawn over the lamps of %s take no larger step than they did without them", (id, ...before) => {
+    const file = path.resolve(import.meta.dirname, `../../../../../registry/cities/${id}/city.json`);
+    const { map, timeZone, air } = JSON.parse(readFileSync(file, "utf8")) as { map: { origin: [number, number] }; timeZone: string; air: CityAir };
+    const at: SunContext = { lat: map.origin[0], lon: map.origin[1], dayOfYear: APRIL_15 + 1, timeZone, air };
+    const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!, most = [0, 0, 0, 0];
+    const colours = (minute: number): (readonly number[])[] => {
+      const light = cityLighting({ minute, light: daylightLight(minute) }, CLEAR, at, "interactive", true);
+      return [light.sun!.ambient, light.sky!.tones.zenith];
+    };
+    for (const from of [290, 1010]) for (let minute = from; minute < from + 140; minute += 5) {
+      const now = colours(minute), next = colours(minute + 5);
+      now.forEach((a, k) => {
+        const b = next[k]!, brighter = luma(b) - luma(a);
+        most[k * 2] = Math.max(most[k * 2]!, Math.abs(brighter));
+        most[k * 2 + 1] = Math.max(most[k * 2 + 1]!, Math.hypot(...a.map((v, i) => b[i]! - v - brighter)));
+      });
+    }
+    most.forEach((step, k) => expect(step).toBeLessThanOrEqual(before[k]! + 0.0001));
   });
 });
