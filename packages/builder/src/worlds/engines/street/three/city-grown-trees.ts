@@ -55,6 +55,8 @@ function bark(tree: GrownTree, picture: number, step: Step, out: number[]): void
     if (nodes[1]![3]! < step.thinnest) return;
     // A twig bends in fewer places than a limb.
     if (nodes[1]![3]! < .0028) nodes = nodes.filter((_, i) => i % 2 === 0 || i === length - 1);
+    // An elm's boughs are heavy: they keep more of the bole's thickness than its twigs do.
+    if (chain) nodes = nodes.map(n => [n[0]!, n[1]!, n[2]!, n[3]! * (1 + .4 * Math.min(1, Math.max(0, (n[3]! - .002) / .005)))]);
     // The bole stands on its roots: five of them swell out of its foot.
     if (chain === 0) {
       const [foot, next] = [nodes[0]!, nodes[1]!], lerp = (y: number): number[] => [0, 1, 2, 3].map(a => foot[a]! + (next[a]! - foot[a]!) * y / next[1]!);
