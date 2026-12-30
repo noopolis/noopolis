@@ -213,6 +213,15 @@ function render(keepWorld = false): void {
   if (!s && (page === "map" || page === "agents")) {
     const chooser = new URL(pageUrl("home"));
     if (session.data.societies.length) chooser.hash = "saved-projects";
+    // On file:// (opaque origin), reloading drops localStorage in plain Chrome and re-parses the offline bundle.
+    if (location.protocol === "file:" && chooser.pathname === location.pathname) {
+      try { history.replaceState(history.state, "", chooser.href); } catch { /* ignore opaque-origin SecurityError */ }
+      session.page = "home";
+      reset(undefined);
+      document.title = "Projects | Noopolis";
+      render(keepWorld);
+      return;
+    }
     openUrl(chooser.href, true);
     return;
   }
