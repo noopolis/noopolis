@@ -16,7 +16,7 @@ it("keeps time shared at a fixture separate from a collision or a confirmed sigh
   const a = auditBehavior(t);
   expect(a.activity.errors).toEqual([]);
   expect(a.review.fixtures).toMatchObject({ usableStarts: 3, skipped: 0, overlaps: [
-    { first: "a", second: "b", seconds: 20, prop: "fridge", bothDepicted: false, exclusive: false },
+    { first: "a", second: "b", seconds: 20, prop: "fridge", jointSec: null, bothDepicted: false, exclusive: false },
     { first: "a", second: "c", seconds: 14 }, { first: "b", second: "c", seconds: 3 }] });
   expect(observerTimeline(t).pairs.some(p => p.label.includes("20s overlap"))).toBe(true);
 });
@@ -39,4 +39,30 @@ it("does not infer one object from two people doing the same kind of work", () =
     const t = run(reading, work("b", 2, 20, { ...book, toolId }));
     expect(auditBehavior(t).review.fixtures.overlaps).toMatchObject([{ seconds: 19, tool: relation, material: null }]);
   }
+});
+
+it("checks joint seconds within the overlap and does not fill unrelated or coincident holes", () => {
+  const t = run(snack, work("b", 15, 20));
+  const span = (agent: string, begin: number, end: number, zone = "kitchen") => ({
+    agent, begin, end, zone, sleeping: false, taskId: "t-" + agent,
+    activity: t.tasks?.find(x => x.agent === agent)?.label ?? "", room: "open room", place: "flat",
+  });
+  const check = (...spans: ReturnType<typeof span>[]) =>
+    auditBehavior({ ...t, body: { spans, frames: 60 } }).review.fixtures.overlaps[0];
+  expect(check(span("a", 2, 46), span("b", 15, 35))).toMatchObject({ jointSec: 20, bothDepicted: true });
+  expect(check(span("a", 1, 25), span("b", 15, 25), span("a", 26, 46), span("b", 26, 35)))
+    .toMatchObject({ jointSec: 19, bothDepicted: false });
+  expect(check(span("a", 1, 25), span("b", 15, 26), span("a", 26, 46), span("b", 27, 35))?.jointSec).toBe(18);
+  expect(check(span("a", 1, 46, ""), span("b", 15, 35))?.jointSec).toBe(0);
+  expect(check(span("a", 1, 46), span("b", 15, 35), span("b", 16, 19))?.jointSec).toBe(17);
+});
+
+it("converts frame ticks to seconds at a nonzero start and clips both ends", () => {
+  const t = run(work("a", 1, 20), work("b", 9, 20));
+  const tasks = (t.tasks ?? []).map(x => ({ ...x, t: 3601 + x.t }));
+  const spans = tasks.filter(x => x.kind === "start").map(x => ({ agent: x.agent, taskId: x.taskId,
+    activity: x.label, place: x.place, room: x.room, zone: x.zone ?? "", sleeping: false,
+    begin: x.agent === "a" ? 1 : 5, end: x.agent === "a" ? 11 : 15 }));
+  const trace = { ...t, tasks, startSec: 3600, simSecondsPerTick: 2, body: { frames: 30, spans } };
+  expect(auditBehavior(trace).review.fixtures.overlaps[0]).toMatchObject({ seconds: 12, jointSec: 12, bothDepicted: true });
 });
