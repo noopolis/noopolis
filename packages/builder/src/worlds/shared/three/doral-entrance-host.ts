@@ -51,7 +51,8 @@ function aerialInView(view: AxisView): boolean {
 
 /** At the front drive the porch blocks the far grounds. A turn towards the pool needs them again. */
 export function groundsInView(view: AxisView): boolean {
-  if (!view.perspective || aerialInView(view)) return true;
+  if (!view.perspective) return view.w / Math.max(.01, view.scale) * 2.4 < 900;
+  if (aerialInView(view)) return true;
   const [x = 0, y = 0, z = 0] = view.perspective.eye;
   return y * 2.4 > 7 || x < ENTRANCE_X - 9 || x > ENTRANCE_X + 16
     || Math.abs(z - ENTRANCE_Z) > 5 || view.front[0] < .86 || view.w > 1.9 * view.perspective.focal;
@@ -62,7 +63,6 @@ export class DoralSceneHost {
   private layer: DoralEntranceLayer | null = null;
   private aerial: DoralAerialLayer | null = null;
   private loading = false;
-  private overviewSince: number | undefined;
   private loadingAerial = false;
   private disposed = false;
   private readyDirty = false;
@@ -157,13 +157,8 @@ export class DoralSceneHost {
   render(active: boolean | undefined, view: AxisView, reach: number, lighting: SceneLighting, clock: number, opened?: string | null, wet = 0, finishedCars?: ReadonlySet<StreetCarPlacement>): void {
     if (!active || this.disposed || this.indoors) return;
     // A first visit away from the gate may cull some of its parts. Do not wait for those to load the pool.
-    // A fitted map is painted before the saved camera arrives. Wait for a settled overview
-    // before fetching all three map scales. Moving onto the grounds needs no such wait.
-    const overview = !opened && !this.aerial && aerialInView(view);
-    this.overviewSince = overview ? this.overviewSince ?? performance.now() : undefined;
-    const fitting = overview && performance.now() - this.overviewSince! < 850;
-    if (fitting) this.readyDirty = true;
-    if (!opened && !fitting && (this.aerial || groundsInView(view))) {
+    // Before the eye arrives, a fitted city map draws its own distant buildings.
+    if (!opened && (this.aerial || groundsInView(view))) {
       this.ensureAerial(view.w < 640);
       this.aerial?.render(view, reach, lighting, opened, finishedCars, clock);
     }
