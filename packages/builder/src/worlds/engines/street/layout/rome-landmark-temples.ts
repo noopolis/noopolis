@@ -1,7 +1,7 @@
 // Imperial Rome (AD 320) temples and Imperial Fora landmarks: Temple of Saturn, Temple of Jupiter Optimus Maximus,
 // Temple of Mars Ultor (with Subura firewall), Temple of Venus and Roma (back-to-back apsed twin cellae, decastyle
 // peripteral colonnade under gilded bronze roof, enclosing granite porticoes), and Basilica Ulpia with Trajan's Column.
-import type { CitySolids } from "../../../shared/layout/index.ts";
+import { ancientPaint, type CitySolids } from "../../../shared/layout/index.ts";
 import {
   ancientBasilica, ancientColumnRow, ancientPedimentRoof, subRect,
 } from "./ancient-building-kit.ts";
@@ -11,6 +11,7 @@ import {
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -181,6 +182,101 @@ export function drawTempleMarsUltor(m: CitySolids, map: CityMap, b: MapBuilding)
   return y0 + TEMPLE_MARS_TOP;
 }
 
+/** East retaining wall of Hadrian's Temple of Venus and Roma facing Area Colossei and the Colosseum:
+ *  coursed travertine ashlar wall with stepped plinth, pilasters framing 7 vaulted substructure bays,
+ *  stringcourse, cornice, parapet, and twin recessed double-flight corner staircases at the NE and SE ends. */
+function drawVenusRomaEastWall(m: CitySolids, map: CityMap, f: LandmarkFrame, terraceH: number): void {
+  const trav = ancientPaint("limestone", "#d3c3ab"), dress = ancientPaint("limestone", "#e0d1ba");
+  const shade = ancientPaint("limestone", "#b8a791"), stepMat = ancientPaint("whiteMarble", ROME_MARBLE_LOOK.marble);
+  const dark = ROME_TRAVERTINE_LOOK.dark;
+  const [ex, ez] = f.at(f.halfU + metres(2), 0);
+  const squareY = map.hasTerrain ? GROUND_Y + map.groundOffset(ex, ez) : 0;
+  const footY = squareY - metres(0.8);
+  const stairSpan = metres(15.4), stairInnerV = f.halfV - stairSpan, recessU = f.halfU - metres(2.55);
+
+  // Central east ashlar retaining wall: stepped travertine plinth, main wall, mid stringcourse, cornice and parapet.
+  prism(m, subRect(f, recessU, f.halfU + metres(0.65), -stairInnerV, stairInnerV), footY, squareY + metres(1.1), trav, dress);
+  prism(m, subRect(f, recessU, f.halfU + metres(0.35), -stairInnerV, stairInnerV), squareY + metres(1.1), squareY + metres(2.1), trav, dress);
+  prism(m, subRect(f, recessU, f.halfU, -stairInnerV, stairInnerV), squareY + metres(2.1), terraceH, trav, dress);
+  const midY = squareY + (terraceH - squareY) * 0.52;
+  prism(m, subRect(f, f.halfU - metres(0.2), f.halfU + metres(0.28), -stairInnerV, stairInnerV), midY - metres(0.45), midY + metres(0.2), dress, dress);
+  prism(m, subRect(f, f.halfU - metres(0.2), f.halfU + metres(0.42), -stairInnerV, stairInnerV), terraceH - metres(0.95), terraceH, dress, dress);
+  prism(m, subRect(f, f.halfU - metres(0.65), f.halfU + metres(0.08), -stairInnerV, stairInnerV), terraceH, terraceH + metres(1.15), dress, dress);
+
+  // 8 travertine pilasters framing 7 recessed vaulted substructure niches across the east face.
+  const bays = 7, spanV = stairInnerV * 2, pilW = metres(1.6);
+  for (let i = 0; i <= bays; i++) {
+    const pv = -stairInnerV + (spanV * i) / bays;
+    prism(m, subRect(f, f.halfU - metres(0.1), f.halfU + metres(0.32), pv - pilW * 0.5, pv + pilW * 0.5),
+      squareY + metres(2.1), terraceH - metres(0.95), dress, dress);
+  }
+  const eastA = f.at(f.halfU + metres(0.02), -stairInnerV), eastB = f.at(f.halfU + metres(0.02), stairInnerV);
+  const eastEdge = { a: eastA, b: eastB, length: spanV, u: f.v, n: f.u };
+  for (let i = 0; i < bays; i++) {
+    const bayCenter = (spanV * (i + 0.5)) / bays;
+    opening(m, eastEdge, {
+      at: bayCenter, y: squareY + metres(2.3), width: metres(4.2), height: Math.min(metres(5.6), midY - squareY - metres(3.1)),
+      head: "round", glass: dark, frame: shade, arcSteps: 14,
+    });
+  }
+
+  // Twin recessed double-flight staircases at the NE (side=-1) and SE (side=+1) corners, open at step 1 to the square.
+  const outerU0 = f.halfU - metres(1.05), outerU1 = f.halfU + metres(0.45);
+  const innerU0 = recessU, innerU1 = f.halfU - metres(1.05);
+  const entrySpan = metres(2.8);
+  for (const side of [-1, 1] as const) {
+    const cornerV = side * f.halfV;
+    const vAt = (d: number): number => cornerV - side * d;
+    const vSpan = (d0: number, d1: number): [number, number] => [Math.min(vAt(d0), vAt(d1)), Math.max(vAt(d0), vAt(d1))];
+    // Back retaining wall behind stairwell + inner corner pier (only behind upper flight so foot of stairs stays open).
+    const [allV0, allV1] = vSpan(0, stairSpan);
+    prism(m, subRect(f, recessU - metres(0.3), recessU + metres(0.05), allV0, allV1), footY, terraceH, shade, dress);
+    const [pierV0, pierV1] = vSpan(0, metres(1.0));
+    prism(m, subRect(f, recessU, innerU1, pierV0, pierV1), footY, terraceH + metres(1.15), dress, dress);
+    // Open marble entry landing at the foot of the stairs (open directly onto the square and corner, zero parapet blocking step 1).
+    const [entryV0, entryV1] = vSpan(0, entrySpan);
+    prism(m, subRect(f, outerU0, outerU1, entryV0, entryV1), footY, squareY + metres(0.2), trav, stepMat);
+    prism(m, subRect(f, outerU1, outerU1 + metres(0.55), entryV0, entryV1), footY, squareY + metres(0.1), trav, stepMat);
+    const [landV0, landV1] = vSpan(stairSpan - metres(2.6), stairSpan);
+    prism(m, subRect(f, recessU, outerU1, landV0, landV1), footY, midY, trav, stepMat);
+    prism(m, subRect(f, outerU1 - metres(0.35), outerU1, landV0, landV1), midY, midY + metres(1.05), dress, dress);
+    // Lower outer flight: 10 marble steps climbing from open entry landing (squareY + 0.2 m) inward to mid-landing (midY).
+    const steps = 10, run0 = entrySpan, run1 = stairSpan - metres(2.6);
+    for (let s = 0; s < steps; s++) {
+      const d0 = run0 + ((run1 - run0) * s) / steps, d1 = run0 + ((run1 - run0) * (s + 1)) / steps;
+      const [sv0, sv1] = vSpan(d0, d1), topY = squareY + metres(0.2) + ((midY - squareY - metres(0.2)) * (s + 1)) / steps;
+      const openFoot = s < 2;
+      prism(m, subRect(f, outerU0, openFoot ? outerU1 : outerU1 - metres(0.3), sv0, sv1), footY, topY, trav, stepMat);
+      if (!openFoot) prism(m, subRect(f, outerU1 - metres(0.3), outerU1, sv0, sv1), footY, topY + metres(0.85), dress, dress);
+    }
+    // Upper inner flight: 10 marble steps returning from mid-landing (midY) outward to terrace (terraceH).
+    for (let s = 0; s < steps; s++) {
+      const d0 = run1 - ((run1 - run0) * (s + 1)) / steps, d1 = run1 - ((run1 - run0) * s) / steps;
+      const [sv0, sv1] = vSpan(d0, d1), topY = midY + ((terraceH - midY) * (s + 1)) / steps;
+      prism(m, subRect(f, innerU0, innerU1, sv0, sv1), footY, topY, shade, stepMat);
+    }
+  }
+
+  // Travertine terrace retaining wing north of the NE corner aligned with innerU1 so the NE stair foot stays wide open.
+  const wingLen = metres(22), wingBays = 5, wingDepth = metres(12);
+  for (let i = 0; i < wingBays; i++) {
+    const v1 = -f.halfV - (wingLen * i) / wingBays, v0 = -f.halfV - (wingLen * (i + 1)) / wingBays;
+    const vm = (v0 + v1) * 0.5;
+    let maxHillY = squareY + metres(1.8);
+    if (map.hasTerrain) {
+      for (const du of [recessU - wingDepth, recessU - wingDepth * 0.5, recessU, innerU1]) {
+        const [hx, hz] = f.at(du, vm);
+        const hy = GROUND_Y + map.groundOffset(hx, hz);
+        if (hy > maxHillY) maxHillY = hy;
+      }
+    }
+    const wallTop = Math.min(terraceH - metres(1.5), maxHillY + metres(0.9));
+    prism(m, subRect(f, recessU - wingDepth, innerU1, v0, v1), footY, wallTop, trav, dress);
+    prism(m, subRect(f, innerU1 - metres(0.2), innerU1 + metres(0.32), v0, v1), footY, squareY + metres(1.05), trav, dress);
+    prism(m, subRect(f, innerU1 - metres(0.25), innerU1 + metres(0.25), v0, v1), wallTop - metres(0.55), wallTop + metres(0.25), dress, dress);
+  }
+}
+
 /** Temple of Venus and Roma (Maxentian vaulted restoration): vast 134 x 90 m terrace enclosed by grey granite
  *  porticoes, central decastyle peripteral colonnade (10x20) under a full gilded bronze gabled roof, and
  *  back-to-back twin cellae with semicircular apses (Roma Aeterna west, Venus Felix east). */
@@ -188,15 +284,15 @@ export function drawTempleVenusRoma(m: CitySolids, map: CityMap, b: MapBuilding)
   const L = ROME_MARBLE_LOOK, S = ROME_STONES, outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
   const terraceH = y0 + metres(4.5), portH = metres(9.8), portRoofH = metres(1.6);
   const crepH = terraceH + metres(2.2), colH = metres(16.2), eave = crepH + colH, entab = metres(2.2), rise = metres(5.6);
+  const recessU = f.halfU - metres(2.55), bodyRing = subRect(f, -f.halfU, recessU, -f.halfV, f.halfV);
 
-  retainingPlinth(m, map, outer, y0, L.stone);
-  prism(m, outer, y0, terraceH, L.stone, L.marble);
-  for (const end of [-1, 1] as const) {
-    for (let s = 0; s < 3; s++) {
-      const u0 = end > 0 ? f.halfU * (0.94 + s * 0.03) : -f.halfU * (1.03 - s * 0.03);
-      const u1 = end > 0 ? f.halfU * 1.03 : -f.halfU * (0.94 + s * 0.03);
-      prism(m, subRect(f, Math.min(u0, u1), Math.max(u0, u1), -f.halfV * 0.34, f.halfV * 0.34), y0, y0 + metres(4.5) * (1 - s * 0.25), L.marble, L.marble);
-    }
+  retainingPlinth(m, map, bodyRing, y0, ancientPaint("limestone", "#d3c3ab"));
+  prism(m, bodyRing, y0, terraceH, ancientPaint("limestone", "#d3c3ab"), L.marble);
+  drawVenusRomaEastWall(m, map, f, terraceH);
+  // West Forum end staircase descending toward the Velia ridge.
+  for (let s = 0; s < 3; s++) {
+    const u0 = -f.halfU * (1.03 - s * 0.03), u1 = -f.halfU * (0.94 + s * 0.03);
+    prism(m, subRect(f, Math.min(u0, u1), Math.max(u0, u1), -f.halfV * 0.34, f.halfV * 0.34), y0, y0 + metres(4.5) * (1 - s * 0.25), L.marble, L.marble);
   }
 
   for (const side of [-1, 1] as const) {

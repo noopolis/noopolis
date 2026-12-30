@@ -4,7 +4,10 @@
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs, the sheet and row of its far pictures).
 import { renderLook } from "../../../core/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { pointInBox } from "../layout/city-map-clip.ts";
+import { croppedMapInfo } from "../layout/city-map-crop.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { pointInRing } from "../layout/city-map-plane.ts";
 import { leafState, plantTrees, treeColor, TREE_VARIANTS, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
@@ -54,6 +57,31 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
 
 // Far under the ground, where a tree left out is never seen.
 const GONE = -1000;
+
+/** Remaps full-map replanted tree indices to `map`'s indices when `map` is cropped, dropping trees outside the crop. */
+export function remapReplanted(
+  map: CityMap,
+  read: () => ReadonlyMap<number, Point2 | null> | undefined,
+): () => ReadonlyMap<number, Point2 | null> | undefined {
+  const crop = croppedMapInfo(map);
+  if (!crop) return read;
+  const localBySource = new Map<number, number>(crop.treeSourceIndex.map((source, local) => [source, local]));
+  let lastRaw: ReadonlyMap<number, Point2 | null> | undefined;
+  let lastMapped: ReadonlyMap<number, Point2 | null> | undefined;
+  return () => {
+    const raw = read();
+    if (raw === lastRaw) return lastMapped;
+    lastRaw = raw;
+    if (!raw) return (lastMapped = undefined);
+    const mapped = new Map<number, Point2 | null>();
+    for (const [source, at] of raw) {
+      const local = localBySource.get(source);
+      if (local === undefined) continue;
+      mapped.set(local, at && pointInBox(at, map.bounds) && pointInRing(at, crop.outline) ? at : null);
+    }
+    return (lastMapped = mapped);
+  };
+}
 
 /** The map's trees as a field, or null for an empty page. `replanted` gives other places for some, from when it knows them. */
 export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replanted?: () => ReadonlyMap<number, Point2 | null> | undefined): TreeSource | null {

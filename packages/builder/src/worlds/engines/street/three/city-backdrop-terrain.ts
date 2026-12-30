@@ -8,7 +8,8 @@ import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import type { MapBox } from "../layout/city-map-buildings.ts";
 import { areasOn } from "../layout/city-map-area.ts";
 import { findCityById } from "../layout/city-registry.ts";
-import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
+import { bridgeOffset, partsFromGround, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
+import { terrainLayerLift } from "../layout/city-ground-level.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf, FacadeStyle, packFacade } from "../../../shared/three/index.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
@@ -18,11 +19,26 @@ import { streetCells } from "./city-terrain-streets.ts";
 const PLINTH_STONE: Rgb = rgb("#9d917e");
 const BASE_STEP = 6;
 const COVER_STEP = 6;
-const RIVERBED_DROP = 1.4;
+const RIVERBED_DROP = 0.7;
+const DATUM_WATER_MAX_OFFSET = 0.35;
 
-function inMapWater(map: CityMap, x: number, z: number): boolean {
-  for (const rings of map.water) {
-    if (inFootprint([x, z], rings)) return true;
+/** Water polygons that sit at the map's water datum (rivers/lakes at WATER_Y, excluding elevated hillside streams). */
+function datumWatersOf(map: CityMap): readonly (readonly (readonly Point2[])[])[] {
+  return map.water.filter((rings) => {
+    const outer = rings[0];
+    if (!outer?.length) return false;
+    let minH = Infinity;
+    for (let i = 0; i < outer.length; i++) {
+      const h = map.groundOffset(outer[i]![0], outer[i]![1]);
+      if (h < minH) minH = h;
+    }
+    return minH < DATUM_WATER_MAX_OFFSET;
+  });
+}
+
+function inWaterList(waters: readonly (readonly (readonly Point2[])[])[], x: number, z: number): boolean {
+  for (let i = 0; i < waters.length; i++) {
+    if (inFootprint([x, z], waters[i]!)) return true;
   }
   return false;
 }
@@ -68,7 +84,7 @@ export function vertexTerrainColor(h: number, n: readonly [number, number, numbe
 }
 
 /** Small monotonic vertical lift per ground layer on 3D terrain so depth testing resolves overlaps cleanly without z-fighting. */
-export const terrainLayerLift = (layer: number): number => 0.02 + layer * 0.009;
+export { terrainLayerLift };
 
 /** Ground elevation offset for a point along a way: smooth arched deck for bridges, DEM terrain height elsewhere. */
 export function wayOffsetAt(way: MapWay, x: number, z: number, tAlongWay: number, map: CityMap): number {
@@ -106,7 +122,7 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
 
 /** Adaptive smooth-shaded terrain land mesh built across yielded row bands so ground tiles respect frame slices. */
 export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP,
-  streets?: (box: MapBox) => boolean): WorkSteps<void> {
+  streets?: (box: MapBox) => boolean, squares?: (box: MapBox) => boolean): WorkSteps<void> {
   const [bl, br, bn, bf] = map.bounds;
   const l = Math.max(bl, box[0]), r = Math.min(br, box[1]);
   const n = Math.max(bn, box[2]), f = Math.min(bf, box[3]);
@@ -119,8 +135,9 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   const city = findCityById(map.city);
   const landmarks = (city ? areasOn(city, map) : []).filter((a) => a.role === "landmark").map((a) => a.at);
   const plateaus = map.terrainPlateaus;
-  const hasWater = map.water.length > 0;
-  const byStreets = streets && streetCells(map, streets, l, n, dx, dz, cols, rows);
+  const datumWater = datumWatersOf(map);
+  const hasWater = datumWater.length > 0;
+  const byStreets = streets && streetCells(map, streets, l, n, dx, dz, cols, rows, squares);
   const wantFine = !!byStreets || (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;
 
   // Choose refinement level per base cell: 0 = 1x1, 1 = 2x2 (near landmarks/plateaus), 2 = 4x4 (across cliff rims & riverbanks).
@@ -133,11 +150,11 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
         const x0 = l + col * dx, cx = x0 + 0.5 * dx;
         let lvl = 0;
         if (hasWater) {
-          const w00 = inMapWater(map, x0, z0);
-          const w10 = inMapWater(map, x0 + dx, z0);
-          const w01 = inMapWater(map, x0, z0 + dz);
-          const w11 = inMapWater(map, x0 + dx, z0 + dz);
-          const wc = inMapWater(map, cx, cz);
+          const w00 = inWaterList(datumWater, x0, z0);
+          const w10 = inWaterList(datumWater, x0 + dx, z0);
+          const w01 = inWaterList(datumWater, x0, z0 + dz);
+          const w11 = inWaterList(datumWater, x0 + dx, z0 + dz);
+          const wc = inWaterList(datumWater, cx, cz);
           const anyWet = w00 || w10 || w01 || w11 || wc;
           const allWet = w00 && w10 && w01 && w11 && wc;
           if (anyWet && !allWet) lvl = 2;
@@ -179,7 +196,7 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   }
 
   const sample = (x: number, z: number): SampledVertex => {
-    const wet = hasWater && inMapWater(map, x, z);
+    const wet = hasWater && inWaterList(datumWater, x, z);
     const h = wet ? -RIVERBED_DROP : map.groundOffset(x, z);
     const normal = wet ? ([0, 1, 0] as const) : map.groundNormal(x, z);
     return { x, y: GROUND_Y + h, z, color: vertexTerrainColor(Math.max(0, h), normal, colorSpec, look.color), normal };
@@ -273,8 +290,9 @@ export function drawTerrainFallbackLand(sink: BackdropSink, map: CityMap, color:
   const cols = Math.max(1, Math.ceil((r - l) / step));
   const rows = Math.max(1, Math.ceil((f - n) / step));
   const dx = (r - l) / cols, dz = (f - n) / rows;
-  const hasWater = map.water.length > 0;
-  const landY = (x: number, z: number): number => GROUND_Y + (hasWater && inMapWater(map, x, z) ? -RIVERBED_DROP : map.groundOffset(x, z));
+  const datumWater = datumWatersOf(map);
+  const hasWater = datumWater.length > 0;
+  const landY = (x: number, z: number): number => GROUND_Y + (hasWater && inWaterList(datumWater, x, z) ? -RIVERBED_DROP : map.groundOffset(x, z));
   for (let row = 0; row < rows; row++) {
     const z0 = n + row * dz, z1 = n + (row + 1) * dz;
     for (let col = 0; col < cols; col++) {
@@ -302,7 +320,8 @@ export function drawTerrainPolygon(
 ): void {
   const lift = terrainLayerLift(layer);
   const tris: [Point2, Point2, Point2][] = [];
-  for (const [a, b, c] of triangulate(rings)) subdivideTriangle(a, b, c, COVER_STEP, tris);
+  const bend = (p: Point2, q: Point2): boolean => partsFromGround(p, q, map.groundOffset, 0.018);
+  for (const [a, b, c] of triangulate(rings)) subdivideTriangle(a, b, c, COVER_STEP, tris, 0, bend);
   for (const [a, b, c] of tris) {
     sink.triangle(
       layer,

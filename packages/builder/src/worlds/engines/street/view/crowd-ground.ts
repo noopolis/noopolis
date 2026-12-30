@@ -4,6 +4,7 @@ import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.t
 import { BERLIN_RAIL_BRIDGES } from "../layout/berlin-rail-bridges.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
+import { groundSurfaceY, onBridgeDeck } from "../layout/city-ground-level.ts";
 import { boxOf, lineIndex, pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import { wayHalfWidth } from "../layout/city-map-way-width.ts";
@@ -12,6 +13,8 @@ import type { CrowdWalkIndex, WalkPolyline } from "../layout/street-crowd-index.
 import { CrowdRoom, type CrowdGround } from "../layout/street-crowd-room.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { ancientNight } from "../three/ancient-night.ts";
+import { hasAncientNight } from "../three/ancient-props.ts";
 import { underStone } from "../three/berlin-stone-models.ts";
 import { berlinBridgeSites } from "../three/berlin-viaduct-runs.ts";
 import { RAIL_VIADUCT_DECK_HALF } from "../three/city-rail-viaduct.ts";
@@ -100,10 +103,21 @@ function groundOf(city: string, map: CityMap): Ground {
   const cycleCells = boxCells(cycleSegs, ([a, b, half]) => [Math.min(a[0], b[0]) - half - EDGE, Math.max(a[0], b[0]) + half + EDGE, Math.min(a[1], b[1]) - half - EDGE, Math.max(a[1], b[1]) + half + EDGE], 8);
   const inCycleway = (x: number, z: number, pad: number): boolean => cycleCells(x, z).some(([a, b, half]) => projectOnSegment([x, z], a, b).distance < half + pad);
   const closed = boxCells(map.cover.filter((cover) => CLOSED.has(cover.kind)), (cover) => cover.box, 24);
-  const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind] ? [[f.at[0], f.at[1], metres(FURNITURE[f.kind] + BODY)]] : []);
+  const ancient = hasAncientNight(city);
+  const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind]
+    ? [[f.at[0], f.at[1], metres((ancient && f.kind === "lamp" ? 0.5 : FURNITURE[f.kind]) + BODY)]] : []);
+  const braziers: Thing[] = ancient
+    ? ancientNight(map).lamps.filter((l) => l.kind === "fire-basket").map((l): Thing => [l.at[0], l.at[1], metres(0.55 + BODY)])
+    : [];
+  const brazierWall = ancient
+    ? thingCells([
+      ...braziers.map(([x, z]): Thing => [x, z, metres(0.5)]),
+      ...map.furniture.filter((f) => f.kind === "lamp").map((f): Thing => [f.at[0], f.at[1], metres(0.5)]),
+    ])
+    : undefined;
   const trees = (): ((x: number, z: number) => readonly Thing[]) => {
     const moved = surveyedTrees(city), at = (p: readonly number[]): Thing => [p[0]!, p[1]!, metres(.3 + BODY)];
-    return thingCells([...furniture, ...(city === "berlin" ? SUPPORTS : []), ...map.trees.flatMap((tree, i) => {
+    return thingCells([...furniture, ...braziers, ...(city === "berlin" ? SUPPORTS : []), ...map.trees.flatMap((tree, i) => {
       const place = moved?.has(i) ? moved.get(i) : tree;
       return place ? [at(place)] : [];
     }), ...(surveyedYardTrees(city) ?? []).map((tree) => at(tree.at))]);
@@ -118,7 +132,8 @@ function groundOf(city: string, map: CityMap): Ground {
   };
   const brick = city === "berlin" ? brickOf(map) : (): boolean => false;
   const house = (x: number, z: number): boolean => (obstacles.inBuilding(x, z) && !under(x, z)) || brick(x, z) || underStone(city, [x, z], BODY);
-  const wall = (x: number, z: number): boolean => house(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
+  const wall = (x: number, z: number): boolean => house(x, z) || (obstacles.inWater(x, z) && !onBridgeDeck(map, x, z)) || obstacles.inRail(x, z)
+    || (!!brazierWall && hits(brazierWall(x, z), x, z));
   return {
     wall,
     onSquare(x, z) {
@@ -142,6 +157,7 @@ function groundOf(city: string, map: CityMap): Ground {
       return !!tile && hits(pavedOf(tile).things(x, z), x, z);
     },
     shift(x, z) { surveyGround(city, x, z, step); return step; },
+    ...(map.hasTerrain && { groundY: (x: number, z: number) => groundSurfaceY(map, x, z) }),
     stamp(walk) {
       if (surveyedTrees(city) !== known) { known = surveyedTrees(city); standing = trees(); }
       if (!known) return 0;
@@ -169,4 +185,12 @@ export function crowdRoom(city: { readonly mapCity?: string | undefined }): (ind
     if (of !== index) [room, of] = [new CrowdRoom(index, groundFor(city, city.mapCity)), index];
     return room;
   };
+}
+
+/** Exact drawn ground surface elevation lookup on terrain maps, or undefined on flat cities. */
+export function terrainGroundAt(city: { readonly mapCity?: string | undefined }): ((x: number, z: number) => number) | undefined {
+  const id = city.mapCity;
+  if (!id) return undefined;
+  const map = cityMap(id);
+  return map.hasTerrain ? (x, z) => groundSurfaceY(map, x, z) : undefined;
 }
