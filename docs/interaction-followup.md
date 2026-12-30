@@ -75,3 +75,33 @@ V46 (`2a5efac96`) follows V45 (`0a6c3e4ab`). The receiving agent's own speech ca
 For a replay of the 39 recordings, step through only earlier events, rebuilding the receipt time from the recorded tick and tick length. Require the original inbox header to agree with the recorded sender for prompt deliveries. This identified seven possible cues, five with the words already present. The two missing ones were both for Martín. The first was at 10:21:40 after his 10:18:13 remark, in time for the repeated question. The second was after that question. Both reviewers had classified all seven as helpful. This cannot establish what the person would have done.
 
 Of the 26 latest-message matches, 19 lacked the newer sender field. In a separate sensitivity check, reconstruct it only from a unique header followed by the exact text in the reader's prompt that tick. That returned 21 possible cues. Sixteen prompts already had the words. All five newly covered opportunities had two helpful votes, including the two for Martín. Two already-present cases fell outside the lexical screen. A live test is still needed.
+
+## An evening with the same couple
+
+In the second [planned couple comparison](interaction-validation.md#following-mara-and-julián-in-new-runs), `almagro-partners-14` ran from 20:50 to 21:25, 2,100 frames on each side. Both had zero observed body conflicts. Only V39 had the linked prompts, with all 103 spoken receipts checked for the cast.
+
+| What was observable | Original | V39 |
+|---|---:|---:|
+| Awake together in one room at home | 1,462 s | 1,025 s |
+| Both showing an activity there | 345 s | 747 s |
+| One showing an activity | 197 s | 170 s |
+| Neither showing an activity | 920 s | 108 s |
+| Choices after a quiet minute | 7 | 10 |
+| Spoken starts on those choices | 5 | 2 |
+| Spoken starts by the couple, all places | 26 | 18 |
+| Spoken starts by the cast | 118 | 76 |
+
+**All four comparative readers agreed within their view.** Action readers favored V39. Dialogue readers favored the original, as they did in the morning. Four more readers seeing just one record each found no proven contradiction for the couple. The model reviewers repeated many of the same details. Agreement across readers does not constitute independent evidence from human subjects.
+
+- **Original.** At 20:57:35–49 Mara and Julián agreed he would shop tomorrow. At 21:12:08–28 they covered this ground again. Julián deflected the landlord question with a request for salt at 21:15:12. Five seconds later Mara returned to the envelope and asked about April. He mentioned lost shows. At 21:15:39–51 they agreed to open it together after dinner. They checked balances separately and went on to read. The promised review was unconfirmed when recording ended. Neither the cue requested at the window nor clapping can be verified from this version.
+- **V39.** Mara asked Julián to remind her about Inés at 20:50:19, then heard from Inés and went over. Julián began clapping at 21:00:05 and Mara at 21:00:14. They were apart for 1,075 seconds and had fewer opportunities to interact. The two long still intervals at Inés's included a 20:53:30 wait for nine and nearly four minutes after a response at 21:04:17. The first wait coexisted with earlier decisions in the presence of a clock reminder.
+- **A factual check the dialogue cannot supply.** Julián finished cooking at 20:57:07. Mara began checking the fridge at 21:10:17. At 21:10:37 her prompt showed exactly one prepared portion. She started cooking then. At 21:13:02 Julián said he had cooked. Two seconds later she explained the single portion. They started eating at 21:15:06 and 21:15:12.
+- **Timing.** At 21:19:10–19 their five-line discussion of April started with intervals of 5, 1, 2 and 1 seconds. All four replies had the preceding line verified in that very decision. The previous utterances had estimated durations of 5, 1, 2 and 1 seconds. The existing six-second and equal-interval checks missed this run of four successive starts exactly on the estimated boundary. There is no measured speech end. A short exchange may be natural, especially between partners.
+
+## Does the message imply an attachment?
+
+The earlier screen checked for a listener referring to media after being shown text. `audit.review.outgoingMedia` instead follows outgoing texts with words for visual material or a document. A narrow pattern looks for a present offer in the text. Separately, it links the sender's next spoken claims or short confirmations in the next five minutes, stopping at a new send. Both links are for investigation. The text may concern another channel, and “sent” may accurately refer just to the words.
+
+Two independent reviewers read all 215 outgoing texts from the first 39 recordings individually, anonymized by row and in opposite random orders. They saw the words as written, including personal names. Both found nine clearly implying current transmission of a visual, five ambiguous and 201 other. The automated rule found eight of the nine and no others. Its miss, “Here's the new one,” refers back to a drawing. The pattern was developed after reading some examples. These counts describe this sample only.
+
+There were 33 texts matching asset nouns. Of the eight with explicit transmission language, five reached a verified screen, one lacked a confirmed display and two lacked tracking IDs. No attachment could travel on this channel. Four spoken reports matched. One followed a message arranging for a neighbor to look out a window, a good example of why these should not trigger automatic penalties. Another was Lucía's “Sent” at 10:55:23 after the 10:54:33 message to Vale in V25. The older recipient check found five candidates and missed this one.
