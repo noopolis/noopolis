@@ -1,3 +1,4 @@
+import { requiresBothHands } from "@noopolis/model";
 import { unpacking } from "./society-home-rooms.ts";
 import type { CognitionFeedEntry } from "./society-cognition-bridge.ts";
 import type { World } from "./society-world.ts";
@@ -12,6 +13,15 @@ function stillHasTools(world: World, task: HomeTask) {
   const ctx = world.propContext(task.agent);
   return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId && ctx.cardboard.some(c => c.id === task.materialId)
     : [...ctx.drawing, ...ctx.books].some(item => item.id === task.toolId);
+}
+
+/** Called only after a successful reach has been validated. The live
+ * task owner reports the stop to observers. Standalone worlds without
+ * a controller still share the physical task state and event log. */
+export function freeHands(world: World, id: string, interrupt?: (agent: string, reason: string) => void) {
+  const current = world.activeTasks.get(id);
+  if (!current || !requiresBothHands(current.prop, current.action)) return;
+  (interrupt ?? createTasks(world).interrupt)(id, "handling an item");
 }
 
 export function createTasks(world: World, notify?: TaskObserver, onFinished?: (task: HomeTask) => void) {
@@ -41,6 +51,10 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
   const interrupt = (agent: string, reason: string) => end(agent, "interrupted", reason);
   const start = (task: HomeTask) => {
     interrupt(task.agent, "switched tasks");
+    // New work withdraws the outstretched hand. Recipients may still
+    // collect items left on a surface, or accept a later fresh offer.
+    if (requiresBothHands(task.prop, task.action) && world.offers.some(o => o.from === task.agent))
+      world.offers = world.offers.filter(o => o.from !== task.agent);
     active.set(task.agent, task);
   };
   const advance = (now: number): string[] => {
@@ -76,7 +90,8 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     const task = active.get(id);
     if (!task) return "";
     const remaining = Math.max(0, Math.ceil(task.startedSec + task.durationSec - now));
-    return `Underway: ${task.action} (${task.prop}, about ${remaining}s left). Talking or waiting lets it continue. Leaving or starting another task stops it.`;
+    const hands = requiresBothHands(task.prop, task.action) ? " Both hands are busy. Handling an item or typing will interrupt this." : "";
+    return `Underway: ${task.action} (${task.prop}, about ${remaining}s left). Talking or waiting lets it continue. Leaving or starting another task stops it.${hands}`;
   };
   return { start, advance, interrupt, description, occupied, current: (id: string) => active.get(id) };
 }

@@ -1,3 +1,4 @@
+import { freeHands } from "./society-tasks.ts";
 import { offerSource } from "./society-offers.ts";
 import { reservationMark } from "./society-shop-checkout.ts";
 import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
@@ -7,6 +8,7 @@ import type { World } from "./society-world.ts";
 
 interface HandoffOptions {
   world: World;
+  interruptTask?: (agent: string, reason: string) => void;
   acted(agent: string, text: string): void;
   wake(agent: string, why: string): void;
   handed?: (from: string, to: string, item: string) => void;
@@ -29,7 +31,6 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
   type Handler = (params: Record<string, string>) => string;
   const hand: Handler = (params) => {
       const toRaw = str(params, "to");
-      const transferId = "transfer-" + (world.record.length + 1);
       const place = world.placeOf(agentId);
       const shop = world.shopFloor(place);
       if (shop && /^(?:shelf|back|rack|aisle)$/i.test(toRaw)) {
@@ -53,6 +54,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const location = depositLocation(toRaw, home, world.zoneOf(agentId), me().spot, home ? world.propContext(agentId) : undefined);
       if (place && location) {
         if (location.error) return location.error;
+        freeHands(world, agentId, options.interruptTask);
+        const transferId = "transfer-" + (world.record.length + 1);
         const item = { ...held, count: ref.count };
         me().items = removeItem(me().items, packageLabel(held), ref.count).items;
         world.pruneOffers();
@@ -72,6 +75,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (world.offers.some(o => o.from === agentId && o.to === to && packageLabel(o.item) === packageLabel(held) && o.item.count === ref.count)) {
         return "You are already holding that out. It stays with you until they take it.";
       }
+      freeHands(world, agentId, options.interruptTask);
+      const transferId = "transfer-" + (world.record.length + 1);
       const item = { ...held, count: ref.count };
       world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && packageLabel(offer.item) === packageLabel(held))),
         { transferId, from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
@@ -96,6 +101,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         const giver = world.of(offer.from);
         const source = offerSource(giver.items, offer.item);
         if (!source) return world.nameOf(offer.from) + " no longer holds it.";
+        freeHands(world, agentId, options.interruptTask);
         giver.items = giver.items.flatMap(item => item !== source ? [item] : item.count > offer.item.count
           ? [{ ...item, count: item.count - offer.item.count }] : []);
         world.addItem(agentId, offer.item);
@@ -137,6 +143,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
             && [drink, "cup of " + drink, "cup"].includes(want.toLowerCase().replace(/^the /, ""))) return pour();
       }
       if (!lying) return "Nothing like that is held out to you or left where you stand.";
+      freeHands(world, agentId, options.interruptTask);
       world.left = world.left.filter((entry) => entry !== lying);
       world.addItem(agentId, lying.item);
       const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;

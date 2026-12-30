@@ -164,7 +164,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       sawText, phoned: (from, to, text) => { cognition.rememberDialog(from, 'texted ' + world.nameOf(to) + ': "' + text + '"'); bridge.onPhone(from, to); },
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot,
-      onMoved: autonomy.tasks.interrupt, checkHomeAction: writing.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
+      interruptTask: autonomy.tasks.interrupt, checkHomeAction: writing.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
       onHomeAction: ({ agent, action, durationSec, prop, ...details }) => {
         if (stopped || spec.body !== "llm") return;
         autonomy.startTask(agent, action, durationSec, Math.max(0, beat - 1), { ...details, prop });

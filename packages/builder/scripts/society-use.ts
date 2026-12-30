@@ -7,7 +7,7 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
-import { finishKettle, type HomeTask } from "./society-tasks.ts";
+import { finishKettle, freeHands, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
 import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
@@ -15,6 +15,7 @@ import type { World, WorldPlace } from "./society-world.ts";
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
 export interface UseHooks {
+  interruptTask?: (agent: string, reason: string) => void;
   onHomeAction?: (task: Omit<HomeTask, "startedSec">) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
   reservePantry?: (agent: string, place: string, action: string, taskId: string) => string | { ingredient: string } | undefined;
@@ -33,11 +34,12 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   if (held?.use) {
     if (said.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
     const drinking = held.use === "drink";
+    if (drinking && world.activeTasks.get(agentId)?.action === "drink") return "You are already taking a drink.";
+    freeHands(world, agentId, hooks?.interruptTask);
     const current = world.activeTasks.get(agentId);
-    if (drinking && current?.action === "drink") return "You are already taking a drink.";
     const place = world.placeOf(agentId), room = world.roomOf(agentId), zone = world.zoneOf(agentId);
     // One unit is a serving. Commit it at the first sip, including when interrupted.
-    // A drink alongside an ongoing task must never replace that task or invent a second body.
+    // A drink alongside a compatible task does not replace that task.
     const timed = drinking && !current && hooks?.onHomeAction && room && zone && zone !== "outside" && place?.kind === "home"
       ? { place: place.id, room, ...(room !== zone && { zone }), prop: held.label,
         durationSec: 4 + hash(agentId + "/" + held.label + "/" + world.seconds()) % 4, taskId: "task-" + (world.record.length + 1) }

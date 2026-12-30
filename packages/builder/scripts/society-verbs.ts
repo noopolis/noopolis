@@ -45,7 +45,6 @@ export interface VerbOptions extends UseHooks {
   phoned?: TextObserver;
   sawText?: TextObserver;
   handed?: (from: string, to: string, item: string) => void;
-  onMoved?: (agent: string, reason: string) => void;
   onSpot?: (agent: string, place: string, room: string) => void;
   onInspect?: (agent: string, memoryLine: string) => void;
   onShopSense?: (agent: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]) => void;
@@ -367,7 +366,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (!ok && ["hand", "take", "use", "go", "leave"].includes(verb)) failedRound = round;
       if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) {
         world.speech.advance();
-        options.onMoved?.(agentId, "moved or went to sleep");
+        options.interruptTask?.(agentId, "moved or went to sleep");
       }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
       world.log("verb", { agent: agentId, verb, params, result, ok, ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });

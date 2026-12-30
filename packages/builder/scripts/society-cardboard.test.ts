@@ -85,3 +85,16 @@ it("resumes work with both tools and the same piece still present", () => {
   expect(a.activity.errors).toEqual([]);
   expect(a.transfers.portable.errors).toEqual([]);
 });
+
+it("requires a free hand for a real pickup even in a standalone world without a mind hook", () => {
+  const g = garage();
+  g.tick(1);
+  g.cut();
+  g.tick(31);
+  expect(g.hands("pat").take({ item: "tape" })).toContain("You take");
+  expect(g.tasks.current("pat")).toBeUndefined();
+  g.tick(33);
+  expect(g.cut()).toContain("60s remaining");
+  g.tick(93);
+  expect(g.audit().activity.errors).toEqual([]);
+});
