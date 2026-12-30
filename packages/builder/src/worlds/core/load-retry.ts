@@ -15,7 +15,7 @@ type DynamicImporter = (specifier: string, baseUrl?: string) => Promise<unknown>
 type RetryHost = typeof globalThis & { __nImp?: DynamicImporter };
 
 const isRetryStatus = (s: number): boolean => s === 429 || (s >= 500 && s <= 504 && s !== 501);
-const isHttp = (u: URL): boolean => u.protocol === "http:" || u.protocol === "https:";
+const isHttp = (u: URL): boolean => /^https?:$/.test(u.protocol);
 
 /** Appends or replaces the cache-busting retry attempt parameter on a URL. */
 export function withRetryParam(rawUrl: string, attempt: number): string {
@@ -38,11 +38,11 @@ export function ownHttpUrl(raw: string, baseHref?: string): URL | null {
 export const isHashedAssetPath = (pathname: string): boolean => HASHED_ASSET.test(pathname);
 
 function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
-  const fail = (): unknown => signal?.reason ?? new DOMException("", "AbortError");
-  if (signal?.aborted) return Promise.reject(fail());
+  const abort = (): unknown => signal?.reason ?? new DOMException("", "AbortError");
+  if (signal?.aborted) return Promise.reject(abort());
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const stop = (): void => { clearTimeout(timer); reject(fail()); };
+    const stop = (): void => { clearTimeout(timer); reject(abort()); };
     const timer = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); }, ms);
     signal?.addEventListener("abort", stop, { once: true });
   });
@@ -59,7 +59,8 @@ export function createRetryFetch(baseFetch: typeof fetch, options: LoadRetryOpti
     const signal = init?.signal ?? req?.signal;
     for (let i = 0; ; i++) {
       try {
-        const res = await baseFetch(i ? (req ? new Request(withRetryParam(own.href, i), req) : withRetryParam(own.href, i)) : input, init);
+        const next = i ? withRetryParam(own.href, i) : "";
+        const res = await baseFetch(next ? (req ? new Request(next, req) : next) : input, init);
         if (res.status === 404 && HASHED_ASSET.test(own.pathname)) { options.onStaleRelease?.(); return res; }
         if (!isRetryStatus(res.status) || i >= delays.length || signal?.aborted) return res;
         void res.body?.cancel().catch(() => {});
@@ -79,21 +80,18 @@ export function createRetryImport(
 ): DynamicImporter {
   const delays = options.delays ?? RETRY_DELAYS;
   return async (specifier: string, baseUrl?: string): Promise<unknown> => {
-    const resolved = (specifier[0] === "." || specifier[0] === "/") && baseUrl?.startsWith("http")
-      ? new URL(specifier, baseUrl).href : specifier;
+    const resolved = /^[./]/.test(specifier) && baseUrl?.startsWith("http") ? new URL(specifier, baseUrl).href : specifier;
     try {
       return await importer(resolved);
     } catch (firstError) {
       const own = ownHttpUrl(resolved, options.baseHref ?? globalThis.location?.href);
       if (!own) throw firstError;
-      let last: unknown = firstError, probed = false;
-      for (let i = 1; i <= delays.length; i++) {
+      for (let i = 1, probed = false; i <= delays.length; i++) {
         await sleep(delays[i - 1]!);
         const nextUrl = withRetryParam(own.href, i);
         try {
           return await importer(nextUrl);
         } catch (error) {
-          last = error;
           if (!probed && baseFetch && HASHED_ASSET.test(own.pathname)) {
             probed = true;
             if (await baseFetch(nextUrl, { method: "HEAD" }).then((r) => r.status, () => 0) === 404) {
@@ -101,9 +99,10 @@ export function createRetryImport(
               throw error;
             }
           }
+          if (i === delays.length) throw error;
         }
       }
-      throw last;
+      throw firstError;
     }
   };
 }

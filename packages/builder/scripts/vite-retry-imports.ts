@@ -7,8 +7,8 @@ export function retryDynamicImports(): Plugin {
   return {
     name: "noopolis-retry-dynamic-imports",
     apply: "build",
-    renderDynamicImport({ format, moduleId }) {
-      if (format !== "es") return null;
+    renderDynamicImport({ format, moduleId, targetModuleId }) {
+      if (format !== "es" || targetModuleId === null) return null;
       if (moduleId.endsWith("/load-retry.ts") || moduleId.endsWith("\\load-retry.ts")) return null;
       return { left: "globalThis.__nImp(", right: ",import.meta.url)" };
     },

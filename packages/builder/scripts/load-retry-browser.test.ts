@@ -175,7 +175,7 @@ async function openCityAndReport(
       `${origin}canvas/?project=${society.id}#world`,
       { ...emptyWorkspace(), active: society.id, societies: [society] },
       {},
-      { "noopolis.look.v1": "detailed" },
+      { "noopolis.look": "detailed" },
     );
     await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 120_000 });
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120_000 });
@@ -277,22 +277,31 @@ describe.skipIf(!driver)("transient load retries and stale release reload", () =
     return async () => { await browser.close(); };
   });
 
+  const ensureCleanBaseline = async (): Promise<void> => {
+    if (cleanHomeCovers > 0 && cleanReports.size === PROOF_SLUGS.length) return;
+    const server = await serveFaultyDist("clean");
+    try {
+      cleanHomeCovers = await checkHomeCovers(browser, server.origin, false);
+      assert.ok(cleanHomeCovers > 0, "home rendered capture covers");
+      for (const slug of PROOF_SLUGS) {
+        cleanReports.set(slug, await openCityAndReport(browser, server.origin, slug, false));
+      }
+      assert.equal(server.stats().retries, 0, "clean load makes zero retry requests");
+    } finally {
+      await server.close();
+    }
+  };
+
   test("clean baseline loads Home covers and all four worlds with zero retries and zero errors", {
     timeout: cityLimit(600_000),
-  }, async (t) => {
-    const server = await serveFaultyDist("clean");
-    t.onTestFinished(() => server.close());
-    cleanHomeCovers = await checkHomeCovers(browser, server.origin, false);
-    assert.ok(cleanHomeCovers > 0, "home rendered capture covers");
-    for (const slug of PROOF_SLUGS) {
-      cleanReports.set(slug, await openCityAndReport(browser, server.origin, slug, false));
-    }
-    assert.equal(server.stats().retries, 0, "clean load makes zero retry requests");
+  }, async () => {
+    await ensureCleanBaseline();
   });
 
   test("first-request 503 on every file still loads Home covers and all four worlds with the same layers and zero errors", {
     timeout: cityLimit(600_000),
   }, async (t) => {
+    await ensureCleanBaseline();
     const server = await serveFaultyDist("first-503");
     t.onTestFinished(() => server.close());
     const covers = await checkHomeCovers(browser, server.origin, true);
@@ -310,6 +319,7 @@ describe.skipIf(!driver)("transient load retries and stale release reload", () =
   test("5 percent random 503 failures still load all four worlds with the same layers and zero errors", {
     timeout: cityLimit(600_000),
   }, async (t) => {
+    await ensureCleanBaseline();
     const server = await serveFaultyDist("random-5", 42);
     t.onTestFinished(() => server.close());
     for (const slug of PROOF_SLUGS) {

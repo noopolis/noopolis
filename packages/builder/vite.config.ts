@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
@@ -54,6 +55,8 @@ export default defineConfig({
       resolveId(source, importer) {
         if (source.endsWith("/simulation/live/index.ts") && importer?.endsWith("/scripts/society-wallets.ts"))
           return path.resolve(path.dirname(importer), "../src/simulation/live/session-holdings.ts");
+        if (source.endsWith("/worlds/contract/index.ts") && importer && /(?:branch-arm|local-models|mind-session|session-compile|session-record)-worker\.ts$/.test(importer))
+          return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "src/worlds/core/load-retry.ts");
       },
     }, retryDynamicImports()],
     rollupOptions: {

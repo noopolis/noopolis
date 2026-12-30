@@ -15,7 +15,7 @@ import { distFile } from "./dist-driver.ts";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const benchmarks = process.env.NOOPOLIS_BENCHMARKS === "1";
 // The lazy chunks: three.js with the world engines, the Simfile and Spawnfile engines and the export checks.
-const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
+const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js(?:\?|$)/;
 // Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.52 MB of JavaScript.
 // The paint budget leaves room for a 4-core CI runner at a 1.6 CPU quota; the size budget fails when a heavy
 // module (three.js, an engine payload) slips back into the entry chunk.
