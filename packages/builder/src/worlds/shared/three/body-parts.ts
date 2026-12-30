@@ -20,6 +20,8 @@ export interface RobotBody {
   heading?: number | undefined;
   ink?: readonly number[] | undefined;
   guide?: boolean | undefined;
+  // A crowd walker fading into a marker shares the distant silhouette while keeping the colours of their clothes.
+  distant?: boolean | undefined;
   carrierMesh?: CityMesh | undefined;
   // A body look other than the robot: its own models replace the robot's (body-look-models.ts).
   look?: LookModel | undefined;

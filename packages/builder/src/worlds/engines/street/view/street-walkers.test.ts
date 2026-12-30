@@ -6,10 +6,12 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, it } from "vitest";
 import { cityHome, compileProject, validateSociety } from "@noopolis/model";
-import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
+import { pinLook, pinnedLook } from "../../../core/index.ts";
+import { amsterdamSociety, romeSociety } from "../../../../simulation/cities/index.ts";
 import {
   engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput,
 } from "../../../../simulation/live/index.ts";
+import { cityMesh, robotBodyFrame, trafficInstances } from "../../../shared/three/index.ts";
 import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
@@ -220,3 +222,53 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(res.drawnWalkers, 0);
   });
 });
+
+it("shares the fades down a Roman street without losing a walker or changing the other looks", () => {
+  const project = romeSociety(), city = cityMapScene(project, false, false, undefined, false), walkers = createStreetWalkers(city, project);
+  const camera = eyeCamera([0, 1, 0], 0, 0, 56, 1280, 800), focal = camera.perspective!.focal;
+  const line = Array.from({ length: 160 }, (_, i) => ({ id: "crowd." + i, mode: "walk", scale: PEOPLE_SCALE, at: [0, .33, -1.2 * PEOPLE_SCALE * focal / (8.01 + i * .031)] }));
+  const draw = (look: "current" | "pixel" | "detailed") => {
+    pinLook(look);
+    const frame = walkers.prepare({ camera, walkers: line, crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null });
+    assert.equal(frame.drawnDots, line.length);
+    assert.deepEqual(frame.robots.map((p) => p.id), line.map((p) => p.id));
+    if (look === "detailed") {
+      const people = trafficInstances(frame.robots, "roman", {}, undefined, () => "person");
+      const parts = robotBodyFrame(camera, cityMesh(), null, people, Infinity).traffic!;
+      assert.deepEqual(parts.map((part) => part.id), line.map((p) => p.id));
+      assert.equal(new Set(parts.map((part) => part.mesh)).size, 1);
+      assert.ok(parts.every((part, i) => part.palette === people[i]!.body!.look!.palette));
+    }
+    return frame.robots.map((p) => p.alpha ?? 1);
+  };
+  const saved = pinnedLook();
+  try {
+    const current = draw("current"), detailed = draw("detailed");
+    assert.deepEqual(draw("pixel"), current);
+    assert.equal(new Set(current).size, line.length);
+    assert.ok(new Set(detailed).size <= 32);
+    assert.ok(detailed.every((a, i) => a > 0 && a < 1 && Math.abs(a - current[i]!) <= 1 / 64));
+  } finally { pinLook(saved); }
+});
+
+it("leaves space between the visitors at midday in Amsterdam", async () => {
+  const { loadEngine } = await import("../../../../simulation/world/world-test-support.ts");
+  const project = validateSociety(amsterdamSociety());
+  const noon = { ...project, liveSession: { ...project.liveSession, startMinute: 780 } };
+  const { createSession } = await loadEngine(), session = createSession(sessionInput(compileProject(noon, liveSessionFiles)));
+  const city = cityMapScene(noon, false, true), walkers = createStreetWalkers(city, noon);
+  const camera = sceneCamera(city.frame ?? city.bounds, city.height, { ...cityHome, zoom: 1, yaw: -.56, tilt: .56, orbitPan: { x: 0, y: 0 } }, 1440, 900);
+  session.step();
+  session.step();
+  const { frame } = session.step();
+  const { far = [] } = walkers.prepare({ camera, walkers: [], library: { unit: 1 / 2.4, wears: () => true }, crowd: frame.crowd,
+    walkLinks: frame.walkLinks, cycleLinks: frame.cycleLinks, tickSeconds: frame.tickSeconds, minute: 780,
+    recordedCohortMoving: 0, renderTick: frame.tick, overlay: undefined, selectedId: null });
+  const cells = new Map<string, number>();
+  for (const { x, z } of far) {
+    const key = [x, z].map((v) => Math.floor(v * 2.4 / 10)).join();
+    cells.set(key, (cells.get(key) ?? 0) + 1);
+  }
+  assert.ok(far.length > 1_000);
+  assert.ok(Math.max(...cells.values()) <= 24);
+}, 60_000);

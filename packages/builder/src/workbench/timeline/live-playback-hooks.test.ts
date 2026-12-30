@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { playsOnOpen, rememberRunning, startsRunning, startsSky, tourPace } from "./live-playback-hooks.ts";
+import { playedRate, playingClock, playsOnOpen, rememberRunning, startsRunning, startsSky, tourPace } from "./live-playback-hooks.ts";
 
 test("a paused world stays paused when the viewer comes back from another view", () => {
   assert.equal(startsRunning("town", true), true, "a world opens playing");
@@ -34,4 +34,18 @@ test("a city tour's pace holds the clock while it plays, and its end hands the v
   assert.equal(pace({ speed: null }), undefined, "a stopped tour asks for no pace");
   assert.equal(pace({ speed: 0 }), undefined, "the tour never stops the clock");
   assert.equal(pace(null), undefined);
+});
+
+test("the clock's pace is the one it plays at, not the one it was asked for", () => {
+  const play = (from: number, ticks: number, ms: number) => {
+    let clock = playingClock({ tick: from, at: 0, running: false }, from, true, 2000);
+    for (let n = 1; n <= ticks; n++) clock = playingClock(clock, from + n, true, 2000 + n * ms);
+    return clock;
+  };
+  assert.equal(playedRate(play(0, 2, 330), .004), .004, "too early to tell");
+  assert.ok(playedRate(play(0, 10, 330), .004) < .0031, "a busy computer steps later");
+  assert.equal(playedRate(play(0, 10, 200), .004), .004);
+  const jumped = playingClock(play(0, 10, 330), 400, true, 6000);
+  assert.equal(playedRate(jumped, .004), .004, "a jump says nothing about the pace");
+  assert.equal(playedRate(playingClock(play(0, 10, 330), 10, false, 6000), .004), .004, "nor does a pause");
 });

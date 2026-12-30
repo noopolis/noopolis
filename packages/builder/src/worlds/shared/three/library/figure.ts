@@ -1,18 +1,21 @@
 // A person of the simulation as the library draws them: where they stand, which way they face and which frames of which
 // motion they show. The way walked sets the walk, so feet stay where they are put; a change of motion runs over a third
 // of a second. Nothing here moves anybody.
+import { pedalAngle } from "./pedals.ts";
 import type { Carry, Choice } from "./choice.ts";
-import type { Act, Figure } from "./frame.ts";
+import type { Act, Figure, Ride } from "./frame.ts";
 import type { Clip, Held } from "./pack.ts";
 
 /** What a motion shows now: two frames and the way between them, and what is held. */
 export interface Shown { a: number; b: number; mix: number; hand: Held | undefined; back: Held | undefined }
 
 const phoneIn = .22;
+const rides: ReadonlySet<string> = new Set<Ride>(["ride", "ridelow", "ridebox", "scooter"]);
+export const onRide = (act: Act): boolean => rides.has(act);
 
 /** The motion of an act for what somebody carries: a bag stays in the hand whatever they do. */
 export function clipName(act: Act, carry: Carry, offset: number): string {
-  if (act === "sit") return "sit";
+  if (act === "sit" || act === "type" || onRide(act)) return act;
   if (carry !== "none" && carry !== "back") return carry + (act === "walk" ? "walk" : "stand");
   if (act !== "stand") return act;
   const roll = offset / 40;
@@ -25,9 +28,10 @@ export function clipOf(choice: Choice, act: Act): Clip {
 }
 
 /** The frames of a motion at a time (seconds) or, walking, at a way (metres). */
-export function showClip(clip: Clip, choice: Choice, seconds: number, metres: number, out: Shown): Shown {
+export function showClip(clip: Clip, choice: Choice, seconds: number, metres: number, out: Shown, phase?: number): Shown {
   const [first, frames, step, walk, things] = clip;
-  const at = (walk ? metres / walk : seconds + choice.offset) / step, whole = Math.floor(at), frame = ((whole % frames) + frames) % frames;
+  const at = phase === undefined ? (walk ? metres / walk : seconds + choice.offset) / step : frames * phase / (2 * Math.PI);
+  const whole = Math.floor(at), frame = ((whole % frames) + frames) % frames;
   out.a = first + frame; out.b = first + (frame + 1) % frames; out.mix = at - whole;
   out.hand = things.hand;
   out.back = choice.carry === "back" ? things.back : undefined;
@@ -53,7 +57,7 @@ export class Motions {
       h.clip = clip; h.since = clock; h.changing = true;
     }
     h.seen = clock;
-    showClip(clip, choice, seconds, metres, h.now);
+    showClip(clip, choice, seconds, metres, h.now, pedalAngle(figure));
     const left = h.changing ? 1 - (clock - h.since) / CHANGE : 0;
     if (left <= 0) h.changing = false;
     return { now: h.now, before: h.changing ? h.before : h.now, left: Math.max(0, left) ** 2 * (3 - 2 * Math.max(0, left)) };

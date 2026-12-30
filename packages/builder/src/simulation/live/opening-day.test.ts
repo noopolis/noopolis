@@ -72,3 +72,15 @@ test("once most people are at work, a lunch from work leaves from where they sta
   assert.deepEqual(from(6 * 60), ["away", undefined]);
   assert.deepEqual(from(14 * 60 + 30), [undefined, "away"]);
 });
+
+test("commuters already waiting for the tram keep their ride and destination when the day opens", () => {
+  const { underWay } = open(8 * 60 + 25);
+  const waiting = underWay!.rides.filter((ride) => ride.at === 0);
+  assert.ok(waiting.length > 0);
+  for (const { board, alight, due } of waiting) {
+    assert.equal(board, "a");
+    assert.equal(alight, "b");
+    assert.equal(due?.place, "work");
+    assert.ok(due!.until >= 80, "the ride itself takes eighty ticks");
+  }
+});

@@ -42,7 +42,7 @@ export class Rows {
     if (this.count * 4 >= this.inks.length) this.room(2 * this.count);
     const i = this.count++, k = i * 4, [at, turn, frames, then, part] = this.numbers as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array], { inks } = this;
     at[k] = f.x; at[k + 1] = f.y; at[k + 2] = f.z; at[k + 3] = f.unit;
-    turn[k] = f.ahead; turn[k + 1] = f.across; turn[k + 2] = f.room; turn[k + 3] = size;
+    turn[k] = f.ahead; turn[k + 1] = f.across; turn[k + 2] = 4 * f.room + (f.lean ?? 0); turn[k + 3] = size;
     frames[k] = now.a; frames[k + 1] = now.b; frames[k + 2] = now.mix; frames[k + 3] = left;
     then[k] = before.a; then[k + 1] = before.b; then[k + 2] = before.mix; then[k + 3] = bone;
     part[i * 3] = first; part[i * 3 + 1] = corners; part[i * 3 + 2] = scale;
