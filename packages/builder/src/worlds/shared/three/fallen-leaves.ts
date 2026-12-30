@@ -152,3 +152,13 @@ export const lawnChunk = `vec3 lawnGround(vec3 c,vec2 p,float px){
   return c;
 }
 `;
+
+/** The ground under trees: brown earth in a yard; in a park, whose map paints it green, grass with bare places. */
+export const woodsChunk = `vec3 woodsGround(vec3 c,vec3 lawn,vec2 p,float px){
+  vec3 earth=pitEarth(mix(c,vec3(.215,.165,.125),.9),p,px);
+  float park=smoothstep(1.08,1.25,c.g/max(c.r,.001));
+  if(park<.01) return earth;
+  float bare=smoothstep(.6,.72,noise(p*.9+11.)*.6+noise(p*4.3)*.4);
+  return mix(earth,lawnGround(c*lawn*1.25,p,px),park*(1.-.8*bare));
+}
+`;
