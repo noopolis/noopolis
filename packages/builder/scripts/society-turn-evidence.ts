@@ -1,0 +1,46 @@
+import type { WakeParts } from "@noopolis/model";
+import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import type { World, WorldEntry } from "./society-world.ts";
+
+export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
+export type Verb = (typeof VERBS)[number];
+
+const EFFECTS: Record<Verb, readonly string[]> = {
+  say: ["say", "phone", "post"], use: ["used", "bank", "balance", "dress", "pick"],
+  go: ["spot", "go", "leave", "board", "wait"], leave: ["leave"], wait: ["wait"],
+  hand: ["hand", "return-item", "leave-item"], take: ["take", "pick"], read: [],
+};
+
+/** Context logs (health, cognition, notifications) are never proof that a tool succeeded. */
+export function outcomeOf(verb: Verb, ownEvents: readonly WorldEntry[]) {
+  return verb === "read" || ownEvents.some(e => EFFECTS[verb].includes(e.kind));
+}
+
+export function turnOutcome(recent: readonly WorldEntry[], reply: string) {
+  const verbs = recent.filter(e => e.kind === "verb");
+  if (!verbs.length) return reply ? "no-action" : "empty";
+  if (verbs.some(e => e.ok === true && e.verb !== "wait")) return "acted";
+  return verbs.some(e => e.ok === true) ? "wait" : "refused";
+}
+
+/** Never evict directed lines to fit the ambient context budget. Retain a question during a long action. */
+export function audibleFor(world: World, id: string, minute: number) {
+  const unread = world.of(id).heard.filter(e => !e.read && e.band !== "gist");
+  const directed = unread.filter(e => e.called || /[?¿？]/u.test(e.text));
+  const fresh = unread.filter(e => !directed.includes(e) && (minute - e.minute + 1440) % 1440 <= 2);
+  const chosen = new Set([...directed, ...fresh.slice(-4)]);
+  return { unread, selected: unread.filter(e => chosen.has(e)) };
+}
+
+/** The deliberator gets the same physical affordances as the decision. No off-site inventory. */
+export function groundedSituation(parts: WakeParts, world: World, spec: AgentMindSpec, view: WorldView) {
+  const { id } = spec;
+  const hasPhone = world.of(id).items.some(item => /phone/i.test(item.label));
+  const contacts = hasPhone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
+  return [parts.where, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
+    parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",
+    parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
+    contacts.length ? "Phone contacts: " + contacts.join(", ") + "." : "",
+    view.where(id).moving ? "Already travelling. Wait for arrival before acting at the destination." : "",
+  ].filter(Boolean).join(" ");
+}

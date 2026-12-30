@@ -7,7 +7,7 @@ const KINDS = ["s2", "surprise", "belief", "plan", "body", "dream", "task"] as c
 export type CognitionKind = (typeof KINDS)[number];
 
 /** One entry as the mind worker posts it; `lens` names the psyche or archetype behind a thought, `score` a surprise's strength. */
-export interface CognitionEntry { kind: CognitionKind; title: string; text: string; lens?: string; stance?: string; score?: number }
+export interface CognitionEntry { taskStatus?: "completed" | "interrupted"; kind: CognitionKind; title: string; text: string; lens?: string; stance?: string; score?: number }
 
 /** One entry as kept, numbered in the order it came. */
 export interface CognitionEvent extends CognitionEntry { id: number; time: string; tick: number }
@@ -32,6 +32,7 @@ export const isHomeAction = (data: object): data is HomeActionMessage =>
 export function isCognition(data: object): data is CognitionMessage {
   const { entry, tick } = data as { entry?: unknown; tick?: unknown };
   return texts(data, "agent", "time") && typeof tick === "number" && !!entry && typeof entry === "object" && texts(entry, "kind", "title", "text")
+    && [undefined, "completed", "interrupted"].includes(Reflect.get(entry, "taskStatus"))
     && KINDS.some((kind) => kind === Reflect.get(entry, "kind")) && optional(entry, "lens", "string") && optional(entry, "stance", "string") && optional(entry, "score", "number");
 }
 
@@ -45,10 +46,12 @@ let noted = 0;
 export function noteCognition(projectId: string, agent: string, time: string, tick: number, entry: CognitionEntry): void {
   const event: CognitionEvent = { ...entry, id: ++noted, time, tick };
   const known = minds.get(key(projectId, agent));
-  minds.set(key(projectId, agent), {
+  const next: MindCognition = {
     ...known, entries: [event, ...known?.entries ?? []].slice(0, KEPT),
     ...(entry.kind === "task" && { activeTask: event }), ...(entry.kind === "plan" && { activePlan: event }), ...(entry.kind === "body" && { bodyState: event }),
-  });
+  };
+  if (entry.kind === "task" && entry.taskStatus) delete next.activeTask;
+  minds.set(key(projectId, agent), next);
   tell();
 }
 
@@ -61,7 +64,7 @@ export function cognitionOf(projectId: string, agent: string): MindCognition {
   const then = (latest: CognitionEvent | undefined, kind: CognitionKind): CognitionEvent | undefined =>
     latest && latest.tick <= tick ? latest : entries.find((entry) => entry.kind === kind);
   const activeTask = then(mind.activeTask, "task"), activePlan = then(mind.activePlan, "plan"), bodyState = then(mind.bodyState, "body");
-  return { entries, ...(activeTask && { activeTask }), ...(activePlan && { activePlan }), ...(bodyState && { bodyState }) };
+  return { entries, ...(activeTask && !activeTask.taskStatus && { activeTask }), ...(activePlan && { activePlan }), ...(bodyState && { bodyState }) };
 }
 
 /** Forgets one project's minds, or every project's. */

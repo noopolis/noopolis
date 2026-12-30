@@ -124,7 +124,7 @@ async function openSession(settings: string, input: SessionInput): Promise<LiveS
 
 /** Same clock, rooms, transit and rules the workbench sends to the mind worker. */
 function observations(project: Society, input: SessionInput): (step: LiveStep) => WorldObservation {
-  const asleep = householdSleep(project), activityOf = householdActivity(project);
+  const asleep = householdSleep(project), activityOf = householdActivity(project), autonomous = mindIds(project);
   const transit = boardingLines(input);
   const tracker = createEncounterTracker(project, 1, input.places);
   const buildings = placeBuildings(project, input.places);
@@ -140,7 +140,7 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
     const agents = frame.agents.map(({ id, place, from, to, progress, at, awaitingEntry, service, vehicleId, board, stage }) => {
       const moving = place === undefined && to !== undefined;
       const sleeping = sleepingIds.has(id), near = encounters.get(id);
-      const activity = !moving && !sleeping ? activityOf(id, place, local) : undefined;
+      const activity = !moving && !sleeping && !autonomous.has(id) ? activityOf(id, place, local) : undefined;
       return {
         id, moving, nearby: near ?? [], ...(sleeping && { sleeping: true }),
         ...(at?.[1] !== undefined && { y: Math.round(at[1] * 100) / 100 }),
@@ -159,6 +159,7 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
   };
 }
 
+const mindIds = (project: Society) => new Set(project.people.filter(p => agentBody(project, p) === "llm").map(p => p.id));
 const ROOM_OF_ACTIVITY: Readonly<Record<string, string>> = {
   sleep: "bedroom", nap: "bedroom", bedroom: "bedroom", read: "bedroom", bath: "bathroom", kitchen: "kitchen", cook: "kitchen",
   work: "kitchen", eat: "kitchen", stove: "kitchen", fridge: "kitchen", sink: "kitchen", tinker: "kitchen",
@@ -166,10 +167,10 @@ const ROOM_OF_ACTIVITY: Readonly<Record<string, string>> = {
 
 /** What each body is doing indoors, for the recorded frames: a mind's own room, act and sleep first, its household's day otherwise. */
 function indoorRecorder(project: Society) {
-  const dayActivity = householdActivity(project), daySleep = householdSleep(project);
+  const dayActivity = householdActivity(project), daySleep = householdSleep(project), autonomous = mindIds(project);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const rooms = new Map<string, { place: string; room: string }>(), sleeping = new Map<string, boolean>();
-  const acts = new Map<string, { place: string; room: string; activity: string; untilSec: number }>();
+  const acts = new Map<string, { place: string; room: string; activity: string; untilSec: number; taskId: string }>();
   let nowSec = 0;
   return {
     at(simTimeSec: number): void { nowSec = simTimeSec; },
@@ -181,9 +182,10 @@ function indoorRecorder(project: Society) {
         sleeping.set(event.agent, event.asleep);
         if (event.asleep) { rooms.delete(event.agent); acts.delete(event.agent); }
       } else if (event.kind === "home-action") {
+        if (!event.durationSec) { acts.delete(event.agent); return; }
         const { place, room } = event;
         rooms.set(event.agent, { place, room });
-        acts.set(event.agent, { place, room, activity: (event.action + " " + event.prop).trim(), untilSec: nowSec + event.durationSec });
+        acts.set(event.agent, { place, room, taskId: event.taskId, activity: (event.action + " " + event.prop).trim(), untilSec: nowSec + event.durationSec });
       }
     },
     /** The frame with `room`, `sleeping` and `activity` on every agent; null where a body on the move has none. */
@@ -194,10 +196,10 @@ function indoorRecorder(project: Society) {
           const { id, place } = agent;
           if (place === undefined) return { ...agent, room: null, sleeping: false, activity: agent.to === undefined ? null : "walking" };
           const asleep = sleeping.get(id) ?? daySleep(id, place, minute);
-          const own = rooms.get(id), act = acts.get(id), routine = homes.has(place) ? dayActivity(id, place, minute) : undefined;
+          const own = rooms.get(id), act = acts.get(id), routine = homes.has(place) && !autonomous.has(id) ? dayActivity(id, place, minute) : undefined;
           const room = asleep ? "bedroom" : own?.place === place ? own.room : routine ? ROOM_OF_ACTIVITY[routine] ?? "living room" : null;
           const doing = act?.place === place && act.untilSec > nowSec ? act.activity : null;
-          return { ...agent, room, sleeping: asleep, activity: asleep ? "sleep" : doing ?? (sleeping.has(id) ? null : routine ?? null) };
+          return { ...agent, room, sleeping: asleep, ...(doing && act && { taskId: act.taskId }), activity: asleep ? "sleep" : doing ?? (sleeping.has(id) ? null : routine ?? null) };
         }),
       };
     },

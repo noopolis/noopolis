@@ -87,6 +87,10 @@ export function createPantrySystem({ homes, seed, log }: Options) {
 
   return {
     consume, restock, describe,
+    contents(homeId: string) {
+      const stock = kitchens.get(homeId);
+      return stock ? "In the kitchen (portions): " + staples.map(item => item + " " + stock[item]).join(", ") + "." : "";
+    },
     stockOf(homeId: string) {
       const stock = kitchens.get(homeId);
       return stock && { ...stock };

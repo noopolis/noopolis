@@ -9,11 +9,11 @@ import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
+import { outcomeOf, type Verb } from "./society-turn-evidence.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
 
-export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
-export type Verb = (typeof VERBS)[number];
+export { VERBS, type Verb } from "./society-turn-evidence.ts";
 
 export interface VerbOptions extends UseHooks {
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
@@ -38,6 +38,7 @@ export interface VerbOptions extends UseHooks {
   /** Optional hooks when an agent phones, offers an item, moves indoor spots, inspects a shelf, or goes stale. */
   phoned?: (from: string, to: string, text: string) => void;
   handed?: (from: string, to: string, item: string) => void;
+  onMoved?: (agent: string, reason: string) => void;
   onSpot?: (agent: string, place: string, room: string) => void;
   onInspect?: (agent: string, memoryLine: string) => void;
   onShopSense?: (agent: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]) => void;
@@ -304,12 +305,15 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const use: Handler = (params) => {
     const thing = str(params, "thing"), action = str(params, "action");
+    const start = world.record.length;
     const out = useThing(world, agentId, thing, action, options.acted, options);
-    if (/^You (?!aren't )/.test(out)) {
-      options.onUse?.(agentId, thing, action);
+    const used = world.record.slice(start).find(e => e.kind === "used" && e.agent === agentId);
+    if (used && !used.taskId) {
+      options.onUse?.(agentId, String(used.thing ?? used.item ?? thing), String(used.action ?? action));
       if (!options.onHomeAction && /^You (?:wash|brush|take shower)/i.test(out)) options.wake(agentId, "finished task");
-      else if (/^You put reserved /i.test(out)) options.wake(agentId, "browsing");
-    } else if (/^Paid \$/.test(out)) options.wake(agentId, "finished checkout");
+
+    } else if (/^You put reserved /i.test(out)) options.wake(agentId, "browsing");
+    else if (/^Paid \$/.test(out)) options.wake(agentId, "finished checkout");
     return out;
   };
 
@@ -320,9 +324,11 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const { verb, ...params } = call;
       const start = world.record.length;
       const result = await handlers[verb](params);
-      if (verb !== "read" && verb !== "wait" && !world.record.slice(start).some(e => e.agent === agentId && e.kind !== "verb")
-        && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
-      world.log("verb", { agent: agentId, verb, params, result });
+      const effects = world.record.slice(start).filter(e => e.agent === agentId);
+      const ok = outcomeOf(verb, effects);
+      if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) options.onMoved?.(agentId, "moved or went to sleep");
+      if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
+      world.log("verb", { agent: agentId, verb, params, result, ok });
       return { text: result };
     },
   };

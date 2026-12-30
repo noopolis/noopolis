@@ -165,7 +165,7 @@ export function createWorld(options: WorldOptions) {
       agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) {
-        log("arrive", { agent: id, place: now });
+        log("arrive", { agent: id, place: now, ...(agent.spot && { spot: agent.spot, room: roomOf(id) ?? agent.spot }) });
         if (previous.size > 0) {
           options.wake(id, "arrived");
           for (const [otherId] of state) if (otherId !== id && !isSleeping(otherId) && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
@@ -246,10 +246,10 @@ export function createWorld(options: WorldOptions) {
       const normText = got.text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
       const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
         || Boolean(first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normText));
-      const called = got.band !== "gist" && (to === listenerId || new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
+      const called = got.band !== "gist" && (to ? to === listenerId : new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
       listener.heard.push({ ...got, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
       if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text });
+      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text, called });
       heardBy.push(listenerId);
       heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));

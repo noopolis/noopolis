@@ -23,6 +23,7 @@ export function noteMindSimTime(simSec: number): void {
 export function noteMindHomeAction(agent: string, place: string, room: string, prop: string, action: string, durationSec?: number): void {
   const mapped = toHouseRoomType(room);
   if (!agent || !place || !mapped) return;
+  if (durationSec === 0) { homeActions.delete(agent); return; }
   noteMindHomeSpot(agent, place, room);
   const timing = durationSec === undefined ? {}
     : currentSimSec !== undefined ? { startedSec: currentSimSec, untilSec: currentSimSec + durationSec }

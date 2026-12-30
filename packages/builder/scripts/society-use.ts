@@ -13,7 +13,9 @@ import type { World, WorldPlace } from "./society-world.ts";
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
 export interface UseHooks {
-  onHomeAction?: (agent: string, place: string, room: string, prop: string, action: string, durationSec: number) => void;
+  onHomeAction?: (agent: string, place: string, room: string, prop: string, action: string, durationSec: number, taskId: string) => void;
+  checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
+  inspectPantry?: (agent: string, place: string) => string;
   onSleep?: ((agentId: string, nap: boolean) => string) | undefined;
   onCaffeine?: ((agentId: string) => void) | undefined;
 }
@@ -85,10 +87,17 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     const prop = matchHomeProp(world.roomOf(agentId), thingName, said, { hasGoods: me.items.some(isGroceryItem), context });
     if (prop) {
       if (!prop.ok) return prop.text;
-      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: prop.room });
+      const blocked = hooks?.checkHomeAction?.(agentId, place.id, prop.prop, prop.action);
+      if (blocked) return blocked;
+      const timed = !prop.sleep && prop.durationSec > 0 && !!hooks?.onHomeAction;
+      const taskId = "task-" + (world.record.length + 1);
+      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: prop.room,
+        ...(timed ? { durationSec: prop.durationSec, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
-      if (prop.prop === "kettle" && prop.action !== "pour cup") world.homeProps.record(place.id, prop.prop, prop.action, world.nameOf(agentId), world.minute());
-      if (!prop.sleep) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, prop.durationSec);
+      if (!timed && prop.prop === "kettle" && prop.action !== "pour cup") world.homeProps.record(place.id, prop.prop, prop.action, world.nameOf(agentId), world.minute());
+      if (timed) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, prop.durationSec, taskId);
+      if (prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
+      if (timed) return `You start to ${prop.action} at the ${prop.prop} (${prop.durationSec}s).`;
       if (prop.action === "unpack groceries") return "You unpack your groceries into the kitchen.";
       if (prop.sleep) return hooks?.onSleep?.(agentId, prop.sleep === "nap") ?? "You get into bed and fall asleep.";
       if (prop.caffeine) hooks?.onCaffeine?.(agentId);

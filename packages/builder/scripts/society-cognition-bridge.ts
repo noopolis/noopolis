@@ -26,6 +26,7 @@ export interface CognitionWorld {
 
 export interface CognitionFeedEntry {
   kind: "s2" | "surprise" | "belief" | "plan" | "body" | "dream" | "task";
+  taskStatus?: "completed" | "interrupted";
   title: string;
   text: string;
   lens?: string;
@@ -142,8 +143,8 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     const homeId = place?.kind === "home" ? place.id : undefined;
     const text = (thing + " " + action).toLowerCase();
     if (cfg.interoception) {
-      if (/\b(?:eat|snack|cook|heat|bread|apple|food)\b/.test(text)) intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
-      if (/\b(?:kettle|mate|coffee|tea|drink|water)\b/.test(text)) intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
+      if (/\b(?:eat|snack)\b/.test(action)) intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
+      if (/\b(?:drink|pour cup)\b/.test(action)) intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
     }
     if (homeId && /unpack/i.test(action)) {
       const me = w.of(agentId);
@@ -392,6 +393,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     featuresOf,
     systemHint: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).systemHint(spec, styleOf(spec.id)),
     dreamFraming: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).dreamFraming(spec),
+    inspectPantry: (id: string, home: string) => featuresOf(id).pantry ? pantry.contents(home) : "",
     step, remember, rememberDialog, onDream, onUse, onArrive, onShopSense, onPhone, onBlocked, prepareWake,
   };
 }

@@ -229,7 +229,7 @@ it("holds a bathroom task until its simulated deadline despite early completion 
 });
 
 it.each(["called", "called?", "heard?", "bumped into Joe", "a message", "woke up", "Joe just woke up", "emergency", "107", "health", "arrived"])(
-  "%s cancels a long task without leaving a stale completion", (reason) => {
+  "%s can get attention without losing the physical completion", (reason) => {
     const { autonomy, view } = setup();
     view.simTimeSec = 0;
     view.simRate = 60;
@@ -237,8 +237,11 @@ it.each(["called", "called?", "heard?", "bumped into Joe", "a message", "woke up
     autonomy.wake("nico", reason);
     view.simTimeSec = reason.includes("woke up") ? 6 : 30;
     expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toEqual(["nico"]);
+    expect(autonomy.tasks.current("nico")?.action).toBe("read");
     view.simTimeSec = 180;
-    expect(autonomy.selectWakes(2, new Set())).toEqual([]);
+    expect(autonomy.selectWakes(2, new Set()).map(a => a.id)).toEqual(["nico"]);
+    expect(autonomy.tasks.current("nico")).toBeUndefined();
+    expect(autonomy.selectWakes(3, new Set())).toEqual([]);
   },
 );
 
@@ -285,4 +288,36 @@ it("delivers normal speech verbatim within one room even across different furnit
     const text = "I'll get the kettle going.";
     expect(world.speak("lucia", text, "normal").heardDetails).toContainEqual(expect.objectContaining({ agent: "diego", band: "clear", text }));
   }
+});
+
+it("a physical interruption cancels just that task even if the agent is busy", () => {
+  const { autonomy, view, world } = setup();
+  view.simTimeSec = 100;
+  view.simRate = 60;
+  autonomy.startTask("lucia", "make mate", 75);
+  world.of("lucia").spot = "bathroom";
+  view.simTimeSec = 120;
+  autonomy.advanceTasks();
+  view.simTimeSec = 175;
+  expect(autonomy.selectWakes(2, new Set())).toEqual([]);
+  expect(world.record.filter(e => e.kind === "task_end")).toMatchObject([{ agent: "lucia", status: "interrupted", reason: "left the room" }]);
+});
+
+it("preserves an addressed question before a burst of unrelated speech while reading", async () => {
+  const { autonomy, view, world, agents, where } = setup();
+  view.simTimeSec = 0;
+  for (const id of ["lucia", "diego", "alma"]) where[id] = { place: "flat", moving: false, activity: "read" };
+  autonomy.startTask("lucia", "read", 170);
+  world.speak("alma", "Mom, can you see this?", "normal", "lucia");
+  expect(world.of("diego").heard.at(-1)?.called).toBe(false);
+  for (let i = 0; i < 6; i++) world.speak("diego", "Comment " + i, "normal");
+  view.simTimeSec = 8;
+  expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toContain("lucia");
+  const parts = wakeParts(world.wakeInput("lucia", { reach: [], posts: [], messages: 0 }));
+  const lucia = agents[0];
+  if (!lucia) throw Error("Missing Lucía");
+  const delivered = await autonomy.enrichWake(lucia, parts, "", "");
+  expect(delivered.map(s => s.text)).toContain("Mom, can you see this?");
+  expect(parts.news.join(" ")).toContain("Underway: read");
+  expect(autonomy.tasks.current("lucia")?.action).toBe("read");
 });

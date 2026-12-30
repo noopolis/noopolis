@@ -1,3 +1,5 @@
+import { audibleFor } from "./society-turn-evidence.ts";
+import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { reactionSeconds } from "./society-wake-policy.ts";
 // Pure decoupled sensory perception, organic wake rhythm, and associative memory for autonomous LLM bodies.
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
@@ -11,7 +13,7 @@ import { networkRoom } from "./society-networks.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World } from "./society-world.ts";
 
-export interface WakeSignal { priority: number; reason: string; readySec: number; task?: string }
+export interface WakeSignal { priority: number; reason: string; readySec: number }
 interface WakeAnchor { place: string; day: number; people: string; holding: string; things: string; health: string; count: number }
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
@@ -27,6 +29,7 @@ const cueWords = (text: string): Set<string> =>
   new Set(stripAccents(text).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length >= 4));
 
 export interface AutonomyOptions {
+  onTaskEnd?: TaskObserver;
   mind: SocietyModule; world: World; view: WorldView;
   transport: Pick<MoltnetTransport, "roomMessages">;
   networks?: readonly NetworkSpec[] | undefined; agents: readonly AgentMindSpec[];
@@ -35,6 +38,7 @@ export interface AutonomyOptions {
 
 export function createAutonomy(options: AutonomyOptions) {
   const { mind, world, view, transport, agents, seed } = options;
+  const tasks = createTasks(world, options.onTaskEnd);
   const signals = new Map<string, WakeSignal>();
   const quietUntilSec = new Map<string, number>();
   const nextOrganicSec = new Map<string, number>();
@@ -80,17 +84,21 @@ export function createAutonomy(options: AutonomyOptions) {
     return min * 60 + hash(seed + "/rhythm/" + id + "/" + view.minute) % 41 - 20;
   };
 
-  // The pending completion occupies the wake slot until a physical interrupt replaces it.
-  const startTask = (id: string, label: string, durationSec: number, atBeat = 0): void => {
-    if (signals.get(id)?.priority === 3) return;
-    signals.set(id, { task: label, reason: "finished task", priority: 2, readySec: nowSec(atBeat) + durationSec });
+  const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId">) => {
+    const info = data ?? { taskId: "task-" + world.record.length, place: world.placeOf(id)?.id ?? "", room: world.roomOf(id) ?? "", prop: "" };
+    tasks.start({ ...info, agent: id, action, durationSec, startedSec: nowSec(at) });
+    if ((signals.get(id)?.priority ?? 0) < 3) signals.delete(id);
+  };
+  const advanceTasks = (at = 0) => {
+    const now = nowSec(at);
+    for (const id of tasks.advance(now)) if (!signals.has(id)) signals.set(id, { priority: 2, reason: "finished task", readySec: now });
   };
 
   const wake = (id: string, reason: string, atBeat = 0): void => {
     const greeting = /\bwoke up\b/i.test(reason);
-    const task = signals.get(id)?.task !== undefined;
+    const task = tasks.current(id);
     const interrupt = /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
-    const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : priorityOf(reason);
+    const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
@@ -127,6 +135,7 @@ export function createAutonomy(options: AutonomyOptions) {
    * while separate rooms and buildings still run freely in parallel. */
   const selectWakes = (at: number, busy: ReadonlySet<string>): AgentMindSpec[] => {
     const now = nowSec(at);
+    advanceTasks(at);
     const rate = view.simRate ?? 1;
     // Handle backward seeks/resets cleanly and flush stale fast-forward chatter when slowing back to normal speed.
     if (now < prevNowSec - 5) {
@@ -164,19 +173,14 @@ export function createAutonomy(options: AutonomyOptions) {
       if (signal) {
         if (fastForward && signal.priority <= 1) { signals.delete(spec.id); continue; }
         if (now < signal.readySec) continue;
-        if (signal.priority === 1) {
-          // Priority-1 ambient room speech: ignore while absorbed in quiet solo activity unless 2-person question.
-          const peers = peersIn(here.place, spec.id);
-          const quietSolo = Boolean(here.activity && QUIET_ACT.has(here.activity));
-          if (quietSolo && !(peers.length === 1 && signal.reason === "heard?")) {
-            signals.delete(spec.id);
-            continue;
-          }
+        if (signal.priority === 1 && here.activity && QUIET_ACT.has(here.activity)) {
+          signals.delete(spec.id);
+          continue;
         }
         candidates.push({ spec, roomKey, priority: signal.priority, fromSignal: true });
         continue;
       }
-      if (fastForward) continue;
+      if (fastForward || tasks.current(spec.id)) continue;
       // Organic independent wake when no sensory stimulus arrived, honoring voluntary `wait` silences.
       const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
       if (now < restUntil) continue;
@@ -226,7 +230,7 @@ export function createAutonomy(options: AutonomyOptions) {
     nextOrganicSec.set(id, now + baseSec + jitterSec);
   };
 
-  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = []): Promise<void> => {
+  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = []) => {
     const me = world.of(spec.id);
     const here = view.where(spec.id);
     const stamp = dayStamp(view.day, view.time, options.startDate);
@@ -235,14 +239,9 @@ export function createAutonomy(options: AutonomyOptions) {
     const compactCast = parts.people.length ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
-    // 1. Direct room hearing: deliver fresh unread clear/partial speech (expire >2 min old remarks).
-    const unread = me.heard.filter((entry) => !entry.read);
-    const audible = unread.filter((entry) => entry.band !== "gist");
-    for (const entry of audible) entry.read = true;
-    const freshAudible = audible.filter((entry) => ((view.minute - entry.minute + 1440) % 1440) <= 2);
-    const heardLines = freshAudible.slice(-4).map((entry) =>
-      (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: \u201c" + entry.text + "\u201d");
-
+    const { unread, selected } = audibleFor(world, spec.id, view.minute);
+    const heardLines = selected.map((entry) =>
+      (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: “" + entry.text + "”");
     // 2. Direct incoming text messages: deliver unread texts sent before this tick (preventing 0s same-tick reply races).
     const phoneLines: string[] = [];
     const currentTick = view.tick ?? 0;
@@ -300,7 +299,7 @@ export function createAutonomy(options: AutonomyOptions) {
     // 5. Cue-triggered involuntary memory recall (skip recent <=20m verbatim chat logs already in working memory).
     const atShop = world.placeOf(spec.id)?.kind === "shop";
     const shopCue = atShop ? (world.placeOf(spec.id)?.name ?? "") + " " + (me.spot ?? "aisle flour milk bread") : "";
-    const cueText = [...freshAudible.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText, shopCue].filter(Boolean).join(" ");
+    const cueText = [...selected.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText, shopCue].filter(Boolean).join(" ");
     const memoryNotes: string[] = [];
     const cueSet = cueWords(cueText);
     if (cueSet.size >= 2) {
@@ -314,7 +313,7 @@ export function createAutonomy(options: AutonomyOptions) {
             if (!item || recent.has(item.toLowerCase())) continue;
             const logHit = /^At Day \d+ \([^)]+\),\s*(\d{2}):(\d{2})\s+in\s+/.exec(item);
             if (logHit && ((view.minute - (Number(logHit[1]) * 60 + Number(logHit[2])) + 1440) % 1440) <= 20) continue;
-            if (freshAudible.some((entry) => entry.text.length >= 12 && item.includes(entry.text))) continue;
+            if (selected.some((entry) => entry.text.length >= 12 && item.includes(entry.text))) continue;
             let overlap = 0;
             for (const word of cueWords(item)) if (cueSet.has(word)) overlap += 1;
             if (overlap >= 2) memoryNotes.push(item);
@@ -328,14 +327,16 @@ export function createAutonomy(options: AutonomyOptions) {
     const existing = parts.news.filter((item) =>
       !/\b(?:line(?:s)? heard|notice(?:s)?|post(?:s)? on |message(?:s)? to your phone)\b/i.test(item)
       && !heardLines.some((line) => item.includes(line)));
-    const remainingRead = unread.some((entry) => !entry.read);
+    const remainingRead = me.heard.some(e => !e.read && e.band === "gist");
     const extraRead = remainingRead ? ["You heard faint talk nearby. Use read."] : [];
     const sleepBlock = typeof sleepOrLines === "string" ? (sleepOrLines ? [sleepOrLines] : []) : [...sleepOrLines].filter(Boolean);
     const seenMems = new Set<string>();
     const allMems = [...extraMemories, ...memoryNotes].filter((m) => { const k = m.toLowerCase(); if (seenMems.has(k)) return false; seenMems.add(k); return true; }).slice(0, 3);
     const memBlock = allMems.length ? ["Comes to mind: " + allMems.join(" | ")] : [];
     const actHint = !heardLines.length && !phoneLines.length && spec.body !== "llm" && here.activity ? ["Activity: " + activityPhrase(here.activity) + "."] : [];
-    parts.news = [...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint];
+    parts.news = [tasks.description(spec.id, nowSec(0)), ...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint].filter(Boolean);
+    for (const entry of unread) entry.read = true;
+    return selected;
   };
 
   /** Formats either a compact full-room anchor wake (on first wake, room change, new day, or every 6 wakes)
@@ -344,7 +345,7 @@ export function createAutonomy(options: AutonomyOptions) {
     if (!compact) return mind.formatWorldWake(parts);
     const currentPlace = world.placeOf(spec.id);
     const basePlace = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
-    const place = basePlace + "/" + (world.roomOf(spec.id) ?? "");
+    const place = basePlace + "/" + (world.roomOf(spec.id) ?? world.of(spec.id).spot ?? "");
     const day = view.day ?? 0;
     const staffHere = Boolean(currentPlace && world.isStaff(spec.id, currentPlace));
     const people = parts.people.join(", ");
@@ -386,5 +387,5 @@ export function createAutonomy(options: AutonomyOptions) {
     return [...delta, ...stanceLines].join("\n");
   };
 
-  return { wake, startTask, selectWakes, noteOutcome, enrichWake, formatDeltaWake };
+  return { wake, tasks, startTask, advanceTasks, selectWakes, noteOutcome, enrichWake, formatDeltaWake };
 }

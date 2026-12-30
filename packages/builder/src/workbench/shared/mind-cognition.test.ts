@@ -57,3 +57,13 @@ describe("mind cognition", () => {
     expect(isHomeAction({ ...act, prop: undefined })).toBe(false);
   });
 });
+
+it.each(["completed", "interrupted"] as const)("clears a %s task without erasing it in replay", taskStatus => {
+  noteCognition("flat", "mara", "08:00", 1, { kind: "task", title: "kettle", text: "make tea" });
+  noteCognition("flat", "mara", "08:01", 2, { kind: "task", title: "kettle", text: "end", taskStatus });
+  expect(cognitionOf("flat", "mara").activeTask).toBeUndefined();
+  setReplayTick("flat", 1);
+  expect(cognitionOf("flat", "mara").activeTask?.text).toBe("make tea");
+  setReplayTick("flat", 2);
+  expect(cognitionOf("flat", "mara").activeTask).toBeUndefined();
+});
