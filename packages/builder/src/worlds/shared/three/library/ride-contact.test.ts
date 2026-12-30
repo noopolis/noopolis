@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { MODEL_PER_METRE, RigKind } from "../../layout/index.ts";
 import type { BodyTraffic } from "../body-parts.ts";
@@ -192,7 +193,7 @@ it("keeps every build over the flared leather, clear of the wheels and holding t
     for (let i = 0; i < v.length; i += 6) {
       const along = v[i]! / unit, up = v[i + 1]! / unit, side = Math.abs(v[i + 2]! / unit);
       if (along < 0 && Math.abs(y - up) < .024 && side <= .105 && v[i + 3]! > .12 && v[i + 3]! < .15) lip.push([along, up, side]);
-      if (along > .2 && up > 1.06 && side > .2 && v[i + 3]! > 0 && v[i + 3]! < .15) bar.push([along, up, side]);
+      if (along > .09 && up > 1.06 && side > .23 && v[i + 3]! > 0 && v[i + 3]! < .10) bar.push([along, up, side]);
     }
     const bounds = (points: Point[]) => [0, 1, 2].map(j => {
       const values = points.map(p => p[j]!);
@@ -201,11 +202,13 @@ it("keeps every build over the flared leather, clear of the wheels and holding t
     const grip = bounds(bar), nose = Math.max(...lip.map(p => p[0])), wide = bounds(lip.filter(p => p[2] > .07))[0]!;
     expect(Math.max(...lip.map(p => p[1]))).toBeCloseTo(y, 2);
     expect(bar.length).toBeGreaterThan(0);
+    expect((grip[1]![0]! + grip[1]![1]!) / 2 - y).toBeCloseTo(.205, 1);
+    expect((grip[0]![0]! + grip[0]![1]!) / 2 - x).toBeCloseTo(.46, 1);
     const worst = { hand: 0, hip: 0, seat: 0, behind: 1, wheel: 0 };
     for (const person of data.persons) for (const body of [undefined, await readNear((await loadPeopleFile(person.id))!)]) {
       const skin = corners(data, person, body);
       for (let step = 0; step < 12; step++) {
-        const { hands, legs, hipCentre, seatPoints } = contacts(skin, pose(data, person, name === "omafiets" ? "ride" : "ridelow", step));
+        const { hands, legs, hipCentre, seatPoints } = contacts(skin, pose(data, person, name === "omafiets" ? "upright" : "uprightlow", step));
         for (const size of [.97, 1, 1.03]) {
           const floor = y - seat;
           worst.behind = Math.min(worst.behind, nose - x - size * hipCentre);
@@ -230,3 +233,32 @@ it("keeps every build over the flared leather, clear of the wheels and holding t
     expect(worst.wheel).toBe(0);
   }
 }, 30_000);
+
+it("keeps the upright riders looking ahead, with bent arms and the original pedal stroke", async () => {
+  const data = await readPeople((await loadPeopleFile("people"))!);
+  for (const person of data.persons) for (const [act, stock] of [["upright", "ride"], ["uprightlow", "ridelow"]] as const) {
+    expect(person.clips[act]).toBeDefined();
+    for (let step = 0; step < 12; step++) {
+      const bones = pose(data, person, act, step), original = pose(data, person, stock, step);
+      expect(bones.slice(59, 65)).toEqual(original.slice(59, 65));
+      if (step) continue;
+      // Use the same neutral arm and torso for every build to measure joint rotations without the clothes.
+      const turn = (index: number, x: number, y: number, z: number, point = false) => {
+        const { i, j, k, w, x: a, y: b, z: c } = bones[index]!;
+        const v = new Vector3(x, y, z).applyQuaternion(new Quaternion(i, j, k, w));
+        return point ? v.add(new Vector3(a, b, c)) : v;
+      };
+      expect(Math.abs(turn(54, 0, 0, 1).y)).toBeLessThan(.08);
+      for (const [arm, sign] of [[7, 1], [31, -1]] as const) {
+        const trunk = turn(arm, .18 * sign, 1.405, -.01, true).sub(turn(0, 0, .93, .027, true));
+        const lean = Math.atan2(trunk.z, trunk.y) * 180 / Math.PI;
+        expect(lean).toBeGreaterThan(5);
+        expect(lean).toBeLessThan(19);
+        const upper = turn(arm, -.17 * sign, .2, 0), lower = turn(arm + 1, .14 * sign, -.13, .19);
+        const elbow = upper.angleTo(lower) * 180 / Math.PI;
+        expect(elbow).toBeGreaterThan(105);
+        expect(elbow).toBeLessThan(150);
+      }
+    }
+  }
+});

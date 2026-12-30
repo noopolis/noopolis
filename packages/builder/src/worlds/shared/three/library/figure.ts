@@ -10,7 +10,7 @@ import type { Clip, Held } from "./pack.ts";
 export interface Shown { a: number; b: number; mix: number; hand: Held | undefined; back: Held | undefined }
 
 const phoneIn = .22;
-const rides: ReadonlySet<string> = new Set<Ride>(["ride", "ridelow", "ridebox", "scooter"]);
+const rides: ReadonlySet<string> = new Set<Ride>(["ride", "ridelow", "upright", "uprightlow", "ridebox", "scooter"]);
 export const onRide = (act: Act): boolean => rides.has(act);
 
 /** The motion of an act for what somebody carries: a bag stays in the hand whatever they do. */

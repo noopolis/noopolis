@@ -14,7 +14,7 @@ const frames = new WeakMap<CityMesh, CityMesh>();
 
 /** One turn per gear development, independent of the height of the person. */
 export function pedalAngle(f: Figure): number | undefined {
-  return f.act === "ride" || f.act === "ridelow" || f.act === "ridebox" ? crankAngle(f.stride / f.unit) : undefined;
+  return f.act === "ride" || f.act === "ridelow" || f.act === "upright" || f.act === "uprightlow" || f.act === "ridebox" ? crankAngle(f.stride / f.unit) : undefined;
 }
 
 // Only the steel tubes from the bottom bracket to the two feet are fixed on the stock near frame.
@@ -62,8 +62,11 @@ function pedal(): CityMesh {
   return finishTintedMesh(mesh, .09);
 }
 
-const paint = ["#191d1f", "#1a1b1b", "#212325", "#25282b", "#162d49", "#223959", "#1c4339", "#596060", "#a3a6a4", "#98392d"].map(hex => materialRgb(hex));
-let asked: Promise<void> | undefined, fitted: ((height: number) => Roadster) | undefined, waiting = false;
+const paint = [
+  "#111213", "#161717", "#101112", "#191a1a", "#121415", "#1a1b1b", "#141515", "#181818",
+  "#112921", "#162d25", "#1b332f", "#132239", "#182941", "#414445", "#646666", "#a64026",
+].map(hex => materialRgb(hex));
+let asked: Promise<void> | undefined, fitted: ((height: number, level: number) => Roadster) | undefined, waiting = false;
 export const waitingForBike = () => waiting;
 
 export function requestRoadster(): Promise<void> {
@@ -103,23 +106,26 @@ export function pedals(item: BodyTraffic, rider: Figure, out: BodyTraffic[], eye
   const [x = 0, y = 0, z = 0] = item.at;
   const axle = (rider.x - x) * c + (rider.z - z) * s + unit * FORWARD;
   item.ink = paint[Math.floor(unitOf(rider.id, 94) * paint.length)]!;
-  let near: Roadster | undefined;
-  if (eye && rider.act !== "ridebox" && (eye[0]! - x) ** 2 + (eye[1]! - y) ** 2 + (eye[2]! - z) ** 2 < 64 * unit * unit) {
+  let bike: Roadster | undefined, close = false;
+  if (eye && rider.act !== "ridebox") {
+    const range = ((eye[0]! - x) ** 2 + (eye[1]! - y) ** 2 + (eye[2]! - z) ** 2) / (unit * unit);
     if (!asked) void requestRoadster();
-    near = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45);
+    close = range < 100;
+    bike = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45, close ? 0 : range < 24 * 24 ? 1 : 2);
+    if (bike) rider.act = rider.act === "ride" || rider.act === "upright" ? "upright" : "uprightlow";
   }
   const common = { step: 0, scale: unit, turn: item.turn, ink: item.ink, alpha: item.alpha, roomLight: item.roomLight };
-  item.mesh = near?.frame ?? withoutArms(item.mesh);
-  if (near) {
-    if (unitOf(rider.id, 95) < .24) out.push({ ...common, at: item.at, scale: item.scale, mesh: near.crate, rig: item.rig });
-    if (glow > 0) out.push({ ...common, at: item.at, mesh: light ??= spill(), alpha: .065 * glow * (item.alpha ?? 1) });
+  item.mesh = bike?.frame ?? withoutArms(item.mesh);
+  if (bike) {
+    if (unitOf(rider.id, 95) < .24) out.push({ ...common, at: item.at, scale: item.scale, mesh: bike.crate, rig: item.rig });
+    if (close && glow > 0) out.push({ ...common, at: item.at, mesh: light ??= spill(), alpha: .065 * glow * (item.alpha ?? 1) });
   }
-  out.push({ ...common, mesh: near?.cranks ?? (arms ??= cranks()), at: [x + c * axle, y + HEIGHT * unit, z + s * axle],
+  out.push({ ...common, mesh: bike?.cranks ?? (arms ??= cranks()), at: [x + c * axle, y + HEIGHT * unit, z + s * axle],
     rig: [0, lean, RigKind.wheel, phase, -HEIGHT] });
   for (const sign of [1, -1]) {
     const along = axle + unit * sign * LENGTH * Math.sin(phase), height = HEIGHT + sign * LENGTH * Math.cos(phase);
     const side = -sign * .15 * unit;
-    out.push({ ...common, mesh: near?.pedals[sign > 0 ? 0 : 1] ?? (platform ??= pedal()), at: [x + c * along - s * side * Math.cos(lean), y + height * unit - side * Math.sin(lean), z + s * along + c * side * Math.cos(lean)],
+    out.push({ ...common, mesh: bike?.pedals[sign > 0 ? 0 : 1] ?? (platform ??= pedal()), at: [x + c * along - s * side * Math.cos(lean), y + height * unit - side * Math.sin(lean), z + s * along + c * side * Math.cos(lean)],
       rig: [0, lean, RigKind.body, 0, -height] });
   }
 }

@@ -6,7 +6,7 @@ import { loadVehicleFile, vehicleAsset } from "../vehicle-assets.ts";
 import type { Figure } from "./frame.ts";
 import { pedals, requestRoadster, waitingForBike } from "./pedals.ts";
 
-it("keeps the painted frame beyond eight metres, then turns the near cranks under level pedals", async () => {
+it("keeps the same roadster across eight metres and turns its cranks under level pedals", async () => {
   await loadVehicleFile("omafiets-near");
   const mesh = vehicleAsset({ name: "omafiets", unit, section: "body" }, true)!.body;
   function draw(distance: number, step = 0, glow = 0, low = false) {
@@ -16,12 +16,17 @@ it("keeps the painted frame beyond eight metres, then turns the near cranks unde
     pedals(bike, rider, parts, [distance * unit, 0, 0], glow);
     return { bike, parts, rider };
   }
-  const far = draw(8.1);
-  expect(waitingForBike()).toBe(false);
-  expect(draw(7.9).bike.mesh).toBe(far.bike.mesh);
+  const stock = draw(30);
   expect(waitingForBike()).toBe(true);
+  expect(draw(7.9).bike.mesh).toBe(stock.bike.mesh);
   await requestRoadster();
   expect(waitingForBike()).toBe(false);
+  const far = draw(30);
+  expect(far.bike.mesh).not.toBe(stock.bike.mesh);
+  expect(far.bike.ink).toEqual(stock.bike.ink);
+  expect(draw(8.1).bike.mesh).toBe(draw(7.9).bike.mesh);
+  expect(draw(8.1).rider.act).toBe("upright");
+  expect(draw(15, 0, 0, true).rider.act).toBe("uprightlow");
   for (const low of [false, true]) for (let step = 0; step < 12; step++) {
     const { bike, parts, rider } = draw(4, step, 0, low);
     expect(bike.mesh).not.toBe(far.bike.mesh);
@@ -42,5 +47,33 @@ it("keeps the painted frame beyond eight metres, then turns the near cranks unde
     }
   }
   expect(draw(4, 0, 1).parts.length).toBe(draw(4).parts.length + 1);
-  expect(draw(9, 0, 1).bike.mesh).toBe(far.bike.mesh);
+  expect(draw(9, 0, 1).bike.mesh).toBe(draw(4).bike.mesh);
+  const counts = [3, 15, 30].map(distance => {
+    const { bike, parts } = draw(distance);
+    const wheels = vehicleParts(bike.mesh!)!.wheels;
+    const frame = bike.mesh!;
+    const meshes = [frame, ...wheels.map(w => w.mesh), ...parts.map(p => p.mesh!)];
+    expect(bike.ink).toEqual(far.bike.ink);
+    for (const { spec, mesh: rim } of wheels) {
+      expect(spec.radius / unit).toBeCloseTo(.355, 4);
+      const points = rim.vertices;
+      let outer = 0, dull = 0, bright = 0;
+      for (let i = 0; i < points.length; i += 6) {
+        const r = points[i + 3]!, blue = points[i + 5]!;
+        if (Math.hypot(points[i]!, points[i + 1]!) / unit > .33) {
+          expect(Math.max(r, points[i + 4]!, blue)).toBeLessThan(.11);
+          outer++;
+        }
+        if (blue < -4.5) {
+          if (r < .21) dull++;
+          if (r > .28) bright++;
+        }
+      }
+      expect(Math.min(outer, dull, bright)).toBeGreaterThan(0);
+    }
+    return meshes.reduce((n, mesh) => n + mesh.triangleIndices!.length / 3, 0);
+  });
+  expect(counts[0]).toBeLessThan(26000);
+  expect(counts[1]).toBeLessThan(4500);
+  expect(counts[2]).toBeLessThan(2000);
 });

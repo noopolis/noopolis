@@ -25,11 +25,19 @@ function fit(p: Vector3, drop: number): void {
   const bracket = clamp((p.x + .506) / .285) * clamp((.308 - p.x) / .3) * clamp((.785 - p.y) / .27);
   const flare = clamp(1 - Math.abs(p.x + .262) / .105);
   p.x += (drop ? .07 / scale : 0) * Math.max(post, bracket) - .073 * skirt + .055 * post * flare;
-  p.y -= drop * post;
+  // The grips sweep back toward the rider. Move the bell and levers with them and blend into the stem.
+  const bars = clamp((p.y - .94) / .088) * clamp(p.x / .13);
+  p.x += bars * ((drop ? .07 / scale : 0) - .131);
+  p.y += bars * (.146 - drop) - drop * post;
 }
 
+// Use the vehicle clear coat for the sky reflection. The bottom of each tube faces the road.
 function colour({ name, color }: MeshStandardMaterial): number[] {
   if (name === "Stove enamel") return [-1, 0, 0];
+  if (name === "Natural rubber") return [.048, .048, .047];
+  if (name === "Waxed canvas" || name === "Bead") return [.074, .073, .069];
+  if (name === "Vulcanite") return [.061, .057, .055];
+  if (name === "Black oxide") return [.105, .105, .10];
   if (name === "Lamp glass") return [1, .934, -1.72];
   if (name === "Ruby lens") return [.86, .06, -1.04];
   return color.clone().convertLinearToSRGB().toArray();
@@ -42,6 +50,7 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
   for (const part of parts) {
     const { geometry, matrixWorld } = part, points = geometry.getAttribute("position"), directions = geometry.getAttribute("normal");
     const tint = colour(part.material), first = v.length / 6;
+    const metal = part.material.name === "Nickel plate" || part.material.name === "Galvanised";
     normal.getNormalMatrix(matrixWorld);
     for (let i = 0; i < points.count; i++) {
       p.fromBufferAttribute(points, i).applyMatrix4(matrixWorld).sub(origin);
@@ -49,7 +58,13 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
       p.multiplyScalar(unit);
       radius = Math.max(radius, p.lengthSq());
       n.fromBufferAttribute(directions, i).applyNormalMatrix(normal);
-      v.push(p.x, p.y, p.z, tint[0]!, tint[1]!, tint[2]!);
+      if (metal) {
+        const value = .235 + .117 * n.y;
+        v.push(p.x, p.y, p.z, value, value * 1.01, -5 - value * 1.015);
+      } else if (tint[0] === -1) {
+        const dust = .075 * Math.sin(p.x * 91 + p.y * 68 + p.z * 31);
+        v.push(p.x, p.y, p.z, -(1 + dust + .18 * clamp(1 - p.y / .4)), 0, 0);
+      } else v.push(p.x, p.y, p.z, tint[0]!, tint[1]!, tint[2]!);
       normals.push(n.x, n.y, n.z);
     }
     const index = geometry.getIndex();
@@ -62,28 +77,13 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
   return mesh;
 }
 
-export async function loadRoadster(): Promise<(height: number) => Roadster> {
-  const [bytes, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-    loadModelFile(path), import("three/examples/jsm/loaders/GLTFLoader.js"), import("three/examples/jsm/libs/meshopt_decoder.module.js"),
-  ]);
-  await MeshoptDecoder.ready;
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, "");
-  scene.updateMatrixWorld(true);
-  // A steering group may contain the front wheel. Collect only the closest named parent.
-  const groups = new Map<string, Piece[]>(["wheel_front", "wheel_rear", "cranks", "pedal_left", "pedal_right", "crate", "frame"].map(key => [key, []]));
-  scene.traverse(child => {
-    if (!(child instanceof Mesh)) return;
-    let node: Object3D | null = child;
-    while (node && !groups.has(node.name)) node = node.parent;
-    groups.get(node?.name ?? "frame")!.push(child as Piece);
-  });
+function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMesh): (height: number) => Roadster {
   const origin = (key: string) => scene.getObjectByName(key)!.getWorldPosition(new Vector3());
   const wheels = ["wheel_front", "wheel_rear"].map(key => {
     const centre = origin(key), mesh = assemble(groups.get(key)!, centre, scale);
     const { x, y, z } = centre.multiplyScalar(scale);
     return { mesh, spec: { x, y, z, depth: .04 * scale, radius: .355 * scale, open: true, wood: false, solid: false } };
   });
-  const crate = assemble(groups.get("crate")!, new Vector3(), scale);
   const cranks = assemble(groups.get("cranks")!, origin("cranks"), 1);
   const pedals = ["pedal_left", "pedal_right"].map((key, side) => {
     const pivot = origin(key);
@@ -101,4 +101,29 @@ export async function loadRoadster(): Promise<(height: number) => Roadster> {
     }
     return bike;
   };
+}
+
+export async function loadRoadster(): Promise<(height: number, level?: number) => Roadster> {
+  const [bytes, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    loadModelFile(path), import("three/examples/jsm/loaders/GLTFLoader.js"), import("three/examples/jsm/libs/meshopt_decoder.module.js"),
+  ]);
+  await MeshoptDecoder.ready;
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, "");
+  scene.updateMatrixWorld(true);
+  // Each resolution hangs from the same pivots. A wheel can itself be a child of the fork.
+  const groups = [0, 1, 2].map(() => new Map<string, Piece[]>(
+    ["wheel_front", "wheel_rear", "cranks", "pedal_left", "pedal_right", "crate", "frame"].map(key => [key, []]),
+  ));
+  scene.traverse(child => {
+    if (!(child instanceof Mesh)) return;
+    let node: Object3D | null = child, level = 0;
+    while (node && !groups[0]!.has(node.name)) {
+      if (typeof node.userData["detail"] === "number") level = node.userData["detail"];
+      node = node.parent;
+    }
+    groups[level]!.get(node?.name ?? "frame")!.push(child as Piece);
+  });
+  const crate = assemble(groups[0]!.get("crate")!, new Vector3(), scale);
+  const levels = groups.map(group => buildLevel(scene, group, crate));
+  return (height, level = 0) => levels[level]!(height);
 }

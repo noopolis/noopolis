@@ -84,8 +84,11 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     }
     // Until the file of a bike is in, its rider is the body of the whole.
     if (ride && body?.carrierMesh && body.at && body.id && dresses(body, body.id, looks)) {
-      figures.push(named(rider(item, { ...body, id: body.id, at: body.at, scale: item.scale * (body.look?.scale ?? 1) }, ride), looks));
-      rest.push({ ...item, body: undefined, mesh: body.carrierMesh });
+      const cyclist = named(rider(item, { ...body, id: body.id, at: body.at, scale: item.scale * (body.look?.scale ?? 1) }, ride), looks);
+      const vehicle = { ...item, body: undefined, mesh: body.carrierMesh };
+      figures.push(cyclist);
+      rest.push(vehicle);
+      loadedPeople()?.pedals(vehicle, cyclist, rest, eye, glow);
       continue;
     }
     const sitting = (r: SeatedRider): boolean => r.posture === "seated" || r.posture === "riding" && !!ride;
