@@ -287,3 +287,19 @@ Use the first 55 recordings as a development pool. Require the immediately prece
 Find a different recording with the same model, room, pair, speaker order, number of earlier lines and a shared topic in those lines. Keep word counts within the larger of three words or 25% of the longer context. Require some difference beyond capitalization or punctuation. Select matches without the reply's wording, length or topic. Use each recording at most once. Record the number without usable context, with no match and with a match lost to another pairing. Downstream judgments never select the sample.
 
 Add a few identical alternatives as controls. Read the two possible histories with just the cue first, then with the actual reply added, using independent readers in both orders per view. Keep the same target, cue and pair of histories. Distinguish both plausible, neither plausible and insufficient evidence. Look for concrete earlier facts that fit the reply, check how much a reader could tell from the cue alone, and count unsupported confidence on identical alternatives. A recognizable history need not have caused a decision. A good local reply might fit both.
+
+### What the earlier histories actually showed
+
+The [first draw](../packages/noopolis/scripts/reply-history.ts) found 1,257 candidates. Nine recordings had no usable earlier context, 11 had no comparable partner, and one with a possible match was unused. Seventeen pairs consumed 34 recordings. Four unused sources supplied controls. `pnpm --silent eval:history RUN RUN ... --out DIR` produces two opposite orders in each of the cue-only and cue-plus-reply views. Keep the adjacent key private and score each view separately with `--score DIR.key.json --first VOTES --second VOTES`, in ascending item number. The draw is randomized. Retain the exact sheets for replication.
+
+| Agreed verdict in original order or reverse | Cue alone | Cue and reply |
+|---|---:|---:|
+| Recorded history | 8 | 9 |
+| Other history | 1 | 0 |
+| Both plausible | 7 | 7 |
+| Neither plausible | 1 | 0 |
+| Disagreement | 0 | 1 |
+
+- **One reversal.** Alma spots a dog and a man in pajamas. Both cue readers preferred the version with earlier mention of the dog. Diego's reply “Right on time” turned both reply readers toward the actual history where Alma said it was nine and called him over for the applause. The donor was a morning scene and the target an evening scene. Even without clocks this could make the choice easier. It tests dependence on a preceding detail, without establishing how Diego recalled it.
+- **One disagreement.** Lucía asks for two. Cue readers thought neither proposal to bake made sense of “Get two”. One reply reader favored the earlier plan to bake one loaf after seeing Diego switch to two. The other pointed out that Lucía supplies the number either way.
+- **Controls.** No directional choices across the identical alternatives. Two control items turned out to duplicate the entire exchange about a drawing for Mara, recorded in V29 and V30 at different times using the same seed. That leaves three distinct control texts. Keep these results. Future draws exclude a repeated control even if only the cue and history match. The match uses topic vocabulary, so it does not establish that every alternative is equally plausible.

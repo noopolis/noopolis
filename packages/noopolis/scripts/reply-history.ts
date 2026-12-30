@@ -105,9 +105,18 @@ export function matchHistories(pool: Candidate[][], draw: Draw) {
   const available = pool.filter(group => group.length);
   const unmatched = available.filter(group => !group.some(c => used.has(c.source)));
   const pairs = choices.length;
-  for (let i = 0; i < Math.min(4, Math.ceil(pairs / 4)) && unmatched.length; i++) {
+  // Repeated seeds can give separate recordings the same dialogue.
+  // An identical control must be new even on the sheet without replies.
+  const signature = (c: Candidate) => normalized(c.history + " " + c.cue);
+  const shown = new Set(choices.map(p => signature(p.target)));
+  const wanted = Math.min(4, Math.ceil(pairs / 4));
+  while (choices.length - pairs < wanted && unmatched.length) {
     const [group] = unmatched.splice(draw(unmatched.length), 1);
-    if (group) choices.splice(draw(choices.length + 1), 0, { target: random(group), donor: null });
+    const available = group?.filter(c => !shown.has(signature(c)));
+    if (!available?.length) continue;
+    const target = random(available);
+    shown.add(signature(target));
+    choices.splice(draw(choices.length + 1), 0, { target, donor: null });
   }
   const summary = { recordings: pool.length, candidates: pool.flat().length, noContext: pool.length - available.length,
     noMatch: available.length - links.size, unusedMatches: links.size - 2 * pairs, pairs, identical: choices.length - pairs };

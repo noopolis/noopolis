@@ -47,3 +47,12 @@ it("keeps recordings disjoint and reverses only histories while retaining contro
   expect(() => scoreHistories(key, "A", "AB")).toThrow();
   expect(() => scoreHistories([...key].reverse(), "TB", "TA")).toThrow();
 });
+
+it("does not repeat a literal control from a second recording with the same earlier lines and cue", () => {
+  const pairings = ["milk", "bread", "eggs", "milk", "bread", "eggs"].flatMap((item, i) =>
+    [options("a" + i, "Need " + item, "m" + i), options("b" + i, "No " + item, "m" + i)]);
+  const { choices, summary } = matchHistories([...pairings, options("x", "Tea now."),
+    options("y", "Tea now."), options("z", "More coffee.")], () => 0);
+  expect(summary).toMatchObject({ pairs: 6, identical: 2 });
+  expect(new Set(choices.filter(p => !p.donor).map(p => p.target.history)).size).toBe(2);
+});
