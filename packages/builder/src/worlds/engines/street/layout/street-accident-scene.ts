@@ -244,7 +244,7 @@ export function accidentScene(
 
     const wreckHalf = Math.max(...bodies.map(b => b.half), 0.95);
     const policeStopAhead = Math.min(route.length - 5 / U, ahead + 13.0 / U);
-    const pIn0 = qTail - 24 / U, pIn1 = qTail - 14 / U, pOut0 = ahead + 5.2 / U, pOut1 = policeStopAhead;
+    const pIn0 = qTail - 52 / U, pIn1 = qTail - 40 / U, pOut0 = ahead + 5.2 / U, pOut1 = policeStopAhead;
     const policePass = passingLane(route, pIn0, pIn1, pOut0, pOut1, wreckHalf, 0.95, 2.35, view.driveSide, scale, map, a.seed + "|p");
     const policeBehind = policePass === 0;
     const policeStop = policeBehind ? Math.max(2 / U, qTail - 7.5 / U) : policeStopAhead;
@@ -293,7 +293,7 @@ export function accidentScene(
       }
       if (!isDepartOwned(drivers, towId) && (t < TOW || !drivers)) {
         const tRear = policeBehind ? policeStop : qTail;
-        const tIn0 = tRear - 22 / U, tIn1 = tRear - 11 / U, tOut0 = dLoad - 0.3 / U, tOut1 = dPull;
+        const tIn0 = tRear - 52 / U, tIn1 = tRear - 40 / U, tOut0 = dLoad - 0.3 / U, tOut1 = dPull;
         const towPass = passingLane(route, tIn0, tIn1, tOut0, tOut1, Math.max(bodies[0]!.half, 0.95), 1.15, 4.5, view.driveSide, scale, map, a.seed + "|t");
         let d = dLoad, lat = 0, slope = 0, moving = false;
         if (t < TOW_PULL) {

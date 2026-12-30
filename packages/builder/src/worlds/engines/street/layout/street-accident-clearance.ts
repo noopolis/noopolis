@@ -175,7 +175,7 @@ export function passingLane(
   const passSign = driveSide === "left" ? 1 : -1;
   const minShiftM = wreckHalfM + vehicleHalfM + 0.08;
   if (!map) {
-    const shift = passSign * (minShiftM + 0.45) / U;
+    const shift = passSign * (Math.max(wreckHalfM, 1.32) + vehicleHalfM + 0.45) / U;
     if (key) passCache.set(key, shift);
     return shift;
   }
@@ -183,8 +183,11 @@ export function passingLane(
   const start = Math.max(0, in0), end = Math.min(route.length, out1);
   const step = 1.5 / U, hl = vehicleHalfLenM / U, hw = vehicleHalfM / U;
   const candidates: number[] = [];
-  for (const sign of [passSign, -passSign]) {
-    for (const extra of [0.64, 0.38, 0.20, 0.08, 0.0]) candidates.push(sign * (minShiftM + extra) / U);
+  for (const halfM of wreckHalfM < 1.32 ? [1.32, wreckHalfM] : [wreckHalfM]) {
+    const baseShiftM = halfM + vehicleHalfM + 0.08;
+    for (const sign of [passSign, -passSign]) {
+      for (const extra of [0.64, 0.38, 0.20, 0.08, 0.0]) candidates.push(sign * (baseShiftM + extra) / U);
+    }
   }
   const clearAt = (d: number, lat: number, slope: number): boolean => {
     const [x0, , z0, bh] = sampleRoadRoute(route, d, driveSide, scale);

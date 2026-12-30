@@ -4,6 +4,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { visibleFlowVehicles } from "./street-traffic-routes.ts";
 import { roadDrivers } from "./street-car-following.ts";
+import { isCrashTouch } from "./street-box-overlap.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { bystanders } from "./street-accident-bystanders.ts";
 import { readMotion, recordMotion } from "./street-accident-record.ts";
@@ -66,9 +67,7 @@ test("approaching traffic does not back through another slot and the tow truck h
   for (let t = -10; t <= 164; t += .25) {
     const cars = at(t);
     for (const [index, car] of cars.entries()) for (const other of cars.slice(index + 1)) {
-      if (car.damage && other.damage) continue;
-      if ((car.tow?.kind === "flatbed" && other.damage || other.tow?.kind === "flatbed" && car.damage)
-        && Math.abs(car.at![1]! - other.at![1]!) * CITY_UNIT >= .95) continue;
+      if (isCrashTouch(car, other)) continue;
       assert.ok(clearOfAccident(car, [other], PEOPLE_SCALE), car.id + " and " + other.id + " at " + t);
     }
   }
