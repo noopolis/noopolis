@@ -101,6 +101,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       unlinked: audit.texts.unlinked, unverifiedReads: audit.texts.records.filter(r => r.status === "unverified-read").length,
       presented: audit.texts.records.filter(r => r.status === "presented").length },
     normalHearing: c.normalHearing, addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
+    visit: { homes: audit.review.visitorPauses.homes, observed: audit.review.visitorPauses.observed,
+      long: audit.review.visitorPauses.long, cutoff: audit.review.visitorPauses.cutoff },
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
     travelHolds: audit.embodiment.stalls.length, unresolvedHolds: audit.embodiment.stalls.filter(t => t.unresolved).length,
     bodyMinutes: { complete: complete.length, affected: complete.filter(m => m.bodyConflicts.length > 0).length },
@@ -173,6 +175,10 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...c.rhythm.estimated.aligned.map(r => pair(r, r.speakers.join(" and ") + " · four starts exactly at estimated speech ends"
       + (r.linked === null ? "" : " · previous words verified in " + r.linked + "/4 prompts"))),
     ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
+    ...review.visitorPauses.rows.filter(r => r.status === "observed" || r.status === "cutoff").map(r => pair(r,
+      r.agent + " spoke at the door in " + r.place + " · " + r.seconds + "s to "
+      + (r.next ? "next prompt (" + r.source + ")" : "recording end")
+      + " · " + r.otherSpeech + " other spoken starts at this home" + (r.departure ? " · chose to move on" : ""))),
     ...review.decisionPauses.intervals.filter(r => r.seconds >= 180).map(r => pair(r, r.agent + " · " + r.seconds
       + "s between prompts, no activity shown · " + (r.waited ? "chose wait" : r.drink ? "after drink" : "last command " + r.last)
       + " · next prompt " + r.source + (r.delaySec !== null ? " after scheduled " + r.delaySec + "s" : "")

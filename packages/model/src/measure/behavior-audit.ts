@@ -1,3 +1,4 @@
+import { visitorPauses } from "./visitor-pauses.ts";
 import { wordAccess } from "./word-access.ts";
 import { equipmentWaits } from "./equipment-waits.ts";
 import { indoorWalks } from "./indoor-walks.ts";
@@ -269,7 +270,7 @@ export function auditBehavior(input: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     review: { ...reviewOpportunities(trace), indoorWalks: indoorWalks(trace, conversation.directed),
-      lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts),
+      lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),

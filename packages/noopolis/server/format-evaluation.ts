@@ -49,6 +49,11 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       `  Over ${actions.recovery.thresholdSec}s without a new prompt after refusal ${actions.recovery.delayed.length}/${actions.recovery.evaluable} evaluable | ${actions.recovery.unknownAtThreshold} cut off before threshold`,
       ...actions.recovery.delayed.slice(0, 3).map(r => `    ${r.clock} ${r.agent} ${r.verb} ${r.item} — ${r.nextPromptSec === null ? "at least " : ""}${r.observedSec}s${r.recipientOutcome?.afterSec != null ? ", recipient " + r.recipientOutcome.kind + " at +" + r.recipientOutcome.afterSec + "s" : ""}`),
     ] : []),
+    ...(review.visitorPauses.rows.length ? [
+      `  After speaking at another household’s door · ${review.visitorPauses.long}/${review.visitorPauses.observed} observed pauses of at least 180s · ${review.visitorPauses.cutoff} cut short`,
+      ...review.visitorPauses.rows.filter(r => (r.status === "observed" || r.status === "cutoff") && r.seconds >= 180).map(r =>
+        `    ${r.clock} ${r.agent} · ${r.seconds}s to ${r.next ? "next prompt" : "cutoff"} · ${r.source}${r.departure ? " · chose to move on" : ""}`),
+    ] : []),
     `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
     ...(checkout.attempts.length ? [`  Checkout payments ${checkout.attempts.filter(a => a.amount !== null).length}/${checkout.attempts.length} attempts | shelf totals observed ${checkout.attempts.filter(a => a.pickedTotal !== null).length} | item prices verified ${checkout.attempts.filter(a => a.status === "verified").length} | opening accounts ${checkout.openingAccounts ?? "unknown"} | contradictions ${checkout.errors.length}`] : []),
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress, ${embodiment.unseenTravel.length} without visible travel) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,

@@ -24,7 +24,7 @@ export function sceneContext(document: unknown, projectId: string | undefined) {
     const names = residents.map(p => clean(p.id) + (p.householdRole === "child" ? " (child)" : ""));
     const children = residents.filter(p => p.householdRole === "child").map(p => clean(p.id));
     const members = residents.map(p => clean(p.id));
-    if ((children.length || members.length > 1) && members.every(Boolean) && new Set(members).size === members.length) households.push({ home: id, members, children });
+    if (members.length && members.every(Boolean) && new Set(members).size === members.length) households.push({ home: id, members, children });
     const signs = rows(team.bundles).filter(b => b.bundle === "room-with-rules").flatMap(b =>
       obj(b.params) && Array.isArray(b.params.signs) ? b.params.signs.map(clean).filter(Boolean) : []);
     const entry = rows(team.bundles).filter(b => b.bundle === "room-with-rules").flatMap(b =>

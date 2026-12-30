@@ -60,5 +60,7 @@ test("record multi-person households without a child for shared room observation
   const residents = ["a", "b"].map(id => ({ id, teamIds: ["flat", "office"] }));
   const homes = (people: typeof residents) => sceneContext({ ...project, teams, people }, project.id).households;
   expect(homes(residents)).toEqual([{ home: "flat", members: ["a", "b"], children: [] }]);
+  expect(homes(residents.slice(0, 1))).toEqual([{ home: "flat", members: ["a"], children: [] }]);
+  expect(homes([])).toEqual([]);
   expect(homes([...residents, ...residents])).toEqual([]);
 });
