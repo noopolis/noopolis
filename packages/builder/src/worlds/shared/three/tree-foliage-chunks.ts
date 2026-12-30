@@ -81,9 +81,11 @@ vec4 foliageAt(vec2 at,vec4 mask){
 export const foliageLightChunk = `
 // Fresh leaves in spring are nearly as red as green; only autumn is redder.
 float leafGreen(vec3 paint){ return clamp(1.5+(paint.g-paint.r)*14.,0.,1.); }
+// A leaf that went olive keeps its red, which the paint of a summer crown gives up.
+vec3 leafPaint(vec3 paint){ return mix(crownInk(paint),paint*.92,smoothstep(.84,.96,paint.r/max(.01,paint.g))*step(paint.b,paint.g)); }
 // Each twig has its own tone. In autumn some are still green and some brown already.
 vec3 leafInk(vec3 paint){
-  vec3 ink=crownInk(paint);
+  vec3 ink=leafPaint(paint);
   float own=crown.z, turning=(1.-leafGreen(paint))*(1.-petal(paint));
   ink=mix(ink,dot(ink,vec3(.3,.59,.11))*mix(vec3(.93,1.05,.46),vec3(1.14,.92,.55),step(.5,own)),turning*smoothstep(.28,.5,abs(own-.5)));
   // Petals are thin: a cluster is brighter than leaves, and the blue sky does not turn it lilac.
@@ -114,7 +116,7 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.6+1.4*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
   // A tree with white bark still has dark twigs.
-  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5-.3*paleBark(paint))*(wood ? .95*tone : .75-.52*paleBark(paint)) : leafInk(paint)*tone;
+  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5-.3*paleBark(paint))*(wood ? .95*tone : 1.-.77*paleBark(paint)) : leafInk(paint)*tone;
   if(!wood && !twig) ink*=1.+vec3(.1,.03,-.06)*lean.x+.1*lean.y;
   if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
   // The sky's light in a crown has passed other leaves: it is green by then.
@@ -133,7 +135,7 @@ vec3 farColour(bool leaf,float tone,vec3 paint,vec3 bark){
     vec3 ink=mix(vec3(dot(bark,vec3(.3,.59,.11))),bark,.55)*1.1*tone;
     return sunShadeWithN(ink*.7,.45,sunShadowAt(.5),up);
   }
-  vec3 ink=crownInk(paint)*tone;
+  vec3 ink=leafPaint(paint)*tone;
   if(nightGlow>.5) return sunShadeWithN(ink,.4,1.,up);
   vec3 c=sunShadeWithN(ink,0.,1.,up);
   if(sunShadowParams.x<-.5) return c;

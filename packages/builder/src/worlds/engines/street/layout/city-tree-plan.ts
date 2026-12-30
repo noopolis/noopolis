@@ -107,7 +107,7 @@ const YOUNG = .6;
  *  register's day they open. */
 export interface FineYear { fresh: string; early: number }
 // A leaf gets old before it turns: over six weeks its green goes some way to olive.
-const OLD_LEAF = treeColor("#6b6a2f"), OLD_DAYS = 42;
+const OLD_LEAF = treeColor("#5f5b2a"), OLD_DAYS = 42;
 
 /** A tree's leaves on a day of the year (1 to 366): how full its crown is and their colour (its tint applied). */
 export function leafState(tree: PlantedTree, day: number, fine?: FineYear): LeafState {
@@ -121,7 +121,7 @@ export function leafState(tree: PlantedTree, day: number, fine?: FineYear): Leaf
     return { stage: t < .35 ? "sparse" : "full", leaf: tinted(mixRgb(treeColor(fine?.fresh ?? leaves.spring), summer, t * t)),
       blossom, young: t < YOUNG };
   }
-  const green = fine ? mixRgb(summer, OLD_LEAF, .6 * clamp01(1 - (leaves.turn - d) / OLD_DAYS)) : summer;
+  const green = fine ? mixRgb(summer, OLD_LEAF, .85 * clamp01(1 - (leaves.turn - d) / OLD_DAYS)) : summer;
   if (d < leaves.turn) return { stage: "full", leaf: tinted(green), blossom };
   const autumn = treeColor(leaves.autumn[tree.tone % leaves.autumn.length]!);
   const t = clamp01((d - leaves.turn) / (leaves.fall - leaves.turn));
