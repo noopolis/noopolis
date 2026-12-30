@@ -1,4 +1,8 @@
-import { Matrix4, PlaneGeometry, Shape, ShapeGeometry, Vector2, Vector3, type Mesh, type RawShaderMaterial } from "three";
+import {
+  BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, GLSL3, Matrix4, Mesh, OneFactor,
+  PlaneGeometry, RawShaderMaterial, Shape, ShapeGeometry, Vector2, Vector3, ZeroFactor,
+} from "three";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { halfWindow, lintel, pendants, sill } from "./flat-light.ts";
 import { crossing, insideRoom, wallAt, type Pair, type Plan, type Wall } from "./flat-plan.ts";
 import { Pieces } from "./flat-utensils.ts";
@@ -98,10 +102,50 @@ export function doors(walls: Wall[]): Wall[] {
   return result;
 }
 
+// The street and the room are both lit for their own viewing conditions. The camera meters the
+// bright plaster indoors, losing the much higher daylight exposure through an open casement.
+// Restore that ratio before tone mapping. Depth keeps the gain off the sill, curtains and occupants.
+function windowLight(plan: Plan, base: RawShaderMaterial, gain: { value: number }) {
+  const vertices: number[] = [], indices: number[] = [];
+  const top = Math.min(plan.height - .08, lintel);
+  for (const w of plan.walls) for (const t of w.windows) {
+    const [x, z] = wallAt(w, t - halfWindow), [u, v] = wallAt(w, t + halfWindow);
+    const i = vertices.length / 3;
+    vertices.push(x, sill, z, u, sill, v, u, top, v, x, top, z);
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices), 3));
+  geometry.setIndex(indices);
+  const material = new RawShaderMaterial({
+    glslVersion: GLSL3, transparent: true, depthWrite: false, blending: CustomBlending,
+    blendSrc: DstColorFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+    uniforms: { eyeDepth: base.uniforms["eyeDepth"]!, gain },
+    vertexShader: `precision highp float;
+in vec3 position;
+uniform mat4 projectionMatrix, modelMatrix;
+${eyeDepthUniform}
+void main(){
+  gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
+  ${eyeDepth}
+}`,
+    fragmentShader: `precision highp float;
+uniform float gain;
+out vec4 fragColor;
+void main(){ fragColor=vec4(vec3(gain),0.); }`,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
+  mesh.matrixWorld.copy(planMatrix(plan));
+  return mesh;
+}
+
 interface Panel { wall: Wall; from: number; end: number; open: boolean }
 
 export class FlatWalls {
   readonly mesh: Mesh;
+  readonly windows: ReturnType<typeof windowLight>;
+  private readonly gain = { value: 1 };
   private readonly panels: Panel[] = [];
   private readonly source: Uint32Array;
   private readonly ceiling: number;
@@ -152,6 +196,7 @@ export class FlatWalls {
       all.cylinder(0xcb9258, x, h - .315, z, .081, .214, .169);
       all.cylinder(0xffdf9a, x, h - .402, z, .21, .21, .008);
     }
+    this.windows = windowLight(plan, material, this.gain);
     this.mesh = all.mesh(material);
     this.mesh.matrixWorld.copy(planMatrix(plan));
     const geometry = this.mesh.geometry;
@@ -160,9 +205,12 @@ export class FlatWalls {
   }
 
   // Change the single draw's index range only as a sight line crosses a partition.
-  reveal(eye: Pair | undefined, y: number, people: Pair[]): void {
+  reveal(eye: Pair | undefined, y: number, people: Pair[], daylight = 0): void {
     const covered = insideRoom(this.plan, eye, y);
     this.mesh.visible = covered;
+    this.windows.visible = covered && daylight > 0;
+    // The scene stores display RGB. One stop doubles linear light, with gamma 2.2.
+    this.gain.value = 2 ** (3.75 * daylight / 2.2);
     let changed = covered !== this.covered;
     this.covered = covered;
     for (const p of this.panels) {
@@ -182,5 +230,11 @@ export class FlatWalls {
     }
     g.setDrawRange(0, i);
     index.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.windows.geometry.dispose();
+    this.windows.material.dispose();
   }
 }
