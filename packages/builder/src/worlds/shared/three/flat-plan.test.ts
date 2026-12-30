@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { RawShaderMaterial, Vector3 } from "three";
+import { DstColorFactor, OneFactor, RawShaderMaterial, Raycaster, Vector3, ZeroFactor } from "three";
 import { type OpenFlat, type PlacedBed, type PlaceFrame, type PlacedFixture, MODEL_PER_METRE, linenAt } from "../layout/index.ts";
 import { lightField, FlatLight } from "./flat-light.ts";
 import { crossing, inSight, local, roomPlan, type Wall } from "./flat-plan.ts";
@@ -66,7 +66,43 @@ test("an indoor sight line never cuts out a partition, even with a resident behi
   walls.reveal([-2, 1], 1.6, [[-2, 2]]);
   assert.equal(g.drawRange.count, full);
   assert.ok(g.getAttribute("position").array.every(Number.isFinite));
-  g.dispose(); material.dispose();
+  walls.dispose(); material.dispose();
+});
+
+test("only the daylight seen through a real opening receives the indoor exposure", () => {
+  const plan = roomPlan(example())!, base = new RawShaderMaterial();
+  const walls = new FlatWalls(plan, base);
+  const { windows } = walls;
+  const hits = (y: number, z: number, dx = 1) =>
+    new Raycaster(new Vector3(1, y, z), new Vector3(dx, 0, 0)).intersectObject(windows);
+  walls.reveal([0, 0], 1.6, [], 1);
+  assert.ok(windows.visible);
+  assert.ok(hits(1.6, 2.1).length > 0);
+  assert.equal(hits(.5, 2).length, 0);
+  assert.equal(hits(1.6, 3).length, 0);
+  assert.equal(hits(1.6, 2, -1).length, 0);
+  const { material } = windows;
+  assert.ok(material.depthTest && !material.depthWrite);
+  assert.equal(material.blendSrc, DstColorFactor);
+  assert.equal(material.blendDst, ZeroFactor);
+  assert.equal(material.blendDstAlpha, OneFactor);
+  const gain = () => Number(material.uniforms["gain"]!.value);
+  const day = gain();
+  assert.ok(day > 2 && day < 4);
+  walls.reveal([0, 0], 1.6, [], .5);
+  assert.ok(gain() > 1 && gain() < day);
+  walls.reveal([0, 0], 1.6, [], 0);
+  assert.equal(gain(), 1);
+  assert.equal(windows.visible, false);
+  walls.reveal([0, -4], 1.6, [], 1);
+  assert.equal(windows.visible, false);
+  walls.reveal([0, 0], 2.8, [], 1);
+  assert.equal(windows.visible, false);
+  let released = 0;
+  windows.geometry.addEventListener("dispose", () => released++);
+  material.addEventListener("dispose", () => released++);
+  walls.dispose(); base.dispose();
+  assert.equal(released, 2);
 });
 
 test("the window lights its side, a lamp lights its pool, the sun selects only facing panes", () => {
