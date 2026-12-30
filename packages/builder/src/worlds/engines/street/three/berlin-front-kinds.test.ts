@@ -9,7 +9,7 @@ import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
 import { frontStyle } from "../layout/facade-bays.ts";
-import { Front, frontOf, frontSeed, hasPart, shaderHeight } from "../layout/surveyed-fronts.ts";
+import { Front, frontOf, frontSeed, hasPart, Pane, paneOf, shaderHeight, withPane } from "../layout/surveyed-fronts.ts";
 import { drawAltbauFront } from "./city-backdrop-altbau.ts";
 import { pilasterRuns } from "./city-backdrop-palace.ts";
 import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
@@ -217,6 +217,31 @@ describe("Berlin fronts a street photo has shown", () => {
     const [r, g] = named("Friedrichswerdersche Kirche"), [stoneR, stoneG] = named("Deutscher Dom");
     expect(r! / g!).toBeGreaterThan(least);
     expect(stoneR! / stoneG!).toBeLessThan(least);
+  });
+
+  it("carries the window of a photo beside the kind and the parts of its front", () => {
+    const pane = Pane.panes * 3 + Pane.wide * 5 + Pane.round + Pane.cornice, front = withPane(Front.plain | Front.shops, pane), house = altbau();
+    expect([frontOf(front), hasPart(front, Front.shops), hasPart(front, Front.balconies), paneOf(front)]).toEqual([Front.plain, true, false, pane]);
+    expect(frontSeed(3, front)).toBe(frontSeed(3, Front.plain | Front.shops));
+    expect(shellOf({ ...house, front }, { ...house, front }, "berlin")).toHaveProperty("pane", pane);
+    expect(shellOf({ ...house, front: Front.plain }, { ...house, front: Front.plain }, "berlin")).not.toHaveProperty("pane");
+    expect(out(dress(front).parts)).toBeCloseTo(0.16, 5);
+    expect(facadeDetailedFragmentShader).toContain("frontPanes");
+    expect(facadeFragmentShader).not.toContain("frontPanes");
+  });
+
+  it("hangs balconies on the wall, the columns and the floors of the photo", () => {
+    const hung = (floors: number, edgeIndex = 0): number[] => {
+      const heights: number[] = [], building = { ...altbau(), balconies: [{ edge: edgeIndex, columns: 1, floors }] };
+      const sink = { quad: (...a: unknown[]) => { for (const p of a.slice(0, 4) as P3[]) if (p[2] < -0.3) heights.push(p[1]); } } as unknown as BackdropSink;
+      const shell = { ...shellOf(building, building, "berlin"), building, floor: 0, top: 11, area: 300, gable: undefined, front: Front.plain };
+      drawAltbauFront(sink, "berlin", shell as unknown as Parameters<typeof drawAltbauFront>[2], edge, 9);
+      return heights;
+    };
+    expect(hung(1).length).toBeGreaterThan(0);
+    expect(hung(3).length).toBe(2 * hung(1).length);
+    expect(Math.min(...hung(2)) - Math.min(...hung(1))).toBeCloseTo(1.3, 5);
+    expect(hung(1, 4)).toEqual([]);
   });
 
   it("tells the shader of the Detailed look, and only that one", () => {

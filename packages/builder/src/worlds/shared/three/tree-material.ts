@@ -74,6 +74,8 @@ void main(){
     p=vec3(turn.x*axis.x-turn.y*axis.z,axis.y,turn.y*axis.x+turn.x*axis.z);
     p+=width*(position.x*right+top*(position.y-.5)*up);
     uv=position.xy+vec2(.5,0.);
+    vec3 petals=unpackInk(itemPaletteA.z);
+    if(farPicture>.5 && petals.b>petals.g+.004) paint=petals;
     if(farPicture>.5) farAt=farCells(face,position.x*right+(position.y-.5)*up,turn);
   }else{
     vec3 point=treePoint(position,itemDeformation,itemGait);
@@ -151,7 +153,8 @@ void main(){
       c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
       c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
-    fragColor=vec4(skyTint(c),mask.x<3.5 ? LEAF_TONES : 1.);
+    // Without this the picture pass lifts pale bark in the shade to one grey, and its relief is gone.
+    fragColor=vec4(skyTint(c),mask.x<3.5 ? LEAF_TONES : 1.+(LEAF_TONES-1.)*paleBark(paint));
 #endif
     return;
   }
@@ -159,7 +162,7 @@ void main(){
   bool leaf=mask.x>.5;
   if(card && farPicture>.5){
     vec4 picture=farPictureAt();
-    leaf=mask.z>.5 && picture.a>(mask.z<1.5 ? .7 : .42);
+    leaf=mask.z>.5 && picture.a>(mask.z<1.5 && petal(paint)<.5 ? .7 : .42);
     float wood=mask.z<.5 ? picture.r : picture.g;
     if(!leaf && wood<.17) discard;
 #ifdef TREE_DEPTH
