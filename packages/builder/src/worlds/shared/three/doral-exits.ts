@@ -53,8 +53,18 @@ export function hallExits(): Mesh {
   return doors;
 }
 
+// x, z in metres from the hall, heading and wardrobe. Shadows use the same poses.
+export const FOYER_GUESTS = [
+  [-2.84, -9.4, 18, "delegate-4"], [-1.72, -9.13, 184, "security-4"], [3.65, -8.67, -130, "jacket-dark"],
+] as const;
+
+const FOOTFALL = FOYER_GUESTS.map(([x, z, degrees]) => {
+  const turn = degrees * Math.PI / 180;
+  return `diffuseColor.rgb *= contact(carpet - vec2(${x}, ${z}), vec2(${Math.cos(turn).toFixed(5)}, ${Math.sin(turn).toFixed(5)}));`;
+}).join("\n");
+
 /** Close the floor visible through the glazed foyer, up to the rear wall of the ballroom. */
-export function foyerFloor(): Mesh {
+export function foyerFloor(visitors = { value: false }): Mesh {
   const tiles: BoxGeometry[] = [];
   for (const [left, right, start, end] of [[29.5, 93.6, 170.4, 181.9], [29.8, 91.7, 181.9, 188.2],
     [11, 103.8, 188.2, 253.8], [91.7, 109.7, 185.3, 188.2], [103.8, 109.7, 188.2, 240]] as const) {
@@ -81,6 +91,16 @@ export function foyerFloor(): Mesh {
       strip(u, 2.26, .136, .14, .42, .052, "#926846");
       strip(u, 2.26, .18, .115, .34, .05, "#fffceb");
     }
+    for (let i = 0; i < bays; i++) {
+      const centre = (i + .5) * step - span / 2;
+      if (door && Math.abs(centre) < door / 2 + step / 2) continue;
+      for (const [cy, height, edge, field] of [[.78, .93, "#754b39", "#91674d"], [2.54, 1.65, "#bfae97", "#e7d8c0"]] as const) {
+        const width = step - .57;
+        strip(centre, cy, .046, width, height, .028, edge);
+        strip(centre, cy, .064, width - .046, height - .046, .016, cy < 1 ? "#be9566" : "#f3eadc");
+        strip(centre, cy, .078, width - .115, height - .115, .022, field);
+      }
+    }
     if (door) {
       const h = door > 1.5 ? 2.28 : 2.01;
       strip(0, h / 2, .08, door + .26, h + .14, .08, "#533328");
@@ -93,23 +113,55 @@ export function foyerFloor(): Mesh {
   const finish = new MeshBasicMaterial({ vertexColors: true });
   finish.onBeforeCompile = shader => {
     shader.uniforms["uEvening"] = doralNight;
+    shader.uniforms["uGuests"] = visitors;
     shader.vertexShader = "varying vec3 vLobby;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvLobby = position;");
-    shader.fragmentShader = "varying vec3 vLobby; uniform float uEvening;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    shader.fragmentShader = `
+      varying vec3 vLobby;
+      uniform float uEvening;
+      uniform bool uGuests;
+      float contact(vec2 at, vec2 forward) {
+        vec2 p = vec2(abs(dot(at, vec2(-forward.y, forward.x))) - .112, dot(at, forward) - .035);
+        vec2 foot = p / vec2(.085, .182);
+        float body = exp(-dot(at, at) * 5.);
+        return 1. - .31 * body - .49 * exp(-dot(foot, foot));
+      }
+    ` + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
       vec2 panel = fract((vLobby.xz - vec2(60.88, 192.0)) / 3.6 + 0.5) - 0.5;
       float radius = length(panel) * 3.6;
       float lamp = exp(-radius * radius * 0.55);
       float rim = max(abs(panel.x), abs(panel.y));
       float night = smoothstep(0.1, 0.88, uEvening);
       vec3 warm = vec3(1.0, 0.81, 0.62);
-      diffuseColor.rgb *= mix(vec3(0.68), warm * 0.15, night) + warm * lamp * 0.28;
+      diffuseColor.rgb *= mix(vec3(.68), vec3(.73,.69,.65), night) + warm * lamp * 0.28;
       if (vLobby.y > 4.55) {
         diffuseColor.rgb *= 1.0 - 0.32 * smoothstep(0.486, 0.497, rim);
         diffuseColor.rgb += warm * ((1.0 - smoothstep(0.08, 0.13, radius)) * 1.4 + 0.20 * exp(-radius * 2.5));
       } else if (vLobby.y < 0.06) {
-        vec2 weave = sin(vLobby.xz * 10.472);
-        diffuseColor.rgb *= 0.84 + 0.16 * weave.x * weave.y;
-        diffuseColor.rgb += vec3(0.022, 0.016, 0.008) * smoothstep(0.94, 1.0, abs(weave.x * weave.y));
-      }`);
+      vec2 carpet = vLobby.xz - vec2(60.88,206.54);
+      vec2 repeatAt = fract(vec2(carpet.x + carpet.y, carpet.x - carpet.y) / 0.86) - 0.5;
+      float aa = clamp(fwidth(carpet.x) + fwidth(carpet.y), .003, .13);
+      float braid = max(abs(repeatAt.x), abs(repeatAt.y));
+      float leaves = length(repeatAt) + 2.2 * abs(repeatAt.x * repeatAt.y);
+      float weave = 1.0 - smoothstep(.015,.02 + aa, abs(braid - .46));
+      float petal = 1.0 - smoothstep(.013,.023 + aa, abs(leaves - .17));
+      float fibre = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+      diffuseColor.rgb *= .78 + .13 * fibre + vec3(.38,.34,.19) * weave + vec3(.86,.74,.5) * petal;
+      diffuseColor.rgb = sqrt(diffuseColor.rgb) * vec3(.94,.88,.84);
+      if (uGuests) { ${FOOTFALL} }
+      float edge = abs(carpet.y + 7.65);
+      diffuseColor.rgb *= 1.0 - .52 * exp(-abs(carpet.y + 6.9) * 4.0);
+      if (edge < .16) diffuseColor.rgb *= .58 + 1.2 * smoothstep(.102,.12,edge);
+    } else {
+      vec2 wall = abs(vLobby.xz - vec2(60.88,206.54));
+      bool north = abs(wall.y - 6.9) < .3;
+      float stepM = north ? 2.775 : 2.76;
+      float dx = abs(fract((north ? wall.x : wall.y) / stepM + (north ? .5 : .0)) - .5) * stepM;
+      float dy = abs(vLobby.y - 2.26);
+      float light = exp(-dx * dx * 3.8 - dy * dy * 1.75);
+      diffuseColor.rgb += warm * light * (.11 + .02 * night);
+      diffuseColor.rgb *= 1.0 - .38 * exp(-abs(vLobby.y - 1.36) * 16.0);
+      if (dx < .058 && dy < .17) diffuseColor.rgb += warm * 1.08;
+    }`);
   };
   return new Mesh(joined(tiles), finish);
 }

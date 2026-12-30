@@ -8,7 +8,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { AxisView } from "./axis-camera.ts";
 import { AX0, AX1, AZ0, AZ1, type AerialLod } from "./doral-aerial-geo.ts";
 import { asPicture, DoralAerialGround, type Rect } from "./doral-aerial-ground.ts";
-import { buildAerialHouses, withWindows, type RoofPolySpec } from "./doral-aerial-buildings.ts";
+import { buildAerialHouses, finishRoof, withWindows, type RoofPolySpec } from "./doral-aerial-buildings.ts";
 import { DoralAirLamps } from "./doral-air-lamps.ts";
 import { DoralAirTrees } from "./doral-air-trees.ts";
 import { DoralParkedCars } from "./doral-parked-cars.ts";
@@ -85,18 +85,29 @@ function withLeafCards(mat: MeshBasicMaterial, leaves: { value: Texture | null }
     crown(shader, renderer);
     shader.uniforms["uLeaves"] = leaves;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 leafAt;\nvarying vec3 vLeaf;\nvarying vec3 vFrom;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        if (leafAt.z < -1.5) transformed.y = (0.054 - 0.16 * leafAt.x) / instanceMatrix[1].y;`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         vLeaf = leafAt;
         vFrom = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uLeaves;\nvarying vec3 vLeaf;\nvarying vec3 vFrom;")
-      .replace("diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.36", `if (vLeaf.z > 0.0) {
+      .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
+        if (vLeaf.z > 0.0) {
           vec4 card = texture2D(uLeaves, vLeaf.xy);
           vec2 px = fwidth(vLeaf.xy) * 512.0;
-          if (card.a * (1.0 + 0.30 * max(0.0, log2(max(px.x, px.y)))) < 0.5) discard;
+          if (card.a * (1.0 + 0.17 * max(0.0, log2(max(px.x, px.y)))) < 0.54) discard;
           float through = pow(max(dot(normalize(vFrom), vec3(0.68, 0.66, 0.32)), 0.0), 2.0) * smoothstep(0.5, 1.0, vLeaf.z);
-          diffuseColor.rgb *= card.g * 5.4 * mix(vec3(1.0), vec3(1.45, 1.55, 0.70), through);
-        }
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.36`);
+          diffuseColor.rgb *= card.g * 4.65 * mix(vec3(1.0), vec3(1.45, 1.55, 0.70), through);
+        } else if (vLeaf.z < 0.0) {
+          vec3 p = (vFrom + cameraPosition) * 2.4;
+          float rough = fract(sin(dot(floor(p * vec3(77.0, 16.0, 77.0)), vec3(13.13, 61.7, 37.5))) * 4173.32);
+          float ridges = sin(98.0 * p.x + 82.0 * p.z + 1.7 * sin(p.y * 6.0 + p.x * 17.0));
+          float closeBark = 1.0 - smoothstep(0.01, 0.06, length(fwidth(p)));
+          vec3 bark = vec3(.33, .29, .24) * vShade * (.48 + .52 * smoothstep(.08, .68, p.y - .72));
+          bark *= 1.0 + closeBark * (.24 * ridges + .42 * (rough - .5));
+          vec3 soil = vec3(.074, .036, .017) * (.46 + .74 * smoothstep(.026, .10, vLeaf.x) + .36 * rough);
+          diffuseColor.rgb = diffuse * (vLeaf.z < -1.5 ? soil : bark);
+        }`);
   };
   mat.customProgramCacheKey = () => "doral-air-leaves";
   return mat;
@@ -107,6 +118,12 @@ const NONE: ReadonlySet<number> = new Set();
 const altitudeM = (view: AxisView): number => view.perspective
   ? Math.max(0, (view.perspective.eye[1] ?? 20) * CITY_UNIT)
   : (view.w / Math.max(view.scale, 0.01)) * CITY_UNIT * 0.45;
+
+/** Ground contact shadow opacity for tree crowns: fades out at dusk and night so ovals never double-darken building shade. */
+export function treeShadeOpacity(elevation: number, shadowStrength: number, glow: number, drapeAlpha: number): number {
+  const directSun = Math.max(0, Math.min(1, (elevation - 14) / 18)) * Math.max(0, shadowStrength) * Math.max(0, 1 - glow);
+  return (0.26 - 0.06 * drapeAlpha) * directSun;
+}
 
 export class DoralAerialLayer {
   private readonly renderer: WebGLRenderer;
@@ -190,6 +207,7 @@ export class DoralAerialLayer {
     const built = buildAerialHouses(polys, rect);
     if (!built) return;
     const roofMat = asDisplayColor(new MeshBasicMaterial({ map: picture, side: DoubleSide, toneMapped: false }));
+    if (!rect) finishRoof(roofMat);
     this.roofMats.push(roofMat);
     for (const mesh of [new Mesh(built.roofs, roofMat), new Mesh(built.walls, this.wallMat)]) {
       mesh.frustumCulled = false;
@@ -239,7 +257,8 @@ export class DoralAerialLayer {
     for (const mat of [this.treeMat, this.leafMat, this.carMat, this.wallMat, this.lineMat, ...this.roofMats]) mat.color.setRGB(gain * (1 - .1 * lighting.glow), gain, gain * (1 + .26 * lighting.glow), SRGBColorSpace);
     syncPbrCamera(this.camera, view, reach, this.eyeBuf);
     const [ex = 0, ey = 60, ez = 0] = view.perspective?.eye ?? [];
-    this.trees?.look(this.camera, wantLod, altM >= 60, view.perspective?.focal ?? 0, 0.62 - 0.40 * drapeAlpha, this.swap.standing);
+    const shade = treeShadeOpacity(lighting.sun?.elevation ?? 35, lighting.sun?.shadowStrength ?? 1, lighting.glow, drapeAlpha);
+    this.trees?.look(this.camera, wantLod, altM >= 60, view.perspective?.focal ?? 0, shade, this.swap.standing);
     this.parked?.sync(this.eyeBuf.set(ex, ey, ez), this.camera, finishedCars);
     this.lamps?.sync(lighting.glow, drapeAlpha);
     const { autoClear, sortObjects } = this.renderer;

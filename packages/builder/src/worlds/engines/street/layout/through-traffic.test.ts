@@ -7,7 +7,8 @@ import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { packSessionTrafficRoad, type CityRoadTrafficPlan } from "./city-traffic-codec.ts";
 import { installCityRoadTraffic } from "./city-traffic-lower.ts";
-import { boxOverlap, roadDrivers } from "./street-car-following.ts";
+import { boxOverlap } from "./street-box-overlap.ts";
+import { roadDrivers } from "./street-car-following.ts";
 import { placeRiders } from "./street-cycle-riders.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
 import { crowdClock } from "./street-walk-pace.ts";
@@ -258,7 +259,7 @@ it("avoids parked cars, buses and cyclists without vanishing mid-street or runni
     places: { p0: { id: "p0", label: "p0", kind: "street", at: [140, ROAD_Y, laneZ], capacity: 1, spots: [[140, ROAD_Y, laneZ, 0]] } },
     road: { nodes: nodes.slice(0, 22).join(","), links: links.slice(0, 20).join(","), signalNodes: { 5: 0 } },
   })!;
-  const bus: RoadTrafficPose = { id: "bus/0", mode: "bus", at: [340, ROAD_Y, laneZ], heading: 0, scale };
+  const bus: RoadTrafficPose = { id: "bus/0", mode: "bus", at: [340, ROAD_Y, laneZ + 2.0], heading: 0, scale };
   // Dense cyclists riding directly along the driving lane between x=180 and x=300.
   const cycleLinks = [180, laneZ, 300, laneZ, 18, 0, 0, 0, 0];
   const c = roadClock(), inner = [60, 440, -35, 35] as const;
@@ -342,7 +343,7 @@ it("keeps cars clear of a drawn bus moving continuously between session ticks", 
   const laneZ = 0.56 * scale, dm = 1 / CITY_UNIT, flow = flowAt(0, () => 40);
   const obsView = buildSessionRoadTraffic({
     signals: [light("a", 5, 0)] as never,
-    road: { nodes: nodes.slice(0, 22).join(","), links: links.slice(0, 20).join(","), signalNodes: { 5: 0 } },
+    road: { nodes: nodes.slice(0, 22).join(","), links: [...links.slice(0, 20), ...links.slice(0, 20).reverse()].join(","), signalNodes: { 5: 0 } },
   })!;
   // A bus moving at 6 m/s (37.5 world units per 15 s tick) straight along the lane through a signal queue.
   const busAt = (x: number) => ({ id: "line-bus/1", mode: "bus", service: "line-bus", at: [x, ROAD_Y, laneZ, 0] as [number, number, number, number] });
@@ -361,10 +362,11 @@ it("keeps cars clear of a drawn bus moving continuously between session ticks", 
     const bus: RoadTrafficPose = { ...drawn, at: drawn.at!.slice(0, 3), heading: drawn.at![3]!, scale };
     const road = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
     const poses = appendRoadTrafficPoses(obsView, [bus], { seed: "town", ...road }, bounds, road.tick, scale, "city");
+    const outBus = poses.find((p) => p.id === bus.id) ?? bus;
     for (const car of poses) {
       if (!car.id?.startsWith("flow/") || ((car as { alpha?: number }).alpha ?? 1) < 1) continue;
-      if (Math.abs(car.at![0]! - bus.at![0]!) < 2) passed++;
-      const depth = boxOverlap(car.at![0]!, car.at![2]!, Math.cos(car.heading ?? 0), Math.sin(car.heading ?? 0), 4.5 * dm / 2, 1.88 * dm / 2, bus.at![0]!, bus.at![2]!, 1, 0, 12 * dm / 2, 2.55 * dm / 2, 0) * CITY_UNIT;
+      if (Math.abs(car.at![0]! - outBus.at![0]!) < 2) passed++;
+      const depth = boxOverlap(car.at![0]!, car.at![2]!, Math.cos(car.heading ?? 0), Math.sin(car.heading ?? 0), 4.5 * dm / 2, 1.88 * dm / 2, outBus.at![0]!, outBus.at![2]!, Math.cos(outBus.heading ?? 0), Math.sin(outBus.heading ?? 0), 12 * dm / 2, 2.55 * dm / 2, 0) * CITY_UNIT;
       if (depth > worst) worst = depth;
     }
   }

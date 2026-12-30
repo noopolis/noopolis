@@ -72,7 +72,7 @@ export class SceneMaterials {
   private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null; private roofPhotoActive = false;
-  groundPatch: ((source: string) => string) | undefined;
+  villaWindow: string | undefined; roofTiles: string | undefined; groundPatch: ((source: string) => string) | undefined;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
@@ -238,7 +238,7 @@ export class SceneMaterials {
     const still = !traffic && pass === "solid" && (!indoor || indoor === "grounds");
     return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : "") + this.night(still) + this.roofPhotos(still), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
-      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1, ...(indoor === "grounds" && { RESORT_GROUNDS: 1 }), ...(this.roofPhotoActive && { ROOF_PHOTOS: 1 }) };
+      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1, ...(indoor === "grounds" && { RESORT_GROUNDS: 1, ...(this.roofTiles && { ROOF_TILES: this.roofTiles }) }), ...(this.roofPhotoActive && { ROOF_PHOTOS: 1 }) };
       if (traffic && pass === "solid" && !skin) material.defines = { ...material.defines, UNSKINNED: 1 };
       this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor === true ? 1 : 0 });
       return material;
@@ -307,8 +307,8 @@ export class SceneMaterials {
 
   // Backdrop walls with their windows drawn by the shader, under daylight and night glow: solid, or a faint ghost.
   facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : ""), () => new RawShaderMaterial({
-      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}) },
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : "") + (detailed && this.villaWindow ? "/villa" : ""), () => new RawShaderMaterial({
+      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}), ...(detailed && this.villaWindow && { VILLA_WINDOW: this.villaWindow }) },
       vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },

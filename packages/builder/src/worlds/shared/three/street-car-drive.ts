@@ -1,5 +1,5 @@
 // The same bodies beside the kerb and on the road. Traffic supplies the car's pose, passengers and light switches.
-import { CITY_UNIT } from "@noopolis/model";
+import { CITY_UNIT, type RoadVehicleStyle } from "@noopolis/model";
 import type { SceneCamera } from "../layout/index.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -8,6 +8,7 @@ import { lookModel } from "./body-look-models.ts";
 import { carRider, type CarSpot } from "./car-riders.ts";
 import { paintOf, registeredPaint, type StreetCarId, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { fleetPart } from "./vehicle-assets.ts";
+import { fleetNumbers } from "./city-road-vehicles.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 import { phoneTier } from "./quality.ts";
 
@@ -22,18 +23,21 @@ const local: readonly StreetCarId[] = ["hatch-compact-a", "saloon-mid", "hatch-c
 const empty = new Float32Array();
 const spots: readonly CarSpot[] = ["driver", "passenger", "rear-left", "rear-right"];
 
-export function drivingType(city: string, model: string, id: string): StreetCarId {
-  if (model === "taxi") return "saloon-mid";
-  if (model === "van") return "van-delivery-a";
-  const hash = fleetNumber(id);
-  const mix = mixes[city === "buenos-aires-almagro" ? "buenos-aires" : city] ?? local;
-  return mix[hash % mix.length]!;
-}
+// Cars that follow each other on a line have numbers that differ by a Fibonacci number, as the line's slots do. Steps
+// of this many thousandths put the paint draws of any two of them, up to 144 apart, at least 145 thousandths apart.
+const PAINT_STEP = 829;
 
-function fleetNumber(id: string): number {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) >>> 0;
-  return hash;
+/** The body and the paint of a moving vehicle. Its number alone decides, so it never changes its look. */
+export function drivingLook(city: string, model: string, id: string, road?: RoadVehicleStyle): { id: StreetCarId; paintHex: number } {
+  const taxi = model === "taxi", livery = taxi ? road?.taxi.body : model === "van" ? road?.van.main : undefined;
+  const [group, own] = fleetNumbers(id), spread = Math.imul(group, 2654435761) >>> 0, draw = (spread + own * PAINT_STEP) % 1000;
+  const mix = mixes[city === "buenos-aires-almagro" ? "buenos-aires" : city] ?? local;
+  return {
+    id: taxi ? "saloon-mid" : model === "van" ? "van-delivery-a" : mix[(group + own) % mix.length]!,
+    paintHex: livery ? parseInt(livery.slice(1), 16)
+      : city === "berlin" || city === "berlin-zehlendorf" ? parseInt(paintOf(draw / 1000).slice(1), 16)
+      : registeredPaint(draw, (spread >>> 16) + own),
+  };
 }
 
 export class StreetDrivers {
@@ -62,12 +66,7 @@ export class StreetDrivers {
       if (!Number.isFinite(dist)) continue;
       const { at, turn } = item, fleet = item.fleet!, model = item.model!, taxi = model === "taxi";
       const key = item.id ?? fleet.pose.id ?? "";
-      const id = drivingType(city, model, key);
-      const draw = Math.imul(fleetNumber(key), 2654435761) >>> 0;
-      const livery = taxi ? fleet.road?.taxi.body : model === "van" ? fleet.road?.van.main : undefined;
-      const paintHex = livery ? parseInt(livery.slice(1), 16)
-        : city === "berlin" || city === "berlin-zehlendorf" ? parseInt(paintOf((draw % 1000) / 1000).slice(1), 16)
-        : registeredPaint(draw % 1000, draw >>> 16);
+      const { id, paintHex } = drivingLook(city, model, key, fleet.road);
       const car = { id, at: [at[0]!, at[1]!, at[2]!] as const, yaw: Math.atan2(turn[1]!, turn[0]!) - Math.PI / 2,
         scale: 1 / CITY_UNIT, paintHex, moving: true, right: city === "tokyo", braking: !!fleet.braking, signal: fleet.signal ?? 0, taxi };
       if (!ready(car, dist)) continue;

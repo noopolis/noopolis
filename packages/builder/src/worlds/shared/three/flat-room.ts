@@ -207,8 +207,10 @@ export class FlatRoom {
         b.plan.berths.every(person => (this.asleep.get(person.id)?.exit ?? 1) < .02));
       light.update(at ?? [0, 0], base.uniforms["sunDir"]?.value, settled);
       if (walls) {
-        walls.reveal(at, ((eye?.[1] ?? 0) - plan.floor) / plan.unit, []);
+        const daylight = (1 - base.uniforms["nightGlow"]!.value) * this.fade.near.value;
+        walls.reveal(at, ((eye?.[1] ?? 0) - plan.floor) / plan.unit, [], daylight);
         list.push(walls.mesh);
+        if (walls.windows.visible) list.push(walls.windows);
       }
       if (this.home) {
         list.push(this.home.mesh);
@@ -299,7 +301,7 @@ export class FlatRoom {
 
   private releaseRoom(): void {
     this.dining.dispose();
-    this.interior?.walls?.mesh.geometry.dispose();
+    this.interior?.walls?.dispose();
     this.interior?.light.dispose();
     this.interior = undefined;
     this.home?.mesh.geometry.dispose();

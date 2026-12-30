@@ -106,3 +106,11 @@ export function hallSpot(view: AxisView): readonly [number, number, number] | un
   const x = ((eye[0] ?? 0) - origin[0]) * 2.4, z = ((eye[2] ?? 0) - origin[2]) * 2.4;
   return Math.abs(x) < 11.1 && Math.abs(z) < 6.9 ? origin : undefined;
 }
+
+/** Between the front glazing and the panelled north wall, outside the seated room. */
+export function foyerSpot(view: AxisView): readonly [number, number, number] | undefined {
+  const eye = view.perspective?.eye, { origin, maxEyeY } = VENUE_ZONES.find(z => z.id === "plenary")!;
+  if (!eye || (eye[1] ?? 0) >= maxEyeY) return;
+  const x = ((eye[0] ?? 0) - origin[0]) * 2.4, z = ((eye[2] ?? 0) - origin[2]) * 2.4;
+  return Math.abs(x) < 14 && z > -26 && z <= -6.9 ? origin : undefined;
+}

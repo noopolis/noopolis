@@ -51,7 +51,8 @@ function aerialInView(view: AxisView): boolean {
 
 /** At the front drive the porch blocks the far grounds. A turn towards the pool needs them again. */
 export function groundsInView(view: AxisView): boolean {
-  if (!view.perspective) return view.w / Math.max(.01, view.scale) * 2.4 < 900;
+  // Use the visible diagonal so a fitted portrait map stays an overview too.
+  if (!view.perspective) return Math.hypot(view.w, view.h) / Math.max(.01, view.scale) * 2.4 < 900;
   if (aerialInView(view)) return true;
   const [x = 0, y = 0, z = 0] = view.perspective.eye;
   return y * 2.4 > 7 || x < ENTRANCE_X - 9 || x > ENTRANCE_X + 16

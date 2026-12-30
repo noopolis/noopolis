@@ -7,14 +7,15 @@
 import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y, WALK_Y, WATER_Y } from "../layout/city-map-levels.ts";
-import { Surface, surfaceOf, type TileSpan } from "../../../shared/three/index.ts";
+import { RoofCover, Surface, surfaceOf, type TileSpan } from "../../../shared/three/index.ts";
 import { appendFaces } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
 import { bridgeCentre, bridgeYaw } from "./doral-lagoon.ts";
-import { VILLAS, villaPoint, villaPorch } from "./doral-villas.ts";
+import { VILLAS, coping, villaPoint, villaPorch } from "./doral-villas.ts";
 import { POOL_SHADES, poolShade } from "./doral-umbrellas.ts";
+import { COURT_CENTER, COURT_Y, courtSurround, sandTrap } from "./doral-course.ts";
 import { drawDoralCarParks } from "./city-doral-parking.ts";
 import {
   drawCharterBus, drawGolfCart, drawVipHelicopter, drawPoliceCruiser, drawPoliceMotorcycle,
@@ -30,7 +31,7 @@ export const CHECKPOINTS = [
 ] as const;
 export const NETS = [[-221.8, 58.5], [-213.4, 58.2], [-220.8, 74.7], [-212.4, 74.2]] as const;
 export const PINS = [[-216, -24], [-222, -32], [-234, -44], [-255, 22], [-282, 42]] as const;
-const LIMESTONE = "#ece5d5", TRIM = "#f7f3ea", TERRACOTTA = "#cfa882", BRONZE = "#2f2a24";
+const LIMESTONE = "#ece5d5", TRIM = "#f7f3ea", BRONZE = "#2f2a24";
 const WATER_TURQ = "#2db2cc", SPRAY = "#edf6fa", HEDGE = "#2f602b", FLOWER_RED = "#c8242e", FLOWER_PINK = "#d84a76";
 const CONCRETE = "#c8c5bc", FENCE_METAL = "#383e45", TENT_WHITE = "#f5f4f0", SIGN_GREEN = "#1a6840";
 
@@ -161,9 +162,33 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
   // Central Mediterranean guard pavilion with terracotta hipped roof + twin entry barriers.
   m.box(cx, y0, cz, u(5.2), u(3.4), u(3.6), LIMESTONE, yaw);
   m.box(cx, y0 + u(3.4), cz, u(6.2), u(0.3), u(4.4), TRIM, yaw);
-  m.box(cx, y0 + u(3.7), cz, u(4.8), u(1.2), u(3.2), TERRACOTTA, yaw);
-  m.box(cx, y0 + u(1.1), cz, u(3.6), u(1.4), u(3.65), illuminated("#466276", true), yaw);
-  // Flanking cream limestone resort monument walls + gold Doral plaque + lift-gate arms.
+  const at = (x: number, y: number, z: number): [number, number, number] =>
+    [cx + u(x * c - z * s), y0 + u(y), cz + u(x * s + z * c)];
+  const a = at(-3.16, 3.7, -2.27), b = at(3.16, 3.7, -2.27), d = at(-3.16, 3.7, 2.27), e = at(3.16, 3.7, 2.27);
+  const l = at(-1.04, 4.93, 0), r = at(1.04, 4.93, 0);
+  const longSlope = 1.23 / 2.27, endSlope = 1.23 / 2.12;
+  sink.quad(a, l, r, b, rgb("#b46744"), .72, { cover: RoofCover.pantile, gx: -s * longSlope, gz: c * longSlope });
+  sink.quad(d, e, r, l, rgb("#a85c40"), 1, { cover: RoofCover.pantile, gx: s * longSlope, gz: -c * longSlope });
+  sink.triangle(a, d, l, rgb("#b96141"), .84, { cover: RoofCover.pantile, gx: c * endSlope, gz: s * endSlope });
+  sink.triangle(b, r, e, rgb("#b2613e"), .93, { cover: RoofCover.pantile, gx: -c * endSlope, gz: -s * endSlope });
+  const pt = (p: readonly [number, number, number]): [number, number] => [p[0], p[2]];
+  for (const [p, q] of [[a, b], [e, d], [d, a], [b, e]] as const) coping(sink, pt(p), pt(q), a[1], false);
+  coping(sink, pt(l), pt(r), l[1], true);
+  for (const side of [-1, 1]) for (const end of [true, false]) {
+    const span = end ? 2.62 : 4.17, wall = end ? 2.6 : 1.8;
+    const frame = (across: number, h: number, depth: number, w: number, height: number, thick: number, colour: string) => {
+      const along = side * (wall + depth);
+      const [x, y, z] = end ? at(along, h, across) : at(across, h, along);
+      m.box(x, y, z, u(end ? thick : w), u(height), u(end ? w : thick), colour, yaw);
+    };
+    frame(0, .85, .022, span + .19, 1.97, .06, "#a59a89");
+    frame(0, .95, .058, span, 1.72, .04, "#354346");
+    frame(0, .8, .072, span + .32, .14, .21, TRIM);
+    frame(0, 2.71, .06, span + .25, .16, .18, TRIM);
+    for (const h of [1.01, 2.22, 2.66]) frame(0, h, .092, span, .047, .058, "#cabfae");
+    const count = end ? 3 : 5;
+    for (let i = 0; i <= count; i++) frame(span * (i / count - .5), .93, .108, .074, 1.82, .09, TRIM);
+  }
   for (const side of [-1, 1]) {
     const offset = u(side > 0 ? 10.5 : -19.5);
     const wx = cx - s * offset, wz = cz + c * offset;
@@ -212,17 +237,17 @@ function drawSecurityCheckpoint(sink: BackdropSink, cx: number, cz: number, yaw:
 /** The courts need physical surfaces even where the high view fades out. */
 function drawPoolAndTennis(sink: BackdropSink, ground: GroundSink, sq: readonly [number, number, number, number]): void {
   if (inTile(sq, -141, 21)) for (const [x, z] of POOL_SHADES) poolShade(sink, x, z);
+  if (inTile(sq, ...COURT_CENTER)) courtSurround(sink, ground);
   for (const [cx, cz] of NETS) {
     if (!inTile(sq, cx, cz)) continue;
-    const y = GROUND_Y + .042;
+    const y = COURT_Y;
     const panel = (x: number, z: number, w: number, h: number, paint: string, level: number) => {
       const pt = (a: number, b: number): [number, number, number] => [cx + u(x + a * w), y + level * .001, cz + u(z + b * h)];
-      ground.quad(level === 2 ? Layer.paint : Layer.cover, pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5),
+      ground.quad(level === 2 ? Layer.paint : Layer.sidewalk, pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5),
         rgb(paint), surfaceOf(Surface.paint, 0));
     };
-    panel(0, 0, 18.2, 36.5, "#3b6858", 0);
-    panel(0, 0, 10.97, 23.77, "#3b657a", 1);
-    const line = "#d5d9d4";
+    panel(0, 0, 10.97, 23.77, "#375967", 1);
+    const line = "#bdc5bb";
     for (const side of [-1, 1]) {
       for (const x of [4.115, 5.485]) panel(side * x, 0, .055, 23.77, line, 2);
       panel(0, side * 11.885, 11.02, .08, line, 2);
@@ -306,14 +331,10 @@ export function drawDoralDetail(
     drawLagoonBridge(sink);
     drawPoliceMotorcycle(sink, -112.1, yRoad, 27.5, bridgeYaw);
     drawPoliceMotorcycle(sink, -112.4, yRoad, 29.3, bridgeYaw);
-    drawSecretServiceSuv(sink, -112.89, yRoad, 33, bridgeYaw, true);
-    drawPresidentialLimo(sink, -113.71, yRoad, 37.3, bridgeYaw);
-    drawSecretServiceSuv(sink, -114.43, yRoad, 41.6, bridgeYaw, true);
   }
   if (inTile(sq, -94.0, 86.0)) {
     drawResortGatehouse(sink, -94.0, 86.0, -2.36);
     drawPoliceCruiser(sink, -97.6, yRoad, 82.2, -2.36);
-    drawVipVan(sink, -90.75, yRoad, 91.3, -2.19);
     drawRescueAmbulance(sink, -99.3, yRoad, 86.2, -2.19);
   }
 
@@ -346,5 +367,10 @@ export function drawDoralDetail(
   for (const villa of VILLAS) if (inTile(sq, ...villaPoint(villa[1]))) villaPorch(sink, ground, villa);
   drawPoolAndTennis(sink, ground, sq);
   drawGolfCourseDetail(sink, ground, sq);
+  for (const cover of detail.map.cover) {
+    if (cover.kind !== "playground") continue;
+    const [a, b, c, d] = cover.box;
+    if (inTile(sq, (a + b) / 2, (c + d) / 2)) sandTrap(ground, cover);
+  }
   drawDoralCarParks(sink, ground, sq);
 }
