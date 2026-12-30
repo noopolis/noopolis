@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
+import { Box3, Mesh, MeshStandardMaterial, Ray, Texture, Triangle, Vector3, type BufferGeometry } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { expect, it } from "vitest";
@@ -128,5 +128,59 @@ it("exchanges the angular ornaments only within six metres of the capital", asyn
     };
     expect(count(5.96)).toBeGreaterThan(100);
     expect(count(6.04)).toBe(0);
+  }
+});
+
+function faces(shape: BufferGeometry, keep: (corner: number) => boolean, place: (point: Vector3) => Vector3) {
+  const pos = shape.getAttribute("position"), index = shape.index!;
+  const read = (i: number) => place(new Vector3().fromBufferAttribute(pos, index.getX(i)));
+  const triangles: Triangle[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    if (keep(index.getX(i))) triangles.push(new Triangle(read(i), read(i + 1), read(i + 2)));
+  }
+  return triangles;
+}
+
+function cuts(a: Triangle, b: Triangle) {
+  const ray = new Ray(), hit = new Vector3();
+  function crosses(from: Vector3, to: Vector3) {
+    ray.origin.copy(from);
+    ray.direction.subVectors(to, from).normalize();
+    return ray.intersectTriangle(b.a, b.b, b.c, false, hit) && hit.distanceToSquared(from) <= to.distanceToSquared(from);
+  }
+  return crosses(a.a, a.b) || crosses(a.b, a.c) || crosses(a.c, a.a);
+}
+
+it("keeps all four seated carvings clear of the actual bowls and pedestal at every distance", async () => {
+  const { hall, places } = await hallKit();
+  const base = hall.geometry, c = base.getAttribute("color"), p = base.getAttribute("position");
+  const marble = faces(base, i => c.getW(i) === 1 && Math.round(c.getX(i) * 255) === 15 && p.getX(i) > 50, v => v)
+    .map(t => ({ t, box: new Box3().setFromPoints([t.a, t.b, t.c]) }));
+  expect(marble.length).toBeGreaterThan(900);
+  for (const name of ["drama", "lyre", "tablet", "scroll"]) {
+    const id = places.findIndex(([key]) => key === name);
+    const [, ...m] = places[id]!;
+    const levels = [faces(base, i => Math.round(c.getW(i) * 255) === id, v => v)];
+    for (const { geometry } of (await read("portico-" + name)).meshes) {
+      geometry.computeBoundingBox();
+      const bottom = geometry.boundingBox!.min.y;
+      levels.push(faces(geometry, () => true, v => new Vector3(
+        m[3]! + m[0]! * v.x + m[2]! * v.z, m[11]! + v.y - bottom, -m[7]! - m[4]! * v.x - m[6]! * v.z,
+      )));
+    }
+    expect(levels).toHaveLength(4);
+    for (const level of levels) {
+      expect(level.length).toBeGreaterThan(400);
+      const box = new Box3();
+      let count = 0;
+      for (const triangle of level) {
+        box.setFromPoints([triangle.a, triangle.b, triangle.c]);
+        for (const fixed of marble) {
+          if (!box.intersectsBox(fixed.box)) continue;
+          if (cuts(triangle, fixed.t) || cuts(fixed.t, triangle)) count++;
+        }
+      }
+      expect(count, name).toBe(0);
+    }
   }
 });

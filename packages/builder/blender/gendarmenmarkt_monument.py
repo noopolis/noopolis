@@ -55,12 +55,11 @@ def build_monument(m: Masonry, figures: Figures) -> None:
                  (.77, 1.55), (0., 1.55)], 24, "marble")
         for k in range(4):
             with m.at(0, 0, 0, k * math.pi / 2):
-                with m.at(.89, 0, 0, scale=(1., .86, 1.)):
+                with m.at(.89, 0, 0, scale=(1., .535, 1.)):
                     m.lathe([(0., 1.38), (.38, 1.4), (.53, 1.46), (.62, 1.53), (.64, 1.61),
                              (.62, 1.63), (.56, 1.63), (.52, 1.58), (.3, 1.54), (0., 1.54)], 16, "marble")
-                with m.at(.815, .815, 0, math.pi / 4):
-                    m.box(-.25, .16, -.25, .25, low, 1.55, "marble")
-        for half, h0, h1 in ((.65, 1.54, 1.65), (.58, 1.65, 2.01), (.555, 2.01, 2.05),
+        # Each robe and seat is a single carving rising from the top step.
+        for half, h0, h1 in ((.61, 1.54, 1.65), (.58, 1.65, 2.01), (.555, 2.01, 2.05),
                              (.54, 2.05, 2.68), (.565, 2.68, 2.74), (.60, 2.74, 2.81),
                              (.625, 2.81, 2.87), (.65, 2.87, 2.91), (.46, 2.91, 3.06)):
             m.box(-half, half, -half, half, h0, h1, "marble", bottom=True)
