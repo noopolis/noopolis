@@ -12,6 +12,7 @@ import crowns_far as far
 import crowns_twigs as spray
 SCANS, OUT = sys.argv[1:3]
 REACH = 1.6
+RDO = sys.argv[5] if len(sys.argv) > 5 else "1.0"
 def octo(v):
     v = v / np.abs(v).sum(1, keepdims=True); p = v[:, [0, 2]].copy(); low = v[:, 1] < 0
     p[low] = (1 - np.abs(p[low][:, ::-1])) * np.where(p[low] >= 0, 1, -1); return np.round(p * 127).astype(np.int8)
@@ -39,12 +40,20 @@ def tree(form, seed):
     n = np.concatenate([[(*p[i], min(r[i], r[b[1]] * 1.15) if k == 0 and b[0] else r[i]) for k, i in enumerate(b)] for b in chains])
     w = np.zeros(len(n), dtype=[("p", "<i2", 3), ("r", "<u2")]); w["p"] = np.round(n[:, :3] / top / REACH * 32767); w["r"] = np.round(np.clip(n[:, 3] / top / .05, 0, 1) * 65535)
     return c.tobytes() + w.tobytes(), dict(twigs=len(c), chains=[len(b) for b in chains])
+def birch():
+    """White bark with short dark lines across it and black cracked fields: the fields are the furrows of Bark001."""
+    rng, n = np.random.default_rng(8), 512; old = picture("Bark001")
+    smooth = lambda a, s: (lambda g: (g - g.mean()) / g.std())(gaussian_filter(a, s, mode="wrap"))
+    field = np.clip((smooth(rng.normal(size=(n, n)), (30, 22)) - .95) / .5, 0, 1)
+    lines = np.clip((smooth(rng.normal(size=(n, n)), (1.3, 11)) - 1.75) / .5, 0, 1)
+    tone = .56 + .02 * smooth(rng.normal(size=(n, n)), (2, 26)); tone = tone * (1 - .62 * lines); tone = tone * (1 - field) + old[..., 2] * .34 * field
+    relief = old[..., :2] * field[..., None] + .5 * (1 - field[..., None]); return np.dstack([relief, np.clip(tone, 0, 1), np.ones((n, n))])
 def picture(name, patches=False):
     """R, G: relief, B: lightness, A: how much of it wears the bark's first colour. The rest is the fresh bark of a plane."""
     first = lambda *keys: next(f for k in keys for f in glob.glob(f"{SCANS}/{name}/*{k}*") if f[-3:] in ("png", "jpg"))
     im = lambda *k: np.asarray(Image.open(first(*k)).convert("RGB").resize((512, 512), Image.LANCZOS), np.float32) / 255
     nor, col = im("NormalGL", "nor_gl"), im("Color", "diff"); y = col @ [.3, .59, .11]
-    fresh = np.clip((gaussian_filter(y, 1.2, mode="wrap") / np.median(y) - .93) / .16, 0, 1) if patches else 0 * y
+    fresh = np.clip((gaussian_filter(y, 2.6, mode="wrap") / np.median(y) - .95) / .08, 0, 1) if patches else 0 * y
     y = y / y.mean() * (np.where(fresh > .5, 1.02, .9) if patches else 1)
     return np.dstack([nor[..., :2], np.clip(y * .5, 0, 1), 1 - fresh])
 def kind(name):
@@ -54,7 +63,7 @@ def kind(name):
     open(f"{OUT}/{name}.glb", "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(head) + len(body)) + struct.pack("<I4s", len(head), b"JSON") + head + struct.pack("<I4s", len(body), b"BIN\0") + body)
     print(name, len(body), [(t[1]["twigs"], len(t[1]["chains"]), sum(t[1]["chains"])) for t in trees], flush=True)
     leaves = spray.scans(f"{SCANS}/{form['scan']}")
-    sheets = [spray.sheet_of(leaves, 5, **form["twig"]), picture(form["bark"], form.get("patches", False)), far.sheet(form, form["seeds"], leaves)]
+    sheets = [spray.sheet_of(leaves, 5, **form["twig"]), birch() if form["bark"] == "birch" else picture(form["bark"], form.get("patches", False)), far.sheet(form, form["seeds"], leaves)]
     if name == "elm": sheets.insert(1, spray.sheet_of(leaves, 5, bare=True, **form["twig"]))
     return sheets
 if __name__ == "__main__":
@@ -63,5 +72,5 @@ if __name__ == "__main__":
     names = []
     for k, q in enumerate(layers):
         f = f"{OUT}/l{k}.png"; Image.fromarray(np.round(np.clip(q, 0, 1) * 255).astype("uint8"), "RGBA").save(f); names.append(f)
-    subprocess.run(["basisu", "-linear", "-ktx2", "-uastc", "-uastc_level", "2", "-uastc_rdo_l", "1.0", "-tex_array", "-tex_type", "2darray", "-mipmap", "-mip_filter", "box", *sum((["-file", f] for f in names), []), "-output_file", f"{OUT}/foliage.ktx2"], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["basisu", "-linear", "-ktx2", "-uastc", "-uastc_level", "2", "-uastc_rdo_l", RDO, "-tex_array", "-tex_type", "2darray", "-mipmap", "-mip_filter", "box", *sum((["-file", f] for f in names), []), "-output_file", f"{OUT}/foliage.ktx2"], check=True, stdout=subprocess.DEVNULL)
     print({f: os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT) if f[-3:] != "png"})

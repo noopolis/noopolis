@@ -88,7 +88,7 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   vec3 n=wood ? normalize(crown) : flat_;
   vec3 side=normalize(cross(wood ? vec3(.02,1.,.01) : vec3(.31,.9,.2),n)), up=cross(n,side);
   n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
-  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.36+1.55*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
+  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.43+1.55*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
   vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5)*(wood ? .95*tone : .75) : leafInk(paint)*tone;
   if(!wood && !twig) ink*=1.+vec3(.1,.03,-.06)*lean.x+.1*lean.y;
@@ -113,6 +113,6 @@ vec3 farColour(bool leaf,float tone,vec3 paint,vec3 bark){
   if(nightGlow>.5) return sunShadeWithN(ink,.4,1.,up);
   vec3 c=sunShadeWithN(ink,0.,1.,up);
   if(sunShadowParams.x<-.5) return c;
-  float lit=mix(1.,sunShadowAt(.7),sunGrade.x)*crownReach(true).x;
+  float lit=mix(1.,sunShadowAt(.7),sunGrade.x)*crownReach(true,0.).x;
   return c+sunToneGrade(sunColor*sunGrade.w*lit*ink*vec3(.62,.66,.33));
 }`;
