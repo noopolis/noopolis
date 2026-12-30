@@ -1,3 +1,4 @@
+import { equipmentWaits } from "./equipment-waits.ts";
 import { indoorWalks } from "./indoor-walks.ts";
 import { middleTurns } from "./middle-turns.ts";
 import { bodyCoverage } from "./body-intervals.ts";
@@ -271,7 +272,7 @@ export function auditBehavior(input: BehaviorTrace) {
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
-      repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), drinks: afterDrinks(trace),
+      repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), equipmentWaits: equipmentWaits(trace), drinks: afterDrinks(trace),
       counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
