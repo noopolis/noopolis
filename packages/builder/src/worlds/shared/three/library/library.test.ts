@@ -15,8 +15,8 @@ import { BONES, readNear, readPeople, type PeopleData } from "./pack.ts";
 import { crowdFragment } from "./shader.ts";
 import { splitFigures } from "./split.ts";
 
-let data: PeopleData;
-beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); });
+let data: PeopleData, romans: PeopleData;
+beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); romans = await readPeople((await loadPeopleFile("romans"))!); });
 const ids = Array.from({ length: 3000 }, (_, i) => `crowd.${i}`);
 const figure = (more: Partial<Figure> = {}): Figure => ({ id: "crowd.1", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: .42, act: "stand", stride: 0, room: 0, ...more });
 
@@ -63,8 +63,9 @@ describe("the people files", () => {
   const folder = join(import.meta.dirname, "files");
   it("hold everybody, small for the street and one file for each near body", () => {
     expect(statSync(join(folder, "people.bin")).size).toBeLessThan(5_800_000);
-    const near = readdirSync(folder).filter((f) => f !== "people.bin");
-    expect(near.sort()).toEqual(data.persons.map((p) => p.id + ".bin").sort());
+    const near = readdirSync(folder).filter((f) => f !== "people.bin" && f !== "romans.bin");
+    expect(near.sort()).toEqual([...data.persons, ...romans.persons].map((p) => p.id + ".bin").sort());
+    expect(statSync(join(folder, "romans.bin")).size).toBeLessThan(5_500_000);
     for (const file of near) expect(statSync(join(folder, file)).size, file).toBeLessThan(800_000);
   });
   it("stay inside their textures, every body with every motion", () => {
@@ -88,6 +89,13 @@ describe("the people files", () => {
       expect(!!body.tone).toBe(id === "berlin-f04");
     }
   });
+});
+
+it("the folds of a near body are laid by the size of its picture, 1856 by 1024 for everybody of a modern city", async () => {
+  for (const { id } of data.persons) {
+    const { picture } = await readNear((await loadPeopleFile(id))!), v = new DataView(picture.buffer, picture.byteOffset);
+    expect([v.getUint32(20, true), v.getUint32(24, true)], id).toEqual([1856, 1024]);
+  }
 });
 
 describe("who somebody is", () => {

@@ -114,8 +114,10 @@ export function drawStands<S extends StandsSeat>(stands: Stands<S>, camera: Scen
       if (person.sells) items.push(basketOf(person, PEOPLE_SCALE * look.scale));
     } else show(person, (i < FULL_MAX + JOINED_MAX ? joinedOf(person, seat, look, ready) : undefined) ?? figureOf(person, seat, look));
   });
-  for (const [person, seat, small] of distant) {
-    if (performance.now() >= until) break;
+  // Going through a full house may use up the time of this frame: some are dressed in any case, so nobody stays away for good.
+  const late = Math.max(until, performance.now() + MAKE_MS / 2);
+  for (const [i, [person, seat, small]] of distant.entries()) {
+    if (i && performance.now() >= late) break;
     show(person, figureOf(person, seat, lookOf(seat, stands.idOf), small));
   }
   return { poses, items };

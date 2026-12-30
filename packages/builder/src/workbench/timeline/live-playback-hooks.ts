@@ -8,7 +8,7 @@ import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLin
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
-import { clearSavedSessionInput, readCheckpoint, readSavedSessionInput, resolveSessionInput, savedCrowdStart, saveSessionInput } from "./session-resume.ts";
+import { clearSavedSessionInput, readCheckpoint, readSavedSessionInput, resolveSessionInput, savedCrowdStart, saveSessionInput, type SavedSessionInput, type SessionCheckpoint } from "./session-resume.ts";
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
@@ -24,6 +24,41 @@ export const playingClock = (last: PlayingClock, tick: number, running: boolean,
 export function playedRate({ tick, at, since }: PlayingClock, asked: number): number {
   return since && tick - since.tick >= 4 ? Math.min(asked, (tick - since.tick) / (at - since.at)) : asked;
 }
+export interface PrepareSessionDeps {
+  readStored?: (project: string) => Promise<SavedSessionInput | undefined>;
+  findCached?: (source: string) => Promise<PreparedInput | null>;
+  compile?: typeof compileSession;
+  saveInput?: (project: string, world: Society, prepared: PreparedInput, source: Promise<string | undefined>) => Promise<void>;
+}
+
+/** Resolves a saved run's input (side record, cross-build cache, or legacy opening compile) or compiles fresh. */
+export async function prepareWorldSessionInput(
+  world: Society,
+  saved: SessionCheckpoint | undefined,
+  early: ((first: PreparedInput) => void) | undefined,
+  start: () => CrowdStart | undefined,
+  deps: PrepareSessionDeps = {},
+): Promise<PreparedInput> {
+  const readStored = deps.readStored ?? readSavedSessionInput;
+  const findCached = deps.findCached ?? findCachedSessionBySource;
+  const compile = deps.compile ?? compileSession;
+  const persistInput = deps.saveInput ?? saveSessionInput;
+  const readSaved = async (): Promise<SavedSessionInput | undefined> => {
+    const stored = await readStored(world.id);
+    if (stored || !saved?.source) return stored;
+    const cached = await findCached(saved.source);
+    return cached?.key && cached.input ? { source: saved.source, key: cached.key, input: cached.input } : undefined;
+  };
+  return resolveSessionInput(
+    world,
+    saved,
+    readSaved,
+    () => compile(world, early, start),
+    () => compile(world, undefined, start, true),
+    (migrated, stamp) => { void persistInput(world.id, world, migrated, Promise.resolve(stamp)).catch(() => {}); },
+  );
+}
+
 export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void; firstFrame(target?: HTMLElement | null): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   const waiting = React.useRef<(() => void) | null>(null);
@@ -65,20 +100,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const compile = async (): Promise<PreparedInput> => {
       const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
       const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
-      const readSaved = async () => {
-        const stored = await readSavedSessionInput(world.id);
-        if (stored || !saved?.source) return stored;
-        const cached = await findCachedSessionBySource(saved.source);
-        return cached?.key && cached.input ? { source: saved.source, key: cached.key, input: cached.input } : undefined;
-      };
-      const result = await resolveSessionInput(
-        world,
-        saved,
-        readSaved,
-        () => compileSession(world, early, start),
-        () => compileSession(world, undefined, start, true),
-        (migrated, stamp) => { void saveSessionInput(world.id, world, migrated, Promise.resolve(stamp)).catch(() => {}); },
-      );
+      const result = await prepareWorldSessionInput(world, saved, early, start);
       if (open && !saved && !document.hidden) await drawn;
       return result;
     };

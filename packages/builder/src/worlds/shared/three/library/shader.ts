@@ -25,11 +25,21 @@ void mixed(vec3 frames,int j,out vec4 q,out vec3 t){
   vec4 r; vec3 s; bone(frames.y,j,r,s);
   q=mix(q,dot(q,r)<0. ? -r : r,frames.z); t=mix(t,s,frames.z);
 }
+uniform float screw; // one: a change of motion turns every bone along a screw, so raised hands keep their size
+vec4 twist(vec3 t,vec4 q){ return vec4(q.w*t+cross(t,q.xyz),-dot(t,q.xyz)); }
 vec3 turned(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){
   vec4 q; vec3 t;
   mixed(personNow.xyz,j,q,t);
-  if(personNow.w>0.){ vec4 r; vec3 s; mixed(personThen.xyz,j,r,s); q=mix(q,dot(q,r)<0. ? -r : r,personNow.w); t=mix(t,s,personNow.w); }
+  if(personNow.w>0.){
+    vec4 r; vec3 s; mixed(personThen.xyz,j,r,s);
+    if(dot(q,r)<0.) r=-r;
+    if(screw>0.){
+      q=normalize(q); r=normalize(r);
+      vec4 d=mix(twist(t,q),twist(s,r),personNow.w); q=mix(q,r,personNow.w);
+      t=(q.w*d.xyz-d.w*q.xyz-cross(d.xyz,q.xyz))/dot(q,q);
+    } else { q=mix(q,r,personNow.w); t=mix(t,s,personNow.w); }
+  }
   q=normalize(q); P=turned(q,p)+t; N=turned(q,n);
 }
 // Their own frame (Z ahead, X to their left) in the world, metres to world units.
