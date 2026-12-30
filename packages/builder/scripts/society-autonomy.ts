@@ -393,6 +393,7 @@ export function createAutonomy(options: AutonomyOptions) {
   const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
     signals.settled(id, own, nowSec(at), waitingFor);
     record(id, at, own, waitingFor);
+    clock.visitor(world, agents.find(a => a.id === id), at, nowSec(at), own);
   };
   return { wake, tasks, startTask, advanceTasks, selectWakes, wakeTiming: clock.timing, noteOutcome, recordTurn, enrichWake, formatDeltaWake };
 }

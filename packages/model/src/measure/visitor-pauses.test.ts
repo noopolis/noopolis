@@ -20,6 +20,7 @@ it("reports elapsed time to a genuine decision by a visitor, separately from the
   const t = trace(claim, next, later);
   expect(visitorPauses(t)).toMatchObject({ observed: 1, long: 1, rows: [{ clock: "00:00:05", next: "00:04:06",
     departure: true, seconds: 241, source: "routine", delaySec: 240, lateSec: 1 }] });
+  expect(visitorPauses(trace(claim, { ...next, timing: { ...next.timing, source: "visitor" } })).rows[0]?.source).toBe("visitor");
   const out = observerTimeline(t);
   expect(out.pairs.find(p => p.label.includes("spoke at the door"))?.last.index).toBe(4);
   expect(JSON.stringify(out)).not.toContain("private");
