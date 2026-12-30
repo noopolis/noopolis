@@ -181,3 +181,25 @@ Use the same 105-minute `almagro-recording-07` settings as V32 for V33. Compare 
 ## Repeats
 
 [The repeat protocol](interaction-validation.md) fixes the earlier export, two fresh time windows and two attempts per simulator and window. It uses the same original setting on both sides even when a later design would avoid a known problem.
+
+## What happened in the two long recordings
+
+V32 and V33 sealed 6,300 frames each on the default heap. Both ran 09:20 to 11:05 with `almagro-recording-07`. Both passed the 11 checks in use when they were recorded. The subsequent [pantry investigation](interaction-followup.md#packages-and-contents) overturns those passes. Neither recording had a body conflict, a missing directed prompt or an unresolved decision.
+
+| Observed | V32 | V33 |
+|---|---:|---:|
+| Spoken lines | 313 | 291 |
+| Addressed lines shown | 308/308 | 289/289 |
+| Explicit decisions | 905 | 907 |
+| Completed / interrupted / still underway | 157 / 7 / 10 | 178 / 5 / 8 |
+| Payment checks | 4/4 | 6/6 |
+| Transfer records with receipts | 15/18 | 26/30 |
+| Unpacking tasks with incorrect egg credits, reviewed later | 1 | 3 |
+
+**The clock question.** Only Vale set a clock time. She requested 09:32 three times in each run. In V32 she departed at 09:31:09 and the next prompt after the target came 65 seconds late. She had changed her plans and was in transit. In V33 the first two intervening prompts included the reminder. The third request at 09:31:05 had no further interruptions. Vale got a prompt showing the reminder at 09:32:12 and departed. This confirms the cue can reach the live model. Different trips and one person per side prevent estimating a typical improvement. The controlled replay above gives the stronger evidence about interruptions.
+
+**Blind review.** Both action readers and both speech readers chose V33 with moderate confidence, reversing file order in each pair. The reviewers particularly liked Alma's drawing traveling to Bruno after the failed photo. Diego left before Bruno picked it up. Their favorite counterexample was the V32 garage, where the missing string prompted cardboard strips and a successful test at 10:44:29.
+
+- In V32 Rosa declined bread at 09:28:06. At 09:39:36 Lucía mentioned that Rosa still had some. At 09:53:13 she nevertheless deposited both bread and milk for Rosa and quoted $147. Lucía collected $147 at 10:09:39. The arithmetic is correct. The contents conflict with the request.
+- In V33 Rosa asked for milk, bread and coffee and left $500 at 09:27:50. At 09:47:23 she collected those three items and the correct $158 change. This was a different order. It cannot demonstrate an improvement on refusals.
+- In V33 Bruno finished eating at 09:32:44, said he was done, then answered “Not yet” when asked if he ate at 09:40:44. Also, a carton of eggs effectively became one egg. The package error and the missed wait for a cello in V32 prompted separate investigations. The reviews were useful even when the preferred scene had more inventory mistakes.
