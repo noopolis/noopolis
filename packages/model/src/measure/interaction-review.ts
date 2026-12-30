@@ -1,3 +1,4 @@
+import { taskMentions } from "./task-mentions.ts";
 import type { ActionEvent, BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
@@ -147,6 +148,6 @@ function repeatedPreparation(trace: BehaviorTrace) {
 
 /** Screens to direct a reviewer, never thresholds for how quiet, sociable or successful a person ought to be. */
 export function reviewOpportunities(trace: BehaviorTrace) {
-  return { pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
+  return { taskMentions: taskMentions(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
     textsAfterContact: textsAfterContact(trace), recurringQuestions: recurringQuestions(trace), repeatedPreparation: repeatedPreparation(trace) };
 }

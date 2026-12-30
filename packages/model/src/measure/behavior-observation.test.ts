@@ -23,6 +23,7 @@ id: observations
 name: Observer
 requireInteraction: true
 rules:
+  - { id: integrity, name: tasks, kind: distribution, stream: action, category: action, metric: task-integrity, gate: true }
   - { id: awake, name: awake, kind: distribution, stream: action, category: action, metric: turn-integrity, gate: true }
   - { id: placement, name: placement, kind: distribution, stream: action, category: action, metric: body-consistency, gate: true }
   - { id: heard, name: heard, kind: distribution, stream: action, category: action, metric: addressed-delivery, gate: true }
@@ -295,4 +296,40 @@ it("distinguishes catching a voice from hearing words and from missing the recip
   expect(c.normalHearing).toEqual({ clear: 1, partialOnly: 1, voiceOnly: 1, unheard: 1, unknown: 1 });
   expect(c.noWords).toMatchObject([{ band: "voiceOnly", faint: 1 }, { band: "unheard", faint: 0 }]);
   expect(c.unintelligible).toHaveLength(3);
+});
+
+it("checks identified stock changes by item and actor, leaving older household totals unattributed", () => {
+  const task = { action: "unpack groceries", prop: "table", durationSec: 2, taskId: "unpack-1" };
+  const start = at(1, "used", task), finish = at(3, "task_end", { ...task, status: "completed" });
+  const count = at(3, "pantry", { action: "pantry-restocked", homeId: "home", added: 2, item: "flour" });
+  const added = { ...count, sourceLabel: "fine flour", taskId: task.taskId };
+  const goods = at(3, "unpacked", { taskId: task.taskId, tracksStock: true, goods: [{ label: "fine flour", count: 2 }] });
+  const storage = (...changes: Record<string, unknown>[]) => auditBehavior(seen([spot, start, finish, ...changes])).storage;
+  const body = views((tick, id) => id === "a" && tick >= 1 && tick < 3 ? { taskId: task.taskId, activity: "unpack groceries table" } : {});
+  const gate = (...events: Record<string, unknown>[]) =>
+    evaluateBehaviorPack(policy, seen([spot, start, finish, ...events], 20, body)).failedGates;
+  const modern = { ...finish, expectsUnpack: true };
+  const modernRun = (...events: Record<string, unknown>[]) => seen([spot, start, modern, ...events], 20, body);
+  expect(evaluateBehaviorPack(policy, modernRun()).failedGates).toContain("integrity");
+  expect(evaluateBehaviorPack(policy, modernRun(added, goods)).failedGates).not.toContain("integrity");
+  expect(gate(added, goods)).not.toContain("integrity");
+  expect(gate(goods)).toContain("integrity");
+  expect(gate(added)).toContain("integrity");
+  expect(gate({ ...added, sourceLabel: "milk" }, goods)).toContain("integrity");
+  expect(storage(added, goods)).toMatchObject({ required: 1, verified: 1, errors: [] });
+  for (const bad of [{ item: "bread" }, { sourceLabel: "bread" }, { agent: "b" }, { added: 1 }, { homeId: "other" }, { tick: 4 }, { taskId: "other" }]) {
+    expect(storage({ ...added, ...bad }, goods).errors.length).toBeGreaterThan(0);
+  }
+  expect(storage(added).errors).toHaveLength(1);
+  expect(storage(goods).errors).toHaveLength(1);
+  expect(storage(added, added, goods).errors).toHaveLength(1);
+  expect(storage({ ...goods, tracksStock: false })).toMatchObject({ required: 0, verified: 0, errors: [] });
+  const old = seen([spot, start, finish, { ...count, text: "unrelated private content" }]);
+  expect(renderScreenplay(old, { observableOnly: true })).toContain("household stock increases by 2 × flour (actor unverified)");
+  expect(renderScreenplay(old, { observableOnly: true })).not.toContain("unrelated private");
+  expect(renderScreenplay(old, { observableOnly: true, places: ["street"] })).not.toContain("household stock");
+  expect(storage(count)).toMatchObject({ rows: [{ status: "household-only", pantryUnits: 2, unpackedUnits: 0 }], verified: 0, errors: [] });
+  expect(storage()).toMatchObject({ rows: [{ status: "unverified" }], errors: [] });
+  const cut = seen([spot, start, at(3, "task_end", { ...task, status: "interrupted" }), added]);
+  expect(auditBehavior(cut).storage.errors[0]?.summary).toContain("without a completed unpack");
 });

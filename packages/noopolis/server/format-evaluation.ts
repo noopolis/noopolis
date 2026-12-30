@@ -4,7 +4,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const ev = report.evaluation;
   const { embodiment, transfers, review, checkout, conversation, actions, activity, decisions, questions } = report.audit;
   const onset = conversation.onsetSec;
-  const { itemHistory, texts } = report.audit;
+  const { itemHistory, texts, storage } = report.audit;
   const inventory: Record<string, number> = {};
   for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
   const lines = [
@@ -28,6 +28,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...(checkout.attempts.length ? [`  Checkout payments ${checkout.attempts.filter(a => a.amount !== null).length}/${checkout.attempts.length} attempts | opening accounts ${checkout.openingAccounts ?? "unknown"} | contradictions ${checkout.errors.length}`] : []),
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress, ${embodiment.unseenTravel.length} without visible travel) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
     ...embodiment.stalls.slice(0, 5).map(r => `    ${r.hold?.clock} ${r.agent} stopped for ${r.hold?.seconds}s toward ${r.destination} (${r.hold?.reason || "reason unrecorded"}, ${r.unresolved ? "still stopped at cutoff" : r.status})`),
+    ...(storage.rows.length ? [`  Unpacking — ${storage.verified}/${storage.required} identified pantry transfers verified, ${storage.rows.length} completed tasks`] : []),
+    ...storage.rows.slice(0, 6).map(r => `    ${r.clock} ${r.agent} — ${r.status}, itemized ${r.unpackedUnits}, inventory added ${r.pantryUnits}`),
     ...(itemHistory.length ? [`  Last matched event for bought goods and accepted cups ${JSON.stringify(inventory)} (by label)`] : []),
     ...itemHistory.filter(b => b.note || (b.source === "cup" && b.last === "received")).slice(0, 5).map(b => {
       const last = b.steps.at(-1);
@@ -37,6 +39,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...(texts.records.length ? [`  Texts sent ${texts.records.length}, verified presentations ${texts.checked - texts.errors.length}, unknown ${texts.records.filter(r => r.status === "unknown").length}, no recorded presentation ${texts.records.filter(r => r.status === "no-presentation-recorded").length}, inconsistencies ${texts.errors.length}, unlinked presentations ${texts.unlinked}`] : []),
     ...review.textsAfterContact.slice(0, 3).map(r => `    ${r.clock} ${r.agent} texted ${r.to} — ${r.text.slice(0, 105)} | ${r.contact.clock} ${r.contact.agent} at ${r.contact.place} — ${r.contact.text.slice(0, 105)}`),
     ...review.recurringQuestions.slice(0, 3).map(r => `    ${r.clock} ${r.agent} question to ${r.to} shares “${r.shared.join(", ")}” with one at ${r.earlierAt} and a response at ${r.responseAt} (hearing ${r.replyHeard})`),
+    ...review.taskMentions.slice(0, 5).map(r => `    ${r.clock} ${r.agent} mentioned ${r.activity} — ${r.attempts.map(a => a.start + " " + a.status + " " + (a.terminal ?? "")).join(", ") || "no related task in " + r.observedAfterSec + "s"}`),
     ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
     ...review.pickupRetries.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups of ${r.item} by ${r.people.join(", ")} in ${r.durationSec}s`),
     ...review.interfaceSpeech.slice(0, 3).map(r => `    ${r.clock} ${r.agent} after ${r.verb} ${r.item} — ${r.text.slice(0, 120)}`),
@@ -45,7 +48,9 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
   ];
   for (const v of report.rubricVerdicts ?? []) {
-    lines.push(`Judge ${v.id}: ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
+    lines.push(`Judge ${v.id}: ${v.overallScore === null ? "insufficient evidence" : v.overallScore + "/100"} (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n ?? "—"}/5`).join(", ")})`,
+      ...v.worstMoments.map(m => `  ${m.clock} [${m.criterion}] “${m.quote}” — ${m.why}`),
+      ...v.fixes.map((f) => "  fix: " + f));
   }
   return lines;
 }

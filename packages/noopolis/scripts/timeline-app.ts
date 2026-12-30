@@ -29,6 +29,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.delayed, s.recoveryOpportunities] },
     { title: "No words got through", note: "Normal-volume lines where nobody caught words. Includes faint voices. Only lines with a hearing record identifier are counted.",
       values: (s: Summary) => { const h = s.normalHearing, none = h.voiceOnly + h.unheard; return [none, none + h.clear + h.partialOnly]; } },
+    { title: "Unpacking verified", note: "Completed tasks linked to itemized goods and stock increases by task, person, place, time, item and count. Legacy household totals and disabled pantries are excluded.",
+      values: (s: Summary) => [s.storage.verified, s.storage.required] },
     { title: "Purchases paid", note: "Payment attempts matched to the ledger. A dash means this recording supplied no opportunities.",
       values: (s: Summary) => [s.paid, s.attempts] },
   ];

@@ -133,7 +133,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     if (cfg.surprise && intensity >= 0.8) pendingNightmare.add(agentId);
   };
 
-  const onUse = (agentId: string, thing: string, action: string): void => {
+  const onUse = (agentId: string, thing: string, action: string, taskId?: string): void => {
     const cfg = featuresOf(agentId);
     const w = options.world();
     const place = w.placeOf(agentId);
@@ -148,8 +148,8 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       const goods = me.items.filter(isGroceryItem);
       if (goods.length) {
         const packed = goods.map(g => ({ label: g.label, count: g.count }));
-        if (cfg.pantry) pantry.restock(homeId, packed);
-        w.log("unpacked", { agent: agentId, place: homeId, goods: packed });
+        if (cfg.pantry) pantry.restock(homeId, packed, taskId ? { taskId, agent: agentId } : undefined);
+        w.log("unpacked", { agent: agentId, place: homeId, goods: packed, ...(taskId && { taskId, tracksStock: cfg.pantry }) });
         me.items = me.items.filter((i) => !isGroceryItem(i));
       }
     }

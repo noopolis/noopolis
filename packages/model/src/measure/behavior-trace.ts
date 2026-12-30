@@ -7,12 +7,9 @@ import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
 import {
   type GoodsChange, type TaskEvent, type TextPresentation,
-  type TransferEvent,
-  type ActionEvent,
-  type BehaviorTrace,
-  type BehaviorTraceInput,
-  type MindEvent,
-  type ScreenplaySlice,
+  type TransferEvent, type ActionEvent,
+  type BehaviorTrace, type BehaviorTraceInput,
+  type MindEvent, type ScreenplaySlice,
   type SenseEvent,
   type SpeechEvent,
   type StateEvent,
@@ -21,10 +18,8 @@ import {
 export {
   renderScreenplay,
   type ActionEvent,
-  type BehaviorTrace,
-  type BehaviorTraceInput,
-  type MindEvent,
-  type ScreenplaySlice,
+  type BehaviorTrace, type BehaviorTraceInput,
+  type MindEvent, type ScreenplaySlice,
   type SenseEvent,
   type SpeechEvent,
   type StateEvent,
@@ -275,7 +270,10 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const home = str(ev.homeId) || evPlace;
       const item = str(ev.item);
       const rem = finite(ev.remaining) ? " (rem=" + ev.remaining + ")" : "";
-      mind.push({ t: seconds, seq, clock, agent: agent || home, kind: "pantry", place: home, winner: str(ev.action), pushesCount: 0, text: str(ev.text) || (item + rem).trim() });
+      const addition = ev.action === "pantry-restocked" && finite(ev.added) && Number.isSafeInteger(ev.added) && ev.added > 0
+        ? { staple: item, count: ev.added, taskId: str(ev.taskId), sourceLabel: str(ev.sourceLabel) } : undefined;
+      mind.push({ t: seconds, seq, clock, agent: agent || home, kind: "pantry", place: home, winner: str(ev.action),
+        pushesCount: 0, text: str(ev.text) || (item + rem).trim(), ...(addition && { addition }) });
     } else if (kind === "wake" && agent) {
       if (!agentFirstWake.has(agent)) agentFirstWake.set(agent, seconds);
       const text = str(ev.text);

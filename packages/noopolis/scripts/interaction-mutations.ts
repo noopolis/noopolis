@@ -48,6 +48,12 @@ const edits: Edit[] = [
     t.mind = t.mind.filter(m => m !== d);
     return true;
   } },
+  { name: "lose stock during unpacking", gate: "task-boundaries", change(t) {
+    const addition = t.mind.find(m => m.addition?.taskId)?.addition;
+    if (!addition) return false;
+    addition.count++;
+    return true;
+  } },
   { name: "erase a task ending", gate: "task-boundaries", change(t) {
     const done = t.tasks?.find(e => e.kind === "completed" && e.t < (t.startSec ?? 0) + t.durationSec);
     if (!done || !t.tasks) return false;

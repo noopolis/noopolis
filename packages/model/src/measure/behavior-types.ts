@@ -22,6 +22,7 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  expectsUnpack?: boolean;
   agent: string;
   place: string;
   room: string;
@@ -73,6 +74,7 @@ export interface ActionEvent {
 }
 
 export interface MindEvent {
+  addition?: { staple: string; count: number; taskId: string; sourceLabel: string };
   beat?: number;
   outcome?: string;
   stance?: string;
@@ -111,6 +113,8 @@ export interface SpeechEvent {
 }
 
 export interface GoodsChange {
+  taskId?: string;
+  tracksStock?: boolean;
   t: number; seq: number; clock: string; agent: string; place: string;
   kind: "purchased" | "unpacked"; source: "ledger" | "printed"; item: string; note: string; count: number;
 }

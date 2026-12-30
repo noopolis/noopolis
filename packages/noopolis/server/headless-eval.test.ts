@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type TestContext } from "vitest";
 import { WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
+import { formatEvaluation } from "./format-evaluation.ts";
 import { renderRunFloorplanSvg } from "./floorplan-render.ts";
 import { sceneSetting } from "./interaction-setting.ts";
 import { evalHeadlessRun, parseJudgeVerdict } from "./headless-eval.ts";
@@ -28,7 +29,12 @@ test("the eval and the floor plan agree on solo speech and on who starts in bed"
     { tick: 4, kind: "say", agent: "nico", line: "l1", place: "dia-market", room: "checkout", text: "Your milk is right here." },
     { tick: 4, kind: "heard", agent: "lucia", line: "l1", band: "gist", text: "..." },
   ].map((row) => JSON.stringify({ minute: 480, tick: 0, ...row })).join("\n"));
-  const { evaluation, audit } = await evalHeadlessRun({ runDir, packPath });
+  const report = await evalHeadlessRun({ runDir, packPath });
+  const { evaluation, audit } = report;
+  const moment = { criterion: "pace", clock: "08:00:20", quote: "Your milk is right here.", why: "Only the voice was audible." };
+  expect(formatEvaluation({ ...report, rubricVerdicts: [{ id: "one", name: "one", passed: false, overallScore: 60,
+    ratings: { pace: 3 }, bestMoments: [], worstMoments: [moment], fixes: ["Check distance."] }] }))
+    .toContain("  08:00:20 [pace] “Your milk is right here.” — Only the voice was audible.");
   const { svg, summary } = await renderRunFloorplanSvg(runDir);
   expect(evaluation.results.find((entry) => entry.id === "no-solo-aloud-speech")).toMatchObject({ status: "fail", violations: 1 });
   expect(summary.soloViolations).toBe(1);

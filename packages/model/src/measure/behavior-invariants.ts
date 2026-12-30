@@ -4,6 +4,7 @@ import { textEvidence } from "./text-evidence.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
 
+import { storageEvidence } from "./storage-evidence.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
 import { checkoutEvidence, transferEvidence } from "./interaction-continuity.ts";
 import { addressedDelivery, decisionEvidence, questionDelivery } from "./behavior-audit.ts";
@@ -111,8 +112,9 @@ function integrity(samples: number, evidence: MetricReading["evidence"], label: 
 function taskIntegrity(trace: BehaviorTrace): MetricReading {
   const { records, errors } = activityEvidence(trace);
   const samples = records.filter(t => t.taskId && (t.status === "completed" || t.status === "interrupted")).length;
-  return integrity(Math.max(samples, errors.length), errors.map(t => ({ clock: t.clock, agent: t.agent,
-    place: t.place, summary: `${t.taskId} ${t.kind} ${t.label} — ${t.issue}` })), "tracked tasks");
+  const issues = errors.map(t => ({ clock: t.clock, agent: t.agent, place: t.place, summary: `${t.taskId} ${t.kind} ${t.label} — ${t.issue}` }));
+  issues.push(...storageEvidence(trace).errors);
+  return integrity(Math.max(samples, issues.length), issues, "tracked tasks");
 }
 
 function turnIntegrity(trace: BehaviorTrace): MetricReading {

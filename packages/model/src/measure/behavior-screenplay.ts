@@ -132,6 +132,12 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
     lines.push({ participants: [p.agent], t: p.t, seq: p.seq, place: p.place, text: `${clock} [${p.place}/${p.section}] *${desc}*` });
   }
   const lastRecallByAgent = new Map<string, string>();
+  if (slice.observableOnly) for (const m of trace.mind) {
+    if (!m.addition || m.addition.taskId || !inWindow(m.t, m.place)) continue;
+    const { count, staple } = m.addition;
+    lines.push({ participants: [], t: m.t, seq: m.seq ?? 0, place: m.place,
+      text: `${m.clock} [${m.place}] *household stock increases by ${count} × ${staple || "item"} (actor unverified)*` });
+  }
   for (const row of trace.stockChanges ?? []) if (row.kind === "unpacked" && inWindow(row.t, row.place)) {
     lines.push({ participants: [row.agent], t: row.t, seq: row.seq, place: row.place, text: `${row.clock} [${row.place}] *${row.agent} puts away ${row.count} × ${row.item}*` });
   }

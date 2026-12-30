@@ -1,5 +1,6 @@
 // Maps an agent's indoor home spot or routine activity to a physical room name ("bedroom", "bathroom", "kitchen",
 // "living room") for realistic room-to-room acoustics, indoor walking, room-aware presence, and in-sight home signs.
+import { pantryStaple } from "@noopolis/model";
 import type { PlaceKind } from "./society-bodies.ts";
 
 export const HOME_ROOMS = ["kitchen", "living room", "bedroom", "bathroom"] as const;
@@ -99,11 +100,9 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
 
 const normProp = (text: string): string => text.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
 
-const GROCERY_RE = /\b(?:milk|bread|flour|yerba|coffee|tea|vegetables?|potatoes|onions?|apples?|eggs?|butter|yogurt|pasta|noodles|spaghetti|lentils|oil|tomato|crackers?|mints|grocer(?:y|ies))\b/i;
-
 /** True only for supermarket groceries (excludes personal items like cigarettes, drawing books, masks, or a single drink). */
 export const isGroceryItem = (item: { kind: string; label: string; use?: string | undefined }): boolean =>
-  item.kind === "goods" && !item.use && GROCERY_RE.test(item.label);
+  item.kind === "goods" && !item.use && pantryStaple(item.label) !== undefined;
 
 export function createHomePropMemory() {
   const kettles = new Map<string, { action: string; by: string; minute: number; cups: number }>();

@@ -53,6 +53,7 @@ export function bodyRecorder() {
 export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agent" | "place" | "room" | "t" | "clock" | "seq">): TaskEvent {
   const duration = ev.durationSec;
   return {
+    ...(ev.expectsUnpack === true && { expectsUnpack: true }),
     ...at, label: [str(ev.action), str(ev.prop) || str(ev.thing)].filter(Boolean).join(" "), taskId: str(ev.taskId),
     kind: ev.status === "completed" || ev.status === "interrupted" ? ev.status : "start",
     ...(typeof duration === "number" && Number.isFinite(duration) && duration > 0 && { durationSec: duration }),

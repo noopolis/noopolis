@@ -198,16 +198,17 @@ describe("cognition bridge", () => {
   test("groceries stay in hand at the door and reach the pantry when unpacked", async () => {
     const { cognition, logs, me, at } = await bridge("");
     const phone = { label: "phone", kind: "tool", count: 1 };
-    me.items = [phone, { label: "Pureza 0000 flour", kind: "goods", count: 2 }];
+    const other = { label: "wrapped mints", kind: "goods", count: 1 };
+    me.items = [phone, other, { label: "Pureza 0000 flour", kind: "goods", count: 2 }];
     Object.assign(at, { id: "flat", name: "Flat", kind: "home" });
     cognition.onArrive("a", "flat", "Flat");
-    expect(me.items).toHaveLength(2);
+    expect(me.items).toHaveLength(3);
     expect(logs).toEqual([]);
-    cognition.onUse("a", "table", "unpack groceries");
-    expect(me.items).toEqual([phone]);
+    cognition.onUse("a", "table", "unpack groceries", "task-1");
+    expect(me.items).toEqual([phone, other]);
     expect(logs).toEqual([
-      { kind: "pantry", fields: expect.objectContaining({ action: "pantry-restocked", item: "flour", added: 2 }) },
-      { kind: "unpacked", fields: { agent: "a", place: "flat", goods: [{ label: "Pureza 0000 flour", count: 2 }] } },
+      { kind: "pantry", fields: expect.objectContaining({ action: "pantry-restocked", item: "flour", added: 2, taskId: "task-1", agent: "a", sourceLabel: "Pureza 0000 flour" }) },
+      { kind: "unpacked", fields: { agent: "a", place: "flat", taskId: "task-1", tracksStock: true, goods: [{ label: "Pureza 0000 flour", count: 2 }] } },
     ]);
     cognition.onUse("a", "table", "unpack groceries");
     expect(logs).toHaveLength(2);

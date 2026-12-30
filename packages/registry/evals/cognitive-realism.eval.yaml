@@ -114,6 +114,8 @@ rules:
       dropped requests, impossible knowledge, repetitions, rushed actions and conspicuously slow reactions.
       A quiet person may be resting. A pause alone does not establish a freeze. Avoid rewarding chatter,
       drama, movement or task counts. Distinguish an attempted action from an effect.
+      Before reporting an abandoned task, check later starts, interruptions and completions for that actor.
+      Check quotes against actual events. Repeating a claim someone made does not verify the claim.
       Cite exact timestamps and short verbatim excerpts for concrete issues. Do not infer private mental states.
       If the evidence cannot support a rating, return null for that criterion.
     criteria:

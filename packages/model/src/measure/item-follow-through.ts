@@ -23,6 +23,8 @@ export function stockChange(ev: Readonly<Record<string, unknown>>, point: Where)
       const item = value as Record<string, unknown>;
       if (validCount(item.count) && typeof item.label === "string" && item.label) {
         changes.push({ ...point, kind: unpack ? "unpacked" : "purchased", item: item.label, count: item.count,
+          ...(unpack && typeof ev.taskId === "string" && { taskId: ev.taskId }),
+          ...(unpack && typeof ev.tracksStock === "boolean" && { tracksStock: ev.tracksStock }),
           source: "ledger", note: typeof item.note === "string" ? item.note : "" });
       }
     }

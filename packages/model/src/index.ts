@@ -97,6 +97,7 @@ export * from "./skins/body-looks.ts";
 export * from "./skins/body-mix.ts";
 export * from "./behavior/behavior.ts";
 export * from "./behavior/catalog.ts";
+export * from "./behavior/pantry.ts";
 export * from "./population/schema.ts";
 export * from "./population/validate.ts";
 export * from "./population/merge.ts";

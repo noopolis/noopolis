@@ -40,7 +40,8 @@ export function createTasks(world: World, notify?: TaskObserver) {
     const task = active.get(agent);
     if (!task) return;
     active.delete(agent);
-    world.log("task_end", { ...task, status, reason });
+    const expectsUnpack = !!notify && task.action === "unpack groceries" && status === "completed";
+    world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
     notify?.(task, status, reason);
     if (!task.prop || !EXCLUSIVE.has(task.prop)) return;
     for (const [id, other] of world.state) {
@@ -94,7 +95,7 @@ export function createTasks(world: World, notify?: TaskObserver) {
 export function observeTaskEnd(
   world: World, post: (event: HomeActionEvent) => void,
   onCognition: (id: string, event: CognitionFeedEntry) => void,
-  onUse: (agent: string, thing: string, action: string) => void,
+  onUse: (agent: string, thing: string, action: string, taskId: string) => void,
   finishPantry: (taskId: string, completed: boolean) => void, inspectPantry: (id: string, home: string) => string,
 ): TaskObserver {
   return (task, status, reason) => {
@@ -106,7 +107,7 @@ export function observeTaskEnd(
         const contents = inspectPantry(agent, place);
         if (contents) world.of(agent).notes.push(contents);
       }
-      onUse(agent, prop, action);
+      onUse(agent, prop, action, taskId);
     }
     const note = status === "completed" ? "Finished" : "Stopped (" + reason + ")";
     world.of(agent).notes.push(`${note}: ${action} at the ${prop}.`);

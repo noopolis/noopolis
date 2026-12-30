@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { reviewGuide } from "./interaction-guide.ts";
 import { reviewerSetting } from "./interaction-setting.ts";
 import { WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
 import {
@@ -183,8 +184,11 @@ export async function evalHeadlessRun(options: EvalOptions): Promise<HeadlessEva
   const audit = auditBehavior(trace);
   const evaluation = evaluateBehaviorPack(pack, trace);
   const setting = await reviewerSetting(options.scenePath, run.projectId);
-  if (setting) for (const rubric of evaluation.rubrics) {
-    if (rubric.screenplay.trim()) rubric.screenplay = setting + rubric.screenplay;
+  for (const rubric of evaluation.rubrics) {
+    if (!rubric.screenplay.trim()) continue;
+    const rule = pack.rules.find(r => r.id === rubric.id);
+    const guide = reviewGuide(audit, rule?.kind === "rubric" ? rule.slice : undefined);
+    rubric.screenplay = setting + rubric.screenplay + (guide ? "\n" + guide : "");
   }
   const missingEvidence = [...evaluation.missingEvidence];
   if (typeof manifest.framesCount === "number" && manifest.framesCount !== body?.frames && !missingEvidence.includes("body frames")) {
