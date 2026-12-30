@@ -24,6 +24,8 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
       exact: pairs.rows.filter(r => r.exact).length, shown: pairs.rows.filter(r => r.allShown).length, joined: pairs.joined,
       afterMinute: pairs.afterMinute, afterMinuteHits: pairs.rows.filter(r => (r.gap ?? 0) >= 60).length },
     overlap: { recorded: overlap.recorded, modeled: overlap.modeled, cues: overlap.cues.totals, unknown: overlap.cues.unknown },
+    afterHearing: { eligible: shared.heard.eligible, opportunities: shared.heard.opportunities, hits: shared.heard.hits,
+      identical: shared.heard.identical, across: shared.heard.across, thirdParty: shared.heard.thirdParty },
     shared: { eligible: shared.eligible, opportunities: shared.opportunities, simultaneous: shared.simultaneous,
       unlocated: shared.unlocated, hits: shared.rows.length, identical: shared.rows.filter(r => r.identical).length,
       shown: shared.rows.filter(r => r.shown).length, joined: shared.joined },

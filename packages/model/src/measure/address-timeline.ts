@@ -5,6 +5,9 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
   return [
     ...audit.conversation.speechOverlap.cues.rows.filter(r => r.words >= 8).map(r => pair(r,
       r.agent + " spoke " + r.words + " words after a cue of ongoing speech at " + r.cue + " · " + r.others + " other voice(s)")),
+    ...audit.conversation.sharedWording.heard.rows.flatMap(r => r.sources.filter(p => p.across || p.other).map(p =>
+      pair({ earlier: p.t, t: r.t }, r.agent + " reused " + (p.identical ? "a line" : "six words") + " from " + p.agent + " · shown at " + p.shown
+        + (p.across ? " · different locations" : "") + (p.other ? " · addressed to " + p.other + " · " + (p.targetBand ?? "unknown") : "")))),
     ...audit.conversation.sharedWording.rows.map(r => pair(r, r.agent + " shared wording with another speaker"
       + r.sources.map(p => " · " + p.agent + " at " + p.clock + (p.identical ? " · whole line" : " · six words")
         + (p.shown ? " · shared words shown at " + p.shown : " · prior exposure unverified")).join(""))),

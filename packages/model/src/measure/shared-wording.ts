@@ -48,6 +48,50 @@ export function sharedCounts(lines: readonly ContextLine[]) {
 const before = (p: { t: number; seq?: number | undefined }, line: SpeechEvent) => p.t < line.t ||
   (p.t === line.t && p.seq !== undefined && line.seq !== undefined && p.seq < line.seq);
 
+/** Delivery-based sample, independent of room labels. Only include
+ * phrases the listener received together and was shown in time. A
+ * bystander can legitimately quote a line addressed to someone else. */
+function afterReceipt(speech: readonly SpeechEvent[], prompts: ReturnType<typeof promptEvidence>, duplicate: ReadonlySet<string>) {
+  const ordered = speech.filter(s => s.agent && Number.isFinite(s.t)).map(s => parts({
+    s, start: s.t, speaker: s.agent, room: s.room, text: s.text,
+  })).filter(p => p.phrases.size).sort((a, b) => a.line.start - b.line.start);
+  const known = new Map(ordered.flatMap(p => p.line.s.line && !duplicate.has(p.line.s.line) ? [[p.line.s.line, p] as const] : []));
+  type Exposure = { source: typeof ordered[number]; phrases: string[]; cue: typeof prompts.rows[number] };
+  const exposures = new Map<string, Exposure[]>();
+  for (const cue of prompts.rows) {
+    const source = known.get(cue.line);
+    if (cue.status !== "verified" || !source || source.line.speaker === cue.agent) continue;
+    const phrases = [...source.phrases].filter(phrase => heardPhrase(source.line.s, cue.agent, phrase) === "whole");
+    if (!phrases.length) continue;
+    const list = exposures.get(cue.agent) ?? [];
+    if (!list.some(e => e.source === source)) list.push({ source, phrases, cue });
+    exposures.set(cue.agent, list);
+  }
+  let opportunities = 0;
+  const rows = [];
+  for (const current of ordered) {
+    const s = current.line.s;
+    const candidates = (exposures.get(s.agent) ?? []).filter(({ source, cue }) =>
+      s.t > source.line.start && s.t - source.line.start <= 30 && before(cue, s));
+    if (!candidates.length) continue;
+    opportunities++;
+    const sources = candidates.flatMap(({ source, phrases, cue }) => {
+      if (!phrases.some(phrase => current.phrases.has(phrase))) return [];
+      const p = source.line.s;
+      const across = p.place && p.room && s.place && s.room ? p.place !== s.place || p.room !== s.room : null;
+      const other = p.to && p.to !== s.agent && !p.called?.includes(s.agent) ? p.to : null;
+      const targetBand = other && p.heardBy ? p.heardBy[other] ?? "no receipt" : null;
+      return [{ agent: p.agent, t: p.t, clock: p.clock, shown: cue.clock, across, other, targetBand,
+        identical: source.normalized === current.normalized, clear: p.heardBy?.[s.agent] === "clear" }];
+    });
+    if (sources.length) rows.push({ agent: s.agent, clock: s.clock, t: s.t, earlier: Math.min(...sources.map(v => v.t)), sources });
+  }
+  return { eligible: ordered.length, opportunities, hits: rows.length,
+    identical: rows.filter(r => r.sources.some(p => p.identical)).length,
+    across: rows.filter(r => r.sources.some(p => p.across)).length,
+    thirdParty: rows.filter(r => r.sources.some(p => p.other)).length, rows };
+}
+
 /** Verify the actual shared span before the next line. A cue does not
  * prove causation. A matching line without a cue still counts as shared. */
 export function sharedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof promptEvidence>) {
@@ -72,5 +116,5 @@ export function sharedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof 
     return { agent: s.agent, t: s.t, clock: s.clock, earlier: Math.min(...sources.map(p => p.t)), sources,
       identical: sources.some(p => p.identical), shown: sources.some(p => p.shown !== null) };
   });
-  return { ...counts, unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
+  return { ...counts, heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
 }

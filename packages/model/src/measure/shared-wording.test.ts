@@ -45,3 +45,26 @@ it("links only the shared span present in a verified earlier cue and keeps raw w
   expect(replay(mask, 6, 7, "upstairs").shared.opportunities).toBe(0);
   expect(replay(mask, 6, 7, "flat", "bathroom").shared.opportunities).toBe(0);
 });
+
+it("follows verified speech between zones when the named recipient got no words", () => {
+  const observe = (at: number, received = true, joined = false) => {
+    const trace = buildBehaviorTrace({ durationSec: 40, simSecondsPerTick: 1, worldEvents: [
+      { tick: 1, kind: "say", agent: "ada", text, place: "market", room: "entrance", to: "ben", line: "a" },
+      ...(received ? [{ tick: 5, kind: "heard", band: "clear", agent: "cleo", line: "a", text, as: "Ada", called: joined }] : []),
+      { tick: 6, kind: "wake", agent: "cleo", heardLines: ["a"], text: "Ada said: “" + text + "”" },
+      { tick: at, kind: "say", agent: "cleo", place: "market", room: "counter", line: "b", text },
+    ] });
+    return { trace, report: auditBehavior(trace).conversation.sharedWording };
+  };
+  const { trace, report } = observe(31);
+  expect(report.opportunities).toBe(0);
+  expect(report.heard).toMatchObject({ eligible: 2, opportunities: 1, hits: 1, identical: 1, across: 1, thirdParty: 1,
+    rows: [{ agent: "cleo", sources: [{ agent: "ada", other: "ben", targetBand: "no receipt", shown: "00:00:06" }] }] });
+  expect(observerTimeline(trace).pairs.some(p => p.label.includes("addressed to ben · no receipt"))).toBe(true);
+  expect(observe(32).report.heard.opportunities).toBe(0);
+  expect(observe(31, false).report.heard.opportunities).toBe(0);
+  expect(observe(31, true, true).report.heard.thirdParty).toBe(0);
+  expect(replay("... me the red book after breakfast.", 8, 7).shared.heard.hits).toBe(0);
+  expect(replay("Please give me ... red book after breakfast.").shared.heard.hits).toBe(0);
+  expect(replay("... me the red book after breakfast.").shared.heard.hits).toBe(1);
+});
