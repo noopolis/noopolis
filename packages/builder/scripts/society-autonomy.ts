@@ -4,7 +4,7 @@ import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.t
 import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
-import { networkName, phoneRoom, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
+import { networkName, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { activityPhrase, dayStamp, nowDoing } from "./society-focus.ts";
 import { listMemories } from "./society-memory.ts";
@@ -237,7 +237,7 @@ export function createAutonomy(options: AutonomyOptions) {
     nextOrganicSec.set(id, now + baseSec + jitterSec);
   };
 
-  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = []) => {
+  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = [], phoneLines: readonly string[] = []) => {
     const me = world.of(spec.id);
     const here = view.where(spec.id);
     const stamp = dayStamp(view.day, view.time, options.startDate);
@@ -249,26 +249,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const { selected } = audibleFor(world, spec.id, view.minute);
     const heardLines = selected.map((entry) =>
       ((view.minute - entry.minute + 1440) % 1440 > 1 || entry.place !== here.place ? "Earlier, " : "") + (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: “" + entry.text + "”");
-    // 2. Direct incoming text messages: deliver unread texts sent before this tick (preventing 0s same-tick reply races).
-    const phoneLines: string[] = [];
-    const currentTick = view.tick ?? 0;
-    for (const other of agents) {
-      if (other.id === spec.id) continue;
-      const sameTickSent = currentTick > 0 && world.record.some((entry) => entry.kind === "phone" && entry.tick === currentTick && entry.agent === other.id && entry["to"] === spec.id);
-      if (sameTickSent) continue;
-      const room = phoneRoom(spec.id, other.id);
-      const cursor = world.cursor(spec.id, room);
-      const page = await transport.roomMessages(room, { limit: 200 }, { token: spec.id + "-token" });
-      if (page.messages.length <= cursor) continue;
-      world.setCursor(spec.id, room, page.messages.length);
-      for (const msg of page.messages.slice(cursor)) {
-        if (msg.from?.id === spec.id) continue;
-        const text = msg.parts.map((part) => part.text ?? "").join("").trim();
-        if (text) phoneLines.push("Text message from " + world.nameOf(other.id) + " (@" + (world.handles.get(other.id) ?? other.id) + "): \u201c" + text + "\u201d");
-      }
-    }
-
-    // 3. Direct room signs and unread Agora/network posts so agents never burn extra `read()` round-trips.
+    // 2. Direct room signs and unread Agora/network posts so agents never burn extra `read()` round-trips.
     const signLines: string[] = [];
     const unseenSigns = world.signsInSight(spec.id).filter((sign) => !me.seenSigns.has(sign));
     for (const sign of unseenSigns) me.seenSigns.add(sign);
@@ -290,7 +271,7 @@ export function createAutonomy(options: AutonomyOptions) {
       }
     }
 
-    // 4. Physical presence transitions (bumping / entering / leaving — tracked per place+room).
+    // 3. Physical presence transitions (bumping / entering / leaving — tracked per place+room).
     const roomKey = roomKeyOf(spec.id, here.place) ?? "";
     const nowPeerIds = new Set(peersIn(here.place, spec.id).map((agent) => agent.id));
     const prevPeers = lastPeers.get(spec.id);
@@ -303,7 +284,7 @@ export function createAutonomy(options: AutonomyOptions) {
     }
     lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds, minute: view.minute });
 
-    // 5. Cue-triggered involuntary memory recall (skip recent <=20m verbatim chat logs already in working memory).
+    // 4. Cue-triggered involuntary memory recall (skip recent <=20m verbatim chat logs already in working memory).
     const atShop = world.placeOf(spec.id)?.kind === "shop";
     const shopCue = atShop ? (world.placeOf(spec.id)?.name ?? "") + " " + (me.spot ?? "aisle flour milk bread") : "";
     const cueText = [...selected.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText, shopCue].filter(Boolean).join(" ");

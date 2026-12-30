@@ -21,7 +21,8 @@ import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
 import { observeTaskEnd, type HomeActionEvent } from "./society-tasks.ts";
-import { audibleFor, groundedSituation, turnOutcome } from "./society-turn-evidence.ts";
+import { sensedSituation, turnOutcome } from "./society-turn-evidence.ts";
+import { hasPhone, type TextObserver } from "./society-phone.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -77,7 +78,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, options.networks ?? [], (message) => {
     const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
     if (!stopped && !world.sleeping(message.agent)) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
-  }, { onWake: (wake) => { wakeAgent(wake.recipient, "a message"); }, handles: atNames(agents), tick: () => view.tick ?? 0 });
+  }, { onWake: w => { if (w.room !== roomOf(w.sender, w.recipient) || hasPhone(world, w.recipient)) wakeAgent(w.recipient, "a message"); }, handles: atNames(agents), tick: () => view.tick ?? 0 });
   const networks = options.networks ?? [];
   const flight = inFlight();
   const transcript = (agent: string, place: string, text: string): void => {
@@ -137,6 +138,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, agent => autonomy.tasks.current(agent)?.action ?? view.where(agent).activity);
   const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
+  const sawText: TextObserver = (from, to, text) => { cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); cognition.onPhone(to, text); };
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
     if (open) return open;
@@ -155,7 +157,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       acted: (id, text) => { cognition.remember(id, text); if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
       said: (id, place, text, manner, heardDetails) => {
         const passing = place.startsWith("passing:");
-        cognition.rememberDialog(id, 'said "' + text + '"'); for (const h of heardDetails ?? []) if (h.band !== "gist") cognition.rememberDialog(h.agent, world.nameOf(id) + ' said "' + h.text + '"');
+        cognition.rememberDialog(id, 'said "' + text + '"'); for (const h of heardDetails ?? []) if (h.band !== "gist") cognition.rememberDialog(h.agent, (h.speaker ?? h.who) + ' said "' + h.text + '"');
         if (!passing) transcript(id, place, text);
         if (heardDetails && !passing) bridge.onSaid(id, place, text, heardDetails);
         const where = passing ? place.slice("passing:".length) : placeName(view, place);
@@ -163,7 +165,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         if (!stopped) post({ kind: "say", agent: id, place, where, text, beat, time: view.time, ...manner, reason: "its own decision" });
       },
       wake: (id, why) => { wakeAgent(id, why); },
-      phoned: (from, to, text) => { cognition.rememberDialog(from, 'texted ' + world.nameOf(to) + ': "' + text + '"'); cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); bridge.onPhone(from, to); cognition.onPhone(to, text); },
+      sawText, phoned: (from, to, text) => { cognition.rememberDialog(from, 'texted ' + world.nameOf(to) + ': "' + text + '"'); bridge.onPhone(from, to); },
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot,
       onMoved: autonomy.tasks.interrupt, checkHomeAction: autonomy.tasks.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
@@ -258,18 +260,15 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const me = world.of(spec.id);
       me.waitingFor = undefined;
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
-      const news = await unreadNews(transport, world, agents, spec.id, reach);
+      const news = await unreadNews(transport, world, spec.id, reach, sawText);
       const healthText = bridge.health(spec.id);
       companions.onTurnStart(spec.id);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
       me.notes = [];
-      const unreadSpeech = audibleFor(world, spec.id, view.minute).selected.map((e) => (e.speaker ?? e.who) + ": " + e.text);
-      const presentNames = parts.people.map((p) => p.split(" @")[0] ?? p);
       const { componentLines, coalaMemories } = await cognition.prepareWake(spec, {
-        sleepText: sleepBridge.describe(spec.id), healthText, situation: groundedSituation(parts, world, spec, view), presentNames, heardLines: unreadSpeech,
-        holding: parts.holding, shopNotes: parts.things.filter((t) => /reserved|behind till/i.test(t)),
+        sleepText: sleepBridge.describe(spec.id), healthText, ...sensedSituation(parts, world, spec, view),
       });
-      const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories);
+      const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
       world.log("wake", { agent: spec.id, beat: at, text: ask, heardLines: presented.map(e => e.line) });
       decided.delete(spec.id);

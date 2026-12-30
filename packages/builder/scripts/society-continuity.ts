@@ -26,41 +26,77 @@ function episodicNote(world: World, e: WorldEntry): string {
       if (e.verb === "take" && what) return "couldn't get " + what + at + ". " + e.result.slice(0, 90);
       return "unsuccessful " + String(e.verb) + " " + what + " — " + e.result.slice(0, 90);
     }
-    case "bank": return /pay basket/i.test(String(e.action)) ? "paid for " + String(e.item || "shopping") + at : "";
+    case "bank": return /^pay basket\b/i.test(String(e.action))
+      ? "paid" + (typeof e.sum === "number" ? " $" + e.sum : "") + " for " + String(e.item || "shopping").slice(0, 215) + at : "";
+    case "unpacked": {
+      const goods = Array.isArray(e.goods) ? (e.goods as unknown[]).flatMap(g =>
+        g && typeof g === "object" && "label" in g && typeof g.label === "string" ? [g.label] : []) : [];
+      return goods.length ? "put away " + goods.join(", ").slice(0, 140) + at : "";
+    }
     case "poured": return "poured " + String(e.item) + at;
+    case "phone-presented": return typeof e.from === "string" ? "saw text from " + world.nameOf(e.from) + " “" + String(e.text).slice(0, 120) + "”" : "";
     case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" : "";
     case "arrive": return e.tick > 0 ? "arrived" + at : "";
-    case "task_end": return e.status === "completed" && /unpack|cook|make |wash hands/.test(String(e.action))
+    case "task_end": return e.status === "completed" && /wipe groceries|unpack|cook|make |wash hands/.test(String(e.action))
       ? "finished " + String(e.action) + at : "";
     default: return "";
   }
 }
 
-/** Re-anchor across long pauses, changes of room, and compressed model history. Common to both clients. */
+/** Remember only speech already heard clearly and presented. A voice in passing does not prove a joint trip. */
+function conversations(world: World, id: string, minute: number) {
+  const known = world.of(id).heard.filter(e => e.read && e.band === "clear" && ago(minute, e.minute) <= 60);
+  const replies = known.filter(e => e.called && ago(minute, e.minute) > 0
+    && (agreement.test(e.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(e.text))).slice(-2);
+  const visited = new Set<string>(), encounters: string[] = [];
+  const current = world.placeOf(id)?.id;
+  for (const e of known.slice().reverse()) {
+    const passing = e.place.startsWith("passing:");
+    if (!e.speaker || (!passing && (!e.called || e.place === current))) continue;
+    const at = passing ? "on the " + e.place.slice(8) : world.places.get(e.place)?.name;
+    if (!at || visited.has(e.speaker + "|" + e.place)) continue;
+    visited.add(e.speaker + "|" + e.place);
+    const quote = replies.includes(e) ? "" : " say “" + e.text.slice(0, 105) + "”";
+    encounters.push(clockTime(e.minute) + " you heard " + e.speaker + (passing ? " " : " at ") + at + quote);
+    if (encounters.length === 4) break;
+  }
+  return [...replies.map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”"),
+    ...encounters.reverse()];
+}
+
+/** Re-anchor across long pauses, changes of room, and compressed model history. Common to both clients.
+ * Reserve space for receipts and subsequent actions. Many small actions can intervene before a planned
+ * dropoff. Neither paying for goods nor mentioning a delivery confirms receipt. */
 export function recentExperience(world: World, id: string, minute: number) {
+  const physical: string[] = [], remarks: string[] = [], errands: string[] = [];
   const record = world.record;
-  const physical: string[] = [], remarks: string[] = [];
-  for (let i = record.length - 1; i >= 0 && (physical.length < 5 || remarks.length < 2); i--) {
+  let purchases = 0, handled = 0;
+  for (let i = record.length - 1; i >= 0; i--) {
     const e = record[i];
-    if (!e || ago(minute, e.minute) > 60) break;
-    if (e.agent !== id) continue;
-    const text = episodicNote(world, e);
-    if (text && physical.length < 5) physical.push(e.time + " " + text);
+    if (!e || e.kind === "session" || ago(minute, e.minute) > 180) break;
+    if (e.agent !== id || (e.kind === "phone-presented" && e.via === "prompt" && e.minute === minute && e.tick === world.currentTick())) continue;
+    const receipt = e.kind === "bank" && /^pay basket\b/i.test(String(e.action));
+    const handling = ["leave-item", "unpacked", "take", "hand"].includes(e.kind)
+      || (e.kind === "task_end" && e.action === "wipe groceries" && e.status === "completed");
+    if ((receipt && purchases < 2) || (handling && handled < 4)) {
+      const detail = episodicNote(world, e);
+      if (detail) {
+        errands.push(e.time + " " + detail);
+        if (receipt) purchases++;
+        else handled++;
+        continue;
+      }
+    }
+    if (ago(minute, e.minute) > 60 || handling || receipt) continue;
+    if (physical.length < 5) {
+      const text = episodicNote(world, e);
+      if (text) physical.push(e.time + " " + text);
+    }
     if (e.kind === "say" && typeof e.text === "string" && agreement.test(e.text) && remarks.length < 2) {
       remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
     }
   }
-  // Retain replies as attributed speech. A refusal, later reversal or suggestion is never an executed action.
-  const heard = world.of(id).heard.filter(entry => {
-    const age = ago(minute, entry.minute);
-    return entry.read && entry.called && entry.band === "clear" && age > 0 && age <= 60
-      && (agreement.test(entry.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(entry.text));
-  }).slice(-2).map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”");
-  const passing = world.of(id).heard.findLast(e => e.read && e.band === "clear" && e.place.startsWith("passing:")
-    && ago(minute, e.minute) <= 5 && world.placeOf(id));
-  const encounter = passing ? [clockTime(passing.minute) + " you heard " + (passing.speaker ?? passing.who) + " on the "
-    + passing.place.slice(8) + " say “" + passing.text.slice(0, 120) + "”"] : [];
-  return [...physical.reverse(), ...remarks.reverse(), ...heard, ...encounter].join(" | ");
+  return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute)].join(" | ");
 }
 
 /** Estimates an ordinary conversational range from visible geometry. It reveals no listener's private hearing data. */

@@ -1,6 +1,7 @@
 // Bridges room talk, Jungian councils, Mneme memory recall/writing, live home activity beats, and multi-day stochastic
 // contagion for society-mind. Also what society-mind shares with them: the work in flight and an agent's unread counts.
-import { networkName, networkRoom, phoneRoom, type ContagionConfig } from "@noopolis/model";
+import { networkName, networkRoom, type ContagionConfig } from "@noopolis/model";
+import { receiveTexts, type TextObserver } from "./society-phone.ts";
 import { addMemory, listMemories } from "./society-memory.ts";
 import { recallMemories } from "./society-memory-recall.ts";
 import { createContagion } from "./society-contagion.ts";
@@ -48,16 +49,15 @@ export function inFlight() {
 }
 
 /** What is new on the networks and phone an agent reaches, as counts for its wake. */
-export async function unreadNews(transport: MoltnetTransport, world: World, agents: readonly AgentMindSpec[], id: string, reach: readonly { id: string; name: string }[]) {
+export async function unreadNews(transport: MoltnetTransport, world: World, id: string, reach: readonly { id: string; name: string }[], onNew: TextObserver) {
   const count = async (room: string): Promise<number> => {
     const page = await transport.roomMessages(room, { limit: 200 }, { token: id + "-token" });
     return page.messages.slice(world.cursor(id, room)).filter((message) => message.from?.id !== id).length;
   };
   const posts = [];
   for (const net of reach) posts.push({ network: networkName(net), count: await count(networkRoom(net.id)) });
-  let messages = 0;
-  for (const other of agents) if (other.id !== id) messages += await count(phoneRoom(id, other.id));
-  return { posts, messages };
+  const phoneLines = await receiveTexts(world, transport, id, { via: "prompt", onNew });
+  return { posts, messages: phoneLines.length, phoneLines };
 }
 
 export interface TalkBridgeOptions {

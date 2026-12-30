@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { wakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { receiveTexts, sendText } from "./society-phone.ts";
+import type { MoltnetMessage } from "./society-payload.ts";
 import { sceneCast } from "./society-scene.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { conversationCue, groundedSituation } from "./society-turn-evidence.ts";
@@ -148,4 +150,63 @@ it("hides people and hot drinks behind a wall without muting a call across it", 
   world.of("p").spot = "kitchen";
   expect(sceneCast(world, cast, "p")).toContain("Pat");
   expect(physicalContext(world, "p", view)).toContain("pour cup first");
+});
+
+it("can remember a stair greeting and a later meeting at a shop after returning home", () => {
+  const { world, view } = errand();
+  const notes = world.of("p").heard;
+  const seen = { read: true, band: "clear", minute: 561, who: "Pat", speaker: "Pat", called: true, place: "passing:stairs" } as const;
+  notes.push({ ...seen, line: "1", text: "I am behind you." },
+    { ...seen, minute: 564, place: "market", line: "2", text: "Here we are." },
+    { ...seen, minute: 565, place: "market", line: "3", text: "Bye." },
+    { ...seen, line: "4", text: "unread", read: false }, { ...seen, line: "5", text: "partial", band: "partial" },
+    { ...seen, line: "6", text: "indistinct", speaker: null }, { ...seen, line: "7", text: "noise", band: "gist" });
+  const contact = recentExperience(world, "p", view.minute + 16);
+  expect(contact).toMatch(/09:21 you heard Pat on the stairs .*behind you.*09:25 you heard Pat at Market .*Bye/);
+  expect(contact).not.toMatch(/unread|partial|Here we are|indistinct|noise/);
+  expect(recentExperience(world, "p", view.minute + 66)).toBe("");
+});
+
+it("retains one's receipt and actions through the next errand without turning a promise into a delivery", () => {
+  const { world, view, event } = errand();
+  world.log("bank", { agent: "p", action: "pay basket in cash", item: "2x bread, reserved milk (for Pat)", sum: 32, place: "market" });
+  world.log("bank", { agent: "q", action: "pay basket in cash", item: "private", sum: 77, place: "market" });
+  event(26, "arrive", "flat");
+  world.log("task_end", { agent: "p", place: "flat", action: "wipe groceries", status: "completed" });
+  world.log("leave-item", { agent: "p", item: "bread", place: "flat", spot: "doorway" });
+  world.log("unpacked", { agent: "p", place: "flat", goods: [{ label: "bread", count: 1 }] });
+  for (let i = 0; i < 8; i++) world.log("poured", { agent: "p", item: "coffee", place: "flat" });
+  const after = recentExperience(world, "p", view.minute + 92);
+  expect(after).toMatch(/paid \$32 for 2x bread, reserved milk \(for Pat\).*finished wipe groceries.*left bread.*put away bread/);
+  expect(after).not.toMatch(/private|coffee|took milk/);
+  expect(recentExperience(world, "p", view.minute + 181)).toBe("");
+  event(27, "session", "flat");
+  expect(recentExperience(world, "p", view.minute)).toBe("");
+});
+
+it("presents new messages once, after the sending tick, and keeps repeated words distinct", async () => {
+  const { world, view } = errand();
+  world.addItem("q", { id: "ph", kind: "tool", label: "phone", count: 1 });
+  const messages: MoltnetMessage[] = [];
+  const transport = { roomMessages: async () => ({ messages }) };
+  const learned: string[] = [];
+  const inbox = () => receiveTexts(world, transport, "q", { via: "prompt", onNew: (from, to, text) => learned.push([from, to, text].join("-")) });
+  for (const tick of [0, 3]) {
+    view.tick = tick;
+    await sendText(world, "p", "q", "I'm here", async () => {
+      messages.push({ from: { id: "p" }, parts: [{ text: "I'm here" }] });
+      expect(await inbox()).toEqual([]);
+    });
+    expect(await inbox()).toEqual([]);
+    expect(await receiveTexts(world, transport, "q", { via: "read" })).toEqual([]);
+    expect(learned).toHaveLength(tick === 0 ? 0 : 1);
+    view.tick = tick + 1;
+    expect((await inbox()).join(" ")).toContain("I'm here");
+    expect(await inbox()).toEqual([]);
+  }
+  const sent = world.record.filter(e => e.kind === "phone").map(e => e.messageId);
+  expect(new Set(sent).size).toBe(2);
+  expect(world.record.filter(e => e.kind === "phone-presented").map(e => e.messageId)).toEqual(sent);
+  expect(learned).toEqual(["p-q-I'm here", "p-q-I'm here"]);
+  expect(recentExperience(world, "q", view.minute + 2)).toContain("saw text from Alex");
 });

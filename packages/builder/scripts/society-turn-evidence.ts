@@ -1,6 +1,7 @@
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
+import { hasPhone } from "./society-phone.ts";
 import type { HeardLine } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
@@ -37,14 +38,14 @@ export function audibleFor(world: World, id: string, minute: number) {
 /** The deliberator gets the same physical affordances as the decision. No off-site inventory. */
 export function groundedSituation(parts: WakeParts, world: World, spec: AgentMindSpec, view: WorldView) {
   const { id } = spec;
-  const hasPhone = world.of(id).items.some(item => /phone/i.test(item.label));
-  const contacts = hasPhone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
+  const phone = hasPhone(world, id);
+  const contacts = phone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
   const past = recentExperience(world, id, view.minute);
   const atHome = world.placeOf(id)?.kind === "home";
   const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
   const pickups = atHome ? (reachable?.length ? "Within reach to take now: " + reachable.join(", ") + "."
     : "Nothing is laid out or held out for you to take.") : "";
-  const context = [physicalContext(world, id, view), pickups, hasPhone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words, including what others told you: " + past : ""].filter(Boolean);
+  const context = [physicalContext(world, id, view), pickups, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",
@@ -54,13 +55,23 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   ].filter(Boolean).join(" ");
 }
 
+/** The same information must reach deliberation and the following decision. */
+export function sensedSituation(parts: WakeParts, world: World, spec: AgentMindSpec, view: WorldView) {
+  return {
+    presentNames: parts.people.map(p => p.split(" @")[0] ?? p),
+    heardLines: audibleFor(world, spec.id, view.minute).selected.map(e => (e.speaker ?? e.who) + ": " + e.text),
+    holding: parts.holding, shopNotes: parts.things.filter(t => /reserved|behind till/i.test(t)),
+    situation: groundedSituation(parts, world, spec, view),
+  };
+}
+
 /** Keep the choice to listen, act or elaborate with the person. Never insert, trim or prescribe a line. */
 export function conversationCue(selected: readonly Pick<HeardLine, "called" | "band" | "minute" | "text">[], minute: number) {
   const last = selected.at(-1);
   if (!last || last.band !== "clear" || !last.called || (minute - last.minute + 1440) % 1440 > 1) return "";
   return /[?¿？]/u.test(last.text)
-    ? "Answer as you would in person. Often just the missing detail is enough. Explain if it matters."
-    : "A quick reaction can be a single word or sound. If the action speaks for itself, just do it. Let a finished exchange end.";
+    ? "For a simple question, give just the missing detail. Leave off the recap, new question or punchline. Explain when there is more to say."
+    : "If all you mean is yes, no, or I heard you, the whole line can be a single word or sound. Stop there. If the action speaks for itself, just do it. Let a finished exchange end.";
 }
 
 /** A failed physical attempt is feedback, even when the same turn ended in speech.

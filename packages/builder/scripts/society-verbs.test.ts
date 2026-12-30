@@ -133,10 +133,15 @@ describe("the eight verbs in a cafe", () => {
     expect(await call("gus", "say", { text: "hi", on: "phone", to: "@dev" })).toBe("You have no phone.");
   });
 
-  it("sends a phone message over Moltnet, the network everyone knows, and reads it back as such", async () => {
-    const { call } = cafe();
+  it("holds a Moltnet message until its recipient has a phone, with one presentation even on reread", async () => {
+    const { call, world, woken } = cafe();
     expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet.");
+    expect(await call("gus", "read")).not.toContain("Running late");
+    expect(woken).not.toContain("gus: a message");
+    world.addItem("gus", { id: "g", kind: "tool", label: "phone", count: 1 });
     expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late”");
+    expect(await call("gus", "read", { from: "phone" })).toContain("Running late");
+    expect(world.record.filter(e => e.kind === "phone-presented")).toHaveLength(1);
   });
 
   it("prints the wake with fixed headings and the line that named the agent", async () => {

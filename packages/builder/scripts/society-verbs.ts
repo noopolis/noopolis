@@ -10,6 +10,7 @@ import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
 import { outcomeOf, type Verb } from "./society-turn-evidence.ts";
+import { hasPhone, receiveTexts, sendText, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
 
@@ -36,7 +37,8 @@ export interface VerbOptions extends UseHooks {
   said: (agent: string, place: string, text: string, manner?: SaidManner, heardDetails?: readonly HeardDetail[]) => void;
   wake: (agent: string, why: string) => void;
   /** Optional hooks when an agent phones, offers an item, moves indoor spots, inspects a shelf, or goes stale. */
-  phoned?: (from: string, to: string, text: string) => void;
+  phoned?: TextObserver;
+  sawText?: TextObserver;
   handed?: (from: string, to: string, item: string) => void;
   onMoved?: (agent: string, reason: string) => void;
   onSpot?: (agent: string, place: string, room: string) => void;
@@ -108,15 +110,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (lines.length) { out.push("On " + networkName(net) + ":", ...lines.slice(-READ).map((line) => "- " + line)); options.acted(agentId, "reads " + networkName(net) + ": " + (lines.at(-1) ?? "")); }
       }
       if (!from || from === "phone") {
-        for (const other of world.state.keys()) {
-          if (other === agentId) continue;
-          const room = options.phoneRoom(agentId, other);
-          const cursor = world.cursor(agentId, room);
-          const { lines, total } = await roomLines(room, from ? Math.max(0, cursor - READ) : cursor);
-          world.setCursor(agentId, room, total);
-          const theirs = lines.filter((line) => !line.startsWith(world.nameOf(agentId) + ":"));
-          if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
-        }
+        const theirs = await receiveTexts(world, transport, agentId, {
+          room: options.phoneRoom, via: "read", onNew: options.sawText, history: from ? READ : 0,
+        });
+        if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
       }
       return out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new.";
     };
@@ -131,13 +128,15 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const to = toName ? who(toName) : undefined;
       if (toName && !to) return "Nobody called " + toName + " in this city.";
       if (on === "phone") {
-        if (!me().items.some((item) => /phone/i.test(item.label))) return "You have no phone.";
+        if (!hasPhone(world, agentId)) return "You have no phone.";
         if (!to) return "Say who the message is for: to, an @name.";
-        await transport.send({ from: { type: "agent", id: agentId }, target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token);
-        world.log("phone", { agent: agentId, to, text: said });
+        await sendText(world, agentId, to, said, () => transport.send({ from: { type: "agent", id: agentId },
+          target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token));
         options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
-        options.onPhoneArouse?.(agentId, to);
-        options.wake(to, "a message");
+        if (hasPhone(world, to)) {
+          options.onPhoneArouse?.(agentId, to);
+          options.wake(to, "a message");
+        }
         options.phoned?.(agentId, to, said);
         return "Sent to " + world.nameOf(to) + " on " + MOLTNET + ".";
       }
