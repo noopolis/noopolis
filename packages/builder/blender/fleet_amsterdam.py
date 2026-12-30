@@ -11,7 +11,7 @@ def two_wheeler(name, saddle, near):
         m = Model(near)
         for x in (-.68, .68):
             m.wheel(x, .31, 0, .31, .155)
-        m.box(black, (saddle[0]+.055, saddle[1]-.06, 0), (.65,.12,.34), .055)
+        m.box("#653a23", (saddle[0], saddle[1]-.06, 0), (.60,.12,.34), .055)
         m.box("ink", (.144,.835,0), (.51,.34,.395), .16)
         m.box(black, (.026,.504,0), (.52,.41,.32), .09)
         m.box("ink", (-.556,.78,0), (.36,.18,.33), .07)
