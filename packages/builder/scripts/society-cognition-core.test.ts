@@ -195,6 +195,27 @@ describe("cognition bridge", () => {
     expect(await wake("Nico: Any alcohol left?")).toMatchObject({ category: "epistemic", reasons: ["Missing: alcohol gel"] });
   });
 
+  test("unpacking preserves separately marked purchases unless the holder explicitly includes them", async () => {
+    const { cognition, me, logs, at } = await bridge("");
+    Object.assign(at, { id: "flat", name: "Flat", kind: "home" });
+    const milk = { label: "whole milk", kind: "goods", count: 1 };
+    const parcel = { ...milk, delivery: { agent: "p", name: "Pat Lee" } };
+    const own = { ...milk, delivery: { agent: "a", name: "Alex" } };
+    me.items = [parcel, milk, own];
+    cognition.onUse("a", "table", "unpack groceries", "one");
+    expect(me.items).toEqual([parcel]);
+    expect(logs.find(e => e.kind === "unpacked")?.fields).toMatchObject({
+      goods: [{ label: milk.label, count: 1 }, { label: milk.label, count: 1, forAgent: "a" }],
+    });
+    cognition.onUse("a", "table", "unpack groceries", "two");
+    expect(me.items).toEqual([parcel]);
+    cognition.onUse("a", "table", "unpack all groceries", "three");
+    expect(me.items).toEqual([]);
+    expect(logs.filter(e => e.kind === "unpacked").map(e => e.fields)).toMatchObject([
+      { taskId: "one" }, { taskId: "three", goods: [{ label: milk.label, count: 1, forAgent: "p" }] },
+    ]);
+  });
+
   test("groceries stay in hand at the door and reach the pantry when unpacked", async () => {
     const { cognition, logs, me, at } = await bridge("");
     const phone = { label: "phone", kind: "tool", count: 1 };

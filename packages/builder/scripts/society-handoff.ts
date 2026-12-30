@@ -1,4 +1,4 @@
-import { findItem, readItemRef, removeItem, type Item } from "@noopolis/model";
+import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
 import { collectHold, holdsForAgent, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
 import { depositLocation, withinReach } from "./society-home-rooms.ts";
 import type { World } from "./society-world.ts";
@@ -10,14 +10,16 @@ interface HandoffOptions {
   handed?: (from: string, to: string, item: string) => void;
 }
 
+const identity = (item: Item) => item.kind === "tool" ? { itemId: item.id } : item.delivery ? { forAgent: item.delivery.agent } : {};
 const words = (label: string): string[] => label.replace(/coloured/gi, "colored").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
 export function carriedItem(items: readonly Item[], label: string): Item | undefined {
   const exact = findItem(items, label);
   if (exact) return exact;
   const query = words(label);
   if (!query.length) return undefined;
-  const matches = items.filter(item => (item.kind === "goods" || item.kind === "tool") && query.every(word => words(item.label).some(w => w === word || w === word + "s" || w + "s" === word)));
-  return matches.length === 1 ? matches[0] : undefined;
+  const matches = items.filter(item => (item.kind === "goods" || item.kind === "tool") && query.every(word => words(packageLabel(item)).some(w => w === word || w === word + "s" || w + "s" === word)));
+  const plain = matches.filter(m => !m.delivery);
+  return matches.length === 1 ? matches[0] : plain.length === 1 && matches.every(m => m.label === plain[0]?.label) ? plain[0] : undefined;
 }
 
 export function handoffTools(options: HandoffOptions, agentId: string, str: (params: object, key: string) => string, pour?: () => string) {
@@ -29,10 +31,10 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const place = world.placeOf(agentId);
       const shop = world.shopFloor(place);
       if (shop && /^(?:shelf|back|rack|aisle)$/i.test(toRaw)) {
-        const res = returnBasketItem(shop, agentId, str(params, "item"));
+        const res = returnBasketItem(shop, agentId, str(params, "item"), me().spot);
         if (res.ok && res.label) {
-          world.log("return-item", { agent: agentId, place: place!.id, item: res.label });
-          options.acted(agentId, "puts " + res.label + " back on the shelf");
+          world.log("return-item", { agent: agentId, place: place?.id, item: res.label, reserved: res.reserved });
+          options.acted(agentId, "puts " + res.label + (res.reserved ? " back behind the till" : " back on the shelf"));
         }
         return res.text;
       }
@@ -50,13 +52,13 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (place && location) {
         if (location.error) return location.error;
         const item = { ...held, count: ref.count };
-        me().items = removeItem(me().items, held.label, ref.count).items;
-        world.offers = world.offers.filter(o => o.from !== agentId || o.item.label !== held.label);
+        me().items = removeItem(me().items, packageLabel(held), ref.count).items;
+        world.offers = world.offers.filter(o => o.from !== agentId || packageLabel(o.item) !== packageLabel(held));
         const dropSpot = location.spot;
         const deposit = { place: place.id, spot: dropSpot, item, transferId };
         world.left = [...world.left, deposit];
         const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-        world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown, count: item.count, ...(item.kind === "tool" && { itemId: item.id }) });
+        world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown, count: item.count, ...identity(item) });
         options.acted(agentId, "leaves " + shown + (location.at ? location.at + " at " : " at ") + place.name);
         for (const other of world.state.keys()) if (other !== agentId && !world.sleeping(other) && withinReach(deposit, world.placeOf(other)?.id, world.of(other).spot, world.zoneOf(other))) options.wake(other, "offered " + shown);
         return "You leave " + shown + (location.at ?? " here") + ".";
@@ -65,14 +67,14 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (!near.length) return "Nobody is close enough to hand that to.";
       const to = who(toRaw);
       if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + toRaw) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
-      if (world.offers.some(o => o.from === agentId && o.to === to && o.item.label === held.label && o.item.count === ref.count)) {
+      if (world.offers.some(o => o.from === agentId && o.to === to && packageLabel(o.item) === packageLabel(held) && o.item.count === ref.count)) {
         return "You are already holding that out. It stays with you until they take it.";
       }
       const item = { ...held, count: ref.count };
-      world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
+      world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && packageLabel(offer.item) === packageLabel(held))),
         { transferId, from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
       const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-      world.log("hand", { transferId, agent: agentId, to, item: shown, count: item.count, ...(item.kind === "tool" && { itemId: item.id }) });
+      world.log("hand", { transferId, place: place?.id, spot: me().spot, agent: agentId, to, item: shown, count: item.count, ...identity(item) });
       options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
       options.wake(to, "offered " + shown);
       return "You hold out " + shown + " to " + world.nameOf(to) + ".";
@@ -87,14 +89,14 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         const giver = world.of(offer.from);
         const offeredTool = offer.item.kind === "tool";
         const source = offeredTool ? giver.items.find(item => item.id === offer.item.id && item.kind === "tool" && item.label === offer.item.label)
-          : findItem(giver.items, offer.item.label);
-        if (!source || source.count < offer.item.count) return world.nameOf(offer.from) + " no longer holds it.";
+          : findItem(giver.items, packageLabel(offer.item));
+        if (!source || source.delivery?.agent !== offer.item.delivery?.agent || source.count < offer.item.count) return world.nameOf(offer.from) + " no longer holds it.";
         giver.items = giver.items.flatMap(item => item !== source ? [item] : item.count > offer.item.count
           ? [{ ...item, count: item.count - offer.item.count }] : []);
         world.addItem(agentId, offer.item);
         world.offers = world.offers.filter(entry => entry !== offer && !(offeredTool && entry.from === offer.from && entry.item.id === offer.item.id));
         const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
-        world.log("take", { transferId: offer.transferId, agent: agentId, from: offer.from, item: shown, count: offer.item.count, ...(offer.item.kind === "tool" && { itemId: offer.item.id }) });
+        world.log("take", { transferId: offer.transferId, place: world.placeOf(agentId)?.id, spot: me().spot, agent: agentId, from: offer.from, item: shown, count: offer.item.count, ...identity(offer.item) });
         options.handed?.(offer.from, agentId, offer.item.label);
         giver.notes.push(world.nameOf(agentId) + " took " + shown + " from you.");
         options.acted(agentId, "takes " + shown + " from " + world.nameOf(offer.from));
@@ -128,7 +130,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       world.left = world.left.filter((entry) => entry !== lying);
       world.addItem(agentId, lying.item);
       const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;
-      world.log("take", { transferId: lying.transferId, ...(lying.openingItem && { openingItem: lying.openingItem }), agent: agentId, item: shown, count: lying.item.count, ...(lying.item.kind === "tool" && { itemId: lying.item.id }), place: lying.place, spot: lying.spot });
+      world.log("take", { transferId: lying.transferId, ...(lying.openingItem && { openingItem: lying.openingItem }), agent: agentId, item: shown, count: lying.item.count, ...identity(lying.item), place: lying.place, spot: lying.spot });
       options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
       return "You take the " + lying.item.label + ".";
     };

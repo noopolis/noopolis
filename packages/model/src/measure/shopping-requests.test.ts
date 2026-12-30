@@ -55,6 +55,10 @@ it("requires a matched pickup by the intended person, not a deposit, someone els
   expect(audit(...decline, buy, drop, take, { ...unpack, agent: "p" })).toMatchObject({ outcome: "received", receipt: "00:00:15", storedBy: "p" });
   const sameLabel = { ...buy, goods: [milk, { label: "whole milk", count: 1 }] };
   expect(audit(...decline, sameLabel, drop, take)?.outcome).toBe("ambiguous");
+  const sorted = { ...buy, goods: [{ ...milk, forAgent: "p" }, { label: "whole milk", count: 1 }] };
+  expect(audit(sorted, { ...drop, forAgent: "p" }, { ...take, forAgent: "p" }, unpack))
+    .toMatchObject({ outcome: "received", receipt: "00:00:15", storedAt: null });
+  expect(audit(sorted, { ...drop, forAgent: "p" }, take)?.receipt).toBeNull();
 });
 
 it("compares the reminder in the actual collection and payment prompts, without assuming recollection", () => {

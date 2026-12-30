@@ -156,7 +156,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agent, t: seconds, seq, clock, messageId: str(ev.messageId), from: str(ev.from), text: str(ev.text), via: ev.via,
     });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
-      transfers.push({ ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
+      transfers.push({ ...(str(ev.forAgent) && { forAgent: str(ev.forAgent) }), ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
         ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
         from: str(ev.from), to: str(ev.to), transferId: str(ev.transferId) });
     }
@@ -312,7 +312,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       });
     } else if (agent && (kind === "return-item" || kind === "abandon-basket")) {
       action.push({ t: seconds, seq, clock, agent, verb: kind, place: evPlace, room: evRoom, spot: evSpot, item: str(ev.item),
-        ok: true, result: kind, section: evSpot, to: "", amount: 0, inspectedBeforePick: false });
+        ...(typeof ev.reserved === "boolean" && { reserved: ev.reserved }), ok: true, result: kind, section: evSpot, to: "", amount: 0, inspectedBeforePick: false });
     } else if (kind === "bank" && agent) {
       const actName = str(ev.action);
       const inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;

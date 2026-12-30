@@ -6,7 +6,7 @@ import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { addProspectiveIntention, hybridCoalaRecall, listTypedMemories, upsertProceduralRule, upsertSemanticBelief, upsertTheoryOfMind } from "./society-coala-memory.ts";
 import { assembleMindComponents, createPlanStore, type ActivePlan } from "./society-components.ts";
 import { runSystem2Deliberation, shouldRunSystem2, type DeliberationAsk } from "./society-deliberation.ts";
-import { isGroceryItem } from "./society-home-rooms.ts";
+import { canUnpack, unpacking, type CarriedGood } from "./society-home-rooms.ts";
 import { createInteroceptionSystem } from "./society-interoception.ts";
 import { resolveMindConfig, type MindConfigInput, type MindFeatures } from "./society-mind-config.ts";
 import { createPantrySystem } from "./society-pantry.ts";
@@ -14,7 +14,7 @@ import { deriveCognitiveStyle, getPsychePlugin, type CognitiveStyle } from "./so
 import type { SocietyModule } from "./society-payload.ts";
 import { createSurpriseSystem, type SurpriseObservation } from "./society-surprise.ts";
 export interface CognitionWorld {
-  of(id: string): { spot?: string | undefined; items: { id?: string; label: string; kind: string; count: number }[]; heard: { text: string; speaker?: string | null | undefined; read: boolean; band: string }[] };
+  of(id: string): { spot?: string | undefined; items: (CarriedGood & { id?: string })[]; heard: { text: string; speaker?: string | null | undefined; read: boolean; band: string }[] };
   placeOf(id: string): { id: string; name: string; kind: string } | undefined;
   roomOf(id: string): string | undefined;
   sleeping(id: string): boolean;
@@ -143,14 +143,14 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       if (action === "eat") intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
       if (action === "drink") intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
     }
-    if (homeId && /unpack/i.test(action)) {
+    if (homeId && unpacking(action)) {
       const me = w.of(agentId);
-      const goods = me.items.filter(isGroceryItem);
+      const goods = me.items.filter(g => canUnpack(g, agentId, action === "unpack all groceries"));
       if (goods.length) {
-        const packed = goods.map(g => ({ label: g.label, count: g.count }));
+        const packed = goods.map(g => ({ label: g.label, count: g.count, ...(g.delivery && { forAgent: g.delivery.agent }) }));
         if (cfg.pantry) pantry.restock(homeId, packed, taskId ? { taskId, agent: agentId } : undefined);
         w.log("unpacked", { agent: agentId, place: homeId, goods: packed, ...(taskId && { taskId, tracksStock: cfg.pantry }) });
-        me.items = me.items.filter((i) => !isGroceryItem(i));
+        me.items = me.items.filter(item => !goods.includes(item));
       }
     }
   };

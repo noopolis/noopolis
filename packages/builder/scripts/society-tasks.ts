@@ -1,3 +1,4 @@
+import { unpacking } from "./society-home-rooms.ts";
 import type { CognitionFeedEntry } from "./society-cognition-bridge.ts";
 import type { World } from "./society-world.ts";
 import { EXCLUSIVE, type HomeTask } from "./society-task-state.ts";
@@ -21,7 +22,7 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     if (!task) return;
     active.delete(agent);
     if (status === "interrupted") world.workProgress.pause(task, now);
-    const expectsUnpack = !!notify && task.action === "unpack groceries" && status === "completed";
+    const expectsUnpack = !!notify && unpacking(task.action) && status === "completed";
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
     if (status === "completed") onFinished?.(task);
     notify?.(task, status, reason);
@@ -51,7 +52,8 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
       else if (task.zone && world.zoneOf(id) !== task.zone) stop(id, "left the work area");
       else if (task.toolId && !stillHasTools(world, task)) stop(id, "materials out of reach");
       else if (task.action === "cut cardboard" && !world.propContext(id).scissors) stop(id, "no longer holding scissors");
-      else if ((task.action === "wipe groceries" || task.action === "unpack groceries") && !world.propContext(id).hasGoods) stop(id, "no longer holding groceries");
+      else if (task.action === "unpack groceries" && !world.propContext(id).hasOwn) stop(id, "no longer holding groceries to unpack");
+      else if ((task.action === "wipe groceries" || task.action === "unpack all groceries") && !world.propContext(id).hasGoods) stop(id, "no longer holding groceries");
       else if (now >= task.startedSec + task.durationSec) {
         end(id, "completed", "finished");
         done.push(id);

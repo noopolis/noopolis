@@ -71,6 +71,7 @@ export interface SenseEvent {
 }
 
 export interface ActionEvent {
+  reserved?: boolean;
   checkout?: { id: string; method: string; party: string; structured: boolean; priced: boolean };
   requestedAction?: string;
   outcomeSource?: "explicit" | "inferred";
@@ -140,6 +141,7 @@ export interface PortableItem {
 }
 
 export interface TransferEvent {
+  forAgent?: string;
   itemId?: string;
   count?: number; openingItem?: string;
   kind: "hand" | "take" | "leave-item";

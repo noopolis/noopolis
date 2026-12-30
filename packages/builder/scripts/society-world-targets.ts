@@ -1,5 +1,5 @@
 // Grammar target enums for small browser models (`DecisionTargets`), extracted from `society-world.ts`.
-import { actionChoices, type ActionSetup, type PlaceSetup } from "@noopolis/model";
+import { actionChoices, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
 import { workChoices } from "./society-work-progress.ts";
@@ -57,10 +57,10 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
   const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
   const cash = agent.items.find((item) => item.kind === "money");
-  const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
+  const handable = [...agent.items.filter((item) => item.kind !== "money").map(packageLabel), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
   const takable = [
-    ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label)),
-    ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map((entry) => entry.item.label),
+    ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : packageLabel(offer.item))),
+    ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map(entry => packageLabel(entry.item)),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {

@@ -23,7 +23,7 @@ export function transferEvidence(trace: BehaviorTrace) {
       continue;
     }
     const possible = sources.filter(s => !receipts.has(s) && (row.transferId ? row.transferId === s.transferId : !s.transferId)
-      && s.itemId === row.itemId && (s.count ?? 1) === (row.count ?? 1) && s.item === row.item && (!row.place || !s.place || row.place === s.place)
+      && s.forAgent === row.forAgent && s.itemId === row.itemId && (s.count ?? 1) === (row.count ?? 1) && s.item === row.item && (!row.place || !s.place || row.place === s.place)
       && (row.from ? s.kind === "hand" && s.agent === row.from && s.to === row.agent
         : s.kind === "leave-item" && s.spot === row.spot));
     const match = possible.length === 1 ? possible[0] : undefined;

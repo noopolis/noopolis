@@ -11,7 +11,7 @@ import { digest, speechDelivery, type Delivery, type HeardDetail } from "./socie
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
-import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
+import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, groceryContext, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 import { portableTools, portableStock } from "./society-portable.ts";
@@ -74,7 +74,7 @@ export function createWorld(options: WorldOptions) {
   const propContext = (id: string) => {
     const place = placeOf(id);
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.placedItems?.map(s => s.at) ?? [], ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
-    return { ...portableTools(of(id), left, place?.id, zoneOf(id)), occupied: workInSight(id).exclusive, hasGoods: of(id).items.some(isGroceryItem),
+    return { ...portableTools(of(id), left, place?.id, zoneOf(id)), occupied: workInSight(id).exclusive, ...groceryContext(of(id).items, id),
       kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
   };
   const shopFloors = new Map<string, ShopFloor>();

@@ -43,7 +43,8 @@ export function checkoutEvidence(trace: BehaviorTrace) {
     if (row.verb === "abandon-basket") baskets.delete(owner);
     if (row.verb === "return-item") {
       const picks = baskets.get(owner);
-      const i = picks?.findIndex(p => p.item === row.item) ?? -1;
+      const i = picks?.findIndex(p => p.item === row.item
+        && (row.reserved === undefined || row.reserved === p.result.startsWith("collected reserved "))) ?? -1;
       if (picks && i >= 0) picks.splice(i, 1);
       else errors.push({ agent, place, clock, t, summary: "returned item missing from basket" });
     }

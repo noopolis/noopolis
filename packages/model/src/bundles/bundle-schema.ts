@@ -136,6 +136,8 @@ export const itemSchema = z.object({
   kind: z.enum(ITEM_KINDS),
   label,
   count: z.number().int().positive(),
+  /** A separate package, labelled with the person it was set aside for. */
+  delivery: z.object({ agent: label, name: label }).optional(),
   /** How goods are used up: "drink" or "eat". */
   use: z.string().optional(),
   bundles: z.array(attachedBundleSchema).optional(),

@@ -5,7 +5,7 @@ type Where = Pick<GoodsChange, "t" | "seq" | "clock" | "agent" | "place">;
 type Position = "purchased" | "deposited" | "received" | "unpacked" | "drunk";
 type Step = Where & { kind: Position; spot?: string; transferId?: string };
 interface Batch {
-  item: string; count: number; note: string; source: "ledger" | "printed" | "cup";
+  forAgent?: string; item: string; count: number; note: string; source: "ledger" | "printed" | "cup";
   steps: Step[]; owner: string; deposit: string; ambiguous: boolean;
 }
 const validCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
@@ -56,14 +56,15 @@ export function followItems(trace: BehaviorTrace, transfers: readonly { receiptS
   const changes = [...trace.stockChanges ?? [], ...trace.transfers ?? [], ...drinks];
   for (const e of changes.sort((a, b) => a.t - b.t || a.seq - b.seq)) {
     if (e.kind === "purchased") {
-      batches.push({ item: e.item, note: e.note, source: e.source, count: e.count, ambiguous: false,
+      batches.push({ ...(e.forAgent && { forAgent: e.forAgent }), item: e.item, note: e.note, source: e.source, count: e.count, ambiguous: false,
         owner: e.agent, deposit: "", steps: [{ ...position(e), kind: e.kind }] });
       continue;
     }
     if (e.kind === "hand") continue; // The giver still holds it.
     const taking = e.kind === "take";
     if (taking && !received.has(e.seq)) continue;
-    const matching = batches.filter(b => norm(b.item) === norm(e.item) &&
+    const delivery = "forAgent" in e ? e.forAgent : undefined;
+    const matching = batches.filter(b => b.forAgent === delivery && norm(b.item) === norm(e.item) &&
       (taking ? e.from ? b.owner === e.from : !!e.transferId && b.deposit === e.transferId : b.owner === e.agent));
     const kind = e.kind === "take" ? "received" : e.kind === "leave-item" ? "deposited" : e.kind;
     const step: Step = { ...position(e), kind, ...("transferId" in e && { transferId: e.transferId, spot: e.spot }) };

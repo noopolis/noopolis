@@ -105,6 +105,21 @@ const normProp = (text: string): string => text.trim().toLowerCase().replace(/^t
 export const isGroceryItem = (item: { kind: string; label: string; use?: string | undefined }): boolean =>
   item.kind === "goods" && !item.use && pantryStaple(item.label) !== undefined;
 
+export interface CarriedGood {
+  kind: string; label: string; count: number; use?: string | undefined;
+  delivery?: { name: string; agent: string } | undefined;
+}
+
+export const unpacking = (action: string) => action === "unpack groceries" || action === "unpack all groceries";
+export const canUnpack = (item: CarriedGood, actor: string, all = false) =>
+  isGroceryItem(item) && (all || !item.delivery || item.delivery.agent === actor);
+
+export function groceryContext(items: readonly CarriedGood[], actor: string) {
+  const goods = items.filter(isGroceryItem);
+  return { hasGoods: !!goods.length, hasOwn: goods.some(g => canUnpack(g, actor)),
+    marked: goods.some(g => !canUnpack(g, actor)) };
+}
+
 export function createHomePropMemory() {
   const kettles = new Map<string, { action: string; by: string; minute: number; cups: number }>();
   return {
@@ -130,7 +145,7 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext { marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
@@ -145,7 +160,8 @@ const pencils: HomePropSpec = {
 };
 
 function roomProps(room: HomeRoom, opts?: PropContext) {
-  const props = [...HOME_ROOM_PROPS[room]];
+  const props = HOME_ROOM_PROPS[room].map(prop => prop.label === "table" && opts?.marked
+    ? { ...prop, actions: [...prop.actions, "unpack all groceries"] } : prop);
   if (opts?.books?.length || (room === "bedroom" && !opts?.books)) {
     props.push({ label: "book", aliases: ["book", "novel", "paperback", ...opts?.books?.map(item => normProp(item.label)) ?? []], actions: ["read"] });
   }
@@ -162,7 +178,8 @@ export function homeRoomThings(room: string | undefined, opts?: PropContext): st
 
 function unavailable(action: string, opts?: PropContext) {
   if (action === "wipe groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to wipe.";
-  if (action === "unpack groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to unpack.";
+  if (unpacking(action) && !opts?.hasGoods) return "You aren't carrying any groceries to unpack.";
+  if (action === "unpack groceries" && opts?.marked && !opts.hasOwn) return "Everything is marked for someone else. To put it all in this kitchen, use unpack all groceries.";
   if (action === "write list" && !/\b(?:shopping|grocery) list\b/i.test(opts?.context ?? "")) return "There is no shopping list here.";
   if (action === "cut cardboard") {
     if (!/\bcardboard\b/i.test(opts?.context ?? "")) return "There is no cardboard here.";
@@ -216,7 +233,7 @@ export function looseItemLocation(spot?: string) {
 const durationSeconds: Record<string, number> = {
   "wash hands": 30, "wash face": 35, "brush teeth": 90, "take shower": 240,
   "boil water": 90, "make mate": 75, "make coffee": 75, "make tea": 75, "pour cup": 20,
-  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45, "wipe groceries": 60, "write list": 45, "cut cardboard": 90,
+  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45, "unpack all groceries": 45, "wipe groceries": 60, "write list": 45, "cut cardboard": 90,
   "get up": 15, "lie down": 120, rest: 120, read: 180, "sew mask": 180, hem: 180,
   tune: 60, practice: 300, play: 180, open: 5, close: 5, "look outside": 30, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
 };

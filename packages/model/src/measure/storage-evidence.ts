@@ -6,7 +6,7 @@ import type { BehaviorTrace, GoodsChange } from "./behavior-types.ts";
  * No pantry contents, prompt text or inferred private intentions enter this report.
  */
 export function storageEvidence(trace: BehaviorTrace) {
-  const completed = (trace.tasks ?? []).filter(t => t.kind === "completed" && /^unpack groceries\b/i.test(t.label));
+  const completed = (trace.tasks ?? []).filter(t => t.kind === "completed" && /^unpack (?:all )?groceries\b/i.test(t.label));
   const goods = (trace.stockChanges ?? []).filter(g => g.kind === "unpacked");
   const credits = trace.mind.flatMap(m => m.addition ? [{ t: m.t, seq: m.seq ?? -1, place: m.place, clock: m.clock,
     agent: m.agent, staple: m.addition.staple, item: m.addition.sourceLabel, count: m.addition.count, taskId: m.addition.taskId }] : []);

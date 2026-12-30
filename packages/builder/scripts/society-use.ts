@@ -114,7 +114,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       if (period) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, period.durationSec, taskId, tool?.id);
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
       if (period) return `You start to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
-      if (prop.action === "unpack groceries") return "You unpack your groceries into the kitchen.";
+      if (prop.action === "unpack groceries" && context.marked) return "You unpack the unmarked groceries and your own, keeping the other packages separate.";
+      if (prop.action === "unpack groceries" || prop.action === "unpack all groceries") return "You unpack your groceries into the kitchen.";
       if (prop.sleep) return hooks?.onSleep?.(agentId, prop.sleep === "nap") ?? "You get into bed and fall asleep.";
       me.sitting = prop.prop === "sofa" || prop.prop === "bed" || prop.prop === "book";
       if (prop.prop === "book") return "You read your book.";

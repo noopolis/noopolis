@@ -1,14 +1,15 @@
 // Decoupled supermarket & grocery floor state: epistemic fog-of-war (shoppers only see the section they walk to),
 // multiple brands/prices/stock/limits per aisle, moved-shelf discovery, baskets, and till settlement.
-import {
-  CASH, CREDIT_CARD, DEBIT_CARD, findItem, moveMoney, nextPaymentNumber, openAccount, paymentId, tillOf, type Account, type Item, type ItemSpec, type PlaceSetup,
-} from "@noopolis/model";
+import type { Account, Item, ItemSpec, PlaceSetup } from "@noopolis/model";
+import { basketTotal, shopName as norm } from "./society-shop-checkout.ts";
+export { basketTotal, basketHoldingText, payBasketAtTill } from "./society-shop-checkout.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { PlaceKind } from "./society-bodies.ts";
 import type { AgentState } from "./society-world-types.ts";
 
 export interface ShopPlaceLike { id: string; name: string; kind: PlaceKind; label: string; setup: PlaceSetup }
 export interface ShopWorldLike {
+  state?: ReadonlyMap<string, unknown>;
   of(id: string): AgentState;
   nameOf(id: string): string;
   accounts: Map<string, Account>;
@@ -33,7 +34,7 @@ export interface BasketItem { sectionId: string; item: ShelfItem; qty: number; r
 
 export interface ShopFloor { placeId: string; sections: ShopSection[]; holds: ShopHold[]; baskets: Map<string, BasketItem[]> }
 
-const norm = (text: string): string => text.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
+
 
 /** True for grocery/supermarket shops that support aisle-by-aisle browsing (leaves cafés/counters unchanged). */
 export function isBrowseableShop(place: ShopPlaceLike | undefined): boolean {
@@ -281,76 +282,37 @@ export function pickShelfItem(floor: ShopFloor, agentId: string, section: ShopSe
 }
 
 /** Puts an unpaid item from the shopper's basket back on its shelf. */
-export function returnBasketItem(floor: ShopFloor, agentId: string, query: string): { ok: boolean; text: string; label?: string } {
+function returnable(entry: BasketItem, section: string) {
+  return section === "checkout" || entry.sectionId === section;
+}
+
+export function returnBasketItem(floor: ShopFloor, agentId: string, query: string, spot: string | undefined): {
+  ok: boolean; text: string; label?: string; reserved?: boolean;
+} {
   const basket = floor.baskets.get(agentId);
   if (!basket?.length) return { ok: false, text: "Your basket is empty." };
-  const want = norm(query);
-  const index = basket.findIndex((entry) => norm(entry.item.label).includes(want) || norm(entry.item.category) === want);
-  if (index < 0) return { ok: false, text: "No " + query + " in your basket." };
-  const entry = basket[index]!;
+  const reserved = /^reserved\s+/i.test(query.trim());
+  const want = norm(query.trim().replace(/^reserved\s+/i, "").replace(/\s*\(for [^)]+\)$/i, ""));
+  if (!want) return { ok: false, text: "Name the item you want to return." };
+  const matches = basket.filter(e => (!reserved || e.reserved) && (norm(e.item.label).includes(want) || norm(e.item.category) === want));
+  const exact = matches.filter(e => norm(e.item.label) === want);
+  const options = exact.length ? exact : matches;
+  const regular = options.filter(entry => !entry.reserved);
+  const choices = regular.length ? regular : options;
+  if (choices.length > 1) return { ok: false, text: "Say which purchase to return: " + choices.map(e => e.item.label).join(" or ") + "." };
+  const entry = choices[0];
+  if (!entry) return { ok: false, text: "No " + query + " in your basket." };
+  const section = spot && resolveShopSection(floor, spot)?.id;
+  if (!section || !returnable(entry, section)) {
+    const where = floor.sections.find(s => s.id === entry.sectionId)?.name;
+    return { ok: false, text: "Return that at checkout" + (where && !entry.reserved ? " or " + where : "") + "." };
+  }
+  const index = basket.indexOf(entry);
   restoreEntry(entry, 1);
   entry.qty -= 1;
   if (entry.qty <= 0) basket.splice(index, 1);
   if (!basket.length) floor.baskets.delete(agentId);
-  return { ok: true, label: entry.item.label, text: "You put " + entry.item.label + (entry.reserved ? " back behind the till." : " back on the shelf.") };
-}
-
-/** Total unpaid cost in a shopper's basket. */
-export const basketTotal = (floor: ShopFloor, agentId: string): number =>
-  (floor.baskets.get(agentId) ?? []).reduce((sum, entry) => sum + entry.item.price * entry.qty, 0);
-
-/** Plain-language summary of unpaid items in the shopper's basket for `Holding:`. */
-export function basketHoldingText(floor: ShopFloor, agentId: string): string | undefined {
-  const basket = floor.baskets.get(agentId);
-  if (!basket?.length) return undefined;
-  const items = basket.map((e) => (e.qty > 1 ? e.qty + "x " : "") + e.item.label + " $" + (e.item.price * e.qty)).join(", ");
-  return "shopping basket [unpaid: " + items + " — total $" + basketTotal(floor, agentId) + "]";
-}
-
-/** Settles all unpaid items in the shopper's basket at the checkout till via debit, credit, or cash. */
-export function payBasketAtTill(
-  world: ShopWorldLike, agentId: string, place: ShopPlaceLike, floor: ShopFloor, method: "debit" | "credit" | "cash", acted: ShopActed,
-): string {
-  const basket = floor.baskets.get(agentId);
-  if (!basket?.length) return "Your basket is empty. Pick items from the aisles first.";
-  const me = world.of(agentId);
-  if (norm(me.spot ?? "") !== "checkout") return "Go to the checkout to pay for your basket.";
-  const total = basketTotal(floor, agentId);
-  const account = world.accounts.get(agentId);
-  if (method !== "cash" && !account) return "You have no bank account here.";
-  if (method === "debit" && !findItem(me.items, DEBIT_CARD)) return "You need a debit card to pay by debit card.";
-  if (method === "credit" && !findItem(me.items, CREDIT_CARD)) return "You need a credit card to pay by credit card.";
-  const party = tillOf(place.id);
-  const other = world.accounts.get(party) ?? openAccount();
-  const done = moveMoney({ from: method, to: "place", sum: total }, { items: me.items, account }, other, world.newId("cash"));
-  if (!done.ok) return done.why;
-  me.items = done.items;
-  if (done.account) world.accounts.set(agentId, done.account);
-  if (done.other) world.accounts.set(party, done.other);
-  const bought: string[] = [];
-  for (const entry of basket) {
-    for (let i = 0; i < entry.qty; i += 1) {
-      const owned: Item = world.madeItem({ label: entry.item.label, kind: "goods" }, world.newId(entry.item.label));
-      world.addItem(agentId, owned);
-    }
-    bought.push(entry.reserved
-      ? "reserved " + entry.item.label + (entry.hold?.note ? " (" + entry.hold.note + ")" : "")
-      : (entry.qty > 1 ? entry.qty + "x " : "") + entry.item.label);
-  }
-  floor.baskets.delete(agentId);
-  const cashLeft = findItem(me.items, CASH)?.count ?? 0;
-  const how = method === "cash" ? "in cash" : "by " + method + " card";
-  world.log("bank", {
-    agent: agentId, from: method, to: "place", sum: total, party, thing: "checkout till", action: "pay basket " + how,
-    payment: paymentId(nextPaymentNumber(world.record)), place: place.id, item: bought.join(", "),
-    basketVersion: 1, goods: basket.map(e => ({ label: e.item.label, count: e.qty, unitPrice: e.item.price,
-      reserved: !!e.reserved, ...(e.hold?.note && { note: e.hold.note }) })),
-    sellerBalance: world.accounts.get(party)?.balance ?? total,
-    buyerBalance: method === "cash" ? cashLeft : done.account?.balance ?? 0,
-  });
-  acted(agentId, "pays " + total + " " + how + " for " + bought.join(", ") + " at " + place.name + " (till " + (world.accounts.get(party)?.balance ?? total) + ")");
-  for (const staff of place.setup.staff) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid $" + total + " " + how + " for " + bought.join(", "));
-  return "Paid $" + total + " " + how + ". You now hold: " + bought.join(", ") + ".";
+  return { ok: true, label: entry.item.label, reserved: !!entry.reserved, text: "You put " + entry.item.label + (entry.reserved ? " back behind the till." : " back on the shelf.") };
 }
 
 /** Returns shop-scoped `Things:` enforcing epistemic fog-of-war: hides checkout menu until you walk to checkout,
@@ -383,6 +345,14 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
 export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets): DecisionTargets {
   const options = targets.dependent?.["use.action"]?.options;
   if (!floor || !options) return targets;
+  const section = spot && resolveShopSection(floor, spot)?.id;
+  const giveBack = floor.baskets.get(id)?.filter(e => section && returnable(e, section))
+    .map(e => (e.reserved ? "reserved " : "") + e.item.label);
+  if (giveBack?.length) {
+    for (const [field, values] of [["hand.to", ["shelf"]], ["hand.item", giveBack]] as const) {
+      targets.fields[field] = [...new Set([...(targets.fields[field] ?? []).filter(v => v !== "none"), ...values])];
+    }
+  }
   const actions: string[] = [];
   if (staff) {
     actions.push("set aside <item> for <name>");
