@@ -28,6 +28,7 @@ export interface RoadDrivers {
   drive(car: Drive): DrivenCar | undefined; has(id: string): boolean; drop(id: string): void;
   read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
   free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
+  hideOverlapping(x: number, z: number, heading: number, long: number, wide: number, pad?: number): void;
   enter(car: Drive, dist: number, hidden: boolean, speed?: number, delayed?: boolean): DrivenCar;
 }
 
@@ -201,10 +202,11 @@ export function roadDrivers(): RoadDrivers {
     has: (id) => seen.has(id),
     drop(id) { const c = seen.get(id); if (c) { if (c.cellMinX <= c.cellMaxX) removeFromGrid(c); seen.delete(id); } },
     free: (x, z, heading, long, wide, pad = .08) => !hitsAny(null, x, z, Math.cos(heading), Math.sin(heading), long / 2, wide / 2, pad),
-    read(id, length, open, at) {
-      const car = seen.get(id);
-      return car && !stepping ? readCar(car, length, open, at) : undefined;
+    hideOverlapping(x, z, h, l, w, pad = .08) {
+      const c = Math.cos(h), s = Math.sin(h);
+      for (const o of nearInto(found, x, z, l + w + pad + 2)) if (o.turn >= 0 && !o.hidden && boxOverlap(x, z, c, s, l / 2, w / 2, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) > 0) { o.hidden = true; removeFromGrid(o); }
     },
+    read(id, length, open, at) { const car = seen.get(id); return car && !stepping ? readCar(car, length, open, at) : undefined; },
     enter({ id, place, long, wide, metre, pace, tickSeconds, at, red }, dist, hidden, initialSpeed, delayed = false) {
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick;
       const light = hidden ? Infinity : red(dist, pace);
@@ -246,15 +248,11 @@ export function roadDrivers(): RoadDrivers {
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick, gapLeft = GAP_M * metre;
       // A long closure can put the old slot more than half a lap ahead. Never chase it backwards.
       const wanted = car.delayed && off < 0 ? pace : moved / step + FOLLOW * off;
-      if (car.delayed && off >= 0 && off < 6 * metre) car.delayed = false;
+      if (car.delayed && car.speed > .3 * pace && off >= 0 && off < 6 * metre) car.delayed = false;
       let speed = Math.max(0, Math.min(CATCH_UP * pace, wanted, car.speed + PULL_AWAY_MPS2 * perTick * step));
       let most = Infinity, held = false;
       const light = red(car.dist, car.speed);
-      if (light < Infinity) {
-        speed = Math.min(speed, Math.sqrt(2 * brake * light));
-        most = light;
-        held = light < 2 * metre;
-      }
+      if (light < Infinity) { speed = Math.min(speed, Math.sqrt(2 * brake * light)); most = light; held = light < 2 * metre; }
 
       const baseSpot = at(car.dist), [bx, , bz, bh] = baseSpot, bc = Math.cos(bh), bs = Math.sin(bh);
       const maxSwerve = MAX_SWERVE_M * metre, passPad = PASS_M * metre, sidePad = SIDE_M * metre;
@@ -366,8 +364,10 @@ export function roadDrivers(): RoadDrivers {
           else { way = 0; chosen = tryMove(0, nextSwerve) ?? tryAlt() ?? (nextSwerve = car.swerve, tryMove(0, car.swerve)); }
         }
         if (!chosen) {
-          const shifts = [wantSwerve, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4, -4, 4.8, -4.8]
-            .map((m, i) => Math.max(-maxSwerve, Math.min(maxSwerve, i < 2 ? m : m * metre)))
+          const onInc = nearby.some(o => o !== car && !o.hidden && o.incident && boxOverlap(car.x, car.z, car.cos, car.sin, car.long, car.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, satPad) > 0);
+          if (onInc) car.delayed = true;
+          const shifts = (onInc ? [car.swerve, 0] : [wantSwerve, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4, -4, 4.8, -4.8])
+            .map((m, i) => Math.max(-maxSwerve, Math.min(maxSwerve, onInc || i < 2 ? m : m * metre)))
             .sort((a, b) => Math.abs(a - car.swerve) - Math.abs(b - car.swerve));
           for (const sw of shifts) if (Math.abs(sw - car.swerve) <= 1.5 * metre) {
             const p = tryMove(0, sw); if (p) { chosen = p; nextSwerve = sw; way = 0; break; }

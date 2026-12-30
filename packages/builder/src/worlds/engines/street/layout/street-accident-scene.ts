@@ -361,7 +361,10 @@ export function prepareAccidents(
       if (!drivers || (!hasAcc && !hasActiveDepart(drivers))) return;
       const stepTick = drive ? drive.tick - (renderTick - roadTick) / drive.pace : roadTick;
       const stepScene = hasAcc ? accidentScene(view, road!, stepTick, dtSec, scale, map, drivers, roadTick) : undefined;
-      if (stepScene) blockAccident(drivers, stepScene.poses, scale);
+      if (stepScene) {
+        const handoff = new Set([...stepScene.departUnits.map(u => u.id), ...stepScene.queueHandoffs.map(q => q.id)]);
+        blockAccident(drivers, handoff.size ? stepScene.poses.filter(p => !handoff.has(p.id)) : stepScene.poses, scale);
+      }
       stepAccidentDepart(drivers, view, view.signals, roadTick, tickSeconds, scale, stepScene?.departUnits ?? [], stepScene?.queueHandoffs ?? [], reserved, firstStep);
       syncReserved(reserved, drivers, stepScene?.reserved);
     },

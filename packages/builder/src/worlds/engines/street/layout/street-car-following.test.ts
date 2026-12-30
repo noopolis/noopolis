@@ -97,3 +97,61 @@ test("a car delayed by an incident keeps moving if its slot wraps while waiting 
   }
   assert.ok(pose.dist > distAtGreen + 4, `expected delayed car to move on green, dist ${distAtGreen} -> ${pose.dist}`);
 });
+
+test("a stopped car overlapped by an incident block stays in its lane instead of jumping sideways into oncoming traffic", () => {
+  const drivers = roadDrivers();
+  const car: Drive = { id: "queued", place: 0, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
+    at: d => [d, 0, 0, 0], red: () => Infinity };
+  drivers.begin(0);
+  const pose = drivers.enter(car, 0, false);
+  for (let t = 1; t <= 10; t++) {
+    drivers.begin(t);
+    drivers.block(pose.x + .4, 0, 0, 2.2, 1.0, false, false, 0, true);
+    drivers.drive({ ...car, place: t });
+    assert.ok(Math.abs(pose.swerve) < 0.1, `car must not jump sideways into oncoming lane, swerve=${pose.swerve}`);
+  }
+  for (let t = 11; t <= 22; t++) {
+    drivers.begin(t);
+    drivers.drive({ ...car, place: t });
+  }
+  assert.ok(pose.dist > 5, `car must resume cleanly once incident clears, dist=${pose.dist}`);
+});
+
+test("a car stopped behind an incident keeps delayed across a full slot wrap and drives away on reopening", () => {
+  const drivers = roadDrivers();
+  const length = 30;
+  const car: Drive = { id: "wrapCar", place: 0, length, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
+    at: d => [d, 0, 0, 0], red: () => Infinity };
+  drivers.begin(0);
+  const pose = drivers.enter(car, 0, false);
+  // Hold behind incident long enough for place to pass +half, wrap to negative, pass 0 while stopped, and wrap negative again.
+  for (let t = 1; t <= 50; t++) {
+    drivers.begin(t);
+    drivers.block(6, 0, 0, 2, 1, false, false, 0, true);
+    drivers.drive({ ...car, place: t % length });
+  }
+  const stoppedAt = pose.dist;
+  for (let t = 51; t <= 62; t++) {
+    drivers.begin(t);
+    drivers.drive({ ...car, place: t % length });
+  }
+  assert.ok(pose.dist > stoppedAt + 4, `expected wrapped car to resume immediately, dist ${stoppedAt} -> ${pose.dist}`);
+});
+
+test("hideOverlapping clears an already-hidden live car before a handed-off queue car enters", () => {
+  const drivers = roadDrivers();
+  const at = (d: number) => [d, 0, 0, 0] as const;
+  const live: Drive = { id: "live", place: 10, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8, at, red: () => Infinity };
+  const queued: Drive = { id: "queued", place: 10, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8, at, red: () => Infinity };
+  drivers.begin(0);
+  const livePose = drivers.enter(live, 10, false);
+  drivers.begin(1);
+  drivers.hideOverlapping(10.2, 0, 0, 2, .8, .08);
+  const qPose = drivers.enter(queued, 10.2, false, 0, true);
+  assert.equal(livePose.hidden, true);
+  for (let t = 2; t <= 12; t++) {
+    drivers.begin(t);
+    drivers.drive({ ...queued, place: 10 + t });
+  }
+  assert.ok(qPose.dist > 14, `handed-off queue car must drive away cleanly, dist=${qPose.dist}`);
+});

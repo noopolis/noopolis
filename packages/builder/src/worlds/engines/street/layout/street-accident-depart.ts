@@ -148,8 +148,10 @@ export function stepAccidentDepart(
       id: q.id, place: q.place, length: route.length, pace: q.pace,
       long: size.length * dm, wide: size.width * dm, metre: dm, tickSeconds, open, at, red,
     };
+    const dist = Math.max(0, Math.min(route.length - 0.1, q.dist)), spot = at(dist);
     if (drivers.has(q.id)) drivers.drop(q.id);
-    drivers.enter(drive, Math.max(0, Math.min(route.length - 0.1, q.dist)), false, 0, true);
+    drivers.hideOverlapping(spot[0], spot[2], spot[3], size.length * dm, size.width * dm, 0.1 * dm);
+    drivers.enter(drive, dist, false, 0, true);
     state.handedQueue.add(q.id);
     reserved.delete(q.id);
   }
@@ -166,7 +168,20 @@ export function stepAccidentDepart(
       redAhead(route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, spd),
     );
     const drive: Drive = { id: spec.id, place: spec.startDist, length: route.length, pace, long, wide, metre: dm, tickSeconds, open: true, at, red };
+    // At high fast-forward (60x), sim seconds outpace roadTick; clear an earlier car1 if tow would spawn on top of it.
+    if (spec.kind === "tow") {
+      for (const [uid, u] of state.units) {
+        if (u.spec.kind !== "car1" || u.spec.routeIndex !== spec.routeIndex) continue;
+        if (Math.abs(u.lastDist - spec.startDist) < (u.long + long) * 0.75) {
+          u.done = true; drivers.drop(uid); state.finished.add(uid);
+          hideFlowCar(drivers, uid, u.route, view.driveSide, scale, tickSeconds);
+          state.units.delete(uid);
+        }
+      }
+    }
+    const spot = at(spec.startDist);
     if (drivers.has(spec.id)) drivers.drop(spec.id);
+    drivers.hideOverlapping(spot[0], spot[2], spot[3], long, wide, 0.1 * dm);
     drivers.enter(drive, spec.startDist, false, 0, true);
     state.units.set(spec.id, { spec, route, pace, long, wide, at, lastDist: spec.startDist, done: false });
   }
