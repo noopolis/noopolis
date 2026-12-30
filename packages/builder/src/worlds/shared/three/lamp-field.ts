@@ -195,7 +195,8 @@ float nightRoof(highp vec2 p){
 float wallLamp(highp vec3 p,vec3 N){
   highp vec2 before=p.xz+N.xz*${glsl(FRONT)};
   vec4 s=lampsNear(before);
-  s.z*=1.-nightRoof(before);
+  // The foot of a vault looks out of its hall: its own spot counts too.
+  s.z*=1.-max(nightRoof(before),nightRoof(p.xz));
   vec2 way=s.xy+N.xz*${glsl(FRONT)};
   float rise=p.y-lightFloor-s.w-${glsl(FIELD_HEIGHT)},d2=dot(way,way);
   float front=clamp(dot(N.xz,way)/sqrt(d2+rise*rise+.04)*.8+.2,0.,1.);
