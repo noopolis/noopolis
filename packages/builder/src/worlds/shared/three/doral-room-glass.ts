@@ -22,9 +22,39 @@ export const ROOM_GLASS = `
   // Under the canopy and at the lobby door every room is lit, elsewhere only some, and weaker
   float lobby = smoothstep(-46.0, -42.0, at.x) * (1.0 - smoothstep(-10.0, -6.0, at.x)) * smoothstep(-24.0, -20.0, at.z) * (1.0 - smoothstep(24.0, 28.0, at.z));
   float lit = mix(step(0.55, dice) * 0.08, 0.60 + 0.5 * dice, lobby) * uDoralLampGain * (1.0 - 0.75 * uDoralSunStrength);
-  float rim = pow(1.0 - way.z, 3.0), sky = 0.6 + 0.8 * doralNoise(at.xy * 0.35 + at.z * 0.35);
-  gl_FragColor.rgb *= mix(1.0, 0.45, lobby) * (0.75 + 1.6 * rim) * sky;
-  // The low sun is behind the roofs: flat panes mirror the rose sky.
-  gl_FragColor.rgb += vec3(0.075, 0.056, 0.050) * (0.25 + rim) * sky * (1.0 - lobby) * (1.0 - smoothstep(0.30, 0.90, uDoralSunStrength)) * (1.0 - uDoralNight);
+  vec3 ray = reflect(look, out3);
+  float rim = pow(1. - clamp(way.z, 0., 1.), 3.);
+  float horizon = smoothstep(-.16, .20, ray.y + .06 * doralNoise(ray.xz * 11.));
+  vec3 sky = mix(vec3(.18,.14,.115), vec3(.14,.25,.42), smoothstep(.30, .90, uDoralSunStrength));
+  vec3 reflection = mix(vec3(.032,.042,.028), sky, horizon);
+  float glass = .18 + .48 * rim;
+  vec3 room = gl_FragColor.rgb * .34 + vec3(.020,.017,.014) * (.70 + .50 * dice);
+  gl_FragColor.rgb = mix(room, reflection, glass) * (1. - .94 * uDoralNight);
   gl_FragColor.rgb += lit * (vec3(0.030, 0.014, 0.005) + vec3(0.30, 0.125, 0.035) * glow + vec3(1.9, 0.85, 0.24) * bulb);
 `;
+
+// The facade uses city units. Trace the view through a ten centimetre reveal,
+// then move to the separate curtain plane. The reflected ray stays at the pane.
+export const VILLA_WINDOW = `if(facadeMode<-.5){
+  vec2 slope = vt.xy / vt.z;
+  vec2 glassAt = q - slope * (.10 / 2.4);
+  vec2 rim = hf - abs(glassAt);
+  if(min(rim.x,rim.y)<0.) return wallBase * (glassAt.y < -hf.y ? 1.08 : glassAt.y > hf.y ? .53 : .74);
+  vec2 clothAt = glassAt - slope * (.18 / 2.4);
+  float suite = rand(seed,col,k+19.), draws = rand(seed,col,k+43.);
+  float fold = .83 + .105*cos(68.*clothAt.x) + .06*cos(129.*clothAt.x+.7);
+  float edge = (.34 + .55*draws) * hf.x;
+  float cotton = step(.26,suite)*smoothstep(edge-.008,edge+.008,abs(clothAt.x));
+  vec2 backAt = glassAt - slope * 1.5;
+  float pool = lit ? exp(-7.*dot(backAt,backAt)) : 0.;
+  vec3 room = mix(vec3(.184,.168,.143)*(.82+.24*suite),vec3(.417,.389,.325)*fold,cotton);
+  room *= mix(vec3(1.),lit ? vec3(.92,.67,.46) : vec3(.19,.21,.23),nightGlow);
+  room += warm*pool*(1.-cotton)*(.08+.94*nightGlow);
+  vec3 ray = reflect(-V,N);
+  float horizon = smoothstep(-.11,.11,ray.y + .038*sin(dot(ray,frame[0])*16.));
+  vec3 skyLift = mix(vec3(.13,.19,.27),vec3(.24,.17,.14),sunGrade.y);
+  vec3 mirror = mix(vec3(.12,.16,.11),sunSkyTint*.55+skyLift,horizon);
+  float fresnel = .28+.54*pow(1.-clamp(vt.z,0.,1.),3.);
+  vec3 pane = mix(room,mirror,fresnel*(1.-.91*nightGlow));
+  return mix(dayGlass,pane*(.81+.19*smoothstep(0.,.016,min(rim.x,rim.y))),obs);
+}`.replace(/\s+/g, " ");

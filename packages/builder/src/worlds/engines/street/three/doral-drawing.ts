@@ -5,11 +5,11 @@ import type { MapBuilding, MapWay } from "../layout/city-map-data.ts";
 import { WAY_CYCLE_LANE, WAY_ONEWAY } from "../layout/city-map-format.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { Rgb } from "./city-backdrop-sink.ts";
-import { villaFinish } from "./doral-villas.ts";
+import { VILLAS, villaFinish, villaPoint } from "./doral-villas.ts";
 import { lagoonRoad } from "./doral-lagoon.ts";
 import { drawDoralDetail } from "./city-doral-detail.ts";
 import { doralLawnGround } from "./city-doral-lawn.ts";
-import { doralHall } from "./doral-hall-people.ts";
+import { doralHall, type HallPeople } from "./doral-hall-people.ts";
 
 /** Pixels a unit from which its near tiles draw. */
 const DETAIL_FROM = 1.5;
@@ -55,10 +55,25 @@ const venueSpans = (venues: ReadonlyMap<string, StreetBuilding>, taken: readonly
   }));
 
 export async function doralParts() {
-  const { DoralScene, hallSpot } = await loadDoralScene();
+  const { DoralScene, hallSpot, foyerSpot, FOYER_GUESTS } = await loadDoralScene();
+  const seated = doralHall(hallSpot);
+  function hall(...args: Parameters<typeof seated>): HallPeople | undefined {
+    const centre = foyerSpot(args[0]);
+    if (!centre) return seated(...args);
+    const unit = 1 / 2.4;
+    return { agents: new Set<string>(), figures: FOYER_GUESTS.map(([x, z, angle, suit], i) => ({
+      id: "foyer." + i, unit, room: 1, stride: 0, act: "stand",
+      x: centre[0] + x * unit, y: centre[1] + .045 * unit, z: centre[2] + z * unit,
+      ahead: Math.cos(angle * Math.PI / 180), across: Math.sin(angle * Math.PI / 180),
+      formal: suit, among: people => people.filter(p => p.id === suit),
+    })) };
+  }
   return {
-    villaFinish, detail: drawDoralDetail, lagoonRoad, detailFrom: DETAIL_FROM, halfWidth, markings, lawns: doralLawnGround, venueSpans, hall: doralHall(hallSpot),
-    nightGlows(glow: (x: number, z: number, reach: number, peak: number) => void): void { for (const g of GLOWS) glow(...g); },
+    villaFinish, detail: drawDoralDetail, lagoonRoad, detailFrom: DETAIL_FROM, halfWidth, markings, lawns: doralLawnGround, venueSpans, hall,
+    nightGlows(glow: (x: number, z: number, reach: number, peak: number) => void): void {
+      for (const g of GLOWS) glow(...g);
+      for (const [, , step] of VILLAS) glow(...villaPoint(step), 1.67, 82);
+    },
     scene: (renderer: ConstructorParameters<typeof DoralScene>[0]) => new DoralScene(renderer),
   };
 }

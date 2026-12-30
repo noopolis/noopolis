@@ -84,7 +84,6 @@ vec3 worldPoint(vec3 p) {
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }`;
-
 // Per-instance attributes (28 floats): place/scale, heading/stride, ink, room, deformation, gait, palette, idle frame.
 export const trafficInstanceFloats = 28;
 export const trafficAttributes = `in vec4 itemAtScale; in vec3 itemTurnStep; in vec3 itemInk; in float itemRoom;
@@ -95,7 +94,6 @@ const bool trafficPass=false;
 uniform bool trafficPass;
 #endif
 ${trafficWorldPointShader}`;
-
 // A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
 // slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour). On a model a negative green is a
 // view out through glazing (city-solids.ts outlook), lit by the sky outside (lamp flag 3).
@@ -126,7 +124,6 @@ void sceneInk(vec3 color) {${cabinInkChunk}
   lampFlag=leaf?-1.:view?3.:glass?5.:coat?4.:ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
-
 // The first s of each 4x4 block fade in, the last (1-s) fade out (map-tiles-fade.ts).
 export const lodFadeChunk = `uniform float lodFade; uniform vec2 lodOrigin;
 const float LOD_ORDER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -139,7 +136,6 @@ bool lodHidden(float share){
   return share>=0. ? lodOrder()>=share : lodOrder()<1.+share;
 }
 bool lodHidden(){return lodHidden(lodFade);}`;
-
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
 // storeys above would cast over the whole room. Needs the sun and daylight uniforms.
@@ -221,7 +217,12 @@ void main(){
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
 #ifndef AUTHORED_SURFACE
   float garden=roofCover-${GARDEN_TAG}.,cover=garden<-.5?roofCover:0.,finish=cover-${FINISH_OFFSET}.; // A garden wall is plain paint but for Rome close up.
+#ifdef ROOF_TILES
+  vec3 ink=cover>.5 && cover<1.5 ? inkBase : (cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover,N.y) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit));
+  if(finish<.5&&isTraffic<.5&&lampFlag<.5&&indoorLit<.5&&inkBase.r>1.45*inkBase.g&&inkBase.g>1.24*inkBase.b&&cover>.5&&cover<1.5) ROOF_TILES
+#else
   vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover,N.y) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
+#endif
 #ifndef MODERN_ONLY
   if(cover>6.5 && finish<.5) ink=romeRoof(inkBase,lightPoint); // Rome in the Detailed look (rome-roofs.ts).
   if(ancientMaterial>.5 && finish>.5) {
@@ -245,6 +246,9 @@ void main(){
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5&&lampFlag<3.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
+#ifdef RESORT_GROUNDS
+  if(isTraffic<.5&&indoorLit<.5&&lampFlag<.5&&sunReceive>.5){float loC=min(inkBase.r,min(inkBase.g,inkBase.b)),hiC=max(inkBase.r,max(inkBase.g,inkBase.b));if(loC>.42&&hiC-loC<.26)shaded=mix(shaded,vec3(1.10,.99,.81)*dot(shaded,vec3(.3,.6,.1)),sunGrade.y*(1.-nightGlow));}
+#endif
 #ifndef AUTHORED_SURFACE
   if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofPhotoShade(shaded,roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis),ink,lightPoint,N.y,cover,shadowVis);
 #endif
@@ -328,22 +332,17 @@ void main(){
 // Sky over a lit surface: cloud shadows (red), wet darkening (green), and horizon air or haze.
 // With skyAir.z > 0 it fades toward the sky table and low deck; by night (skyShade.z) it only lightens.
 export function skyVertexChunk(glsl3: boolean): string {
-  return `uniform vec4 skyShadowFrame;
-uniform vec3 skyShadowSlope;
-uniform vec4 skyHazeAxis;
-${glsl3 ? "out" : "varying"} vec4 skyCoord;
-${glsl3 ? "out" : "varying"} vec3 skyWorld;
+  return `uniform vec4 skyShadowFrame; uniform vec3 skyShadowSlope; uniform vec4 skyHazeAxis;
+${glsl3 ? "out" : "varying"} vec4 skyCoord; ${glsl3 ? "out" : "varying"} vec3 skyWorld;
 void skyVertex(vec3 p){
   vec2 q=p.xz-skyShadowSlope.xy*(p.y-skyShadowSlope.z);
   skyCoord=vec4((q-skyShadowFrame.xy)*skyShadowFrame.zw,dot(skyHazeAxis.xyz,p)+skyHazeAxis.w,p.y-skyShadowSlope.z);
   skyWorld=p;
 }`;
 }
-
 // The sky's colour along a direction, from its table: bearing from the sun across, elevation (as its square root) up.
 export function skyLookupChunk(glsl3: boolean): string {
-  return `uniform sampler2D skyTable;
-uniform vec4 skySun;
+  return `uniform sampler2D skyTable; uniform vec4 skySun;
 vec3 skyLookup(vec3 d){
   float v=sqrt(asin(clamp(d.y,0.,1.))/1.5707963);
   vec2 h=d.xz/max(length(d.xz),1e-5),s=skySun.xz/max(length(skySun.xz),1e-5);
@@ -351,7 +350,6 @@ vec3 skyLookup(vec3 d){
   return ${glsl3 ? "texture" : "texture2D"}(skyTable,vec2((u*${SKY_COLS - 1}.+.5)/${SKY_COLS}.,(v*${SKY_ROWS - 1}.+.5)/${SKY_ROWS}.)).rgb;
 }`;
 }
-
 export function skyDeckChunk(): string {
   return `uniform vec4 skyDeck; uniform vec4 skyDeckBelow; uniform vec4 skyDeckAbove;
 float deckHidden(vec3 p,vec3 e,bool above){

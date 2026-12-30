@@ -3,6 +3,7 @@ import { distanceWheels } from "./street-car-wheels.ts";
 import { BoxGeometry, BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3, type Material } from "three";
 import { loadModelFile } from "#body-models";
 import { STREET_CAR_IDS, type StreetCarId } from "./street-car-catalog.ts";
+import { panelNormal } from "./street-car-doors.ts";
 import { clearCarPart, type CloseCarParts, RIGHT_STRIP_PART, STRIP_PART, streetCarPart } from "./street-car-paint.ts";
 
 export type CarLod = "close" | "near" | "mid" | "far";
@@ -61,7 +62,8 @@ function widen(at: Vector3, normal: Vector3, row: number, width: TrueWidth): voi
   at.x = Math.abs(at.x) >= half ? at.x + side * half * (grow - 1) : at.x * grow;
 }
 
-function join(meshes: readonly Piece[], width?: TrueWidth): BufferGeometry {
+function join(meshes: readonly Piece[], width?: TrueWidth, id?: StreetCarId): BufferGeometry {
+  const paint = streetCarPart("car_paint");
   let corners = 0, count = 0;
   for (const { geometry } of meshes) { corners += geometry.getAttribute("position").count; count += geometry.getIndex()?.count ?? geometry.getAttribute("position").count; }
   const position = new Float32Array(corners * 3), normal = new Int8Array(corners * 4), part = new Uint8Array(corners), index = new Uint32Array(count), v = new Vector3(), side = new Vector3();
@@ -76,6 +78,7 @@ function join(meshes: readonly Piece[], width?: TrueWidth): BufferGeometry {
       if (row === RIGHT_STRIP_PART) v.x += Math.sign(v.z) * TO_RIGHT;
       side.fromBufferAttribute(n, k).transformDirection(matrixWorld);
       if (width) widen(v, side, row, width);
+      if (id && row === paint) panelNormal(id, v, side);
       v.toArray(position, at * 3);
       v.copy(side).multiplyScalar(127);
       normal.set([Math.round(v.x), Math.round(v.y), Math.round(v.z)], at * 4);
@@ -156,7 +159,7 @@ export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boo
     sign.computeVertexNormals();
     body.push({ geometry: sign, matrixWorld: new Matrix4().makeTranslation(0, 1.503, -.23), row: streetCarPart("car_taxi") });
   }
-  const model = { body: join(body, width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
+  const model = { body: join(body, width, id), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
   if (more) {
     omitDoorTubes(model.body, id, streetCarPart("car_trim"));
     // The paint takes light from the street like the ordinary shell. Its first
