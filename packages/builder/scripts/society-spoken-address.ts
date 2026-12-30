@@ -6,6 +6,23 @@ const family = {
   father: ["father", "dad", "papa", "daddy", "padre"],
 };
 
+// Ordinary acknowledgments often run straight into a name. Keep the
+// lead-in anchored to a new clause, so "I'll say thanks to Ana" and
+// "my great idea for Ana" do not pick a recipient.
+const salutation = /(?:^|[.!?,—¡¿]\s*)(?:hey|hello|hi|good (?:morning|evening|night)|morning|thank you|thanks|okay|ok|sure(?: thing)?|alright|all right|yes|no|please|great(?: idea)?|got it|gotcha|sounds good|fine|right|of course|perfect|hola|gracias|dale|bueno|si|claro|listo)$/u;
+const relative = (word: string) => [...family.mother, ...family.father].includes(word);
+
+function jointCall(lead: string, tail: string) {
+  // Only pair family titles used together as a greeting. A sentence
+  // about the parents, e.g. "Mom and Dad are coming", is not one.
+  const last = /^(?:and|y)\s+([\p{L}]+)(?=[.!?,—:]|$)/u.exec(tail);
+  if (last?.[1] && relative(last[1]) && (!lead || salutation.test(lead) || /[.!?,—¡¿]$/u.test(lead))) return true;
+  const first = /(?:^|\s)([\p{L}]+)\s+(?:and|y)$/u.exec(lead);
+  if (!first?.[1] || !relative(first[1]) || (tail && !/^[.!?,—:]/u.test(tail))) return false;
+  const intro = lead.slice(0, first.index).trimEnd();
+  return !intro || salutation.test(intro) || /[.!?,—¡¿]$/u.test(intro);
+}
+
 /** Direct attention is stronger than audibility. Only treat a name or
  * title as a call when it stands apart, follows a greeting, or leads a
  * request. A possessive, a report and an embedded quote are mentions. */
@@ -23,8 +40,9 @@ export function callsByName(text: string, name: string, handle: string | undefin
     if (!names.has(word)) continue;
     const lead = before.trimEnd();
     const tail = plain.slice(m.index + word.length).trimStart();
-    const greeting = /(?:^|[.!?,—¡¿]\s*)(?:hey|hello|hi|good morning|morning|thank you|thanks|okay|ok|sure|alright|yes|no|please|hola|gracias|dale|bueno|si)$/u.test(lead);
-    if (!greeting && lead && !/[.!?,—¡¿]$/u.test(lead)) continue;
+    if (relative(word) && jointCall(lead, tail)) return true;
+    const closing = /(?:^|\s)(?:right away|right now|in a minute|see you later|good night)$/u.test(lead);
+    if (!salutation.test(lead) && !closing && lead && !/[.!?,—¡¿]$/u.test(lead)) continue;
     if (/^,\s*(?:and|or|y|o)\s+/u.test(tail)) continue;
     if (!tail || /^[,!?—:]/u.test(tail) || /^\.(?!\.)/u.test(tail)
       || /^(?:(?:can|could|would|will|did|do|are|have) you\b|please\b|mira\b|podes\b|puedes\b)/u.test(tail)) return true;

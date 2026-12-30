@@ -64,3 +64,14 @@ it("only reacts to an inferred call if the name was still audible before departu
   expect(listen("Diego, " + long + "?")).toMatchObject({ heard: { band: "partial", called: true }, calls: ["diego:called"] });
   expect(listen(long + "?", "diego")).toMatchObject({ heard: { band: "partial", called: true }, calls: ["diego:called"] });
 });
+
+it("recognizes a greeting or acknowledgment without turning a report into a call", () => {
+  const parents = [{ id: "p", title: "mother" }, { id: "q", title: "father" }] as const;
+  const call = (text: string, id: string) => callsByName(text, id === "p" ? "Mina" : "Lou", undefined, id, parents);
+  for (const words of ["Mom and Dad!", "Thanks Mom and Dad!", "Mamá y Papá, ¿qué hora es?", "Hey Dad and Mum."])
+    for (const id of ["p", "q"]) expect(call(words, id), words).toBe(true);
+  for (const words of ["Mom and Dad are leaving.", "Thank Mom and Dad.", "I'll call Mom and Dad.", "Sounds good for Mum.", "Great idea for Dad!"])
+    for (const id of ["p", "q"]) expect(call(words, id), words).toBe(false);
+  for (const words of ["Alright Mina!", "All right Mina.", "Got it Mina!", "Sure thing Mum!", "I'm on it right away Mom.", "Great idea Mina!", "Sounds good Mina."])
+    expect(call(words, "p"), words).toBe(true);
+});
