@@ -3,8 +3,7 @@ import { test } from "vitest";
 import { bodyLookResolver, sceneLayout } from "@noopolis/model";
 import { loadStreetData, streetSceneModel } from "../src/worlds/contract/index.ts";
 import { cityCamera } from "../src/worlds/manifest.ts";
-import { captureWorldUrl } from "./capture-helpers.ts";
-import { captureZoomScale, landingShotUrl, scaleCaptureZoom, societyForCity } from "./landing-capture-page.ts";
+import { captureWorldUrl, captureZoomScale, landingShotUrl, scaleCaptureZoom, societyForCity } from "./landing-capture-page.ts";
 import { LANDING_SHOTS, sampleCameraPath } from "./landing-shots.ts";
 
 test("captureZoomScale restores full-map camera scale for cities with an urban-core opening frame", async () => {

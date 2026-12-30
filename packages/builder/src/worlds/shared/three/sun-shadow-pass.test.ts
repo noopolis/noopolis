@@ -307,3 +307,30 @@ test("reuses static shadow map across small yaw sway inside the covered frustum 
   assert.equal(stub.renders, 2, "zooming in tightens and re-renders the shadow map");
   pass.dispose();
 });
+
+test("reuses overview shadow map across sub-texel live sun drift when look is automatic, not when pinned", () => {
+  pinQuality("medium");
+  const prevLoc = globalThis.location, prevStor = globalThis.localStorage;
+  const view = makeView(0.25, 390, 844), sun = clearDawnSun(), casters = [makeCaster()];
+  const [dx, dy, dz] = sun.shadowDirection;
+  const drifted = { ...sun, shadowDirection: [dx + 0.002, dy, dz - 0.002] as [number, number, number] };
+  try {
+    Object.defineProperty(globalThis, "location", { value: { search: "" }, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {}, removeItem() {} }, configurable: true });
+    const autoStub = makeStubRenderer(), autoPass = new SunShadowPass(autoStub.renderer);
+    autoPass.render(sun, view, 2000, casters, "city");
+    autoPass.render(drifted, view, 2000, casters, "city");
+    assert.equal(autoStub.renders, 1, "automatic overview ignores sub-texel live sun drift");
+    autoPass.dispose();
+
+    Object.defineProperty(globalThis, "location", { value: { search: "?look=current" }, configurable: true });
+    const pinStub = makeStubRenderer(), pinPass = new SunShadowPass(pinStub.renderer);
+    pinPass.render(sun, view, 2000, casters, "city");
+    pinPass.render(drifted, view, 2000, casters, "city");
+    assert.equal(pinStub.renders, 2, "pinned look re-renders on any sun angle change");
+    pinPass.dispose();
+  } finally {
+    Object.defineProperty(globalThis, "location", { value: prevLoc, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: prevStor, configurable: true });
+  }
+});

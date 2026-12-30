@@ -124,7 +124,7 @@ export class SunShadowPass {
   private depthTexture: DepthTexture | null = null;
   private mapSize = 0;
   private lastKey = "";
-  private covered: { key: string; minR: number; maxR: number; minU: number; maxU: number; nearL: number; farL: number; span: number } | null = null;
+  private covered: { key: string; baseKey: string; lx: number; ly: number; lz: number; minR: number; maxR: number; minU: number; maxU: number; nearL: number; farL: number; span: number } | null = null;
   private hasRendered = false;
   private deferred = false;
 
@@ -221,9 +221,10 @@ export class SunShadowPass {
     u.sunShadowMap.value = this.depthTexture!;
 
     const hasInstanced = casters.some((c) => c.instanced && !c.still) || !!people;
-    const fullKey = `${size}|${fit.key}|${casterSig}`, staticKey = `${size}|${casterSig}|${fit.sunKey}`;
+    const baseKey = `${size}|${casterSig}`, fullKey = `${size}|${fit.key}|${casterSig}`, staticKey = `${baseKey}|${fit.sunKey}`;
     const c = this.covered;
-    if (!hasInstanced && (fullKey === this.lastKey || (this.hasRendered && c?.key === staticKey
+    const sameSun = c && (c.key === staticKey || (!chosenLook() && fit.span > 400 && c.baseKey === baseKey && fit.lx * c.lx + fit.ly * c.ly + fit.lz * c.lz >= 0.99999));
+    if (!hasInstanced && (fullKey === this.lastKey || (this.hasRendered && sameSun
       && fit.minR >= c.minR && fit.maxR <= c.maxR && fit.minU >= c.minU && fit.maxU <= c.maxU
       && fit.reqNearL <= c.nearL && fit.minL >= c.farL && fit.span >= c.span * 0.85))) return;
     // The projected depth and bias must belong to the texture we actually rendered.
@@ -231,7 +232,8 @@ export class SunShadowPass {
     u.sunShadowParams.value[3] = fit.bias;
     this.lastKey = hasInstanced ? "" : fullKey;
     this.covered = hasInstanced ? null : {
-      key: staticKey, minR: fit.boxMinR, maxR: fit.boxMaxR, minU: fit.boxMinU, maxU: fit.boxMaxU,
+      key: staticKey, baseKey, lx: fit.lx, ly: fit.ly, lz: fit.lz,
+      minR: fit.boxMinR, maxR: fit.boxMaxR, minU: fit.boxMinU, maxU: fit.boxMaxU,
       nearL: fit.nearL, farL: fit.farL, span: fit.span,
     };
 
@@ -368,7 +370,7 @@ export class SunShadowPass {
     const sunKey = `${Lx.toFixed(4)},${Ly.toFixed(4)},${Lz.toFixed(4)}`;
     const key = `${Math.round(cx * 10)},${Math.round(cy * 10)},${Math.round(span * 10)},${Math.round(depth * 10)},${sunKey}`;
     return {
-      bias: worldBias / depth, key, sunKey, minR, maxR, minU, maxU, minL, reqNearL, nearL, farL, span,
+      bias: worldBias / depth, key, sunKey, lx: Lx, ly: Ly, lz: Lz, minR, maxR, minU, maxU, minL, reqNearL, nearL, farL, span,
       boxMinR: cx - span * 0.5, boxMaxR: cx + span * 0.5, boxMinU: cy - span * 0.5, boxMaxU: cy + span * 0.5,
     };
   }

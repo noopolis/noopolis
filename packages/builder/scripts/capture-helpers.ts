@@ -5,7 +5,9 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, type Society } from "@noopolis/model";
+import { captureWorldUrl } from "./landing-capture-page.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
+export { captureWorldUrl };
 
 const execFileAsync = promisify(execFile);
 
@@ -139,18 +141,6 @@ export async function paintCaptureLighting(page: Page, minute: number): Promise<
     () => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0",
     { timeout: 120_000 },
   ).catch(() => {});
-}
-
-export function captureWorldUrl(
-  origin: string,
-  projectId: string,
-  { look, capture, params: extra = {} }: Pick<OpenCaptureOptions, "look" | "capture" | "params"> = {},
-): string {
-  const params = new URLSearchParams({ project: projectId, ...(process.env.NOOPOLIS_SWIFTSHADER ? {} : { quality: "high" }) });
-  params.set("look", look ?? "current");
-  if (capture) params.set("capture", capture);
-  for (const [key, value] of Object.entries(extra)) params.set(key, value);
-  return `${origin}canvas/?${params}#world`;
 }
 
 export async function openWorldForCapture(
