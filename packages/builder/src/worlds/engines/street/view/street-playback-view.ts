@@ -28,7 +28,7 @@ import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
+import { bodyCrowns, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -294,7 +294,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
-      if (mapTiles.pending) queue();
+      if (mapTiles.pending && !mapTiles.asyncOnly) queue();
     }
     live.paint(cut);
     heatmap.draw(camera, ratio);
@@ -312,10 +312,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (cameraDirty) { cameraDirty = false; redrawCamera(); }
     else paint();
   });
-  function queue(cameraChanged = false): void {
-    cameraDirty ||= cameraChanged;
-    repaint.queue(cameraChanged);
-  }
+  function queue(cameraChanged = false): void { cameraDirty ||= cameraChanged; repaint.queue(cameraChanged); }
+  const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue())];
   const view: StreetPlayback = {
     walkers: () => traffic,
     agentPose: live.agentPose,
@@ -380,6 +378,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     },
     dispose() {
       disposed = true;
+      for (const stop of stopAsyncWatch) stop();
       repaint.cancel();
       cancelAnimationFrame(hoverRaf);
       hoverAbort.abort();

@@ -31,7 +31,7 @@ test("the first frame preserves every landmark and the destination tracks straig
   }
 });
 
-test("a cut still raises the veil and swaps behind it when the first animation frame arrives late", () => {
+test.each([[230, 100], [500, 16]])("a cut swaps behind the veil when the first frame arrives after %i ms", (delay, step) => {
   const frames: FrameRequestCallback[] = [];
   const origRaf = globalThis.requestAnimationFrame, origCancel = globalThis.cancelAnimationFrame;
   const origDoc = globalThis.document;
@@ -61,12 +61,12 @@ test("a cut still raises the veil and swaps behind it when the first animation f
     let finished = 0;
     const plan = { kind: "cut" as const, durationMs: 280, distance: 100, travelScreens: 2, cruiseScale: 1, arcDepth: 0 };
     flight.start((t) => poses.push(t), () => { finished++; }, plan);
-    const late = performance.now() + 500;
+    const late = performance.now() + delay;
     frames.shift()?.(late);
     assert.ok(Math.max(0, ...fades) > 0.9, "cut veil reaches peak opacity even on a late frame");
     assert.deepEqual(poses, [1]);
     assert.equal(finished, 0);
-    frames.shift()?.(late + 16);
+    frames.shift()?.(late + step);
     assert.equal(finished, 1);
     assert.equal(dataset["cameraTransitionLast"], "cut");
   } finally {

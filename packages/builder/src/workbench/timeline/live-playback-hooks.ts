@@ -3,12 +3,12 @@
 // that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
+import { compileSession, findCachedSessionBySource, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
-import { readCheckpoint, savedCrowdStart } from "./session-resume.ts";
+import { clearSavedSessionInput, readCheckpoint, readSavedSessionInput, resolveSessionInput, savedCrowdStart, saveSessionInput } from "./session-resume.ts";
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
@@ -65,7 +65,20 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const compile = async (): Promise<PreparedInput> => {
       const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
       const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
-      const result = await compileSession(world, early, start);
+      const readSaved = async () => {
+        const stored = await readSavedSessionInput(world.id);
+        if (stored || !saved?.source) return stored;
+        const cached = await findCachedSessionBySource(saved.source);
+        return cached?.key && cached.input ? { source: saved.source, key: cached.key, input: cached.input } : undefined;
+      };
+      const result = await resolveSessionInput(
+        world,
+        saved,
+        readSaved,
+        () => compileSession(world, early, start),
+        () => compileSession(world, undefined, start, true),
+        (migrated, stamp) => { void saveSessionInput(world.id, world, migrated, Promise.resolve(stamp)).catch(() => {}); },
+      );
       if (open && !saved && !document.hidden) await drawn;
       return result;
     };
@@ -85,6 +98,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
   // A reset during the first compile applies to the whole session as soon as it arrives.
   function restart(): void {
     came.current.from = 0;
+    void clearSavedSessionInput(world.id).catch(() => {});
     if (compiling) reset.current = world.id;
     if (prepared) setPrepared(restartSession(prepared));
   }

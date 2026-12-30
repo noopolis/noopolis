@@ -59,6 +59,8 @@ describe.skipIf(!driver)("V33 Systems overview, Services and Interventions", () 
     await form.getByLabel("Minutes between forecasts").fill("60");
     await shot(page, "desktop-services-weather");
     await form.getByRole("button", { name: "Apply and restart" }).click();
+    // Wait for input checking to finish before reading alerts: the dock stays aria-busy="false" while Checking... runs.
+    await form.getByRole("button", { name: "Checking…" }).waitFor({ state: "detached", timeout: 90_000 });
     // The run restarts on the saved forecast: the same row now reads it from the project (rain is the first step).
     await page.locator(".live-dock[aria-busy=\"false\"]").waitFor({ state: "attached", timeout: 120_000 });
     assert.deepEqual(await page.getByRole("alert").allInnerTexts(), [], "the form reports no error");

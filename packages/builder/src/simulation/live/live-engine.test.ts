@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { RECORD_WORKER_SHIM } from "./live-engine.ts";
+import { CHECK_WORLD_TIMEOUT_MS, RECORD_WORKER_SHIM } from "./live-engine.ts";
 
 interface Message { type: string; events?: { kind: string }[]; tick?: number | { events: { kind: string }[] } }
+
+test("checkWorldInput allows at least 60 seconds for large city workers to open", () => {
+  assert.ok(CHECK_WORLD_TIMEOUT_MS >= 60_000);
+});
 
 test("the world worker records every event but sends the page no boarding or alighting", () => {
   const posted: Message[] = [], recorded: Message[] = [];
