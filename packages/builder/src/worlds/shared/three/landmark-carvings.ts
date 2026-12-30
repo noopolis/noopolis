@@ -174,7 +174,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
           uv[k * 2 + 1] = packUint16(tex.getY(i));
         }
         tint[k * 4] = finish;
-        tint[k * 4 + 1] = Math.round(skyOf(id, v.y) * 255);
+        tint[k * 4 + 1] = Math.round(skyOf(id, v.y) * (!tan && light ? light.getX(i) : 1) * 255);
         tint[k * 4 + 2] = seed;
         tint[k * 4 + 3] = 254;
       }

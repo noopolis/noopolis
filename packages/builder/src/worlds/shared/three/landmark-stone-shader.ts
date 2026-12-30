@@ -202,7 +202,7 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=1.-(.20+.12*recess)*dirt-.35*seam-.19*recess;
     c=mix(c,vec3(dot(c,vec3(.30,.57,.13))),dirt);
   }else if(kind==PLASTER||kind==RELIEF){
-    c=weathered(c,wall,n,.4);
+    c=weathered(c,kind==RELIEF?vec2(vOwn.x+vOwn.z,vOwn.y):wall,n,kind==RELIEF?.16:.4);
   }else if(kind==STATUE){
     float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
     c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
@@ -253,13 +253,14 @@ void main(){
   float seed=float(vKind.y);
   vec3 N=normalize(vNormal),own=normalize(vOwnNormal),V=towardEye(skyWorld);
   if(abs(vCastTangent.w)>.5){
-    vec3 T=normalize(vCastTangent.xyz-own*dot(own,vCastTangent.xyz));
-    vec3 B=cross(own,T)*sign(vCastTangent.w);
-    vec4 texel=${portraitSample}texture(castNormal,vCastUV);
-    vec3 relief=texel.rgb*2.-1.;
-    own=normalize(mat3(T,B,own)*relief);
-    N=normalize(mat3(modelMatrix)*own);
-  }
+    vec3 rawT=vCastTangent.xyz-own*dot(own,vCastTangent.xyz);
+    float tl=dot(rawT,rawT);
+    if(tl>1e-5){
+      vec3 T=rawT*inversesqrt(tl),B=cross(own,T)*sign(vCastTangent.w);
+      vec3 relief=(${portraitSample}texture(castNormal,vCastUV)).rgb*2.-1.;
+      own=normalize(mat3(T,B,own)*relief);
+      N=normalize(mat3(modelMatrix)*own);
+    }}
   float reliefLight=1.;
   if(kind==FLUTE){
     own=fluteNormal(own,reliefLight);

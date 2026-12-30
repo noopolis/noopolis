@@ -172,6 +172,20 @@ it("fits both tower gable reliefs on the square-facing pediments within the phon
       expect(Math.abs(bounds.max.y - 5.2)).toBeLessThan(.03);
       expect(bounds.max.x - bounds.min.x).toBeGreaterThan(22.5);
       expect(bounds.max.x - bounds.min.x).toBeLessThan(23.1);
+      if (name === "german-gable") {
+        expect(bounds.max.z).toBeGreaterThanOrEqual(0.30);
+        expect(bounds.max.z).toBeLessThanOrEqual(0.45);
+      }
+      const color = level.getAttribute("color");
+      expect(color, name + "-" + i + " color").toBeDefined();
+      let lo = Infinity, hi = -Infinity;
+      for (let k = 0; k < color.count; k++) {
+        const v = color.getX(k);
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      expect(lo, name + "-" + i + " dark gap").toBeLessThan(0.40);
+      expect(hi, name + "-" + i + " lit crest").toBeGreaterThan(0.85);
     }
     const building = (await read(buildingFile)).meshes[0]!;
     const places = building.userData["casts"] as Parameters<typeof fittedCarvings>[1];
@@ -186,6 +200,59 @@ it("fits both tower gable reliefs on the square-facing pediments within the phon
     expect(phoneGable.slot).toBe(0);
     expect(phoneGable.levels).toHaveLength(1);
     expect(phoneGable.levels[0]!.index!.count / 3).toBeLessThanOrEqual(6000);
+    expect(phoneGable.levels[0]!.getAttribute("color")).toBeDefined();
+  }
+});
+
+it("orthonormalizes every portrait normal and tangent so no vertex produces NaN shading", async () => {
+  const all = [...sites.map(([name]) => name), "french-gable", "german-gable"];
+  const nv = new Vector3(), tv = new Vector3();
+  for (const name of all) {
+    const { meshes } = await read("portico-" + name);
+    const group = portrait(name, meshes, new Texture());
+    for (const [i, level] of group.levels.entries()) {
+      if (i === 2) continue;
+      const n = level.getAttribute("normal"), t = level.getAttribute("tangent");
+      expect(t, name + "-" + i).toBeDefined();
+      let bad = 0, flips = 0;
+      for (let k = 0; k < n.count; k++) {
+        nv.fromBufferAttribute(n, k);
+        tv.fromBufferAttribute(t, k);
+        const w = t.getW(k);
+        const proj = tv.clone().addScaledVector(nv, -nv.dot(tv));
+        if (!Number.isFinite(nv.x) || !Number.isFinite(tv.x) || !Number.isFinite(w) ||
+            Math.abs(w) < 0.5 || nv.lengthSq() < 0.9 || proj.lengthSq() < 0.9) bad++;
+      }
+      const idx = level.index!;
+      for (let k = 0; k < idx.count; k += 3) {
+        const w0 = Math.sign(t.getW(idx.getX(k)));
+        const w1 = Math.sign(t.getW(idx.getX(k + 1)));
+        const w2 = Math.sign(t.getW(idx.getX(k + 2)));
+        if (w0 !== w1 || w1 !== w2) flips++;
+      }
+      expect(bad, name + "-" + i).toBe(0);
+      expect(flips, name + "-" + i + " tangent flips").toBe(0);
+    }
+  }
+});
+
+it("keeps every gable relief LOD outward-facing with positive volume", async () => {
+  for (const name of ["german-gable", "french-gable", "gable"]) {
+    const { meshes } = await read("portico-" + name);
+    for (const mesh of meshes) {
+      const pos = mesh.geometry.getAttribute("position"), idx = mesh.geometry.index!;
+      let nzPos = 0, vol6 = 0;
+      for (let t = 0; t < idx.count; t += 3) {
+        const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+        const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
+        const bx = pos.getX(b), by = pos.getY(b), bz = pos.getZ(b);
+        const cx = pos.getX(c), cy = pos.getY(c), cz = pos.getZ(c);
+        if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) >= 0) nzPos++;
+        vol6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+      }
+      expect(vol6 / 6, mesh.name + " signed volume").toBeGreaterThan(1.0);
+      expect(nzPos / (idx.count / 3), mesh.name + " outward +Z ratio").toBeGreaterThan(0.8);
+    }
   }
 });
 

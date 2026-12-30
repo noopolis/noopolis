@@ -24,11 +24,42 @@ function slotOf(name: string): number {
   return name === "french-gable" || name === "german-gable" ? 0 : -1;
 }
 
+function cleanTangents(shape: BufferGeometry): void {
+  const n = shape.getAttribute("normal"), t = shape.getAttribute("tangent");
+  if (!n || !t) return;
+  let pos = 0, neg = 0;
+  for (let i = 0; i < n.count; i++) {
+    const w = t.getW(i);
+    if (Number.isFinite(w) && w < -0.5) neg++; else pos++;
+  }
+  const unified = Math.max(pos, neg) > n.count * 0.8 ? (pos >= neg ? 1 : -1) : 0;
+  const nv = new Vector3(), tv = new Vector3(), up = new Vector3();
+  for (let i = 0; i < n.count; i++) {
+    nv.fromBufferAttribute(n, i);
+    if (!Number.isFinite(nv.x) || !Number.isFinite(nv.y) || !Number.isFinite(nv.z) || nv.lengthSq() < 1e-6) {
+      nv.set(0, 0, 1);
+      n.setXYZ(i, 0, 0, 1);
+    } else nv.normalize();
+    tv.fromBufferAttribute(t, i);
+    const w = t.getW(i);
+    const sign = unified || (!Number.isFinite(w) || Math.abs(w) < 0.5 ? 1 : Math.sign(w));
+    tv.addScaledVector(nv, -nv.dot(tv));
+    if (!Number.isFinite(tv.x) || !Number.isFinite(tv.y) || !Number.isFinite(tv.z) || tv.lengthSq() < 1e-4) {
+      up.set(Math.abs(nv.y) < 0.9 ? 0 : 1, Math.abs(nv.y) < 0.9 ? 1 : 0, 0);
+      tv.crossVectors(up, nv).normalize();
+    } else tv.normalize();
+    t.setXYZW(i, tv.x, tv.y, tv.z, sign);
+  }
+}
+
 export function portrait(name: string, meshes: Mesh[], normal?: Texture): Portrait {
   const slot = slotOf(name);
   const levels = ["near", "middle", "far"].map(level => {
     const shape = meshes.find(m => m.name === name + "-" + level)!.geometry;
-    if (level !== "far" && !shape.hasAttribute("tangent")) shape.computeTangents();
+    if (level !== "far") {
+      if (!shape.hasAttribute("tangent")) shape.computeTangents();
+      cleanTangents(shape);
+    }
     return shape;
   });
   return { levels, ...(normal ? { normal } : {}), slot };
