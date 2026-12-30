@@ -234,7 +234,7 @@ export interface SessionTrafficRoadMeta {
   /** "1" for each link of a side street, and how much through traffic one takes beside a main street. */
   readonly sides?: string | undefined; readonly sideShare?: number | undefined;
   /** How wide each link's carriageway is without its cycle lanes: half of it, a base 36 digit a link (`HALF_STEP`). */
-  readonly halves?: string | undefined;
+  halves?: string | undefined;
 }
 
 /** Packs road geometry, per-link lane offsets and local norms into compact session settings metadata. */
