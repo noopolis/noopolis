@@ -83,7 +83,7 @@ test("idle loaded characters release immediately when leaving to city overview",
     clone: (s: unknown) => s,
   });
   layer.begin();
-  layer.emit([], lighting, 1, true);
+  layer.emit([], lighting, 1, undefined, true);
   assert.equal(clothesDispose.mock.calls.length, 1);
   assert.equal(internal.loaded.size, 0);
   layer.dispose();

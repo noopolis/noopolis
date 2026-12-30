@@ -275,7 +275,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
       ? { ...overlay, layers: [] }
       : overlay;
-    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(paintOverlay && { overlay: paintOverlay }),
+    const idle = painter.paint({ again: queue, camera, ratio, mesh: city.mesh, ...(paintOverlay && { overlay: paintOverlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), ...(drawn.people && { people: hall ? { ...drawn.people, far: [...drawn.people.far, ...hall.figures] } : drawn.people }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,

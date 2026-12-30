@@ -45,3 +45,12 @@ export const SHOP_SIGNS: readonly (readonly [words: string, letters: SignLetters
   ["Geschenke", "slanting"], ["Fahrräder", "capitals"], ["Spielwaren", "plain"], ["Papeterie", "serif"], ["Technik", "capitals"], ["Galerie", "serif"], ["Galerie", "capitals"], ["Möbel", "capitals"],
   ["Reinigung", "plain"], ["Reisebüro", "plain"], ["Immobilien", "serif"], ["Bank", "capitals"],
 ];
+
+/** How bright a shop is at night (three/shop-front-chunks.ts shopLight): 1 open, less with only the lamps of its display on. */
+export function shopNight(code: number): number {
+  const kind = SHOP_KINDS[Math.floor(code / SHOP_VARIANTS) - 1], draw = facadeRand(code, 0, SHOP_SALT + 5);
+  if (!kind || kind === "vacant") return 0;
+  if (kind === "cafe" || kind === "restaurant" || kind === "bar") return draw < .9 ? 1 : .25;
+  if (kind === "grocer") return draw < .75 ? 1 : .3;
+  return draw < .12 ? 1 : draw < .68 ? .42 : draw < .8 ? .16 : 0;
+}

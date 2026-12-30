@@ -50,6 +50,7 @@ interface Walk {
   crossing?: { door: BalconyDoor; approach: number; landingSpan: number; outward: boolean; opened: number };
   // Starting after standing up or ending before sitting down, it eases from and to planted feet (walk-settle.ts).
   settled?: SettledWalk;
+  fromBed?: number;
 }
 
 interface Stop {
@@ -153,6 +154,12 @@ export class HomeWalks {
       stop.cover = spot.cover;
       if (previous || this.arrivals.has(base.id)) stop.transition = { pose, cover: spot.cover, elapsed: 0, waking: false };
     } else if (previous?.cover) {
+      // A room may first have opened after the sleeper settled in it.
+      const last = since?.from?.spot;
+      if (last?.cover?.clearance && !previous.cover.clearance && home) {
+        previous.cover = last.cover;
+        previous.point = this.walkPoint(home, last, 0);
+      }
       stop.transition = { pose: previous.pose, cover: previous.cover, elapsed: 0, waking: true };
     }
     // Still standing up, the body is beside the seat it leaves, not yet where that walk was going.
@@ -184,7 +191,11 @@ export class HomeWalks {
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
     const rises = !!stop.rise, sits = !!stop.seat && stop.walk !== undefined;
-    if (stop.walk && !stop.walk.crossing && (rises || sits))
+    if (stop.walk && previous?.cover?.clearance) {
+      const edge = previous.cover.edge;
+      stop.walk.fromBed = (previous.pose.heading ?? 0) + (edge ? edge * Math.PI / 2 : Math.PI);
+      stop.walk.settled = settledWalk(stop.walk.length, walkGaitScale(pose), true, true);
+    } else if (stop.walk && !stop.walk.crossing && (rises || sits))
       stop.walk.settled = settledWalk(stop.walk.length, walkGaitScale(pose), rises, true);
     this.stops.set(base.id, stop);
     return this.sample(stop, elapsed);
@@ -211,6 +222,7 @@ export class HomeWalks {
 
   private walkPoint(home: Placed, spot: HouseRoutineSpot | undefined, body: 0 | 1): WalkPoint {
     if (!spot) return home;
+    if (spot.stand) return { at: spot.stand, inside: spot.inside };
     if (spot.cover) {
       const [x, , z] = bedside(spot.cover, spot.scale), c = Math.cos(spot.heading), s = Math.sin(spot.heading);
       // A straight line from the door to the far side can cut through the mattress.
@@ -260,9 +272,15 @@ export class HomeWalks {
     const t = stop.transition;
     // Leave the sheet before walking away. Walk to the edge before climbing in.
     if (t && (!stop.walk || t.waking)) {
-      const length = t.waking ? 8 : 6;
+      const length = t.waking ? t.cover.clearance ? 24 : 8 : 6;
       t.elapsed += seconds;
-      if (t.elapsed < length) return { ...t.pose, bed: bedMotion(t.cover, t.pose.id, this.minute, t.waking ? t.elapsed / length : 1 - t.elapsed / length) };
+      if (t.elapsed < length) {
+        const part = t.elapsed / length;
+        // A short stretch, then time to turn, sit and put weight on the heels.
+        const exit = !t.waking ? 1 - part : !t.cover.clearance ? part
+          : part + .1 * Math.sin(part * Math.PI);
+        return { ...t.pose, bed: bedMotion(t.cover, t.pose.id, this.minute, exit) };
+      }
       seconds = t.elapsed - length;
       delete stop.transition;
     }
@@ -311,6 +329,10 @@ export class HomeWalks {
     const end = walk.settled?.total ?? walk.length;
     if (walk.distance >= end) { delete stop.walk; return this.step(stop, (walk.distance - end) / speed); }
     const step = { ...walk.route((settled?.distance ?? walk.distance) / walk.length, scale), ...settled && { step: settled.step, passing: settled.passing } };
+    if (walk.settled && walk.fromBed !== undefined && distance < walk.settled.ease) {
+      const turn = walk.fromBed - step.heading;
+      step.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - smooth(0, walk.settled.ease, distance));
+    }
     if (walk.settled?.end && !stop.seat && pose.heading !== undefined) {
       const out = walk.settled.total - walk.distance;
       if (out < walk.settled.ease && walk.settled.ease > 0) {

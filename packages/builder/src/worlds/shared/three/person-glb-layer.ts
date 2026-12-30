@@ -161,9 +161,10 @@ export class PersonLayer {
   }
 
   /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
-  emit(target: Object3D[], lighting: SceneLighting, exposure = 1, dropIdle = false): void {
+  emit(target: Object3D[], lighting: SceneLighting, exposure = 1, room?: { mask(id: string, holder: Object3D): void }, dropIdle = false): void {
     this.prepare();
     this.shown = this.posed.length;
+    if (room) for (const [id, worn] of this.worn) if (worn.used === this.frame) room.mask(id, worn.holder);
     const cinematic = cinematicLighting();
     const contactAlpha = cinematic ? Math.max(0, 0.36 * (1 - lighting.glow * 0.9)) : 0;
     this.contactMat.uniforms["uAlpha"]!.value = contactAlpha;
