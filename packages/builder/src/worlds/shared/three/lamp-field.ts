@@ -297,7 +297,8 @@ export const groundGlowChunk = `
     lit=nightPaint(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow,hue)*mix(1.,.25,nightGlow);
     lit+=(pool+mix(vec3(nightLuma(nightLamp)),nightLamp,.5)*worn*NIGHT_STREET)*nightGlow;
     lit/=1.+max(0.,nightLuma(lit)-.35)*1.2*nightGlow;
-    if(softGround(code))lit*=mix(1.,NIGHT_SOFT,nightGlow);
+    // The land between all mapped ground is soil where it is brown, and concrete where it is grey.
+    if(softGround(code))lit*=mix(1.,NIGHT_SOFT,nightGlow*(code<1.?smoothstep(.02,.06,c.r-c.b):1.));
     else lit+=nightSheen(world,normalize(groundN+surfN-vec3(0.,1.,0.)),1.-surfRough)*nightGlow;
     lit=mix(lit,hall,roofed*nightGlow);
   }

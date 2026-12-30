@@ -80,7 +80,7 @@ describe("lamp field", () => {
     // Berlin and Paris at night: 0.31, 0.37 and 0.73 in linear light. The picture shows about the power 2.2 of the shader's light.
     expect(soft ** 2.2).toBeGreaterThan(0.3);
     expect(soft ** 2.2).toBeLessThan(0.6);
-    expect(groundGlowChunk).toMatch(/if\(softGround\(code\)\)lit\*=mix\(1\.,NIGHT_SOFT,nightGlow\);\s+else lit\+=nightSheen\(/);
+    expect(groundGlowChunk).toMatch(/if\(softGround\(code\)\)lit\*=mix\(1\.,NIGHT_SOFT,nightGlow\*\(code<1\.\?smoothstep\(\.02,\.06,c\.r-c\.b\):1\.\)\);\s+else lit\+=nightSheen\(/);
     const rule = /bool softGround\(float code\)\{return (.*?);\}/.exec(lampFieldChunk)![1]!;
     const isSoft = (code: number): boolean => new Function("code", "return " + rule)(code) as boolean;
     const { plain, grass, bed, woods, gravel, pit, ...paved } = Surface;
