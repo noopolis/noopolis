@@ -122,7 +122,11 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
     float sun=smoothstep(sunShadowSoft,1.,reach)*sunGrade.x*(1.-night);
     float h=max(dot(normalize(sunDir+V),N),0.);
     vec3 shine=mix(vec3(.065)*pow(h,32.),vec3(.11,.12,.135)*pow(h,13.),hair);
-    vec3 diffuse=ink*(sunAmbient*(.58+.18*up)+sunColor*(.70*ndl));
+    // Keep the sky and bounced light on both sides of the shadow edge. Swapping to a
+    // different tone curve in shade can make the face darker as it comes into sunlight.
+    vec3 diffuse=ink*(sunAmbient*(.89+.16*up)+sunColor*(.37*ndl));
+    vec3 shade=diffuse-ink*sunColor*(.20*ndl);
+    c=mix(c,shade,mask*sunGrade.x*(1.-night));
     c=mix(c,diffuse+shine,mask*sun);
   }
   if(nightGlow>0.){

@@ -27,6 +27,10 @@ describe("direct sun on skin and hair", () => {
     // Open shade has the floor from the soft shadow lookup, even in a fully occluded street.
     expect(source).toContain("smoothstep(sunShadowSoft,1.,reach)*sunGrade.x*(1.-night)");
     expect(source).toContain("vec3 diffuse=ink*(sunAmbient*");
+    // Occlusion removes the direct beam but keeps the same sky illumination and source pigment.
+    expect(source).toContain("vec3 shade=diffuse-ink*sunColor*");
+    expect(source).toContain("c=mix(c,shade,mask*sunGrade.x*(1.-night))");
+    expect(source.indexOf("c=mix(c,shade,")).toBeLessThan(source.indexOf("c=mix(c,diffuse+shine,"));
     expect(source).toContain("c=mix(c,diffuse+shine,mask*sun)");
     expect(source.indexOf("diffuse+shine")).toBeGreaterThan(source.indexOf("c=mix(personLight"));
     expect(source.indexOf("diffuse+shine")).toBeLessThan(source.indexOf("c+=ink*(lampLight"));
