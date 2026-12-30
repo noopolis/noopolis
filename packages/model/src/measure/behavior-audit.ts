@@ -4,7 +4,7 @@ import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
 import { reviewOpportunities } from "./interaction-review.ts";
 import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
-import { reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
+import { checkoutEvidence, reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
 import { compareOnsets, compareTurnLengths } from "./onset-comparison.ts";
 import { speakerSwitches, summarizeTiming, switchLoad } from "./conversation-timing.ts";
 
@@ -195,6 +195,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     review: reviewOpportunities(trace),
+    checkout: checkoutEvidence(trace),
     transfers: transferEvidence(trace),
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),

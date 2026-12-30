@@ -85,6 +85,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
+  const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
   // First pass: index heard bands by line id so speech events know exact acoustic reception.
   const called = new Map<string, string[]>();
   const listeners = new Map<string, Map<string, string>>();
@@ -307,6 +308,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         outcomeSource: typeof ev.ok === "boolean" ? "explicit" : "inferred",
         ok: typeof ev.ok === "boolean" ? ev.ok : verb === "wait" || !failedResult(result), result, item, section: sec, to, amount: 0, inspectedBeforePick,
         ...(reason && { reason }),
+        ...(verb === "use" && str(params.action) && { requestedAction: str(params.action) }),
       });
     } else if (kind === "pick" && agent) {
       const sec = str(ev.section);
@@ -377,6 +379,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     mind.push({ t, clock: formatClock(t), agent, kind: "council", place: str(row.place), winner: str(row.winner), pushesCount: pushes, text: str(row.said) });
   }
   return {
+    ...(accounts && typeof accounts === "object" && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
     tasks, transfers, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),

@@ -61,6 +61,7 @@ export interface SenseEvent {
 }
 
 export interface ActionEvent {
+  requestedAction?: string;
   outcomeSource?: "explicit" | "inferred";
   t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
   ok: boolean; result: string; item: string; section: string; to: string; amount: number;
@@ -113,6 +114,7 @@ export interface TransferEvent {
 }
 
 export interface BehaviorTrace {
+  openingAccountIds?: string[];
   transfers?: TransferEvent[];
   startSec?: number;
   tasks?: TaskEvent[];

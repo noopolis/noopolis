@@ -4,7 +4,7 @@ import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
 
 import { embodimentAudit } from "./embodiment-audit.ts";
-import { transferEvidence } from "./interaction-continuity.ts";
+import { checkoutEvidence, transferEvidence } from "./interaction-continuity.ts";
 import { addressedDelivery, decisionEvidence, questionDelivery } from "./behavior-audit.ts";
 
 export interface MetricOptions {
@@ -135,6 +135,10 @@ function transferIntegrity(trace: BehaviorTrace): MetricReading {
 }
 
 export const TRACE_METRICS = {
+  "checkout-integrity": (trace: BehaviorTrace) => {
+    const { attempts, errors } = checkoutEvidence(trace);
+    return integrity(attempts.length, errors, "recorded checkout attempts");
+  },
   "transfer-integrity": transferIntegrity,
   "task-integrity": taskIntegrity,
   "turn-integrity": turnIntegrity,

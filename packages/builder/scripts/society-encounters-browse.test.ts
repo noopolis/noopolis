@@ -385,3 +385,15 @@ it("lets the resident see and collect an exact doorway deposit from the same roo
   expect(await call("rosa", "take", { item: "milk" })).toContain("Nothing like");
   expect(world.of("rosa").items.filter(item => item.label === milk.label)).toHaveLength(1);
 });
+it("settles a cash purchase after an unbanked shopper’s card is declined", async () => {
+  const { world, call } = shopFixture(); world.accounts.delete("lucia");
+  world.addItem("lucia", { id: "cash", kind: "money", label: "cash", count: 50 });
+  await call("lucia", "go", { to: "aisle 2" });
+  expect(await call("lucia", "take", { item: "flour" })).toContain("basket total: $48");
+  await call("lucia", "go", { to: "checkout" });
+  expect(await call("lucia", "use", { thing: "checkout till", action: "pay basket by debit card" })).toContain("no bank account");
+  expect(await call("lucia", "use", { thing: "checkout till", action: "pay basket in cash" })).toContain("Paid $48 in cash");
+  expect(world.of("lucia").items.find(i => i.label === "cash")?.count).toBe(2);
+  expect(world.accounts.has("lucia")).toBe(false);
+  expect(world.record.filter(e => e.kind === "bank")).toMatchObject([{ agent: "lucia", sum: 48, from: "cash" }]);
+});

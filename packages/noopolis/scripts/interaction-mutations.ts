@@ -67,6 +67,12 @@ const edits: Edit[] = [
     go.place = "another destination";
     return true;
   } },
+  { name: "lose checkout payment", gate: "checkout", change(t) {
+    const payment = t.action.find(a => a.verb === "bank" && /^pay basket\b/i.test(a.result));
+    if (!payment) return false;
+    payment.amount = 0;
+    return true;
+  } },
   { name: "change received object", gate: "physical-transfer", change(t) {
     const take = t.transfers?.find(e => e.kind === "take" && e.transferId);
     if (!take) return false;

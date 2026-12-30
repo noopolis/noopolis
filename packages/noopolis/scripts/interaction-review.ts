@@ -22,8 +22,8 @@ const files: { name: string; source: string; text: string }[] = [];
 let window: string | undefined;
 for (const source of sources) {
   const { trace, run } = await readBehaviorRun(source);
-  const here = JSON.stringify([run.projectId, trace.startClock, trace.durationSec, trace.simSecondsPerTick]);
-  if (window && window !== here) throw Error("Compare runs of the same project, window and tick size.");
+  const here = JSON.stringify([run.projectId, trace.startClock, trace.durationSec, trace.simSecondsPerTick, trace.openingAccountIds]);
+  if (window && window !== here) throw Error("Compare runs of the same project, window, tick size and opening account roster.");
   window = here;
   const text = renderScreenplay(trace, { observableOnly: true });
   if (!text) throw Error("No observable events in " + source);

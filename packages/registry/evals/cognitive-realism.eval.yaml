@@ -68,6 +68,14 @@ rules:
     metric: task-integrity
     gate: true
 
+  - id: checkout
+    name: Successful payments reach the ledger and cash works without a personal account
+    kind: distribution
+    category: action
+    stream: action
+    metric: checkout-integrity
+    gate: true
+
   - id: physical-transfer
     name: A recorded receipt matches one deposit or direct offer
     kind: distribution

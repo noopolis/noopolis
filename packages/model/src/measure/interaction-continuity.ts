@@ -85,3 +85,29 @@ export function reciprocalTurns(trace: BehaviorTrace) {
   }
   return { samples: pairs.length, wouldExceed240: pairs.filter(p => p.wouldExceed240), tied: pairs.filter(p => p.seconds === 0).length };
 }
+
+/** A paid basket has a distinct positive ledger entry before the explicit tool result in the same tick.
+ * A failed card or a short purse can be ordinary. A shopper can use cash without a personal account. */
+export function checkoutEvidence(trace: BehaviorTrace) {
+  const payments = new Map<string, number[]>();
+  const attempts = [], errors = [];
+  for (const row of trace.action) {
+    const { t, agent, place, clock, amount } = row;
+    const key = JSON.stringify([t, agent, place]);
+    if (row.verb === "bank" && /^pay basket\b/i.test(row.result) && amount > 0) {
+      const pending = payments.get(key) ?? [];
+      pending.push(amount);
+      payments.set(key, pending);
+      continue;
+    }
+    if (row.verb !== "use" || row.outcomeSource !== "explicit" || !/^pay basket\b/i.test(row.requestedAction ?? "")) continue;
+    const cash = /\bcash\b/i.test(row.requestedAction ?? "");
+    const paid = row.ok ? payments.get(key)?.shift() : undefined;
+    attempts.push({ agent, clock, place, cash, ok: row.ok, amount: paid ?? null });
+    if (row.ok && !paid) errors.push({ agent, clock, place, summary: "checkout succeeded without a recorded payment" });
+    if (cash && !row.ok && /no (?:bank )?account (?:here|for you)|you (?:have no|need a) bank account/i.test(row.result)) {
+      errors.push({ agent, clock, place, summary: "cash payment blocked by a missing personal account" });
+    }
+  }
+  return { openingAccounts: trace.openingAccountIds?.length ?? null, attempts, errors };
+}

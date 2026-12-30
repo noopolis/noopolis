@@ -200,3 +200,19 @@ describe("follow-up on an observable change", () => {
     expect(check(contact, receipt, { ...ask, text: "Is Lucía hungry?" })).toEqual([]);
   });
 });
+
+it("checks paid baskets against distinct ledger entries and distinguishes ordinary refusals from cash blocked by banking", () => {
+  const pay = (ok: boolean, result: string, method = "in cash") => at(1, "verb", { verb: "use", ok, result,
+    params: { thing: "checkout till", action: "pay basket " + method } });
+  const debit = at(1, "bank", { action: "pay basket by debit card", sum: 32 });
+  const success = pay(true, "Paid", "by debit card");
+  const account = "You have no bank account here.";
+  const check = (...events: Record<string, unknown>[]) =>
+    auditBehavior(seen([at(0, "opening", { accounts: {} }), ...events])).checkout;
+  expect(check(debit, success)).toMatchObject({ openingAccounts: 0, errors: [], attempts: [{ amount: 32 }] });
+  expect(check(pay(false, account, "by debit card"), pay(false, "You hold only cash 1."))).toMatchObject({ errors: [] });
+  expect(check(pay(false, account)).errors).toHaveLength(1);
+  expect(check(debit, success, success).errors).toHaveLength(1);
+  expect(check(success, debit).errors).toHaveLength(1);
+  expect(check({ ...debit, agent: "b" }, success).errors).toHaveLength(1);
+});

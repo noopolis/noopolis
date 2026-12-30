@@ -317,7 +317,7 @@ export function payBasketAtTill(
   if (norm(me.spot ?? "") !== "checkout") return "Go to the checkout to pay for your basket.";
   const total = basketTotal(floor, agentId);
   const account = world.accounts.get(agentId);
-  if (!account) return "You have no bank account here.";
+  if (method !== "cash" && !account) return "You have no bank account here.";
   if (method === "debit" && !findItem(me.items, DEBIT_CARD)) return "You need a debit card to pay by debit card.";
   if (method === "credit" && !findItem(me.items, CREDIT_CARD)) return "You need a credit card to pay by credit card.";
   const party = tillOf(place.id);
