@@ -22,7 +22,7 @@ function amounts(agent: AgentState, balance: number) {
   return [...options];
 }
 
-export interface TargetPlace { id: string; setup: PlaceSetup }
+export interface TargetPlace { kind?: string; id: string; setup: PlaceSetup }
 
 /** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
 export const postSpot = (place: TargetPlace | undefined): string | undefined =>
@@ -42,6 +42,7 @@ export function entranceItems(places: readonly (TargetPlace & { kind: string })[
 }
 
 export interface TargetsInput {
+  shelf?: import("./society-pantry.ts").PantryShelf | undefined;
   id: string;
   place: TargetPlace | undefined;
   agent: AgentState;
@@ -77,6 +78,8 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   const takable = [
     ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : packageLabel(offer.item))),
     ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map(entry => entry.item.kind === "money" ? itemText(entry.item) : packageLabel(entry.item)),
+    ...(input.room === "kitchen" && place?.kind === "home" && input.shelf
+      ? input.shelf.available(place.id).map(p => packageLabel(p.item) + " from pantry") : []),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {

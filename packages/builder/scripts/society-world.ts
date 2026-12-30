@@ -34,6 +34,7 @@ export type WorldEntry = { minute: number; time: string; tick: number; kind: str
 export type { HeardDetail } from "./society-speech-delivery.ts";
 
 export interface WorldOptions {
+  shelf?: (id: string) => import("./society-pantry.ts").PantryShelf | undefined;
   seed: string; agents: readonly AgentMindSpec[]; places: readonly WorldPlace[]; view: WorldView;
   wake: (agentId: string, why: string) => void;
   packages?: readonly string[]; clothing?: DressRules | undefined;
@@ -341,11 +342,10 @@ export function createWorld(options: WorldOptions) {
   }
   const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
-    homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
+    shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
   }));
-
   return {
-    currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
+    shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
     workProgress: createWorkProgress(id => mealSeconds(seed, id, view.minute + clockSec(view) % 60 / 60, specs.get(id)), seed), activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, zoneOf, inSight, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,

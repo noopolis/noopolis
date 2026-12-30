@@ -146,7 +146,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       const goods = me.items.filter(g => canUnpack(g, agentId, action === "unpack all groceries"));
       if (goods.length) {
         const packed = goods.map(g => ({ label: g.label, count: g.count, ...(g.delivery && { forAgent: g.delivery.agent }) }));
-        if (cfg.pantry) pantry.restock(homeId, packed, taskId ? { taskId, agent: agentId } : undefined);
+        if (cfg.pantry) pantry.restock(homeId, goods, taskId ? { taskId, agent: agentId } : undefined);
         w.log("unpacked", { agent: agentId, place: homeId, goods: packed, ...(taskId && { taskId, tracksStock: cfg.pantry }) });
         me.items = me.items.filter(item => !goods.includes(item));
         w.pruneOffers?.();
@@ -388,6 +388,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   };
 
   return {
+    shelf: (id: string) => featuresOf(id).pantry ? pantry.shelf : undefined,
     featuresOf, finishPantry: pantry.settle,
     reservePantry: (id: string, home: string, action: string, task: string) => featuresOf(id).pantry ? pantry.claim(home, action, task) : undefined,
     systemHint: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).systemHint(spec, styleOf(spec.id)),

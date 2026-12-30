@@ -112,7 +112,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     onSleep: (agent, asleep, place) => { if (!stopped) post({ kind: "sleep", agent, asleep, ...(place && { place }) }); },
     onWake: (id, why) => { wakeAgent(id, why); }, onFailed: (error) => state(scrub(error)),
   });
-  const world = createWorld({ seed: options.seed, onSpot, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
+  const world = createWorld({ seed: options.seed, shelf: cognition.shelf, onSpot, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
   const autonomy = createAutonomy({ mind, world, view, transport, networks, agents, seed: options.seed, startDate: options.startDate, track: flight.track,
     onTaskEnd: observeTaskEnd(world, post, onCognition, cognition.onUse, cognition.finishPantry, cognition.inspectPantry) });
   autonomyRef.current = autonomy;

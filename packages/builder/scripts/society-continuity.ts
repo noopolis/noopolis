@@ -42,7 +42,7 @@ function episodicNote(world: World, e: WorldEntry): string {
   const at = where ? " at " + where : "";
   switch (e.kind) {
     case "leave-item": return "left " + String(e.item) + at + (e.spot ? " (" + String(e.spot) + ")" : "");
-    case "take": return "took " + String(e.item) + (typeof e.from === "string" ? " from " + world.nameOf(e.from) : at);
+    case "take": return "took " + String(e.item) + (e.pantryTask ? " from the pantry" : typeof e.from === "string" ? " from " + world.nameOf(e.from) : at);
     case "hand": {
       const receipt = world.record.findLast(r => r.kind === "take" && r.from === e.agent && r.transferId && r.transferId === e.transferId);
       const receiver = typeof e.to === "string" ? world.nameOf(e.to) : "";

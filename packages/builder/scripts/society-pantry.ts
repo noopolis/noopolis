@@ -1,8 +1,16 @@
-import { initialPantryStaples, pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
+import { itemText, type Item, initialPantryStaples, pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 
 export type { Staple };
 export type PantryStock = Record<typeof initialPantryStaples[number], number> & Partial<Record<Staple, number>>;
+
+type Entry = { label: string; count?: number; kind?: string; id?: string; delivery?: Item["delivery"] };
+type Parcel = { taskId: string; item: Item };
+type Lot = Parcel & { staple: Staple; units: number };
+export interface PantryShelf {
+  available(homeId: string): Parcel[];
+  withdraw(homeId: string, agent: string, parcel: Parcel, count: number): Item | undefined;
+}
 
 interface Options {
   homes: Iterable<string | { id: string }>;
@@ -31,6 +39,43 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     kitchens.set(id, initialStock(seed + "/" + id));
   }
 
+  // A starting portion has no wrapper, label or recipient. Keep only whole
+  // packages we saw arrive. Draw on loose portions first, then older packages.
+  const lots = new Map<string, Lot[]>();
+  function whole(homeId: string, held: boolean) {
+    const budget = new Map<Staple, number>();
+    return (lots.get(homeId) ?? []).map(lot => {
+      const { staple, units, item } = lot;
+      const left = budget.get(staple) ?? (held ? free(homeId, staple) : kitchens.get(homeId)?.[staple] ?? 0);
+      budget.set(staple, Math.max(0, left - item.count * units));
+      return { lot, count: Math.min(item.count, Math.floor(left / units)) };
+    });
+  }
+  function opened(homeId: string) {
+    for (const { lot, count } of whole(homeId, false)) lot.item.count = count;
+    lots.set(homeId, (lots.get(homeId) ?? []).filter(l => l.item.count > 0));
+  }
+  const shelf: PantryShelf = {
+    available: homeId => whole(homeId, true).flatMap(({ lot, count }) => count > 0
+      ? [{ taskId: lot.taskId, item: { ...lot.item, count, ...(lot.item.delivery && { delivery: { ...lot.item.delivery } }) } }] : []),
+    withdraw(homeId, agent, parcel, count) {
+      if (!Number.isSafeInteger(count) || count < 1) return;
+      const stock = kitchens.get(homeId);
+      const found = whole(homeId, true).find(({ lot }) => lot.taskId === parcel.taskId && lot.item.id === parcel.item.id
+        && lot.item.label === parcel.item.label && lot.item.delivery?.agent === parcel.item.delivery?.agent);
+      if (!stock || !found || count > found.count) return;
+      const { taskId, item, staple, units } = found.lot;
+      const removed = units * count;
+      const remaining = (stock[staple] ?? 0) - removed;
+      stock[staple] = remaining;
+      item.count -= count;
+      if (!item.count) lots.set(homeId, (lots.get(homeId) ?? []).filter(l => l !== found.lot));
+      log?.("pantry-withdrawn", { homeId, agent, taskId, item: staple, sourceLabel: item.label, removed, remaining,
+        ...(item.delivery && { forAgent: item.delivery.agent }) });
+      return { ...item, count, ...(item.delivery && { delivery: { ...item.delivery } }) };
+    },
+  };
+
   function consume(homeId: string, itemOrAction: string) {
     const stock = kitchens.get(homeId);
     if (!stock) return false;
@@ -41,6 +86,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
       : /\b(cook|cooking|heat food)\b/.test(label) ? available("vegetables", "lentils", "flour") : undefined);
     if (!item || free(homeId, item) <= 0) return false;
     stock[item] = (stock[item] ?? 0) - 1;
+    opened(homeId);
     log?.("pantry-consumed", { homeId, item, remaining: stock[item] });
     return true;
   }
@@ -88,6 +134,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
       const stock = kitchens.get(homeId);
       if (!stock) return;
       stock[ingredient] = (stock[ingredient] ?? 0) - 1;
+      opened(homeId);
       log?.("pantry-consumed", { homeId, item: ingredient, remaining: stock[ingredient], taskId });
       if (action === "get snack" || action === "cook" || action === "heat food") {
         prepared.set(homeId, (prepared.get(homeId) ?? 0) + 1);
@@ -96,7 +143,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     }
   }
 
-  function restock(homeId: string, items: readonly (string | { label: string; count?: number })[], task?: { taskId: string; agent: string }) {
+  function restock(homeId: string, items: readonly (string | Entry)[], task?: { taskId: string; agent: string }) {
     const stock = kitchens.get(homeId);
     if (!stock) return;
     for (const entry of items) {
@@ -106,6 +153,12 @@ export function createPantrySystem({ homes, seed, log }: Options) {
       const item = pantryStaple(raw);
       if (!item || !Number.isSafeInteger(packages) || packages <= 0 || !Number.isSafeInteger((stock[item] ?? 0) + qty)) continue;
       stock[item] = (stock[item] ?? 0) + qty;
+      if (task?.taskId && typeof entry !== "string" && entry.kind === "goods") {
+        const stored: Item = { kind: "goods", count: packages, label: raw, id: entry.id ?? task.taskId + "-" + raw,
+          ...(entry.delivery && { delivery: { ...entry.delivery } }) };
+        const lot = { item: stored, taskId: task.taskId, staple: item, units: pantryUnitsPerPackage(raw) };
+        lots.set(homeId, [lot, ...lots.get(homeId) ?? []]);
+      }
       log?.("pantry-restocked", { homeId, item, added: qty, remaining: stock[item], ...(task && { ...task, sourceLabel: raw }) });
     }
   }
@@ -126,10 +179,12 @@ export function createPantrySystem({ homes, seed, log }: Options) {
   }
 
   return {
-    consume, restock, describe, reserve, claim, settle,
+    consume, restock, describe, reserve, claim, settle, shelf,
     contents(homeId: string) {
       const stock = kitchens.get(homeId);
-      return stock ? "In the kitchen (available portions): " + staples.filter(item => stock[item] !== undefined).map(item => item + " " + free(homeId, item)).join(", ") + ", prepared " + free(homeId, "prepared") + "." : "";
+      const intact = shelf.available(homeId).map(p => itemText(p.item));
+      const extra = intact.length ? " Whole packages you can take from the pantry: " + intact.join(", ") + "." : "";
+      return stock ? "In the kitchen (available portions): " + staples.filter(item => stock[item] !== undefined).map(item => item + " " + free(homeId, item)).join(", ") + ", prepared " + free(homeId, "prepared") + "." + extra : "";
     },
     stockOf(homeId: string) {
       const stock = kitchens.get(homeId);

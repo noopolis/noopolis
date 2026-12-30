@@ -7,7 +7,7 @@ import { createWorld, worldPlace } from "./society-world.ts";
 export const mind = societyModule({ ...await loadMindModule() });
 const agent = (id: string, name: string, home = "flat", age = 35): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home, age });
 
-export function setup(items?: AgentMindSpec["items"]) {
+export function setup(items?: AgentMindSpec["items"], shelf?: import("./society-world.ts").WorldOptions["shelf"]) {
   const clock = { time: "08:00", minute: 480, day: 0 };
   const where: Record<string, Whereabouts> = {
     lucia: { place: "flat", moving: false, activity: "eat" },
@@ -28,7 +28,7 @@ export function setup(items?: AgentMindSpec["items"]) {
   const wakes: string[] = [];
   const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
   const world = createWorld({
-    seed: "auto-test", agents, places, view,
+    seed: "auto-test", agents, places, view, ...(shelf && { shelf }),
     wake: (id, why) => { wakes.push(id + ":" + why); autonomyRef.current?.wake(id, why, 1); },
   });
   const rooms = new Map<string, MoltnetMessage[]>();

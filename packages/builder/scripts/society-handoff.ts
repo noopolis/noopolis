@@ -41,7 +41,9 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         }
         return res.text;
       }
-      const ref = readItemRef(str(params, "item"));
+      const request = str(params, "item");
+      // A printed label such as “6 eggs” is one carton.
+      const ref = findItem(me().items, request) ? { label: request, count: 1 } : readItemRef(request);
       const held = carriedItem(me().items, ref.label);
       if (ref.count < 1 || !held || held.count < ref.count) {
         const available = place?.kind === "home" && world.zoneOf(agentId) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
@@ -87,15 +89,38 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       return "You hold out " + shown + " to " + world.nameOf(to) + ".";
     };
 
+  function fromPantry(label: string): string | undefined {
+    const place = world.placeOf(agentId), shelf = world.shelf?.(agentId);
+    if (!place || place.kind !== "home" || world.zoneOf(agentId) !== "kitchen" || !shelf) return;
+    const parcels = shelf.available(place.id), items = parcels.map(p => p.item);
+    const ref = findItem(items, label) ? { label, count: 1 } : readItemRef(label);
+    const selected = carriedItem(items, ref.label);
+    if (!selected) return;
+    const batch = parcels.find(p => p.item === selected);
+    if (!batch) return;
+    const got = shelf.withdraw(place.id, agentId, batch, ref.count);
+    if (!got) return "There is no such quantity in that pantry package.";
+    freeHands(world, agentId, options.interruptTask);
+    world.addItem(agentId, got);
+    world.log("take", { pantryTask: batch.taskId, agent: agentId, item: got.label, count: got.count, ...identity(got),
+      place: place.id, spot: "kitchen" });
+    const shown = (got.count > 1 ? got.count + " × " : "") + packageLabel(got);
+    options.acted(agentId, "takes " + shown + " from the pantry");
+    return "You take " + shown + " from the pantry.";
+  }
+
   const take: Handler = (params) => {
       const requested = str(params, "item");
+      const pantry = /^(.+?)\s+from (?:the )?pantry$/iu.exec(requested.trim());
+      if (pantry?.[1]) return fromPantry(pantry[1]) ?? "There is no such whole package within reach in the pantry.";
       const { label: want, count } = readItemRef(requested);
       // Cash offers and deposits are actual piles. Asking for a particular
       // amount must not pick the first, differently sized pile nearby.
       const exactCash = want === "cash" && /\d/.test(requested);
       const eligible = (e: { item: Item }) => !exactCash || (e.item.kind === "money" && e.item.count === count);
       const offers = world.offers.filter(entry => eligible(entry) && entry.to === agentId && world.nextTo(entry.from, agentId));
-      const offered = carriedItem(offers.map(entry => entry.item), want);
+      const heldOut = offers.map(entry => entry.item);
+      const offered = findItem(heldOut, requested) ?? carriedItem(heldOut, want);
       const offer = offers.find(entry => entry.item === offered);
       if (offer) {
         const giver = world.of(offer.from);
@@ -121,7 +146,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       // items in one room by the taker's position, preserving order elsewhere.
       if (position) nearby.sort((a, b) => Number(b.spot === position) - Number(a.spot === position));
       const busy = new Set([...world.activeTasks.values()].filter(t => t.agent !== agentId && t.action === "use laptop").map(t => t.toolId));
-      const loose = carriedItem(nearby.filter(entry => !busy.has(entry.item.id)).map(entry => entry.item), want);
+      const idle = nearby.filter(entry => !busy.has(entry.item.id)).map(entry => entry.item);
+      const loose = findItem(idle, requested) ?? carriedItem(idle, want);
       if (!loose && carriedItem(nearby.filter(entry => busy.has(entry.item.id)).map(entry => entry.item), want))
         return "Someone is using that laptop.";
       const lying = nearby.find(entry => entry.item === loose);
@@ -145,7 +171,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         if (drink && world.homeProps.kettleNote(place.id, world.homeMinute())
             && [drink, "cup of " + drink, "cup"].includes(want.toLowerCase().replace(/^the /, ""))) return pour();
       }
-      if (!lying) return "Nothing like that is held out to you or left where you stand.";
+      if (!lying) return fromPantry(requested) ?? "Nothing like that is held out to you or left where you stand.";
       freeHands(world, agentId, options.interruptTask);
       world.left = world.left.filter((entry) => entry !== lying);
       world.addItem(agentId, lying.item);
