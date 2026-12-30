@@ -11,7 +11,7 @@ const media = /\b(?:drawing|sketch|photo(?:graph)?|pic(?:ture)?|image|video|clip
 /** Narrow English cue. A description on the text channel doesn't establish that a
  * file was attached. Other channels, metaphor and a different sender are possible. */
 function claims(line: string) {
-  const topics = new Set<string>();
+  const topics = new Set<ReturnType<typeof typeOf>>();
   for (const clause of line.split(/(?<=[.?!;])\s*/u)) {
     if (/\?|\b(?:if|never|no|not|nothing|without)\b|n['’]t\b/iu.test(clause)) continue;
     for (const hit of clause.matchAll(media)) {
