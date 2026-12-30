@@ -6,11 +6,12 @@ import type { GrownTree } from "../../../shared/three/index.ts";
 import { TWIG_FLOATS } from "../../../shared/three/index.ts";
 import type { LeafStage } from "../layout/city-tree-plan.ts";
 
-/** The pictures of a kind in trees/grown/foliage.ktx2, and the share of its height after which its bark repeats. All kinds share the bare twigs. */
-export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: number; bark: number; far: number; repeat: number }>> = {
+/** The pictures of a kind in trees/grown/foliage.ktx2, and the share of its height after which its bark repeats.
+ *  All kinds share the bare twigs. `open`: the least share of the sky a twig sees, for a kind with an airy crown. */
+export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: number; bark: number; far: number; repeat: number; open?: number }>> = {
   elm: { leaves: 0, twigs: 1, bark: 2, far: 3, repeat: .032 },
   linden: { leaves: 4, twigs: 1, bark: 5, far: 6, repeat: .04 },
-  plane: { leaves: 7, twigs: 1, bark: 8, far: 9, repeat: .07 },
+  plane: { leaves: 7, twigs: 1, bark: 8, far: 9, repeat: .07, open: .18 },
 };
 
 // Far twigs are fewer and larger; the crown keeps its cover.
@@ -23,13 +24,13 @@ export function grownModel(tree: GrownTree, kind: string, stage: LeafStage, clos
   const look = GROWN_KINDS[kind]!, step = close ? CLOSE : NEAR, out: number[] = [];
   bark(tree, look, step, out);
   const count = Math.floor(tree.twigs.length / TWIG_FLOATS * step.twigs * (stage === "sparse" ? .45 : 1));
-  const layer = 512 + 2 * (stage === "bare" ? look.twigs : look.leaves), t = tree.twigs;
+  const open = look.open ?? 0, layer = 512 + 2 * (stage === "bare" ? look.twigs : look.leaves), t = tree.twigs;
   const order = Array.from({ length: count }, (_, i) => i * TWIG_FLOATS);
   // The crown's skin first: it hides what lies behind it from the graphics card.
   const out2 = (i: number): number => Math.hypot(t[i]! + t[i + 3]! * .03, t[i + 1]! - .62, t[i + 2]! + t[i + 5]! * .03);
   order.sort((a, b) => out2(b) - out2(a));
   for (const i of order) {
-    const [px, py, pz, dx, dy, dz, nx, ny, nz] = t.subarray(i, i + 9), long = t[i + 9]! * step.grow, sky = -t[i + 10]!;
+    const [px, py, pz, dx, dy, dz, nx, ny, nz] = t.subarray(i, i + 9), long = t[i + 9]! * step.grow, sky = -open - (1 - open) * t[i + 10]!;
     const sx = (dy! * nz! - dz! * ny!) * long / 2, sy = (dz! * nx! - dx! * nz!) * long / 2, sz = (dx! * ny! - dy! * nx!) * long / 2;
     const cell = i / TWIG_FLOATS % 4, u0 = (cell % 2) / 2 + INSET, v0 = (cell >> 1) / 2 + INSET, wide = .5 - 2 * INSET;
     const corner = (side: number, up: number): void => {
