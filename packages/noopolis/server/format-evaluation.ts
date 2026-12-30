@@ -109,6 +109,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       const last = r.laterMentions.at(-1);
       return `    ${r.item} requested at ${r.clock} · ${r.firstAddressBack?.clock} ${r.firstAddressBack?.agent} “${r.firstAddressBack?.text.slice(0, 100)}” · ${last?.clock} ${last?.agent} “${last?.text.slice(0, 130)}”`;
     }),
+    ...review.afterMeals.map(r => `    ${r.clock} ${r.agent} said “${r.phrase}” · ${r.participants.map(p =>
+      p.agent + " " + (p.finished ? "finished " + p.finished + ", next prompt " + (p.prompt ?? "unseen") + ", next speech " + (p.spoken ?? "unseen") : p.status)).join(" · ")}`),
     ...review.taskMentions.slice(0, 5).map(r => `    ${r.clock} ${r.agent} mentioned ${r.activity} — ${r.attempts.map(a => a.start + " " + a.status + " " + (a.terminal ?? "")).join(", ") || "no related task in " + r.observedAfterSec + "s"}`),
     ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
     ...review.speechAfterRefusal.slice(0, 5).map(r => `    ${r.clock} ${r.agent} spoke after failed ${r.verb} ${r.item}${r.to ? " to " + r.to : ""} in the same turn — ${r.text.slice(0, 120)}`),
