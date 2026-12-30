@@ -82,6 +82,32 @@ Use `discrete[].startTimeControl` on the four English sessions with room and end
 
 Only time annotations establish overlap in this control. Different speakers can be conducting concurrent conversations. The human recordings have no equivalent of a verified prompt or an explicit in-world addressee. For the closest descriptive comparison use all same-room speaker changes in the simulated trace within 30 seconds, including ties. Do not equate the human counts with mutual direct addresses or interpret the flag as a speech error. A simulation that always waits for a complete sentence can avoid these flags by construction and miss everyday acknowledgments and interruptions. One reliable check is causal. A person's decision must not contain words that are still in the future.
 
+### Five starts in six seconds
+
+In a simulated kitchen all four reviewers noticed the exchange at 07:34:00–06. We had checked fast reciprocal pairs. The third person entering a conversation revealed a gap in that check. Use `pnpm --silent eval:rhythm --reserved` to reproduce the [additional control](../packages/model/scripts/interaction-controls/rhythm.ts). The recordings had already been used to check other timing measures. This is an exploratory test.
+
+Consider every five consecutive starts in a channel, including repeated speakers, with at least two speakers and no step over 30 seconds. At a one-second resolution, round down each start. Count windows spanning at most six seconds and windows where all four successive intervals are equal and positive. Show links on the timeline. On a coarser clock mark this diagnostic unavailable. Windows can share four of their five lines. Counts are strongly dependent and favor talkative periods.
+
+| Source | Sessions | Eligible | Within six seconds on grid | Of those, overlapping original annotations | Within six seconds at original precision | Four equal intervals on grid |
+|---|---:|---:|---:|---:|---:|---:|
+| CHiME-6 development | 2 | 6,537 | 2,500 | 2,491 | 2,139 | 101 |
+| CHiME-6 check | 2 | 9,857 | 4,822 | 4,762 | 4,189 | 136 |
+| Buenos Aires development | 10 | 5,818 | 1,743 | 1,559 | 1,422 | 68 |
+| Buenos Aires check | 5 | 2,484 | 773 | 711 | 648 | 49 |
+
+The control computes overlap between different speakers using the original start and end times. It also enumerates the windows independently in all 19 recordings and forces all starts in each channel to be either one second or three seconds apart. All forced sequences registered as regularly spaced. Only the one-second versions registered as dense. This intervention can erase real breaks, so the number of eligible windows can change. Dinner parties and household routines have different rates of conversation. Neither density nor an overlapping annotation establishes that the listener could have understood a particular word.
+
+### Two voices using the same words
+
+Run `pnpm --silent eval:wording --reserved`. In the four located CHiME-6 dinner sessions, count same-room starts on a one-second grid by different speakers within three seconds of each other, ties included. The first line must have at least five words. Compare all pairs, allowing intervening speakers, and require five or more words on each side for a match. Ignore case and surrounding punctuation, normalize apostrophes and preserve contractions. This [exploratory control](../packages/model/scripts/interaction-controls/wording.ts) reuses earlier materials.
+
+| Split | Eligible pairs | Matches | Isolated copies detected |
+|---|---:|---:|---:|
+| S02 and S09 | 3,962 | 0 | 2,341 / 2,341 |
+| S01 and S21 | 5,684 | 2 | 3,383 / 3,383 |
+
+For each eligible first segment, try the next other speaker in the room within the time limit. Skip matches. Copy the first segment into the second slot, leaving speaker, room and time intact. Test each pair by itself. Moving the copy to four seconds later, another room or the same speaker suppressed every alert. This checks implementation. A shared joke or a family speaking in unison can be genuine. The threshold came from one simulated incident. These observations cannot estimate a population rate or classify intent.
+
 ## How much people say at once
 
 The [length control](../packages/model/scripts/interaction-controls/turns.ts) uses 16 additional CHiME-6 parties, separate from the four timing sessions. They lack location labels. They can help evaluate how much someone says in a single contribution. They cannot establish a same-room response time.
@@ -194,6 +220,10 @@ The standalone HTML report opens offline. The CLI takes one or more run director
 Select a run or a comparison bar. A dash indicates no applicable observations. The map includes every elapsed minute, including the partial final one. Select a cell for a person and minute, use the left and right arrow keys to move, or choose a related pair and switch between its timestamps. One color per minute gives priority to a refusal, a missing interval, speech, walking, activity, sleep and then quiet. The detail line shows overlapping counts. A person filter includes participants recorded on that event. A text shown to someone has its own event. Mentioning a person in a quote does not put them in the room.
 
 ## Reading a run
+
+- `audit.conversation.rhythm` distinguishes dense or regular passages from evidence of overlap. `sharedReplies` checks who used the same words and whether both speakers had common lines in their decision prompts. Speech-in-progress notices convey no words, identity, addressee or time remaining. Old runs lack the notice log. A subsequent interruption can shorten the interval.
+- `audit.review.groceryMentions` joins a grocery named in a presented exchange to a shopper’s later purchase within three hours. English keyword cues can miss requests, quantities, negation and recipients. No promise is inferred. A second matching delivery to the speaker can come from someone else. Presence of an exact quotation at payment is narrower than recall.
+- `audit.review.receivedCosts` groups traced purchases by giver, recipient, place and time of offer or deposit. A price requires a verified checkout. If packages are indistinguishable, every possible matching purchase must agree on unit price. The total only values traced items received. The first cost question, the next line back and cash accepted in the other direction are separate observations up to the next group, the cutoff or one hour. These omit prepayments, account transfers and any implied agreement or debt. `audit.transfers.cash` checks explicit amounts against the corresponding events. An undetermined event link stays unresolved.
 
 - `audit.minutes` includes the opening and tail, even when an agent says nothing. Use the complete screenplay to investigate the people behind a count.
 - `audit.conversation` keeps switches, support, the signed gaps when observed, and the timing references. Inspect the longest gaps in context. A new visit can start a separate conversation.

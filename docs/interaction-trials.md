@@ -80,3 +80,34 @@ V27 (`940f49519`) is the frozen full candidate for the long delivery comparison.
 In the earlier Gemini breakfasts, the Vega family had three 180 s intervals with company in each version. V22 gave none of the three a prompt inside those intervals. V23 gave Diego one prompt and he spoke. A controlled test showed another loss of attention. When all three came due on the same tick, only Alma got a turn. The scheduler advanced Diego’s and Lucía’s clocks even though they had yet to act. Each now receives a separate turn when the room is available.
 
 The new assumptions are an individual default of 8–15 minutes, shortened for an upcoming departure to a minimum of three minutes, and a choice of 1–60 whole minutes. The default is stable for an individual within a seed. These are modeling choices. ARAS provides too little evidence to estimate them. A meal in company allows ordinary opportunities to act. Talking or waiting leaves it running. An interrupted diner has 30 minutes to resume at the same table. Eating even part of a serving takes it out of the pantry. Hunger is adjusted at interruption and completion in proportion to time spent. Starting another explicitly timed serving replaces that plan.
+
+## Table and conversation trials
+
+Same fixture and `almagro-tool-01`, 07:19–07:41. Two reviews per view with the order reversed. V24b and V25 isolate a shared meal cue. V28 adds a number of changes including flexible meal times and attention during meals. In these three recordings all eight applicable checks passed. Nobody made an empty decision. That agreement left the visible differences below open for review.
+
+| Measure | V24b | V25 | V28 |
+|---|---:|---:|---:|
+| Spoken lines | 12 | 22 | 18 |
+| Seconds with at least two eating together | 180 | 180 | 629 |
+| Seconds all three Vegas ate together | 176 | 170 | 536 |
+| Decision prompts while eating in company | 1 | 0 | 14 |
+| Lines while eating in company | 0 | 0 | 5 |
+| Deliberate waits while eating in company | 1 | 0 | 9 |
+| Possibly overstated kitchen notices | 3 / 6 | 3 / 11 | 16 / 21 |
+| Model calls | 128 | 147 | 153 |
+| Input tokens · cache reads | 766,868 · 52.3% | 876,914 · 52.2% | 1,002,042 · 53.8% |
+
+V24b and V25 gave both bystanders prompt opportunities within ten seconds. The new cue did not improve that interval here. Other events can also cause a prompt. Action-aware judges split. Dialogue reviewers both chose V25. Their examples included Alma’s request to finish drawing the dog’s ears. All four noticed the five starts in six seconds at 07:34. The [human timing control](interaction-calibration.md#five-starts-in-six-seconds) supports looking at the circumstances of that exchange before changing anyone’s pace.
+
+Against V25, both action-aware judges chose V28. Both dialogue judges chose V25. In V28 the three-way meal lasted from 07:29:30 to 07:38:26. Alma put her pencils down. Lucía picked them up at 07:30:16 and gave them back at 07:38:29. Alma finished her drawing at 07:38:42. In company Lucía had six turns including three waits, Alma four including three waits and Diego four including three waits. Observed eating with company lasted 630, 540 and 670 seconds respectively. Diego’s planned 840-second meal was still underway at the cutoff. Counting only completed tasks would exclude it.
+
+### What the judges caught
+
+- At 07:23:36 Alma asked what her parents were talking about. Lucía answered at 07:23:37 and Diego gave the same six-word reply at 07:23:38. Both had received the child’s question. Lucía’s sentence was scheduled to finish at 07:23:39. Diego’s prompt had neither its words nor any indication of an ongoing voice. Only one of the six eligible pairs in V28 matched. There were no matches in 116 such pairs in the V23 long recording. [Recorded dinners](interaction-calibration.md#two-voices-using-the-same-words) also contain occasional matches.
+- The revised model lets a listener on another turn notice an ongoing voice. A choice to speak can still interrupt it. The cue has no text from the pending sentence. If either party leaves the place mid-sentence, the engine can retain a partial receipt. Delivery remains approximate at whole-second resolution.
+- In V25 Alma wanted toast six minutes after an earlier meal. A completed eating action gives limited evidence of what someone ate or how hungry they are. In four earlier Gemini scenes, the evaluator inferred 14 possible overstatements among 31 notices of prepared food. In the V23 breakfast at 07:31:06 one meal was prepared, Alma took a serving at 07:31:08 and Lucía still saw one serving available at 07:31:09. She got bread. The longer eating times in V28 made this problem more visible. Historical observations of reserved ingredients are inferred. Starting with V29 the simulator records the actual ingredient taken and subtracts servings in use from availability.
+- In the V23 long recording Rosa asked Lucía about additional groceries at 09:30:45. Lucía paid for yerba and lentils at 09:36:03, without an exact quotation of that line at payment. Rosa picked up milk and bread from Lucía at 09:42:28 and put them away at 09:56:04. The price of the traced goods was 147. A second request reached Mara by text. At 10:10:30 she quoted 260, equal to 165 for yerba plus 95 for lentils. Rosa picked them up at 10:31:04 and stored them at 10:33:03. Neither exchange showed cash coming back in the subsequent observation period. The simulator now provides each buyer with their own itemized prices and respects exact cash amounts even with multiple piles nearby.
+
+### Additional comparisons chosen before viewing results
+
+Freeze V29 (`1fb6005fd`) and V30 (`b0aec599d`). V30 is the revision for the two validation windows in the comparison plan. It includes the voice cue and a correction to cut off unheard words when the speaker leaves. Keep V25 as the earlier comparison. To examine voice cues separately, use V29 and V30 on `almagro-voices-05` from 07:19 to 07:41. Count opportunities, prompt cues and duplicate replies, including absence of opportunity. Review the behavior even if both versions have no duplicate. Use a second new window, 20:48–21:12 with `almagro-evening-06`, to check the distinction between an authored neighborhood event, awareness and actual participation. Use the same fixture and model. Keep these exploratory checks distinct from the two validation windows.
