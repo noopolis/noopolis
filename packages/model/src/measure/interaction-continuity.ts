@@ -11,8 +11,13 @@ import { traceStart } from "./activity-evidence.ts";
 function staleOffer(trace: BehaviorTrace, source: TransferEvent, take: TransferEvent) {
   if (source.kind !== "hand") return false;
   if (source.agent === take.agent || take.t < source.t || Math.floor(take.t / 60) - Math.floor(source.t / 60) > 2) return true;
+  const start = traceStart(trace), step = trace.simSecondsPerTick;
+  if (step && trace.body?.spans.some(span =>
+    (span.agent === source.agent || span.agent === take.agent)
+    && start + span.end * step > source.t + step && start + span.begin * step < take.t
+    && (span.sleeping || span.activity === "walking" || (span.place && source.place && source.place !== span.place)))) return true;
   return trace.state.some(move => (move.agent === source.agent || move.agent === take.agent)
-    && (move.kind === "spot" || move.kind === "arrive")
+    && ["spot", "go", "arrive", "sleep", "wake-up"].includes(move.kind)
     && (move.t > source.t || move.t === source.t && move.seq !== undefined && move.seq > source.seq)
     && (move.t < take.t || move.t === take.t && move.seq !== undefined && move.seq < take.seq));
 }

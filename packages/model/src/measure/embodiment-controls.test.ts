@@ -163,3 +163,22 @@ it("reviews clear normal-volume words through a change of rooms, allowing shouts
   expect(review(3, "normal", "clear", false)).toEqual([]);
   expect(review(7)).toEqual([]);
 });
+
+it("requires continuous availability for a direct offer even if both people are there again by pickup", () => {
+  const item = { item: "milk", transferId: "d1" };
+  const offer = at(1, "hand", { ...item, to: "q" });
+  const take = at(10, "take", { ...item, agent: "q", from: "p" });
+  const continuous = [body(), body({ agent: "q" })];
+  const check = (events: ReturnType<typeof at>[], spans = continuous) => auditBehavior(record(events, spans)).transfers.inconsistent.length;
+  for (const agent of ["p", "q"]) {
+    expect(check([offer, at(4, "sleep", { agent }), at(5, "wake-up", { agent }), take])).toBe(1);
+    expect(check([offer, at(5, "go", { agent, to: "shop" }), take])).toBe(1);
+    expect(check([at(1, "wake-up", { agent }), offer, take, at(10, "sleep", { agent })])).toBe(0);
+    for (const interruption of [{ sleeping: true }, { place: "shop" }, { activity: "walking", place: "" }]) {
+      const spans = [body({ agent, end: 3 }), body({ agent, begin: 3, end: 4, ...interruption }), body({ agent, begin: 4 }),
+        body({ agent: agent === "p" ? "q" : "p" })];
+      expect(check([offer, take], spans)).toBe(1);
+      expect(check([at(1, "leave-item", item), at(10, "take", { ...item, agent: "q" })], spans)).toBe(0);
+    }
+  }
+});

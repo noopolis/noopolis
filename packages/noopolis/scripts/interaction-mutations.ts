@@ -205,18 +205,18 @@ const edits: Edit[] = [
     }
     return false;
   } },
-  { name: "move away between an offer and its receipt", gate: "physical-transfer", change(t) {
+  ...(["spot", "sleep"] as const).map(kind => ({ name: (kind === "spot" ? "move away" : "sleep") + " between an offer and its receipt", gate: "physical-transfer", change(t: BehaviorTrace) {
     for (const offer of t.transfers ?? []) {
       if (offer.kind !== "hand" || !offer.transferId) continue;
       const take = t.transfers?.find(e => e.transferId === offer.transferId && e.kind === "take" && e.t > offer.t);
       if (!take) continue;
-      t.state.push({ kind: "spot", t: offer.t, clock: offer.clock, seq: offer.seq + 0.5, agent: take.agent,
+      t.state.push({ kind, t: offer.t, clock: offer.clock, seq: offer.seq + 0.5, agent: take.agent,
         place: offer.place, room: "hall", spot: "hall", dwellSec: 0, activity: "" });
       t.state.sort((a, b) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0));
       return true;
     }
     return false;
-  } },
+  } })),
   { name: "relocate a deposit and receipt to a different home room", gate: "body-consistency", change(t) {
     for (const drop of t.transfers ?? []) {
       if (drop.kind !== "leave-item" || !drop.transferId || !drop.spot || drop.itemId?.startsWith("placed/")) continue;
