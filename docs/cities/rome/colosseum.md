@@ -21,6 +21,7 @@ The inside lies within 0.3 m of Golvin's section. The cornices outside follow th
 - **North: the emperor. South: the giver of the games.** See "Which side was the emperor's" below.
 - West: the gate of the parade. East: the gate through which the dead left.
 - 124 doors lead to the seats: in cuttings through the rows, in the walls behind the walkways, and at the top. Which arch leads to which door is inferred.
+- Between the doors of the high wall every bay has one window with a marble frame, let 40 cm into the wall. Their size is inferred.
 - 14 small doors open on the arena, two of them under the boxes (Golvin's plan).
 
 ## The two boxes
