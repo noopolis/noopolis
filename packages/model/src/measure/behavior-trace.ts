@@ -2,10 +2,11 @@
 // `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
 import { formatClock } from "./trace-clock.ts";
 import { spokenWords } from "./conversation-timing.ts";
+import { stockChange } from "./item-follow-through.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
 import {
-  type TaskEvent,
+  type GoodsChange, type TaskEvent,
   type TransferEvent,
   type ActionEvent,
   type BehaviorTrace,
@@ -105,7 +106,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     heardByLine.set(line, stats);
   }
 
-  const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [];
+  const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
   const state: StateEvent[] = [];
   const sense: SenseEvent[] = [];
   const action: ActionEvent[] = [];
@@ -169,8 +170,12 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     if (agent && (kind === "home-action" || kind === "task_end" || (kind === "used" && ev.instant !== true && (finite(ev.durationSec) || str(ev.room))))) {
       tasks.push(taskEvent(ev, { agent, place: evPlace, room: evRoom, clock, seq, t: seconds }));
     }
+    if (agent && (kind === "bank" || kind === "unpacked")) {
+      stockChanges.push(...stockChange(ev, { agent, t: seconds, seq, clock, place: evPlace }));
+    }
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
       transfers.push({ kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item),
+        ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
         from: str(ev.from), to: str(ev.to), transferId: str(ev.transferId) });
     }
     if (kind === "arrive" && agent) {
@@ -380,7 +385,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   }
   return {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
-    tasks, transfers, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    tasks, transfers, stockChanges, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

@@ -55,7 +55,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         const deposit = { place: place.id, spot: dropSpot, item, transferId };
         world.left = [...world.left, deposit];
         const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-        world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown });
+        world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown, count: item.count });
         options.acted(agentId, "leaves " + shown + (dropSpot === "doorway" ? " at the doorway of " : " at ") + place.name);
         for (const other of world.state.keys()) if (other !== agentId && !world.sleeping(other) && withinReach(deposit, world.placeOf(other)?.id, world.of(other).spot, world.roomOf(other))) options.wake(other, "offered " + shown);
         return dropSpot === "doorway" ? "You leave " + shown + " at the doorway." : "You leave " + shown + " here.";
@@ -71,7 +71,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
         { transferId, from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
       const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-      world.log("hand", { transferId, agent: agentId, to, item: shown });
+      world.log("hand", { transferId, agent: agentId, to, item: shown, count: item.count });
       options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
       options.wake(to, "offered " + shown);
       return "You hold out " + shown + " to " + world.nameOf(to) + ".";
@@ -89,7 +89,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         world.addItem(agentId, offer.item);
         world.offers = world.offers.filter((entry) => entry !== offer);
         const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
-        world.log("take", { transferId: offer.transferId, agent: agentId, from: offer.from, item: shown });
+        world.log("take", { transferId: offer.transferId, agent: agentId, from: offer.from, item: shown, count: offer.item.count });
         options.handed?.(offer.from, agentId, offer.item.label);
         giver.notes.push(world.nameOf(agentId) + " took " + shown + " from you.");
         options.acted(agentId, "takes " + shown + " from " + world.nameOf(offer.from));
@@ -121,7 +121,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       world.left = world.left.filter((entry) => entry !== lying);
       world.addItem(agentId, lying.item);
       const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;
-      world.log("take", { transferId: lying.transferId, agent: agentId, item: shown, place: lying.place, spot: lying.spot });
+      world.log("take", { transferId: lying.transferId, agent: agentId, item: shown, count: lying.item.count, place: lying.place, spot: lying.spot });
       options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
       return "You take the " + lying.item.label + ".";
     };

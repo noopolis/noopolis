@@ -4,6 +4,9 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const ev = report.evaluation;
   const { embodiment, transfers, review, checkout, conversation, actions, activity, decisions, questions } = report.audit;
   const onset = conversation.onsetSec;
+  const { itemHistory } = report.audit;
+  const inventory: Record<string, number> = {};
+  for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
   const lines = [
     `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
     ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
@@ -22,6 +25,11 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
     ...(checkout.attempts.length ? [`  Checkout payments ${checkout.attempts.filter(a => a.amount !== null).length}/${checkout.attempts.length} attempts | opening accounts ${checkout.openingAccounts ?? "unknown"} | contradictions ${checkout.errors.length}`] : []),
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress, ${embodiment.unseenTravel.length} without visible travel) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
+    ...(itemHistory.length ? [`  Last matched event for bought goods and accepted cups ${JSON.stringify(inventory)} (by label)`] : []),
+    ...itemHistory.filter(b => b.note || (b.source === "cup" && b.last === "received")).slice(0, 5).map(b => {
+      const last = b.steps.at(-1);
+      return `    ${b.item} ${b.note} — ${last?.clock} ${last?.kind} at ${last?.place}, ${b.observedAfterSec}s to cutoff`;
+    }),
     `  Review cues — repeated failed pickups ${review.pickupRetries.length}, interface language after refusal ${review.interfaceSpeech.length}, whereabouts after contact ${review.whereabouts.length}`,
     ...review.pickupRetries.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups of ${r.item} by ${r.people.join(", ")} in ${r.durationSec}s`),
     ...review.interfaceSpeech.slice(0, 3).map(r => `    ${r.clock} ${r.agent} after ${r.verb} ${r.item} — ${r.text.slice(0, 120)}`),

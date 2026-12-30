@@ -343,6 +343,7 @@ export function payBasketAtTill(
   world.log("bank", {
     agent: agentId, from: method, to: "place", sum: total, party, thing: "checkout till", action: "pay basket " + how,
     payment: paymentId(nextPaymentNumber(world.record)), place: place.id, item: bought.join(", "),
+    goods: basket.map(e => ({ label: e.item.label, count: e.qty, ...(e.hold?.note && { note: e.hold.note }) })),
     sellerBalance: world.accounts.get(party)?.balance ?? total,
     buyerBalance: method === "cash" ? cashLeft : done.account?.balance ?? 0,
   });

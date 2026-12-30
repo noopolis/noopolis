@@ -131,6 +131,9 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     lines.push({ t: p.t, seq: p.seq, place: p.place, text: `${clock} [${p.place}/${p.section}] *${desc}*` });
   }
   const lastRecallByAgent = new Map<string, string>();
+  for (const row of trace.stockChanges ?? []) if (row.kind === "unpacked") {
+    lines.push({ t: row.t, seq: row.seq, place: row.place, text: `${row.clock} [${row.place}] *${row.agent} puts away ${row.count} × ${row.item}*` });
+  }
   for (const task of trace.tasks ?? []) {
     if (task.kind === "start" || !inWindow(task.t, task.place)) continue;
     const detail = task.reason ? ` (${task.reason})` : "";

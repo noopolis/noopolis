@@ -13,7 +13,6 @@ import { createPantrySystem } from "./society-pantry.ts";
 import { deriveCognitiveStyle, getPsychePlugin, type CognitiveStyle } from "./society-psyche.ts";
 import type { SocietyModule } from "./society-payload.ts";
 import { createSurpriseSystem, type SurpriseObservation } from "./society-surprise.ts";
-
 export interface CognitionWorld {
   of(id: string): { spot?: string | undefined; items: { id?: string; label: string; kind: string; count: number }[]; heard: { text: string; speaker?: string | null | undefined; read: boolean; band: string }[] };
   placeOf(id: string): { id: string; name: string; kind: string } | undefined;
@@ -23,7 +22,6 @@ export interface CognitionWorld {
   nameOf(id: string): string;
   log(kind: string, fields: Record<string, unknown>): void;
 }
-
 export interface CognitionFeedEntry {
   kind: "s2" | "surprise" | "belief" | "plan" | "body" | "dream" | "task";
   taskStatus?: "completed" | "interrupted";
@@ -149,7 +147,9 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       const me = w.of(agentId);
       const goods = me.items.filter(isGroceryItem);
       if (goods.length) {
-        if (cfg.pantry) pantry.restock(homeId, goods.map((g) => ({ label: g.label, count: g.count })));
+        const packed = goods.map(g => ({ label: g.label, count: g.count }));
+        if (cfg.pantry) pantry.restock(homeId, packed);
+        w.log("unpacked", { agent: agentId, place: homeId, goods: packed });
         me.items = me.items.filter((i) => !isGroceryItem(i));
       }
     }

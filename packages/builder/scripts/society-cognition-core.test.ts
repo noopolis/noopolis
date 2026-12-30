@@ -205,9 +205,12 @@ describe("cognition bridge", () => {
     expect(logs).toEqual([]);
     cognition.onUse("a", "table", "unpack groceries");
     expect(me.items).toEqual([phone]);
-    expect(logs).toEqual([{ kind: "pantry", fields: expect.objectContaining({ action: "pantry-restocked", item: "flour", added: 2 }) }]);
+    expect(logs).toEqual([
+      { kind: "pantry", fields: expect.objectContaining({ action: "pantry-restocked", item: "flour", added: 2 }) },
+      { kind: "unpacked", fields: { agent: "a", place: "flat", goods: [{ label: "Pureza 0000 flour", count: 2 }] } },
+    ]);
     cognition.onUse("a", "table", "unpack groceries");
-    expect(logs).toHaveLength(1);
+    expect(logs).toHaveLength(2);
   });
 });
 

@@ -1,4 +1,5 @@
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
+import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps, bodyCoverage, traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
@@ -193,13 +194,14 @@ export function auditBehavior(trace: BehaviorTrace) {
   const attempted = trace.action.filter(a => ATTEMPT_VERBS.has(a.verb));
   const conversation = conversationEvidence(trace), body = trace.body;
   const deliberations = trace.mind.filter(m => m.kind === "deliberation");
+  const transfers = transferEvidence(trace);
   return {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
     review: reviewOpportunities(trace),
     checkout: checkoutEvidence(trace),
-    transfers: transferEvidence(trace),
+    transfers, itemHistory: followItems(trace, transfers.records),
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),

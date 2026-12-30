@@ -107,7 +107,13 @@ export interface SpeechEvent {
   isConflict: boolean; isRobotic: boolean; isSeedDump: boolean; hasThoughtLeak: boolean;
 }
 
+export interface GoodsChange {
+  t: number; seq: number; clock: string; agent: string; place: string;
+  kind: "purchased" | "unpacked"; source: "ledger" | "printed"; item: string; note: string; count: number;
+}
+
 export interface TransferEvent {
+  count?: number;
   kind: "hand" | "take" | "leave-item";
   t: number; seq: number; clock: string; agent: string; place: string; spot: string;
   item: string; from: string; to: string; transferId: string;
@@ -116,6 +122,7 @@ export interface TransferEvent {
 export interface BehaviorTrace {
   openingAccountIds?: string[];
   transfers?: TransferEvent[];
+  stockChanges?: GoodsChange[];
   startSec?: number;
   tasks?: TaskEvent[];
   body?: BodyRecord;

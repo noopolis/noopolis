@@ -16,7 +16,7 @@ export function transferEvidence(trace: BehaviorTrace) {
       continue;
     }
     const possible = sources.filter(s => !receipts.has(s) && (row.transferId ? row.transferId === s.transferId : !s.transferId)
-      && s.item === row.item && (!row.place || !s.place || row.place === s.place)
+      && (s.count ?? 1) === (row.count ?? 1) && s.item === row.item && (!row.place || !s.place || row.place === s.place)
       && (row.from ? s.kind === "hand" && s.agent === row.from && s.to === row.agent
         : s.kind === "leave-item" && s.spot === row.spot));
     const match = possible.length === 1 ? possible[0] : undefined;
@@ -27,7 +27,7 @@ export function transferEvidence(trace: BehaviorTrace) {
   const records = sources.map(s => {
     const receipt = receipts.get(s);
     return { ...s, status: receipt ? "received" : "no-recorded-receipt",
-      receivedBy: receipt?.agent ?? null, afterSec: receipt ? receipt.t - s.t : null, observedForSec: end - s.t };
+      receivedBy: receipt?.agent ?? null, receiptSeq: receipt?.seq ?? null, afterSec: receipt ? receipt.t - s.t : null, observedForSec: end - s.t };
   });
   const repeatedDeposits = records.filter((s, i) => s.kind === "leave-item" && records.slice(0, i)
     .some(p => p.kind === s.kind && p.item === s.item && p.agent === s.agent && p.place === s.place && p.t < s.t));

@@ -41,6 +41,37 @@ const edits: Edit[] = [
     t.tasks = t.tasks.filter(e => e !== done);
     return true;
   } },
+  { name: "erase both task boundaries", gate: "missing:task boundaries", change(t) {
+    const id = t.body?.spans.find(s => s.taskId && t.tasks?.some(e => e.taskId === s.taskId && e.kind === "completed"))?.taskId;
+    if (!id || !t.tasks) return false;
+    t.tasks = t.tasks.filter(e => e.taskId !== id);
+    return true;
+  } },
+  { name: "move without any travel frames", gate: "missing:travel depiction", change(t) {
+    for (const go of t.state) {
+      if (go.kind !== "go" || !go.from || !go.place || go.from === go.place) continue;
+      const next = t.state.find(e => e.agent === go.agent && e.t > go.t && (e.kind === "go" || e.kind === "arrive"));
+      const step = t.simSecondsPerTick ?? 1;
+      if (!next || next.kind !== "arrive" || next.place !== go.place || next.t - go.t <= step) continue;
+      const from = (go.t - (t.startSec ?? 0)) / step, to = from + (next.t - go.t) / step;
+      const spans = t.body?.spans.filter(s => s.agent === go.agent && s.begin < to && s.end > from && s.activity === "walking");
+      if (!spans?.length || spans.some(s => s.begin < from || s.end > to)) continue;
+      for (const s of spans) { s.activity = ""; s.place = go.from; }
+      return true;
+    }
+    return false;
+  } },
+  { name: "remove giver at direct receipt", gate: "body-consistency", change(t) {
+    const take = t.transfers?.find(e => e.kind === "take" && e.from && e.place && !t.state.some(s =>
+      s.agent === e.from && s.t === e.t && ["go", "arrive", "spot", "sleep"].includes(s.kind)));
+    if (!take || !t.body) return false;
+    const tick = (take.t - (t.startSec ?? 0)) / (t.simSecondsPerTick ?? 1);
+    const span = t.body.spans.find(s => s.agent === take.from && s.begin <= tick && tick < s.end);
+    if (!span || span.place !== take.place) return false;
+    const changed = [{ ...span, end: tick }, { ...span, begin: tick, end: tick + 1, place: "elsewhere" }, { ...span, begin: tick + 1 }];
+    t.body.spans.splice(t.body.spans.indexOf(span), 1, ...changed.filter(s => s.begin < s.end));
+    return true;
+  } },
   { name: "sleep through task", gate: "task-boundaries", change(t) {
     const body = t.body?.spans.find(s => s.taskId && !s.sleeping);
     if (!body) return false;
@@ -88,12 +119,13 @@ for (const path of paths) {
   const original = evaluateBehaviorPack(pack, trace);
   const outcomes = edits.map(({ name, gate, change }) => {
     const result = original.results.find(r => r.id === gate);
-    if (result?.status !== "pass") return { name, gate, status: "no clean comparison" };
+    const missing = gate.startsWith("missing:") ? gate.slice(8) : undefined;
+    if (missing ? original.missingEvidence.includes(missing) : result?.status !== "pass") return { name, gate, status: "no clean comparison" };
     const copy = structuredClone(trace);
     if (!change(copy)) return { name, gate, status: "no opportunity" };
     tried++;
     const report = evaluateBehaviorPack(pack, copy);
-    const detected = !report.passed && report.failedGates.includes(gate);
+    const detected = !report.passed && (missing ? report.missingEvidence.includes(missing) : report.failedGates.includes(gate));
     if (detected) caught++;
     return { name, gate, status: detected ? "detected" : "missed" };
   });
