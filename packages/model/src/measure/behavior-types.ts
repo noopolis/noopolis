@@ -137,7 +137,16 @@ export interface MindEvent {
   mode?: string;
 }
 
+export interface InputWording {
+  words: number;
+  peak: number;
+  system: number;
+  conversation: number;
+  full: number;
+}
+
 export interface SpeechEvent {
+  inputWording?: InputWording;
   zone?: string;
   messageId?: string;
   composed?: boolean;

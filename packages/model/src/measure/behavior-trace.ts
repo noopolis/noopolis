@@ -1,5 +1,6 @@
 import { observationRows as rowsOf } from "./observation-rows.ts";
 import { recordPantry } from "./pantry-retrieval.ts";
+import { recordedWording } from "./input-wording.ts";
 import { observedTiming, companionWait } from "./decision-pauses.ts";
 import { counterNotice } from "../bundles/counter-notice.ts";
 import { entrySight } from "./room-crossings.ts";
@@ -342,6 +343,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const words = spokenWords(text);
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
+        ...(kind === "say" && recordedWording(text, ev.inputWording)),
         ...(str(ev.zone) && { zone: str(ev.zone) }),
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
         ...heard, to: str(ev.to),

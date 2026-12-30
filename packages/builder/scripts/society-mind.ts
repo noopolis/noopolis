@@ -68,7 +68,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const sourceOf = (run: RunModel): Promise<ModelSource> => {
     let source = sources.get(run.ref);
     if (!source) {
-      source = modelSource(mind, run, { agents, places: options.places, targets: (id) => world.targets(id) }, options.local);
+      source = modelSource(mind, run, { agents, places: options.places, submitted: (id, text, match) => world.submitted(id, text, match), targets: (id) => world.targets(id) }, options.local);
       sources.set(run.ref, source);
     }
     return source;

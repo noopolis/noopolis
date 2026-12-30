@@ -12,6 +12,7 @@ import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
 import { digest, directedDeliveries, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
+import { worldLog } from "./society-world-log.ts";
 import { callsByName } from "./society-spoken-address.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
@@ -90,7 +91,7 @@ export function createWorld(options: WorldOptions) {
     return floor;
   };
   const { passingNear, walkWith } = walkingParty(view, id => resolvePassingMap(options.agents, view).get(id));
-  const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
+  const { log, submitted } = worldLog(record, view);
   const speech = speechDelivery(view, log, options.wake);
   const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
@@ -213,8 +214,7 @@ export function createWorld(options: WorldOptions) {
       return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
     }
     const id = "line-" + (lineCount += 1);
-    const at = earshot(speaker), started = clockSec(view);
-    const { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, started);
+    const at = earshot(speaker), started = clockSec(view), { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, started);
     // Two clock-minute labels can cover almost two minutes. Use elapsed time even across midnight.
     if ((voices.at(-1)?.started ?? started) > started) voices.length = 0;
     while (voices[0] && started - voices[0].started > 60) voices.shift();
@@ -338,7 +338,7 @@ export function createWorld(options: WorldOptions) {
     shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
   }), view.minute);
   return {
-    shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
+    submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
     workProgress: createWorkProgress(id => mealSeconds(seed, id, view.minute + clockSec(view) % 60 / 60, specs.get(id)), seed), activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, zoneOf, inSight, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,

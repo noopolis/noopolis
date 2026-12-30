@@ -1,8 +1,14 @@
+import type { InputWording } from "@noopolis/model";
 import { decisionMessages, type ChatMessage, type ChatTool } from "./chat-adapter.ts";
 import { decisionPrompt, decisionSchema, decisionTools, readDecision, type DecisionTargets } from "./chat-decision.ts";
 import { hash } from "./society-bodies.ts";
 
-export interface StructuredActions { actor?: string; seed: string; targets: () => DecisionTargets }
+export interface StructuredActions {
+  actor?: string;
+  seed: string;
+  targets: () => DecisionTargets;
+  spoken?: (text: string, evidence: InputWording) => void;
+}
 
 /** A past attempt is part of the person's observations. It is neither
  * proof of success nor a demonstration of how to answer a new turn. Keep

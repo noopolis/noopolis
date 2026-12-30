@@ -1,5 +1,6 @@
 // Where a society session's model turns go. Hosted providers go through Daimon's own catalog and transports;
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
+import { inputWording, type InputWording } from "@noopolis/model";
 import { actionFormat, type StructuredActions } from "./society-action-format.ts";
 import { hash, type AgentMindSpec, type MindPlace } from "./society-bodies.ts";
 import { boundedHistory, chatStream, compactWakeHistory, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatMessage, type ChatReply, type ChatTool, type Complete } from "./chat-adapter.ts";
@@ -242,7 +243,18 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     const parsedUsage = parseEndpointUsage(body.usage);
     const usage = parsedUsage && { usage: parsedUsage };
     const message = body.choices?.[0]?.message;
-    if (format) return { ...format.parse(typeof message?.content === "string" ? message.content : ""), ...usage };
+    if (format) {
+      const choice = format.parse(typeof message?.content === "string" ? message.content : "");
+      const call = choice.calls[0], observe = options?.structuredActions?.spoken;
+      if (observe && call?.name === "say" && !call.arguments.on && typeof call.arguments.text === "string") {
+        const said = call.arguments.text.trim();
+        // Count what was actually sent after any payload hook. No request
+        // contents, headers or credentials are forwarded to the recorder.
+        const match = inputWording(said, JSON.parse(bodyText) as unknown);
+        if (match) observe(said, match);
+      }
+      return { ...choice, ...usage };
+    }
     const calls = (message?.tool_calls ?? []).flatMap((call, index) => {
       try {
         const args: unknown = JSON.parse(call.function?.arguments || "{}");
@@ -286,7 +298,10 @@ const endpointModel = (run: { provider: string; model: string; baseUrl?: string 
 });
 
 /** The Pi model, key and stream function for one configured model. */
-export async function modelSource(mind: SocietyModule, run: RunModel, world: { agents: readonly AgentMindSpec[]; places: readonly MindPlace[]; targets?: (agentId: string) => DecisionTargets }, local: LocalAsk | null): Promise<ModelSource> {
+export async function modelSource(mind: SocietyModule, run: RunModel, world: {
+  agents: readonly AgentMindSpec[]; places: readonly MindPlace[]; targets?: (agentId: string) => DecisionTargets;
+  submitted?: (agent: string, text: string, evidence: InputWording) => void;
+}, local: LocalAsk | null): Promise<ModelSource> {
   switch (run.source) {
     case "test":
       return { model: mind.registerFauxProvider().getModel(), key: "", stream: (spec) => fakeStream(mind, spec, world.agents, world.places) };
@@ -299,6 +314,7 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
         stream: (spec) => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
           endpointComplete(run.baseUrl, run.key, run.model, fetch, { headers: run.headers, historyWakes, providerWait: run.providerWait, fastClose: true,
             structuredActions: run.structuredActions && spec ? { actor: [spec.name, spec.age, spec.role].filter(v => v !== undefined && v !== "").join(", "), seed: run.structuredActions.seed + "/" + spec.id,
+              ...(world.submitted && { spoken: (text, evidence) => world.submitted?.(spec.id, text, evidence) }),
               targets: () => world.targets?.(spec.id) ?? { fields: {} } } : undefined })),
       };
     }

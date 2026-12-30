@@ -42,6 +42,7 @@ import { sharedReplies } from "./shared-replies.ts";
 import { speechRhythm } from "./speech-rhythm.ts";
 import { doorstepAccounts, groceryMentions, receivedCosts } from "./errand-evidence.ts";
 import { mediaReferences, outgoingMedia } from "./media-references.ts";
+import { submittedSpeech } from "./input-wording.ts";
 import { questionAccess } from "./question-access.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
@@ -231,7 +232,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
     continuousReferenceOnsets: compareOnsets(continuous, step),
     byLength: switchLoad(switches),
     referenceOnsets: compareOnsets(switches.map(s => s.onset), step),
-    questionAccess: questionAccess(trace, prompts),
+    questionAccess: questionAccess(trace, prompts), submittedSpeech: submittedSpeech(spoken),
     switches, directed, questions: directed.filter(q => q.question), questionWindows: questionWindows(trace, directed),
   };
 }

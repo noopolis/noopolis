@@ -142,3 +142,31 @@ it("can ask someone here to come along but cannot start a trip with an unseen co
   view.civic = { rules: [], closed: { shop: "closed" }, home: {} };
   expect(decision("Día with @lucia")).toBeUndefined();
 });
+
+it("attaches only post-hook counts to the matching public speech, without adding a world event", async () => {
+  const { world } = setup();
+  const words = "Should we look for it downstairs?";
+  let choice = call("say", { text: words });
+  const send: typeof fetch = async () => Response.json({ choices: [{ message: { content: choice } }] });
+  const hooks = { payload: async () => ({ messages: [{ role: "user", content: "private\n" + words + "\n" + words }] }),
+    response: async () => {} };
+  const packet = { ...config, spoken: (text: string, counts: import("@noopolis/model").InputWording) => world.submitted("lucia", text, counts) };
+  const api = endpointComplete("http://localhost/v1", "", "local", send, { structuredActions: packet });
+  const ask = () => api({ tools, messages }, undefined, hooks);
+  await ask();
+  world.speak("diego", words, "normal");
+  world.speak("lucia", words, "normal");
+  world.speak("lucia", words, "normal");
+  const lines = world.record.filter(e => e.kind === "say");
+  expect(lines.map(e => e.inputWording)).toEqual([undefined, { words: 6, peak: 2, system: 0, conversation: 2, full: 2 }, undefined]);
+  for (const kind of ["session", "wake", "decided", "verb", "say"]) {
+    await ask();
+    world.log(kind, { agent: "lucia", text: "Another line." });
+    world.speak("lucia", words, "normal");
+  }
+  choice = call("say", { text: words, on: "phone", to: "@pat" });
+  await ask();
+  world.speak("lucia", words, "normal");
+  expect(world.record.filter(r => r.inputWording)).toHaveLength(1);
+  expect(JSON.stringify(world.record)).not.toContain("private");
+});
