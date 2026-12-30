@@ -23,6 +23,18 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   });
   await page.setContent(timelineHtml([report("A"), report("B")]));
   expect(errors).toEqual([]);
+  // Long reference counts and short run counts still need a common visual scale.
+  for (const width of [390, 728]) {
+    await page.setViewportSize({ width, height: 840 });
+    const tracks = await page.locator("#compare .track").evaluateAll(nodes => nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return [rect.left, rect.width];
+    }));
+    expect(tracks.length).toBe(3);
+    expect(tracks.every(row => row[0] === tracks[0]?.[0] && row[1] === tracks[0]?.[1])).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 840 });
   const minute = page.locator("#map button");
   expect(await minute.count()).toBe(3);
   expect(await page.locator("#clock").textContent()).toContain("07:21");
@@ -37,6 +49,7 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   expect(await events.textContent()).toContain("No matching");
   await page.locator("#jump").click();
   expect(await events.textContent()).toContain("Nothing here");
+  expect(await page.locator("#lead").textContent()).toContain("completed make coffee twice");
   await page.locator("#first").click();
   expect(await events.locator(".marked time").first().textContent()).toBe("07:19:15");
   await page.locator("#last").click();

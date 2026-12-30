@@ -49,12 +49,13 @@ export function timelineApp() {
     if (!run) throw Error("Missing recording");
     return run;
   };
+  const refusals = (n: number) => n + (n === 1 ? " refusal" : " refusals");
   const paint = (p: Person, seconds: number) => p.refusals ? "refused" : p.observed < seconds ? "gap" :
     p.lines ? "spoken" : p.stationary && p.stationary >= p.walking ? "stopped" : p.walking ? "away" : p.busy ? "active" : p.asleep ? "asleep" : "quiet";
   const describe = (p: Person, seconds: number) => [p.places.join(" → "), p.activities.join(", "),
     p.observed < seconds ? (seconds - p.observed) + "s missing" : "", p.asleep ? p.asleep + "s sleeping" : "",
     p.busy ? p.busy + "s activity" : "", p.walking ? p.walking + "s walking" : "", p.stationary ? p.stationary + "s stopped en route" : "",
-    p.lines + " lines (" + p.words + " words)", p.wakes + " prompts", p.waits + " waits", p.refusals + " refusals"].filter(Boolean).join(" · ");
+    p.lines + " lines (" + p.words + " words)", p.wakes + " prompts", p.waits + " waits", refusals(p.refusals)].filter(Boolean).join(" · ");
   const chart = () => {
     const host = get("compare"), choice = metrics[metric.selectedIndex];
     if (!choice) return;
@@ -96,7 +97,7 @@ export function timelineApp() {
     get<HTMLButtonElement>("next").disabled = i === r.minutes.length - 1;
     const p = m.actors[person.selectedIndex - 1];
     get("details").textContent = p ? describe(p, m.seconds) :
-      m.utterances + " lines · " + m.wakes + " prompts · " + m.tasksStarted + " tasks started · " + m.tasksEnded + " ended · " + m.refused + " refusals";
+      m.utterances + " lines · " + m.wakes + " prompts · " + m.tasksStarted + " tasks started · " + m.tasksEnded + " ended · " + refusals(m.refused);
     const transcript = get("events");
     transcript.replaceChildren();
     const who = r.cast[person.selectedIndex - 1];
@@ -118,8 +119,8 @@ export function timelineApp() {
     get("window").textContent = m.start.slice(0, 5) + " · " + (m.seconds / 60).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " min";
     const outcome = r.failedGates.length ? "Issues — " + r.failedGates.join(", ") : r.passed ? "Checks passed" : "Incomplete";
     get("result").textContent = [outcome + " (" + r.coverage.checkedRules + "/" + r.coverage.totalRules + " observed)",
-      ...r.missingEvidence.map(v => "Missing " + v), m.lines + " lines", m.refusals + " refusals",
-      m.linked.samples ? "After hearing · median " + m.linked.p50 + "s · p95 " + m.linked.p95 + "s (" + m.linked.samples + " switches)" : ""].filter(Boolean).join(" · ");
+      ...r.missingEvidence.map(v => "Missing " + v), m.lines + " lines", refusals(m.refusals),
+      m.linked.samples ? "Between speech starts when the prior words reached the next speaker · median " + m.linked.p50 + "s · p95 " + m.linked.p95 + "s (" + m.linked.samples + " switches)" : ""].filter(Boolean).join(" · ");
     const old = person.value;
     person.replaceChildren(new Option("All people", ""));
     names.replaceChildren(el("div", "Minute"));
@@ -128,7 +129,7 @@ export function timelineApp() {
     map.replaceChildren();
     r.minutes.forEach((minute, i) => {
       const b = el("button", "", "column");
-      b.setAttribute("aria-label", "Minute " + (i + 1) + ", " + minute.clock + ", " + minute.refused + " refusals");
+      b.setAttribute("aria-label", "Minute " + (i + 1) + ", " + minute.clock + ", " + refusals(minute.refused));
       b.append(el("small", !i || (i + 1) % 5 === 0 ? String(i + 1) : ""));
       minute.actors.forEach((p, j) => {
         const cell = el("i", "", paint(p, minute.seconds));
@@ -145,10 +146,11 @@ export function timelineApp() {
     get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
     const selector = get<HTMLSelectElement>("pair");
     get("pairs").hidden = !r.pairs.length;
-    selector.replaceChildren(...r.pairs.map((row, j) => new Option((j + 1) + " · " + row.label)));
+    selector.replaceChildren(...r.pairs.map((row, j) => new Option((j + 1) + " · " + row.first.clock + " · " + row.label)));
     const link = () => {
       const row = r.pairs[selector.selectedIndex];
       if (!row) return;
+      get("lead").textContent = row.label;
       for (const which of ["first", "last"] as const) {
         const point = row[which], button = get(which);
         button.textContent = (which === "first" ? "Earlier " : "Later ") + point.clock;

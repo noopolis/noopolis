@@ -22,9 +22,9 @@ header{justify-content:space-between;margin-bottom:10px}.grow{flex:1}
 select,button{font:inherit;color:inherit;border:1px solid var(--line);background:transparent;border-radius:var(--round);padding:5px 9px}
 select{max-width:100%;font-size:13px}option{color:CanvasText;background:Canvas}
 button{cursor:pointer}button:hover{background:var(--quiet)}button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-button:disabled{opacity:.4;cursor:default}.metric{display:grid;grid-template-columns:minmax(85px,24%) minmax(40px,1fr) minmax(72px,auto);
+button:disabled{opacity:.4;cursor:default}.metric{display:grid;grid-template-columns:minmax(85px,24%) minmax(40px,1fr) 128px;
 gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4px;padding:6px 0;font-size:13px}
-.metric[aria-pressed=true]{font-weight:680}.label{overflow-wrap:anywhere}.value{text-align:right;font-variant-numeric:tabular-nums}
+.metric[aria-pressed=true]{font-weight:680}.label{overflow-wrap:anywhere}.value{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .track{height:13px;display:block;background:var(--quiet);border-radius:3px;overflow:hidden}
 .bar{display:block;height:100%;background:var(--speech);border-radius:3px}.reference .bar{background:var(--sea)}
 .reference{color:var(--soft);font-size:12px;margin-top:1px}.section{padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
@@ -45,9 +45,9 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
 #events .action{color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
 #pairs{margin-top:11px;padding-block:9px;border-block:1px solid var(--line)}#pair{max-width:100%;flex:1;min-width:min(100%,250px)}
-#pairs button{font-size:12px;font-variant-numeric:tabular-nums}#events .marked{box-shadow:inset 3px 0 var(--walk);padding-left:9px}
+#lead{font-size:13px;overflow-wrap:anywhere;margin-top:6px}#pairs button{font-size:12px;font-variant-numeric:tabular-nums}#events .marked{box-shadow:inset 3px 0 var(--walk);padding-left:9px}
 details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
-@media(max-width:510px){.metric{font-size:12px;gap:7px;grid-template-columns:minmax(70px,30%) 1fr auto}
+@media(max-width:510px){.metric{font-size:12px;gap:7px;grid-template-columns:minmax(70px,29%) minmax(0,1fr) 116px}
 #names{font-size:11px}.nav{gap:5px}.nav button{padding:5px 7px}h2{font-size:15px}}
 </style></head><body><main>
 <header class="row"><h2>Recorded interactions</h2><select id="metric" aria-label="Measure"></select></header>
@@ -56,8 +56,9 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <p id="result"></p><div id="legend" class="legend"></div>
 <div id="view"><div id="names"></div><div id="scroll"><div id="map"></div></div></div>
 <p class="guide">Columns count minutes from the start. Pick one or use the arrow keys. Color shows one event or activity per person. Hover for the counts.</p>
-<div id="pairs" hidden><div class="row"><strong>Review together</strong><select id="pair" aria-label="Related moments"></select>
-<button id="first"></button><button id="last"></button></div><p class="guide">Follow either time to compare the two moments. These are leads for review. A repeat may be intentional.</p></div>
+<div id="pairs" hidden><div class="row"><strong>Review together</strong><select id="pair" aria-label="Related moments" aria-describedby="lead"></select>
+<button id="first"></button><button id="last"></button></div><p id="lead" aria-live="polite"></p>
+<p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
 <button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
 <p id="details" aria-live="polite"></p><div id="events" tabindex="0" aria-label="Observed events in this minute"></div>
