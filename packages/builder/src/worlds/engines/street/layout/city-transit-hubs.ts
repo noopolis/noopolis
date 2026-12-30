@@ -7,7 +7,7 @@ import { projectOnSegment } from "./city-map-plane.ts";
 import { cityById, cityIds, cityOfProject } from "./city-registry.ts";
 import { clipTransitToArea } from "./city-transit-crop.ts";
 import { cityTransit } from "./city-transit-data.ts";
-import type { DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop, DecodedUndergroundStation } from "./city-transit-format.ts";
+import type { BakedPlacedStops, DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop, DecodedUndergroundStation } from "./city-transit-format.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface TransitHub {
@@ -31,6 +31,7 @@ export interface ResolvedTransitNetwork {
   hubs: TransitHub[];
   entrances?: DecodedTransitEntrance[] | undefined;
   stations?: DecodedUndergroundStation[] | undefined;
+  placedStops?: BakedPlacedStops | undefined;
 }
 
 const slug = (text: string): string => text
@@ -105,6 +106,7 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
     ? clipTransitToArea(active, baked.entrances, areaRing(city, project.mapArea), baked.stations)
     : { lines: active, entrances: baked.entrances, stations: baked.stations };
   const result = groupStationHubs(city.id, scoped.lines, scoped.entrances, scoped.stations);
+  if (!cropKey && baked.placedStops) result.placedStops = baked.placedStops;
   if (active.length < (relocated ? hostLines : declared).length) result.skippedLines = true;
   resolvedCache.set(project, { key: cacheKey, baked, result });
   return result;

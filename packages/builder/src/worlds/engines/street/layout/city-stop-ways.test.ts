@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { CITY_UNIT, type Society } from "@noopolis/model";
 import { citySolids } from "../../../shared/layout/index.ts";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
@@ -25,6 +26,7 @@ function drivenThrough(placement: RealTransitPlacement, vehicles: readonly Passi
 }
 
 const CITIES: readonly [string, () => Society, number][] = [["florence", florenceSociety, 10], ["amsterdam", amsterdamSociety, 3], ["berlin", berlinSociety, 3], ["paris", parisSociety, 1]];
+const BAKED_CITIES = ["amsterdam", "amsterdam-ndsm", "berlin", "berlin-zehlendorf", "buenos-aires-almagro", "florence", "new-york", "paris", "tokyo"] as const;
 
 describe("stops beside the buses and trams", () => {
   for (const [city, make, before] of CITIES) test(`${city}: no bus or tram drives through a shelter, a sign or a waiting person`, () => {
@@ -55,6 +57,18 @@ describe("stops beside the buses and trams", () => {
       furnishPlacedStop(mesh, [x, z], [fx, fz], [walkAt[0], WALK_Y, walkAt[1]], [ride[0], WALK_Y, ride[1]], "bus", "wall", RESIDENT_SCALE, "@stop/hung");
       const lowest = Math.min(...mesh.faces.flatMap(({ points }) => points.map((point) => point[1] ?? 0)));
       assert.ok((lowest - WALK_Y) * CITY_UNIT > 2.35, `2.4 m up, over the heads (${((lowest - WALK_Y) * CITY_UNIT).toFixed(2)} m)`);
+    }
+  });
+
+  test("baked stop placements reproduce fresh solving identically for every real-transit city", () => {
+    for (const city of BAKED_CITIES) {
+      const map = cityMap(city), network = resolveCityTransit(registryDocument("society/" + city));
+      assert.ok(network?.placedStops, `${city} has baked placedStops in transit.json`);
+      const baked = resolveRealTransitStops(map, network, RESIDENT_SCALE);
+      const fresh = resolveRealTransitStops(map, network, RESIDENT_SCALE, false, true);
+      assert.deepEqual(baked.stops, JSON.parse(JSON.stringify(fresh.stops)), `${city}: baked stops match fresh solving`);
+      assert.deepEqual(baked.stopPoses, fresh.stopPoses, `${city}: baked stopPoses match fresh solving`);
+      assert.deepEqual(baked.stationEntrances, fresh.stationEntrances, `${city}: baked stationEntrances match fresh solving`);
     }
   });
 });

@@ -315,7 +315,7 @@ export function placeStopOnMap(
   const nearPlaced = placed.filter((b) =>
     Math.hypot(b.center[0] - req.ride[0], b.center[1] - req.ride[1]) <= STOP_MAX_BOARDING_REACH + 6);
 
-  const free = choose({ ...local, vehicles: [] }, req, tangent, roadHalf, nearPlaced);
+  const free = choose({ ...local, vehicles: [], vehicleGrid: undefined }, req, tangent, roadHalf, nearPlaced);
   let chosen = free;
   if (free && !req.old && (!localFootprintClear(local, free.cand.box, nearPlaced) || localPointBlocked(local, free.cand.walkAt[0], free.cand.walkAt[1]))) {
     // A bus or a tram comes through there. It stands further back, or smaller, but not far from its stop.

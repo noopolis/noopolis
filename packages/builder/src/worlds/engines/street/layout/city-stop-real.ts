@@ -4,33 +4,17 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { settleStationEntrances } from "./city-entrance-settle.ts";
 import { WALK_Y } from "./city-map-levels.ts";
-import { projectOnSegment } from "./city-map-plane.ts";
-import type { ResolvedTransitLine, ResolvedTransitNetwork } from "./city-transit-hubs.ts";
+import type { ResolvedTransitNetwork } from "./city-transit-hubs.ts";
 import { vehiclesPassingStops } from "./city-stop-ways.ts";
 import { stopClearanceIndex, stopClearanceIndexInSteps, type PlacedStopBox } from "./city-stop-clearance.ts";
-import { normalize2, placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
+import { placeStopOnMap } from "./city-stop-placement.ts";
+import {
+  bindUndergroundEntrances, collectStopClusters, realTransitCacheKey, unpackBakedStops,
+  type RealStopCluster, type RealTransitPlacement,
+} from "./city-stop-baked.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
-export interface RealStopCluster {
-  key: string;
-  hubId: string;
-  name: string;
-  mode: "bus" | "tram" | "subway" | "train";
-  terminal: boolean;
-  lineId: string;
-  stopId: string;
-  placement: PlacedStop;
-}
-
-export interface RealTransitPlacement {
-  stops: RealStopCluster[];
-  /** Waiting rider poses `[x, y, z]` keyed by `serviceId -> stopId` (both forward and `-r` reverse stops). */
-  stopPoses: Map<string, Map<string, Point3>>;
-  /** Where each baked underground station's street stairwell is drawn, keyed by entrance id (see `settleStationEntrances`). */
-  stationEntrances: Map<string, Point2>;
-  /** The buses and trams that pass the stops, see `vehiclesPassingStops`. */
-  passing: number[];
-}
+export { realTransitCacheKey, type RealStopCluster, type RealTransitPlacement };
 
 /** Plain-data representation sent from the compile worker to the main thread in `MapLayoutData`. */
 export interface RealTransitPlacementData {
@@ -38,23 +22,7 @@ export interface RealTransitPlacementData {
   stops: RealStopCluster[];
   stopPoses: Record<string, Record<string, Point3>>;
   stationEntrances: Record<string, Point2>;
-  passing: number[];
 }
-
-function lineTangentAt(line: ResolvedTransitLine, target: Point2): Point2 | undefined {
-  const pts = line.points;
-  if (pts.length < 2) return undefined;
-  let bestDist = Infinity, bestIdx = 0;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const d = projectOnSegment(target, pts[i]!, pts[i + 1]!).distance;
-    if (d < bestDist) { bestDist = d; bestIdx = i; }
-  }
-  const a = pts[bestIdx]!, b = pts[bestIdx + 1]!;
-  return normalize2(b[0] - a[0], b[1] - a[1]);
-}
-
-export const realTransitCacheKey = (network: ResolvedTransitNetwork, scale: number): string =>
-  `${scale}:${network.lines.map((l) => l.id).join(",")}`;
 
 const realCache = new WeakMap<CityMap, Map<string, RealTransitPlacement>>();
 
@@ -68,7 +36,12 @@ export function packRealTransitStops(
   for (const [serviceId, poses] of placement.stopPoses) {
     stopPoses[serviceId] = Object.fromEntries(poses);
   }
-  return { cacheKey: realTransitCacheKey(network, scale), stops: placement.stops, stopPoses, stationEntrances: Object.fromEntries(placement.stationEntrances), passing: placement.passing };
+  return {
+    cacheKey: realTransitCacheKey(network, scale),
+    stops: placement.stops,
+    stopPoses,
+    stationEntrances: Object.fromEntries(placement.stationEntrances),
+  };
 }
 
 /** Rebuilds `RealTransitPlacement` from worker-transferred data and seeds the thread cache. */
@@ -77,8 +50,11 @@ export function adoptRealTransitStops(map: CityMap, data: RealTransitPlacementDa
   for (const [serviceId, poses] of Object.entries(data.stopPoses)) {
     stopPoses.set(serviceId, new Map(Object.entries(poses)));
   }
-  const result: RealTransitPlacement = { stops: data.stops, stopPoses, stationEntrances: new Map(Object.entries(data.stationEntrances)), passing: data.passing };
-  stopClearanceIndex(map).noteVehicles(data.passing);
+  const result: RealTransitPlacement = {
+    stops: data.stops,
+    stopPoses,
+    stationEntrances: new Map(Object.entries(data.stationEntrances)),
+  };
   let byKey = realCache.get(map);
   if (!byKey) realCache.set(map, (byKey = new Map()));
   byKey.set(data.cacheKey, result);
@@ -88,15 +64,16 @@ export function adoptRealTransitStops(map: CityMap, data: RealTransitPlacementDa
 /**
  * Deduplicates and solves clean sidewalk/island stop placements for every surface bus and tram stop
  * in a baked real-city transit network (`transit.json`), returning placed stops and waiting poses.
- * With `old` they stand where recordings of older builds have them.
+ * With `old` they stand where recordings of older builds have them; `fresh` skips baked stop placements.
  */
 export function resolveRealTransitStops(
   map: CityMap,
   network: ResolvedTransitNetwork,
   scale: number,
   old = false,
+  fresh = false,
 ): RealTransitPlacement {
-  return finishSteps(resolveRealTransitStopsInSteps(map, network, scale, old));
+  return finishSteps(resolveRealTransitStopsInSteps(map, network, scale, old, fresh));
 }
 
 /** Stepped version of `resolveRealTransitStops` yielding every few stops when solved outside the worker. */
@@ -105,74 +82,29 @@ export function* resolveRealTransitStopsInSteps(
   network: ResolvedTransitNetwork,
   scale: number,
   old = false,
+  fresh = false,
 ): WorkSteps<RealTransitPlacement> {
   const cacheKey = realTransitCacheKey(network, scale) + (old ? ":old" : "");
-  const hit = realCache.get(map)?.get(cacheKey);
-  if (hit) return hit;
-
-  const clear = yield* stopClearanceIndexInSteps(map);
-  yield;
-  const passing = old ? [] : vehiclesPassingStops(map, network, scale);
-  if (!old) clear.noteVehicles(passing);
-  yield;
-
-  interface RawCluster {
-    key: string;
-    hubId: string;
-    name: string;
-    mode: "bus" | "tram" | "subway";
-    ride: Point2;
-    tangent?: Point2 | undefined;
-    terminal: boolean;
-    lineIds: Set<string>;
-    firstLineId: string;
-    firstStopId: string;
-    members: { serviceId: string; stopId: string; reverseId?: string }[];
+  if (!fresh) {
+    const hit = realCache.get(map)?.get(cacheKey);
+    if (hit) return hit;
   }
 
-  const clusters: RawCluster[] = [];
-  for (const line of network.lines) {
-    const isSurfaceStop = !line.underground && (line.mode === "bus" || line.mode === "tram");
-    const isSubwayEntrance = line.mode === "subway" && line.stops.some((s) => s.entrance !== undefined);
-    if (!isSurfaceStop && !isSubwayEntrance) continue;
-    const serviceId = `line-${line.id}`;
-    const mode: "bus" | "tram" | "subway" = isSubwayEntrance ? "subway" : (line.mode as "bus" | "tram");
-    for (let i = 0; i < line.stops.length; i++) {
-      const stop = line.stops[i]!;
-      if (stop.edge) continue;
-      const ridePoint = mode === "subway" ? stop.entrance : stop.at;
-      if (!ridePoint) continue;
-      const hubId = line.hubIds[i]!;
-      const terminal = i === 0 || i === line.stops.length - 1;
-      const reverseId = i > 0 && i < line.stops.length - 1 ? `${stop.id}-r` : undefined;
-      let match = clusters.find((c) => {
-        if (c.mode !== mode) return false;
-        if (mode === "subway" && c.hubId === hubId) return true;
-        const dist = Math.hypot(c.ride[0] - ridePoint[0], c.ride[1] - ridePoint[1]);
-        return dist <= 10 || (c.hubId === hubId && dist <= 16);
-      });
-      if (!match) {
-        const key = `${mode}/${hubId}/${clusters.length}`;
-        match = {
-          key, hubId, name: stop.name, mode, ride: ridePoint,
-          tangent: mode === "subway" ? undefined : lineTangentAt(line, ridePoint), terminal,
-          lineIds: new Set([serviceId]), firstLineId: serviceId, firstStopId: stop.id,
-          members: [],
-        };
-        clusters.push(match);
-      } else {
-        match.lineIds.add(serviceId);
-        if (terminal) match.terminal = true;
-      }
-      match.members.push({ serviceId, stopId: stop.id, ...(reverseId && { reverseId }) });
+  const ordered = collectStopClusters(network);
+  if (!old && !fresh) {
+    const baked = unpackBakedStops(map, network, scale, ordered);
+    if (baked) {
+      let byKey = realCache.get(map);
+      if (!byKey) realCache.set(map, (byKey = new Map()));
+      byKey.set(cacheKey, baked);
+      return baked;
     }
   }
 
-  const ordered = [...clusters].sort((a, b) => {
-    const aMajor = Number(a.terminal || a.lineIds.size >= 2);
-    const bMajor = Number(b.terminal || b.lineIds.size >= 2);
-    return bMajor - aMajor || a.key.localeCompare(b.key);
-  });
+  const clear = yield* stopClearanceIndexInSteps(map);
+  yield;
+  if (!old) clear.noteVehicles(vehiclesPassingStops(map, network, scale));
+  yield;
 
   const placedBoxes: PlacedStopBox[] = [];
   const stops: RealStopCluster[] = [];
@@ -265,38 +197,16 @@ export function* resolveRealTransitStopsInSteps(
       }
     }
 
-    // Bind every underground stop on subway/train lines to its station's placed sidewalk entrance.
-    for (const line of network.lines) {
-      if (line.mode !== "subway" && line.mode !== "train") continue;
-      const serviceId = `line-${line.id}`;
-      for (let i = 0; i < line.stops.length; i++) {
-        const stop = line.stops[i]!;
-        const hubId = line.hubIds[i]!;
-        const pose = entrancePoseByHub.get(hubId);
-        if (!pose) continue;
-        // Skip surface and elevated lines without negative-layer tunnel segments (e.g. elevated Stadtbahn viaducts).
-        if (!line.underground) {
-          if (!line.layers?.length) continue;
-          let bestD = Infinity, bestL = 0;
-          for (let p = 0; p < line.points.length; p++) {
-            const d = Math.hypot(line.points[p]![0] - stop.at[0], line.points[p]![1] - stop.at[1]);
-            if (d < bestD) { bestD = d; bestL = line.layers[p] ?? 0; }
-          }
-          if (bestL >= 0) continue;
-        }
-        let lineMap = stopPoses.get(serviceId);
-        if (!lineMap) stopPoses.set(serviceId, (lineMap = new Map()));
-        lineMap.set(stop.id, pose);
-        if (i > 0 && i < line.stops.length - 1) lineMap.set(`${stop.id}-r`, pose);
-      }
-    }
+    bindUndergroundEntrances(network, entrancePoseByHub, stopPoses);
   }
 
   yield;
   const stationEntrances = yield* settleStationEntrances(map, (network.stations ?? []).flatMap((station) => station.entrances), placedBoxes);
-  const result: RealTransitPlacement = { stops, stopPoses, stationEntrances, passing };
-  let byKey = realCache.get(map);
-  if (!byKey) realCache.set(map, (byKey = new Map()));
-  byKey.set(cacheKey, result);
+  const result: RealTransitPlacement = { stops, stopPoses, stationEntrances };
+  if (!fresh) {
+    let byKey = realCache.get(map);
+    if (!byKey) realCache.set(map, (byKey = new Map()));
+    byKey.set(cacheKey, result);
+  }
   return result;
 }

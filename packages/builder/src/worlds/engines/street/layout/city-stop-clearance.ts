@@ -41,10 +41,11 @@ export interface LocalObstacles {
   trees: Point2[];
   platforms: WaterEntry[];
   vehicles: PassingVehicle[];
+  vehicleGrid?: ReadonlyMap<number, readonly PassingVehicle[]> | undefined;
 }
 
-const CELL = 8;
-const cellKey = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
+export const STOP_CELL = 8, stopCellKey = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
+const CELL = STOP_CELL, cellKey = stopCellKey;
 
 function pushCell<T>(cells: Map<number, T[]>, cx: number, cz: number, item: T): void {
   const key = cellKey(cx, cz), list = cells.get(key);
@@ -109,7 +110,7 @@ export class StopClearanceIndex {
   private readonly waters: WaterEntry[] = [];
   private readonly waterCells = new Map<number, number>();
   private readonly heavyRailCells = new Set<number>();
-  private waterCellsReady = false; private heavyRailReady = false;
+  private waterCellsReady = false; private heavyRailReady = false; private vehiclesNoted = false;
   private readonly platforms: WaterEntry[] = [];
 
   constructor(map: CityMap, defer = false) {
@@ -176,9 +177,10 @@ export class StopClearanceIndex {
 
   /** Notes the buses and trams that pass the stops (`vehiclesPassingStops`). */
   noteVehicles(passing: readonly number[]): void {
-    this.vehicles.clear();
+    this.vehicles.clear(); this.vehiclesNoted = true;
     for (const v of unpackVehicles(passing)) fileSegment(this.vehicles, [v.x, v.z], [v.x, v.z], v.long + v.wide + 0.5, v);
   }
+  hasVehicles(): boolean { return this.vehiclesNoted; }
 
   localObstacles(at: Point2, radius: number): LocalObstacles {
     const minCx = Math.floor((at[0] - radius) / CELL), maxCx = Math.floor((at[0] + radius) / CELL);
@@ -215,7 +217,7 @@ export class StopClearanceIndex {
     }
     const platforms = this.platforms.filter(({ box: [l, r, n, f] }) =>
       at[0] + radius >= l && at[0] - radius <= r && at[1] + radius >= n && at[1] - radius <= f);
-    return { roads: [...roadSet], cycleways: [...cycleSet], rails: [...railSet], buildings, waters, crossings, trees, platforms, vehicles: [...vehicles] };
+    return { roads: [...roadSet], cycleways: [...cycleSet], rails: [...railSet], buildings, waters, crossings, trees, platforms, vehicles: [...vehicles], ...(this.vehicles.size && { vehicleGrid: this.vehicles }) };
   }
 
   nearestRoad(x: number, z: number): { dist: number; half: number; tangent: Point2; foot: Point2 } | undefined {

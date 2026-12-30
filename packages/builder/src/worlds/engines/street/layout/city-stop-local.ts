@@ -3,8 +3,8 @@
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import { RAIL_BALLAST_HALF, TRAM_BED_HALF } from "./city-map-way-width.ts";
 import {
-  STOP_BUILDING_CLEARANCE, STOP_CROSSING_CLEARANCE, STOP_MUTUAL_CLEARANCE, STOP_RAIL_CLEARANCE,
-  STOP_ROAD_CLEARANCE, STOP_TRAM_CLEARANCE, STOP_TREE_CLEARANCE, STOP_WATER_CLEARANCE,
+  STOP_BUILDING_CLEARANCE, STOP_CELL, STOP_CROSSING_CLEARANCE, STOP_MUTUAL_CLEARANCE, STOP_RAIL_CLEARANCE,
+  STOP_ROAD_CLEARANCE, STOP_TRAM_CLEARANCE, STOP_TREE_CLEARANCE, STOP_WATER_CLEARANCE, stopCellKey,
   type LocalObstacles, type PlacedStopBox,
 } from "./city-stop-clearance.ts";
 import { inTheWay } from "./city-stop-vehicle.ts";
@@ -45,7 +45,10 @@ export function localPointBlocked(local: LocalObstacles, x: number, z: number, e
     if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
     if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
   }
-  if (local.vehicles.some((v) => inTheWay(v, x, z, beside))) return true;
+  const nearVehicles = local.vehicleGrid
+    ? local.vehicleGrid.get(stopCellKey(Math.floor(x / STOP_CELL), Math.floor(z / STOP_CELL)))
+    : local.vehicles;
+  if (nearVehicles?.some((v) => inTheWay(v, x, z, beside))) return true;
   const bClear = STOP_BUILDING_CLEARANCE + beside;
   for (const b of local.buildings) {
     const [l, r, n, f] = b.box;

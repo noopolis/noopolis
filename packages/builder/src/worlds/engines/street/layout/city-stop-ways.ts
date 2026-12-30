@@ -5,7 +5,8 @@ import { VEHICLE_SIZES } from "../../../shared/layout/index.ts";
 import { noteBusLines } from "./city-bus-lines.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
-import { buildCourse, offsetPolyline, sliceLineSegments, type ResolvedTransitNetwork } from "./city-transit-hubs.ts";
+import { buildCourse, offsetPolyline, sliceLineSegments } from "./city-transit-hubs.ts";
+import type { DecodedTransitEntrance, DecodedTransitLine } from "./city-transit-format.ts";
 import { stitchCircuitPaths } from "./city-transit-stitch.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -15,12 +16,20 @@ const EVERY = .75, LANE = 1.05, CELL = 16, REACH = 18.5;
 const BEND = .1, SWING = .2, ASIDE = 1.5 / CITY_UNIT;
 
 /** The passing vehicles near the stops of a network as plain numbers, five for each: place, heading, half length and width. */
-export function vehiclesPassingStops(map: CityMap, network: ResolvedTransitNetwork, scale: number): number[] {
+export function vehiclesPassingStops(
+  map: CityMap,
+  network: { readonly lines: readonly DecodedTransitLine[]; readonly entrances?: readonly DecodedTransitEntrance[] | undefined },
+  scale: number,
+): number[] {
   const near = new Set<string>(), cell = (v: number): number => Math.floor(v / CELL);
   const surface = network.lines.filter((line) => !line.underground && (line.mode === "bus" || line.mode === "tram"));
   for (const { at: [x, z] } of [...surface.flatMap(({ stops }) => stops), ...network.entrances ?? []])
     for (let i = cell(x - REACH); i <= cell(x + REACH); i++) for (let k = cell(z - REACH); k <= cell(z + REACH); k++) near.add(`${i},${k}`);
-  const out: number[] = [], round = (n: number): number => Math.round(n * 1000) / 1000;
+  const out: number[] = [], seen = new Set<string>(), round = (n: number): number => Math.round(n * 1000) / 1000;
+  const push = (x: number, z: number, h: number, long: number, wide: number): void => {
+    const key = `${x},${z},${h},${long},${wide}`;
+    if (!seen.has(key)) { seen.add(key); out.push(x, z, h, long, wide); }
+  };
   const drive = (path: readonly (readonly number[])[], length: number, width: number, ends: readonly Point2[] = []): void => {
     const long = round(length / 2 / CITY_UNIT), wide = round(width / 2 / CITY_UNIT), before: number[] = [];
     let next = 0;
@@ -33,9 +42,9 @@ export function vehiclesPassingStops(map: CityMap, network: ResolvedTransitNetwo
         before.push(h);
         if (!near.has(`${cell(x)},${cell(z)}`)) continue;
         const last = ends.some((end) => Math.hypot(end[0] - x, end[1] - z) < EVERY * 2);
-        out.push(x, z, h, long, round(wide + (last ? ASIDE : bends ? SWING : 0)));
+        push(x, z, h, long, round(wide + (last ? ASIDE : bends ? SWING : 0)));
         // In a bend it still stands as it did a moment ago.
-        if (bends) out.push(x, z, late, long, wide);
+        if (bends) push(x, z, late, long, wide);
       }
       next -= far;
     }

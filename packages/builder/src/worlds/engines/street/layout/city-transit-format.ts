@@ -145,6 +145,22 @@ export interface BakedTransitLine {
   vehicleModel: string;
 }
 
+/** Compact placed stop entry: [formChar, cx, cz, fx, fz, wx, wz]. */
+export type BakedPlacedStopEntry = readonly (string | number)[];
+
+/** Pre-solved transit stop placements stored in transit.json so opening a city skips runtime solving. */
+export interface BakedPlacedStops {
+  scale: number;
+  cacheKey: string;
+  buildings: number;
+  ways: number;
+  rails: number;
+  trees: number;
+  outline: number;
+  stops: readonly (BakedPlacedStopEntry | null)[];
+  entrances?: Readonly<Record<string, readonly number[]>> | undefined;
+}
+
 export interface CityTransitFile {
   version: number;
   attribution: string;
@@ -156,6 +172,8 @@ export interface CityTransitFile {
   entrances?: BakedTransitEntrance[] | undefined;
   /** Optional baked underground rapid-transit stations with real depths, platforms and entrances. */
   stations?: BakedUndergroundStation[] | undefined;
+  /** Optional pre-solved stop placements for the full uncropped map at RESIDENT_SCALE. */
+  placedStops?: BakedPlacedStops | undefined;
 }
 
 export interface DecodedTransitStop {
@@ -203,6 +221,7 @@ export interface CityTransit {
   lines: DecodedTransitLine[];
   entrances?: DecodedTransitEntrance[] | undefined;
   stations?: DecodedUndergroundStation[] | undefined;
+  placedStops?: BakedPlacedStops | undefined;
 }
 
 export interface SessionTransitLineMeta {
@@ -274,5 +293,6 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
     }),
     ...(entrances?.length ? { entrances } : {}),
     ...(stations?.length ? { stations } : {}),
+    ...(file.placedStops ? { placedStops: file.placedStops } : {}),
   };
 }

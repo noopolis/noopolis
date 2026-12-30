@@ -4,6 +4,8 @@ import type { CityMap } from "./city-map-data.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 import { stopClearanceIndex, STOP_MAX_BOARDING_REACH, type ClearanceKind } from "./city-stop-clearance.ts";
 import { AT_WALL, PERSON_AT_WALL } from "./city-stop-placement.ts";
+import { vehiclesPassingStops } from "./city-stop-ways.ts";
+import { cityTransit } from "./city-transit-data.ts";
 import type { StreetScene } from "./street-scene.ts";
 
 export interface StopAuditViolation {
@@ -21,6 +23,10 @@ export interface StopAuditReport {
 /** Audits every furnished `@station/*` and `@stop/*` mesh and waiting point in `scene` against the city map. */
 export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditReport {
   const index = stopClearanceIndex(map);
+  if (scene.transit?.lines?.size && !index.hasVehicles()) {
+    const transit = cityTransit(map.city);
+    if (transit) index.noteVehicles(vehiclesPassingStops(map, transit, scene.residentScale ?? 1));
+  }
   const violations: StopAuditViolation[] = [];
   const footprints: { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   let total = 0;
