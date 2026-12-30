@@ -1,3 +1,4 @@
+import { answerContext } from "./answer-context.ts";
 import { returnedItems } from "./returned-items.ts";
 import { homeArrivals } from "./home-arrivals.ts";
 import { speechSegments } from "./middle-sensitivity.ts";
@@ -199,6 +200,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
+    answerContext: answerContext(trace, prompts, linkedInputs),
     prompts, promptLinks, wordAccess: wordAccess(trace, prompts), sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null, linkedInputs), duringTasks: taskConversation(trace, prompts),
     middleTurns: [null, 6].map(join => middleTurns(segments, join, linkedInputs)),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),

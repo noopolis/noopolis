@@ -240,6 +240,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...review.roomSpeech.map(r => pair(r, r.agent + " spoke without naming anyone · " + r.listeners.length
       + " clear listeners · " + (r.status === "presented" ? "prompted " + r.first
         : r.status === "none-within-30s" ? "no verified prompt within 30s" : r.status))),
+    ...c.answerContext.rows.filter(r => r.firstWithout).map(r => pair(r, r.agent + " · remembered reply from " + r.to
+      + " · own question quoted in " + r.withQuestion + "/" + r.reminders + " later prompts")),
     ...review.repeatedExchanges.returns.map(r => pair(r, r.agent + " · related words from " + r.to
       + " · earlier reply quoted in " + r.withAnswer + "/" + r.prompts + " prompts · both lines in " + r.withBoth)),
     ...review.repeatedExchanges.rows.map(r => pair(r, r.agent + " and " + r.to + " · repeated reply after similar words"
