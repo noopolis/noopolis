@@ -27,8 +27,26 @@ beforeAll(async () => {
   return () => pinLook(null);
 });
 
-it.each(["bike-cargo", "bike-omafiets", "bike-road", "bike-vintage"] as const)("draws %s whole", (kind) => {
-  expect(trianglesPerPart(amsterdamStreetMesh(kind, "near")!)).toBeGreaterThan(4.5);
+it.each(["bike-cargo", "bike-omafiets", "bike-road", "bike-vintage"] as const)("draws %s whole with clearcoat frame, chrome spokes/rims and matte rubber/rust", (kind) => {
+  const near = amsterdamStreetMesh(kind, "near")!;
+  const far = amsterdamStreetMesh(kind, "far")!;
+  expect(trianglesPerPart(near)).toBeGreaterThan(4.5);
+  expect(near.length).toBeGreaterThan(far.length);
+  let matte = 0, clearcoat = 0, chrome = 0, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < near.length; i += STRIDE) {
+    const y = near[i + 1]!, b = near[i + 5]!;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (b < -6.5) chrome++;
+    else if (b < -4) clearcoat++;
+    else if (b >= 0) matte++;
+  }
+  expect(matte).toBeGreaterThan(100);
+  expect(clearcoat).toBeGreaterThan(100);
+  expect(chrome).toBeGreaterThan(100);
+  expect(minY).toBeGreaterThanOrEqual(-0.01);
+  expect(minY).toBeLessThanOrEqual(0.02);
+  expect(maxY).toBeGreaterThan(0.95);
 });
 
 it.each([["bike-omafiets", "bike-omafiets-red"], ["bike-vintage", "bike-vintage-blue"], ["bike-road", "bike-road-cream"]] as const)("paints %s in another colour as %s", (plain, painted) => {
