@@ -42,6 +42,7 @@ import { sharedReplies } from "./shared-replies.ts";
 import { speechRhythm } from "./speech-rhythm.ts";
 import { doorstepAccounts, groceryMentions, receivedCosts } from "./errand-evidence.ts";
 import { mediaReferences, outgoingMedia } from "./media-references.ts";
+import { questionAccess } from "./question-access.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
@@ -230,6 +231,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
     continuousReferenceOnsets: compareOnsets(continuous, step),
     byLength: switchLoad(switches),
     referenceOnsets: compareOnsets(switches.map(s => s.onset), step),
+    questionAccess: questionAccess(trace, prompts),
     switches, directed, questions: directed.filter(q => q.question), questionWindows: questionWindows(trace, directed),
   };
 }

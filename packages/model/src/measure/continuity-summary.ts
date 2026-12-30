@@ -14,6 +14,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
   const interrupted = observed.filter(a => a.interrupted !== null);
   const immediate = plans.filter(p => p.when === "immediate");
   return {
+    questionAccess: conversation.questionAccess.summary,
     afterConversation: review.conversationPauses.summary,
     arrivals: { total: arrivals.length, observed: observed.length, noPrompt: observed.filter(a => a.outcome === "no prompt").length,
       afterWork: interrupted.length, noPromptAfterWork: interrupted.filter(a => a.outcome === "no prompt").length },
