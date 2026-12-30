@@ -29,3 +29,25 @@ it("preserves disagreements, ambiguity and chronological ID order", () => {
   expect(() => groceryVotes(key, "RDRU", "RUDRU")).toThrow();
   expect(() => groceryVotes(key, "RXDRU", "RUDRU")).toThrow();
 });
+
+it("can blind readers to a product mentioned before an itemized bill, even when the item is never purchased", () => {
+  const agent = "buyer", place = "shop", action = "pay basket in cash", label = "milk";
+  const text = "Grab some bread, please.";
+  const trace = buildBehaviorTrace({ durationSec: 30, simSecondsPerTick: 1, worldEvents: [
+    { tick: 1, kind: "say", line: "1", agent: "friend", to: agent, text },
+    { tick: 2, kind: "heard", agent, line: "1", as: "Pat", band: "clear", text },
+    { tick: 3, kind: "wake", agent, heardLines: ["1"], text: "Private. Pat said: “" + text + "”" },
+    { tick: 4, kind: "pick", agent, item: label, price: 8 },
+    { tick: 5, kind: "bank", agent, action, payment: "one", sum: 8, from: "cash", party: "place:shop", basketVersion: 1,
+      item: label, goods: [{ label, count: 1, reserved: false, unitPrice: 8 }] },
+    { tick: 5, kind: "verb", agent, verb: "use", params: { thing: "checkout till", action }, ok: true, result: "Paid $8 in cash. You now hold: milk." },
+    { tick: 6, kind: "say", line: "2", agent: "friend", to: agent, text: "Buy rice." },
+    { tick: 7, kind: "heard", agent, line: "2", as: "Pat", band: "clear", text: "Buy rice." },
+    { tick: 8, kind: "wake", agent, heardLines: ["2"], text: "Pat said: “Buy rice.”" },
+  ].map(e => ({ ...e, place })) });
+  const audit = auditBehavior(trace);
+  expect(groceryClips(trace, audit, "hidden")).toEqual([]);
+  const clips = groceryClips(trace, audit, "hidden", true);
+  expect(clips.map(c => c.text)).toEqual(["bread | TARGET friend to buyer “Grab some bread, please.”"]);
+  expect(clips[0]?.event).toMatchObject({ product: "bread", flagged: true });
+});

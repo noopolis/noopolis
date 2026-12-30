@@ -96,3 +96,19 @@ it("excludes identical, unverified, partial, premature and stale reminders", () 
   for (const list of [partial, retained([], 45), retained([], 3720), events.filter(e => e.kind !== "listening")])
     expect(inspect(...list).retention.checked).toBe(0);
 });
+
+it("audits the dated away-from-home quote independently of a direct reply reminder", () => {
+  const visit = "00:00 you heard Bea at Upstairs apartment say “Still nothing.”";
+  const asked = "00:00 you asked Bea “" + question + "”";
+  const later = (text: string) => ({ ...reminder, text: heading + text });
+  const result = inspect(...rows, later(visit), { ...later(asked + " | " + visit + " Visible nearby."), tick: 400 });
+  expect(result.verifiedReplies).toMatchObject([{ question: "1", reply: "2", agent: "a", to: "b", t: 8 }]);
+  expect(result.reminders).toBe(0);
+  expect(result.encounters).toMatchObject({ reminders: 2, withQuestion: 1, adjacent: 1,
+    rows: [{ question: "1", firstWithout: "00:01:20", afterFiveMinutes: 1 }] });
+  for (const text of [visit.replace("Bea", "Val"), visit.replace("00:00", "00:01"), visit.replace("nothing", "..."),
+    "someone said “" + visit + "”", "00:00 you heard Bea at Upstairs say “She will say “Still nothing.””"])
+    expect(inspect(...rows, later(text)).encounters.reminders).toBe(0);
+  expect(inspect(...rows.slice(0, -1), later(visit)).encounters.reminders).toBe(0);
+  expect(inspect(...rows, { ...later(visit), tick: 66, agent: "b" }).encounters.reminders).toBe(0);
+});

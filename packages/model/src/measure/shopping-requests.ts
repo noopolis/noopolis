@@ -10,6 +10,7 @@ type Mention = { words: string; t: number; seq: number; clock: string; via: "spe
 const lower = (text: string) => text.trim().normalize("NFC").toLowerCase();
 const after = (a: { t: number; seq: number }, b: { t: number; seq: number }) => a.t > b.t || (a.t === b.t && a.seq > b.seq);
 const normalize = (s: string) => lower(s).replace(/['’]/gu, "").replace(/\s+/gu, " ");
+export const proposingErrand = /\b(?:want me to|shall i|should i|can i|do you want me to|would you like me to)\s+(?:also\s+)?(?:bring|buy|grab|get|pick up)\b/iu;
 const food = /\b(?:milk|bread|eggs?|butter|yogurt|rice|coffee|tea|flour|sugar|salt|pasta|lentils?|apples?|oranges?|yerba|soap|leche|huevos?|pan|harina)\b/giu;
 
 /** Conservative, English-language review cue. A mention alone, or a request for a
@@ -39,23 +40,43 @@ function meaningAt(trace: BehaviorTrace, agent: string, original: SpeechEvent, p
   const pieces = normalize(words).split(/[.;!?\n–—]|(?:,\s*|\s+)(?:but|instead|however|though)\b/u);
   const part = pieces.findLast(s => s.match(food)?.includes(product))?.trim() ?? "";
   const direct = (stance: string) => ({ stance, basis: "wording" });
+  const prefix = part.slice(0, part.lastIndexOf(product));
+  const availability = /\bif (?:they(?:ve)? (?:have|got)|there(?:s| is| are) any|you (?:can )?(?:find|see|have room))\b/u;
+  if (/\b(?:dont|do not) forget\b/u.test(prefix)) return direct("requested");
+  if (/\b(?:not|isnt|instead of|other than|something besides|anything but)\s+(?:a |more )?$/u.test(prefix)
+    || /^no .+ (?:or|and) $/u.test(prefix)) return direct("declined");
   if (literal === "declined") return direct(literal);
-  if (/\b(?:i(?:ll| can)|we(?:ll| can)|dont|do not|who wants|do you (?:need|want)|can i get|heres|my list|my own|for you)\b/u.test(part)
-      || /\b(?:your|my) (?:\w+ )?list\b/u.test(part)) return direct("mentioned");
-  if (literal === "requested") return direct(literal);
-  if (/\bif (?:they(?:ve)? (?:have|got)|there(?:s| is| are) any|you (?:can )?(?:find|see))\b/u.test(part.slice(part.lastIndexOf(product))))
-    return { stance: "requested", basis: "availability" };
-  if (/\b(?:grab|fetch|bring|pick up|buy|get)\b/u.test(part.slice(0, part.lastIndexOf(product)))
-      && !/\b(?:cant|cannot|wont|didnt|never|going to|did you|just got|i|we)\b/u.test(part)) return direct("requested");
+  // Offers, ongoing work and reports don't turn into a request just
+  // because they follow a shopping question.
+  if (proposingErrand.test(part) || /\b(?:(?:i|we) (?:already )?have|(?:start|make|bake|cook|heat|pour|eat|drink)|if \p{L}+ sees)\b/u.test(part)
+    || /\b(?:i(?:ll| can)|we(?:ll| can)|dont|do not|who wants|do you (?:need|want)|can i get|heres|my own|for you|sick of|tell me theres)\b/u.test(part)
+    || /\b(?:your|my) (?:\w+ )?list\b|\b(?:need|want) (?:anything|something)\b/u.test(part)
+    || (/\?/u.test(words) && /^(?:want |you (?:get|got) )/u.test(part))
+    || (/\b(?:aisle|shelf|shelves)\b/u.test(normalize(words)) && /^just /u.test(part))) return direct("mentioned");
   const prior = trace.speech.filter(s => s.kind !== "post" && s.t >= original.t - 120 && s.t <= original.t
     && (s.seq ?? 0) < (original.seq ?? 0) && ((s.agent === agent && s.to === original.agent)
       || (s.agent === original.agent && s.to === agent))).slice(-3);
-  const offered = prior.some(s => s.agent === agent && (s.kind === "phone"
+  const incoming = prior.filter(s => s.agent === agent && (s.kind === "phone"
     ? trace.textPresentations?.some(p => p.agent === original.agent && p.messageId && p.messageId === s.messageId
       && p.text === s.text && p.seq < (original.seq ?? 0))
-    : availableTo(s, original.agent) <= original.t && (!s.heardBy?.[original.agent] || s.heardBy[original.agent] === "clear")) && (
+    : availableTo(s, original.agent) <= original.t && (!s.heardBy?.[original.agent] || s.heardBy[original.agent] === "clear")));
+  const offered = incoming.some(s =>
     /\b(?:anything (?:else|besides)|(?:need|want) (?:anything|something|me to)|what (?:else|do (?:we|you) need)|(?:give me|send me) the list)\b/u.test(normalize(s.text))
-    || (/[?¿]/u.test(s.text) && products(s.text).length && /\b(?:usual|right|just|still|same as|besides)\b/u.test(normalize(s.text)))));
+    || (/[?¿]/u.test(s.text) && products(s.text).length && /\b(?:usual|right|just|still|same as)\b/u.test(normalize(s.text))
+      && !/\b(?:grab|bring|pick up|buy|till we)\b/u.test(normalize(s.text))));
+  // Reporting a personal list and placing an order can use the same nouns.
+  const priorQuestion = incoming.at(-1)?.text ?? "";
+  const conditional = /\bif you (?:go|head|stop|leave|walk|pass)\b/u.test(part);
+  if (!offered && !conditional && (/\b(?:i (?:just )?|still )need\b/u.test(normalize(words)) || /\blist\b.*\?/iu.test(priorQuestion)))
+    return direct("mentioned");
+  if (literal === "requested") return direct(literal);
+  if (availability.test(part.slice(part.lastIndexOf(product)))) return { stance: "requested", basis: "availability" };
+  if (/\b(?:grab|fetch|bring|pick up|buy|get)\b/u.test(prefix)
+      && !/\b(?:cant|cannot|wont|didnt|never|going to|did you|just got|i|we)\b/u.test(part)) return direct("requested");
+  const low = /\b(?:low|running out|ran out|out of|nearly out)\b/u.test(part)
+    || (/\btoo\b/u.test(part) && /\bthe last of\b/u.test(normalize(words)));
+  const trip = incoming.some(s => /\b(?:going|off|heading|walking) to (?:día|the (?:store|market|shop))\b/u.test(normalize(s.text)));
+  if (low && (offered || trip || availability.test(normalize(words)) || /\b(?:heading|going) (?:out|down|to)\b[^?]*\?/u.test(normalize(words)))) return { stance: "requested", basis: "stock-reply" };
   const list = part.split(/\s+/u).length <= 14 && !/\b(?:is|was|are (?!down|low)|in the|still have|going to|already|got|waiting|there|theres|your|my|took|left|wants|need it)\b/u.test(part);
   return offered && list ? { stance: "requested", basis: "shopping-reply" } : direct("mentioned");
 }

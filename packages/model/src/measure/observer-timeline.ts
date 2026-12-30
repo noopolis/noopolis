@@ -1,3 +1,4 @@
+import { shoppingTimeline } from "./shopping-timeline.ts";
 import { bodyCoverage, showsActivity } from "./body-intervals.ts";
 import { traceStart } from "./activity-evidence.ts";
 import { auditBehavior, tally } from "./behavior-audit.ts";
@@ -245,6 +246,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...review.roomSpeech.map(r => pair(r, r.agent + " spoke without naming anyone · " + r.listeners.length
       + " clear listeners · " + (r.status === "presented" ? "prompted " + r.first
         : r.status === "none-within-30s" ? "no verified prompt within 30s" : r.status))),
+    ...c.answerContext.encounters.rows.filter(r => r.firstWithout).map(r => pair(r, r.agent + " · remembered " + r.to
+      + " at another place · own question quoted in " + r.withQuestion + "/" + r.reminders + " later prompts")),
     ...c.answerContext.rows.filter(r => r.firstWithout).map(r => pair(r, r.agent + " · remembered reply from " + r.to
       + " · own question quoted in " + r.withQuestion + "/" + r.reminders + " later prompts")),
     ...review.repeatedExchanges.returns.map(r => pair(r, r.agent + " · related words from " + r.to
@@ -273,13 +276,6 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       return prior ? [pair({ earlier: prior.t, t: step.t }, tool.item + " · " + prior.agent + " " + prior.kind
         + " → " + step.agent + " " + step.kind + " · " + (step.t - prior.t) + "s")] : [];
     })),
-    ...review.repeatShopping.rows.map(r => pair(r, r.buyer + " · picks " + r.item + " again after " + r.storedBy
-      + " put it away · " + (r.paid ? "later purchase recorded" : "no later purchase recorded"))),
-    ...audit.storage.withdrawals.map(r => pair(r, r.agent + " · takes " + r.item + " from pantry · " + (r.valid ? "verified" : "conflict"))),
-    ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
-      r.agent + " unpacking · " + r.status + " · packages " + r.unpackedUnits + ", inventory added " + r.pantryUnits
-      + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units")
-      + r.conversions.filter(c => c.expected !== c.credited).map(c => " · " + c.label + " " + c.credited + "/" + c.expected).join(""))),
     ...c.noWords.map(r => pair(r, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener")
       + (r.context ? " · " + r.context : ""))),
     ...longWindows.flatMap(w => {
@@ -306,28 +302,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       ...r.reports.map(f => pair(f, r.agent + " reported sending something after texting about " + r.topics.join(", "))),
     ]),
     ...review.mediaReferences.map(r => pair(r, r.agent + " mentioned sending a " + r.topic + " after a related text from " + r.from)),
-    ...review.shoppingRequests.flatMap(r => [
-      ...(r.latest ? [pair({ earlier: r.latest.t, t: r.t }, r.name + " · " + r.latest.stance + " · " + r.agent + " purchased " + r.item)] : []),
-      ...(r.later ? [pair({ earlier: r.t, t: r.later.t }, r.name + " · " + r.later.stance + " after purchase of " + r.item)] : []),
-      pair({ earlier: r.t, t: r.last }, r.item + " for " + r.name + " · " + r.outcome + (r.storedAt ? " · stored at " + r.storedAt : "")),
-    ]),
-    ...review.doorstepAccounts.flatMap(r => r.drops.map(d => pair({ earlier: d.t, t: r.t },
-      r.agent + " reported leaving " + r.product + " · " + d.agent + " placed " + d.item + " at " + d.place
-      + (d.receivedBy ? " · pickup by " + d.receivedBy : " · pickup unseen")))),
-    ...review.groceryMentions.flatMap(r => [
-      pair({ earlier: r.mention.t, t: r.t },
-        r.mention.from + " · " + r.mention.stance + " " + r.mention.product + " · " + r.agent + " bought " + r.item
-        + (r.atPayment === null ? "" : r.atPayment ? " · quoted at payment" : " · no exact quote at payment")
-        + (r.echo ? " · buyer repeated the product" : "") + (r.ambiguous ? " · item identity uncertain" : "")
-        + (r.related.length ? " · related purchases by " + [...new Set(r.related.map(s => s.agent))].join(", ") : "")),
-      ...r.routes.filter(p => p.last.kind !== "purchased").map(p => pair({ earlier: r.t, t: p.last.t },
-        r.agent + " · " + p.count + " × " + r.item + " · " + p.last.kind + " by " + p.last.agent + " at " + p.last.place
-        + (p.release?.quoted === true ? " · exact quote at release" : p.release?.quoted === false ? " · no exact quote at release" : "")
-        + (p.last.kind === "deposited" ? " · pickup unconfirmed" : ""))),
-    ]),
-    ...review.receivedCosts.map(r => pair({ earlier: r.t, t: r.nextLine?.t ?? r.question?.t ?? r.t },
-      r.agent + " to " + r.recipient + " · traced goods " + (r.sum === null ? "unpriced" : "$" + r.sum)
-        + (r.nextLine ? " · next line “" + r.nextLine.text + "”" : ""))),
+    ...shoppingTimeline(audit, pair),
     ...review.outsidePlans.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
       r.agent + " mentioned waiting outside · " + r.outsideSec + "s outside in " + r.observedSec + "s · " + r.stop)),
     ...review.indoorWalks.offers.map(r => pair({ earlier: r.t, t: r.pickup?.t ?? r.t },

@@ -6,9 +6,10 @@ const earlier = (s: SpeechEvent, m: Mention) => s.t < m.t || (s.t === m.t && (s.
 /** One case per presented statement and product, even if bought several times.
  * Only show the reader the target words and up to three earlier directed
  * exchanges. Never leak the buyer's future choice or the proposed label. */
-export function groceryClips(trace: BehaviorTrace, audit: BehaviorAudit, source: string) {
+export function groceryClips(trace: BehaviorTrace, audit: BehaviorAudit, source: string, before = false) {
   const used = new Set<string>();
-  return audit.review.groceryMentions.flatMap(({ mention: m }) => {
+  const candidates = before ? audit.review.beforeCheckout : audit.review.groceryMentions.map(r => r.mention);
+  return candidates.flatMap(m => {
     const unique = JSON.stringify([m.from, m.agent, m.seq, m.words, m.product]);
     if (used.has(unique)) return [];
     used.add(unique);
@@ -21,7 +22,8 @@ export function groceryClips(trace: BehaviorTrace, audit: BehaviorAudit, source:
     const lines = context.map(s => s.agent + (s.kind === "phone" ? " (text)" : "") + " “" + s.text + "”");
     lines.push("TARGET " + m.from + " to " + m.agent + (m.via === "text" ? " (text)" : "") + " “" + m.words + "”");
     const text = (m.product + " | " + lines.join(" • ")).replace(/\s+/gu, " ").trim();
-    return [{ text, event: { source, agent: m.agent, from: m.from, product: m.product, seq: m.seq,
+    const flagged = before && audit.review.shoppingFollowup.some(r => r.via === m.via && r.agent === m.agent && r.from === m.from && r.product === m.product && r.seq === m.seq);
+    return [{ text, event: { ...(before && { flagged }), source, agent: m.agent, from: m.from, product: m.product, seq: m.seq,
       at: m.t, via: m.via, stance: m.stance, context: context.length } }];
   });
 }
