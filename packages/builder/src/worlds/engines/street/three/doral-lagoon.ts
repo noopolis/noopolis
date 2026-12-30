@@ -1,5 +1,6 @@
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { Surface, surfaceOf } from "../../../shared/three/index.ts";
+import { bend, bendArc } from "../layout/city-way-drawn.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { rgb, type GroundSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { Layer } from "./city-ground-layers.ts";
@@ -20,12 +21,26 @@ export const bridgeCentre: Point2 = [-113.496, 33.5];
 export function lagoonRoad(sink: GroundSink, line: readonly Point2[], half: number, y: number, light: Rgb): Point2[][] | undefined {
   const start = line.findIndex(([x, z]) => x === -115.3 && z === 47.6);
   if (start < 1 || line[start + 3]?.[0] !== -111.3 || line[start + 3]?.[1] !== 5.4 || !line[start + 4]) return;
-  const road = stations.map(([x, z, width], i) => {
-    const end = i === stations.length - 1;
-    const a = i === 0 ? line[start - 1]! : end ? stations[i]! : stations[i - 1]!;
-    const b = i === 0 ? stations[0] : end ? line[start + 4]! : stations[i + 1]!;
-    const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return { x, z, heading, w: !i || end ? half * CITY_UNIT : width };
+  const knots = stations.map(([x, z, width], i) => ({
+    at: [x, z] as Point2, w: !i || i === stations.length - 1 ? half * CITY_UNIT : width,
+  }));
+  const through = knots.flatMap((p, i) => {
+    const a = knots[i - 1], b = knots[i + 1];
+    if (!a || !b) return [p];
+    const arc = bendArc(a.at, p.at, b.at);
+    if (!arc) return [p];
+    const width = (end: Point2, k: typeof p) => p.w + (k.w - p.w) * Math.hypot(end[0] - p.at[0], end[1] - p.at[1])
+      / Math.hypot(k.at[0] - p.at[0], k.at[1] - p.at[1]);
+    const wa = width(arc.start, a), wb = width(arc.end, b);
+    const steps = Math.max(6, arc.steps * 2);
+    return bend(arc.start, p.at, arc.end, 0, 1, steps).map((at, j) => {
+      const t = j / steps;
+      return { at, w: wa * (1 - t) ** 2 + 2 * t * (1 - t) * p.w + wb * t ** 2 };
+    });
+  });
+  const road = through.map(({ at: [x, z], w }, i) => {
+    const a = through[i - 1]?.at ?? line[start - 1]!, b = through[i + 1]?.at ?? line[start + 4]!;
+    return { x, z, w, heading: Math.atan2(b[1] - a[1], b[0] - a[0]) };
   });
   const point = (i: number, d: number, lift: number): Point3 => {
     const { x, z, heading } = road[i]!;

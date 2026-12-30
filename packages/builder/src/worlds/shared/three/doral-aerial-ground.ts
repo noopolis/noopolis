@@ -4,6 +4,7 @@ import {
   CircleGeometry, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture,
 } from "three";
 import { limitPicture } from "./doral-textures.ts";
+import { STONE_JOINTS } from "./doral-arrival-shaders.ts";
 import { poolGeometry } from "./doral-pool.ts";
 import { flatRing } from "./doral-shapes.ts";
 import { CITY_UNIT } from "@noopolis/model";
@@ -43,10 +44,12 @@ function withWater(mat: MeshBasicMaterial, edge: number, span: number, clock?: {
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 seen = (vGround - cameraPosition) * ${CITY_UNIT.toFixed(1)};
         float away = length(seen), water = ${clock ? "step(1.5, vBasin)" : "smoothstep(0.90, 0.62, diffuseColor.a)"};
-        ${clock ? `vec2 tile = vGround.xz * 3.2;
-        vec2 grout = smoothstep(vec2(0.0), vec2(0.017) + fwidth(tile), abs(fract(tile) - 0.5));
-        vec3 stone = vec3(0.74, 0.66, 0.51) * (0.85 + 0.15 * grout.x * grout.y);
-        diffuseColor.rgb = diffuse * (vBasin > 0.5 ? vec3(0.64, 0.59, 0.49) : mix(stone, texture2D(map, vMapUv).rgb, 0.37));` : ""}
+        ${clock ? `vec2 slabAt = (vGround.xz - vec2(-151.5, -13.5)) * 4.0;
+        ${STONE_JOINTS}
+        float mineral = waveNoise(slabAt * 4.3) - 0.5;
+        float stain = smoothstep(0.70, 0.95, waveNoise(slabAt * 0.46) + 0.12 * mineral);
+        vec3 stone = vec3(0.655, 0.62, 0.552) * slab * (1.0 + 0.044 * mineral - 0.12 * stain);
+        diffuseColor.rgb = diffuse * (vBasin > 0.5 ? vec3(0.64, 0.59, 0.49) : stone);` : ""}
         if (water > 0.004) {
           vec2 m = vGround.xz * ${CITY_UNIT.toFixed(1)}${clock ? " + vec2(0.13, -0.07) * uPoolClock" : ""};
           float small = smoothstep(420.0, 90.0, away), wide = smoothstep(2600.0, 500.0, away);
@@ -81,6 +84,9 @@ function withWater(mat: MeshBasicMaterial, edge: number, span: number, clock?: {
           float asphalt = (waveNoise(m * vec2(9.0, 8.3) + 5.0) - 0.5) * 0.24 * seen4.x + (waveNoise(m * 3.4) - 0.5) * 0.16 * seen4.y
             + (worn - 0.5) * 0.14 * seen4.w - 0.22 * crack * smoothstep(0.55, 0.75, worn) * seen4.y;
           diffuseColor.rgb *= 1.0 + close * mix(asphalt, blades, grass);
+          // The light paving clips in the air picture. Roll off the highlights while keeping the joints.
+          float pale = smoothstep(.46, .88, min(own.r, min(own.g, own.b)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb, diffuse * vec3(.74,.705,.64)), pale);
         }
         // The pools are lit from below in the evening.
         vec3 pool = min(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv, 2.0).rgb * 1.15);

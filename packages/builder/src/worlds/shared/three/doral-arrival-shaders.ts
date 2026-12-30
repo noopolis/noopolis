@@ -16,44 +16,82 @@ const CANOPY_LIGHT = `
   gl_FragColor.rgb = mix(gl_FragColor.rgb, groundY * mix(vec3(0.088, 0.065, 0.047), vec3(0.225, 0.137, 0.084), lampPool), roofed);
 `;
 
-/** The brick floor before the doors: darker clay than the road, under the same lamps. */
-export const ARRIVAL_FLOOR = METRES + CANOPY_LIGHT + "gl_FragColor.rgb *= mix(1.0, 1.05, roofed);\n";
+/** Joints stay the same width in metres. Below one pixel their coverage falls with distance. */
+export const STONE_JOINTS = `
+  vec2 footprint = max(fwidth(slabAt), vec2(0.0005));
+  vec2 edge = abs(fract(slabAt + 0.5) - 0.5);
+  vec2 seam = clamp((0.004 - edge) / footprint + 0.5, vec2(0.0), min(vec2(1.0), 0.008 / footprint));
+  vec2 bevel = clamp((0.011 - edge) / footprint + 0.5, vec2(0.0), min(vec2(1.0), 0.022 / footprint));
+  float joint = max(seam.x, seam.y), lip = max(bevel.x, bevel.y) - joint;
+  float block = fract(sin(dot(floor(slabAt), vec2(43.17, 91.73))) * 4157.73);
+  float slab = (0.955 + 0.09 * block) * (1.0 - 0.48 * joint + 0.08 * lip);
+`;
 
-/** Calm blue-grey stamped concrete: fine grain, short dark marks, the joints of its picture, and the open sky on the right. */
+const COURT = `
+  vec2 slabAt = at.xz / vec2(0.90, 0.60);
+  ${STONE_JOINTS}
+  float patina = smoothstep(0.68, 0.89, doralNoise(at.xz * 1.65) * 0.7 + 0.3 * doralNoise(at.xz * 8.3));
+  float light = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  gl_FragColor.rgb = vec3(1.07, 1.0, 0.87) * light * slab * (1.0 - 0.11 * patina);
+  gl_FragColor.rgb *= mix(1.0, 0.65, uDoralWet);
+`;
+
+export const ARRIVAL_FLOOR = METRES + COURT + CANOPY_LIGHT;
+export const COURT_STONE = METRES + COURT + `
+  float canopy = smoothstep(-50.0, -45.0, at.x) * (1.0 - smoothstep(-15.5, -11.5, at.x))
+    * (1.0 - smoothstep(11.0, 16.0, abs(at.z))) * uDoralSunStrength;
+  gl_FragColor.rgb *= 1.0 - 0.58 * canopy;
+` + CANOPY_LIGHT;
+
+/** The road mesh reaches past the northern edge of the pool terrace. Let the actual deck show through. */
 export const ARRIVAL_ROAD = METRES + `
-  float grain = doralNoise(at.xz * vec2(1.3, 0.7) + 1.4) * 0.25 + doralNoise(at.xz * vec2(17.0, 6.0)) * 0.17 + doralNoise(at.xz * vec2(52.0, 34.0)) * 0.58;
-  float marks = smoothstep(0.74, 0.83, doralNoise(at.xz * vec2(27.0, 8.0) + 7.7));
-  float stamp = texture2D(map, vMapUv).g / max(texture2D(map, vMapUv, 12.0).g, 0.001);
-  vec3 seen = normalize(vDoralWorld - cameraPosition);
-  float open = smoothstep(0.32, 0.52, -seen.z / max(length(seen.xz), 0.001)), flatness = 1.0 - abs(seen.y);
-  float cloud = doralNoise(at.xz * vec2(1.9, 0.55) + 2.6) * 0.6 + doralNoise(at.xz * vec2(5.2, 1.6) + 8.1) * 0.4 - 0.5;
-  float shine = 0.115 * pow(flatness, 6.0) + 0.06 * pow(flatness, 40.0) + 0.93 * pow(flatness, 3.0) * open, day = 1.0 - 0.9 * uDoralNight;
-  float relief = (1.0 + ((0.09 + 0.18 * open) * (grain - 0.5) + (0.10 + 0.50 * open) * cloud) * (1.0 - 0.4 * uDoralNight)) * mix(1.0, clamp(stamp, 0.15, 1.6), 0.26 + 0.49 * open) * (1.0 - (0.30 + 0.14 * open) * marks);
-  gl_FragColor.rgb = (gl_FragColor.rgb * vec3(2.00, 1.92, 1.74) + vec3(0.97, 1.0, 1.05) * shine * day) * relief;
-  // The strip along the island is lighter in the photo than the shade of our palms leaves it.
-  float strip = length((vDoralWorld - cameraPosition) * 2.4);
-  gl_FragColor.rgb *= 1.0 + vec3(0.40, 0.36, 0.27) * smoothstep(15.0, 20.0, strip) * smoothstep(38.0, 30.0, strip) * day;
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.0, 0.76), uDoralNight) * mix(1.0, 0.60, uDoralWet);
-  // The baked pools of the lamps differ in colour from each other: the grey concrete shows one warm tone.
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.02, 1.0, 0.98), 0.75);
-${CANOPY_LIGHT}`;
+  float apron = max(17.0, max(28.8 - 0.55 * at.x, 0.38 * at.x - 0.25));
+  if (at.z > apron) discard;
+  // The stamped stone print stays visible under the broad reflection of the sky.
+  vec3 ray = normalize(vDoralWorld - cameraPosition);
+  float stamp = 1.0;
+  #ifdef USE_MAP
+    float average = max(texture2D(map, vMapUv, 12.0).g, .001);
+    stamp = clamp(texture2D(map, vMapUv, -.12).g / average, .32, 1.3);
+  #endif
+  float grain = doralNoise(at.xz * vec2(17., 6.)) * .34 + doralNoise(at.xz * vec2(52., 34.)) * .66;
+  float cloud = doralNoise(at.xz * vec2(1.9, .55) + 2.6) * .6 + doralNoise(at.xz * vec2(5.2, 1.6) + 8.1) * .4;
+  float damp = smoothstep(.47, .83, doralNoise(at.xz * vec2(.37, .68)) * .65 + cloud * .35);
+  float openSky = smoothstep(.30, .58, -ray.z / max(length(ray.xz), .001));
+  vec2 gap = abs(fract((at.xz + vec2(.71, 1.23)) / 4.) - .5) * 4.;
+  vec2 blur = max(fwidth(at.xz), vec2(.001));
+  vec2 cut = (1. - smoothstep(vec2(.003), vec2(.009) + blur, gap)) * min(vec2(1.), vec2(.015) / blur);
+  float surface = clamp(1. + 1.14 * (stamp - 1.), .36, 1.26) * (.96 + .20 * (grain - .5) + .28 * (cloud - .5));
+  surface *= (1. - .55 * max(cut.x, cut.y)) * (1. - .39 * damp);
+  float sheen = pow(1. - abs(ray.y), 5.) * (.012 + .39 * openSky) * (1. + .17 * damp);
+  float light = dot(gl_FragColor.rgb, vec3(.2126, .7152, .0722));
+  float road = (.191 * light + sheen * (1. - uDoralNight)) * surface;
+  vec2 slabAt = at.xz / 1.2;
+  ${STONE_JOINTS}
+  float inCourt = 1.0 - step(14.4, length(at.xz));
+  gl_FragColor.rgb = mix(vec3(0.98, 1.0, 1.025) * road, vec3(1.06, 1.0, 0.9) * light * 1.78 * slab, inCourt);
+  gl_FragColor.rgb *= mix(1.0, 0.63, uDoralWet);
+` + CANOPY_LIGHT;
 
 /** One green for the ground and its blades: the ground carries short flecks itself, pale blades turn grey-green and never yellow. */
 export const ARRIVAL_LAWN = METRES + `
   float away = length((vDoralWorld - cameraPosition) * 2.4);
   float blades = doralNoise(at.xz * vec2(16.0, 58.0)) * 0.55 + doralNoise(at.xz * vec2(31.0, 97.0) + 5.1) * 0.45;
   float tufts = doralNoise(at.xz * vec2(3.2, 7.5)) * 0.6 + doralNoise(at.xz * vec2(1.1, 1.9) + 3.7) * 0.4;
-  float near = smoothstep(26.0, 7.0, away);
-  float lawnY = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  // Close by the blades stand out; far off they melt into one green.
-  lawnY = 0.034 * pow(max(lawnY, 0.0001) / 0.034, mix(1.0, 1.7, near));
-  lawnY *= mix(1.0, 0.42 + 1.16 * smoothstep(0.24, 0.76, blades), 0.25 + 0.75 * near) * (0.82 + 0.36 * tufts) * mix(1.17, 1.06, near) * mix(1.0, 0.70, smoothstep(8.0, 4.8, away));
-  // Brought to the light and the spread of the photo, patch by patch from 8 to 23 m.
-  lawnY = 0.034 * clamp(0.60 + 0.055 * (away - 7.5) + 0.28 * smoothstep(11.2, 13.0, away), 0.54, 1.26) * pow(max(lawnY, 0.0001) / 0.034, 0.82 - 0.12 * smoothstep(9.0, 12.0, away) - 0.26 * smoothstep(14.0, 19.0, away));
-  vec3 green = mix(vec3(0.735, 1.137, 0.42), vec3(0.785, 1.115, 0.50), smoothstep(0.02, 0.06, lawnY));
-  green = mix(green, vec3(0.90, 1.08, 0.40), 0.20 * smoothstep(0.50, 0.85, doralNoise(at.xz * 0.55 + 9.2)));
-  gl_FragColor.rgb = green * lawnY * mix(1.0, 0.72, uDoralWet);
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(3.70, 2.85, 2.95), smoothstep(0.35, 0.95, uDoralSunStrength));
+  float near = 1. - smoothstep(7., 26., away);
+  float lawnY = dot(gl_FragColor.rgb, vec3(.2126, .7152, .0722));
+  float mowing = 1. + .042 * sin(dot(at.xz, vec2(2.94, .72)) + tufts * .27);
+  float shade = .82 + .18 * smoothstep(.18, .83, doralNoise(at.xz * .38) * .72 + .28 * tufts);
+  float flecks = mix(1., .68 + .64 * blades, .28 + .72 * near);
+  float skylight = (1. - uDoralNight) / max(uDoralExposure, .28);
+  float direct = smoothstep(.30, .92, uDoralSunStrength);
+  float reflected = (0.013812 + .012 * direct) * skylight * shade;
+  float sunlit = min(.016, .10 * lawnY) * direct;
+  vec3 green = mix(vec3(0.7018, 1., 0.4808), vec3(0.8318, 1., 0.5508), tufts);
+  gl_FragColor.rgb = green * (reflected + sunlit) * mowing * flecks * (.84 + .32 * tufts);
+  gl_FragColor.rgb *= mix(1.0, 0.72, uDoralWet);
+  float pool = min(length(at.xz - vec2(37.8, 7.18)), length(at.xz - vec2(33.19, 1.24)));
+  gl_FragColor.rgb += uDoralNight * vec3(.072,.061,.019) * exp(-.91 * pool * pool);
 `;
 
 /** Olive plants, damp dark mulch and the clipped hedge, never neon. */
