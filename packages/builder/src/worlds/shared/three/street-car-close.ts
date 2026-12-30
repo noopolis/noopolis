@@ -136,27 +136,25 @@ const put = (source: string, from: string, to: string): string => {
 export function closeCarShader(shader: Shader, row: (part: string) => number, clear: boolean): void {
   shader.vertexShader = `attribute vec4 carLight; varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${put(shader.vertexShader, "vCarPart = int(carPart + .5);",
     "vCarPart = int(carPart + .5); vCarAt = position; vCarTurn = mat3(instanceMatrix) / length(instanceMatrix[0].xyz); vCarLight = vec4(mat3(instanceMatrix) * ((carLight.xyz * 255. - 128.) / 127.) / length(instanceMatrix[0].xyz), carLight.w); vCarRoom = clamp((length((carLight.xyz * 255. - 128.) / 127.) - .35) / .65, 0., 1.);")}`;
-  // The side guides are measurements. Collapse their triangles before rasterisation.
-  // The gate still has a physical reveal, lit by the adjoining paint.
+  // Keep the measurements in the body for collision cuts. Shade both sets of
+  // openings on the continuous paint, where a subpixel strip cannot disappear.
   if (!clear) {
     shader.vertexShader = put(shader.vertexShader, "#include <begin_vertex>", `#include <begin_vertex>
-  if (int(carPart + .5) == ${row("car_gap")} && abs(carLight.z - .5) > .4) transformed = vec3(0.);`);
-    shader.vertexShader = "flat varying float vCarGap; flat varying int vCarBody;\n" + put(shader.vertexShader, "vCarPaint = carPaint;", `
+  if (int(carPart + .5) == ${row("car_gap")}) transformed = vec3(0.);`);
+    shader.vertexShader = "flat varying int vCarBody;\n" + put(shader.vertexShader, "vCarPaint = carPaint;", `
   vCarBody = vCarPart == ${row("car_paint")} ? int(carLight.x * 255. + .5) : 0;
-  vCarGap = float(vCarPart == ${row("car_gap")});
-  if (vCarGap > .5) vCarPart = ${row("car_paint")};
   if (vCarPart == ${row("car_paint")}) vCarLight = vec4(vCarTurn * normal, 1.);
   vCarPaint = carPaint;`);
   }
   let f = `varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${shader.fragmentShader}`;
-  if (!clear) f = DOOR_PAINT + "flat varying float vCarGap;\n" + f;
+  if (!clear) f = DOOR_PAINT + f;
   if (clear) {
     shader.vertexShader = "varying vec3 vCarSeal;\n" + put(shader.vertexShader, "vCarAt = position;", "vCarAt = position; vCarSeal = carLight.xyz * 1.6;");
     f = "varying vec3 vCarSeal;\n" + f;
   }
   f = put(f, "void main() {", `${seen(row("car_paint"))}\nvoid main() {`);
   // Behind the paint is the dark inside of the sheet, not the sky.
-  f = put(f, "if (!gl_FrontFacing && carExtra.z < .5 || ", `bool carBehind = !gl_FrontFacing && carExtra.z < .5${clear ? "" : " && vCarGap < .5"}; if (carBehind) { carTint = vec4(vec3(.012), 0.); carSurface = vec4(.9, 0., 0., .5); }
+  f = put(f, "if (!gl_FrontFacing && carExtra.z < .5 || ", `bool carBehind = !gl_FrontFacing && carExtra.z < .5; if (carBehind) { carTint = vec4(vec3(.012), 0.); carSurface = vec4(.9, 0., 0., .5); }
   if (`);
   f = put(f, "float carDark = ", `if (vCarPart == ${row("car_cloth")} || vCarPart == ${row("car_suede")}) diffuseColor.rgb *= carWeave(vec2(vCarAt.x, vCarAt.y - vCarAt.z), .0024);
   if (vCarPart == ${row("car_fabric")}) diffuseColor.rgb *= carWeave(vec2(vCarAt.x + vCarAt.z, vCarAt.y - vCarAt.z), .0017);
@@ -233,7 +231,7 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   if (!clear) f = put(f, "outgoingLight = min(outgoingLight * carHue, vec3(.8));", "outgoingLight *= carHue; outgoingLight = mix(outgoingLight, .5 + .3 * (1. - exp((.5 - outgoingLight) / .3)), step(.5, outgoingLight));");
   if (!clear) f = put(f, "#include <opaque_fragment>", `if (vCarPart == ${row("car_trim")} || vCarPart == ${row("car_tyre")}) outgoingLight = pow(outgoingLight, vec3(.7));
   if (vCarPart == ${row("car_paint")} && !carBehind) {
-    float gap = max(vCarGap, carShut(vCarAt));
+    float gap = carShut(vCarAt);
     outgoingLight *= mix(.38, 1., smoothstep(1.25, 4.2, length(vViewPosition)) * gap + 1. - gap);
   }
   if (vCarPart >= ${row("car_cloth")}) {

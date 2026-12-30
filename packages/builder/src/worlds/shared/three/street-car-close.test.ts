@@ -130,7 +130,9 @@ test("the close shader keeps every line it changes", () => {
     assert.match(shader.fragmentShader, /carSees\(directLight\.direction\)/);
     if (glass) assert.match(shader.fragmentShader, /mix\(tint, \.93, carEdge\)/);
     else {
-      assert.match(shader.vertexShader, /abs\(carLight.z - .5\) > .4\) transformed = vec3\(0.\)/, "the side guides never draw over the panels");
+      assert.ok(shader.vertexShader.includes(`if (int(carPart + .5) == ${streetCarPart("car_gap")}) transformed = vec3(0.);`),
+        "neither door nor lid guides draw over the panels");
+      assert.match(shader.fragmentShader, /distanceToDoor = vec2\(lid, bumper\)/, "rear edges share the filtered door coverage");
       assert.match(shader.fragmentShader, /fwidth\(distanceToDoor\)/, "filter the signed distance before taking its absolute value");
       assert.match(shader.fragmentShader, /halfGap = .0022/, "4.4 mm between the two painted edges");
       assert.match(shader.fragmentShader, /carShoulder/, "the reflection turns at the shoulder of each body");
