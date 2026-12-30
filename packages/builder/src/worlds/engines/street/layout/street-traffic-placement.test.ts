@@ -202,7 +202,7 @@ describe("session-driven street traffic placement", () => {
 
     const route = {
       index: 0, points: new Float32Array([0, 0, 100, 0]), cumLen: new Float32Array([0, 100]),
-      length: 100, minX: 0, maxX: 100, minZ: 0, maxZ: 0, signals: [{ dist: 40, signalIdx: 0 }],
+      length: 100, busy: 100, minX: 0, maxX: 100, minZ: 0, maxZ: 0, signals: [{ dist: 40, signalIdx: 0 }],
     };
     const speed = 2.5, scale = 0.5;
     let sawWait = false, prevDist = -1, maxGreenStep = 0;
