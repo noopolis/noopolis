@@ -22,7 +22,8 @@ import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-underground.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Backdrop, BuildingPrism, HorizonDraw, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
-import { terrainGroundFloats } from "../../../shared/three/index.ts";
+import { amsterdamStreetAssetMask, amsterdamStreetAssetsPending, preloadAmsterdamStreetAssets, terrainGroundFloats } from "../../../shared/three/index.ts";
+import { loadStreetIndex, streetDataEnabled, streetIndex, streetIndexPending } from "../layout/city-street-tiles.ts";
 import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
@@ -144,12 +145,17 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let horizonWork = horizonSource && buildHorizonDrawInSteps(map, horizonSource);
   let horizon: HorizonDraw | null = null;
   const paintings = ancientPaintingSpec(map);
-  const usesPhotoFacades = hasPhotoFacades(map.city);
+  const usesPhotoFacades = hasPhotoFacades(map.city), hasStreet = map.city === "amsterdam";
+  const streetGen = (): number => streetDataEnabled(map.city) ? index.syncStreet() + amsterdamStreetAssetMask() * 4 : 0;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     ...(map.city === "rome" && { generation: () => Number(detailedRome(map.city)) }),
-    ...(usesPhotoFacades && { generation: photoFacadeGeneration, arriving: () => isPhotoFacadeLoading(map.city) }),
+    ...((usesPhotoFacades || hasStreet) && {
+      generation: () => (usesPhotoFacades ? photoFacadeGeneration() : 0) + streetGen() * 1024,
+      arriving: () => (usesPhotoFacades && isPhotoFacadeLoading(map.city)) || (hasStreet && (streetIndexPending(map.city) || amsterdamStreetAssetsPending())),
+    }),
+    ...(hasStreet && { approach: () => { if (streetDataEnabled(map.city)) { void loadStreetIndex(map.city); void preloadAmsterdamStreetAssets(); } } }),
     prepare() {
       if (horizonWork) {
         const next = horizonWork.next();
@@ -166,6 +172,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row))),
         buildInSteps: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
+        ...(hasStreet && { drawnFrom: () => streetDataEnabled(map.city) && Boolean(streetIndex(map.city)) }),
       },
       {
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
@@ -183,11 +190,13 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         // A house beside a photographed one leaves its wall whole where the photo stands further back.
         drawnFrom: (column, row) => {
           if (map.city === "rome") return detailedRome(map.city);
-          const photos = photoFacadeRestoredEdges(map.city), box = photos && index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row));
-          return box && [...photos.keys()].some((b) => {
+          const photos = photoFacadeRestoredEdges(map.city), key = index.keyAt(HOUSE_TILE, column, row), box = photos && index.houseBoxes.get(key);
+          const hasPhoto = box && [...photos.keys()].some((b) => {
             const [l, r, n, f] = map.buildings[b]!.box;
             return l < box[1] + 0.1 && r > box[0] - 0.1 && n < box[3] + 0.1 && f > box[2] - 0.1;
-          }) ? photos : undefined;
+          });
+          const bag = hasStreet && streetDataEnabled(map.city) && index.hasHouseboatTile(key) ? index.hasBagHouseboats : false;
+          return hasPhoto ? (bag ? photos : 1) : bag;
         },
       },
       cityDetail(() => {

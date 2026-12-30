@@ -11,10 +11,12 @@ export type StreetLod = "far" | "mid" | "near";
 const packs = new Map<StreetLod, GlbModels>();
 const pending = new Map<StreetLod, Promise<void>>();
 const vertexCache = new Map<string, Float32Array>();
+let loadingPacks = 0;
 
 function loadPack(lod: StreetLod): Promise<void> {
   const existing = pending.get(lod);
   if (existing) return existing;
+  loadingPacks++;
   const job = Promise.all([
     loadModelFile("street-props/amsterdam-street-" + lod),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
@@ -26,7 +28,8 @@ function loadPack(lod: StreetLod): Promise<void> {
     .catch((error: unknown) => {
       pending.delete(lod);
       console.error("Street prop pack failed to load:", lod, error);
-    });
+    })
+    .finally(() => { loadingPacks--; });
   pending.set(lod, job);
   return job;
 }
@@ -39,6 +42,12 @@ export function preloadAmsterdamStreetAssets(): Promise<void> {
 
 export const hasAmsterdamStreetAssets = (): boolean =>
   renderLook() === "detailed" && (packs.has("far") || packs.has("near"));
+
+export const amsterdamStreetAssetMask = (): number =>
+  renderLook() !== "detailed" ? 0 : (packs.has("far") ? 1 : 0) | (packs.has("mid") ? 2 : 0) | (packs.has("near") ? 4 : 0);
+
+export const amsterdamStreetAssetsPending = (): boolean =>
+  renderLook() === "detailed" && loadingPacks > 0;
 
 /** Unpacks a GlbMesh with baked RGB + material flag (a=0 matte, 0.35 clearcoat, 0.65 glass, 1.0 night glow). */
 function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonly [number, number, number]): Float32Array {

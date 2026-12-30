@@ -25,7 +25,9 @@ export interface JunctionArm extends CoreArm {
   // How far back from the junction the ground trims the way's own ribbon.
   readonly setback: number;
   readonly layer: number;
-  readonly look: Look;
+  look: Look;
+  readonly wayIndex?: number;
+  readonly wayKind?: "main" | "busway" | "street" | "service" | "pedestrian";
 }
 
 // Clamped mitre intersection on the outer side of a turn from arm a CCW to arm b.

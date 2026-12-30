@@ -26,7 +26,7 @@ import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
-import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
+import { applyWaySurfaces, coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
 import { coversFollowLand } from "./city-terrain-streets.ts";
 import { roadCoverInSteps } from "./city-ground-walk-cut.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
@@ -94,6 +94,46 @@ export class BackdropIndex {
   readonly top: number;
   private readonly steps: Generator<void, void>;
   private done = false;
+  private streetApplied = false;
+  private bagHouseboats = false;
+  private readonly houseboatTiles = new Set<number>();
+
+  get hasBagHouseboats(): boolean { return this.bagHouseboats; }
+  hasHouseboatTile(key: number): boolean { return this.houseboatTiles.has(key); }
+
+  private expandStreetBoxes(idx: NonNullable<ReturnType<typeof streetIndex>>): void {
+    for (const slot of idx.tiles) {
+      const [col = 0, row = 0] = slot.split("_").map(Number);
+      const x0 = this.left + col * DETAIL_TILE, z0 = this.near + row * DETAIL_TILE;
+      grow(this.yardDetailBoxes, this.keyAt(DETAIL_TILE, col, row), [x0 - 4.5, x0 + DETAIL_TILE + 4.5, z0 - 4.5, z0 + DETAIL_TILE + 4.5]);
+    }
+  }
+
+  // Apply street index and BAG houseboat assets if they arrive after initial indexing (e.g. automatic zoom-in).
+  syncStreet(): number {
+    if (!this.done || !streetDataEnabled(this.map.city)) return 0;
+    const stIndex = streetIndex(this.map.city);
+    if (stIndex && !this.streetApplied) {
+      this.streetApplied = true;
+      if (stIndex.waySurfaces) {
+        const palette = groundPalette(this.map.city);
+        for (const items of this.ground.values()) applyWaySurfaces(items.junctions, palette, stIndex.waySurfaces);
+      }
+      this.expandStreetBoxes(stIndex);
+    }
+    const hasBag = hasAmsterdamStreetAssets() && !!stIndex && stIndex.tiles.size > 0;
+    if (hasBag && !this.bagHouseboats) {
+      this.bagHouseboats = true;
+      const expanded = new Set(this.skip);
+      for (const b of this.map.buildings) if (b.use === "houseboat") expanded.add(b.index);
+      this.skip = expanded;
+      for (const key of this.houseboatTiles) {
+        const kept = this.houses.get(key)?.filter((b) => b.use !== "houseboat");
+        if (kept?.length) this.houses.set(key, kept); else this.houses.delete(key);
+      }
+    }
+    return (this.streetApplied ? 1 : 0) | (this.bagHouseboats ? 2 : 0);
+  }
 
   constructor(map: CityMap, skip: ReadonlySet<number>, streamed = false) {
     this.map = map;
@@ -172,6 +212,8 @@ export class BackdropIndex {
     const expanded = new Set(this.skip);
     const stIndex = streetIndex(map.city);
     const hasBagHouseboats = hasAmsterdamStreetAssets() && !!stIndex && stIndex.tiles.size > 0;
+    if (stIndex) this.streetApplied = true;
+    if (hasBagHouseboats) this.bagHouseboats = true;
     for (let i = 0; i < map.buildings.length; i++) {
       if (i && i % CHUNK === 0) yield;
       const b = map.buildings[i]!;
@@ -191,6 +233,7 @@ export class BackdropIndex {
         if (!house && !block) continue;
         if (house) {
           const key = this.key(HOUSE_TILE, building.centre);
+          if (building.use === "houseboat") this.houseboatTiles.add(key);
           push(this.houses, key, building);
           // The part that draws a landmark's whole model makes room in its tile for all of it.
           const whole = landmarkOwner(this.map, building, this.outlineOf(building));
@@ -319,13 +362,7 @@ export class BackdropIndex {
     }
     if (streetDataEnabled(map.city)) {
       const idx = streetIndex(map.city);
-      if (idx) {
-        for (const slot of idx.tiles) {
-          const [col = 0, row = 0] = slot.split("_").map(Number);
-          const x0 = this.left + col * DETAIL_TILE, z0 = this.near + row * DETAIL_TILE;
-          grow(this.yardDetailBoxes, this.keyAt(DETAIL_TILE, col, row), [x0 - 4.5, x0 + DETAIL_TILE + 4.5, z0 - 4.5, z0 + DETAIL_TILE + 4.5]);
-        }
-      }
+      if (idx) this.expandStreetBoxes(idx);
     }
     yield;
     this.red = yield* nightWindowFrontsInSteps(map);

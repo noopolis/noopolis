@@ -56,10 +56,8 @@ export interface TileSource {
   idle?(): boolean;
   // One step of streaming the map in, run first in each frame's time slice until `deadline` (a `now()` reading).
   step?(deadline: number): void;
-  // A count that changes whenever tile boxes may have changed (a part of the map came in or went).
-  generation?(): number;
-  // True while something its tiles do not wait for is on its way, which will change the generation.
-  arriving?(): boolean;
+  // A count that changes whenever tile boxes may have changed; arriving is true while an async source is on its way; approach runs once district detail is wanted.
+  generation?(): number; arriving?(): boolean; approach?(): void;
 }
 
 // What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go. A tile
@@ -158,6 +156,7 @@ export class MapTiles {
       return { tiles: [], released };
     }
     if (this.source.step) this.source.step.call(this.source, start + slice);
+    if (district && this.source.approach) this.source.approach.call(this.source);
     const generation = this.source.generation?.call(this.source) ?? 0;
     if (generation !== this.boxGeneration) {
       this.boxGeneration = generation;
