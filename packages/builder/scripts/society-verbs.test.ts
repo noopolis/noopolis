@@ -200,7 +200,8 @@ describe("the eight verbs in a cafe", () => {
     const { call, world } = cafe();
     expect(await call("dev", "hand", { item: "cash 2", to: "door" })).toBe("You leave cash 2 here.");
     expect(world.of("dev").items.find((item) => item.label === "cash")?.count).toBe(10);
-    expect(await call("max", "take", { item: "cash" })).toBe("You take the cash.");
+    expect(await call("max", "take", { item: "cash" })).toBe("You take the cash 2.");
+    expect(world.record.findLast(e => e.kind === "take")).toMatchObject({ agent: "max", item: "cash 2", count: 2 });
     expect(world.of("max").items.find((item) => item.label === "cash")?.count).toBe(2);
   });
 
