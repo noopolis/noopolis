@@ -8,8 +8,10 @@ const got = { tick: 6, agent: "b", kind: "wake", heardLines: ["1"], text: "Ari s
 const reply = { ...q, tick: 6, agent: "b", to: "a", text: answer, line: "2" };
 const back = { ...heard, tick: 6, agent: "a", line: "2", as: "Bea" };
 const now = { ...got, tick: 8, agent: "a", heardLines: ["2"], text: "Bea said: “" + answer + "”" };
-const reminder = { ...now, tick: 80, heardLines: [], text: "00:00 Bea said to you “" + answer + "”" };
-const pair = { ...reminder, tick: 310, text: "You asked Bea “" + question + "” | " + reminder.text };
+const heading = "Recent actions and words. Check these against older plans. ";
+const quote = "00:00 Bea said to you “" + answer + "”";
+const reminder = { ...now, tick: 80, heardLines: [], text: heading + quote };
+const pair = { ...reminder, tick: 310, text: heading + "00:00 you asked Bea “" + question + "” | " + quote };
 const rows = [q, heard, got, reply, back, now];
 const trace = (events: Record<string, unknown>[]) => buildBehaviorTrace({
   worldEvents: events.map(e => ({ ...e, place: "house", room: "lounge" })), simSecondsPerTick: 1, durationSec: 4000,
@@ -43,4 +45,19 @@ it("a subsequent directed statement blocks a question even if the statement has 
   const sample = (to: string) => inspect(q, heard, { ...extra, to }, got, reply, back, now, reminder);
   expect(sample("b").reminders).toBe(0);
   expect(sample("c").reminders).toBe(1);
+});
+
+it("separates quotation, attributed questions, adjacency and retention of a second answer", () => {
+  const other = "00:00 Val said to you “Please wait.”";
+  const inspectWith = (...entries: string[]) => inspect(...rows, { ...reminder, text: heading + entries.join(" | ") });
+  const wordForWord = "“" + question + "”";
+  for (const prefix of ["00:00 Bea said to you ", "00:00 you asked Val ", "00:09 you asked Bea ", "00:00 a text says "])
+    expect(inspectWith(prefix + wordForWord, quote)).toMatchObject({ reminders: 1, literalQuestion: 1, withQuestion: 0, adjacent: 0 });
+  const asked = "00:00 you asked Bea " + wordForWord;
+  expect(inspectWith(other, asked, quote + " Visible people nearby.")).toMatchObject({ withQuestion: 1, adjacent: 1, withSecondAnswer: 1 });
+  expect(inspectWith("00:00 you said " + wordForWord, other, quote)).toMatchObject({ withQuestion: 1, adjacent: 0, withSecondAnswer: 1 });
+  expect(inspectWith(asked, quote)).toMatchObject({ adjacent: 1, withSecondAnswer: 0 });
+  for (const bad of ["00:00 Val says “" + quote + "”", quote.replace("00:00", "00:01"), "A caption\n" + quote])
+    expect(inspectWith(bad).reminders).toBe(0);
+  expect(inspect(...rows, { ...reminder, text: quote }).reminders).toBe(0);
 });

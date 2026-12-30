@@ -174,3 +174,35 @@ it("does not pair a stale, masked, misattributed or intervening line, or expose 
     expect(x.recall(), String(edit)).not.toContain(x.own.text);
   }
 });
+
+it("pairs both selected topics without using up the second reminder or pinning a third one", async () => {
+  const first = "Any word from the bistro?";
+  const { world, view, step, spec, autonomy, recall } = unansweredTopic(first);
+  const second = "Are those the spare keys?", third = "Should we close the curtains?";
+  const exchange = (tick: number, ask: string, response: string) => {
+    step(tick);
+    world.speak("lucia", ask, "normal", "diego");
+    step(tick + 6);
+    world.speak("diego", response, "normal", "lucia");
+    step(tick + 11);
+    const heard = world.of("lucia").heard.at(-1);
+    if (!heard || heard.text !== response) throw Error("Missing reply");
+    heard.read = true;
+    logWake(world, "lucia", tick + 11, "Diego Ruiz said: “" + response + "”", [heard]);
+    step(tick + 120);
+  };
+  exchange(350, second, "No, those are mine.");
+  const parts = wakeParts(world.wakeInput("lucia", { posts: [], messages: 0, reach: [] }));
+  const situation = groundedSituation(parts, world, spec, view);
+  await autonomy.enrichWake(spec, parts, "", "");
+  for (const text of [recall(), situation, autonomy.formatDeltaWake(spec, parts, "", true)]) {
+    for (const excerpt of [first, second, "Still nothing. Not a word.", "No, those are mine."])
+      expect(text.split(excerpt)).toHaveLength(2);
+    expect(text.match(/ said to you “/gu)).toHaveLength(2);
+  }
+  exchange(480, third, "Please leave them open.");
+  expect(recall()).toContain(second);
+  expect(recall()).toContain(third);
+  expect(recall()).not.toContain(first);
+  expect(recall()).not.toContain("Still nothing.");
+});
