@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import {
   CEL_STORAGE_KEY, celShading, celShadingFor, chosenLook, isRenderLook, LOOK_STORAGE_KEY, lookChoices, pinCelShading, pinLook, pinnedLook, renderLook,
-  setCelShading, setRenderLook,
+  setCelShading, setRenderLook, setReplayDefaultLook,
 } from "./look.ts";
 
 test("a new browser starts detailed while an offline layout still uses the plain map", (t) => {
@@ -89,4 +89,33 @@ test("many people in one view share one address lookup and see a changed address
   vi.stubGlobal("location", { search: "?look=detailed&sample=2" });
   assert.equal(pinnedLook(), "detailed");
   assert.equal(query.mock.calls.filter(([key]) => key === "look").length, 2);
+});
+
+test("captures and replays without a look keep Current while normal visitor pages stay automatic", (t) => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
+  t.onTestFinished(() => { setReplayDefaultLook(null); pinLook(null); vi.unstubAllGlobals(); });
+  vi.stubGlobal("location", { search: "?project=berlin&quality=high&capture=landing" });
+  assert.equal(chosenLook(), "current");
+  assert.equal(renderLook(), "current");
+  values.set(LOOK_STORAGE_KEY, "detailed");
+  assert.equal(renderLook(), "detailed");
+  values.clear();
+  vi.stubGlobal("location", { search: "?project=scene-covid-couple&rumor=/replay.json" });
+  assert.equal(renderLook(), "current");
+  vi.stubGlobal("location", { search: "?project=berlin" });
+  assert.equal(chosenLook(), null);
+  assert.equal(renderLook(), "detailed");
+  setReplayDefaultLook("current");
+  assert.equal(renderLook(), "current");
+  values.set(LOOK_STORAGE_KEY, "pixel");
+  assert.equal(renderLook(), "pixel");
+  values.clear();
+  setReplayDefaultLook(null);
+  assert.equal(chosenLook(), null);
+  assert.equal(renderLook(), "detailed");
 });

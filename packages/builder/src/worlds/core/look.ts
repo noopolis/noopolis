@@ -25,40 +25,54 @@ export const isRenderLook = (value: unknown): value is RenderLook =>
   value === "current" || value === "detailed" || value === "pixel";
 
 let pinned: RenderLook | null = null;
-let lastSearch = "", addressLook: RenderLook | null = null;
+let replayDefault: RenderLook | null = null;
+let lastSearch = "", addressLook: RenderLook | null = null, addressLegacy = false;
 let lastCelSearch = "", addressCel: boolean | null = null;
 let memoryFallback: RenderLook | null = null;
 let pinnedCel: boolean | null = null;
 let celFallback: boolean | null = null;
+
+function readSearch(): void {
+  const search = globalThis.location?.search ?? "";
+  if (search === lastSearch) return;
+  lastSearch = search;
+  const params = new URLSearchParams(search);
+  const value = params.get("look");
+  addressLook = isRenderLook(value) ? value : null;
+  addressLegacy = params.get("capture") === "landing" || params.has("rumor");
+}
 
 /** Pins a look for this page whatever the address or saved setting says (tests and harnesses). */
 export function pinLook(look: RenderLook | null): void {
   pinned = look;
 }
 
+/** Fallback look used while replaying an old sealed recording that names no look; explicit choices still win. */
+export function setReplayDefaultLook(look: RenderLook | null): void {
+  if (replayDefault === look) return;
+  replayDefault = look;
+  notify(renderLook());
+}
+
 /** Whether the page pins a look (pinLook, or ?look=current|detailed|pixel in the address). */
 export function pinnedLook(): RenderLook | null {
   if (pinned) return pinned;
-  const search = globalThis.location?.search ?? "";
-  if (search !== lastSearch) {
-    lastSearch = search;
-    const value = new URLSearchParams(search).get("look");
-    addressLook = isRenderLook(value) ? value : null;
-  }
+  readSearch();
   return addressLook;
 }
 
-/** An explicit choice, including Current. No preference lets the camera control detail. */
+/** An explicit choice, including Current. Captures and old replays without a choice keep Current; normal visitor pages let the camera control detail. */
 export function chosenLook(): RenderLook | null {
   const fixed = pinnedLook();
   if (fixed) return fixed;
   if (memoryFallback) return memoryFallback;
   try {
     const saved = globalThis.localStorage?.getItem(LOOK_STORAGE_KEY);
-    return isRenderLook(saved) ? saved : null;
-  } catch {
-    return null;
-  }
+    if (isRenderLook(saved)) return saved;
+  } catch { /* ignore storage errors */ }
+  readSearch();
+  if (replayDefault) return replayDefault;
+  return addressLegacy ? "current" : null;
 }
 
 export function renderLook(): RenderLook {

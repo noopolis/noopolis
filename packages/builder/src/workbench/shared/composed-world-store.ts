@@ -8,6 +8,7 @@ import {
   type ComposedWorldState,
   type ReplayRun,
 } from "../../simulation/export/index.ts";
+import { setReplayDefaultLook } from "../../worlds/contract/index.ts";
 
 export type ComposedWorldMode = "idle" | "live" | "replay";
 
@@ -67,7 +68,7 @@ function onState(state: ComposedWorldState): void {
   // The server repeats the state every second; only a change reaches the listeners.
   if (JSON.stringify(state) === JSON.stringify(snapshot.state) && state.active === (snapshot.mode === "live")) return;
   const live = state.active;
-  if (live) stopPlaying();
+  if (live) { stopPlaying(); setReplayDefaultLook(null); }
   if (live && snapshot.mode !== "live") publish({ mode: "live", state, replay: null, tick: -1 });
   else if (!live && snapshot.mode === "live") publish({ mode: "idle", state, tick: -1 });
   else publish({ state });
@@ -91,6 +92,7 @@ export function attachComposedWorld(): () => void {
       closeStream?.();
       closeStream = null;
       stopPlaying();
+      setReplayDefaultLook(null);
       publish({ mode: "idle", state: null, tick: -1, replay: null });
     }
   };
@@ -126,6 +128,7 @@ export async function seekReplay(tick: number): Promise<void> {
 export async function openReplayRun(run: ReplayRun): Promise<void> {
   if (!run.frames || snapshot.mode === "live") return;
   stopPlaying();
+  setReplayDefaultLook("current");
   publish({
     mode: "replay",
     tick: -1,
@@ -136,6 +139,7 @@ export async function openReplayRun(run: ReplayRun): Promise<void> {
 
 export function closeReplayRun(): void {
   stopPlaying();
+  setReplayDefaultLook(null);
   seekToken += 1;
   if (snapshot.mode === "replay") publish({ mode: "idle", replay: null, tick: -1 });
 }

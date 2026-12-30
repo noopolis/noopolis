@@ -141,6 +141,18 @@ export async function paintCaptureLighting(page: Page, minute: number): Promise<
   ).catch(() => {});
 }
 
+export function captureWorldUrl(
+  origin: string,
+  projectId: string,
+  { look, capture, params: extra = {} }: Pick<OpenCaptureOptions, "look" | "capture" | "params"> = {},
+): string {
+  const params = new URLSearchParams({ project: projectId, ...(process.env.NOOPOLIS_SWIFTSHADER ? {} : { quality: "high" }) });
+  params.set("look", look ?? "current");
+  if (capture) params.set("capture", capture);
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  return `${origin}canvas/?${params}#world`;
+}
+
 export async function openWorldForCapture(
   page: Page,
   origin: string,
@@ -176,11 +188,7 @@ export async function openWorldForCapture(
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const params = new URLSearchParams({ project: project.id, ...(process.env.NOOPOLIS_SWIFTSHADER ? {} : { quality: "high" }) });
-  if (look) params.set("look", look);
-  if (capture) params.set("capture", capture);
-  for (const [key, value] of Object.entries(extra)) params.set(key, value);
-  const url = `${origin}canvas/?${params}#world`;
+  const url = captureWorldUrl(origin, project.id, { look, capture, params: extra });
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const paneSelector = waitLiveTick
     ? '.orbit-pane[data-world-layer="meshes"][data-live-tick]'
