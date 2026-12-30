@@ -168,13 +168,13 @@ export const lidFragment = (o: EyeOpening): string => `
       vec3 lid=toLinear(textureLod(picture,vStrand.zw,lod).rgb);
       // Eye make-up and the shadow of the brow would leave a dark patch: the skin of the cheek lightens the lid.
       vec2 down=vStrand.zw-vStrand.xy;
-      vec3 cheek=toLinear(textureLod(picture,vStrand.zw+.6*down,lod+2.).rgb)*.9;
+      vec3 cheek=toLinear(textureLod(picture,vStrand.zw+.6*down,lod+2.).rgb)*.78;
       if(e.y>=k.y) lid=toLinear(textureLod(picture,vStrand.xy,lod).rgb);
-      lid=mix(lid,cheek,.6*(e.y>=k.y ? 1.-smoothstep(mix(k.y,k.x,.45),k.x,e.y) : smoothstep(k.z,k.y,e.y)));
+      lid=mix(lid,cheek,.7*(e.y>=k.y ? 1.-smoothstep(mix(k.y,k.x,.45),k.x,e.y) : smoothstep(k.z,k.y,e.y)));
       float off=abs(e.y-k.y)*${num(o.r * 1000)},thin=max(0.,1.-beside*beside),blur=.5*lidWide;
       float lash=(1.-smoothstep(.1+.2*thin,.3+.55*thin+blur,off))*(1.-smoothstep(.8,1.,abs(beside)))/(1.+.6*blur);
       float fold=(e.y-mix(k.y,k.x,.78))/.06;
-      lid*=(1.-.76*lash)*(1.-.16*exp(-fold*fold)*(1.-smoothstep(.6,1.,abs(beside))));
+      lid*=(1.-.85*lash)*(1.-.05*exp(-fold*fold)*(1.-smoothstep(.6,1.,abs(beside))));
       N=normalize(mix(N,normalize(vNormal),cover));
       c=mix(c,lid*vInk[0],cover);
       skin=max(skin,cover); // no part of the hair any more
