@@ -14,6 +14,7 @@ import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
 import { VILLAS, villaPoint, villaPorch } from "./doral-villas.ts";
 import { POOL_SHADES, poolShade } from "./doral-umbrellas.ts";
+import { COURT_CENTER, COURT_Y, courtSurround, sandTrap } from "./doral-course.ts";
 import { drawDoralCarParks } from "./city-doral-parking.ts";
 import {
   drawCharterBus, drawGolfCart, drawVipHelicopter, drawPoliceCruiser, drawPoliceMotorcycle,
@@ -222,17 +223,17 @@ function drawSecurityCheckpoint(sink: BackdropSink, cx: number, cz: number, yaw:
 /** The courts need physical surfaces even where the high view fades out. */
 function drawPoolAndTennis(sink: BackdropSink, ground: GroundSink, sq: readonly [number, number, number, number]): void {
   if (inTile(sq, -141, 21)) for (const [x, z] of POOL_SHADES) poolShade(sink, x, z);
+  if (inTile(sq, ...COURT_CENTER)) courtSurround(sink, ground);
   for (const [cx, cz] of NETS) {
     if (!inTile(sq, cx, cz)) continue;
-    const y = GROUND_Y + .042;
+    const y = COURT_Y;
     const panel = (x: number, z: number, w: number, h: number, paint: string, level: number) => {
       const pt = (a: number, b: number): [number, number, number] => [cx + u(x + a * w), y + level * .001, cz + u(z + b * h)];
       ground.quad(level === 2 ? Layer.paint : Layer.cover, pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5),
         rgb(paint), surfaceOf(Surface.paint, 0));
     };
-    panel(0, 0, 18.2, 36.5, "#3b6858", 0);
-    panel(0, 0, 10.97, 23.77, "#3b657a", 1);
-    const line = "#d5d9d4";
+    panel(0, 0, 10.97, 23.77, "#375967", 1);
+    const line = "#bdc5bb";
     for (const side of [-1, 1]) {
       for (const x of [4.115, 5.485]) panel(side * x, 0, .055, 23.77, line, 2);
       panel(0, side * 11.885, 11.02, .08, line, 2);
@@ -316,14 +317,10 @@ export function drawDoralDetail(
     drawLagoonBridge(sink, ground, -113.2, 33.5, -1.38);
     drawPoliceMotorcycle(sink, -112.0, yRoad, 26.8, -1.38);
     drawPoliceMotorcycle(sink, -110.8, yRoad, 27.1, -1.38);
-    drawSecretServiceSuv(sink, -112.4, yRoad, 30.8, -1.38, true);
-    drawPresidentialLimo(sink, -113.3, yRoad, 35.2, -1.38);
-    drawSecretServiceSuv(sink, -114.2, yRoad, 39.8, -1.38, true);
   }
   if (inTile(sq, -94.0, 86.0)) {
     drawResortGatehouse(sink, -94.0, 86.0, -2.36);
     drawPoliceCruiser(sink, -97.6, yRoad, 82.2, -2.36);
-    drawVipVan(sink, -90.75, yRoad, 91.3, -2.19);
     drawRescueAmbulance(sink, -99.3, yRoad, 86.2, -2.19);
   }
 
@@ -356,5 +353,10 @@ export function drawDoralDetail(
   for (const villa of VILLAS) if (inTile(sq, ...villaPoint(villa[1]))) villaPorch(sink, ground, villa);
   drawPoolAndTennis(sink, ground, sq);
   drawGolfCourseDetail(sink, ground, sq);
+  for (const cover of detail.map.cover) {
+    if (cover.kind !== "playground") continue;
+    const [a, b, c, d] = cover.box;
+    if (inTile(sq, (a + b) / 2, (c + d) / 2)) sandTrap(ground, cover);
+  }
   drawDoralCarParks(sink, ground, sq);
 }

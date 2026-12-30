@@ -9,6 +9,7 @@ import { DetailIndex } from "./city-detail-index.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "./city-doral-detail.ts";
+import { sandTrap } from "./doral-course.ts";
 import { POOL_SHADES } from "./doral-umbrellas.ts";
 import { VILLAS, villaPaving } from "./doral-villas.ts";
 import * as vehicles from "./city-doral-vehicles.ts";
@@ -83,7 +84,7 @@ function roadside(add: (s: Shape) => void): void {
     drawDoralDetail(new BackdropSink(), new GroundSink(LAYERS), new DetailIndex(map),
       { square, box: square, ways: [], rails: [], platforms: [], furniture: [], barriers: [], quays: [] });
   } finally { vi.restoreAllMocks(); }
-  expect(count).toBe(30);
+  expect(count).toBe(26);
 }
 
 test("all surveyed and staged objects clear one another, the shoreline, pool edges and both wall maps", () => {
@@ -167,7 +168,7 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   expect(hits).toEqual([]);
 });
 
-test("the approach to the bridge carries the full convoy and all four nets have a marked court", () => {
+test("the bridge joins the road and all four nets share a paved court enclosure", () => {
   useMeasuredDoral();
   const map = cityMap("doral"), square = map.bounds, ground = new GroundSink(LAYERS);
   const quads = vi.spyOn(ground, "quad");
@@ -176,9 +177,26 @@ test("the approach to the bridge carries the full convoy and all four nets have 
   const panels = quads.mock.calls.map(([, a, b, c, d]) => [a, b, c, d].map(([x, , z]): Point2 => [x, z]));
   const covered = (p: Point2): boolean => panels.some(ring => inFootprint(p, [ring]));
   for (const point of [[-115.65, 45.4], [-114.2, 39.8], [-109.85, 15.3]] as const) expect(covered([...point])).toBe(true);
+  for (const x of [-225.6, -217.1, -208.6]) {
+    for (const z of [50.5, 66.45, 82.4]) expect(covered([x, z])).toBe(true);
+  }
   for (const [x, z] of NETS) {
     for (const dx of [-5.4, 5.4]) for (const dz of [-11.9, 11.9]) {
       expect(covered([x + dx / 2.4, z + dz / 2.4])).toBe(true);
     }
   }
+});
+
+test("cut grass banks stand above raked sand on all surveyed holes", () => {
+  useMeasuredDoral();
+  const ground = new GroundSink(LAYERS), slopes = vi.spyOn(ground, "quad"), beds = vi.spyOn(ground, "polygon");
+  const holes = cityMap("doral").cover.filter(c => c.kind === "playground");
+  expect(holes.length).toBeGreaterThan(99);
+  for (const hole of holes) sandTrap(ground, hole);
+  expect(beds).toHaveBeenCalledTimes(holes.length);
+  const [, , bed, colour] = beds.mock.calls[0]!;
+  expect(colour).toEqual([200 / 255, 185 / 255, 150 / 255]);
+  const cuts = slopes.mock.calls.filter((_, i) => i % 3 === 2);
+  expect(cuts.length).toBe(holes.reduce((n, hole) => n + hole.rings.reduce((m, r) => m + r.length, 0), 0));
+  expect(cuts.every(([, a, b, c, d]) => a[1] > bed + .05 && b[1] > c[1] && d[1] < bed + .01)).toBe(true);
 });
