@@ -1,7 +1,7 @@
 // What only the close files of the street cars have: the parts of the cabin, the lamps behind their lenses and the brakes,
 // lit by the light worked out for each corner (blender/build_cars.py), and glass one sees through. It adds to the one
 // material of all street cars (street-car-paint.ts), so a close car is still one draw and its glass a second.
-import { ShaderChunk } from "three";
+import { type BufferGeometry, ShaderChunk, Vector3 } from "three";
 import { CLOSE_REACH } from "./street-car-catalog.ts";
 import type { CarPart } from "./street-car-paint.ts";
 
@@ -45,6 +45,54 @@ const seats: Record<string, readonly [string, string]> = {
 export function upholstery(id: string, name: string): string {
   const seat = seats[id];
   return seat && name === "car_cloth" ? seat[0] : seat && name === "car_fabric" ? seat[1] : name;
+}
+
+// Only the outside of a pane has a rubber seal. Weld the positions first, since
+// normals split some corners and the centre of a windscreen can be mirrored.
+// Interpolate true distances to those edges, in metres, on the glass draw.
+export function sealPanes(glass: BufferGeometry, windowRow: number): BufferGeometry {
+  const mesh = glass.toNonIndexed(), p = mesh.getAttribute("position"), parts = mesh.getAttribute("carPart");
+  const vertices = new Map<string, number>(), edges = new Map<number, number>();
+  // A clear pane has no baked diffuse light. Reuse its three bytes so a
+  // cut through the glass also interpolates the distance to the original rim.
+  const ids = new Uint32Array(p.count), light = mesh.getAttribute("carLight");
+  for (let i = 0; i < p.count; i++) {
+    if (parts.getX(i) !== windowRow) continue;
+    light.setXYZ(i, 1, 1, 1);
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map(x => Math.round(x * 1000)).join(",");
+    if (!vertices.has(key)) vertices.set(key, vertices.size);
+    ids[i] = vertices.get(key)!;
+  }
+  const corner = (i: number, k: number) => i - i % 3 + (i + k) % 3;
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const face = (i: number, normal: Vector3) => {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, corner(i, 1)).sub(a);
+    c.fromBufferAttribute(p, corner(i, 2)).sub(a);
+    return normal.crossVectors(b, c).normalize();
+  };
+  const n = new Vector3(), other = new Vector3(), folded: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    if (parts.getX(i) !== windowRow) continue;
+    const u = ids[corner(i, 1)]!, v = ids[corner(i, 2)]!;
+    const key = Math.min(u, v) * p.count + Math.max(u, v);
+    const previous = edges.get(key);
+    // Solid panes turn sharply into the reveal instead of ending in an open edge.
+    if (previous !== undefined && previous >= 0 && face(i, n).dot(face(previous, other)) < .55) folded.push(i, previous);
+    edges.set(key, previous === undefined ? i : -1);
+  }
+  for (const i of [...edges.values(), ...folded]) {
+    if (i < 0) continue;
+    a.fromBufferAttribute(p, corner(i, 1));
+    b.fromBufferAttribute(p, corner(i, 2)).sub(a);
+    c.fromBufferAttribute(p, i).sub(a);
+    const altitude = c.cross(b).length() / Math.max(.00001, b.length());
+    const at = Math.min(1, Math.max(1 / 255, altitude / 1.6));
+    for (let k = 0; k < 3; k++) light.setComponent(corner(i, k), i % 3, k ? 0 : at);
+  }
+  mesh.setIndex(Array.from({ length: p.count }, (_, i) => i));
+  glass.dispose();
+  return mesh;
 }
 
 export const CLEAR_CLOSE_PARTS = ["car_lens", "car_window"] as const;
@@ -100,6 +148,10 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     gl_Position *= 1. - lift;
   }`);
   let f = `varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${shader.fragmentShader}`;
+  if (clear) {
+    shader.vertexShader = "varying vec3 vCarSeal;\n" + put(shader.vertexShader, "vCarAt = position;", "vCarAt = position; vCarSeal = carLight.xyz * 1.6;");
+    f = "varying vec3 vCarSeal;\n" + f;
+  }
   f = put(f, "void main() {", `${seen(row("car_paint"))}\nvoid main() {`);
   // Behind the paint is the dark inside of the sheet, not the sky.
   f = put(f, "if (!gl_FrontFacing && carExtra.z < .5 || ", `bool carBehind = !gl_FrontFacing && carExtra.z < .5; if (carBehind) { carTint = vec4(vec3(.012), 0.); carSurface = vec4(.9, 0., 0., .5); }
@@ -161,17 +213,31 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     // Folds, footwells and what lies under the dash keep little of the light that goes round in the cabin.
     float room = smoothstep(.12, .80, vCarRoom); outgoingLight *= mix(.03, 1.3, room * room);
     vec3 seen = pow(outgoingLight * 1.4, vec3(.4545)), byDay = mix(mix(.042, .066, room) + .227 * pow(seen, vec3(1.2)), .65 * seen, smoothstep(.22, .45, seen));
+    // Roof and pillars shade the upholstery. Keep the low light under the
+    // dash while holding down pale leather in a shaft of noon sun.
+    if (vCarPart <= ${row("car_webbing")}) {
+      float lightness = dot(byDay, vec3(.2126, .7152, .0722));
+      byDay *= mix(.74, .23, smoothstep(.115, .42, lightness)) * vec3(.93, 1., .96);
+    }
     outgoingLight = mix(byDay, .65 * seen, uCarLight.z);
   }
 #include <opaque_fragment>`);
   else f = put(f, "#include <opaque_fragment>", `// Reflection rises at grazing angles. A clear pane seen straight on transmits the dark cabin.
   float carEdge = carGlance;
   float carFar = smoothstep(${FADE_FROM.toFixed(2)}, ${CLOSE_REACH.toFixed(2)}, length(vViewPosition));
-  float tint = .18 + .21 * (1.-smoothstep(-.65,-.22,vCarAt.z));
-  float carPane = gl_FrontFacing ? mix(tint, .93, carEdge) : .028;
-  // This pass adds premultiplied colour. Put the reflected streetscape through the
-  // Fresnel term once. Even a small unscaled sky contribution veils a black seat.
-  vec3 reflected = carReflection * (gl_FrontFacing ? mix(.004, .85, carEdge) : .0004);
+  float rear = 1.-smoothstep(-.65,-.22,vCarAt.z);
+  float tint = .21 + .19 * rear;
+  float carPane = gl_FrontFacing ? mix(tint, .93, carEdge) : .09;
+  // The daylight probe already includes the exposure of the street. After
+  // dark let small, bright windows reach the glass without a broad halo.
+  float fresnel = mix(.04, .94, carEdge);
+  vec3 reflected = carReflection * vec3(.91, 1., .965) * mix(fresnel * 1.22, pow(fresnel, .61), uCarLight.w);
+  reflected *= gl_FrontFacing ? 1. : .09;
+  float rim = min(vCarSeal.x, min(vCarSeal.y, vCarSeal.z));
+  float aa = clamp(fwidth(rim)*.72, .0005, .009);
+  float seal = 1.-smoothstep(.007-aa, .007+aa, rim);
+  reflected = mix(reflected, vec3(.014,.017,.016), seal);
+  carPane = mix(carPane,.98,seal);
   #include <opaque_fragment>
   if (vCarPart == ${row("car_lens")}) gl_FragColor = vec4(outgoingLight * .65, .126 + .874 * carEdge);
   else gl_FragColor = mix(vec4(reflected, carPane), gl_FrontFacing ? vec4(.96 * darkPane, .96) : vec4(0.), carFar);`);

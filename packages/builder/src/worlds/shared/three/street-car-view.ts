@@ -44,7 +44,7 @@ export class StreetCarView {
     }
     const city = backdrop.trafficCity;
     const dutch = city === "amsterdam" || city === "amsterdam-ndsm" || backdrop.amsterdamSurface;
-    this.layer.emit(backdrop.tiles, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate));
+    this.layer.emit(backdrop.tiles, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate), backdrop.trees);
     moving(1, this.layer.drivers.riders);
     if (canal) this.layer.mirror(backdrop.tiles, view, lighting, canal);
   }

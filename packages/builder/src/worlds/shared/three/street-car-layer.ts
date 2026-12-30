@@ -6,6 +6,7 @@ import {
   BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, type MeshPhysicalMaterial,
   Vector3, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
+import type { TreeFrame } from "./tree-field.ts";
 import type { CityPlates } from "@noopolis/model";
 import { mirroredInView, parkedInView } from "./street-car-range.ts";
 import { phoneTier } from "./quality.ts";
@@ -160,7 +161,7 @@ export class StreetCarLayer {
   }
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
-  emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
+  emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates, trees?: TreeFrame | null): number {
     this.drivers.riders.length = 0;
     if (!view.perspective) { this.cabins([]); this.keep(new Set()); return 0; }
     const [ex = 0, ey = 0, ez = 0] = view.perspective.eye;
@@ -210,7 +211,7 @@ export class StreetCarLayer {
     }
     this.drivers.vehicles.clear();
     this.keep(plain);
-    if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls); this.finish(this.batches, lighting, target); }
+    if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls, trees); this.finish(this.batches, lighting, target); }
     return drawn;
   }
 

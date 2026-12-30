@@ -38,6 +38,15 @@ test("a close file is at most 700 KB and holds a lit cabin, brakes and clear gla
       const name = closeCar.upholstery(id, part);
       assert.ok(box(clearCarPart(rowOf(name), closeCar) ? glass! : body, name).count > 0, `${id} has ${name}`);
     }
+    const seal = glass!.getAttribute("carLight"), rows = glass!.getAttribute("carPart");
+    let border = 0;
+    for (let i = 0; i < seal.count; i++) {
+      if (rows.getX(i) !== rowOf("car_window")) continue;
+      const d = Math.min(seal.getX(i), seal.getY(i), seal.getZ(i));
+      assert.ok(d >= 0);
+      if (d === 0) border++;
+    }
+    assert.ok(border >= 24, id + " has rubber at the edges of the windows");
     let inside = 0, out = 0, seats = 0, paint = 0;
     for (let i = 0; i < part.count; i++) {
       if (part.getX(i) === rowOf("car_carpet")) { inside += light.getW(i) ** 2; seats++; }

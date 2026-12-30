@@ -4,6 +4,7 @@ import { test } from "vitest";
 import { MapTile } from "./map-tile.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
+import type { TreeFrame } from "./tree-field.ts";
 import { CarStreet } from "./street-car-reflections.ts";
 import { streetCarMaterial } from "./street-car-paint.ts";
 import * as closeCar from "./street-car-close.ts";
@@ -34,6 +35,22 @@ test("paint follows the nearest real facades, including a replacement tile at th
   assert.equal(carCount.value, 0);
 });
 
+test("a tree opposite the car is reflected even outside the camera, and clears with the next street", () => {
+  const view = new TileOcclusion(), probe = new CarStreet(), eye = new Vector3();
+  const trees = {
+    source: { cells: [{ box: [-4, 4, -4, 4], trees: [0, 1] }], stride: 4 },
+    instances: new Float32Array([-3, .3, -2, 4, 2, .3, 0, 3]), groups: [],
+  } as unknown as TreeFrame;
+  probe.update(eye, day, [], view, trees);
+  const { carTrees, carTreeCount } = probe.uniforms;
+  assert.equal(carTreeCount.value, 2);
+  assert.equal(carTrees.value[0], 2);
+  assert.equal(carTrees.value[4], -3);
+  assert.ok(Math.abs(carTrees.value[3]! - .87) < .001);
+  probe.update(eye, day, [], view);
+  assert.equal(carTreeCount.value, 0);
+});
+
 test("glass and body use the city's shade, weather and lamp positions at both distances", () => {
   const street = new CarStreet().uniforms;
   const night = { lightMap: { value: null }, sunShadowMap: { value: null } };
@@ -47,6 +64,10 @@ test("glass and body use the city's shade, weather and lamp positions at both di
     assert.match(shader.fragmentShader, /sunShadowAt\(max\(dot\(normal,sunDir/);
     assert.match(shader.fragmentShader, /sourcesAt\(p.xz/);
     assert.match(shader.fragmentShader, /carSky.w\*carSurface.z/);
+    if (glass && close) {
+      assert.match(shader.fragmentShader, /float fresnel = mix\(\.04, \.94, carEdge\)/);
+      assert.match(shader.fragmentShader, /float rim = min\(vCarSeal/);
+    }
     material.dispose();
   }
 });

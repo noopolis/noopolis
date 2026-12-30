@@ -134,6 +134,7 @@ export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boo
     body.push({ geometry: sign, matrixWorld: new Matrix4().makeTranslation(0, 1.503, -.23), row: streetCarPart("car_taxi") });
   }
   const model = { body: join(body, width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
+  if (more && model.glass) model.glass = more.sealPanes(model.glass, streetCarPart("car_window", more));
   if (lod !== "close") distanceWheels(model.body, id, lod);
   for (const { geometry, material } of meshes) { geometry.dispose(); (material as Material).dispose(); }
   return model;
