@@ -1,12 +1,13 @@
 // A real map's trees as an instanced field (shared/three/tree-field.ts), including unsurveyed streets:
 // each tree planted once (city-tree-plan.ts) into square cells, its model by distance and its leaves' stage on a day
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
-// stretch and fork, lean, and its palette (bark, mottle, blossom, twigs).
+// stretch and fork, lean, and its palette (bark, mottle, blossom, twigs, the sheet and row of its far pictures).
 import type { CityMap } from "../layout/city-map-data.ts";
 import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { GROWN_KINDS } from "./city-grown-trees.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { birHakeimCrownWidth, insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
@@ -33,7 +34,7 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
   out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], tree.width, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
     tree.width / form.width, tree.trunk / form.trunk, form.trunk, tree.lean[0], tree.lean[1],
     packed(treeColor(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(treeColor(form.bark[1])), blossom ? packed(blossom) : leafColor,
-    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, (OWN_LEAF.has(tree.kind) ? base : 0) + layers - 1, 0, 0,
+    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, (OWN_LEAF.has(tree.kind) ? base : 0) + layers - 1, (GROWN_KINDS[tree.kind]?.far ?? -1) + 1, tree.variant,
     tree.density, base + tree.variant * 2, STAGES.indexOf(state.stage), 0], at);
   return state.stage;
 }

@@ -7,7 +7,7 @@ import { TWIG_FLOATS } from "../../../shared/three/index.ts";
 import type { LeafStage } from "../layout/city-tree-plan.ts";
 
 /** The pictures of a kind in trees/grown/foliage.ktx2. */
-export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: number; bark: number }>> = { elm: { leaves: 0, twigs: 1, bark: 2 } };
+export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: number; bark: number; far: number }>> = { elm: { leaves: 0, twigs: 1, bark: 2, far: 3 } };
 
 // Far twigs are fewer and larger; the crown keeps its cover.
 interface Step { twigs: number; grow: number; thinnest: number; sides: readonly [number, number, number] }

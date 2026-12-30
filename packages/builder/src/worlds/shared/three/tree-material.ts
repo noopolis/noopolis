@@ -35,6 +35,8 @@ out vec2 uv;
 flat out vec3 bark;
 flat out vec4 mask;
 flat out float top;
+flat out float farPicture;
+out vec4 farAt;
 ${treePointShader}
 ${crownVertexChunk}
 ${skyVertexChunk(true)}
@@ -54,6 +56,8 @@ void main(){
   bool foliage_=!card && foliageVertex(mask,uv,paint);
   vec3 p;
   top=0.;
+  farPicture=card && detailed ? itemPaletteB.z : 0.;
+  farAt=vec4(0.);
   if(card){
 #ifdef TREE_DEPTH
     vec3 front=sunDir;
@@ -64,12 +68,13 @@ void main(){
 #endif
     vec3 right=vec3(face.y,0.,-face.x), up=cross(front,right);
     top=smoothstep(.55,.9,front.y);
-    float width=1.06*itemTurnStep.z*itemIdle.x;
+    float width=1.06*(farPicture>.5 ? itemDeformation.x : itemTurnStep.z)*itemIdle.x;
     float h=mix(position.y,.65,top);
     vec3 axis=treePoint(vec3(0.,h,0.),itemDeformation,itemGait);
     p=vec3(turn.x*axis.x-turn.y*axis.z,axis.y,turn.y*axis.x+turn.x*axis.z);
     p+=width*(position.x*right+top*(position.y-.5)*up);
     uv=position.xy+vec2(.5,0.);
+    if(farPicture>.5) farAt=farCells(face,position.x*right+(position.y-.5)*up,turn);
   }else{
     vec3 point=treePoint(position,itemDeformation,itemGait);
     p=vec3(turn.x*point.x-turn.y*point.z,point.y,turn.y*point.x+turn.x*point.z);
@@ -111,6 +116,8 @@ in vec2 uv;
 flat in vec3 bark;
 flat in vec4 mask;
 flat in float top;
+flat in float farPicture;
+in vec4 farAt;
 out vec4 fragColor;
 ${lodFadeChunk}
 ${crownFragmentChunk}
@@ -145,6 +152,23 @@ void main(){
   }
   vec3 ink=paint;
   bool leaf=mask.x>.5;
+  if(card && farPicture>.5){
+    vec4 picture=farPictureAt();
+    leaf=mask.z>.5 && picture.a>(mask.z<1.5 ? .7 : .42);
+    float wood=mask.z<.5 ? picture.r : picture.g;
+    if(!leaf && wood<.17) discard;
+#ifdef TREE_DEPTH
+    fragColor=vec4(0.);
+#else
+    vec3 c=farColour(leaf,leaf ? picture.b*2. : wood,paint,bark);
+    if(nightGlow>0.){
+      c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+      c+=(leaf ? paint*picture.b : bark*wood)*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
+    }
+    fragColor=vec4(skyTint(c),1.);
+#endif
+    return;
+  }
   if(card){
     // Individual masks leave the underlying wood intact even in winter. Box-filtered mips
     // retain small sprays with a lower coverage threshold in the distance.

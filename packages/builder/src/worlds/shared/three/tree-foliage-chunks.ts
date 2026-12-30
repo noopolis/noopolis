@@ -29,11 +29,26 @@ void foliageLight(vec2 turn){
   if(r>1.) q/=r;
   float a=dot(sun,sun), b=dot(q,sun), c=min(0.,dot(q,q)-1.);
   crown=vec3(exp(-.11*(-b+sqrt(max(0.,b*b-a*c)))/a*crownSpan.z),-color.r,0.);
+}
+// A far tree is a picture of itself: a sheet of 4 by 4 holds four sides and the view from above of each variant. The
+// other four sides are the same outlines mirrored. xy: this side's place in the sheet, zw: the one from above.
+vec4 farCells(vec2 toEye,vec3 flat_,vec2 turn){
+  vec2 e=vec2(turn.x*toEye.x+turn.y*toEye.y,turn.x*toEye.y-turn.y*toEye.x);
+  float side=mod(floor(atan(e.y,e.x)/.7853982+.5)+8.,8.), first=itemPaletteB.w*5.;
+  vec2 at=vec2(side>3.5 ? .5-position.x : .5+position.x,1.-position.y);
+  vec2 above=vec2(turn.x*flat_.x+turn.y*flat_.z,turn.x*flat_.z-turn.y*flat_.x)+.5;
+  float a=first+mod(side,4.), b=first+4.;
+  return vec4(vec2(mod(a,4.),floor(a/4.))+clamp(at,.012,.988),vec2(mod(b,4.),floor(b/4.))+clamp(above,.012,.988))/4.;
 }`;
 
 /** The cut of a leaf picture, for the colour and the shadow pass. */
 export const foliageCutChunk = `uniform highp sampler2DArray foliage;
 uniform bool grown;
+vec4 farPictureAt(){
+  if(!grown) discard;
+  vec4 picture=texture(foliage,vec3(farAt.xy,farPicture-1.));
+  return top>0. ? mix(picture,texture(foliage,vec3(farAt.zw,farPicture-1.)),top) : picture;
+}
 vec4 foliageAt(vec2 at,vec4 mask){
   if(!grown){ if(mask.x<3.5) discard; return vec4(.5,.5,.5,1.); }
   vec4 picture=texture(foliage,vec3(at,mask.y));
@@ -66,4 +81,18 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   // A leaf lit from behind glows yellow-green: the light has passed through it.
   vec3 through=wood || twig ? vec3(0.) : ink*vec3(1.9,2.1,.6)*max(-d,0.);
   return c+sunToneGrade(sunColor*sunGrade.w*lit*(ink*max(d,0.)+through));
+}
+// The light on the picture of a far tree: the mean of what its near leaves send on.
+vec3 farColour(bool leaf,float tone,vec3 paint,vec3 bark){
+  vec3 up=vec3(0.,1.,0.);
+  if(!leaf){
+    vec3 ink=mix(vec3(dot(bark,vec3(.3,.59,.11))),bark,.55)*1.1*tone;
+    return sunShadeWithN(ink*.7,.45,sunShadowAt(.5),up);
+  }
+  vec3 ink=crownInk(paint)*tone;
+  if(nightGlow>.5) return sunShadeWithN(ink,.4,1.,up);
+  vec3 c=sunShadeWithN(ink,0.,1.,up);
+  if(sunShadowParams.x<-.5) return c;
+  float lit=mix(1.,sunShadowAt(.7),sunGrade.x)*crownReach(true).x;
+  return c+sunToneGrade(sunColor*sunGrade.w*lit*ink*vec3(.62,.66,.33));
 }`;
