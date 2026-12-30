@@ -82,3 +82,30 @@ export function switchLoad(switches: readonly SpeakerSwitch[]) {
       wordsPerOnsetSecond: summarizeTiming(rates) };
   });
 }
+
+/** Human controls only, milliseconds. Compare the same adjacent switches before and after rounding
+ * starts to the recording grid. No addressee or intention is inferred from a speaker change. */
+export function startTimeControl(rows: readonly SpeechInterval[], gridMs: number) {
+  if (!Number.isSafeInteger(gridMs) || gridMs < 1) throw Error("Expected a positive grid in milliseconds");
+  const switches = speakerSwitches(rows);
+  const totals = { observed: 0, overlapping: 0, fastBeforeRounding: 0, flagged: 0, flaggedWithOverlap: 0,
+    flaggedWithoutOverlap: 0, introducedByRounding: 0, hiddenByRounding: 0, tied: 0 };
+  for (const s of switches) {
+    if (!s.previousWords || s.gap === undefined || s.onset > 30000) continue;
+    const overlap = s.gap < 0;
+    const exact = 1000 * s.previousWords > 4 * s.onset;
+    const elapsed = (Math.floor(s.start / gridMs) - Math.floor((s.start - s.onset) / gridMs)) * gridMs;
+    const flagged = 1000 * s.previousWords > 4 * elapsed;
+    totals.observed++;
+    if (overlap) totals.overlapping++;
+    if (exact) totals.fastBeforeRounding++;
+    if (!elapsed) totals.tied++;
+    if (flagged) {
+      totals.flagged++;
+      if (overlap) totals.flaggedWithOverlap++;
+      else totals.flaggedWithoutOverlap++;
+      if (!exact) totals.introducedByRounding++;
+    } else if (exact) totals.hiddenByRounding++;
+  }
+  return totals;
+}

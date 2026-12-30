@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { speakerSwitches, summarizeTiming, switchLoad, timingDistance } from "../src/measure/conversation-timing.ts";
+import { speakerSwitches, startTimeControl, summarizeTiming, switchLoad, timingDistance } from "../src/measure/conversation-timing.ts";
 import { activityChecks } from "./interaction-controls/activity.ts";
 import { sessions, type Session, type Interval } from "./interaction-controls/sources.ts";
 
@@ -90,7 +90,8 @@ function compare(s: Session) {
       grid,
       ...summarizeTiming(starts),
       distance: timingDistance(ref, starts),
-      ...(s.source === "CHiME-6" && { byLength: byLength(rows), compressedByLength: byLength(variants.compressed) }),
+      ...(s.source === "CHiME-6" && { byLength: byLength(rows), compressedByLength: byLength(variants.compressed),
+        startTimeControl: startTimeControl(rows, grid) }),
       matchedFull: paired(rows.length),
       matchedFirst12: paired(shortCount),
       slowed: timingDistance(ref, onset(variants.pause15s, grid)),

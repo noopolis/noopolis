@@ -12,6 +12,8 @@ See [methods, source credits, limitations and commands](interaction-calibration.
 - **Fault injection.** On the 12 newer development runs the harness detected 216 of 216 applicable alterations. Another 40 had no clean comparison and 20 lacked the event to alter. With 23 possible changes per run, these 60 cases are outside the denominator. A stock-count mutation had no opportunity in this group. This tests sensitivity to specific constructed faults. It leaves the false-alarm rate on natural behavior open.
 - **Dialogue controls.** Word matching favored mindless repetition. With contextual lines, each of two blind judges chose 20 recorded responses over same-speaker alternatives in 22 probes, and rated both plausible twice. This does not measure their agreement with human preferences.
 
+Two further checks tested the reviewers. Both judges preferred the recorded timing when only the starts of interior utterances were clustered within each minute. Two other judges called a tie on a pair of scripted runs differing only in the room detail of a single observation. Neither test used version labels or judge grades.
+
 ## Development runs
 
 The scene has 13 minds in Buenos Aires, March 2020. English dialogue is intentional. The main development windows were 07:12–07:34 and 09:20–09:38. The model label was `claude-sonnet-5-5-low`, with all agents enabled, the deep preset, Jungian psyche, adaptive deliberation and a decision beat every simulated second. One simulation tick was one second. Seeds fix the world, while model output can vary across calls.

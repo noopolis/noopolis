@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { blindFiles, spokenTranscript } from "./blind-review.ts";
+import { blindFiles, clusteredTranscript, spokenTranscript } from "./blind-review.ts";
 
 test("only the words spoken aloud and comparable metadata survive a dialogue review", () => {
   const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 60, worldEvents: [
@@ -34,4 +34,24 @@ test("the second review sees exactly the first pair with names reversed", () => 
     expect(ordered[0]).toBe(first);
   }
   expect(() => blindFiles([a, b, a], true)).toThrow("exactly two");
+});
+
+test("a timing probe keeps endpoints, counts, order, content and the clock grid, including across midnight", () => {
+  const trace = buildBehaviorTrace({ simSecondsPerTick: 2, durationSec: 120, worldEvents: [
+    { tick: 0, kind: "arrive", minute: 1439, agent: "a", place: "h" },
+    ...[1, 7, 9, 9, 30, 34, 39].map((tick, i) => ({
+      tick, kind: "say", agent: i % 2 ? "a" : "b", text: "Line " + i, place: "h", room: "living room",
+    })),
+    { tick: 47, kind: "phone", agent: "a", to: "b", text: "private" },
+  ] });
+  const before = spokenTranscript(trace);
+  const after = clusteredTranscript(trace);
+  expect(spokenTranscript(trace)).toBe(before);
+  const omitSeconds = (s: string) => s.replace(/^([0-9:]{6})\d\d /gmu, "$1 ");
+  expect(omitSeconds(after)).toBe(omitSeconds(before));
+  expect(after.match(/^\d\d:\d\d:\d\d/gmu)).toEqual([
+    "23:59:02", "23:59:06", "23:59:18", "23:59:18", "00:00:00", "00:00:02", "00:00:18",
+  ]);
+  expect(after).not.toContain("private");
+  expect(() => clusteredTranscript({ ...trace, speech: trace.speech.slice(0, 2) })).toThrow("No interior");
 });

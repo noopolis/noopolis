@@ -68,6 +68,17 @@ One development clip missed fourfold compression at both resolutions. The five-s
 
 The English CHiME-6 development sessions allow a separate check conditioned on the earlier line's word count. For segments of at least eight words, S02 and S09 had median annotated rates of 3.06 and 3.47 words/s, with 95th percentiles of 4.68 and 5.13. On the one-second grid their median switch onsets were 1, 1, 2 and 3 seconds after segments of 1–3, 4–7, 8–15 and 16+ words respectively. Concurrent conversations, backchannels and different segmentation conventions are common. Dividing a word count by time to the next speaker does not measure articulation. No phrase or audio samples are stored.
 
+### Can quick starts mean natural overlap?
+
+Use `discrete[].startTimeControl` on the four English sessions with room and end annotations. This is an exploratory reuse of both timing splits. Fix the set of adjacent changes of speaker in the same room no more than 30 seconds apart **before** rounding. There are 13,803 such changes, 9,163 with overlapping annotations. At full precision, 6,566 would require over 240 words per minute for the first segment to finish before the next start. The figures below use the same events with both starts rounded down.
+
+| Grid | Flagged | Flagged with overlap | Flagged without overlap | Added by rounding | Hidden by rounding |
+|---|---:|---:|---:|---:|---:|
+| One second | 6,486 | 6,084 | 402 | 826 | 906 |
+| Five seconds | 9,705 | 7,335 | 2,370 | 4,186 | 1,047 |
+
+Only time annotations establish overlap in this control. Different speakers can be conducting concurrent conversations. The human recordings have no equivalent of a verified prompt or an explicit in-world addressee. For the closest descriptive comparison use all same-room speaker changes in the simulated trace within 30 seconds, including ties. Do not equate the human counts with mutual direct addresses or interpret the flag as a speech error. A simulation that always waits for a complete sentence can avoid these flags by construction and miss everyday acknowledgments and interruptions. One reliable check is causal. A person's decision must not contain words that are still in the future.
+
 ## How much people say at once
 
 The [length control](../packages/model/scripts/interaction-controls/turns.ts) uses 16 additional CHiME-6 parties, separate from the four timing sessions. They lack location labels. They can help evaluate how much someone says in a single contribution. They cannot establish a same-room response time.
@@ -107,6 +118,18 @@ Each pair gives two dependent comparisons. Echo wins use the same denominator as
 The [review command](../packages/noopolis/scripts/interaction-replies.ts) works exclusively on simulated recordings and requires the second speaker to have heard the first clearly and addressed them in return. It draws one direction per pair, randomizes the order and reverses A/B for the second reviewer. Keep the key private. Give each reviewer only their own file, independently. Use `context-first.txt` and `context-second.txt` for a contextual check. The extra history is limited to five prior lines in two minutes that the respondent spoke or heard clearly in the room. History stops before another choice. Have different reviewers use `first.txt` and `second.txt` to check sensitivity to context. Each vote is A, B, T (both), N (neither) or U (insufficient context).
 
 On 12 development runs, 527 eligible exchanges yielded 22 disjoint probes. Two blind model reviewers given the immediately preceding line chose the recorded reply in 18 cases, the alternative in one, both in two and neither in one. Two fresh reviewers given the available history chose 20 originals and two ties. Only 13 probes had additional history. Both orders agreed within each condition. One apparent error was resolved by an earlier proposal to ask Diego for help. This small diagnostic shares a model family across reviewers. It cannot establish human preference, and a recording can itself contain the worse reply.
+
+### Check the judges on timing and ties
+
+```sh
+pnpm --silent eval:blind RUN --timing-probe --out /tmp/pacing-check
+```
+
+Use one source recording per timing check. This creates two speech-only folders with opposite A/B order and a key outside them. The altered copy keeps every word, speaker, channel, minute, order and first and last start of each clock minute. For each interior start, divide the elapsed ticks since the first by three and round down. The time saved before the last start becomes a longer pause. This induces both rushed speech and long gaps. A recording without an interior timestamp to move has no opportunity. This control changes only the reviewer files. It never writes a modified recording. Include the same optional `--scene` information for both versions.
+
+Ask fresh judges to identify the more plausible interaction or call a tie without revealing the intervention. Compare the evidence they cite with the actual start times. Ask for a counterexample. Check for false preferences separately by comparing two recordings with identical behavior that differ only in reporting detail.
+
+On the V20 errand, 65 of 94 starts moved. In 35 of the original 49 mutual exchanges, finishing the first line before the second started would require over 240 words per minute after the change. No original exchange exceeded that rate. Holding the original exchange list fixed matters. Three intervals grew beyond the ordinary 30-second filter. Both judges favored the recorded version in opposite orders. Both cited responses to a detail introduced late in the preceding line. A separate pair of judges received matched scripted replays differing only in the room detail on the cashier's opening observation. Both called a tie and pointed out the same repetitive, misdirected invitations. These are four model judgments on two controls. A successful control is not a test of how well the judges agree with human observers.
 
 ## Running a live comparison
 
