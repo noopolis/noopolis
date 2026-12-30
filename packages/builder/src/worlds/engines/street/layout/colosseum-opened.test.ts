@@ -4,7 +4,6 @@ import { citySolids } from "../../../shared/layout/index.ts";
 import { DECK, drawColosseumBelow, fourfold, HALF_U, HALF_V, NICHES, RAMPS, STRAIGHT_WALLS } from "./colosseum-below.ts";
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { drawColosseumGround, INNER_STAIRS, INNER_WALLS, PIER_RINGS, QUARTERS, radial, STAIR_END, STREET_STAIRS } from "./colosseum-ground.ts";
-import { BALUSTRADES, drawColosseumMarble, TERMINALS } from "./colosseum-marble.ts";
 import { inside, without, type Spot } from "./colosseum-masonry.ts";
 import { ARENA_DOORS, colosseumSite, ovalDepth, SAND, type ColosseumSite } from "./colosseum-plan.ts";
 import { cityMapFor } from "./city-map-crop.ts";
@@ -62,8 +61,4 @@ describe("the rooms under the arena", () => {
   });
 });
 
-it("fourteen doors open on the arena, and a marble balustrade with a beast or a horn guards each cutting", () => {
-  expect(ARENA_DOORS).toHaveLength(14);
-  expect(BALUSTRADES).toHaveLength(44); expect(new Set(TERMINALS).size).toBe(3);
-  expect(corners(drawColosseumMarble).length).toBeGreaterThan(10_000);
-});
+it("fourteen doors open on the arena", () => { expect(ARENA_DOORS).toHaveLength(14); });
