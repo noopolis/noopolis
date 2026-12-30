@@ -214,3 +214,14 @@ it("makes a described instrument playable in the right home and room only", () =
   expect(matchHomeProp("kitchen", "cello", "play", { context })).toMatchObject({ ok: false });
   expect(homeRoomThings("living room", { context: "Bookcase" }).join(" ")).not.toContain("cello");
 });
+
+it("includes only sent or actually presented texts in the dreamer's residue", () => {
+  const sent = { kind: "phone", agent: "j", to: "m", text: "Left my keys outside.", messageId: "m1" };
+  const shown = { kind: "phone-presented", agent: "m", from: "j", text: sent.text, messageId: "m1" };
+  const name = (id: string) => id;
+  expect(extractDayResidue([sent], "m", name)).toEqual([]);
+  expect(extractDayResidue([sent, shown], "j", name)).toEqual(["Text: " + sent.text]);
+  expect(extractDayResidue([sent, shown], "m", name)).toEqual(["Text: " + sent.text]);
+  expect(extractDayResidue([sent, shown], "m", name, 1)).toEqual(["Text: " + sent.text]);
+  expect(extractDayResidue([sent, shown], "other", name)).toEqual([]);
+});

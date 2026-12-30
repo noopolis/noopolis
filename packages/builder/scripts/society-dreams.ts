@@ -14,7 +14,7 @@ export interface DreamResult {
 
 export type DreamAsk = (system: string, prompt: string) => Promise<string>;
 
-const DAY_KINDS = new Set(["say", "heard", "phone", "activity", "health", "pick", "encounter", "bank"]);
+const DAY_KINDS = new Set(["say", "heard", "phone", "phone-presented", "activity", "health", "pick", "encounter", "bank"]);
 
 /** Extracts concise day residue (conversations, encounters, health, shopping) for one sleeping agent. */
 export function extractDayResidue(
@@ -31,7 +31,7 @@ export function extractDayResidue(
     const text = typeof row.text === "string" ? row.text.trim() : "";
     if (kind === "say" && row.agent === agentId && text) out.push("Said: " + text);
     else if (kind === "heard" && row.agent === agentId && text) out.push("Heard: " + text);
-    else if (kind === "phone" && (row.agent === agentId || row.to === agentId) && text) out.push("Text: " + text);
+    else if ((kind === "phone" || kind === "phone-presented") && row.agent === agentId && text) out.push("Text: " + text);
     else if (kind === "encounter" && (row.agent === agentId || row.with === agentId)) {
       const other = row.agent === agentId ? String(row.with ?? "") : String(row.agent ?? "");
       out.push("Bumped into " + nameOf(other) + " on the " + String(row.where ?? "stairs"));
