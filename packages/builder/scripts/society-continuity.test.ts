@@ -4,7 +4,7 @@ import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { receiveTexts, sendText } from "./society-phone.ts";
 import type { MoltnetMessage } from "./society-payload.ts";
 import { sceneCast } from "./society-scene.ts";
-import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
+import { physicalContext, recentExperience, speechFeedback, visitPlan } from "./society-continuity.ts";
 import { conversationCue, groundedSituation } from "./society-turn-evidence.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { createTasks } from "./society-tasks.ts";
@@ -241,4 +241,15 @@ it("keeps a single physical entrance item within reach in its room, across picku
   expect(world.of("q").items).toEqual([]);
   expect(world.record.filter(e => e.kind === "take").at(-1)?.openingItem).toBeUndefined();
   expect(atDoor("p")).toEqual(["spray bottle"]);
+});
+
+it("never confirms an unseen listener or private reception to the speaker", () => {
+  const { world } = errand();
+  world.of("p").spot = "kitchen";
+  world.of("q").spot = "bedroom";
+  for (const volume of ["normal", "whisper", "shout"] as const) {
+    expect(speechFeedback(world, "p", volume)).not.toContain("Pat");
+  }
+  world.of("q").spot = "kitchen";
+  expect(speechFeedback(world, "p", "normal")).toContain("Within earshot: Pat.");
 });

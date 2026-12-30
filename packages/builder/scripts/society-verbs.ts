@@ -9,7 +9,8 @@ import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
-import { outcomeOf, type Verb } from "./society-turn-evidence.ts";
+import { speechFeedback } from "./society-continuity.ts";
+import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
 import { hasPhone, receiveTexts, sendText, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
@@ -17,6 +18,8 @@ import { useThing, type UseHooks } from "./society-use.ts";
 export { VERBS, type Verb } from "./society-turn-evidence.ts";
 
 export interface VerbOptions extends UseHooks {
+  /** One model response can request several tools before any result is known. */
+  modelRound?: () => number;
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
   world: World;
   transport: Pick<MoltnetTransport, "send" | "roomMessages">;
@@ -153,10 +156,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const near = !place ? world.passingNear(agentId) : [];
       if (!place && !near.length) return "You are on the move. Say it when you get there, or send it on " + MOLTNET + " with on: phone.";
       const volume = isVolume(str(params, "volume")) ? str(params, "volume") as "whisper" | "normal" | "shout" : "normal";
-      const { heardBy, heardDetails, passingWhere } = world.speak(agentId, said, volume, to);
+      const { heardDetails, passingWhere } = world.speak(agentId, said, volume, to);
       const spot = place ? me().spot : passingWhere;
       options.said(agentId, place?.id ?? ("passing:" + (passingWhere ?? "street")), said, { verb: volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers", ...(spot && { spot }) }, heardDetails);
-      return heardBy.length ? "Said aloud. Within earshot: " + heardBy.map(world.nameOf).join(", ") + "." : "Said aloud. Nobody is close enough to hear.";
+      return speechFeedback(world, agentId, volume);
     };
 
   const walking = () => {
@@ -326,16 +329,25 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const { hand, take } = handoffTools(options, agentId, str, () => use({ thing: "kettle", action: "pour cup" }));
   const handlers: Record<Verb, Handler> = { read, say, go, leave, wait, use, hand, take };
   // Model providers may dispatch one batch in parallel. Keep each result bound to its own effects.
+  let failedRound: number | undefined;
   const act = async (call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> => {
       const { verb, ...params } = call;
+      const round = options.modelRound?.();
+      // Only defer precomposed speech in the very same response. A later response has seen the
+      // outcome and can acknowledge it, joke about it, change plans or say exactly the same thing.
+      if (verb === "say" && round !== undefined && round === failedRound) {
+        world.log("reconsider", { agent: agentId, round });
+        return { text: REVIEW_SPEECH };
+      }
       const place = world.placeOf(agentId)?.id, room = world.roomOf(agentId), spot = me().spot;
       const start = world.record.length;
       const result = await handlers[verb](params);
       const effects = world.record.slice(start).filter(e => e.agent === agentId);
       const ok = outcomeOf(verb, effects);
+      if (!ok && ["hand", "take", "use", "go", "leave"].includes(verb)) failedRound = round;
       if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) options.onMoved?.(agentId, "moved or went to sleep");
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
-      world.log("verb", { agent: agentId, verb, params, result, ok, place, room, spot });
+      world.log("verb", { agent: agentId, verb, params, result, ok, place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
   };
   let tail = Promise.resolve();

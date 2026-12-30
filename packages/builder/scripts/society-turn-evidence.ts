@@ -5,6 +5,8 @@ import { hasPhone } from "./society-phone.ts";
 import type { HeardLine } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
+export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";
+
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
 export type Verb = (typeof VERBS)[number];
 

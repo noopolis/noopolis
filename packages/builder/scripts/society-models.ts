@@ -4,6 +4,7 @@ import { hash, type AgentMindSpec, type MindPlace } from "./society-bodies.ts";
 import { boundedHistory, chatStream, compactWakeHistory, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatMessage, type ChatReply, type ChatTool, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { retryAfterMs, sendWithBackoff, type ProviderWait } from "./society-retry.ts";
+import { REVIEW_SPEECH } from "./society-turn-evidence.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { RunModel, SocietyModule, StreamFn } from "./society-payload.ts";
 
@@ -84,7 +85,7 @@ const supportsPromptCacheKey = (model: string): boolean => /^(?:gpt-|o[134](?:-|
 
 const COMPACT_DESC: Readonly<Record<string, string>> = {
   read: "Check older history (new speech, signs, texts, and Agora posts arrive in wakes automatically).",
-  say: "Speak aloud here, text (on:'phone', to:'@name'), or post (on:'Agora').",
+  say: "Speak aloud here (volume: shout across a distance, normal nearby), text (on:'phone', to:'@name'), or post (on:'Agora').",
   go: "Walk to a listed place, spot, or transit line.",
   leave: "Step outside or get off transit.",
   wait: "Stay quiet/busy (optional 'for': time or event).",
@@ -130,7 +131,7 @@ export function isTerminalRound(messages: readonly ChatMessage[]): boolean {
     if (msg.role === "tool") results.set(msg.tool_call_id, msg.content);
     idx -= 1;
   }
-  if (!results.size || idx < 0) return false;
+  if (!results.size || idx < 0 || [...results.values()].includes(REVIEW_SPEECH)) return false;
   const assistant = messages[idx];
   if (!assistant || assistant.role !== "assistant" || !assistant.tool_calls?.length) return false;
   for (const call of assistant.tool_calls) {

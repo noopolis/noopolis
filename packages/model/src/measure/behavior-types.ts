@@ -76,6 +76,8 @@ export interface ActionEvent {
 }
 
 export interface MindEvent {
+  /** A physical attempt failed before a simultaneous say. Counts decisions, not retries or corrections. */
+  reconsidered?: boolean;
   addition?: { staple: string; count: number; taskId: string; sourceLabel: string };
   beat?: number;
   outcome?: string;

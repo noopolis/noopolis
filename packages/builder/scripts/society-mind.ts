@@ -146,10 +146,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (!run) throw Error(spec.name + " has no model. Add one in Settings > Providers.");
     const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
-    const step: { context?: Parameters<StreamFn>[1]; reply: string } = { reply: "" };
+    const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
     const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run);
     const verbs = verbTools({
-      mind, world, transport, networks, phoneRoom: roomOf,
+      mind, world, transport, networks, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
       followTarget: (id) => resolveFollowTarget(id, world, companions),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
@@ -192,7 +192,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const session = new mind.Session({
       getApiKey: () => source.key || "none",
       model: source.model,
-      streamFn: ((model, context, settings) => { step.context = context; return stream(model, context, settings); }) satisfies StreamFn,
+      streamFn: ((model, context, settings) => { step.context = context; step.round++; return stream(model, context, settings); }) satisfies StreamFn,
       systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec)),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
@@ -277,7 +277,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const recent = world.record.slice(beforeRecord).filter((entry) => entry.agent === spec.id);
       autonomy.recordTurn(spec.id, at, recent, me.waitingFor);
       const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
-      world.log("decided", { agent: spec.id, beat: at, text: choice.text, outcome: turnOutcome(recent, reply) });
+      world.log("decided", { agent: spec.id, beat: at, text: choice.text, outcome: turnOutcome(recent, reply),
+        ...(recent.some(e => e.kind === "reconsider") && { reconsidered: true }) });
       if (!stopped && !world.sleeping(spec.id)) acted(spec, choice, at);
     } finally {
       wakeSnap.delete(spec.id);

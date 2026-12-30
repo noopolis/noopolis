@@ -1,4 +1,4 @@
-import { clockTime, spotDistance, reachOf } from "@noopolis/model";
+import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
@@ -99,6 +99,33 @@ export function recentExperience(world: World, id: string, minute: number) {
   return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute)].join(" | ");
 }
 
+/** What the speaker can estimate by distance. Do not reveal the identities or hearing of
+ * people behind walls, the hearing mask or whether a listener paid attention. */
+function audibleRange(world: World, id: string, volume: Volume) {
+  const place = world.placeOf(id);
+  const near: string[] = [], far: string[] = [];
+  if (place) {
+    const reach = reachOf(volume, 1, place.setup.quiet);
+    for (const other of world.state.keys()) {
+      if (id === other || !world.inSight(id, other) || world.sleeping(other)) continue;
+      const close = place.kind === "home" && volume === "normal" ? world.nextTo(id, other)
+        : spotDistance(world.earshot(id), world.earshot(other)) <= reach;
+      (close ? near : far).push(world.nameOf(other));
+    }
+  } else for (const other of world.passingNear(id)) {
+    if (world.sleeping(other.id)) continue;
+    ((other.distanceM ?? 1) <= reachOf(volume, 1, 0.85) ? near : far).push(world.nameOf(other.id));
+  }
+  return { near, far };
+}
+
+export function speechFeedback(world: World, id: string, volume: Volume) {
+  const { near, far } = audibleRange(world, id, volume);
+  if (!near.length && !far.length) return "Said aloud. Nobody awake in sight.";
+  return "Said aloud." + (near.length ? " Within earshot: " + near.join(", ") + "." : "")
+    + (far.length ? " Farther away: " + far.join(", ") + ". Your words might not carry that far." : "");
+}
+
 /** Estimates an ordinary conversational range from visible geometry. It reveals no listener's private hearing data. */
 export function physicalContext(world: World, id: string, view: WorldView) {
   const here = view.where(id);
@@ -111,13 +138,7 @@ export function physicalContext(world: World, id: string, view: WorldView) {
   const spot = world.of(id).spot ?? world.roomOf(id);
   const hot = place.kind === "home" && world.roomOf(id) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
     ? world.homeProps.drink(place.id) : undefined;
-  const near: string[] = [], far: string[] = [];
-  for (const other of world.state.keys()) {
-    if (id === other || !world.inSight(id, other) || world.sleeping(other)) continue;
-    const close = place.kind === "home" ? world.nextTo(id, other)
-      : spotDistance(world.earshot(id), world.earshot(other)) <= reachOf("normal", 1, place.setup.quiet);
-    (close ? near : far).push(world.nameOf(other));
-  }
+  const { near, far } = audibleRange(world, id, "normal");
   return [
     spot ? "Here: " + spot + "." : "",
     hot ? "There is hot " + hot + " in the kettle. To pass someone a cup, use kettle / pour cup first. Only a filled cup in your hands can be handed over." : "",

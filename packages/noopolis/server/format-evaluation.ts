@@ -21,6 +21,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...conversation.noWords.slice(0, 4).map(l => `    ${l.clock} ${l.agent} at ${l.place} — ${l.faint ? "voice only for " + l.faint + " listeners" : "no recorded listener"}`),
     `  Prompt wording verified ${conversation.prompts.verified}/${conversation.prompts.rows.length} | unknown ${conversation.prompts.unknown} | conflicts ${conversation.prompts.errors.length}`,
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
+    ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
     ...(activity.meals.intervals.length ? [`  Shared eating ${activity.meals.sharedSec}s in the same room, ${activity.meals.allPresentEatingSec}s with everyone present eating`] : []),
     ...(actions.recovery.eligible ? [

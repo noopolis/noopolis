@@ -6,13 +6,15 @@ import { loadMindModule } from "./mind-payload.ts";
 import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import { VERBS, verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import { REVIEW_SPEECH } from "./society-turn-evidence.ts";
+import { isTerminalRound } from "./society-models.ts";
 import { networkRoom } from "./society-networks.ts";
 
 const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
 const agent = (id: string, name: string, items: AgentMindSpec["items"] = []): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "home", items });
 
 /** Brewed: Max behind the counter, Dev in front of it with cash and a phone, Gus on the terrace; a far park. */
-function cafe(handed?: (from: string, to: string, item: string) => void) {
+function cafe(handed?: (from: string, to: string, item: string) => void, round?: () => number) {
   const clock = { time: "16:00", minute: 960 };
   const where: Record<string, Whereabouts> = { max: { place: "cafe", moving: false }, dev: { place: "cafe", moving: false }, gus: { place: "cafe", moving: false } };
   const view: WorldView = { get time() { return clock.time; }, get minute() { return clock.minute; }, places: [], where: (id) => where[id] ?? { moving: false } };
@@ -41,7 +43,7 @@ function cafe(handed?: (from: string, to: string, item: string) => void) {
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
     onSpot: (who, place, spot) => sections.push(who + "@" + place + ":" + spot),
-    mind, world, transport, networks, ...(handed && { handed }), phoneRoom: (a, b) => [a, b].sort().join("--"),
+    mind, world, transport, networks, ...(round && { modelRound: round }), ...(handed && { handed }), phoneRoom: (a, b) => [a, b].sort().join("--"),
     goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: (who, _place, text, manner) => log.push(who + " " + (manner?.verb ?? "says") + (manner?.spot ? " at the " + manner.spot : "") + ": “" + text + "”"), wake: (who, why) => woken.push(who + ": " + why),
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
@@ -111,7 +113,7 @@ describe("the eight verbs in a cafe", () => {
 
   it("orders at the counter, pays cash, makes a flat white that the customer takes and drinks", async () => {
     const { order, paid, took, made, served, drank, world, woken } = await scene();
-    expect(order).toBe("Said aloud. Within earshot: Max Weber, Gus.");
+    expect(order).toBe("Said aloud. Within earshot: Max Weber. Farther away: Gus. Your words might not carry that far.");
     expect(woken).toContain("max: called");
     expect(paid).toBe("You hold out cash 4 to Max Weber.");
     expect(took).toBe("You take cash 4 from Dev Rao.");
@@ -253,4 +255,46 @@ it("does not apply a handoff effect when something is just offered or offered tw
   expect(receipts).toEqual([]);
   expect(await call("max", "take", { item: "cash 4" })).toContain("You take cash 4");
   expect(receipts).toEqual([["dev", "max", "cash"]]);
+});
+
+it("lets a model see a failed attempt before speaking about it without failing the next round", async () => {
+  let round = 1;
+  const { tools, world, log } = cafe(undefined, () => round);
+  const actions = tools("dev");
+  const run = async (verb: string, params: object) => {
+    const tool = actions.find(t => t.name === verb);
+    if (!tool) throw Error("No " + verb);
+    return (await tool.execute("call", params)).content.map(c => c.text ?? "").join("");
+  };
+  const message = { text: "I have it." };
+  const [, result] = await Promise.all([run("take", { item: "umbrella" }), run("say", message)]);
+  expect(result).toBe(REVIEW_SPEECH);
+  expect(log).toEqual([]);
+  expect(world.record.some(e => e.kind === "say" || JSON.stringify(e).includes(message.text))).toBe(false);
+  expect(world.record.filter(e => e.kind === "reconsider")).toMatchObject([{ agent: "dev", round: 1 }]);
+  expect(isTerminalRound([
+    { role: "assistant", content: "", tool_calls: [
+      { id: "first", type: "function", function: { name: "use", arguments: "{}" } },
+      { id: "second", type: "function", function: { name: "say", arguments: "{}" } },
+    ] },
+    { role: "tool", tool_call_id: "first", content: "You start to eat at the table." },
+    { role: "tool", tool_call_id: "second", content: result },
+  ])).toBe(false);
+  round++;
+  expect(await run("say", { text: "Can't find it!" })).toContain("Said aloud.");
+  expect(world.record.filter(e => e.kind === "say")).toMatchObject([{ text: "Can't find it!" }]);
+  // Speech before a refusal is an observation, not evidence of knowing its outcome.
+  round++;
+  await run("say", { text: "Let me check." });
+  await run("hand", { item: "umbrella", to: "@gus" });
+  expect(world.record.filter(e => e.kind === "say")).toHaveLength(2);
+});
+
+it("allows speech after a successful action from one response", async () => {
+  const set = cafe(undefined, () => 4).tools("dev");
+  const hand = set.find(t => t.name === "hand"), say = set.find(t => t.name === "say");
+  if (!hand || !say) throw Error("Missing tool");
+  await hand.execute("1", { item: "cash 2", to: "@max" });
+  const result = await say.execute("2", { text: "Here." });
+  expect(result.content[0]?.text).toMatch(/^Said aloud/);
 });

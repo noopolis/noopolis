@@ -321,7 +321,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         amount: finite(ev.sum) ? ev.sum : 0, inspectedBeforePick: inspected,
       });
     } else if (kind === "decided" && agent) {
-      mind.push({ t: seconds, seq, clock, agent, kind: "decision", ...(finite(ev.beat) && { beat: ev.beat }), outcome: str(ev.outcome), place: evPlace, winner: "", pushesCount: 0, text: str(ev.text) });
+      mind.push({ t: seconds, seq, clock, agent, kind: "decision", ...(finite(ev.beat) && { beat: ev.beat }), outcome: str(ev.outcome), ...(ev.reconsidered === true && { reconsidered: true }), place: evPlace, winner: "", pushesCount: 0, text: str(ev.text) });
     } else if ((kind === "say" || kind === "phone" || kind === "post") && agent) {
       const text = str(ev.text);
       if (!text) continue;

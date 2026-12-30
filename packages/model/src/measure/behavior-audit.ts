@@ -223,6 +223,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),
     decisions: {
+      reconsidered: trace.mind.filter(m => m.kind === "decision" && m.reconsidered).length,
       total: turns.length, explicit: turns.filter(t => t.explicit).length, outcomes: tally(turns.map(t => t.outcome)),
       unresolved: turns.filter(t => ["missing", "error", "empty", "unknown", "no-action", "inconsistent"].includes(t.outcome)),
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
