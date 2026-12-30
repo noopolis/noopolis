@@ -126,10 +126,10 @@ function outingsOf(world: LiveWorld, day: DayCohort, now: number, perTick: numbe
  * minutes after the session's start: its day then stands at that minute, and nobody sets off before. `skip` names the
  * cohorts that keep one start. Returns who is under way and the cohort each part comes from.
  */
-export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: number, skip: (id: string) => boolean, wait = 0):
+export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: number, skip: (id: string) => boolean, wait = 0, legacyOpening = false):
 { underWay?: UnderWay; from: Map<string, string> } {
   const now = (startMinute + wait - DAY_START + DAY) % DAY, perTick = secondsPerTick / 60, nowTick = now / perTick;
-  const ways = openingWays(world, secondsPerTick), from = new Map<string, string>(), cohorts: Record<string, SimCohort> = {}, days: DayCohort[] = [];
+  const ways = openingWays(world, secondsPerTick, legacyOpening), from = new Map<string, string>(), cohorts: Record<string, SimCohort> = {}, days: DayCohort[] = [];
   for (const [id, cohort] of Object.entries(world.cohorts ?? {})) {
     if (!cohort.goals?.length || !cohort.start || !cohort.count) cohorts[id] = cohort;
     else if (skip(id)) cohorts[id] = { ...cohort, goals: laterGoals(cohort.goals, now, wait) };
@@ -157,7 +157,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
       const name = n ? partName(id, n) : id, count = n ? Math.min(left - group, Math.round(people(part) / cohort.count! * cohort.count!)) : left;
       if (count < group) continue;
       left -= count;
-      cohorts[name] = partOf(cohort, part, count, n, now, perTick, wait, kept.length === 1 && !folded.length, latency);
+      cohorts[name] = partOf(cohort, part, count, n, now, perTick, wait, !legacyOpening && kept.length === 1 && !folded.length, legacyOpening ? 0 : latency, legacyOpening);
       from.set(name, id);
       for (const packet of part) carry(packet, name);
     }
@@ -218,7 +218,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
 }
 
 /** The part of a cohort that `packets` stand for, with the goals it has left and tomorrow's. */
-function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n: number, now: number, perTick: number, wait: number, whole = false, latency = 0): SimCohort {
+function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n: number, now: number, perTick: number, wait: number, whole = false, latency = 0, legacyOpening = false): SimCohort {
   const { at, done } = packets[0]!, places: Record<string, number> = {}, first = packets.find((packet) => packet.next)?.next?.goal;
   const span = (read: (packet: Packet) => number | undefined): Window => {
     const values = packets.map(read).filter((value) => value !== undefined).map((value) => value * perTick - now);
@@ -250,7 +250,7 @@ function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n:
   const order = goals.sort((a, b) => a.late - b.late).map(({ goal }) => goal);
   // Restore the opening wake-up stagger only when the first departure is far enough ahead that staggering does not
   // delay anyone leaving soon, preventing lockstep tick-0 route-planner queries.
-  const wake = hadWakeGate && order[0] ? wakeGate(start, order[0], firstLeave, wait) : undefined;
+  const wake = !legacyOpening && hadWakeGate && order[0] ? wakeGate(start, order[0], firstLeave, wait) : undefined;
   if (wake) order.unshift(wake);
   // A copy: parts that share their lists would fill the session file with references.
   return structuredClone({ ...cohort, count, ...(n && { seed: partName(cohort.seed ?? "", n) }), start,
@@ -280,7 +280,7 @@ export function crowdTicks(earliest: number, minutesPerTick: number): { opens: n
 
 /** Opens the compiled crowd (`crowd`: its cohort ids) at the session's minute, or at the one it comes in at
  *  (`session.crowdFrom`), and names its parts wherever the session names the cohort. */
-export function openCrowdDay(world: LiveWorld, session: SessionSettings, crowd: readonly string[], secondsPerTick: number): void {
+export function openCrowdDay(world: LiveWorld, session: SessionSettings, crowd: readonly string[], secondsPerTick: number, legacyOpening = false): void {
   const { crowdFrom = 0 } = session, { opens } = crowdTicks(crowdFrom, secondsPerTick / 60);
   const mine = new Set(crowd), own = (id: string): boolean => mine.has(id) || crowd.some((base) => id.startsWith(base + "-"));
   const demand = world.navigation?.["flow_demand"] as { visits: { cohorts: string[] }[] } | undefined;
@@ -288,7 +288,7 @@ export function openCrowdDay(world: LiveWorld, session: SessionSettings, crowd: 
   const others = Object.entries(world.cohorts ?? {}).filter(([id]) => !own(id));
   world.cohorts = Object.fromEntries(Object.entries(world.cohorts ?? {}).filter(([id]) => own(id)));
   // A driver's car stands where the driver starts, and the street's own counts send out the people of `flow_demand`.
-  const { underWay, from } = openDay(world, session.startMinute, secondsPerTick, (id) => /-drivers(-\d+)?$/.test(id) || counted.has(id), opens * secondsPerTick / 60);
+  const { underWay, from } = openDay(world, session.startMinute, secondsPerTick, (id) => /-drivers(-\d+)?$/.test(id) || counted.has(id), opens * secondsPerTick / 60, legacyOpening);
   const hidden = Object.keys(world.cohorts);
   world.cohorts = Object.fromEntries([...Object.entries(world.cohorts), ...others].sort(([a], [b]) => a < b ? -1 : 1));
   if (underWay || crowdFrom) session.underWay = { walks: {}, rides: [], lines: {}, counts: {}, ...underWay, ...(crowdFrom && { late: { opens, shown: crowdFrom, cohorts: hidden } }) };

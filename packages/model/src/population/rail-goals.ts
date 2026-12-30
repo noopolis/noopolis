@@ -11,7 +11,7 @@ export interface RailConnection {
 type Goal = Record<string, unknown>;
 
 export function railGoals(activities: readonly PopulationActivity[], goals: readonly Goal[],
-  home: RailConnection | undefined, work: RailConnection | undefined, startMinute: number): Goal[] {
+  home: RailConnection | undefined, work: RailConnection | undefined, startMinute: number, carryGiveUp = true): Goal[] {
   const previous = populationWeekdays.map(() => home);
   return activities.flatMap((activity, index) => {
     const goal = goals[index]!;
@@ -34,7 +34,7 @@ export function railGoals(activities: readonly PopulationActivity[], goals: read
       const takes = typeof activity.takes === "number" ? activity.takes : activity.takes?.about;
       const opening = not_before === undefined
         ? { by: railTransferTime(activity.start, startMinute, takes, (origin ?? next)!.headwayMinutes) } : { not_before };
-      const giveUp = goal.give_up !== undefined ? { give_up: goal.give_up } : {};
+      const giveUp = carryGiveUp && goal.give_up !== undefined ? { give_up: goal.give_up } : {};
       return [...stations.map((at, i) => ({ at, ...days, ...(i === 0 ? opening : {}), ...giveUp })), { ...destination, ...days }];
     });
   });

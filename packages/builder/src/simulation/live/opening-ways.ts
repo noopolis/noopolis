@@ -22,7 +22,7 @@ export interface Travel { walkSpeed: number; modes: Readonly<Record<string, numb
 
 const CHANGES = 3;
 
-export function openingWays(world: LiveWorld, secondsPerTick: number): (from: string, to: string, travel: Travel, without?: string) => Way | undefined {
+export function openingWays(world: LiveWorld, secondsPerTick: number, singleMode = false): (from: string, to: string, travel: Travel, without?: string) => Way | undefined {
   const services = linesOf(world);
   const running = linesRunning(world);
   const gapOf = (line: string): number => lineLoop(services[line]) / Math.max(1, running.get(line) ?? 0);
@@ -82,6 +82,28 @@ export function openingWays(world: LiveWorld, secondsPerTick: number): (from: st
     }
     return arrived;
   };
+  const reachSingle = (from: string, mode: string, speed: number): Map<string, Step> => {
+    const list = byMode.get(mode)!, stops = [...new Set(list.flatMap((link) => [link.from, link.to]))];
+    const here: Step = { ticks: 0, cost: 0, walk: 0 }, arrived = new Map<string, Step>();
+    let fresh = new Map<string, Step>([[from, here]]);
+    for (let rides = 0; rides < CHANGES && fresh.size; rides++) {
+      const at = new Map<string, Step>();
+      for (const [place, step] of fresh) for (const stop of stops) {
+        const onFoot = stop === place ? 0 : (rides ? change : walk)(place, stop, speed), ticks = step.ticks + onFoot;
+        if (ticks < (at.get(stop)?.ticks ?? Infinity)) at.set(stop, { ...step, ticks, cost: ticks, walk: onFoot });
+      }
+      fresh = new Map();
+      for (const link of list) {
+        const start = at.get(link.from);
+        if (!start) continue;
+        const ticks = start.ticks + link.wait + link.ticks;
+        if (ticks >= Math.min(arrived.get(link.to)?.ticks ?? Infinity, fresh.get(link.to)?.ticks ?? Infinity)) continue;
+        fresh.set(link.to, { ticks, cost: ticks, link, walk: 0, before: start });
+      }
+      for (const [place, step] of fresh) arrived.set(place, step);
+    }
+    return arrived;
+  };
   const reached = new Map<string, Map<string, Step>>(), known = new Map<string, Way | undefined>();
   const ridesOf = (step: Step): WayRide[] => {
     const rides: WayRide[] = [];
@@ -108,6 +130,19 @@ export function openingWays(world: LiveWorld, secondsPerTick: number): (from: st
           if (line === without || ticks / likes(mode) >= cost) continue;
           cost = ticks / likes(mode);
           best = { ticks, mode, walk: 0, rides: [{ from, to, walk: 0, access, travel: ride, exit, gap, lines: [{ line, board, alight, share: 1 }] }] };
+        }
+      }
+    } else if (singleMode) {
+      for (const mode of byMode.keys()) {
+        if (likes(mode) <= 0 || mode === without) continue;
+        const tree = [from, mode, speed].join("|");
+        let steps = reached.get(tree);
+        if (!steps) reached.set(tree, steps = reachSingle(from, mode, speed));
+        for (const [stop, step] of steps) {
+          const onFoot = stop === to ? 0 : walk(stop, to, speed), ticks = step.ticks + onFoot;
+          if (ticks / likes(mode) >= cost) continue;
+          cost = ticks / likes(mode);
+          best = { ticks, mode, rides: ridesOf(step), walk: onFoot };
         }
       }
     } else {

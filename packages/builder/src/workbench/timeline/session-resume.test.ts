@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
-import { engineModule, prepareSession, sessionKey, type LiveSession, type SessionInput } from "../../simulation/live/index.ts";
+import { engineModule, prepareSession, type LiveSession, type SessionInput } from "../../simulation/live/index.ts";
 import type { RecordedTick } from "./live-replay.ts";
 import { TimelineHistory } from "./timeline-history.ts";
 import { checkpointFrame, checkpointSource, designStamp, editLeg, resolveSessionInput, resumeWorld, savedCrowdStart, type SavedSessionInput, type SessionCheckpoint } from "./session-resume.ts";
@@ -60,71 +61,96 @@ test("a leg stops for a road the visitor closed, and does an earlier day's at on
   assert.deepEqual(editLeg([{ at: 40, road }], 0, 7, 30), { done: 0, send: [seek(30)] }, "not before its tick");
 });
 
-test("an old Amsterdam saved session reopens with its recorded opening when a newer build changes compiled output", { timeout: 180_000 }, async () => {
+test("a legacy Amsterdam save with no stored session input reopens with its recorded tick 0 and tick 2 crowd", { timeout: 180_000 }, async () => {
+  const hash16 = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
   const project = validateSociety(amsterdamSociety());
   const current = prepareSession(project);
   assert.ok(current.input && current.key, "current build compiles Amsterdam");
 
-  // Simulate a saved Amsterdam run from the build before opening-day cohort placement changed.
-  const priorWorld = current.input.world.replace("    start: opening", "    start: home");
-  assert.notEqual(priorWorld, current.input.world, "Amsterdam opening cohort placement exists to differ across builds");
-  const priorInput = { ...current.input, world: priorWorld };
-  const priorKey = sessionKey(priorInput);
-  const [priorSource, currentSource, design] = await Promise.all([
-    checkpointSource(priorKey),
-    checkpointSource(current.key),
-    designStamp(project),
-  ]);
-  assert.ok(priorSource && currentSource && design);
-  assert.notEqual(priorSource, currentSource, "compiler change alters the session source stamp");
+  // Real pre-PR-177 (c722172a6) Amsterdam save: only the checkpoint source stamp and recorded ticks exist on disk,
+  // with NO [project, "input"] side record stored by the old build.
+  const LEGACY_SOURCE = "e55b8c0fb14c836746ba2e2a7cd8f7b48391c41e0bfd84f9ba0c0597071479c4";
+  const LEGACY_TICK0_FRAME = "1907fc374a359f32";
+  const LEGACY_TICK2_CROWD = "fe88f67efe516c90";
 
-  const priorStep = createSession(priorInput).step();
-  const currentStep = createSession(current.input).step();
-  assert.notDeepEqual(currentStep.frame, priorStep.frame, "recompiling on the new build changes tick 0");
+  const currentSource = await checkpointSource(current.key);
+  assert.ok(currentSource && currentSource !== LEGACY_SOURCE, "current build changes Amsterdam source stamp");
+  const currentRun = createSession(current.input);
+  const cur0 = currentRun.step();
+  currentRun.step();
+  const cur2 = currentRun.step();
+  assert.notEqual(hash16(cur0.frame), LEGACY_TICK0_FRAME, "without legacy migration tick 0 frame drifts");
+  assert.notEqual(hash16(cur2.frame.crowd), LEGACY_TICK2_CROWD, "without legacy migration tick 2 crowd drifts");
 
-  const recorded: RecordedTick = {
-    recording: "prior-build-run",
-    frame: priorStep.frame,
-    simTime: 0,
-    localMinute: priorInput.settings.startMinute,
-    events: priorStep.events,
-    messages: [],
-    actResults: [],
-  };
   const saved: SessionCheckpoint = {
-    source: priorSource,
-    recording: "prior-build-run",
-    tick: priorStep.frame.tick,
+    source: LEGACY_SOURCE,
+    recording: "legacy-c722172a6-run",
+    tick: 0,
     edits: [],
-    loop: priorStep.frame.loop,
+    loop: 0,
     log: [],
     laws: [],
     timeline: new TimelineHistory().snapshot(),
   };
-  const savedInput: SavedSessionInput = { source: priorSource, design, key: priorKey, input: priorInput };
 
-  // Without reusing the saved session input, the new build rejects the recorded opening frame.
-  assert.equal(await checkpointFrame(saved, Promise.resolve(currentSource), async () => recorded, () => {}), null);
+  // Without legacy compilation, reopening a legacy save without a side record rejects the checkpoint and drifts.
+  const unmigrated = await resolveSessionInput(project, saved, async () => undefined, async () => current);
+  assert.equal(unmigrated, current);
+  assert.equal(await checkpointFrame(saved, checkpointSource(unmigrated.key), async () => ({
+    recording: "legacy-c722172a6-run",
+    frame: cur0.frame,
+    simTime: 0,
+    localMinute: current.input!.settings.startMinute,
+    events: [],
+    messages: [],
+    actResults: [],
+  }), () => {}), null);
 
-  // With the repair, reopening the unchanged project reuses its recorded input and restores the exact tick 0 opening.
-  let compiled = 0;
-  const resumed = await resolveSessionInput(project, saved, async () => savedInput, async () => { compiled++; return current; });
-  assert.equal(compiled, 0);
-  assert.equal(resumed.key, priorKey);
+  // With legacy migration, reopening with NO side record recovers the exact c722172a6 input, tick 0, and tick 2 crowd,
+  // and persists the migrated input for instant reuse on subsequent reloads.
+  let migrated: SavedSessionInput | undefined;
+  const design = await designStamp(project);
+  const resumed = await resolveSessionInput(
+    project,
+    saved,
+    async () => undefined,
+    async () => current,
+    async () => prepareSession(project, true, undefined, true),
+    (prepared, stamp) => { migrated = { source: stamp, design, key: prepared.key!, input: prepared.input! }; },
+  );
+  assert.equal(await checkpointSource(resumed.key), LEGACY_SOURCE);
+  assert.ok(migrated && migrated.source === LEGACY_SOURCE, "migrated legacy input is persisted");
+  const legRun = createSession(resumed.input!);
+  const leg0 = legRun.step();
+  legRun.step();
+  const leg2 = legRun.step();
+  assert.equal(hash16(leg0.frame), LEGACY_TICK0_FRAME, "tick 0 matches recorded c722172a6 opening");
+  assert.equal(hash16(leg2.frame.crowd), LEGACY_TICK2_CROWD, "tick 2 crowd matches recorded c722172a6 crowd");
+
+  const recorded: RecordedTick = {
+    recording: "legacy-c722172a6-run",
+    frame: leg0.frame,
+    simTime: 0,
+    localMinute: resumed.input!.settings.startMinute,
+    events: leg0.events,
+    messages: [],
+    actResults: [],
+  };
   const previewed: number[] = [];
   const row = await checkpointFrame(saved, checkpointSource(resumed.key), async () => recorded, (reply) => previewed.push(reply.frame.tick));
   assert.equal(row, recorded);
-  assert.deepEqual(previewed, [priorStep.frame.tick]);
-  assert.deepEqual(createSession(resumed.input!).step().frame, priorStep.frame);
+  assert.deepEqual(previewed, [0]);
 
-  // Transient civic-day markers do not invalidate a saved design, while real project edits and crowdLater recompile.
-  const sameDayDesign = await designStamp({ ...project, liveSession: { ...project.liveSession, civicDay: 2 } as typeof project.liveSession });
-  assert.equal(sameDayDesign, design);
-  const edited = { ...project, name: "Amsterdam Edited" };
-  const afterEdit = await resolveSessionInput(edited, saved, async () => savedInput, async () => { compiled++; return current; });
+  // Subsequent reload reuses the persisted side record without recompiling, while edits and crowdLater still recompile.
+  let compiled = 0;
+  const reloaded = await resolveSessionInput(project, saved, async () => migrated, async () => { compiled++; return current; });
+  assert.equal(compiled, 0);
+  assert.equal(reloaded.key, migrated.key);
+  assert.equal(await designStamp({ ...project, liveSession: { ...project.liveSession, civicDay: 2 } as typeof project.liveSession }), design);
+  const afterEdit = await resolveSessionInput({ ...project, name: "Amsterdam Edited" }, saved, async () => migrated, async () => { compiled++; return current; });
   assert.equal(compiled, 1);
   assert.equal(afterEdit, current);
-  const afterCrowdLater = await resolveSessionInput(project, { ...saved, crowdLater: true }, async () => savedInput, async () => { compiled++; return current; });
+  const afterCrowdLater = await resolveSessionInput(project, { ...saved, crowdLater: true }, async () => migrated, async () => { compiled++; return current; });
   assert.equal(compiled, 2);
   assert.equal(afterCrowdLater, current);
 });

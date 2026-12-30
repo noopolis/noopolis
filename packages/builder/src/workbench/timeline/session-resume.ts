@@ -81,19 +81,31 @@ export async function clearSavedSessionInput(project: string): Promise<void> {
   });
 }
 
-/** Reuse a saved run's recorded input when reopening an unedited project; otherwise compile a fresh session. */
+/** Reuse a saved run's recorded input when reopening an unedited project; otherwise compile, falling back to legacy
+ *  opening compilation when a pre-migration save has no side record and matches the saved source stamp. */
 export async function resolveSessionInput(
   world: Society,
   saved: SessionCheckpoint | undefined,
   readInput: () => Promise<SavedSessionInput | undefined>,
   compile: () => Promise<PreparedInput>,
+  compileLegacy?: () => Promise<PreparedInput>,
+  onMigrate?: (prepared: PreparedInput, source: string) => void,
 ): Promise<PreparedInput> {
   if (saved && !saved.crowdLater) {
     const [savedInput, design] = await Promise.all([readInput().catch(() => undefined), designStamp(world).catch(() => undefined)]);
     const reused = resumedSessionInput(saved, savedInput, design);
     if (reused) return reused;
   }
-  return compile();
+  const fresh = await compile();
+  if (!saved?.source || saved.crowdLater || !compileLegacy) return fresh;
+  const freshSource = await checkpointSource(fresh.key).catch(() => undefined);
+  if (freshSource === saved.source) return fresh;
+  const legacy = await compileLegacy().catch(() => undefined);
+  if (!legacy?.key || !legacy.input) return fresh;
+  const legacySource = await checkpointSource(legacy.key).catch(() => undefined);
+  if (legacySource !== saved.source) return fresh;
+  onMigrate?.(legacy, legacySource);
+  return legacy;
 }
 /** Show the saved observation while the world worker rebuilds the simulation behind it. */
 export async function checkpointFrame(checkpoint: Pick<SessionCheckpoint, "source" | "recording" | "tick">, source: Promise<string | undefined>, read: (tick: number) => Promise<RecordedTick | null>,
