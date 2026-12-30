@@ -26,7 +26,7 @@ const HOPS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1.5, 0], 
 export function roadDrivers(): RoadDrivers {
   const seen = new Map<string, Seen>();
   let road: number | undefined, lastRender: number | undefined, prevRoad = 0, alpha = 1, stepping = true, warming = false;
-  let cov: [number, number, number, number] | undefined, hasDynBlock = false, hasStatBlock = false, stamp = 0;
+  let cov: [number, number, number, number] | undefined, hasDynBlock = false, hasStatBlock = false, hasIncident = false, stamp = 0;
   const grid = new Map<number, Body[]>(), claims = new Map<string, Claim>();
   const cell = (v: number): number => Math.floor(v / CELL), key = (x: number, z: number): number => x * 0x100000 + z;
 
@@ -98,7 +98,7 @@ export function roadDrivers(): RoadDrivers {
       for (let i = 0; i < l.length; i++) if (l[i]!.turn >= minTurn) l[w++] = l[i]!;
       if (w) l.length = w; else grid.delete(k);
     }
-    hasDynBlock = false; if (!keepStatic) hasStatBlock = false;
+    hasDynBlock = false; hasIncident = false; if (!keepStatic) hasStatBlock = false;
   };
 
   const interpPose: DrivenCar = { dist: 0, travel: 0, speed: 0, accel: 0, swerve: 0, x: 0, z: 0, heading: 0, hidden: false };
@@ -133,9 +133,9 @@ export function roadDrivers(): RoadDrivers {
       }
     },
     interp(now) { stepping = false; lastRender = now; const span = road !== undefined ? road - prevRoad : 0; alpha = span > 1e-9 ? Math.max(0, Math.min(1, (now - prevRoad) / span)) : 1; },
-    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
+    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; hasIncident = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
     block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0, prev, incident = false) {
-      if (isStatic) hasStatBlock = true; else hasDynBlock = true;
+      if (isStatic) hasStatBlock = true; else hasDynBlock = true; if (incident) hasIncident = true;
       const c = Math.cos(heading), s = Math.sin(heading), pc = prev ? Math.cos(prev[2]) : c, ps = prev ? Math.sin(prev[2]) : s;
       addToGrid({ x, z, prevX: prev ? prev[0] : x, prevZ: prev ? prev[1] : z, cos: c, sin: s, prevCos: pc, prevSin: ps,
         long: length / 2, wide: (width ?? length / 2) / 2, speed, hidden: false, turn: isStatic ? -1 : -2, passable, incident, mark: 0, at: road ?? 0,
@@ -368,7 +368,7 @@ export function roadDrivers(): RoadDrivers {
         }
         // Two cars that merge side by side or stand face to face leave less than the usual room: after a while the one that can go goes.
         if (way === 0) {
-          const over = within(car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve))), waited = car.stuck >= 2 && !car.delayed;
+          const over = within(car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve))), waited = car.stuck >= 2 && !(car.delayed && hasIncident);
           // A car that already stands in the way of cyclists leaves it: standing there helps nobody.
           const inWay = nearby.some((o) => isCyclist(o) && boxOverlap(car.x, car.z, car.cos, car.sin, car.long, car.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, -BIKE_M * metre) > 0);
           const ways = [[waited ? Math.min(most, .4 * pace * step) : 0, car.swerve, -BIKE_M * metre], [0, waited || inWay ? over : car.swerve, -Infinity], [inWay ? Math.min(mostCars, .7 * pace * step) : 0, car.swerve, -Infinity]] as const;

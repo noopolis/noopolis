@@ -170,3 +170,21 @@ test("a departing front crash car overlapped at its rear by a wreck pulls forwar
   }
   assert.ok(pose.dist > 20, `departing front car must pull away from rear wreck, dist=${pose.dist}`);
 });
+
+test("delayed cars merged side by side unlock once the incident clears", () => {
+  const drivers = roadDrivers();
+  const carA: Drive = { id: "delA", place: 0, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
+    at: d => [d, 0, 0, 0], red: () => Infinity };
+  const carB: Drive = { id: "delB", place: 0, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
+    at: d => [d, 0, .86, 0], red: () => Infinity };
+  drivers.begin(0);
+  // Two delayed cars merged side-by-side (closer than passPad) after an accident clears: tie-breaker must let one pull ahead.
+  const a = drivers.enter(carA, 10, false, 0, true);
+  const b = drivers.enter(carB, 9.7, false, 0, true);
+  for (let t = 1; t <= 25; t++) {
+    drivers.begin(t);
+    drivers.drive({ ...carA, place: 10 + t, room: () => [-.1, .1, -.1, .1, -.1, .1] });
+    drivers.drive({ ...carB, place: 9.7 + t, room: () => [-.1, .1, -.1, .1, -.1, .1] });
+  }
+  assert.ok(a.dist > 12 && b.dist > 11, `expected side-by-side delayed cars to unlock after incident ends, got a=${a.dist.toFixed(1)} b=${b.dist.toFixed(1)}`);
+});
