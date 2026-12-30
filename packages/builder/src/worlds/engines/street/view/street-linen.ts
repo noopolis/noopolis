@@ -50,7 +50,8 @@ export function streetLinen(project: Society, schedule: Schedule) {
     previousDay = day;
   }
 
-  function open(cut: StreetCut | undefined, camera: SceneCamera, frame: NormalizedLiveFrame | null | undefined): void {
+  function open(cut: StreetCut | undefined, camera: SceneCamera, frame: NormalizedLiveFrame | null | undefined,
+    interior?: readonly Pick<StreetPose, "id">[]): void {
     hands.clear();
     const beds = cut?.inside?.beds, minute = frame?.daylight?.minute ?? frame?.localMinute;
     if (!modern || !cut || !beds?.length || minute === undefined || !frame || (cut.amount ?? 1) < .99) {
@@ -65,13 +66,25 @@ export function streetLinen(project: Society, schedule: Schedule) {
     if (!plans.length) { delete cut.flat; return; }
     const fixtures = cut.inside?.fixtures ?? [];
     near = nearHome(cut, camera, lockdown, near);
-    cut.flat = { beds: plans.map(plan => linenAt(plan, minute)), fixtures, near, lockdown };
+    const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);
+    const states = plans.map(plan => {
+      const state = linenAt(plan, minute);
+      if (plan.habit === "leave") return state;
+      // The usual keeper may have left for work. Only a resident of this
+      // bed still in the room can move its sheet.
+      const keeper = present(plan.keeper) ? plan.keeper : plan.berths.find(present);
+      if (near && keeper) hands.set(keeper.id, plan);
+      if (state.stage !== "making" && state.stage !== "stripping" && state.stage !== "fresh") return state;
+      if (!keeper) return linenAt(plan, (state.stage === "fresh" ? plan.replace : plan.start) - .1);
+      if (keeper !== plan.keeper) state.plan = { ...plan, keeper };
+      return state;
+    });
+    cut.flat = { beds: states, fixtures, near, lockdown };
     if (lockdown && near) {
       const night = new Set<string>();
       for (const [id, home] of homes) if (minute < wake(schedule, home, id) + 6) night.add(id);
       cut.flat.pyjamas = night;
     }
-    if (near) for (const plan of plans) if (plan.habit !== "leave") hands.set(plan.keeper.id, plan);
   }
 
   const chore = (id: string, minute?: number): LinenPlan | undefined => {

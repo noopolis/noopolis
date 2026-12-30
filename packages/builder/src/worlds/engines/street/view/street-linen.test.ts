@@ -32,6 +32,13 @@ test("the couple share one clock, keeper and basket across visits, observers and
     assert.equal(making.stage, "making");
     assert.equal(observer.houseSpot(home.id, "mara", 455)?.rest?.act, "linen");
     assert.notEqual(observer.houseSpot(home.id, "julian", 455)?.rest?.act, "linen");
+    const now = { localMinute: 455, tickSeconds: 60, renderTick: 35 } as NormalizedLiveFrame;
+    observer.open(cut, camera, now, [{ id: "julian" }]);
+    assert.equal(cut.flat!.beds[0]!.plan.keeper.id, "julian");
+    assert.equal(observer.houseSpot(home.id, "julian", 455)?.rest?.act, "linen");
+    observer.open(cut, camera, now, []);
+    assert.equal(cut.flat!.beds[0]!.stage, "mess");
+    assert.equal(cut.flat!.beds[0]!.straight, 0);
     assert.equal(visit(0, 470).stage, "made");
     assert.equal(visit(0, 840).stage, "sleep");
     assert.equal(visit(0, 1400).stage, "sleep");

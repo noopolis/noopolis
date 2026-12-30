@@ -28,7 +28,7 @@ export function linenView(project: Society, schedule: ReturnType<typeof streetLo
         cut.flat = { beds: [], fixtures: [], near: true, pending: true };
         return;
       }
-      linen.open(cut, camera, frame);
+      linen.open(cut, camera, frame, interior);
       if (cut?.flat?.near) for (const [i, pose] of interior.entries())
         interior[i] = linen.place(pose, frame?.daylight?.minute ?? frame?.localMinute);
     },
