@@ -191,7 +191,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the screen while the face still fills it.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
+        const pad = eye?.walkingTo ? Math.max(margin, tall) : library && existing?.mode === "cycle" ? Math.max(margin, tall * 1.2) : margin;
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
