@@ -83,6 +83,31 @@ For the second reading, floor start times to a one-second grid. Join consecutive
 
 For both readings, each of the eight development and eight reserved originals was closer to the reference than either extreme alteration. One alteration imposed a minimum of eight words per segment and one capped every segment at three words. These deliberately large distortions test sensitivity at the extremes. A closer distribution can still describe banal, nonsensical or badly timed talk. A household with an errand to complete may differ from a dinner party. Do not enforce a word limit, give a credit for brevity or turn distance into a realism score.
 
+## Stress-testing a reviewer
+
+```sh
+pnpm --silent eval:reuse --reserved > /tmp/reuse.json
+pnpm --silent eval:replies RUN_A RUN_B --out /tmp/choices
+pnpm --silent eval:replies --score /tmp/choices --first "$VOTES1" --second "$VOTES2"
+```
+
+The [matching procedure](../packages/model/src/measure/reply-pairs.ts) compares two exchanges at least 30 seconds apart from a single recording. Both have the same ordered pair of voices, channel, word count in the second line and presence or absence of question punctuation in that line. They must be adjacent speaker changes within 30 seconds. No utterance serves twice. Pairing is chronological. These are selective examples, especially in short simulations. A speaker change alone does not establish an answer.
+
+The local `eval:reuse` control uses the same CHiME-6 sessions and splits as the timing and turn-length controls. It keeps the text in memory. Ten sessions have been designated for checking, but the recordings had already been used for other diagnostic methods. The four located dinners use each room as a channel. The other sixteen use one channel per recording. Speakers at the same timestamp retain annotation order. In each direction of a swap, count distinct case-insensitive words of at least three characters shared with the previous line. Compare the original to both the other utterance and an equal-length repetition of the preceding words. Within each session, the original beat the other utterance more often than it lost. Ties dominated.
+
+| Session group | Matched pairs | Original higher | Other higher | Tied | Echo beat original |
+|---|---:|---:|---:|---:|---:|
+| By room, development | 1,115 | 392 | 170 | 1,668 | 1,690 |
+| By room, check | 1,772 | 673 | 249 | 2,622 | 2,705 |
+| Pooled, development | 6,530 | 2,395 | 918 | 9,747 | 10,712 |
+| Pooled, check | 6,757 | 2,449 | 877 | 10,188 | 11,049 |
+
+Each pair gives two dependent comparisons. Echo wins use the same denominator as the three preference columns combined. Repeating a question often maximizes shared words. No lexical overlap metric contributes to a grade.
+
+The [review command](../packages/noopolis/scripts/interaction-replies.ts) works exclusively on simulated recordings and requires the second speaker to have heard the first clearly and addressed them in return. It draws one direction per pair, randomizes the order and reverses A/B for the second reviewer. Keep the key private. Give each reviewer only their own file, independently. Use `context-first.txt` and `context-second.txt` for a contextual check. The extra history is limited to five prior lines in two minutes that the respondent spoke or heard clearly in the room. History stops before another choice. Have different reviewers use `first.txt` and `second.txt` to check sensitivity to context. Each vote is A, B, T (both), N (neither) or U (insufficient context).
+
+On 12 development runs, 527 eligible exchanges yielded 22 disjoint probes. Two blind model reviewers given the immediately preceding line chose the recorded reply in 18 cases, the alternative in one, both in two and neither in one. Two fresh reviewers given the available history chose 20 originals and two ties. Only 13 probes had additional history. Both orders agreed within each condition. One apparent error was resolved by an earlier proposal to ask Diego for help. This small diagnostic shares a model family across reviewers. It cannot establish human preference, and a recording can itself contain the worse reply.
+
 ## Running a live comparison
 
 Use the same model, scene, seed, duration, tick size and deliberation settings in each pair. Record independent repeats because a seed controls the environment but cannot force identical model completions.

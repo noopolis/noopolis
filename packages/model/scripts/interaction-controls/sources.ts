@@ -1,5 +1,6 @@
 // Noopolis local diagnostic. Retain timing and anonymized speaker labels in memory only.
 // See docs/interaction-calibration.md for the sources, attributions, exclusions, and intended scope.
+import type { ContextLine } from "../../src/measure/reply-pairs.ts";
 import { spokenWords } from "../../src/measure/conversation-timing.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -43,7 +44,7 @@ function millis(s: unknown): number {
 }
 const extraDev = ["S03", "S05", "S07", "S12", "S16", "S18", "S20", "S23"];
 const extraCheck = ["S04", "S06", "S08", "S13", "S17", "S19", "S22", "S24"];
-export function chime(reserved: boolean, lengthOnly = false): Session[] {
+export function chime(reserved: boolean, lengthOnly = false, compare?: (id: string, lines: readonly ContextLine[]) => void): Session[] {
   const archive = load(
     "https://huggingface.co/datasets/chimechallenge/chime6/resolve/main/data/CHiME6_transcriptions.tar.gz",
   );
@@ -55,7 +56,7 @@ export function chime(reserved: boolean, lengthOnly = false): Session[] {
       execFileSync("tar", ["-xOzf", "-", name], { input: archive, maxBuffer: 8_000_000, encoding: "utf8" }),
     );
     assert(Array.isArray(data), id);
-    const intervals: Interval[] = [];
+    const intervals: Interval[] = [], lines: ContextLine[] = [];
     for (const item of data as unknown[]) {
       assert(item && typeof item === "object");
       const r = item as Record<string, unknown>;
@@ -65,10 +66,13 @@ export function chime(reserved: boolean, lengthOnly = false): Session[] {
           typeof r.words === "string" &&
           typeof r.speaker === "string",
       );
-      const words = spokenWords(r.words.replace(/\[[^\]]*\]/g, ""));
+      const text = r.words.replace(/\[[^\]]*\]/g, "");
+      const words = spokenWords(text);
       if (!words) continue;
+      if (compare) lines.push({ speaker: r.speaker, room: lengthOnly ? "unknown" : String(r.location), start: Math.floor(millis(r.start_time) / 1000), text });
       intervals.push({ speaker: r.speaker, room: lengthOnly ? "unknown" : String(r.location), start: millis(r.start_time), end: millis(r.end_time), words });
     }
+    compare?.(id, lines.sort((a, b) => a.start - b.start));
     return { id, source: "CHiME-6", intervals, excluded: data.length - intervals.length };
   });
 }

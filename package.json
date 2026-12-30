@@ -28,6 +28,8 @@
     "eval:timeline": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-timeline.ts",
     "eval:blind": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-review.ts",
     "eval:mutations": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-mutations.ts",
+    "eval:replies": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-replies.ts",
+    "eval:reuse": "node packages/model/scripts/interaction-controls/reuse.ts",
     "eval:turns": "node packages/model/scripts/interaction-controls/turns.ts",
     "eval:controls": "node packages/model/scripts/interaction-controls.ts",
     "test:focus": "node scripts/test-focus.ts",
