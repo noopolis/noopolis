@@ -1,5 +1,7 @@
 // The real Doral in the renderer: the entrance and the air picture (doral-entrance-host.ts) and the baked venues
 // (venue-glb-layer.ts), one behind the other. Only this city loads it (doral-scene-load.ts).
+import { VILLA_WINDOW } from "./doral-room-glass.ts";
+import { clayRows } from "./doral-clay.ts";
 import type { Object3D, WebGLRenderer } from "three";
 import type { AxisView } from "./axis-camera.ts";
 import { DoralSceneHost } from "./doral-entrance-host.ts";
@@ -7,12 +9,15 @@ import type { CarHolder, PlainRest, SceneFrame, VenueScene } from "./scene-frame
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
 
-export { hallSpot } from "./venue-zones.ts";
+export { FOYER_GUESTS } from "./doral-exits.ts";
+export { hallSpot, foyerSpot } from "./venue-zones.ts";
 
 /** Under this height, metres, its own trees and street things stand instead of the map's. */
 const BARE_UNDER = 18;
 
 export class DoralScene implements VenueScene {
+  readonly villaWindow = VILLA_WINDOW;
+  readonly roofTiles = clayRows("(lightPoint - vec3(-151.5, .334, -13.5)) * 2.4", "N", "ink", "sunDir", "roofLay").replace(/\s+/g, " ");
   private readonly host: DoralSceneHost;
   private readonly venues: VenueGlbLayer;
 

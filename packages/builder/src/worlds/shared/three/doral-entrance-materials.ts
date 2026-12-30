@@ -11,7 +11,7 @@ import {
   type DoralGiPair, type DoralGiUniforms,
 } from "./doral-gi-lightmap.ts";
 import { doralNight } from "./doral-film-tone.ts";
-import { ARRIVAL_CEILING, ARRIVAL_FLOOR, ARRIVAL_LAWN, ARRIVAL_LEAVES, ARRIVAL_PLANT, ARRIVAL_ROAD, FOUNTAIN_STONE } from "./doral-arrival-shaders.ts";
+import { ARRIVAL_CEILING, ARRIVAL_FLOOR, ARRIVAL_LAWN, ARRIVAL_LEAVES, ARRIVAL_PLANT, ARRIVAL_ROAD, COURT_STONE, FOUNTAIN_STONE } from "./doral-arrival-shaders.ts";
 import { applyDoralPhotoTone } from "./doral-photo-tones.ts";
 import { nightFinish } from "./doral-night.ts";
 import { ROOM_GLASS } from "./doral-room-glass.ts";
@@ -33,13 +33,11 @@ const GROUND_PART = /paving|lawn|golf|welcome-ground|arrival-details/;
 const LAWN_PART = /lawn|golf/;
 const LEAFY = /floralcurb|goldhedge|shrub/i;
 export const VEHICLE_PART = /limousine|escort|police|sedan|suv|golf-cart|press-van/;
-
 // Calibrated warm weathered cream limestone, rich terracotta tile, dark grass, and grey stamped concrete.
 const WARM_CREAM_STUCCO = new Color(0.94, 0.84, 0.70), WARM_TERRACOTTA = new Color(0.88, 0.44, 0.28);
 const DARK_CANOPY_SOFFIT = new Color(0.42, 0.30, 0.20), DARK_PORCH_FLOOR = new Color(0.32, 0.24, 0.18);
 const OLIVE_BERMUDA_LAWN = new Color(0.145, 0.175, 0.022);
 const DRIVE_GREY_CONCRETE = new Color(0.84, 0.85, 0.87), KERB_LIGHT_GREY = new Color(0.88, 0.90, 0.92);
-
 export function refineDoralPartMaterials(
   root: Object3D,
   partId: string,
@@ -54,14 +52,12 @@ export function refineDoralPartMaterials(
   const isLawnPart = LAWN_PART.test(partId);
   const isVehiclePart = VEHICLE_PART.test(partId);
   const seen = new Set<Material>();
-
   root.traverse((obj) => {
     if (!(obj instanceof Mesh) || !obj.visible) return;
     obj.castShadow = castShadow;
     obj.receiveShadow = receiveShadow;
     obj.frustumCulled = true;
     const hasUv1 = Boolean(obj.geometry.getAttribute("uv1")), hasColor = Boolean(obj.geometry.getAttribute("color"));
-
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
       if (!(mat instanceof MeshStandardMaterial) || seen.has(mat)) continue;
@@ -140,7 +136,7 @@ export function refineDoralPartMaterials(
       } else if (isGroundPart) {
         mat.envMapIntensity = 0.004;
         if (partId === "doral-arrival-details") {
-          if (/stampedconcrete/.test(name)) mat.envMapIntensity = 0.12;
+          if (/stampedconcrete/.test(name)) mat.envMapIntensity = 0.05;
           else if (/bermudala/.test(name)) mat.color.setRGB(1, 1, 1);
           else if (/coralstone/.test(name)) for (const tex of [mat.map, mat.normalMap]) tex?.repeat.set(2.4, 2.4);
           else if (/mulch/.test(name)) mat.color.multiply(new Color(0.56, 0.78, 0.95));
@@ -197,6 +193,9 @@ export function refineDoralPartMaterials(
       if (castShadow && !isArchGlass) mat.shadowSide = DoubleSide;
 
       applyDoralPhotoTone(mat, partId);
+      if (/house_stucco|proshop_cream|welcome_cream_stucco/.test(name)) {
+        mat.normalScale.setScalar(.04); mat.aoMapIntensity = .42; mat.roughness = .92;
+      }
 
       // Leaves, flowers and people of the arrival part carry their baked light in their own colours, not in the lightmap.
       const ownLight = hasColor && partId === "doral-arrival-details" && !/lawnblades/.test(name);
@@ -206,8 +205,13 @@ export function refineDoralPartMaterials(
       if (useLightmap && giPair) { mat.lightMap = giPair.lmSky; mat.lightMapIntensity = 1.0; }
       if (useVertexGi) mat.vertexColors = true;
 
-      const isGreyRoad = partId === "entrance-paving" && !/drain|iron/.test(name);
+      const isGreyRoad = partId === "entrance-paving" && /courtpavers|travertineapron/.test(name);
       const isArrivalRoad = partId === "doral-arrival-details" && /stampedconcrete/.test(name);
+      if (isArrivalRoad || isGreyRoad || /house_floor/.test(name)) {
+        mat.normalScale.setScalar(isArrivalRoad ? .11 : .055);
+        mat.roughness = 0.88;
+        mat.envMapIntensity = 0.018;
+      }
       const isArrivalPlant = partId === "doral-arrival-details" && /bermudala|mulch|roadhedge|hedgemicro|floralcurb|goldhedge/.test(name)
         || partId === "doral-arrival-houses" && /shrub|soffit|house_floor/.test(name);
       const isFountainStone = partId === "lion-fountain" && !/water|stream|uplight/.test(name);
@@ -271,7 +275,7 @@ export function injectDoralOutputShader(
       );
     }
 
-    const modeBlock = mode === "foliage"
+    const modeBlock = mode === "foliage" && !finish
       ? [
         // Subtle warm-olive translucency (tamed so backlit horizon trees & palm crowns never glow bright lime!).
         "vec3 dSun = normalize(uDoralSunDir);",
@@ -328,18 +332,7 @@ export function injectDoralOutputShader(
           : mode === "fountain_stone" ? FOUNTAIN_STONE
           : mode === "room_glass" ? ROOM_GLASS
           : mode === "paving"
-            ? [
-              // Wide weathered grey stamped-concrete drive + organic ashlar flagstone swirl + light kerb + porch shade.
-              "vec3 pm = (vDoralWorld - vec3(-151.5, 0.334, -13.5)) * 2.4;",
-              "float pY = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));",
-              "float sw = doralNoise(pm.xz * 0.48) * 0.65 + doralNoise(pm.xz * 1.45 + 3.1) * 0.35;",
-              "float joint = smoothstep(0.06, 0.18, abs(sin(pm.x * 2.2 + sw * 2.4) * sin(pm.z * 2.2 - sw * 1.8)));",
-              "float stampVar = (0.86 + 0.24 * sw) * (0.84 + 0.16 * joint);",
-              "gl_FragColor.rgb = mix(vec3(pY), gl_FragColor.rgb, 0.08) * vec3(0.98, 1.00, 1.03) * stampVar;",
-              "float pCav = smoothstep(-50.0, -45.0, pm.x) * (1.0 - smoothstep(-15.5, -11.5, pm.x)) * smoothstep(-16.0, -11.0, pm.z) * (1.0 - smoothstep(11.0, 16.0, pm.z)) * uDoralSunStrength;",
-              "gl_FragColor.rgb *= mix(1.0, 0.28, pCav * 0.80);",
-              "gl_FragColor.rgb *= mix(1.0, 0.56, uDoralWet);",
-            ].join("\n")
+            ? COURT_STONE
             : mode === "arch"
             ? [
               // Warm golden-amber shaded cavern beneath Porte-Cochere roof (always active so light-evening porch reads warm shaded taupe!)
@@ -377,6 +370,14 @@ export function injectDoralOutputShader(
 
     const varyingDecl = inPlace ? "varying vec3 vDoralWorld;\n" : "";
     let frag = injectDoralGiLighting(shader.fragmentShader, useLm, useVertexGi, lampColour);
+    if (/house_stucco|proshop_cream|welcome_cream_stucco/i.test(mat.name)) {
+      frag = frag.replace("#include <map_fragment>", "#ifdef USE_MAP\n diffuseColor.rgb *= mix(vec3(.81,.784,.733), texture2D(map, vMapUv).rgb, .055);\n#endif");
+    } else if (mode === "arrival_road" || mode === "paving" || /house_floor/i.test(mat.name)) {
+      // Retain a trace of the aggregate without baking the old cracks into the slab joints.
+      frag = frag.replace("#include <map_fragment>", `#ifdef USE_MAP
+        diffuseColor.rgb *= mix(vec3(${mode === "arrival_road" ? "0.28" : "0.47"}), texture2D(map, vMapUv).rgb, 0.10);
+        #endif`);
+    }
     if (mode === "vehicle") frag = frag.replace("#include <lights_fragment_end>", GREY_REFLECTION);
     if (matteNoSpec) {
       frag = frag.replace(
@@ -394,5 +395,5 @@ export function injectDoralOutputShader(
         modeBlock + "\n" + finish + (/carpet/i.test(mat.name) ? CARPET_AT_NIGHT : "") + encodeBlock + "\n#include <dithering_fragment>",
       );
   };
-  mat.customProgramCacheKey = () => `doral-pbr-${mode}-${matteNoSpec ? "m" : "s"}-${useLm ? "lm" : useVertexGi ? "vgi" : "std"}-${lampColour}-${/carpet/i.test(mat.name)}-${/bermuda/i.test(mat.name)}-${LEAFY.test(mat.name)}-${/house_(soffit|floor)/i.exec(mat.name)?.[1]}-${finish.length}-v22`;
+  mat.customProgramCacheKey = () => `doral-pbr-${mode}-${matteNoSpec ? "m" : "s"}-${useLm ? "lm" : useVertexGi ? "vgi" : "std"}-${lampColour}-${/carpet/i.test(mat.name)}-${/bermuda/i.test(mat.name)}-${LEAFY.test(mat.name)}-${/house_(soffit|floor|stucco)|proshop_(cream)|welcome_cream_(stucco)/i.exec(mat.name)?.[0]}-${finish.length}-v23`;
 }

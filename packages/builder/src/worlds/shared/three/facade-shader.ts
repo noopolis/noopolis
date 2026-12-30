@@ -54,6 +54,7 @@ export function unpackFacade(code: number): FacadeCode {
   return { seed: Math.floor(rest / 16) & 511, style, red, bay, shade: SHADE_MIN + SHADE_STEP * (rest % 16), ...(code >= LEDGE && { ledge: true }) };
 }
 const glsl = (n: number): string => n.toFixed(3);
+const villa = (on: string, off: string): string => `\n#ifdef VILLA_WINDOW\n${on}\n#else\n${off}\n#endif\n`;
 
 const vertexShader = (detailed: boolean): string => `precision highp float;
 in vec3 position;
@@ -256,7 +257,7 @@ ${detailed ? frontFrameChunk + shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWit
     wood *= .96 + .1 * sin(x * 29.) - .28 * span(fract(x * 8.), 0., .045, wx * 8.);
   }
   if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
-  float f=curtain&&!classical?.032:(classical?.048:.055);${detailed ? romeEdgeChunk : ""}
+  ${villa("float f=facadeMode<-.5?.021:curtain&&!classical?.032:(classical?.048:.055);", "float f=curtain&&!classical?.032:(classical?.048:.055);")}${detailed ? romeEdgeChunk : ""}
   float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.; // clear: the pane without its glazing bars, all of which opens
   if(shows){
     if(arch){
@@ -265,7 +266,7 @@ ${detailed ? frontFrameChunk + shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWit
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
     clear=pane;if(house&&!door&&!classical){
-      float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));${detailed ? frontBarsChunk : ""}
+      ${villa("float bar=facadeMode<-.5?.009:.022;float bars=(1.-span(x,-bar,bar,wx))*(1.-span(y,lo+(hi-lo)*.6-bar,lo+(hi-lo)*.6+bar,wy));", "float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));")}${detailed ? frontBarsChunk : ""}
       pane*=(k<.5&&style>1.5)||redLit${detailed ? "||shopFront" : ""}?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
@@ -281,9 +282,8 @@ ${detailed ? frontFrameChunk + shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWit
   }
 ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
-  // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
+  ${villa("if(facadeMode<-.5){float dw=sunGrade.y*(1.-nightGlow);color=mix(color,vec3(1.10,.99,.81)*dot(color,vec3(.3,.6,.1)),dw);trim=mix(trim,vec3(1.06,1.,.88)*dot(trim,vec3(.3,.6,.1)),dw);}\n  float touch=facadeMode<-.5 ? mix(.86,1.,smoothstep(.0,.065,up))*mix(.65,1.,smoothstep(.0,.12,roof-up)) : facadeContactFactor(up,roof,style,seed);\n  vec3 base=color*touch+wallAlbedo*spill;", "vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;")}${detailed ? nightFacadeChunk : ""}
   if(classical&&!pompeii${detailed ? "&&ancientMaterial>1.5" : ""}){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -298,6 +298,7 @@ ${windowFade}
     float contact=1.;
     if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
     if(house&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
+    ${villa("if(facadeMode<-.5&&shows)contact*=1.-.24*span(x,-hw-.045,hw+.045,wx)*span(y,hi,hi+.033,wy);", "")}
     base*=mix(1.,contact,obs);
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
