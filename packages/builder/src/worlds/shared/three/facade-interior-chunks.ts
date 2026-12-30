@@ -88,6 +88,9 @@ vec3 interiorWindow(
   vec2 q=vec2(x,y-(lo+hi)*.5);
   vec2 hf=max(vec2(hw-f,(hi-lo)*.5-f),vec2(.03));
   vec3 vt=vec3(dot(V,frame[0]),dot(V,frame[1]),max(dot(V,N),.12));
+#ifdef VILLA_WINDOW
+  VILLA_WINDOW
+#endif
   ${detailed ? `bool rome=classical&&ancientMaterial<1.5;
   float recess=rome?.21:classical?.14:(style>6.5?.025:.095);` : `float recess=classical?.14:(style>6.5?.025:.095);`}
   vec2 pin=q-(vt.xy/vt.z)*recess;

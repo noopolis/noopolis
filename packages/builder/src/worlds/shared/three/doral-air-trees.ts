@@ -20,6 +20,10 @@ interface Tree { readonly kind: number; readonly at: Matrix4; readonly tint: Col
 const hasFinishedPalms = (x: number, z: number): boolean =>
   Math.hypot(x - DORAL_ORIGIN_BUILDER[0], z - DORAL_ORIGIN_BUILDER[2]) * CITY_UNIT < 60 || Math.hypot(x + 182, z - 16) * CITY_UNIT < 36;
 
+/** True when a tree stands inside or touching the fenced tennis court enclosure (42.6 m x 78.2 m around [-217.1, 66.45]). */
+export const inTennisCourt = (x: number, z: number): boolean =>
+  Math.abs(x + 217.1) <= 21.3 / CITY_UNIT + 0.12 && Math.abs(z - 66.45) <= 39.1 / CITY_UNIT + 0.12;
+
 export class DoralAirTrees {
   readonly group = new Group();
   private readonly trees: Tree[] = [];
@@ -39,11 +43,11 @@ export class DoralAirTrees {
       const h = Math.max(2.6, data[i + 2]! / 10) / CITY_UNIT;
       const cr = Math.max(2.0, data[i + 3]! / 10) / CITY_UNIT;
       const kind = Math.min(6, Math.max(0, data[i + 4]!));
-      if (Math.hypot(x - DORAL_ORIGIN_BUILDER[0], z - DORAL_ORIGIN_BUILDER[2]) * CITY_UNIT < 8.5) continue;
+      if (Math.hypot(x - DORAL_ORIGIN_BUILDER[0], z - DORAL_ORIGIN_BUILDER[2]) * CITY_UNIT < 8.5 || inTennisCourt(x, z)) continue;
       const r1 = parkingSlotHash(i * 13 + 7, kind * 29 + 3);
       const [tr, tg, tb] = stride >= 8 ? [data[i + 5]!, data[i + 6]!, data[i + 7]!] : [82, 104, 60];
       // One picture sample is purer than a whole crown: the leaves of the town share a dusty olive.
-      const tint = new Color().setRGB(tr / 255, tg / 255, tb / 255, SRGBColorSpace).lerp(OLIVE, kind < 4 ? 0.25 : 0.45)
+      const tint = new Color().setRGB(tr / 255, tg / 255, tb / 255, SRGBColorSpace).lerp(OLIVE, kind < 4 ? 0.25 : 0.16)
         .multiplyScalar(i < own ? 1 : 1.7); // far crowns show their own shade, not the picture
       kinds[kind]!.push({ x, z, h, cr, yaw: r1 * TAU, tint });
       shadows.push({ x, z, h, cr });
@@ -67,7 +71,7 @@ export class DoralAirTrees {
         sclM.makeScale(t.cr * spread * (1 + oval) * (0.84 + 0.32 * own), t.h * (0.80 + 0.40 * own ** 0.8), t.cr * spread * (1 - oval) * (0.84 + 0.32 * own));
         at.multiply(rotM).multiply(sclM);
         const finished = hasFinishedPalms(t.x, t.z), round = protos[0]!.boundingSphere!.clone().applyMatrix4(at);
-        const tint = new Color().copy(t.tint).multiply(leaf.setRGB(1 + 0.34 * tone, 1 + 0.12 * tone, 1 - 0.20 * tone)).multiplyScalar(0.82 + 0.36 * own);
+        const tint = new Color().copy(t.tint).multiply(leaf.setRGB(1 + 0.48 * tone, 1 + 0.19 * tone, 1 - 0.36 * tone)).multiplyScalar(0.82 + 0.36 * own);
         this.trees.push({ kind, at, tint, round, finished, palm: kind < 4 && !finished ? swap.add(t, kind) : null });
       });
       this.meshes.push(protos.map((proto) => {
@@ -78,11 +82,11 @@ export class DoralAirTrees {
       }));
     });
 
-    const mat = new MeshBasicMaterial({ map: makeShadowDiscTexture(), transparent: true, opacity: 0.62, depthWrite: false }), at = new Matrix4();
+    const mat = new MeshBasicMaterial({ map: makeShadowDiscTexture(), transparent: true, opacity: 0.26, depthWrite: false }), at = new Matrix4();
     this.shade = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, Math.max(1, shadows.length));
     shadows.forEach((s, j) => {
-      at.makeTranslation(s.x - s.h * 0.56, GROUND_Y + 0.042, s.z - s.h * 0.28);
-      this.shade.setMatrixAt(j, at.multiply(rotM.makeRotationY(0.45)).multiply(sclM.makeScale(s.cr * 1.45, 1, s.cr * 0.95)));
+      at.makeTranslation(s.x - s.h * 0.26, GROUND_Y + 0.042, s.z - s.h * 0.14);
+      this.shade.setMatrixAt(j, at.multiply(rotM.makeRotationY(0.45)).multiply(sclM.makeScale(s.cr * 1.15, 1, s.cr * 0.80)));
     });
     this.shadeOnGround = shadows.filter((t) => !hasFinishedPalms(t.x, t.z)).length;
     this.shade.renderOrder = -1; this.shade.frustumCulled = false;

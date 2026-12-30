@@ -7,6 +7,7 @@ import type { SceneFrame } from "./scene-frame.ts";
 
 const DISTANCE = 150;
 const RADIUS = 7.2;
+const SKY_RADIUS = DISTANCE * Math.tan(.53 * Math.PI / 360);
 
 const VERT = `precision highp float;
 in vec3 position;
@@ -89,7 +90,8 @@ export class MoonDisc {
       return;
     }
     const [xAxis, yAxis] = litAxes(moon.direction, frame.lighting.sun?.direction ?? moon.direction);
-    const radius = detailed ? DISTANCE * MOON_RADIUS * MOON_MARGIN : RADIUS;
+    const radius = frame.backdrop?.venue ? SKY_RADIUS * (detailed ? MOON_MARGIN : 1)
+      : detailed ? DISTANCE * MOON_RADIUS * MOON_MARGIN : RADIUS;
     this.mesh.matrix.set(
       xAxis[0] * radius, yAxis[0] * radius, moon.direction[0], placed.origin[0],
       xAxis[1] * radius, yAxis[1] * radius, moon.direction[1], placed.origin[1],

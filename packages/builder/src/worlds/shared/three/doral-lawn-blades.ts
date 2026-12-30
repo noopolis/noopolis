@@ -5,7 +5,7 @@ import {
   MeshStandardMaterial, Quaternion, RepeatWrapping, Vector3, type Object3D,
 } from "three";
 
-const TUFTS = 34_000, CARD_W = 0.25, CARD_H = 0.070, KERB_FREE = 0.16;
+const TUFTS = 34_000, CARD_W = 0.25, CARD_H = 0.049;
 // Where the drive is seen from (metres in the part, y up): dense tufts there, fewer and wider ones farther away.
 const VIEW_X = 56, VIEW_Z = 0.9, NEAREST = 3.4, FARTHEST = 34;
 export const LAWN_BLADES = "doral-lawn-blades";
@@ -42,6 +42,22 @@ function trianglesOf(root: Object3D, material: RegExp): Triangle[] {
     }
   });
   return out;
+}
+
+// A tuft can face any direction. Keep its circumscribed circle clear of
+// the stone, including sloping kerbs and joints narrower than a tuft.
+function reachesKerb(kerb: readonly Triangle[], x: number, z: number, radius: number): boolean {
+  for (const [t] of kerb) {
+    if (x + radius < Math.min(t[0]!, t[3]!, t[6]!) || x - radius > Math.max(t[0]!, t[3]!, t[6]!)
+      || z + radius < Math.min(t[2]!, t[5]!, t[8]!) || z - radius > Math.max(t[2]!, t[5]!, t[8]!)) continue;
+    for (let i = 0; i < 9; i += 3) {
+      const j = (i + 3) % 9, dx = t[j]! - t[i]!, dz = t[j + 2]! - t[i + 2]!;
+      const ax = x - t[i]!, az = z - t[i + 2]!;
+      const along = Math.max(0, Math.min(1, (ax * dx + az * dz) / (dx * dx + dz * dz || 1)));
+      if ((ax - along * dx) ** 2 + (az - along * dz) ** 2 <= radius * radius) return true;
+    }
+  }
+  return false;
 }
 
 function spotOn(triangles: readonly Triangle[], x: number, z: number): Spot | null {
@@ -110,8 +126,32 @@ function tuftGeometry(): BufferGeometry {
   return geometry;
 }
 
+/** Closes the 27 cm triangular seam in Arrival_BermudaLawn along (28, 9.2) to (56, 4.93..5.20). */
+function closeLawnSeam(root: Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || Array.isArray(obj.material) || !(obj.material instanceof MeshStandardMaterial) || !/bermudalawn$/i.test(obj.material.name)) return;
+    const pos = obj.geometry.getAttribute("position");
+    if (!pos) return;
+    let target: [number, number, number] | null = null;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (Math.abs(x - 56) < 0.08 && Math.abs(z - 4.93) < 0.08 && y > 0.35) { target = [x, y, z]; break; }
+    }
+    if (!target) return;
+    let moved = false;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getX(i) - 56) < 0.08 && Math.abs(pos.getZ(i) - 5.20) < 0.08 && pos.getY(i) < 0.35) {
+        pos.setXYZ(i, target[0], target[1], target[2]);
+        moved = true;
+      }
+    }
+    if (moved) { pos.needsUpdate = true; obj.geometry.computeVertexNormals(); }
+  });
+}
+
 /** Adds the blades to the loaded arrival part, before its materials are refined. */
 export function addLawnBlades(root: Object3D): void {
+  closeLawnSeam(root);
   root.updateMatrixWorld(true);
   const lawn = trianglesOf(root, /bermudalawn$/i), mulch = trianglesOf(root, /mulch/i), kerb = trianglesOf(root, /granitekerb/i);
   if (!lawn.length) return;
@@ -125,11 +165,11 @@ export function addLawnBlades(root: Object3D): void {
     const r = (NEAREST ** 0.45 + random() * (FARTHEST ** 0.45 - NEAREST ** 0.45)) ** (1 / 0.45), a = random() * Math.PI * 2;
     if (Math.cos(a) > -0.35 && random() > 0.12) continue; // the drive is seen toward -x: elsewhere a few tufts are enough
     const x = VIEW_X + Math.cos(a) * r, z = VIEW_Z + Math.sin(a) * r, spot = spotOn(lawn, x, z);
-    // The edge of the mulch is loose; along the kerb only a few tips lean over the stone.
+    // The edge of the mulch is loose; the kerb has a clean cut.
     if (!spot || spotOn(mulch, x + (random() - 0.5) * 0.45, z + (random() - 0.5) * 0.45) || spotOn(kerb, x, z)) continue;
-    if (random() < 0.85 && [[KERB_FREE, 0], [-KERB_FREE, 0], [0, KERB_FREE], [0, -KERB_FREE]].some(([dx, dz]) => spotOn(kerb, x + dx!, z + dz!))) continue;
     // Far tufts are wider and lower, until the picture on the ground is all that is left: no edge shows.
     const wide = Math.min(2.2, Math.max(1, r / 9)) * (0.8 + random() * 0.45), tall = Math.min(1, Math.max(0.12, (FARTHEST - r) / 16)) * (0.7 + random() * 0.55);
+    if (reachesKerb(kerb, x, z, wide * CARD_W / 2)) continue;
     mesh.setMatrixAt(n, place.compose(at.set(x, spot.y, z), turn.setFromAxisAngle(up, random() * Math.PI * 2), size.set(wide, tall, wide)));
     const light = 0.78 + random() * 0.5, dry = random() < 0.10 ? random() : 0;
     mesh.setColorAt(n, tint.setRGB(0.066 * light * (1 + dry * 0.8), 0.122 * light * (1 + dry * 0.06), 0.0085 * light * (1 + dry * 1.2)));
