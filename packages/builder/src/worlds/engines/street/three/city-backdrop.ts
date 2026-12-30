@@ -44,6 +44,7 @@ import { cityTreeField } from "./city-tree-field.ts";
 import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
+import { yardLook } from "./city-yards-late.ts";
 import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
@@ -64,6 +65,8 @@ import { drawRailViaducts } from "./city-rail-viaduct.ts";
 import { surveyedTrees, surveyGroundPatch } from "./city-survey.ts";
 import { surveyFarLevels } from "./city-survey-far.ts";
 import { withYardTrees } from "./city-survey-trees.ts";
+import { realDoral } from "./doral-look.ts";
+import { doralDrawing } from "./doral-parts.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 
@@ -107,7 +110,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
   const detailCeiling = streetDetailCeiling(map);
   const streetscape = cityStreetscape(map.city), classical = streetscape?.buildingDressing === "classical-masonry";
-  const facadeMode = classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
+  const facadeMode = realDoral(map.city) ? -1 : classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
   const ancientMaterial = ancientFinishes(map.city)?.profile;
   const buildingDetail = classical || streetscape?.portenoPavement;
   const effectiveDetailCeiling = buildingDetail ? GROUND_Y + top : detailCeiling;
@@ -143,6 +146,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const horizonSource = map.horizon ?? (extent && plainHorizon(extent));
   let horizonWork = horizonSource && buildHorizonDrawInSteps(map, horizonSource);
   let horizon: HorizonDraw | null = null;
+  const doral = doralDrawing(map.city);
   const paintings = ancientPaintingSpec(map);
   const usesPhotoFacades = hasPhotoFacades(map.city);
   const tiles: TileSource = {
@@ -193,7 +197,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
-      }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
+      }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails), doral?.detailFrom),
       ...surveyFarLevels(map),
       ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors), landmarkColumnLevel(map, index.left, index.near, DETAIL_TILE, GROUND_Y + top)] : []),
       ...ancientPaintingLevels(map, index),
@@ -208,6 +212,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let trees: ReturnType<typeof cityTreeField> | undefined;
   const buildTrees = (): ReturnType<typeof cityTreeField> => {
     if (trees !== undefined) return trees;
+    if (realDoral(map.city)) return (trees = null); // Its scene draws the measured trees (doral-aerial-layer.ts).
     if (map.city === "pompeii") {
       const street = cityTreeField(map, pompeiiGardenSkipMapTrees(map));
       const garden = pompeiiGardenTreeField(map);
@@ -216,8 +221,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     }
     const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city)));
     const yard = cityYardTreeField(map);
-    const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
-    return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);
+    const look = yardLook(map), sources = [street, yard, look?.cityYardPlants(map) ?? null].filter((s): s is NonNullable<typeof s> => s !== null);
+    const joined = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null;
+    return (trees = look && joined ? look.withTileYards(map, joined, cityYardTreeField) : joined);
   };
   return {
     tiles,
@@ -230,16 +236,18 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND || palette === AMSTERDAM_CANAL_GROUND,
       ...(map.city === "amsterdam" && { planarWater: true }),
     } }),
-    groundPatch: () => surveyGroundPatch(map.city),
+    groundPatch: () => doral ? doral.lawns : surveyGroundPatch(map.city),
     ...(map.city === "amsterdam" && { amsterdamSurface: true }),
     ...((map.city === "amsterdam" || map.city === "berlin") && {
       houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings, ...(facadeMode === 2 && { ironRails: true }) },
     }),
     ...(map.city === "berlin" && { shopFronts: { city: map.city, bounds: map.bounds } }),
+    ...(map.city === "amsterdam" && { roofPhotos: { city: map.city } }),
     ...(city?.definition.plates && { plates: city.definition.plates }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
+    ...(doral && { venue: { open: doral.scene } }),
     ...(usesPhotoFacades && { photoFacades: () => photoFacadeSpec(map.city) }),
     ...(extent && { extent }),
     ...(horizonSource && { horizon: () => (horizon = horizonInLook(horizon)) }),
@@ -320,6 +328,11 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
   if (sheds?.length) {
     yield;
     yield* drawYardStructuresInSteps(sink, map, sheds, [], []);
+    const extensions = yardLook(map)?.yardExtensions(map, sheds);
+    if (extensions?.length) {
+      const around = extensions.flatMap(({ box }) => index.housesIn([box[0] - 0.1, box[1] + 0.1, box[2] - 0.1, box[3] + 0.1]));
+      yield* drawBuildingsInSteps(sink, { facades, red: index.red }, extensions, [...new Set(around)], index.outlineOf, options, map);
+    }
   }
   const flats = detailedRome(map.city) ? laySlopes(sink.result()) : sink.result();
   return { flats, ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };

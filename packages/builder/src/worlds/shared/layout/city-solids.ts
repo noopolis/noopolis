@@ -11,7 +11,7 @@ import type { RobotHardware } from "./robot-hardware.ts";
 export interface Lamp { hex: string; emissive: true; selfLit?: true }
 export interface Outlook { hex: string; emissive: false; outlook: true }
 export type Material = string | Lamp | Outlook | AncientPaint;
-export interface Paint { finish?: AncientFinish; css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true; outlook?: true }
+export interface Paint { finish?: AncientFinish; way?: number; css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true; outlook?: true }
 // One polygon: its corners, paint, the design id it belongs to and the agent figure it draws. `shade`, a light per
 // corner worked out ahead of time (room-light.ts), scales the paint at each corner.
 export interface MeshFace { points: Point[]; paint: Paint; owner: string | null; figure?: string; pavement?: boolean; shade?: readonly number[] }
@@ -133,15 +133,16 @@ function pigment(material: Material, light: number, palette?: AncientPalette): P
   const view = typeof material !== "string" && "outlook" in material;
   const finish = typeof assignment === "string" ? assignment
     : typeof material !== "string" && "finish" in material ? material.finish : undefined;
+  const way = typeof material !== "string" && "way" in material ? material.way : undefined;
   let n = hexes.get(hex);
   if (n === undefined) hexes.set(hex, n = parseInt(hex.slice(1), 16));
   const scaled = (v: number): number => Math.min(255, Math.round(v * light));
   const r = scaled(n >> 16), g = scaled((n >> 8) & 255), b = scaled(n & 255);
-  const key = (finish ? 3 + ancientFinishId[finish] : own ? 3 : emissive ? 2 : view ? 1 : 0) * 16777216 + r * 65536 + g * 256 + b;
+  const key = (finish ? 3 + ancientFinishId[finish] : own ? 3 : emissive ? 2 : view ? 1 : 0) * 16777216 + r * 65536 + g * 256 + b + (way === undefined ? 0 : (way + 1) * 2 ** 30);
   let paint = colors.get(key);
   if (!paint) {
     const css = "rgb(" + r + "," + g + "," + b + ")", rgb: [number, number, number] = [r / 255, g / 255, b / 255];
-    colors.set(key, (paint = finish ? { css, rgb, emissive, finish } : own ? { css, rgb, emissive, selfLit: true } : view ? { css, rgb, emissive, outlook: true } : { css, rgb, emissive }));
+    colors.set(key, (paint = finish ? { css, rgb, emissive, finish, ...(way !== undefined && { way }) } : own ? { css, rgb, emissive, selfLit: true } : view ? { css, rgb, emissive, outlook: true } : { css, rgb, emissive }));
   }
   return paint;
 }

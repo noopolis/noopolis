@@ -1,11 +1,11 @@
 // The Colosseum after its measured drawings: its size and section, the gates on the axes, and the ways of its people.
 import { describe, expect, it } from "vitest";
-import { citySolids } from "../../../shared/layout/index.ts";
+import { citySolids, WAYS } from "../../../shared/layout/index.ts";
 import { awningForSun, awningHides, FURLED, REACH, SPREAD, STRIPS } from "./colosseum-awning.ts";
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
 import { drawColosseumFoot, drawColosseumOutside, PAVING } from "./colosseum-outside.ts";
-import { BAYS, colosseumSite, cuttingAt, cuttingEnd, CUT_ROWS, EMPEROR_SIDE, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
+import { BAYS, colosseumSite, cuttingAt, cuttingBay, cuttingEnd, CUT_ROWS, EMPEROR_SIDE, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
 import { STATUE_PLACES } from "./colosseum-statues.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -26,6 +26,19 @@ describe("the measured body", () => {
     expect(reach(0)).toBeGreaterThan(HALF_A); expect(reach(0)).toBeLessThan(HALF_A + 1.3);
     expect(reach(2)).toBeGreaterThan(HALF_B); expect(reach(2)).toBeLessThan(HALF_B + 1.3);
     expect(Math.max(...outside.map((p) => p[1]))).toBeCloseTo(TOP, 0);
+  });
+  it("lays every board of the top rank along its wall", () => {
+    const m = citySolids(), foot = site.y0 + (RANKS[4]!.height[0] - .1) / M;
+    drawColosseumCavea(m, site);
+    const boards = m.faces.filter(({ points, paint }) => paint.finish === "timber" && points.every(([, y = 0]) => y > foot));
+    expect(boards.length).toBeGreaterThan(BAYS * 24);
+    for (const { points, paint } of boards) {
+      // The long side of a board's face lies on the row, level.
+      const sides = points.map((p, i) => { const q = points[(i + 1) % points.length]!; return [q[0]! - p[0]!, q[2]! - p[2]!, Math.abs(q[1]! - p[1]!)] as const; }).filter(([, , rise]) => rise < 1e-6), [x, z] = sides.reduce((a, c) => Math.hypot(c[0], c[1]) > Math.hypot(a[0], a[1]) ? c : a);
+      if (Math.hypot(x, z) * M < .8) continue;
+      const angle = (paint.way ?? NaN) / WAYS * 2 * Math.PI;
+      expect(Math.abs(Math.cos(angle) * z - Math.sin(angle) * x) / Math.hypot(x, z), "the grain and the row, as the sine between them").toBeLessThan(.03);
+    }
   });
   it("follows the drawn section within 0.3 m", () => {
     // Radius on the short axis and height, read off the measured section.
@@ -74,7 +87,7 @@ describe("the ways of the people", () => {
       expect(hidden!.hidden).toBe(true);
       if (!door || seat.rank === "box") continue;
       expect(ENTRY_BAYS[seat.rank]).toContain(seat.arch); expect(gateNumber(seat.arch)).toBeDefined();
-      const from = site.at(door.bay, HALF_B - (door.kind === "wall" ? door.radius : cuttingEnd(door)), door.floor);
+      const from = door.kind === "wall" ? site.at(door.bay, HALF_B - door.radius, door.floor) : site.at(cuttingBay(door, cuttingEnd(door)), HALF_B - cuttingEnd(door), door.floor);
       inside!.points[0]!.forEach((n, k) => { expect(n).toBeCloseTo(from[k]!, 5); });
       expect(Math.hypot(end[0] - seat.at[0], end[2] - seat.at[2]) * M).toBeLessThan(.6);
       expect((seat.at[1] - end[1]) * M).toBeCloseTo(seat.step * M, 5);

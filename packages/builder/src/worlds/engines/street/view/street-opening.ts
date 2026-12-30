@@ -9,7 +9,9 @@ import { WATER_Y } from "../layout/city-map-levels.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
+import { loadDoralDrawing } from "../three/doral-parts.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { loadYardLook } from "../three/city-yards-late.ts";
 import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -24,9 +26,9 @@ import type { StreetUi } from "./street-view-types.ts";
 // Amsterdam's Detailed street props and tiled index load strictly in Detailed look (0 bytes in Default look).
 export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
   const family = streetFamily(layout) || streetFamily(artSet);
-  if (!family) return undefined;
+  if (!family) return loadDoralDrawing(layout);
   return family === "amsterdam" && renderLook() === "detailed"
-    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
+    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam"), loadYardLook()]).then(() => {})
     : preloadStreetKit();
 };
 

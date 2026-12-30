@@ -1,13 +1,17 @@
 // Private backyard trees (from yards.json) as an instanced TreeSource reusing the shared branching GLBs,
 // distant crown cards and seasonal leaf calendar (city-tree-field.ts + tree-material.ts).
 import type { CityMap } from "../layout/city-map-data.ts";
+import { yardsOf } from "../layout/city-yards-detailed.ts";
+import type { TrunkGrid } from "../layout/city-yards-walls.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import type { YardTree } from "../layout/city-map-yards.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { seeded, treeId, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { TREE_CELL, treeInstance } from "./city-tree-field.ts";
 import { treeModel } from "./city-tree-models.ts";
+import { yardLook } from "./city-yards-late.ts";
 
 const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
 const BROADLEAF_FALLBACK = ["elm", "maple", "linden", "plane"] as const;
@@ -15,9 +19,12 @@ const YARD_TREE_REPLACE_RADIUS = 2.2;
 const YARD_GRID_CELL = 4;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
 
-/** Map tree indices replaced by baked yard trees (inside a private yard or directly under a new yard crown). */
+/** Map tree indices replaced by baked yard trees: inside a private yard, or directly under a new yard crown. The Detailed
+ *  look keeps every tree of the map but those in a house or a shed. */
 export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined {
-  const yards = map.yards;
+  const keep = yardLook(map);
+  if (keep) return keep.yardSkipMapTreesDetailed(map);
+  const yards = yardsOf(map);
   if (!yards || !yards.trees.length || !map.trees.length) return undefined;
   const grid = new Map<string, number[]>();
   for (let i = 0; i < yards.trees.length; i++) {
@@ -27,8 +34,7 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
     if (list) list.push(i);
     else grid.set(key, [i]);
   }
-  const r2 = YARD_TREE_REPLACE_RADIUS * YARD_TREE_REPLACE_RADIUS;
-  const skip = new Set<number>();
+  const skip = new Set<number>(), r2 = YARD_TREE_REPLACE_RADIUS ** 2;
   for (let i = 0; i < map.trees.length; i++) {
     const [x, z] = map.trees[i]!;
     if (yards.inPrivateYard(x, z)) {
@@ -53,12 +59,11 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
   return skip.size ? skip : undefined;
 }
 
-function plantYardTrees(map: CityMap): PlantedTree[] {
-  const yards = map.yards;
-  if (!yards || !yards.trees.length) return [];
+function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: TrunkGrid): PlantedTree[] {
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
-  return yards.trees.map((entry) => {
-    const [x, z] = entry.at;
+  const placeTree = yardLook(map)?.yardTreePlacer(map, trunks);
+  return trees.flatMap((entry) => {
+    let [x, z] = entry.at;
     const id = treeId(x, z);
     const r = seeded(id ^ 0x517cc1b7);
     // Broad courtyard crowns tagged conifer (winter turf/ivy underneath) or bright waterside willows remap to natural courtyard broadleaves.
@@ -71,16 +76,23 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
     const tilt = Math.pow(r(), 2) * 0.045;
     const towards = r() * Math.PI * 2;
     const widthBase = entry.widthRatio > 0 ? Math.max(0.55, Math.min(1.85, entry.widthRatio)) : form.width;
+    const variant = Math.floor(r() * TREE_VARIANTS);
+    let width = widthBase * between(r, 0.9, 1.1);
+    if (placeTree) {
+      const place = placeTree(x, z, metres / CITY_UNIT, width);
+      if (!place) return [];
+      [x, z, width] = place;
+    }
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
-    return {
+    return [{
       id,
       kind,
-      variant: Math.floor(r() * TREE_VARIANTS),
+      variant,
       x,
       y: GROUND_Y + groundH,
       z,
       height: metres / CITY_UNIT,
-      width: widthBase * between(r, 0.9, 1.1),
+      width,
       trunk: form.trunk * between(r, 0.8, 1.12),
       turn: [Math.cos(turn), Math.sin(turn)],
       lean: [Math.cos(towards) * tilt, Math.sin(towards) * tilt],
@@ -90,19 +102,20 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
       tone: Math.floor(r() * form.leaves.summer.length),
       density: between(r, 0.84, 1.12),
       south,
-    };
+    }];
   });
 }
 
-/** Instanced TreeSource for a city's private backyard trees, or null when none are baked. */
-export function cityYardTreeField(map: CityMap): TreeSource | null {
-  const planted = plantYardTrees(map);
+/** Instanced TreeSource for a city's private backyard trees, or for `trees` of them, or null when none are baked.
+ *  They are culled in squares of `side` units. */
+export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yardsOf(map)?.trees ?? [], side = TREE_CELL, trunks?: TrunkGrid): TreeSource | null {
+  const planted = plantYardTrees(map, trees, trunks);
   if (!planted.length) return null;
   const count = planted.length;
   const cells: TreeCell[] = [];
   const byCell = new Map<string, number[]>();
   planted.forEach((tree, i) => {
-    const key = Math.floor(tree.x / TREE_CELL) + "," + Math.floor(tree.z / TREE_CELL);
+    const key = Math.floor(tree.x / side) + "," + Math.floor(tree.z / side);
     const list = byCell.get(key);
     if (list) list.push(i);
     else byCell.set(key, [i]);
@@ -140,7 +153,7 @@ export function cityYardTreeField(map: CityMap): TreeSource | null {
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : "near", t.variant);
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant);
     },
     instances(on) {
       settle(on);

@@ -2,6 +2,7 @@
 // inside one 48-unit detail tile.
 import { qualityProfile } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { yardsOf } from "../layout/city-yards-detailed.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import type { YardProp, YardRgb } from "../layout/city-map-yards.ts";
 import { hashOf, rgb, type BackdropSink } from "./city-backdrop-sink.ts";
@@ -111,7 +112,7 @@ export function drawYardProps(
   propIndices: readonly number[],
   low = typeof window !== "undefined" && qualityProfile().tier === "low",
 ): void {
-  const yards = map.yards;
+  const yards = yardsOf(map);
   if (!yards || !propIndices.length || low) return;
   for (const idx of propIndices) {
     const prop = yards.props[idx];

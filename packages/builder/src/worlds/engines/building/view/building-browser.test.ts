@@ -10,11 +10,12 @@ import { buildingLayout } from "../../../shared/layout/index.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { distFile } from "../../../../../scripts/dist-driver.ts";
+import { installPacedClock } from "../../../../../scripts/time-driver.ts";
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
 async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
-  // A test that needs a frame in the middle of an animation drives time itself.
-  if (clock) await page.clock.install();
+  // A test that needs a frame in the middle of an animation drives time itself, paced to software drawing.
+  if (clock) await installPacedClock(page);
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   await page.addInitScript(
@@ -158,7 +159,8 @@ test(
     // Reverse the cut part way down the stairs at a fixed moment, however slowly frames arrive.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await pane.locator('.floor-landing [data-step="-1"]').evaluate((el: HTMLElement) => el.click());
-    await page.clock.runFor(200);
+    // Sample the 200 ms frame directly. Running every intervening paint stalls software rendering.
+    await page.clock.fastForward(200);
     const midway = () =>
       pane.evaluate((el) => ({
         at: Number(el.dataset.floorPosition),
@@ -167,9 +169,8 @@ test(
     const seen = await midway();
     assert.ok(seen.at > 3 && seen.at < 4 && seen.weights.length === 2, JSON.stringify(seen));
     await pane.locator('.floor-stepper [data-step="1"]').evaluate((el: HTMLElement) => el.click());
-    // The rest of the cut plays in real time: every frame the clock runs is a full software GL draw, while
-    // real time skips the frames a slow runner cannot draw.
-    await page.clock.resume();
+    // Step straight to the end of the 425 ms return cut instead of queueing software GL frames every 16 ms.
+    await page.clock.fastForward(500);
     await page.waitForFunction(() =>
       Number.isInteger(Number(document.querySelector<HTMLElement>(".building-pane")?.dataset["floorPosition"])));
     const back = await midway();
@@ -180,7 +181,9 @@ test(
     assert.ok(await stairs.isVisible());
     await pane.locator(".orbit-space").focus();
     await page.keyboard.press("PageDown");
+    await page.clock.fastForward(500);
     await page.locator('[data-floor-position="3"] .city-wall-contours g:only-child').waitFor();
+    await page.clock.resume();
     assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await stairs.click();

@@ -1,13 +1,14 @@
 // The show with ships of the year 80, in a chunk of its own that is fetched when a visitor first starts it: what stands in
 // the arena at this second, the water in it, and everybody of the show. It runs on real seconds and ends by itself.
 import { citySolids, type SceneCamera } from "../../../shared/layout/index.ts";
-import { asMesh, type CityMesh, type TrafficItem } from "../../../shared/three/index.ts";
+import { asMesh, type CityMesh, type OwnDraw, type TrafficItem } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { depthOf, PODIUM, SAND, type ColosseumSite } from "../layout/colosseum-plan.ts";
 import { basinWater, drawBasin, drawBoards } from "../layout/colosseum-ships-basin.ts";
 import { STRIKES } from "../layout/colosseum-ships-course.ts";
 import { BASIN, floorAway, SHOW, thrill, waterAt } from "../layout/colosseum-ships-plan.ts";
 import { groundPalette } from "../three/city-ground-layers.ts";
+import { DrawnFleet } from "../three/colosseum-fleet.ts";
 import { drawFleets } from "../three/colosseum-ships-figures.ts";
 
 /** The arena at one second of the show. */
@@ -19,7 +20,10 @@ export interface ShipsScene {
 }
 export interface ShipsShow {
   at(t: number): ShipsScene;
-  people(camera: SceneCamera, t: number): readonly TrafficItem[];
+  /** Its people, and its boats where `own` cannot draw them yet; `covered`: the awning is out. */
+  people(camera: SceneCamera, t: number, covered: boolean): readonly TrafficItem[];
+  /** The boats and the water for near eyes. */
+  readonly own: OwnDraw;
   /** How loudly the house takes part, 0 to 1. */
   thrill(t: number): number;
 }
@@ -35,7 +39,7 @@ const made = (draw: (m: ReturnType<typeof citySolids>) => void): CityMesh => { c
 
 export function shipsShow(site: ColosseumSite): ShipsShow {
   const basin = made((m) => { drawBasin(m, site); }), cavity = made((m) => { m.face(Array.from({ length: 80 }, (_, i) => site.at(i, depthOf(PODIUM.front), SAND)), "#000000"); });
-  const water = basinWater(site, WATER, groundPalette("rome").water.surface);
+  const water = basinWater(site, WATER, groundPalette("rome").water.surface), fleet = new DrawnFleet(site);
   let boards: { readonly step: number; readonly mesh: CityMesh } | undefined;
   return {
     at(t) {
@@ -43,9 +47,10 @@ export function shipsShow(site: ColosseumSite): ShipsShow {
       if (away <= 0) return { meshes: [], groundCut: undefined };
       const step = Math.ceil(away * STEPS), level = waterAt(t);
       if (boards?.step !== step) boards = { step, mesh: made((m) => { drawBoards(m, site, step / STEPS); }) };
-      return { meshes: step < STEPS ? [basin, boards.mesh] : [basin], groundCut: { cavity, ...(level !== undefined && { pool: { vertices: water, lift: level / CITY_UNIT, clear: clearAt(level - BASIN) } }) } };
+      return { meshes: step < STEPS ? [basin, boards.mesh] : [basin], groundCut: { cavity, ...(level !== undefined && !fleet.ready && { pool: { vertices: water, lift: level / CITY_UNIT, clear: clearAt(level - BASIN) } }) } };
     },
-    people: (camera, t) => drawFleets(site, camera, t),
+    people: (camera, t, covered) => drawFleets(site, camera, t, fleet, covered ? 1 : 0),
+    own: fleet,
     thrill: (t) => thrill(t, STRIKES),
   };
 }
