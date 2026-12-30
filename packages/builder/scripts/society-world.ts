@@ -21,7 +21,6 @@ import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, ty
 import { portableTools, portableStock } from "./society-portable.ts";
 import { createWorkProgress, mealSeconds } from "./society-work-progress.ts";
 import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
-
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
   ...place, label: place.label ?? (place.kind === "park" ? "park" : place.kind),
@@ -74,8 +73,9 @@ export function createWorld(options: WorldOptions) {
   const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
   const propContext = (id: string) => {
     const place = placeOf(id);
+    const busy = (piece: string) => [...activeTasks.values()].some(t => t.agent !== id && t.materialId === piece);
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.placedItems?.map(s => s.at) ?? [], ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
-    return { ...portableTools(of(id), left, place?.id, zoneOf(id)), occupied: workInSight(id).exclusive, ...groceryContext(of(id).items, id),
+    return { ...portableTools(of(id), left, place?.id, zoneOf(id), busy), occupied: workInSight(id).exclusive, ...groceryContext(of(id).items, id),
       kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context, applause: !!view.applause };
   };
   const shopFloors = new Map<string, ShopFloor>();

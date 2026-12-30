@@ -25,8 +25,8 @@ function home(masks = false) {
   const act = (id: string) => handoffTools({ world, wake() {}, acted() {} }, id, (params, key) => String(Reflect.get(params, key) ?? ""));
   const draw = (id: string, name: string) => useThing(world, id, name, "draw", () => {}, {
     checkHomeAction: tasks.occupied,
-    onHomeAction(agent, place, room, prop, action, durationSec, taskId, toolId) {
-      tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(toolId && { toolId }) });
+    onHomeAction(task) {
+      tasks.start({ ...task, startedSec: world.seconds() });
     },
   });
   const advance = (tick: number) => {
@@ -100,8 +100,8 @@ it("can read a book you carry in the kitchen and loses it when passed to someone
   const { world, act, tasks, advance, completed, evidence } = home();
   for (const who of ["pat", "sam"]) world.of(who).spot = "kitchen";
   const read = () => useThing(world, "pat", "book", "read for 5 minutes", () => {}, {
-    onHomeAction(agent, place, room, prop, action, durationSec, taskId, toolId) {
-      tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds(), ...(toolId && { toolId }) });
+    onHomeAction(task) {
+      tasks.start({ ...task, startedSec: world.seconds() });
     },
   });
   expect(read()).toContain("300s");

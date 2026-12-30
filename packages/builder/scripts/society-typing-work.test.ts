@@ -27,8 +27,8 @@ function studio(step = 1) {
   };
   const use = (thing = "cello case", what = "tune", who = "lucia") => useThing(world, who, thing, what, () => {}, {
     checkHomeAction: phone.occupied,
-    onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, _portion, resumedFrom) {
-      tasks.start({ agent, place, room, prop, action, durationSec, taskId, ...(resumedFrom && { resumedFrom }), startedSec: world.seconds() });
+    onHomeAction(task) {
+      tasks.start({ ...task, startedSec: world.seconds() });
     },
   });
   const text = "Does six still work for you?";

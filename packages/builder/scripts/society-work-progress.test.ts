@@ -22,8 +22,8 @@ function workbench() {
   };
   const use = (who: string, thing: string, what: string) => useThing(world, who, thing, what, () => {}, {
     checkHomeAction: tasks.occupied,
-    onHomeAction(agent, place, room, prop, action, durationSec, taskId) {
-      tasks.start({ agent, place, room, prop, action, durationSec, taskId, startedSec: world.seconds() });
+    onHomeAction(task) {
+      tasks.start({ ...task, startedSec: world.seconds() });
     },
   });
   time(0);

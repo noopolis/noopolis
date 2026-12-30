@@ -177,7 +177,7 @@ it("holds a bathroom task until its simulated deadline despite early completion 
   view.simTimeSec = 100;
   world.of("lucia").spot = "bathroom";
   useThing(world, "lucia", "sink", "wash hands", () => {}, {
-    onHomeAction(id, place, room, prop, action, duration) {
+    onHomeAction({ agent: id, place, room, prop, action, durationSec: duration }) {
       expect([id, place, room, prop, action, duration]).toEqual(["lucia", "flat", "bathroom", "sink", "wash hands", 30]);
       autonomy.startTask(id, action, duration);
     },

@@ -11,6 +11,7 @@ export interface HomeTask {
   room: string;
   zone?: string;
   toolId?: string;
+  materialId?: string;
   prop: string;
   action: string;
   startedSec: number;

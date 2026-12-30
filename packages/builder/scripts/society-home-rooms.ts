@@ -156,7 +156,7 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext { cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
@@ -193,7 +193,8 @@ function unavailable(action: string, opts?: PropContext) {
   if (action === "unpack groceries" && opts?.marked && !opts.hasOwn) return "Everything is marked for someone else. To put it all in this kitchen, use unpack all groceries.";
   if (action === "write list" && !/\b(?:shopping|grocery) list\b/i.test(opts?.context ?? "")) return "There is no shopping list here.";
   if (action === "cut cardboard") {
-    if (!/\bcardboard\b/i.test(opts?.context ?? "")) return "There is no cardboard here.";
+    if (opts?.cuttingBusy) return "That cardboard is already being cut.";
+    if (!opts?.cardboard?.length) return "There is no cardboard in reach. Hold a piece or put it on the table.";
     if (!opts?.scissors) return "You need the scissors to cut cardboard.";
   }
   if (action === "pour cup" && !opts?.kettleNote) return "The kettle has no hot drink ready. Make a drink first.";

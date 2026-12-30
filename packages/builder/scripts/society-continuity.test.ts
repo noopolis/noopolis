@@ -112,6 +112,8 @@ it("keeps table work grounded in the tools, groceries and materials available", 
   expect(actions()).toContain("write list");
   expect(actions()).not.toContain("wipe groceries");
   expect(actions()).not.toContain("cut cardboard");
+  expect(use("cut cardboard")).toContain("no cardboard");
+  world.addItem("p", { id: "box", label: "cardboard box", count: 1, kind: "tool" });
   expect(use("cut cardboard")).toContain("need the scissors");
   expect(use("wipe groceries")).toContain("aren't carrying");
   world.addItem("p", { id: "scissors", label: "scissors", count: 1, kind: "tool" });

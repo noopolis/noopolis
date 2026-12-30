@@ -44,8 +44,8 @@ export function mealSeconds(seed: string, id: string, minute: number, spec?: Pic
   return Math.min(pace, Math.max(180, Math.round(next * 60)));
 }
 
-type Work = Pick<HomeTask, "agent" | "prop" | "action" | "place" | "room" | "toolId">;
-const key = (t: Work) => JSON.stringify([t.agent, t.place, t.room, t.prop, t.action, t.toolId]);
+type Work = Pick<HomeTask, "agent" | "prop" | "action" | "place" | "room" | "toolId" | "materialId">;
+const key = (t: Work) => JSON.stringify([t.agent, t.place, t.room, t.prop, t.action, t.toolId, t.materialId]);
 const horizonSec = 30 * 60;
 
 /** An interrupted work period has a remaining balance, never completion effects.
@@ -90,7 +90,9 @@ export function createWorkProgress(meal?: (agent: string) => number, seed?: stri
   function describe(agent: string, place: string, room: string, now: number) {
     expire(now);
     return [...paused.values()].filter(t => t.agent === agent && t.place === place && t.room === room)
-      .map(t => "Paused: " + t.action + " at the " + t.prop + ". Using it again resumes the " + Math.ceil(t.remainingSec) + "s left.");
+      .map(t => "Paused: " + t.action + " at the " + t.prop + ". "
+        + (t.materialId ? "With the same piece and scissors you can resume the " : "Using it again resumes the ")
+        + Math.ceil(t.remainingSec) + "s left.");
   }
   return { begin, pause, served, describe, reset: () => paused.clear() };
 }

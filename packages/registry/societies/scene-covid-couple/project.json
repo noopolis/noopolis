@@ -383,7 +383,9 @@
             "bundle": "household-items",
             "params": {
               "table": [
-                "Bruno's colored pencils"
+                "Bruno's colored pencils",
+                "large cardboard box",
+                "roll of tape"
               ]
             }
           },

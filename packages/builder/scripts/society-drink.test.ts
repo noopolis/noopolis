@@ -18,8 +18,7 @@ function sample() {
     networks: [], phoneRoom: (a, b) => a + b, goPlace: () => {}, board: () => {}, leave: () => {},
     acted: () => {}, said: () => {}, wake: () => {}, onCaffeine: id => caffeine.push(id),
     onUse: (_a, thing, action) => { onsets.push(action + " " + thing); },
-    onHomeAction: (id, place, room, prop, action, duration, taskId) =>
-      autonomy.startTask(id, action, duration, 0, { place, room, prop, taskId }),
+    onHomeAction: task => autonomy.startTask(task.agent, task.action, task.durationSec, 0, task),
   }, "lucia").find(t => t.name === "use");
   if (!drink) throw Error("Missing use tool");
   const sip = async () => (await drink.execute("d", { thing: "mate", action: "drink" })).content.map(p => p.text ?? "").join("");

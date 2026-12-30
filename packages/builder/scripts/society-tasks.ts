@@ -10,7 +10,7 @@ export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string, 
 
 function stillHasTools(world: World, task: HomeTask) {
   const ctx = world.propContext(task.agent);
-  return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId
+  return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId && ctx.cardboard.some(c => c.id === task.materialId)
     : [...ctx.drawing, ...ctx.books].some(item => item.id === task.toolId);
 }
 

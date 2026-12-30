@@ -29,8 +29,8 @@ function kitchen() {
     world.of(id).spot = "kitchen";
     return useThing(world, id, "table", requested, () => {}, {
       checkHomeAction: tasks.occupied, reservePantry: (_agent, place, action, taskId) => pantry.claim(place, action, taskId),
-      onHomeAction(agent, place, room, prop, action, durationSec, taskId, _tool, portionSec, resumedFrom) {
-        tasks.start({ agent, place, room, prop, action, durationSec, taskId, ...(resumedFrom && { resumedFrom }), startedSec: world.seconds(), ...(portionSec && { portionSec }) });
+      onHomeAction(task) {
+        tasks.start({ ...task, startedSec: world.seconds() });
       },
     });
   };

@@ -163,7 +163,8 @@ test("Almagro neighbours coordinate Dia trips together with zero stray cohorts a
     assert.ok(team);
     return teamSetup(project, team).placedItems;
   };
-  assert.deepEqual(supplies("home-sosa"), [{ at: "table", label: "Bruno's colored pencils" }]);
+  assert.deepEqual(supplies("home-sosa"), ["Bruno's colored pencils", "large cardboard box", "roll of tape"]
+    .map(label => ({ at: "table", label })));
   assert.deepEqual(supplies("home-rosa"), Array(2).fill({ at: "sewing table", label: "cotton mask" }));
   const party = world.groups?.["dia-morning-run"];
   assert.ok(party && party.members.includes("lucia") && party.members.includes("tomas"), "Lucia and Tomas walk to Dia together");

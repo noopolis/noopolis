@@ -7,7 +7,7 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
-import { finishKettle } from "./society-tasks.ts";
+import { finishKettle, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
 import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
@@ -15,7 +15,7 @@ import type { World, WorldPlace } from "./society-world.ts";
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
 export interface UseHooks {
-  onHomeAction?: (agent: string, place: string, room: string, prop: string, action: string, durationSec: number, taskId: string, toolId?: string, portionSec?: number, resumedFrom?: string) => void;
+  onHomeAction?: (task: Omit<HomeTask, "startedSec">) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
   reservePantry?: (agent: string, place: string, action: string, taskId: string) => string | { ingredient: string } | undefined;
   inspectPantry?: (agent: string, place: string) => string;
@@ -46,7 +46,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     world.pruneOffers();
     world.log("used", { agent: agentId, item: held.label, action: held.use, ...timed });
     if (drinking && /\b(mate|coffee|tea)\b/i.test(held.label)) hooks?.onCaffeine?.(agentId);
-    if (timed) hooks?.onHomeAction?.(agentId, timed.place, timed.zone ?? timed.room, held.label, held.use, timed.durationSec, timed.taskId);
+    if (timed) hooks?.onHomeAction?.({ ...timed, agent: agentId, action: held.use, room: timed.zone ?? timed.room });
     const from = drinking && /\bthermos\b/i.test(held.label);
     const words = timed || from ? "a drink from the " + held.label : "the " + held.label;
     acted(agentId, (timed || from ? "takes " : drinking ? "drinks " : "eats ") + words);
@@ -118,17 +118,20 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const taskId = "task-" + (world.record.length + 1);
       const tools = prop.prop === "pencils" ? context.drawing : prop.prop === "book" ? context.books : [];
       const tool = prop.action === "cut cardboard" ? context.shears : findItem(tools, thingName) ?? tools[0];
-      const work = { ...(tool && { toolId: tool.id }), agent: agentId, place: place.id, room: world.roomOf(agentId) ?? prop.room, prop: prop.prop, action: prop.action };
+      const stock = prop.action === "cut cardboard" ? context.cardboard[0] : undefined;
+      const equipment = { ...(tool && { toolId: tool.id }), ...(stock && { materialId: stock.id }) };
+      const work = { ...equipment, agent: agentId, place: place.id, room: world.roomOf(agentId) ?? prop.room, prop: prop.prop, action: prop.action };
       // A paused plate is already served. A failed reservation must not discard paused work.
       const food = timed && !world.workProgress.served(work, world.seconds(), prop.selected)
         && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId);
       if (typeof food === "string") return food;
       const period = timed ? world.workProgress.begin(work, world.seconds(), prop.durationSec, prop.selected) : undefined;
       world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room !== prop.room && { zone: prop.room }),
-        ...(food && { ingredient: food.ingredient }), ...(tool && { toolId: tool.id }), ...(period ? { ...period, taskId } : { instant: true }) });
+        ...(food && { ingredient: food.ingredient }), ...equipment, ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
-      if (period) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, period.durationSec, taskId, tool?.id, period.portionSec, period.resumedFrom);
+      if (period) hooks?.onHomeAction?.({ ...work, room: prop.room, taskId, durationSec: period.durationSec,
+        ...(period.resumedFrom && { resumedFrom: period.resumedFrom }), ...(period.portionSec && { portionSec: period.portionSec }) });
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
       if (period) return `You start to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
       if (prop.action === "unpack groceries" && context.marked) return "You unpack the unmarked groceries and your own, keeping the other packages separate.";
