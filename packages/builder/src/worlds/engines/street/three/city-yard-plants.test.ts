@@ -121,8 +121,8 @@ test("a leaf keeps its size whatever the size of the bush, from 3 to 8 cm, and t
 test("a bush has light leaves outside and a dark inside that is never black", () => {
   for (const model of BUSHES) {
     const mesh = yardPlantModel(model, true), sky = twigsOf(mesh).map((i) => -mesh[i + 3]!), inside = corners(mesh).filter(([, y, , , , kind]) => kind! >= 2 && kind! < 512 && y! > 0.02).map(([, , , shade]) => -shade!);
-    expect(Math.max(...sky), model).toBeGreaterThan(0.8);
-    expect(Math.min(...sky), model).toBeGreaterThan(0.18);
+    expect(Math.max(...sky), model).toBeGreaterThan(0.5);
+    expect(Math.min(...sky), model).toBeGreaterThan(0.1);
     expect(Math.min(...inside), model).toBeGreaterThan(0.35);
     expect(Math.max(...inside), model).toBeLessThan(0.6);
   }

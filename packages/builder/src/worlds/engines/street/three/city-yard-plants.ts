@@ -28,10 +28,12 @@ const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8, 3] as const;
 const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [64, 9] as const;
 // The inside gets little light, and more than none: black holes would show in the shade.
 const CORE = 0.3, INSIDE = 0.42;
+// A bush stands under trees and beside walls: it sees about half of the open sky, as the twigs of a crown do.
+const SKY = 0.55;
 // Pictures of trees/grown/foliage.ktx2: the small leaves of the elm, the round ones of the lime, bare twigs.
 const SMALL = 0, ROUND = 4, TWIGS = 1;
 // Evergreen leaves are old and dark in winter.
-const WINTER = 0.56;
+const WINTER = 0.72;
 // A bush stands within this of a wall, a fence or a hedge, in units, or in a group that touches.
 const BORDER = 0.4, GROUP = 3;
 
@@ -67,7 +69,7 @@ class Leaves {
     const r = this.random, [fx, fy, fz] = unit([front[0] + (r() - 0.5) * tilt, front[1] + (r() - 0.5) * tilt, front[2] + (r() - 0.5) * tilt]);
     const side = Math.abs(fy) > 0.9 ? unit([1, 0, -fx / (fz || 1e-3)]) : unit([fz, 0, -fx]);
     const up: Point = [fy * side[2] - fz * side[1], fz * side[0] - fx * side[2], fx * side[1] - fy * side[0]];
-    const turn = (r() - 0.5) * 2.4, c = Math.cos(turn) * size, n = Math.sin(turn) * size, cell = Math.floor(r() * 4), light = -sky * (0.88 + 0.24 * r());
+    const turn = (r() - 0.5) * 2.4, c = Math.cos(turn) * size, n = Math.sin(turn) * size, cell = Math.floor(r() * 4), light = -SKY * sky * (0.88 + 0.24 * r());
     const corner = (u: number, v: number): number[] => {
       const a = (u - 0.5) * c - (v - 0.5) * n, b = (u - 0.5) * n + (v - 0.5) * c;
       return [...[0, 1, 2].map((k) => at[k]! + side[k]! * a + up[k]! * b), light, ((cell % 2) + 0.008 + 0.984 * u) / 2, 512 + 2 * this.picture + ((cell >> 1) + 0.008 + 0.984 * (1 - v)) / 2];
