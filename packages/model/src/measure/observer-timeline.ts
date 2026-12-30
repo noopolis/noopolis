@@ -12,7 +12,7 @@ interface PublicEvent {
 }
 
 function actorMinute() {
-  return { observed: 0, asleep: 0, walking: 0, stationary: 0, busy: 0, places: [] as string[], activities: [] as string[],
+  return { observed: 0, asleep: 0, approaching: 0, walking: 0, stationary: 0, busy: 0, places: [] as string[], activities: [] as string[],
     lines: 0, words: 0, wakes: 0, refusals: 0, waits: 0 };
 }
 
@@ -49,6 +49,13 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       else if (showsActivity(span)) row.busy += time;
       if (place && !row.places.includes(place)) row.places.push(place);
       if (span.activity && !row.activities.includes(span.activity)) row.activities.push(span.activity);
+    }
+  }
+  for (const leg of audit.review.indoorWalks.approaches) for (const window of leg.windows) {
+    const from = window.t - start, until = window.until - start;
+    for (let i = Math.floor(from / 60); i * 60 < until; i++) {
+      const row = minutes[i]?.actors[index.get(leg.agent) ?? -1];
+      if (row) row.approaching += Math.min(until, (i + 1) * 60) - Math.max(from, i * 60);
     }
   }
   for (const line of trace.speech) {
@@ -90,6 +97,10 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   const summary = {
     openingTools: trace.portableStock?.map(({ item, owner, place, spot }) => ({ item, owner, place, spot })) ?? null,
     roomEvidence: audit.embodiment.locations.speech,
+    indoorTravel: { starts: audit.review.indoorWalks.approaches.length,
+      withoutDuration: trace.state.filter(x => x.kind === "spot" && !x.initial && !x.travelSec).length,
+      seconds: minutes.reduce((total, m) => total + m.actors.reduce((n, a) => n + a.approaching, 0), 0),
+      offers: audit.review.indoorWalks.offers.length },
     households: audit.review.households, householdPairs: audit.review.householdPairs, roomChanges: audit.review.rooms,
     start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
     switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,
@@ -166,12 +177,13 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...audit.decisions.unresolved.map(r => pair({ earlier: r.t, t: r.t }, r.agent + " · decision " + r.outcome)),
     ...audit.activity.longestUnobserved.filter(r => r.seconds >= 120).map(r => pair({ earlier: r.fromSec,
       t: r.fromSec + Math.max(0, r.seconds - (step ?? 1)) }, r.agent + " · longest gap in observed activity · " + r.seconds + "s · "
-        + r.intentionalWaits + " explicit waits" + (r.fromSec + r.seconds >= start + trace.durationSec ? " · cut off" : ""))),
+        + (r.approachSec ? r.approachSec + "s of declared indoor travel · " : "") + r.intentionalWaits + " explicit waits" + (r.fromSec + r.seconds >= start + trace.durationSec ? " · cut off" : ""))),
     ...review.householdPairs.flatMap(h => [h.longestTogether, h.longestNoActivity].flatMap((v, i) => v &&
       !(i && v.earlier === h.longestTogether?.earlier && v.seconds === h.longestTogether.seconds)
       ? [pair({ earlier: v.earlier, t: v.t },
         h.first + " and " + h.second + " awake in " + v.room + " · " + v.seconds + "s"
-        + (i || !v.withActivitySec ? " with no activity shown" : " · activity shown for " + v.withActivitySec + "s")
+        + (v.approachSec ? " · " + v.approachSec + "s of declared indoor travel" : "")
+        + (v.withActivitySec ? " · activity shown for " + v.withActivitySec + "s" : v.approachSec ? "" : " with no activity shown")
         + " · " + (v.first.lines + v.second.lines) + " speech starts · " + (v.first.prompts + v.second.prompts) + " prompts inside")] : [])),
     ...review.households.flatMap(h => h.intervals.map(p => pair({ earlier: p.earlier, t: p.t - (step ?? 1) },
       h.child + " home · " + (p.state === "away" ? "other residents away" : "another resident at the threshold") + " for " + p.seconds + "s"
@@ -298,12 +310,18 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
         + (r.nextLine ? " · next line “" + r.nextLine.text + "”" : ""))),
     ...review.outsidePlans.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
       r.agent + " mentioned waiting outside · " + r.outsideSec + "s outside in " + r.observedSec + "s · " + r.stop)),
+    ...review.indoorWalks.offers.map(r => pair({ earlier: r.t, t: r.pickup?.t ?? r.t },
+      r.agent + " offered " + r.item + " to " + r.to + " with " + r.remainingSec + "s left to " + r.spot
+      + (r.frame ? "" : " · destination frame unavailable")
+      + (r.pickupRelativeSec === null ? " · pickup unconfirmed" : r.pickupRelativeSec === 0 ? " · taken at timer end"
+        : " · taken " + Math.abs(r.pickupRelativeSec) + "s " + (r.pickupRelativeSec < 0 ? "before" : "after") + " timer end"))),
     ...review.indoorWalks.contacts.map(r => pair({ earlier: r.earlier, t: r.promptSec === null ? r.t : r.earlier + r.promptSec },
       r.from + " addressed " + r.agent + " walking to " + r.spot + " · " + (r.promptSec === null ? r.status
         : r.afterHearingSec === null ? "prompt at +" + r.promptSec + "s" : r.afterHearingSec + "s from receipt to prompt"))),
     ...review.indoorWalks.physical.map(r => pair(r, r.agent + " · " + (r.ok ? "recorded " : "refused ") + r.kind + " on the way to " + r.spot)),
     ...review.conversationAfterMove.map(r => pair({ earlier: r.earlier, t: Math.min(start + trace.durationSec - 1, r.until) },
-      r.agent + " reached " + r.spot + " then spoke · " + r.stillSec + "s observed idle · "
+      r.agent + " spoke after choosing " + r.spot + (r.remaining === null ? " · crossing time unknown" :
+        r.remaining ? " · " + r.remaining + "s left on timer" : " · timer ended") + " · " + r.stillSec + "s observed idle · "
         + (r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"))),
     ...review.itemRequests.flatMap(r => [
       ...r.laterMentions.map(e => pair({ earlier: r.t, t: e.t }, e.agent + " mentioned " + r.item + " again to " + r.agent + " · heard " + (e.heard ?? "unknown"))),

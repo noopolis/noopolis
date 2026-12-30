@@ -180,5 +180,5 @@ it("the couple view and minute grid agree about explicit idle labels and tasks w
   const display = observerTimeline(run);
   expect(display.minutes[0]?.actors.map(a => a.busy)).toEqual([0, 30, 0]);
   expect(display.summary.householdPairs.find(p => p.first === "p" && p.second === "q")?.sameRoom)
-    .toEqual({ bothActive: 0, oneActive: 30, neitherShown: 0 });
+    .toEqual({ approaching: 0, bothActive: 0, oneActive: 30, neitherShown: 0 });
 });

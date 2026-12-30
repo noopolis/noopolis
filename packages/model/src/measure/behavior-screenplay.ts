@@ -1,3 +1,4 @@
+import { indoorApproaches } from "./indoor-approaches.ts";
 import { bodyCoverage } from "./body-intervals.ts";
 // Stage directions and observable or diagnostic screenplays for a run.
 import { ATTEMPT_VERBS, awakeIdleGaps, traceStart } from "./activity-evidence.ts";
@@ -90,12 +91,14 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
 
   if (slice.observableOnly && trace.body && trace.simSecondsPerTick) {
     const start = traceStart(trace), step = trace.simSecondsPerTick;
+    const underway = indoorApproaches(trace).flatMap(r => r.windows);
     const last = new Map<string, BodySpan>();
     const show = (span: BodySpan, t: number, detail: string) => {
       const place = span.place || (span.activity === "walking" ? "en route" : "unknown");
       if (!inWindow(t, place)) return;
       const at = [place, area(span.room, span.zone)].filter(Boolean).join("/");
-      const state = span.sleeping ? "asleep" : span.activity || "no activity shown";
+      const crossing = underway.some(w => w.agent === span.agent && w.t <= t && t < w.until);
+      const state = crossing ? "destination shown during indoor travel" : span.sleeping ? "asleep" : span.activity || "no activity shown";
       const status = span.activity === "walking" && span.stationary ? ", no measured movement" + (span.navigation ? " (" + span.navigation + ")" : "") : "";
       lines.push({ participants: [span.agent], t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}${status}*` });
     };
@@ -121,7 +124,7 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
     const order = s.seq ?? 0;
     if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + area(s.room, s.spot) : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
-    else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.room === "open room" && slice.observableOnly ? area(s.room, s.spot) : s.spot}] *${s.agent} walks to ${s.spot}*` });
+    else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.room === "open room" && slice.observableOnly ? area(s.room, s.spot) : s.spot}] *${s.agent} walks to ${s.spot}${slice.observableOnly && s.travelSec ? " (" + s.travelSec + "s planned)" : ""}*` });
     else if (s.kind === "arrive" && s.t !== startT) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
     else if (s.kind === "go") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
     else if (s.kind === "encounter") {

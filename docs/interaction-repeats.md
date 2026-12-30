@@ -241,3 +241,20 @@ The [listener audit](../packages/model/src/measure/behavior-audit.ts) now includ
 In isolated replays we reconstructed each task at its first conflicting transfer, supplied the other person and item, then instructed the actor to resume seven seconds later. All nine paused, retained their balance and completed once. Nine missing-item controls left the original work running. Whether a person chooses to return remains an open question. Across these 55 recordings the revised gates caught 1,751 out of 1,751 injected faults with clean, available comparisons. Another 809 lacked a clean comparison and 465 lacked a suitable event. All 235 applicable neutral changes preserved the checks, with 150 unavailable.
 
 **Plan before sampling V61.** Compare V60 (`50ca7fd07`) with V61 (`069cb5f6c`) using the box and tape fixture for both, 09:20–09:58, `almagro-basket-33`. Keep the first sealed recording on each side. Run two fresh readers in each of the activity and spoken views in opposite orders. Inspect offers, receipts, tasks interrupted for them, time remaining and actual resumptions. If the scene produces no such opportunity, leave the natural return question open.
+
+### Were they actually standing there?
+
+[Recorded body spans](../packages/model/src/measure/fixture-overlap.ts) confirmed both activities throughout 177 overlaps at a fixture, 34,401 seconds summed across pairs. There were 102 at tables, 25 at sofas, 23 at windows, ten at pencils, five each at the bed, fridge and book, and two at desks. All five pairs of readers used distinct book IDs. Overlap of a label alone cannot establish competition. Now we count joint frames only within the overlap. A missing frame earlier in a long meal cannot invalidate a later sighting.
+
+**Indoor travel.** A person appears at the destination in the first frame of a timed move. In the first 55 recordings 2,644 moves had an explicit duration. The frame stream captured 26,355 of 26,440 planned seconds, with 16 moves cut off at the end. Another 990 changes of spot had no duration. No direct offers to a moving recipient or verified early physical actions occurred during these timers. A constructed tea handoff tests both an on-time pickup and an early one. The [new check](../packages/model/src/measure/indoor-approaches.ts) records the prior frame and the frame at the timer end independently. Neither the timer nor the reported room establishes a position along the route.
+
+Using the common household roster, 14,842 of 454,725 seconds with an awake pair shown together at home included one or both approaching. For Mara and Julián that was 2,051 of 67,763. The room totals remain comparable to the [earlier table](#repeating-the-reading-for-mara-and-julián). The revised minute view separates the following time from that table's activity columns. It leaves empty frames missing and counts simultaneous approaches once per pair.
+
+| Recorded together, seconds | Original 1 | V33 1 | Original 2 | V33 2 |
+|---|---:|---:|---:|---:|
+| At least one approaching | 10 | 72 | 20 | 45 |
+| Both otherwise active | 0 | 694 | 0 | 196 |
+| One otherwise active | 79 | 532 | 360 | 748 |
+| Neither shown active or approaching | 866 | 55 | 977 | 456 |
+
+The original two versions may have unrecorded movement. Keep long gaps in measured activity visible even when part of a gap is planned travel. Twelve of the 591 longest gaps of at least two minutes per actor and recording contained such travel. In all 217 instances of a speech-only decision soon after a change of spot, none was identified as starting during a declared crossing. A new test separates the remaining timer from observed inactivity if a reply occurs mid-walk.

@@ -40,3 +40,12 @@ it("does not bridge a blind stretch, assume the destination or resolve a conditi
     expect(report([span(1, 160)], { ...promise, text }).outsidePlans).toEqual([]);
   }
 });
+
+it("keeps a reply during an indoor crossing out of idle time and preserves the prompt clock", () => {
+  for (const [next, idle, crossing] of [[17, 6, 5], [8, 0, 2]] as const) {
+    const t = buildBehaviorTrace({ worldEvents: [row(0, "arrive"), { ...cue, durationSec: 10 }, hear, promise, row(next, "wake")],
+      simSecondsPerTick: 1, durationSec: 160, body: { frames: 160, spans: [span(1, 160)] } });
+    expect(auditBehavior(t).review.conversationAfterMove[0]).toMatchObject({
+      nextPromptSec: next - 6, stillSec: idle, remaining: 5, approachSec: crossing });
+  }
+});

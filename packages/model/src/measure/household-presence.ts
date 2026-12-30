@@ -1,3 +1,4 @@
+import { indoorApproaches, type Approach } from "./indoor-approaches.ts";
 import { showsActivity } from "./body-intervals.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, SenseEvent } from "./behavior-types.ts";
@@ -13,10 +14,10 @@ function location(span: BodySpan | undefined, home: string) {
 
 /** The body after one frame owns the half-open interval up to the next
  * frame. A hole in either track must break the observation. */
-function* windows(trace: BehaviorTrace, members: string[]) {
+function* windows(trace: BehaviorTrace, members: string[], extra: number[] = []) {
   const frames = trace.body?.spans ?? [], step = trace.simSecondsPerTick;
   const relevant = frames.filter(f => members.includes(f.agent)).sort((a, b) => a.begin - b.begin);
-  const bounds = new Set([0, trace.durationSec]);
+  const bounds = new Set([0, trace.durationSec, ...extra]);
   if (step) for (const f of relevant) {
     for (const t of [f.begin, f.end]) if (t > 0 && t * step < trace.durationSec) bounds.add(t * step);
   }
@@ -76,14 +77,15 @@ export function householdPresence(trace: BehaviorTrace) {
   }));
 }
 
-type Visit = { from: number; until: number; room: string; withActivitySec: number };
+type Visit = { from: number; until: number; room: string; withActivitySec: number; approachSec: number };
 
-function add(list: Visit[], from: number, until: number, room: string, active: boolean) {
-  const last = list.at(-1), seconds = active ? until - from : 0;
+function add(list: Visit[], from: number, until: number, room: string, active: boolean, approaching = false) {
+  const last = list.at(-1), seconds = active ? until - from : 0, approachSec = approaching ? until - from : 0;
   if (last && last.room === room && last.until === from) {
     last.until = until;
     last.withActivitySec += seconds;
-  } else list.push({ from, until, room, withActivitySec: seconds });
+    last.approachSec += approachSec;
+  } else list.push({ from, until, room, withActivitySec: seconds, approachSec });
 }
 
 /** Keep the previous position up to the observation, then apply earlier
@@ -150,14 +152,18 @@ function afterQuietMinute(trace: BehaviorTrace, first: string, second: string, v
 
 /** Physical opportunity to interact at home, counted once per pair. A shared
  * room need not imply shared attention. An empty activity can be quiet time. */
-export function householdPairs(trace: BehaviorTrace) {
+export function householdPairs(trace: BehaviorTrace, approaches: Approach[] = indoorApproaches(trace)) {
   const start = traceStart(trace), step = trace.simSecondsPerTick ?? 1;
   return (trace.households ?? []).flatMap(({ home, members }) =>
     members.flatMap((first, i) => members.slice(i + 1).map(second => {
       const seconds = { missing: 0, sleeping: 0, outsideHome: 0, differentRooms: 0, sameRoom: 0 };
-      const sameRoom = { bothActive: 0, oneActive: 0, neitherShown: 0 };
+      const sameRoom = { approaching: 0, bothActive: 0, oneActive: 0, neitherShown: 0 };
+      const movement = approaches.filter(a => a.agent === first || a.agent === second).flatMap(a => a.windows);
+      const bounds = movement.flatMap(r => [r.t - start, r.until - start]);
+      const approaching = (id: string, time: number) => movement.some(w => w.agent === id && w.t <= time && time < w.until);
+      const approach = { firstOnly: 0, secondOnly: 0, both: 0 };
       const visits: Visit[] = [], withoutActivity: Visit[] = [];
-      for (const { from, until, at } of windows(trace, [first, second])) {
+      for (const { from, until, at } of windows(trace, [first, second], bounds)) {
         const a = at(first), b = at(second), n = until - from;
         if (!a || !b) { seconds.missing += n; continue; }
         if (a.sleeping || b.sleeping) { seconds.sleeping += n; continue; }
@@ -168,13 +174,17 @@ export function householdPairs(trace: BehaviorTrace) {
         else {
           seconds.sameRoom += n;
           const active = showsActivity(a) || showsActivity(b);
-          if (showsActivity(a) && showsActivity(b)) sameRoom.bothActive += n;
+          const leftMoving = approaching(first, start + from), rightMoving = approaching(second, start + from);
+          if (leftMoving || rightMoving) {
+            sameRoom.approaching += n;
+            approach[leftMoving && rightMoving ? "both" : leftMoving ? "firstOnly" : "secondOnly"] += n;
+          } else if (showsActivity(a) && showsActivity(b)) sameRoom.bothActive += n;
           else if (active) sameRoom.oneActive += n;
           else {
             sameRoom.neitherShown += n;
             add(withoutActivity, from, until, a.room, false);
           }
-          add(visits, from, until, a.room, active);
+          add(visits, from, until, a.room, active && !leftMoving && !rightMoving, leftMoving || rightMoving);
         }
       }
       function longest(rows: Visit[]) {
@@ -190,11 +200,12 @@ export function householdPairs(trace: BehaviorTrace) {
             waits: trace.action.filter(e => e.verb === "wait" && e.ok && inside(e)).length };
         }
         const t = earlier + Math.floor((end - earlier - 1) / step) * step;
-        return { earlier, t, clock: formatClock(earlier), seconds: end - earlier, room: v.room, withActivitySec: v.withActivitySec,
+        return { earlier, t, clock: formatClock(earlier), seconds: end - earlier, room: v.room, withActivitySec: v.withActivitySec, approachSec: v.approachSec,
           startsAtOpening: v.from === 0, reachesCutoff: v.until === trace.durationSec, first: events(first), second: events(second) };
       }
-      return { home, first, second, seconds, sameRoom, visits: visits.length,
-        afterQuietMinute: afterQuietMinute(trace, first, second, visits),
+      return { home, first, second, seconds, sameRoom, approach, visits: visits.length,
+        afterQuietMinute: afterQuietMinute(trace, first, second, visits).map(w => ({ ...w,
+          approaching: movement.some(m => m.t < w.t && w.t < m.until) })),
         longestTogether: longest(visits), longestNoActivity: longest(withoutActivity) };
     })));
 }

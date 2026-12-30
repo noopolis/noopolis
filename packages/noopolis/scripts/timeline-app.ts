@@ -61,7 +61,7 @@ export function timelineApp() {
   for (const [key, p] of roster) occupants.add(new Option(p.first + " & " + p.second + " · " + p.home, key));
   const sharedIndex = metrics.length;
   if (roster.size) metrics.push({ title: "Awake in the same room",
-    note: "Seconds awake in the same room at home, out of time with known status for both residents. A shared room can include separate activities.",
+    note: "Seconds awake in the same room at home, out of time with known status for both residents. The frame shows the destination from the start of indoor travel.",
     values: (s: Summary) => {
       const p = residents(s);
       return p ? [p.seconds.sameRoom, s.seconds - p.seconds.missing] : [0, 0];
@@ -80,10 +80,10 @@ export function timelineApp() {
   };
   const refusals = (n: number) => n + (n === 1 ? " refusal" : " refusals");
   const paint = (p: Person, seconds: number) => p.refusals ? "refused" : p.observed < seconds ? "gap" :
-    p.lines ? "spoken" : p.stationary && p.stationary >= p.walking ? "stopped" : p.walking ? "away" : p.busy ? "active" : p.asleep ? "asleep" : "quiet";
+    p.lines ? "spoken" : p.stationary && p.stationary >= p.walking ? "stopped" : p.walking || p.approaching ? "away" : p.busy ? "active" : p.asleep ? "asleep" : "quiet";
   const describe = (p: Person, seconds: number) => [p.places.join(" → "), p.activities.join(", "),
     p.observed < seconds ? (seconds - p.observed) + "s missing" : "", p.asleep ? p.asleep + "s sleeping" : "",
-    p.busy ? p.busy + "s activity" : "", p.walking ? p.walking + "s walking" : "", p.stationary ? p.stationary + "s stopped en route" : "",
+    p.approaching ? p.approaching + "s indoor travel (timer, destination shown)" : "", p.busy ? p.busy + "s activity" : "", p.walking ? p.walking + "s walking" : "", p.stationary ? p.stationary + "s stopped en route" : "",
     p.lines + " lines (" + p.words + " words)", p.wakes + " prompts", p.waits + " waits", refusals(p.refusals)].filter(Boolean).join(" · ");
   const chart = () => {
     const host = get("compare"), choice = metrics[metric.selectedIndex];
@@ -94,9 +94,10 @@ export function timelineApp() {
     const p = together && residents(picked().summary);
     const detail = p ? " Selected recording · " + p.seconds.sleeping + "s at least one asleep · " + p.seconds.outsideHome
       + "s outside or at the door · " + p.seconds.differentRooms + "s in different rooms · " + p.seconds.missing
-      + "s unknown. In the same room, both show activity for " + p.sameRoom.bothActive + "s, one for " + p.sameRoom.oneActive
+      + "s unknown. The same room includes " + p.sameRoom.approaching + "s of declared indoor travel. Otherwise both show activity for " + p.sameRoom.bothActive + "s, one for " + p.sameRoom.oneActive
       + "s and neither for " + p.sameRoom.neitherShown + "s. After a minute together without either starting a line, "
-      + p.afterQuietMinute.length + " prompts, " + p.afterQuietMinute.filter(w => w.waited).length + " recorded waits and "
+      + p.afterQuietMinute.length + " prompts (" + p.afterQuietMinute.filter(w => w.approaching).length + " during indoor travel), "
+      + p.afterQuietMinute.filter(w => w.waited).length + " recorded waits and "
       + p.afterQuietMinute.filter(w => w.spoke).length + " spoken starts. Other people may be talking." : "";
     get("guide").textContent = choice.note + detail;
     const row = (label: string, [num = 0, den = 0]: number[], i?: number) => {

@@ -1,3 +1,4 @@
+import { indoorApproaches, offersDuringApproach } from "./indoor-approaches.ts";
 import { afterMeals } from "./after-meals.ts";
 import { visitorPauses } from "./visitor-pauses.ts";
 import { wordAccess } from "./word-access.ts";
@@ -259,30 +260,35 @@ export function auditBehavior(input: BehaviorTrace) {
   const coverage = bodyCoverage(input), trace = coverage.trace;
   const turns = decisionEvidence(trace), tasks = activityEvidence(trace);
   const waits = byAgent(trace.action.filter(a => a.verb === "wait" && a.ok));
+  const approaches = indoorApproaches(trace), walking = approaches.flatMap(r => r.windows);
   const gaps = awakeIdleGaps(trace).map(gap => {
     const marks = waits.get(gap.agent)?.filter(w => w.t >= gap.fromSec && w.t < gap.fromSec + gap.seconds) ?? [];
-    return { ...gap, intentionalWaits: marks.length, reasons: tally(marks.map(w => w.reason || "(unspecified)")) };
+    const approachSec = walking.reduce((n, w) => w.agent === gap.agent ? n +
+      Math.max(0, Math.min(gap.fromSec + gap.seconds, w.until) - Math.max(gap.fromSec, w.t)) : n, 0);
+    return { ...gap, approachSec, intentionalWaits: marks.length, reasons: tally(marks.map(w => w.reason || "(unspecified)")) };
   });
   const attempted = trace.action.filter(a => ATTEMPT_VERBS.has(a.verb));
   const conversation = conversationEvidence(trace), body = trace.body;
   const deliberations = trace.mind.filter(m => m.kind === "deliberation");
   const transfers = transferEvidence(trace), texts = textEvidence(trace);
   const itemHistory = followItems(trace, transfers.records), checkout = checkoutEvidence(trace);
+  const context = handoffContext(trace, transfers);
   const available = presentedGroceries(trace, conversation.directed, texts);
   return {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: indoorWalks(trace, conversation.directed),
+    review: { ...reviewOpportunities(trace), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
+      ...indoorWalks(trace, conversation.directed), approaches, offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), equipmentWaits: equipmentWaits(trace), drinks: afterDrinks(trace),
       counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
-      households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
+      households: householdPresence(trace), householdPairs: householdPairs(trace, approaches), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       doorstepAccounts: doorstepAccounts(trace, transfers), receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
-      handoffContext: handoffContext(trace, transfers), fixtures: fixtureOverlap(trace, tasks),
+      handoffContext: context, fixtures: fixtureOverlap(trace, tasks),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,
     transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,

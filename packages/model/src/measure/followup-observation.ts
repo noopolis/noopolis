@@ -39,7 +39,7 @@ export function outsidePlans(trace: BehaviorTrace) {
   });
 }
 
-/** A conversational turn after arriving at a new spot can displace the next physical decision.
+/** A conversational turn after choosing a new spot can displace the next physical decision.
  * Measure the subsequent wait for an opportunity to act. A silence or long dwell can be intentional.
  * Use observed turns and frames, independently of the scheduler's internal timers. */
 export function conversationAfterMove(trace: BehaviorTrace) {
@@ -57,6 +57,7 @@ export function conversationAfterMove(trace: BehaviorTrace) {
     if (trace.state.some(e => e.agent === agent && later(e, move) && later(turn, e)
         && ["go", "arrive", "spot", "sleep"].includes(e.kind))) continue;
     const until = next?.t ?? end;
+    const remaining = move.initial || !move.travelSec ? null : Math.max(0, move.t + move.travelSec - line.t);
     const spans = (trace.body?.spans ?? []).filter(b => b.agent === agent && start + b.end * step > line.t
       && start + b.begin * step < until).sort((a, b) => a.begin - b.begin);
     let through = line.t;
@@ -65,8 +66,10 @@ export function conversationAfterMove(trace: BehaviorTrace) {
           || ![b.zone, b.room].includes(move.room || move.spot)) break;
       through = Math.min(start + b.end * step, until);
     }
+    const approachSec = Math.min(remaining ?? 0, through - line.t);
     rows.push({ agent, place: move.place, room: move.room, spot: move.spot, earlier: move.t, startClock: move.clock,
-      t: line.t, clock: line.clock, until, stillSec: through - line.t, observedAfterSec: until - line.t,
+      remaining, approachSec,
+      t: line.t, clock: line.clock, until, stillSec: through - line.t - approachSec, observedAfterSec: until - line.t,
       nextPromptSec: next ? until - line.t : null, censored: !next });
   }
   return rows;
