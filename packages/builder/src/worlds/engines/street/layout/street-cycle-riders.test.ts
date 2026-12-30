@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { worldUnitsPerMeter } from "@noopolis/model";
+import { CITY_UNIT, worldUnitsPerMeter } from "@noopolis/model";
 import { CYCLE_ROW_STRIDE } from "../../../core/index.ts";
+import { RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
+import { boxOverlap } from "./street-car-following.ts";
 import { placeRiders } from "./street-cycle-riders.ts";
+import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
+import { crowdClock } from "./street-walk-pace.ts";
 
 const bounds = [-100, 100, -100, 100] as const;
 const run = (rows: number[], maxTotal = 1000, clock = 0) => {
@@ -112,4 +116,62 @@ it("leaves space at a junction and between links that share a lane", () => {
       expect(neighbours).toBeLessThan(2);
     }
   }
+});
+
+it("gives road traffic the same library-spaced cyclist places in Detailed look and re-warms when library toggles", () => {
+  const scale = 0.73, dm = 1 / CITY_UNIT, laneZ = 0.56 * scale;
+  const all = [-10_000, 10_000, -10_000, 10_000] as const;
+  const nodes: number[] = [], links: number[] = [];
+  for (let i = 0; i <= 10; i++) {
+    nodes.push(i * 50, 0);
+    if (i) links.push(i - 1, i);
+  }
+  const mkRoadView = () => buildSessionRoadTraffic({ road: { nodes: nodes.join(","), links: links.join(",") } })!;
+  const fixedView = mkRoadView(), staleView = mkRoadView(), toggleView = mkRoadView();
+  const flow = { from: 0, every: 60, counts: { car: Array.from({ length: 16 }, () => 40) } };
+  // Three slots on one link: library=true merges and spaces them differently from library=false.
+  const cycleLinks = [0, 1, 2].flatMap((slot) => [120, laneZ, 360, laneZ, 12, 0, 0, 0, slot]);
+  const hitsAt = (cars: readonly RoadTrafficPose[], riders: readonly [number, number, number][]): number => {
+    let n = 0;
+    for (const car of cars) {
+      const ch = car.heading ?? 0, cx = car.at![0]!, cz = car.at![2]!, cc = Math.cos(ch), cs = Math.sin(ch);
+      for (const [rx, rz, rh] of riders) {
+        if (boxOverlap(cx, cz, cc, cs, 4.5 * dm / 2, 1.88 * dm / 2, rx, rz, Math.cos(rh), Math.sin(rh), 1.75 * dm / 2, .56 * dm / 2, 0) > 1e-6) n++;
+      }
+    }
+    return n;
+  };
+  const ridersAt = (clock: number, library: boolean): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    placeRiders({ rows: cycleLinks, bounds: all, clock, residentScale: RESIDENT_SCALE, y: ROAD_Y, library, maxTotal: 20000 }, (at) => out.push([at[0]!, at[2]!, at[3]!]));
+    return out;
+  };
+  const fixedClock = roadClock(), staleClock = roadClock();
+  let passed = false, staleHits = 0;
+  for (let frame = 0; frame < 90; frame++) {
+    const t = frame * (1 / 15 / 15), cClock = crowdClock(t, 15);
+    const raw = { renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow }, cycleLinks };
+    const riders = ridersAt(cClock, true);
+    const fixedRoad = fixedClock(raw);
+    const fixedCars = appendRoadTrafficPoses(fixedView, [], { cycleClock: cClock, residentScale: RESIDENT_SCALE, library: true, seed: "town", ...fixedRoad }, all, fixedRoad.tick, scale, "city")
+      .filter((p) => p.id?.startsWith("flow/") && ((p as { alpha?: number }).alpha ?? 1) === 1);
+    for (const car of fixedCars) if (riders.some(([rx]) => Math.abs(car.at![0]! - rx) < 2)) passed = true;
+    expect(hitsAt(fixedCars, riders), `frame ${frame}`).toBe(0);
+    const staleRoad = staleClock(raw);
+    const staleCars = appendRoadTrafficPoses(staleView, [], { cycleClock: cClock, residentScale: RESIDENT_SCALE, library: false, seed: "town", ...staleRoad }, all, staleRoad.tick, scale, "city")
+      .filter((p) => p.id?.startsWith("flow/") && ((p as { alpha?: number }).alpha ?? 1) === 1);
+    staleHits += hitsAt(staleCars, riders);
+  }
+  expect(passed).toBe(true);
+  expect(staleHits).toBeGreaterThan(0);
+
+  // Flipping library from false to true on a paused tick re-warms cars against the spaced riders.
+  const toggleClock = roadClock(), t = 0.5, cClock = crowdClock(t, 15);
+  const raw = { renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow }, cycleLinks };
+  const r1 = toggleClock(raw);
+  appendRoadTrafficPoses(toggleView, [], { cycleClock: cClock, residentScale: RESIDENT_SCALE, library: false, seed: "town", ...r1 }, all, r1.tick, scale, "city");
+  const r2 = toggleClock(raw);
+  const afterToggle = appendRoadTrafficPoses(toggleView, [], { cycleClock: cClock, residentScale: RESIDENT_SCALE, library: true, seed: "town", ...r2 }, all, r2.tick, scale, "city")
+    .filter((p) => p.id?.startsWith("flow/") && ((p as { alpha?: number }).alpha ?? 1) === 1);
+  expect(hitsAt(afterToggle, ridersAt(cClock, true))).toBe(0);
 });

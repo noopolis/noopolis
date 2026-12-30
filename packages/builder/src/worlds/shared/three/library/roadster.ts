@@ -16,9 +16,13 @@ export interface Roadster {
 
 type Piece = Mesh & { material: MeshStandardMaterial };
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
+// Front lamp (glass, shell, rim, bracket) stays rigid in front of the head tube at every size.
+const isFrontLamp = (p: Vector3): boolean => p.y >= .90 && p.y < 1.01 && Math.abs(p.z) < .05
+  && (p.x > .29 || (p.y < .962 && Math.abs(p.z) < .022 && p.x > .22));
 
 // Two step-through sizes share the fork, rims and rack. The post and bottom bracket follow the saddle.
 function fit(p: Vector3, drop: number): void {
+  if (isFrontLamp(p)) return;
   // The city fleet has a 338 mm saddle. Keep the nose and extend the sprung rear above the rack.
   const skirt = clamp((-p.x - .267) / .089) * clamp((p.y - .82) / .105);
   const post = clamp((p.y - .715) / .105) * clamp((p.x + .401) / .03) * clamp(-p.x / .09);
@@ -39,7 +43,7 @@ function colour({ name, color }: MeshStandardMaterial): number[] {
   if (name === "Vulcanite") return [.061, .057, .055];
   if (name === "Black oxide") return [.105, .105, .10];
   if (name === "Lamp glass") return [1, .934, -1.72];
-  if (name === "Ruby lens") return [.86, .06, -1.04];
+  if (name === "Ruby lens") return [.86, .06, -3.04];
   return color.clone().convertLinearToSRGB().toArray();
 }
 
@@ -51,9 +55,11 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
     const { geometry, matrixWorld } = part, points = geometry.getAttribute("position"), directions = geometry.getAttribute("normal");
     const tint = colour(part.material), first = v.length / 6;
     const metal = part.material.name === "Nickel plate" || part.material.name === "Galvanised";
+    const ruby = part.material.name === "Ruby lens";
     normal.getNormalMatrix(matrixWorld);
     for (let i = 0; i < points.count; i++) {
       p.fromBufferAttribute(points, i).applyMatrix4(matrixWorld).sub(origin);
+      const rawY = p.y;
       if (drop !== undefined) fit(p, drop);
       p.multiplyScalar(unit);
       radius = Math.max(radius, p.lengthSq());
@@ -64,6 +70,9 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
       } else if (tint[0] === -1) {
         const dust = .075 * Math.sin(p.x * 91 + p.y * 68 + p.z * 31);
         v.push(p.x, p.y, p.z, -(1 + dust + .18 * clamp(1 - p.y / .4)), 0, 0);
+      } else if (ruby && rawY > .65) {
+        // The reflector on the rear rack stays passive red; only the mudguard lamp glows at night.
+        v.push(p.x, p.y, p.z, tint[0]!, tint[1]!, -3 - tint[2]!);
       } else v.push(p.x, p.y, p.z, tint[0]!, tint[1]!, tint[2]!);
       normals.push(n.x, n.y, n.z);
     }

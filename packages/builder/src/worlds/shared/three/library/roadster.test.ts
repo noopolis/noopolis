@@ -6,6 +6,8 @@ import { loadVehicleFile, vehicleAsset } from "../vehicle-assets.ts";
 import type { Figure } from "./frame.ts";
 import { pedals, requestRoadster, waitingForBike } from "./pedals.ts";
 
+import { loadRoadster } from "./roadster.ts";
+
 it("keeps the same roadster across eight metres and turns its cranks under level pedals", async () => {
   await loadVehicleFile("omafiets-near");
   const mesh = vehicleAsset({ name: "omafiets", unit, section: "body" }, true)!.body;
@@ -80,4 +82,54 @@ it("keeps the same roadster across eight metres and turns its cranks under level
   expect(counts[0]).toBeLessThan(26000);
   expect(counts[1]).toBeLessThan(4500);
   expect(counts[2]).toBeLessThan(2000);
+});
+
+it("keeps the front lamp, rear lamp and rack reflector rigid at every size, with red own-glow on the rear lamp only", async () => {
+  const make = await loadRoadster();
+  const heights = [1.05, .95, .90]; // covers all three roadster sizes (.74, .67, .658)
+  const boxOf = (verts: readonly number[], pick: (x: number, y: number, z: number, r: number, g: number, b: number) => boolean) => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity, count = 0;
+    let minB = Infinity, maxB = -Infinity;
+    for (let i = 0; i < verts.length; i += 6) {
+      const x = verts[i]! / unit, y = verts[i + 1]! / unit, z = verts[i + 2]! / unit;
+      const r = verts[i + 3]!, g = verts[i + 4]!, b = verts[i + 5]!;
+      if (!pick(x, y, z, r, g, b)) continue;
+      count++;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+      minB = Math.min(minB, b); maxB = Math.max(maxB, b);
+    }
+    return { count, minX, maxX, minY, maxY, minZ, maxZ, dx: maxX - minX, dy: maxY - minY, dz: maxZ - minZ, minB, maxB };
+  };
+  for (const level of [0, 1, 2]) {
+    const refs = heights.map(h => {
+      const v = make(h, level).frame.vertices;
+      const frontGlass = boxOf(v, (_x, _y, _z, r, g, b) => r > .95 && g > .9 && b < -1.5 && b > -2.5);
+      const frontRim = boxOf(v, (x, y, z, r, g, b) => x > .32 && y > .90 && y < 1.05 && Math.abs(z) < .06 && r > .09 && r < .12 && g > .09 && b > .09);
+      const rearLamp = boxOf(v, (x, y, _z, r, g) => x < -.9 && y < .65 && r > .8 && g < .1);
+      const rackReflector = boxOf(v, (x, y, _z, r, g) => x < -.8 && y > .65 && r > .8 && g < .1);
+      expect(frontGlass.count, `level ${level} h ${h} glass`).toBeGreaterThan(0);
+      expect(frontGlass.dy, `level ${level} h ${h} glass height`).toBeGreaterThanOrEqual(.07);
+      expect(frontGlass.dy, `level ${level} h ${h} glass height`).toBeLessThanOrEqual(.10);
+      expect(frontGlass.dz, `level ${level} h ${h} glass width`).toBeGreaterThanOrEqual(.07);
+      expect(frontGlass.dz, `level ${level} h ${h} glass width`).toBeLessThanOrEqual(.10);
+      expect(frontGlass.dx, `level ${level} h ${h} glass depth`).toBeLessThan(.055);
+      expect(frontGlass.minX, `level ${level} h ${h} in front of head tube`).toBeGreaterThan(.30);
+      expect(frontGlass.maxY, `level ${level} h ${h} upright`).toBeLessThan(1.005);
+      expect(frontRim.count, `level ${level} h ${h} rim`).toBeGreaterThan(0);
+      expect(frontRim.dy, `level ${level} h ${h} rim height`).toBeLessThanOrEqual(.105);
+      expect(rearLamp.count, `level ${level} h ${h} rear lamp`).toBeGreaterThan(0);
+      expect(rearLamp.maxB, `level ${level} h ${h} rear lamp ownGlow`).toBeLessThan(-2.5);
+      expect(rearLamp.minB, `level ${level} h ${h} rear lamp not coat`).toBeGreaterThan(-4.5);
+      expect(rackReflector.count, `level ${level} h ${h} rack reflector`).toBeGreaterThan(0);
+      expect(rackReflector.minB, `level ${level} h ${h} rack reflector passive`).toBeGreaterThanOrEqual(0);
+      return { frontGlass, frontRim, rearLamp, rackReflector };
+    });
+    for (const part of ["frontGlass", "frontRim", "rearLamp", "rackReflector"] as const) {
+      for (let i = 1; i < refs.length; i++) {
+        expect(refs[i]![part], `level ${level} ${part} rigid across sizes`).toEqual(refs[0]![part]);
+      }
+    }
+  }
 });
