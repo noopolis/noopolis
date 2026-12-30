@@ -14,7 +14,10 @@ test("trunks and crowns share the same light and unlit surfaces dim separately",
   expect(trunk).toContain("towardsLamp");
   expect(trunk).toContain("nearLamp = 1.0 - smoothstep");
   expect(trunk).toContain("spot = nearLamp *");
-  expect(nightFinish("date-palm", "palm_leaves", "foliage")).toEqual(trunk);
+  const crown = nightFinish("date-palm", "palm_leaves", "foliage");
+  expect(crown.endsWith(trunk)).toBe(true);
+  expect(crown).toContain("transmitted");
+  expect(nightFinish("date-palm", "trunk part", "base")).toContain("strand");
   expect(nightFinish("doral-arrival-details", "arrival_palmbark", "arch")).toEqual(trunk);
   expect(nightFinish("doral-arrival-details", "arrival_stampedconcrete", "arrival_road")).toContain("nightMix");
   expect(nightFinish("doral-arrival-houses", "house_stucco", "base")).toContain("uDoralNight");

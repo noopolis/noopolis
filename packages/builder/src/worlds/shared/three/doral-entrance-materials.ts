@@ -136,7 +136,7 @@ export function refineDoralPartMaterials(
       } else if (isGroundPart) {
         mat.envMapIntensity = 0.004;
         if (partId === "doral-arrival-details") {
-          if (/stampedconcrete/.test(name)) mat.envMapIntensity = 0.12;
+          if (/stampedconcrete/.test(name)) mat.envMapIntensity = 0.05;
           else if (/bermudala/.test(name)) mat.color.setRGB(1, 1, 1);
           else if (/coralstone/.test(name)) for (const tex of [mat.map, mat.normalMap]) tex?.repeat.set(2.4, 2.4);
           else if (/mulch/.test(name)) mat.color.multiply(new Color(0.56, 0.78, 0.95));
@@ -208,7 +208,7 @@ export function refineDoralPartMaterials(
       const isGreyRoad = partId === "entrance-paving" && /courtpavers|travertineapron/.test(name);
       const isArrivalRoad = partId === "doral-arrival-details" && /stampedconcrete/.test(name);
       if (isArrivalRoad || isGreyRoad || /house_floor/.test(name)) {
-        mat.normalScale.setScalar(0.055);
+        mat.normalScale.setScalar(isArrivalRoad ? .11 : .055);
         mat.roughness = 0.88;
         mat.envMapIntensity = 0.018;
       }

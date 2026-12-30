@@ -114,9 +114,14 @@ export const DORAL_PLACEMENTS: readonly DoralPlacement[] = [
   { key: "palm-fnt-n", part: "royal-palm-c", pos: b(-6.8, 5.8), rotY: 3.4, scale: 1.04, lean: [-0.02, 0.02], nearDist: 55, midDist: 140, maxDist: 320, phoneMaxLod: "mid", shadowCaster: true },
   // The palms of the photo: trunks read from the photo (in doral-arrival-details), a library crown on each.
   ...DORAL_ARRIVAL_CROWNS.map(([key, part, x, y, z, turn, scale]): DoralPlacement => ({
-    key: `palm-arr-${key}`, part, pos: [x, y, z], rotY: turn, scale, crownOnly: true, nearDist: 27, midDist: 140, maxDist: 320, phoneMaxLod: "mid", shadowCaster: true,
+    key: `palm-arr-${key}`, part, pos: [x, y, z], rotY: turn, scale, scaleXZ: scale * 1.28, crownOnly: true, nearDist: 27, midDist: 140, maxDist: 320, phoneMaxLod: "mid", shadowCaster: true,
   })),
 
+  // The second row stands inside the grass island, behind the measured trunks at the curb.
+  ...([[31.5, 5.75, .91], [34.1, 4.12, .95], [36.45, 3.4, .87], [32.75, -.64, 1.04]] as const).map(([x, z, scale], i): DoralPlacement => ({
+    key: `island-${i}`, part: i % 2 ? "royal-palm-c" : "royal-palm-a", pos: [x, 0, z], rotY: i * 2.21,
+    scale, nearDist: 42, midDist: 96, maxDist: 180, phoneMaxLod: "far", shadowCaster: true,
+  })),
   // Lush backdrop palm treeline behind and flanking the clubhouse (zero lime broadleaf dots!)
   { key: "palm-bg-1", part: "royal-palm-a", pos: b(-63.84, 36.96), rotY: 0.7, scale: 1.24, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
   { key: "palm-bg-2", part: "royal-palm-d", pos: b(-84.96, 21.12), rotY: 2.4, scale: 1.28, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
@@ -127,16 +132,16 @@ export const DORAL_PLACEMENTS: readonly DoralPlacement[] = [
   { key: "palm-bg-7", part: "royal-palm-d", pos: b(-28.0, 42.0), rotY: 0.9, scale: 1.12, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },
   { key: "palm-bg-8", part: "royal-palm-a", pos: b(-26.0, -40.0), rotY: 2.8, scale: 1.14, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },
   // Dense two-tier hedges, tropical bromeliad beds, classical limestone urn planters (kept clear of foreground valet drive!)
-  { key: "hedge-nw-1", part: "doral-hedge", pos: b(-10.8, 16.2), rotY: 0.20, scale: 1, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "hedge-nw-2", part: "doral-hedge", pos: b(-15.5, 15.2), rotY: 0.05, scale: 1, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "hedge-sw-1", part: "doral-hedge", pos: b(-10.8, -16.4), rotY: -0.20, scale: 1, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "hedge-sw-2", part: "doral-hedge", pos: b(-15.5, -15.4), rotY: -0.05, scale: 1, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "hedge-nw-1", part: "doral-hedge", pos: b(-10.8, 16.2), rotY: 0.20, scale: 1.17, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "hedge-nw-2", part: "doral-hedge", pos: b(-15.5, 15.2), rotY: 0.05, scale: 1.17, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "hedge-sw-1", part: "doral-hedge", pos: b(-10.8, -16.4), rotY: -0.20, scale: 1.17, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "hedge-sw-2", part: "doral-hedge", pos: b(-15.5, -15.4), rotY: -0.05, scale: 1.17, nearDist: 50, midDist: 120, maxDist: 240, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
 
-  { key: "bed-nw-1", part: "doral-tropical-bed", pos: b(-8.2, 15.4), rotY: 0.25, scale: 1, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "bed-nw-2", part: "doral-tropical-bed", pos: b(-13.2, 14.4), rotY: 0.12, scale: 1, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "bed-sw-1", part: "doral-tropical-bed", pos: b(-8.2, -15.6), rotY: -0.25, scale: 1, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "bed-sw-2", part: "doral-tropical-bed", pos: b(-13.2, -14.6), rotY: -0.12, scale: 1, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "bed-ne", part: "doral-tropical-bed", pos: b(6.5, 16.0), rotY: -0.22, scale: 1, nearDist: 20, midDist: 110, maxDist: 220, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: true, shadowReceiver: true },
+  { key: "bed-nw-1", part: "doral-tropical-bed", pos: b(-8.2, 15.4), rotY: 0.25, scale: 1.17, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "bed-nw-2", part: "doral-tropical-bed", pos: b(-13.2, 14.4), rotY: 0.12, scale: 1.17, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "bed-sw-1", part: "doral-tropical-bed", pos: b(-8.2, -15.6), rotY: -0.25, scale: 1.17, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "bed-sw-2", part: "doral-tropical-bed", pos: b(-13.2, -14.6), rotY: -0.12, scale: 1.17, nearDist: 22, midDist: 110, maxDist: 220, phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
+  { key: "bed-ne", part: "doral-tropical-bed", pos: b(6.5, 16.0), rotY: -0.22, scale: 1.17, nearDist: 20, midDist: 110, maxDist: 220, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: true, shadowReceiver: true },
 
   { key: "urn-nw", part: "doral-urn-planter", pos: b(-14.2, 8.8, 0.02), rotY: 0, scale: 1.05, nearDist: 65, midDist: 65, maxDist: 180, shadowCaster: true, shadowReceiver: true },
 ];

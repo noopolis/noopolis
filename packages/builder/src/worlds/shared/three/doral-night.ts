@@ -8,6 +8,23 @@ export function outdoorGain(mean: number, glow: number): number {
 
 // A small light aimed up the bark. The fronds transmit some of the light on
 // their lower faces. All instances share the shader and need no extra draws.
+const FRONDS = `
+  float frond = dot(gl_FragColor.rgb, vec3(.2126,.7152,.0722));
+  float veins = dot(diffuseColor.rgb, vec3(.19,.74,.07));
+  float through = max(dot(-normalize(vViewPosition), normalize(uDoralSunDir)), 0.);
+  float leafLight = (.006 + .09 * sqrt(max(veins, 0.))) * (.47 + .53 * through);
+  vec3 transmitted = vec3(.69, 1.06, .30) * leafLight * (1. - uDoralNight);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, frond * vec3(.72, 1.09, .43), .34) + transmitted;
+`;
+
+const FIBRE = `
+  vec3 stump = vDoralWorld * 2.4;
+  float strand = doralNoise(vec2((stump.x + stump.z) * 83., stump.y * 8.));
+  float ring = .82 + .18 * smoothstep(.05, .28, fract(stump.y * 5.2 + .14 * strand));
+  float wood = clamp(dot(gl_FragColor.rgb, vec3(.213,.715,.072)), .006, .14);
+  gl_FragColor.rgb = vec3(1.04,.76,.53) * wood * ring * (.66 + .58 * strand);
+`;
+
 const PALM_LIGHT = `
   vec2 foot = (vDoralWorld.xz + vec2(151.5, 13.5)) * 2.4;
   vec2 lamp = abs(foot - vec2(-4.2, 0.1)) - vec2(0., 5.1);
@@ -42,7 +59,8 @@ const PLASTER = `
 
 export function nightFinish(part: string, name: string, mode: string): string {
   if (part === "miami-sky") return SKYLINE;
-  if (part.includes("palm") || /palm_?bark/.test(name)) return PALM_LIGHT;
+  if (part === "date-palm" && /trunk|wood/.test(name)) return FIBRE + PALM_LIGHT;
+  if (part.includes("palm") || /palm_?bark/.test(name)) return (mode === "foliage" ? FRONDS : "") + PALM_LIGHT;
   if (/house_tile|proshop_terra/.test(name)) {
     return clayRows("vDoralWorld * 2.4", "normalize(cross(dFdx(vDoralWorld), dFdy(vDoralWorld)))", "gl_FragColor.rgb") + PLASTER;
   }
