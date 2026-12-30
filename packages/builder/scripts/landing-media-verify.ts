@@ -1,9 +1,10 @@
 // Pure and ffmpeg-backed verification helpers for landing slideshow videos, posters and traffic traces.
 import { execFile } from "node:child_process";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { cameraPath, easedTravel, type LandingShot } from "./landing-shots.ts";
+import { mp4HeaderDurations } from "./landing-media-mp4.ts";
 import { verifiedStationTrainCoverage, worldMeters } from "./landing-train-dwell.ts";
 import type { TrafficFrame, TrafficSample } from "./landing-traffic-capture.ts";
 
@@ -31,10 +32,13 @@ export const MIN_AERIAL_ROAD_VEHICLE_COVERAGE = 0.0008;
 export const MIN_MOVING_WORLD_METERS = 9.6;
 export const MIN_SILHOUETTE_WORLD_METERS = 2.4;
 
+export const MAX_DURATION_DRIFT_SEC = 0.05;
+
 export type CheckFn = (ok: boolean, source: string, reason: string) => void;
 
 interface StreamProbe {
-  streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number }[];
+  format?: { duration?: string };
+  streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number; duration?: string }[];
   packets?: { pts_time?: string }[];
 }
 
@@ -77,11 +81,12 @@ export function paritySampleIndices(frameCount: number): number[] {
 }
 
 export async function checkVideoEncoding(file: string, shot: LandingShot, check: CheckFn): Promise<number> {
-  const size = (await stat(file)).size;
+  const bytes = await readFile(file);
+  const size = bytes.length;
   check(size > 0 && size <= MAX_VIDEO_BYTES, file, `${size} bytes must be between 1 B and 1.5 MB`);
-  // Inspect packet headers instead of decoding every 1080p frame in ffprobe; pixel decoding runs once in ffmpeg.
+  // Inspect container header durations and packet timestamps without decoding 1080p pixels a second time in ffprobe.
   const { stdout } = await exec("ffprobe", [
-    "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:packet=pts_time",
+    "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,duration:packet=pts_time",
     "-of", "json", file,
   ]);
   const parsed = JSON.parse(stdout) as StreamProbe;
@@ -97,6 +102,32 @@ export async function checkVideoEncoding(file: string, shot: LandingShot, check:
   check(timestamps.length === expectedCount, file, `unexpected frame count ${timestamps.length} (expected ${expectedCount})`);
   const cadence = timestamps.every((time, i) => Number.isFinite(time) && Math.abs(time - i / shot.fps) <= 0.001);
   check(cadence, file, "frame timestamps do not follow the configured cadence");
+  const packetSec = timestamps.length > 0 ? (timestamps.at(-1)! - timestamps[0]!) + 1 / shot.fps : 0;
+  check(
+    Math.abs(packetSec - shot.durationSec) <= MAX_DURATION_DRIFT_SEC,
+    file,
+    `packet duration ${packetSec.toFixed(3)}s does not match wanted ${shot.durationSec.toFixed(3)}s`,
+  );
+  const headerDurations: [string, number][] = [];
+  if (parsed.format?.duration !== undefined) headerDurations.push(["format", Number(parsed.format.duration)]);
+  if (video?.duration !== undefined) headerDurations.push(["stream", Number(video.duration)]);
+  if (file.endsWith(".mp4")) {
+    const boxes = mp4HeaderDurations(bytes);
+    for (const box of ["mvhd", "tkhd", "mdhd"] as const) {
+      check(Number.isFinite(boxes[box]), file, `missing MP4 ${box} duration header`);
+    }
+    for (const [box, sec] of Object.entries(boxes)) headerDurations.push([box, sec]);
+  }
+  check(headerDurations.length > 0, file, "missing container duration header");
+  for (const [label, headerSec] of headerDurations) {
+    check(
+      Number.isFinite(headerSec) &&
+        Math.abs(headerSec - shot.durationSec) <= MAX_DURATION_DRIFT_SEC &&
+        Math.abs(headerSec - packetSec) <= MAX_DURATION_DRIFT_SEC,
+      file,
+      `${label} header duration ${headerSec.toFixed(3)}s disagrees with wanted ${shot.durationSec.toFixed(3)}s / packets ${packetSec.toFixed(3)}s`,
+    );
+  }
   return size;
 }
 

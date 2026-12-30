@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFile, mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,19 +63,45 @@ async function zeroNonKeyPacket(mp4File: string): Promise<void> {
   }
 }
 
-test("check-landing-media passes good current flyover footage and rejects mismatched clips, broken posters, wrong encoding and damaged packets", { timeout: 90000 }, async (t) => {
+async function rewriteMp4HeaderSeconds(mp4File: string, seconds: number, allBoxes: boolean): Promise<void> {
+  const buf = Buffer.from(await readFile(mp4File));
+  const mvhd = buf.indexOf(Buffer.from("mvhd"));
+  assert.ok(mvhd >= 4 && buf[mvhd + 4] === 0, "expected version-0 mvhd box");
+  const movieTs = buf.readUInt32BE(mvhd + 16);
+  buf.writeUInt32BE(Math.round(seconds * movieTs), mvhd + 20);
+  if (allBoxes) {
+    const tkhd = buf.indexOf(Buffer.from("tkhd"));
+    assert.ok(tkhd >= 4 && buf[tkhd + 4] === 0, "expected version-0 tkhd box");
+    buf.writeUInt32BE(Math.round(seconds * movieTs), tkhd + 24);
+    const mdhd = buf.indexOf(Buffer.from("mdhd"));
+    assert.ok(mdhd >= 4 && buf[mdhd + 4] === 0, "expected version-0 mdhd box");
+    const mediaTs = buf.readUInt32BE(mdhd + 16);
+    buf.writeUInt32BE(Math.round(seconds * mediaTs), mdhd + 20);
+    const elst = buf.indexOf(Buffer.from("elst"));
+    if (elst >= 4 && buf[elst + 4] === 0 && buf.readUInt32BE(elst + 8) >= 1) {
+      buf.writeUInt32BE(Math.round(seconds * movieTs), elst + 12);
+    }
+  }
+  await writeFile(mp4File, buf);
+}
+
+test("check-landing-media passes good current flyover footage and rejects mismatched clips, broken posters, wrong headers, cut clips and damaged packets", { timeout: 90000 }, async (t) => {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "noopolis-check-media-"));
   t.onTestFinished(async () => {
     await rm(scratch, { recursive: true, force: true });
   });
 
-  const [badPairDir, badPostersDir, wrongPostersDir, damagedDir] = await Promise.all([
+  const [badPairDir, badPostersDir, wrongPostersDir, damagedDir, wrongMvhdDir, wrongAllHeadersDir, cutClipDir] = await Promise.all([
     mkdtemp(path.join(scratch, "bad-pair-")),
     mkdtemp(path.join(scratch, "bad-posters-")),
     mkdtemp(path.join(scratch, "wrong-posters-")),
     mkdtemp(path.join(scratch, "damaged-packet-")),
+    mkdtemp(path.join(scratch, "wrong-mvhd-")),
+    mkdtemp(path.join(scratch, "wrong-all-headers-")),
+    mkdtemp(path.join(scratch, "cut-clip-")),
   ]);
   const corruptVideo = path.join(scratch, "corrupt.mp4");
+  const parisMp4Bytes = await readFile(path.join(goodMedia, "paris-eiffel.mp4"));
   await Promise.all([
     copyShotFiles(badPairDir, "paris-eiffel").then(() =>
       copyFile(path.join(goodMedia, "amsterdam-canals.mp4"), path.join(badPairDir, "paris-eiffel.mp4")),
@@ -89,6 +115,11 @@ test("check-landing-media passes good current flyover footage and rejects mismat
       copyFile(path.join(goodMedia, "amsterdam-canals.webp"), path.join(wrongPostersDir, "paris-eiffel.webp")),
     ])),
     copyShotFiles(damagedDir, "paris-eiffel").then(() => zeroNonKeyPacket(path.join(damagedDir, "paris-eiffel.mp4"))),
+    copyShotFiles(wrongMvhdDir, "paris-eiffel").then(() => rewriteMp4HeaderSeconds(path.join(wrongMvhdDir, "paris-eiffel.mp4"), 3, false)),
+    copyShotFiles(wrongAllHeadersDir, "paris-eiffel").then(() => rewriteMp4HeaderSeconds(path.join(wrongAllHeadersDir, "paris-eiffel.mp4"), 30, true)),
+    copyShotFiles(cutClipDir, "paris-eiffel").then(() =>
+      writeFile(path.join(cutClipDir, "paris-eiffel.mp4"), parisMp4Bytes.subarray(0, Math.floor(parisMp4Bytes.length * 0.9))),
+    ),
     writeFile(corruptVideo, "ZZZZ"),
   ]);
 
@@ -131,6 +162,27 @@ test("check-landing-media passes good current flyover footage and rejects mismat
   await verifyShotMedia(paris, damagedDir, record(damagedErrors));
   assert.match(damagedErrors.join("\n"), /decoded 239 frames \(expected 240\)/);
   assert.match(damagedErrors.join("\n"), /WebM \(240\) and MP4 \(239\) frame counts differ/);
+
+  // Wrong MP4 container headers (both standalone mvhd=3s and all mvhd/tkhd/mdhd/elst=30s) and cut clips must fail.
+  const wrongMvhdErrors: string[] = [];
+  await checkVideoEncoding(path.join(wrongMvhdDir, "paris-eiffel.mp4"), paris, record(wrongMvhdErrors));
+  assert.match(wrongMvhdErrors.join("\n"), /mvhd header duration 3\.000s disagrees with wanted 10\.000s \/ packets 10\.000s/);
+
+  const wrongAllErrors: string[] = [];
+  await verifyShotMedia(paris, wrongAllHeadersDir, record(wrongAllErrors));
+  assert.match(wrongAllErrors.join("\n"), /mvhd header duration 30\.000s disagrees with wanted 10\.000s \/ packets 10\.000s/);
+  assert.match(wrongAllErrors.join("\n"), /tkhd header duration 30\.000s disagrees/);
+  assert.match(wrongAllErrors.join("\n"), /mdhd header duration 30\.000s disagrees/);
+  assert.match(wrongAllErrors.join("\n"), /elst header duration 30\.000s disagrees/);
+
+  const cutErrors: string[] = [];
+  let cutRejected = false;
+  try {
+    await verifyShotMedia(paris, cutClipDir, record(cutErrors));
+  } catch {
+    cutRejected = true;
+  }
+  assert.ok(cutRejected || cutErrors.length > 0, "a truncated clip must fail verification");
 });
 
 test("check-landing-media requires traffic trace for berlin-alexanderplatz and uses world travel for moving cameras", { timeout: 30000 }, async (t) => {
