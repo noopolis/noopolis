@@ -14,7 +14,7 @@ rim = "#a19f9c"
 aluminium = "#bcbab6"
 chrome = "#e2e8eb"
 blue = "#0755a3"
-plate = "#f3cc63"
+plate = "#edece5"
 
 
 def edge(w, h, r, count):
@@ -144,12 +144,3 @@ def step(m, x, level, z, length, width):
     if m.detail == 3:
         for j in range(4):
             m.box(steel, (x,level+.033,z+width*(j-1.5)/5), (length-.005,.009,.012))
-
-
-def mirror(m, x, y, hand, width):
-    z = hand*(width+.117)
-    m.tube(black,(x-.1,y-.14,hand*(width-.05)),(x,y-.087,z),.023,10)
-    pad(m, black,(x,y,z),(.145,.26,.139),.046)
-    m.end(steel,x-.074,y+.021,z,.113,.171)
-    m.end("#9daab4",x-.074,y-.081,z,.11,.027)
-    m.side(amber,x,y-.027,z+.072*hand,.079,.023)

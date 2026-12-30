@@ -1,50 +1,16 @@
-"""Use the road SUV's actual panels and seating for the local patrol."""
-import json
-from pathlib import Path
-import subprocess
+"""The local patrol retains the road car panels, doors and windows."""
 from collections import defaultdict
 
 from fleet_rescue import letters
-from service_parts import (add_wheels, white, red, blue, seal, steel, coal, black, lightbar,
-                           chrome, amber, aluminium, rubber, plate)
+from service_cab import split, donor
+from service_parts import add_wheels, white, blue, seal, black, lightbar, chrome
 
 silver = "#bdc3c6"
-trim = "#222427"
-paints = {
-    "trim":trim, "rubber":rubber, "interior":coal, "lining":"#6a6b68", "plastic":coal,
-    "steel":steel, "chrome":aluminium, "suede":"#454748", "welt":trim, "webbing":black,
-    "dash":"#36383a", "mirror":"#969d9e", "taillight":"brake", "headlight":"head",
-    "plate_yellow":plate, "red":red, "reverse":white, "amber":amber, "lens":"glass",
-    "carpet":black, "screen":"#415e65", "bowl":chrome, "bulb":"head", "bowl_amber":amber,
-    "window":"cabglass", "glass":"cabglass", "bowl_dark":trim, "piping":coal, "print":white,
-    "needle":red, "dial":black,
-}
-
-
-def split(poly, axis, position):
-    """Split the metal itself at a stripe. Two coplanar sheets would flicker."""
-    if not poly:
-        return [], []
-    left, right = [], []
-    a = poly[-1]
-    for b in poly:
-        low, high = a[axis]-position, b[axis]-position
-        if low*high < 0:
-            t = low/(low-high)
-            cut = tuple(x+(y-x)*t for x,y in zip(a,b))
-            left.append(cut)
-            right.append(cut)
-        if high <= 0:
-            left.append(b)
-        if high >= 0:
-            right.append(b)
-        a = b
-    return left,right
 
 
 def stripe(m, poly):
-    # The silver rectangles break the edge of the continuous blue band.
-    for y,paint in ((.602,silver),(1.01,blue),(3,silver)):
+    # Cut a single reflective line into the paint. It follows the door curvature.
+    for y,paint in ((.602,silver),(.978,blue),(.993,white),(3,silver)):
         band,poly=split(poly,1,y)
         if len(band)>2:
             m.face(paint,band)
@@ -111,25 +77,16 @@ class Surface:
 
 
 def patrol(m, scratch, level):
-    script=Path(__file__).parent.parent/"scripts/service-shell.ts"
-    data=scratch/"patrol.json"
-    subprocess.run(["node",str(script),level,str(data)],check=True)
     skin,hood=Surface(),Surface()
-    for name,part in json.loads(data.read_text()).items():
-        points=list(zip(*[iter(part["p"])]*3))
-        for i,j,k in zip(*[iter(part["i"])]*3):
-            tri=[points[i],points[j],points[k]]
-            if name=="paint":
-                panels(m,tri)
-                if m.near:
-                    skin.add(tri)
-                    if min(p[0] for p in tri)>.91:
-                        hood.add([(z,x,y) for x,y,z in tri])
-            else:
-                colour=paints.get(name,trim)
-                if not m.near and colour=="cabglass":
-                    colour="#28333c"
-                m.face(colour,tri)
+    for paint,tri in donor(m,scratch,level,"patrol"):
+        if paint!="paint":
+            m.face(paint,tri)
+            continue
+        panels(m,tri)
+        if m.near:
+            skin.add(tri)
+            if min(p[0] for p in tri)>.91:
+                hood.add([(z,x,y) for x,y,z in tri])
     if m.near:
         m.seats=[[.034,.676,hand*.406,1.549,.27] for hand in (-1,1)]
         m.seats.extend([[-.973,.698,hand*.43,1.537,.27] for hand in (-1,1)])
@@ -144,12 +101,6 @@ def patrol(m, scratch, level):
             if min(p[1] for p in top)>.82:
                 m.face(white,top)
         for hand in (-1,1):
-            for i in range(-16,17):
-                for y in (.621,.991):
-                    pts = [(i*.129 + du,y+dv) for du,dv in ((-.055,-.017),(.055,-.017),(.055,.017),(-.055,.017))]
-                    strip = [(x,h,hand*(skin.depth(x,h,hand)+.0035)) for x,h in pts]
-                    if min(abs(p[2]) for p in strip)>.844 and max(abs(p[2]) for p in strip)<.992:
-                        m.face(silver,strip)
             for x in (-.81,.086):
                 z=hand*skin.depth(x,1.025,hand)
                 m.box(black,(x,1.025,z),(.177,.037,.023),.01)

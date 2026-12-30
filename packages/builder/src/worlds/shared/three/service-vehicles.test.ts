@@ -100,3 +100,44 @@ it("grounds the response without substituting a civilian car, and clears contact
   cars.take([], "new-york", camera, () => true);
   expect(cars.contacts).toHaveLength(0);
 });
+
+it.each(models)("loads fitted %s crew only with an open cab, with headlamps and tail light on the road", async name => {
+  pinLook("detailed");
+  pinQuality("high");
+  const part = { name, section: "body", unit: MODEL_PER_METRE, level: "close" } as const;
+  await loadVehicleFile("service/" + name + "-close");
+  const asset = vehicleAsset(part, true, undefined, plates, true)!;
+  expect(asset.crew).toHaveLength(2);
+  for (const [i, mesh] of asset.crew!.entries()) {
+    const [, height, , ceiling, floor] = asset.seats[i]!;
+    const up = mesh.vertices.filter((_, n) => n % 6 === 1);
+    expect(height + Math.max(...up)).toBeLessThan(ceiling!);
+    expect(height + Math.min(...up)).toBeGreaterThan(floor! - .02);
+    expect(mesh.triangleIndices!.length).toBeGreaterThan(3000);
+    if (name === "berlin-police") {
+      // Sample the jacket over the chest. The driver's exposed hands are at the same height.
+      const jackets = up.flatMap((y, n) => y > .22 && y < .41 && Math.abs(mesh.vertices[n*6+2]!) < .13 && mesh.vertices[n*6]! < .14
+        ? [mesh.vertices[n*6+5]! - mesh.vertices[n*6+3]!] : []);
+      expect(jackets.length).toBeGreaterThan(40);
+      expect(jackets.sort((a,b) => a - b)[Math.floor(jackets.length / 2)]).toBeGreaterThan(.04);
+    }
+  }
+  const traffic = trafficInstances([{ id: "unit", mode: name === "berlin-police" ? "drive" : "van", at: [0,0,0],
+    driver: "driver", riderCount: 2, response: { model: name, siren: true, flash: "port" } }]);
+  if (name === "flatbed") {
+    const carrier = bindFleetPart(cityMesh(), { ...part, amber: true });
+    carrier.radius = 5;
+    traffic[0] = { ...traffic[0]!, mesh: carrier };
+  }
+  const lighting: import("./scene-frame.ts").SceneLighting = { gain: [1,1,1], glow: 1 };
+  const [draw] = vehicleFrame(traffic, eyeCamera([0,.7,2],0,0,45,1280,800), lighting, plates)!;
+  expect(lighting.glows?.map(g => g.kind)).toEqual(["head", "tail"]);
+  expect(lighting.glows![0]!.to).toBeCloseTo((name === "berlin-police" ? 2.325 : name === "flatbed" ? 4.5 : 3.025) * MODEL_PER_METRE);
+  if (name !== "flatbed") {
+    expect(lighting.beacons?.[7]).toBe(1);
+    expect(draw!.riders?.every(r => r.fitted)).toBe(true);
+  }
+  const vertices = asset.body.vertices;
+  expect(vertices.some((v,i) => i % 6 === 5 && v === -3.72 && vertices[i-5]! > 1.5 * MODEL_PER_METRE)).toBe(true);
+  expect(vertices.some((v,i) => i % 6 === 4 && v === -1 && vertices[i-1] === 1 && vertices[i-4]! < -1.5 * MODEL_PER_METRE)).toBe(true);
+});

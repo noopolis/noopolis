@@ -21,6 +21,7 @@ export interface FleetPart {
   tail?: boolean;
   level?: CarLod;
   amber?: boolean;
+  sweeping?: boolean;
 }
 
 type Seat = readonly [along: number, level: number, cross: number, ceiling?: number, floor?: number];
@@ -40,6 +41,7 @@ export interface VehicleAsset {
   body: CityMesh;
   glass?: CityMesh;
   seats: readonly Seat[];
+  crew?: readonly CityMesh[];
   floor?: number;
   doors?: readonly number[];
   doorWidth?: number;
@@ -155,6 +157,24 @@ class Shell {
   }
 }
 
+// Unlike the atlas coordinates on the shell, these fields are the crew's
+// sampled clothing and skin colours. The pose is relative to the cushion.
+function seatedCrew(file: GlbModels): CityMesh[] {
+  const result: CityMesh[] = [];
+  for (const role of ["seat0", "seat1"]) {
+    const source = file.meshes.get(role);
+    if (!source) break;
+    const mesh = cityMesh(), { positions, fields, indices } = source;
+    for (let i = 0, j = 0; i < positions.length; i += 3, j += 4) {
+      mesh.vertices.push(positions[i]!, positions[i+1]!, positions[i+2]!, fields[j]!, fields[j+1]!, fields[j+2]!);
+    }
+    mesh.triangleIndices = Uint16Array.from(indices);
+    mesh.radius = 1.25;
+    result.push(mesh);
+  }
+  return result;
+}
+
 function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: boolean, sign?: string, windows?: CityMesh, plates?: CityPlates, lit = false): VehicleAsset {
   const { section, unit, pantograph, tail } = part;
   const sheet = file.extras as Partial<Sheet>;
@@ -198,7 +218,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
   return { body, wheels: wheels.length > 0, seats: sheet.seats?.[section] ?? [],
     ...(sheet.floor !== undefined && { floor: sheet.floor }),
     ...(doors?.length && { doors }), ...(sheet.doorWidth !== undefined && { doorWidth: sheet.doorWidth }),
-    ...(glass && { glass }), ...(room && { room }) };
+    ...(part.level && near && { crew: seatedCrew(file) }), ...(glass && { glass }), ...(room && { room }) };
 }
 
 // The Detailed look alone draws and loads the sculpted Sprinter.

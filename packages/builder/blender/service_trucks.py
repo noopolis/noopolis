@@ -4,7 +4,7 @@ from fleet_rescue import label
 from service_cab import arch, cab
 from fleet_mesh import rubber
 from service_parts import (coal, steel, aluminium, black, chrome, amber, seal, red, orange,
-                           navy, white, plate, pad, shell, round_lamp, step, lightbar, add_wheels)
+                           navy, white, plate, pad, shell, round_lamp, step, add_wheels)
 
 
 def rear_label(m, text, x, y, width, height):
@@ -31,8 +31,8 @@ def side_compartment(m, hand, x, y, length, height, glazed=False):
         m.side(aluminium,x+length*.33,y-.055,z+hand*.009,.074,.026)
 
 
-def ambulance(m):
-    cab(m,False,red)
+def ambulance(m,scratch,level):
+    cab(m,scratch,level,False)
     m.box(coal,(-.233,.398,0),(5.15,.202,1.315))
     # A 144 inch module, 90 inches across the sides. The bottom rail and
     # locker doors form the skirt around the rear wheel rather than hiding it.
@@ -63,7 +63,6 @@ def ambulance(m):
             m.side(paint,-1.09,h,z+hand*.014,3.495,w)
         if m.near:
             label(m,red,"AMBULANCE",-1.226,1.893,z+hand*.013,2.126,.238)
-            label(m,navy,"911",-1.22,1.599,z+hand*.015,.416,.146)
             for x in [-2.594,-1.667,-.552,.395]:
                 m.side(coal,x,2.488,z+hand*.007,.292,.169)
                 m.side(lens if x< -2 or x>0 else "!fff4de",x,2.488,z+hand*.011,.26,.132)
@@ -99,13 +98,12 @@ def ambulance(m):
     rear_label(m,"AMBULANCE",-2.958,1.49,1.196,.128)
     step(m,-2.962,.483,0,.213,2.151)
     m.box(aluminium,(-2.779,.607,0),(.265,.193,2.131),.026)
-    lightbar(m,1.218,2.217,1.744)
     if m.near:
         for x in [-2.273,-.266]:
             pad(m,aluminium,(x,2.779,0),(.604,.084,.646),.063)
             for i in range(-4,5):
                 m.box(steel,(x+.051*i,2.824,0),(.021,.012,.518))
-    return add_wheels(m,[(-1.985,.37,1.008,.255),(2.054,.37,.916,.221)])
+    return add_wheels(m,[(-1.985,.37,1.008,.255),(2.054,.37,.890,.227)])
 
 
 def winch(m):
@@ -147,8 +145,8 @@ def hydraulics(m,side):
     m.side(black,1.416,.514,1.074*side,.164,.065)
 
 
-def flatbed(m):
-    cab(m,True,orange)
+def flatbed(m,scratch,level):
+    cab(m,scratch,level,True)
     for s in (-1,1):
         m.box(coal,(-.061,.521,.479*s),(8.252,.243,.132),.012)
         m.box(steel,(-1.222,.696,.582*s),(6.423,.186,.134),.018)
@@ -204,5 +202,4 @@ def flatbed(m):
         m.box(coal,(1.951,y,0),(.103,.078,2.152),.011)
     if m.detail:
         winch(m)
-    lightbar(m,2.663,2.668,1.754,coal)
-    return add_wheels(m,[(-3.45,.39,.981,.301),(-2.43,.39,.981,.301),(3.27,.39,.951,.233)])
+    return add_wheels(m,[(-3.45,.39,.981,.301),(-2.43,.39,.981,.301),(3.27,.39,.908,.238)])

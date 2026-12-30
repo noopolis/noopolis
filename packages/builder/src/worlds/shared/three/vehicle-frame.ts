@@ -121,6 +121,7 @@ const colour = (hex: string): number => parseInt(hex.slice(1),16);
 // See the emergency fleet table in the Blender guide for the local rules.
 const blue = { on: 0x419aff, off: 0x163872, spill: [.09,.39,1] };
 const red = { on: 0xff3828, off: 0x731a24, spill: [1,.075,.035] };
+const patrolSpill = [...blue.spill, 1], medicalSpill = [...red.spill, 1];
 const green = { on: 0x32ff85, off: 0x12633b, spill: [.045,1,.22] };
 
 function lens(model: string) {
@@ -159,14 +160,35 @@ function fitRider(mesh: CityMesh, scale: number, above: number, below: number): 
     below / Math.max(.01,robotSeatHeight-extent[0]*scale));
 }
 
+function crewMember(item: BodyTraffic, id: string, seat: AssetSeat, scale: number, mesh: CityMesh): SeatedRider {
+  const [along, up, cross] = seat;
+  return { id, hardware: robotHardware(id), posture: "seated", idle: true, fitted: true,
+    at: vehicleSpot(item.at, item.turn, scale, along, up, cross), scale, ink: item.ink, fallbackMesh: mesh };
+}
+
+function recoveryCrew(item: BodyTraffic, part: FleetPart, asset: VehicleAsset) {
+  const { riders } = item, { crew, seats } = asset;
+  if (!riders?.length || !crew?.length) return riders;
+  return riders.map((rider, i) => {
+    const place = part.sweeping ? 1 : i;
+    return crew[place] && seats[place] ? crewMember(item, rider.id, seats[place], item.scale * part.unit, crew[place]) : rider;
+  });
+}
+
 function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset: VehicleAsset): SeatedRider[] {
   const { index = 0, count = 1, pose, looks } = state;
   const surfaceTrain = isSurfaceTrain(part);
   const walking = pose.walkingPassengers?.length ? new Set(pose.walkingPassengers) : undefined;
   const scale = item.scale * part.unit, heading = item.heading ?? 0;
   const riders: SeatedRider[] = [];
-  for (const { id, seat: [along, level, cross, ceiling = Infinity, seatFloor = -Infinity] } of assignedSeats(pose, index, count, asset, part)) {
+  for (const { id, seat } of assignedSeats(pose, index, count, asset, part)) {
     if (walking?.has(id)) continue;
+    const crew = asset.crew?.[asset.seats.indexOf(seat)];
+    if (crew) {
+      riders.push(crewMember(item, id, seat, scale, crew));
+      continue;
+    }
+    const [along, level, cross, ceiling = Infinity, seatFloor = -Infinity] = seat;
     const floor = surfaceTrain && asset.floor !== undefined ? asset.floor : seatFloor;
     const hardware = robotHardware(id);
     const lookName = looks?.(id) ?? "person";
@@ -203,9 +225,17 @@ interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
 // One body from end to end: a tram has its rear lamps on its last car.
 const LAMPS_BEHIND: ReadonlySet<string> = new Set([...LIT_CABINS].filter((name) => /bus|colectivo/.test(name)));
 /** The light a vehicle throws on the road: a lit room, and the lamps of what drives. Its length is known by its room or its reach. */
-function throwLight(glows: RoadGlow[], item: Draw, { name, section, unit, tail }: FleetPart, { room, body }: VehicleAsset): void {
+function throwLight(glows: RoadGlow[], item: Draw, { name, section, unit, tail, level }: FleetPart, { room, body }: VehicleAsset): void {
   const metre = unit * item.scale, { at, turn } = item;
   if (room) glows.push({ at, turn, kind: "cabin", from: room.from * metre, to: room.to * metre, side: room.side * metre });
+  // The bounding sphere reaches above the roof. Put the beams at the bumpers.
+  if (level) {
+    const nose = (name === "flatbed" ? 4.5 : name === "berlin-police" ? 2.325 : 3.025) * metre;
+    const side = (name === "berlin-police" ? .68 : .81) * metre;
+    glows.push({ at, turn, kind: "head", from: -nose, to: nose, side },
+      { at, turn, kind: "tail", from: -nose, to: nose, side, power: item.fleet?.braking ? 2 : 1 });
+    return;
+  }
   const nose = room ? room.nose * metre : (body.radius ?? 0) * item.scale, side = room ? .85 * metre : .75 * metre;
   if (!nose || section === "middle" || !room && !["car", "taxi", "van"].includes(item.model ?? "")) return;
   if (!tail) glows.push({ at, turn, kind: "head", from: -nose, to: nose, side });
@@ -227,7 +257,7 @@ function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates
   const state = item.fleet;
   const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
     canopy: asset.glass ? { mesh: asset.glass, alpha: asset.room ? .39 - .07 * lighting!.glow : .39 } : undefined,
-    riders: state && asset.seats.length ? passengers(item, state, part, asset) : part.amber !== undefined && near ? item.riders : undefined };
+    riders: state && asset.seats.length ? passengers(item, state, part, asset) : part.amber !== undefined && near ? recoveryCrew(item, part, asset) : undefined };
   if (asset.wheels) {
     drawn.travel ??= 0;
     drawn.rig ??= [0,0,0,0,0];
@@ -290,7 +320,8 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
         lights[slot+1] = item.at[1]! + (medical ? 2.6 : 1.69) * metre;
         lights[slot+2] = item.at[2]! + along * item.turn[1]!;
         lights[slot+3] = 1 / (11*metre)**2;
-        lights.set(lens(part.name).spill,slot+4);
+        lights.set(detailed && part.name === "berlin-police" ? patrolSpill
+          : detailed && part.name === "new-york-ambulance" ? medicalSpill : lens(part.name).spill,slot+4);
       }
     }
     let selected = part, near = tier !== "low" && pixels >= threshold;

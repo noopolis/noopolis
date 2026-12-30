@@ -1,5 +1,6 @@
 """Build selectable service vehicles in the same format as the street fleet."""
 from pathlib import Path
+import json
 import sys
 import subprocess
 import tempfile
@@ -21,7 +22,7 @@ def build(name, level, out, scratch):
         from service_patrol import patrol
         wheels=patrol(m,scratch,level)
     else:
-        wheels={"new-york-ambulance":ambulance,"flatbed":flatbed}[name](m)
+        wheels={"new-york-ambulance":ambulance,"flatbed":flatbed}[name](m,scratch,level)
     meshes=[piece.export(key) for key,piece in {"body":m,**wheels}.items()]
     finishes={steel:(.36,.74),rim:(.32,.68),aluminium:(.38,.69),chrome:(.22,.84),
               seal:(.78,.02),coal:(.68,.04),"cabglass":(.13,.21)}
@@ -30,6 +31,9 @@ def build(name, level, out, scratch):
             finish=finishes.get(label.split("|")[0])
             if finish:
                 fields[:]=[(u,v,*finish) for u,v,_,_ in fields]
+    if m.near:
+        subprocess.run(["node",str(HERE.parent/"scripts/service-crew.ts"),str(scratch),name,level],check=True)
+        meshes.extend(json.loads((scratch/"crew.json").read_text()))
     extras={"seats":{"body":m.seats},"wheels":{"body":m.wheels}}
     count=sum(len(part[3]) for _,parts in meshes for part in parts)
     path=out/(name+"-"+level+".glb")

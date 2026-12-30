@@ -41,6 +41,8 @@ export interface SeatedRider extends RobotBody {
   scale: number;
   ink: readonly number[];
   fallbackMesh: CityMesh;
+  /** The seat mesh already holds a fitted driving or passenger pose. */
+  fitted?: boolean;
   roomLight?: number | undefined;
 }
 
