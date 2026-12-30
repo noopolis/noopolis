@@ -153,6 +153,12 @@ describe("the stone landmarks", () => {
     expect(median(field)).toBeGreaterThan(median(back) * 2.5);
   });
 
+  it("defers the model catalogue until a landmark requests a file", () => {
+    const source = readFileSync(new URL("./landmark-glb-layer.ts", import.meta.url), "utf8");
+    expect(source).not.toContain('from "#landmark-models"');
+    expect(source).toContain('await import("#landmark-models")');
+  });
+
   it("loads the stone shader only when dressing a stone model", () => {
     const source = readFileSync(new URL("./landmark-stone.ts", import.meta.url), "utf8");
     expect(source).toMatch(/async function dressStone[^}]*?\{[^;]*await import\("\.\/landmark-stone-shader\.ts"\)/);

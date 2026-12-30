@@ -14,7 +14,6 @@ import { dressHbf, isHbfModel, type LandmarkDressing, type LandmarkEnvs } from "
 import type { LandmarkShadow } from "./landmark-shadow.ts";
 import { dressStone, isStoneModel } from "./landmark-stone.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
-import { loadLandmarkFile } from "#landmark-models";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
 export interface LandmarkSource {
@@ -299,7 +298,9 @@ export class LandmarkGlbLayer {
   // Whether nothing more is to be done for the file: it is in, it does not exist, or the view closed.
   private async load(id: string): Promise<boolean> {
     try {
-      const bytes = await (this.source.load ?? loadLandmarkFile)(id);
+      // Keep the hashed model URLs out of looks that never request an authored landmark.
+      const load = this.source.load ?? (await import("#landmark-models")).loadLandmarkFile;
+      const bytes = await load(id);
       if (this.disposed) return true;
       if (!bytes) { noteLandmark(id, "failed"); return true; }
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);
