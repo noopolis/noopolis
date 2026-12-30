@@ -28,6 +28,15 @@ const clock = (value: unknown): number => {
   const [hours = 0, mins = 0] = String(value).split(":").map(Number);
   return hours * 60 + mins;
 };
+/** What `goal` needs so that nobody sets off for it before the crowd comes in, `wait` minutes after the session's start.
+ *  One without a time of its own comes after the goal before it. */
+const notBefore = (goal: Goal, wait: number): Goal =>
+  wait && goal["not_before"] === undefined && (windowOf(goal["by"])?.[0] ?? DAY) < wait + LONGEST ? { ...goal, not_before: written(wait) } : goal;
+/** A goal that is over for today: it comes again tomorrow, also when its time falls before the crowd comes in. */
+function tomorrow(goal: Goal): Goal {
+  const { every, on } = (goal["days"] ?? { every: 7, on: [0, 1, 2, 3, 4, 5, 6] }) as { every: number; on: number[] };
+  return { ...goal, days: { every: every * 2, on: [...on, ...on.map((day) => day + every)].filter((day) => day > 0) } };
+}
 const written = (minute: number): string => {
   const whole = Math.min(DAY - 1, Math.max(0, Math.round(minute)));
   return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
@@ -83,12 +92,12 @@ function dayOf(world: LiveWorld, id: string, cohort: SimCohort, ways: ReturnType
   };
 }
 
-/** The outings without those whose people are due out there in the first `lead` minutes. */
-function laterOutings(outings: readonly SimOuting[], now: number, lead: number): SimOuting[] {
+/** The outings without those whose people are due out there before the crowd comes in or in the first `lead` minutes after. */
+function laterOutings(outings: readonly SimOuting[], now: number, lead: number, wait: number): SimOuting[] {
   return outings.flatMap((outing) => {
     const wide = outing.spread_minutes, mid = (clock(outing.at) - DAY_START - now + 2 * DAY + DAY / 2) % DAY - DAY / 2; // Minutes from the opening.
-    const parts: Window[] = [[mid - wide, Math.min(0, mid + wide)], [Math.max(lead, mid - wide), mid + wide]];
-    if (mid - wide >= lead || mid + wide <= 0 || !wide) return [outing];
+    const parts: Window[] = [[mid - wide, Math.min(-wait, mid + wide)], [Math.max(lead, mid - wide), mid + wide]];
+    if (mid - wide >= lead || mid + wide <= -wait || !wide) return [outing];
     return parts.filter(([from, until]) => until - from >= 1).map(([from, until], n) => ({ ...outing, id: outing.id + "-" + n, share: outing.share * (until - from) / (2 * wide),
       at: written(((from + until) / 2 + now + DAY_START + DAY) % DAY), spread_minutes: Math.round((until - from) / 2) }));
   });
@@ -113,16 +122,17 @@ function outingsOf(world: LiveWorld, day: DayCohort, now: number, perTick: numbe
 
 /**
  * Moves the crowd's day from DAY_START to `startMinute`: `world.cohorts` holds goals timed from DAY_START, and
- * afterwards goals timed from the opening with each cohort split by where its people are. `skip` names the cohorts
- * that keep one start. Returns who is under way and the cohort each part comes from.
+ * afterwards goals timed from the opening with each cohort split by where its people are. The crowd may come in `wait`
+ * minutes after the session's start: its day then stands at that minute, and nobody sets off before. `skip` names the
+ * cohorts that keep one start. Returns who is under way and the cohort each part comes from.
  */
-export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: number, skip: (id: string) => boolean):
+export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: number, skip: (id: string) => boolean, wait = 0):
 { underWay?: UnderWay; from: Map<string, string> } {
-  const now = (startMinute - DAY_START + DAY) % DAY, perTick = secondsPerTick / 60, nowTick = now / perTick;
+  const now = (startMinute + wait - DAY_START + DAY) % DAY, perTick = secondsPerTick / 60, nowTick = now / perTick;
   const ways = openingWays(world, secondsPerTick), from = new Map<string, string>(), cohorts: Record<string, SimCohort> = {}, days: DayCohort[] = [];
   for (const [id, cohort] of Object.entries(world.cohorts ?? {})) {
     if (!cohort.goals?.length || !cohort.start || !cohort.count) cohorts[id] = cohort;
-    else if (skip(id)) cohorts[id] = { ...cohort, goals: laterGoals(cohort.goals, now) };
+    else if (skip(id)) cohorts[id] = { ...cohort, goals: laterGoals(cohort.goals, now, wait) };
     else days.push(dayOf(world, id, cohort, ways, perTick));
   }
   const all = [...days, ...days.flatMap((day) => outingsOf(world, day, now, perTick))];
@@ -144,11 +154,11 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
       const name = n ? partName(id, n) : id, count = n ? Math.min(left - group, Math.round(people(part) / cohort.count! * cohort.count!)) : left;
       if (count < group) continue;
       left -= count;
-      cohorts[name] = partOf(cohort, part, count, n, now, perTick);
+      cohorts[name] = partOf(cohort, part, count, n, now, perTick, wait);
       from.set(name, id);
       for (const packet of part) carry(packet, name);
     }
-    for (const packet of folded) if (packet.ride) carry(packet, id);
+    for (const packet of folded) if (packet.ride || packet.rides?.length) carry(packet, id);
   }
   function walk(place: string, from: number, until: number, people: number, riding = false): void {
     // Its own walkers take the place of the ones on foot here, a few more each minute.
@@ -162,22 +172,27 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
     const own = byCohort.get(cohort.id)!, { place } = own[n % own.length]!; // Where the people of the cohort are by now.
     for (const [leaves, until] of out!.spans) walk(place, leaves - nowTick, until - nowTick, people, out!.rides.length > 0 || ride !== undefined);
     if (ride) sit(ride, people, cohort.id);
-    for (const { at, ...later } of out!.rides) sit(later, people, cohort.id, Math.max(0, Math.round((at - nowTick) / 4) * 4));
+    for (const later of out!.rides) waitFor(later, people, cohort.id);
   }
-  if (outings.length) world.navigation!.outings = laterOutings(world.navigation!.outings!, now, lead * perTick);
+  if (outings.length) world.navigation!.outings = laterOutings(world.navigation!.outings!, now, lead * perTick, wait);
   // The engine reads an outing between the place a cohort starts from and its next one. Once most people are out for the
   // day they start from work, and lunch out from work goes from the start and no longer from the place after it.
   let away = 0;
   for (const own of byCohort.values()) for (const packet of own) away += (packet.at === packet.cohort.start ? -1 : 1) * packet.people;
   if (away > 0 && world.navigation?.outings) world.navigation.outings = world.navigation.outings.map(({ from, ...outing }) => ({ ...outing, ...(from !== "away" && { from: "away" as const }) }));
-  function carry({ until, ride, place, people }: Packet, cohort: string): void {
+  function carry({ until, ride, rides, place, people }: Packet, cohort: string): void {
     if (until === undefined || until <= nowTick) return;
-    walk(place, 0, until - nowTick, people, ride !== undefined);
+    walk(place, 0, until - nowTick, people, ride !== undefined || !!rides?.length);
     if (ride) sit(ride, people, cohort);
+    for (const [n, later] of (rides ?? []).entries()) waitFor(later, people, cohort, n ? undefined : { place, until: tickOf(until) });
   }
-  function sit({ line, board, alight }: NonNullable<Packet["ride"]>, people: number, cohort: string, at?: number): void {
-    const key = [cohort, line, board, alight, at].join("|"), kept = rides.get(key);
-    if (kept) kept.people += people; else rides.set(key, { cohort, line, board, alight, people, ...(at !== undefined && { at }) });
+  function tickOf(tick: number): number { return Math.max(0, Math.round((tick - nowTick) / 4) * 4); }
+  function waitFor({ at, ...ride }: NonNullable<Packet["rides"]>[number], people: number, cohort: string, due?: { place: string; until: number }): void {
+    sit(ride, people, cohort, { at: tickOf(at), ...(due && { due }) });
+  }
+  function sit({ line, board, alight }: NonNullable<Packet["ride"]>, people: number, cohort: string, later: Pick<UnderWay["rides"][number], "at" | "due"> = {}): void {
+    const key = [cohort, line, board, alight, later.at, later.due?.place, later.due?.until].join("|"), kept = rides.get(key);
+    if (kept) kept.people += people; else rides.set(key, { cohort, line, board, alight, people, ...later });
   }
   world.cohorts = Object.fromEntries(Object.entries(cohorts).sort(([a], [b]) => a < b ? -1 : 1));
   if (!Object.keys(walks).length) return { from };
@@ -200,17 +215,17 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
 }
 
 /** The part of a cohort that `packets` stand for, with the goals it has left and tomorrow's. */
-function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n: number, now: number, perTick: number): SimCohort {
+function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n: number, now: number, perTick: number, wait: number): SimCohort {
   const { at, done } = packets[0]!, places: Record<string, number> = {}, first = packets.find((packet) => packet.next)?.next?.goal;
   const span = (read: (packet: Packet) => number | undefined): Window => {
     const values = packets.map(read).filter((value) => value !== undefined).map((value) => value * perTick - now);
-    return [Math.max(0, Math.min(...values)), Math.max(0, ...values)];
+    return [wait + Math.max(0, Math.min(...values)), wait + Math.max(0, ...values)];
   };
   for (const { place } of packets) places[place] = (places[place] ?? 0) + 1;
   const known = typeof at === "string" && cohort.anchors?.[at] !== undefined, going = packets[0]!.next;
   const goals = cohort.goals!.map((goal, i): Goal => {
-    if (done[i]) return goalFrom(goal, DAY - now);
-    if (i !== first) return goalFrom(goal, -now);
+    if (done[i]) return goalFrom(goal, DAY - now, wait);
+    if (i !== first) return goalFrom(goal, -now, wait);
     // The next goal is written as the minutes people set off for it: that is what the day so far has settled.
     const rest: Goal = { ...goal }, leaves = span((packet) => packet.next?.leaves), ends = span((packet) => packet.next?.ends);
     delete rest["by"];
@@ -223,17 +238,31 @@ function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n:
     ...(!known && { anchors: { ...cohort.anchors, opening: typeof at === "string" ? { [at]: 1 } : shares(places) } }), goals: order }) as SimCohort;
 }
 
-/** Opens the compiled crowd (`crowd`: its cohort ids) at the session's minute, and names its parts wherever the session names the cohort. */
+// The first two ticks of a crowd's day are its slowest: everybody who is due sets off at once.
+const FIRST_TICKS = 2;
+/** The ticks a crowd's day opens at, on a whole minute, and is first `shown` at: `earliest`, or as soon after it as it can. */
+export function crowdTicks(earliest: number, minutesPerTick: number): { opens: number; shown: number } {
+  if (earliest <= 0) return { opens: 0, shown: 0 };
+  let whole = 1;
+  while (whole < DAY && !Number.isInteger(Math.round(whole * minutesPerTick * 1e6) / 1e6)) whole++;
+  const shown = Math.ceil(earliest), opens = Math.max(1, Math.floor((shown - FIRST_TICKS) / whole)) * whole;
+  return { opens, shown: Math.max(shown, opens + FIRST_TICKS) };
+}
+
+/** Opens the compiled crowd (`crowd`: its cohort ids) at the session's minute, or at the one it comes in at
+ *  (`session.crowdFrom`), and names its parts wherever the session names the cohort. */
 export function openCrowdDay(world: LiveWorld, session: SessionSettings, crowd: readonly string[], secondsPerTick: number): void {
+  const { crowdFrom = 0 } = session, { opens } = crowdTicks(crowdFrom, secondsPerTick / 60);
   const mine = new Set(crowd), own = (id: string): boolean => mine.has(id) || crowd.some((base) => id.startsWith(base + "-"));
   const demand = world.navigation?.["flow_demand"] as { visits: { cohorts: string[] }[] } | undefined;
   const counted = new Set(demand?.visits.flatMap((visit) => visit.cohorts));
   const others = Object.entries(world.cohorts ?? {}).filter(([id]) => !own(id));
   world.cohorts = Object.fromEntries(Object.entries(world.cohorts ?? {}).filter(([id]) => own(id)));
   // A driver's car stands where the driver starts, and the street's own counts send out the people of `flow_demand`.
-  const { underWay, from } = openDay(world, session.startMinute, secondsPerTick, (id) => /-drivers(-\d+)?$/.test(id) || counted.has(id));
+  const { underWay, from } = openDay(world, session.startMinute, secondsPerTick, (id) => /-drivers(-\d+)?$/.test(id) || counted.has(id), opens * secondsPerTick / 60);
+  const hidden = Object.keys(world.cohorts);
   world.cohorts = Object.fromEntries([...Object.entries(world.cohorts), ...others].sort(([a], [b]) => a < b ? -1 : 1));
-  if (underWay) session.underWay = underWay;
+  if (underWay || crowdFrom) session.underWay = { walks: {}, rides: [], lines: {}, counts: {}, ...underWay, ...(crowdFrom && { late: { opens, shown: crowdFrom, cohorts: hidden } }) };
   const parts = groupBy(from.keys(), (id) => from.get(id)!), roles = session.populationDay?.roles;
   if (roles) for (const [id, origin] of from) if (roles[origin]) roles[id] = roles[origin];
   if (session.crowdGroups) session.crowdGroups = session.crowdGroups.flatMap((group) => (parts.get(group.cohort) ?? [group.cohort])
@@ -245,23 +274,34 @@ const partName = (id: string, n: number): string =>
   id.endsWith("-riders") ? id.slice(0, -"-riders".length) + "-part-" + n + "-riders" : id + "-part-" + n;
 
 /** A goal timed from the opening: the part of its times still to come, or tomorrow's. */
-function goalFrom(goal: Goal, shift: number): Goal {
+function goalFrom(goal: Goal, shift: number, wait: number): Goal {
   const by = windowOf(goal["by"]), opens = windowOf(goal["not_before"]);
+  let over = false;
   const moved = (window: Window): unknown => {
-    const low = Math.max(0, window[0] + shift), high = Math.max(0, window[1] + shift);
+    const low = wait + Math.max(0, window[0] + shift), high = wait + Math.max(0, window[1] + shift);
+    over ||= low % DAY < wait;
     // Tomorrow's time that falls before the opening's own hour is today's: a day holds each time once.
     return writtenWindow([low % DAY, high >= DAY && low < DAY ? DAY - 1 : high % DAY]);
   };
-  return { ...goal, ...(opens && { not_before: moved(opens) }), ...(by && { by: moved(by) }) };
+  const later = { ...goal, ...(opens && { not_before: moved(opens) }), ...(by && { by: moved(by) }) };
+  return over ? tomorrow(later) : notBefore(later, wait);
 }
 
 /** Goals moved to the opening for people who keep their start: a window the opening cuts keeps the part to come. */
-function laterGoals(goals: Goal[], now: number): Goal[] {
+function laterGoals(goals: Goal[], now: number, wait: number): Goal[] {
   const moved = (value: unknown): unknown => {
     const [low, high] = windowOf(value)!;
-    if (high <= now && now - low <= 180) return "00:00"; // Just missed: they set off at once.
-    return low < now && high > now ? writtenWindow([0, high - now]) : writtenWindow([(low - now + DAY) % DAY, (high - now + DAY) % DAY]);
+    if (high <= now && now - low <= 180) return written(wait); // Just missed: they set off at once.
+    if (low < now && high > now) return writtenWindow([wait, wait + high - now]);
+    const [from, to] = [low, high].map((minute) => (minute - now + wait + DAY) % DAY) as [number, number];
+    over ||= from < wait;
+    return writtenWindow([from, to]);
   };
-  return goals.map((goal) => ({ ...goal, ...(goal["by"] !== undefined && { by: moved(goal["by"]) }),
-    ...(goal["not_before"] !== undefined && { not_before: moved(goal["not_before"]) }) }));
+  let over = false;
+  return goals.map((goal) => {
+    over = false;
+    const later = { ...goal, ...(goal["by"] !== undefined && { by: moved(goal["by"]) }),
+      ...(goal["not_before"] !== undefined && { not_before: moved(goal["not_before"]) }) };
+    return over ? tomorrow(later) : notBefore(later, wait);
+  });
 }

@@ -265,7 +265,10 @@ export interface SessionSettings {
   crowdGroups?: CompiledCrowdGroup[];
   /** The homes (places marked as homes) the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
   crowdHomes?: string[];
-  /** The crowd's trips that were under way when the session opens (opening-riders.ts). */
+  /** The tick the crowd came in at, on a session that began to play without it: the crowd's day stands open at that
+   *  minute, and the frames before it have no crowd. Absent, the crowd is there from the first tick. */
+  crowdFrom?: number;
+  /** The crowd's trips that were under way when the crowd comes in (opening-riders.ts). */
   underWay?: UnderWay;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
@@ -310,6 +313,9 @@ export interface SessionInput {
   transmissionsBefore?: string[];
   groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
+  /** With `settings.crowdFrom` on an open-ended session: what differs on the days after the first, whose crowd is there
+   *  from their start (inputForPass). */
+  laterDays?: Partial<Omit<SessionInput, "laterDays" | "settings">> & { settings?: Partial<SessionSettings> };
 }
 
 // One step of a live session: the frame the scene draws and what the engines reported for it.

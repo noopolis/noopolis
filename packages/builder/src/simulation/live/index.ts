@@ -18,6 +18,7 @@ export { DeflateSpool, firstZipStream, writeZip, type ZipEntry } from "./run-zip
 export type * from "./live-streets.ts";
 export type * from "./live-types.ts";
 export * from "./live-walk-links.ts";
+export type { CrowdClock, CrowdStart } from "./crowd-start.ts";
 export * from "./session-compile.ts";
 export * from "./session-compiler.ts";
 export * from "./street-clearance.ts";
