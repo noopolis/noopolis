@@ -82,7 +82,7 @@ export function textRevisits(trace: BehaviorTrace, texts: ReturnType<typeof text
       if (shared.length < (named ? 1 : 2)) continue;
       const next = trace.sense.find(w => w.agent === m.agent && w.t > e.t && w.t - e.t <= 300);
       const newer = seen.filter(p => p.agent === m.agent && p.from === m.from && before(m, p) && before(p, next ?? e));
-      rows.push({ earlier: m.t, agent: m.agent, from: m.from, messageId: m.messageId, t: e.t, clock: e.clock,
+      rows.push({ earlier: m.t, agent: m.agent, from: m.from, messageId: m.messageId, t: e.t, seq: e.seq, clock: e.clock,
         shared, named, next: next?.clock ?? null, intervening: newer.length,
         wordsInPrompt: next?.promptRecorded ? next.text.includes(m.text) : null });
       matched = true;
