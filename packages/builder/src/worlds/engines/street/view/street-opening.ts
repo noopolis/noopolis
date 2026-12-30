@@ -1,7 +1,7 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
 import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
-import { chosenLook, liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
+import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { loadStreetIndex } from "../layout/city-street-tiles.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
@@ -10,6 +10,7 @@ import { findCityById } from "../layout/city-registry.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { loadYardLook } from "../three/city-yards-late.ts";
 import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -25,9 +26,12 @@ import type { StreetUi } from "./street-view-types.ts";
 export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
   const family = streetFamily(layout) || streetFamily(artSet);
   if (!family) return undefined;
-  return family === "amsterdam" && chosenLook() === "detailed"
-    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
-    : preloadStreetKit();
+  if (family === "amsterdam" && renderLook() === "detailed") {
+    const loads: Promise<unknown>[] = [preloadStreetKit(), loadYardLook()];
+    if (chosenLook() === "detailed") loads.push(preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam"));
+    return Promise.all(loads).then(() => {});
+  }
+  return preloadStreetKit();
 };
 
 // Opening zoom for real-map cities on portrait viewports so buildings fill the phone screen instead of a narrow band.

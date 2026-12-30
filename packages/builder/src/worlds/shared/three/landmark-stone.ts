@@ -3,7 +3,6 @@
 import { BufferGeometry, FrontSide, GLSL3, Mesh, NoBlending, RawShaderMaterial, type Object3D } from "three";
 import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
-import { FLOOD_BANDS, stoneFragmentShader, stoneVertexShader } from "./landmark-stone-shader.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 
 const STONE = "Stone_";
@@ -14,13 +13,14 @@ export type FloodBands = readonly (readonly [foot: number, top: number, strength
 export const isStoneModel = (scene: Object3D): boolean => scene.children.some(({ name }) => name.startsWith(STONE));
 
 /** What a file says of itself in the extras of its first group: its floodlights and the tone of its stone. */
-function toldBy(scene: Object3D): { flood: FloodBands; tint: readonly number[] } {
+function toldBy(scene: Object3D, limit: number): { flood: FloodBands; tint: readonly number[] } {
   const told = scene.children.find(({ name }) => name.startsWith(STONE))?.userData ?? {}, bands: unknown = told["flood"], tint: unknown = told["tint"];
-  return { flood: Array.isArray(bands) ? (bands as FloodBands).slice(0, FLOOD_BANDS) : [], tint: Array.isArray(tint) ? (tint as number[]) : [1, 1, 1] };
+  return { flood: Array.isArray(bands) ? (bands as FloodBands).slice(0, limit) : [], tint: Array.isArray(tint) ? (tint as number[]) : [1, 1, 1] };
 }
 
-export function dressStone(scene: Object3D, city: CityUniforms): LandmarkDressing {
-  const flood = new Float32Array(FLOOD_BANDS * 4), told = toldBy(scene);
+export async function dressStone(scene: Object3D, city: CityUniforms): Promise<LandmarkDressing> {
+  const { FLOOD_BANDS, stoneFragmentShader, stoneVertexShader } = await import("./landmark-stone-shader.ts");
+  const flood = new Float32Array(FLOOD_BANDS * 4), told = toldBy(scene, FLOOD_BANDS);
   told.flood.forEach((band, i) => flood.set(band, i * 4));
   const make = (night: boolean): RawShaderMaterial => new RawShaderMaterial({
     name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,

@@ -113,7 +113,7 @@ async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth:
   const gltf = await loader.parseAsync(buffer, "");
   const root = new Group();
   root.add(gltf.scene);
-  const dressing = stone.isStoneModel(gltf.scene) ? stone.dressStone(gltf.scene, city) : hbf.isHbfModel(gltf.scene) ? hbf.dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
+  const dressing = stone.isStoneModel(gltf.scene) ? await stone.dressStone(gltf.scene, city) : hbf.isHbfModel(gltf.scene) ? hbf.dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
   if (!dressing.ownLight) for (const mat of dressing.materials) takeEyeDepth(mat, eyeDepth);
   return { ...dressing, root };
 }

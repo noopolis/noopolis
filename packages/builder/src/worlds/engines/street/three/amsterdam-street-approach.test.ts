@@ -5,9 +5,12 @@ import { MapTiles } from "../../../shared/three/index.ts";
 import { pinLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
-import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
+import { decodeYards, encodeYards } from "../layout/city-map-yards.ts";
+import { provideStreetIndex, provideStreetTile, resetStreetTiles, streetIndex } from "../layout/city-street-tiles.ts";
+import { streetFurniture } from "../view/street-opening.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { CONCRETE_PAVERS } from "./city-ground-layers.ts";
+import { loadYardLook, yardLook } from "./city-yards-late.ts";
 
 const gates = vi.hoisted(() => ({
   holdNear: false,
@@ -162,4 +165,69 @@ test("late Amsterdam street index and near assets repaint ground, drop map house
   const bikeUpgraded = detailUpgraded.props.find((p) => p.roll !== undefined)!;
   assert.notEqual(detailUpgraded, detailFarOnly, "detail tile rebuilds once near assets arrive");
   assert.notEqual(bikeUpgraded.near, bikeUpgraded.far, "rebuilt detail tile uses real near mesh, not far fallback");
+});
+
+test("automatic Detailed Amsterdam keeps yard crowns by distance while deferring street.json, and applies late yard patches and houses", async () => {
+  vi.stubGlobal("location", { search: "" });
+  pinLook(null);
+  resetStreetTiles();
+
+  const emptyYards = encodeYards({ attribution: "", patches: [], dividers: [], sheds: [], trees: [], shrubs: [], props: [] });
+  const house = {
+    index: 0,
+    rings: [[[12, 12], [20, 12], [20, 20], [12, 20]] as [number, number][]],
+    use: "house" as const,
+    roof: "flat" as const,
+    top: 4,
+    base: 0,
+    year: 1900,
+    centre: [16, 16] as [number, number],
+    box: [12, 20, 12, 20] as [number, number, number, number],
+  };
+  const map: CityMap = {
+    ...miniAmsterdam(),
+    buildings: [house],
+    buildingsNear: () => [house],
+    trees: [[30, 30]],
+    yards: decodeYards(emptyYards),
+  };
+
+  await streetFurniture("amsterdam");
+  assert.equal(streetIndex("amsterdam"), undefined, "automatic Detailed defers street.json at opening");
+  await loadYardLook();
+  assert.ok(yardLook(map), "yardLook is active in automatic Detailed Amsterdam");
+
+  const backdrop = cityBackdrop(map, new Set());
+  const trees = backdrop.trees?.();
+  assert.ok(trees, "Amsterdam keeps a tree field");
+  assert.ok((trees.limitFromAbove ?? 128) <= 32, "aerial yard tree mesh cap holds in automatic Detailed");
+  assert.ok((trees.phoneLimitFromAbove ?? 128) <= 8, "phone aerial yard tree mesh cap holds in automatic Detailed");
+  assert.ok(trees.screenPointsFromAbove, "distance crown thresholds hold in automatic Detailed");
+
+  const tiles = new MapTiles(backdrop.tiles, { slice: 1e9 });
+  const nearView = viewAt(12, 16, 16);
+  for (let i = 0; i < 6; i++) tiles.frame(nearView, 1e9, undefined, false);
+  const beforeHouse = tiles.frame(nearView, 1e9, undefined, false).tiles.find((t) => t.level === 2)!;
+  assert.ok(beforeHouse, "initial house tile drawn before street index arrives");
+
+  const moreYards = encodeYards({
+    attribution: "",
+    patches: [{ rings: [[[22, 22], [28, 22], [28, 28], [22, 28]]], surface: "lawn", color: [0.3, 0.5, 0.2], angle: 0, role: 1, box: [22, 28, 22, 28] }],
+    dividers: [], sheds: [], trees: [], shrubs: [], props: [],
+  });
+  provideStreetIndex("amsterdam", {
+    version: 2,
+    unit: 2.4,
+    tileSize: 48,
+    origin: [0, 0],
+    tiles: ["0_0"],
+    sources: [],
+    yards: {
+      more: moreYards,
+      houses: [{ index: 0, ring: [[12, 12], [24, 12], [24, 24], [12, 24]], top: 7.5 }],
+    },
+  });
+  for (let i = 0; i < 6; i++) tiles.frame(nearView, 1e9, undefined, true);
+  const afterHouse = tiles.frame(nearView, 1e9, undefined, true).tiles.find((t) => t.level === 2)!;
+  assert.notEqual(afterHouse, beforeHouse, "reshaped house tile rebuilds when late street index arrives");
 });

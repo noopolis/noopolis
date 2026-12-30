@@ -311,6 +311,7 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
 | `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |
+| `masonry_carving.py` | Carved faces, robes and reclining figures in the east porch of the French tower. |
 
 ## Carved stones of the Colosseum
 

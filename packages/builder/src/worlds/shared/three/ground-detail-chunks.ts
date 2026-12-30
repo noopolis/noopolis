@@ -88,6 +88,10 @@ vec3 sampleGroundSurface(
     layer = 0.0; tile = 1.35; bump = 0.48; albWeight = 0.28;
   } else if (code > 5.5 && code < 6.5) {
     layer = 0.0; tile = BRICK(0.65, 1.25); bump = BRICK(0.56, 0.62); albWeight = BRICK(0.46, 0.52);
+#ifdef SMALL_BRICK
+  } else if (code > 9.5 && code < 10.5) {
+    layer = 3.0; tile = 1.10; bump = 0.20; albWeight = 0.30;
+#endif
   } else if ((code > 6.5 && code < 7.5) || (code > 9.5 && code < 10.5) || (code > 13.5 && code < 14.5)) {
     layer = 4.0; tile = BRICK(0.68, 1.35); bump = BRICK(0.44, 0.48); albWeight = BRICK(0.38, 0.44);
   } else if (code > 10.5 && code < 12.5) {
