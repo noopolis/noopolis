@@ -3,6 +3,7 @@
 import { screenToPlane, type AxisView } from "../layout/index.ts";
 import { renderLook } from "../../core/index.ts";
 import { phoneTier } from "./quality.ts";
+import { grownTreeVersion } from "./grown-tree.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
 import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 
@@ -20,11 +21,11 @@ export interface TreeCell {
   readonly underCrowns?: boolean;
 }
 
-export const TREE_NEAR = 0, TREE_FAR = 1, TREE_LIMIT = 128;
+export const TREE_NEAR = 0, TREE_FAR = 1, TREE_CLOSE = 2, TREE_LIMIT = 128;
 // Canvas pixels per world unit: start loading a little ahead of the transition. Covered summer plants fade out over
 // HIGH_START..HIGH_END units (48 m to 72 m) when looking steeply down; outside full-leaf summer they stay.
 const CROWD_START = 100, FROM_ABOVE = .7, AERIAL_EYE_Y = 5.3, TILT_START = .65, TILT_END = .8, HIGH_START = 20, HIGH_END = 30, SKY_REACH = 4.07;
-const CANOPY_FROM = 135, CANOPY_TO = 285, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
+const CANOPY_FROM = 135, CANOPY_TO = 285, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55, CLOSE_SCALE = 84;
 const OWN_NEAR_WEIGHT = 25, OWN_FAR_WEIGHT = 140;
 export const TREE_CARD = new Float32Array([-.5, 0, 0, 0, 0, -1, .5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1,
   -.5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1, -.5, 1, 0, 0, 0, -1]);
@@ -119,7 +120,7 @@ const firstSeen = new WeakMap<Vertices, number>();
 
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null, now = performance.now()): TreeFrame {
   const p = view.perspective, phone = phoneTier(), hide = [...hidden].sort((a, b) => a - b).join(",");
-  const state = "|" + day + "|" + hide + "|" + treeAssetVersion() + "|" + renderLook() + (phone ? "|p" : ""), places = source.places?.();
+  const state = "|" + day + "|" + hide + "|" + treeAssetVersion() + "|" + grownTreeVersion() + "|" + renderLook() + (phone ? "|p" : ""), places = source.places?.();
   const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h,
     ...p ? [...p.eye, p.focal, p.near, p.far] : []].join(",") + state;
   const kept = last?.source === source ? picks.get(last) : undefined, prior = last && kept?.places === places && kept;
@@ -169,7 +170,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   const selected = new Map<number, { model: Vertices; share: number }>();
   let fading = false, selection = "";
   for (const { tree, scale, distance, points } of close) {
-    const model = source.model(tree, TREE_NEAR, day);
+    const model = source.model(tree, scale >= CLOSE_SCALE ? TREE_CLOSE : TREE_NEAR, day);
     if (model === TREE_CARD) continue;
     if (!firstSeen.has(model)) firstSeen.set(model, now);
     const age = (now - firstSeen.get(model)!) / 220;
@@ -179,7 +180,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     const share = Math.round(16 * Math.max(0, target) * Math.min(1, age));
     if (share > 0) {
       selected.set(tree, { model, share });
-      selection += "|" + tree + ":" + share;
+      selection += "|" + tree + ":" + share + (scale >= CLOSE_SCALE ? "c" : "");
     }
   }
   if (prior && bands === prior.bands && prior.selection === selection && last.fading === fading) {

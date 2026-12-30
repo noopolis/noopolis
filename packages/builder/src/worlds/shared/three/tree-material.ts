@@ -9,6 +9,7 @@ import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from 
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { trackTreeLoad } from "./tree-assets.ts";
 import { crownFragmentChunk, crownLightChunk, crownVertexChunk } from "./tree-crown-chunks.ts";
+import { foliageCutChunk, foliageLightChunk, foliageVertexChunk } from "./tree-foliage-chunks.ts";
 import { TreeDraws } from "./tree-draws.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
@@ -41,14 +42,16 @@ ${sunVertexChunk()}
 vec3 unpackInk(float v){
   return vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;
 }
+${foliageVertexChunk}
 void main(){
-  // mask: surface (card, bark, solid leaf, cutout), atlas layer, stage, mesh share.
+  // mask: surface (card, bark, solid leaf, cutout, grown leaf, grown bark), atlas layer, stage, mesh share.
   bool card=color.b<0.;
   float kind=card ? -1. : min(2.,floor(color.b));
   mask=vec4(kind,card ? itemIdle.y : itemPaletteB.y,itemIdle.z,itemIdle.w);
   vec2 turn=itemTurnStep.xy;
   bark=unpackInk(itemPaletteA.x);
   paint=itemInk;
+  bool foliage_=!card && foliageVertex(mask,uv,paint);
   vec3 p;
   top=0.;
   if(card){
@@ -70,13 +73,16 @@ void main(){
   }else{
     vec3 point=treePoint(position,itemDeformation,itemGait);
     p=vec3(turn.x*point.x-turn.y*point.z,point.y,turn.y*point.x+turn.x*point.z);
+    if(!foliage_){
     uv=vec2(color.g,color.b-2.);
     paint=color.r<0. ? -color.r*itemInk : (color.g>0. ? 2.*fract(color.r) : -color.g)*unpackInk(itemPaletteA[int(color.r)-1]);
+    }
   }
   vec2 lean=vec2(turn.x*itemGait.x-turn.y*itemGait.y,turn.y*itemGait.x+turn.x*itemGait.y);
   world=itemAtScale.xyz+itemAtScale.w*p;
 #ifndef TREE_DEPTH
   if(detailed) crownVertex(p,lean,world,card);
+  if(foliage_) foliageLight(turn);
 #endif
   vec3 lit=world;
 #ifndef TREE_DEPTH
@@ -87,7 +93,8 @@ void main(){
 #ifdef TREE_DEPTH
   gl_Position=sunShadowCoord;
   // About ten planes lie behind each other toward the sun: one in three (each has its own sixteen of u) gives the same shade.
-  if(detailed && mask.x>1.5 && mod(floor(uv.x/16.),3.)>.5) gl_Position=vec4(2.,2.,2.,1.);
+  if(detailed && mask.x>1.5 && mask.x<2.5 && mod(floor(uv.x/16.),3.)>.5) gl_Position=vec4(2.,2.,2.,1.);
+  if(mask.x>2.5 && mask.x<3.5 && uv.x>.5) gl_Position=vec4(2.,2.,2.,1.);
 #else
   skyVertex(world);
   gl_Position=projectionMatrix*vec4(world,1.);
@@ -107,6 +114,7 @@ flat in float top;
 out vec4 fragColor;
 ${lodFadeChunk}
 ${crownFragmentChunk}
+${foliageCutChunk}
 #ifndef TREE_DEPTH
 uniform vec3 daylightGain;
 uniform float nightGlow;
@@ -114,11 +122,26 @@ ${sunFragmentChunk()}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${crownLightChunk}
+${foliageLightChunk}
 #endif
 void main(){
   bool card=mask.x<0.;
   if(mask.w<1. && mask.w>0.){
     if(card==(lodOrder()<mask.w)) discard;
+  }
+  if(mask.x>2.5){
+    vec4 picture=foliageAt(uv,mask);
+#ifdef TREE_DEPTH
+    fragColor=vec4(0.);
+#else
+    vec3 face=cross(dFdx(world)*512.,dFdy(world)*512.), c=foliageColour(picture,paint,mask,face/max(length(face),1.e-9));
+    if(nightGlow>0.){
+      c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+      c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
+    }
+    fragColor=vec4(skyTint(c),1.);
+#endif
+    return;
   }
   vec3 ink=paint;
   bool leaf=mask.x>.5;
@@ -190,6 +213,9 @@ export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
   private readonly detailed = { value: false };
+  private readonly foliage = { value: null as Texture | null };
+  private readonly grown = { value: false };
+  private growing = false;
   private started = false;
   private disposed = false;
   readonly colour: RawShaderMaterial;
@@ -199,7 +225,7 @@ export class TreeLayer extends TreeDraws {
     super();
     const common = {
       vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailed: this.detailed },
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailed: this.detailed, foliage: this.foliage, grown: this.grown },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
@@ -211,6 +237,7 @@ export class TreeLayer extends TreeDraws {
   emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
     this.detailed.value = look === "detailed";
     if (frame) this.prepare(renderer);
+    if (frame && look === "detailed") this.prepareGrown(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);
       casters.push({ geometry, instanced: true, still: true, material: this.depth });
@@ -228,10 +255,22 @@ export class TreeLayer extends TreeDraws {
     }, (error: unknown) => console.error("Tree atlas failed to load", error));
   }
 
+  private prepareGrown(renderer: WebGLRenderer): void {
+    if (this.growing) return;
+    this.growing = true;
+    void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadFoliage(renderer))).then(texture => {
+      if (this.disposed) return texture.dispose();
+      this.foliage.value = texture;
+      this.grown.value = true;
+      this.generation++;
+    }, (error: unknown) => console.error("Leaf pictures failed to load", error));
+  }
+
   override dispose(): void {
     super.dispose();
     this.disposed = true;
     this.atlas.value?.dispose();
+    this.foliage.value?.dispose();
     this.colour.dispose();
     this.depth.dispose();
   }

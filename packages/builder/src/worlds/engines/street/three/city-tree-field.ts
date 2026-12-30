@@ -5,7 +5,7 @@
 import type { CityMap } from "../layout/city-map-data.ts";
 import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { birHakeimCrownWidth, insideParisBirHakeimCanopy } from "./station-place-paris.ts";
@@ -79,7 +79,7 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replante
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : "near", t.variant);
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant);
     },
     ...(replanted && { places: replanted }),
     instances(on) {

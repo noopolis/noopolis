@@ -1,0 +1,69 @@
+// The Detailed look's grown trees (engines/street/three/city-grown-trees.ts): twigs with scanned leaves and scanned bark
+// from trees/grown/foliage.ktx2. In a leaf picture red and green say which way each leaf faces, blue its lightness and
+// alpha its cover; in a bark picture they are the relief and the lightness. Plain strings: no three.js import.
+
+export const foliageVertexChunk = `
+// What a corner of a grown tree wears: true if the corner is one.
+bool foliageVertex(inout vec4 mask,inout vec2 uv,inout vec3 paint){
+  if(color.b<511.) return false;
+  bool wood=color.b>1023.;
+  float unit=wood ? 64. : 2., v=color.b-(wood ? 1024. : 512.), picture=floor(v/unit);
+  mask.x=wood ? 4. : 3.;
+  mask.y=picture;
+  uv=vec2(color.g,v-unit*picture);
+  paint=wood || mask.z<.5 ? unpackInk(itemPaletteA.x) : itemInk;
+  return true;
+}
+// Leaves: the sunlight left at the twig and its share of the sky. Bark: the normal of its round limb.
+void foliageLight(vec2 turn){
+  if(color.b>1023.){
+    float v=color.r-1.;
+    vec2 p=vec2(floor(v/4096.),mod(v,4096.))/4095.*2.-1.;
+    vec3 n=vec3(p.x,1.-abs(p.x)-abs(p.y),p.y);
+    if(n.y<0.) n.xz=(1.-abs(n.zx))*vec2(n.x<0. ? -1. : 1.,n.z<0. ? -1. : 1.);
+    crown=vec3(turn.x*n.x-turn.y*n.z,n.y,turn.y*n.x+turn.x*n.z);
+    return;
+  }
+  vec3 q=crownPlace, sun=sunDir/crownSpan.xyx;
+  float r=length(q);
+  if(r>1.) q/=r;
+  float a=dot(sun,sun), b=dot(q,sun), c=min(0.,dot(q,q)-1.);
+  crown=vec3(exp(-.11*(-b+sqrt(max(0.,b*b-a*c)))/a*crownSpan.z),-color.r,0.);
+}`;
+
+/** The cut of a leaf picture, for the colour and the shadow pass. */
+export const foliageCutChunk = `uniform highp sampler2DArray foliage;
+uniform bool grown;
+vec4 foliageAt(vec2 at,vec4 mask){
+  if(!grown){ if(mask.x<3.5) discard; return vec4(.5,.5,.5,1.); }
+  vec4 picture=texture(foliage,vec3(at,mask.y));
+  if(mask.x<3.5){
+    // Bare twigs are thinner than a point of the picture from a few metres on: they keep their cover there.
+    vec2 wide=512.*max(abs(dFdx(at)),abs(dFdy(at)));
+    float level=log2(max(1.,max(wide.x,wide.y)));
+    if(picture.a<(mask.z<.5 ? max(.12,.5-.09*level) : .5)) discard;
+  }
+  return picture;
+}`;
+
+export const foliageLightChunk = `
+vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
+  vec2 lean=picture.rg*2.-1.;
+  float tone=picture.b*2.;
+  bool wood=mask.x>3.5;
+  vec3 n=wood ? normalize(crown) : flat_;
+  vec3 side=normalize(cross(wood ? vec3(.02,1.,.01) : vec3(.31,.9,.2),n)), up=cross(n,side);
+  n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
+  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : crown.y*1.75, left=wood ? 1. : crown.x;
+  bool twig=mask.z<.5;
+  vec3 ink=wood || twig ? mix(vec3(dot(paint,vec3(.3,.59,.11))),paint,.55)*(wood ? 1.15*tone : .8) : crownInk(paint)*tone;
+  if(!wood && !twig) ink*=1.+vec3(.16,.03,-.1)*lean.x+.1*lean.y;
+  if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
+  vec3 c=sunShadeWithN(ink*sky,0.,1.,n);
+  if(sunShadowParams.x<-.5) return c;
+  sunShadowSoft=0.;
+  float lit=mix(1.,sunShadowAt(wood ? max(d,0.) : .7),sunGrade.x)*left;
+  // A leaf lit from behind glows yellow-green: the light has passed through it.
+  vec3 through=wood || twig ? vec3(0.) : ink*vec3(1.9,2.1,.6)*max(-d,0.);
+  return c+sunToneGrade(sunColor*sunGrade.w*lit*(ink*max(d,0.)+through));
+}`;
