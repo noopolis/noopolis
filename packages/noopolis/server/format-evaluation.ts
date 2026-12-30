@@ -91,6 +91,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Phrases reused with a third person after 30–1800s ${review.repeatedDetails.links.length} / ${review.repeatedDetails.withLaterAddress} possible · ${review.repeatedDetails.delivered} verified at addressee · ${review.repeatedDetails.distinct} distinct`,
     ...review.repeatedDetails.links.slice(0, 6).map(r => `    ${r.first} ${r.from} to ${r.via} “${r.detail}” · presented ${r.presented} · ${r.clock} ${r.via} to ${r.to} · presented ${r.presentedAgain ?? "unverified"}`),
     ...review.textsAfterContact.slice(0, 3).map(r => `    ${r.clock} ${r.agent} texted ${r.to} — ${r.text.slice(0, 105)} | ${r.contact.clock} ${r.contact.agent} at ${r.contact.place} — ${r.contact.text.slice(0, 105)}`),
+    ...conversation.repeatedOpenings.rows.slice(0, 5).map(r => "    " + r.clock + " " + r.agent + " repeated a " + r.kind + " to "
+      + r.to + " from " + r.firstAt + " · " + r.opening.band + " then " + r.repeat.band
+      + (r.reply ? " · return at " + r.reply.at + " · " + r.reply.band + (r.reply.shownWords === null
+        ? " · prior exposure unverified" : " · shown " + r.reply.shownWords + "/" + r.reply.spokenWords + " words") : " · no linked return")),
     ...review.recurringQuestions.slice(0, 3).map(r => `    ${r.clock} ${r.agent} question to ${r.to} shares “${r.shared.join(", ")}” with one at ${r.earlierAt} and a response at ${r.responseAt} (hearing ${r.replyHeard})`),
     ...review.doors.overlaps.slice(0, 4).map(r => `    ${r.clock} ${r.place} · bathroom shared by ${r.people.join(" and ")} for ${r.seconds}s`),
     ...review.doors.attempts.slice(0, 4).map(r => `    ${r.clock} ${r.agent} · bathroom shut${r.supplied ? " · identified " + r.supplied : ""} · ${r.until - r.t}s to ${r.stop}`),

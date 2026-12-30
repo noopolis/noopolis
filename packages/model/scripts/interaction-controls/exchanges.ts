@@ -2,8 +2,30 @@
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
+import { openingReuse } from "../../src/measure/repeated-openings.ts";
 import { repeatedExchanges } from "../../src/measure/repeated-exchanges.ts";
 import type { ContextLine } from "../../src/measure/reply-pairs.ts";
+
+// Use the speaker alone. Preserve natural repeats in the count, then
+// separately check exact copies and changes of speaker in isolation.
+function openings(lines: readonly ContextLine[]) {
+  const { questions, greetings, rows } = openingReuse(lines);
+  let found = 0, planted = 0, changedSpeaker = 0;
+  for (const line of lines) {
+    const singleton = openingReuse([line]);
+    if (!singleton.questions && !singleton.greetings) continue;
+    const repeat = { ...line, start: line.start + 600 };
+    planted += singleton.questions + singleton.greetings;
+    found += openingReuse([line, repeat]).rows.length;
+    changedSpeaker += openingReuse([line, { ...repeat, speaker: repeat.speaker + "-different" }]).rows.length;
+  }
+  assert.equal(found, planted);
+  assert.equal(changedSpeaker, 0);
+  return { questions, greetings, planted, found, changedSpeaker,
+    repeatedQuestions: rows.filter(r => r.kind === "question").length,
+    repeatedGreetings: rows.filter(r => r.kind === "greeting").length,
+    afterFiveMinutes: rows.filter(r => r.next.start - r.first.start >= 300).length };
+}
 
 function check(id: string, lines: readonly ContextLine[]) {
   const { changes, eligible, answerMatches, links } = repeatedExchanges(lines);
@@ -23,7 +45,7 @@ function check(id: string, lines: readonly ContextLine[]) {
     alsoFlagged += experiment({ ...repeat, text: other.opening.text });
   }
   assert(planted > 0 && planted === found && swapped > 0);
-  return { id, changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  return { id, openings: openings(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

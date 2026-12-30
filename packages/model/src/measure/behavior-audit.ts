@@ -20,6 +20,7 @@ import { namedListeners } from "./named-listeners.ts";
 import { decisionPauses } from "./decision-pauses.ts";
 import { overheardAddress } from "./overheard-address.ts";
 import { roomSpeech } from "./room-speech.ts";
+import { repeatedOpenings } from "./repeated-openings.ts";
 import { exchangeEvidence } from "./repeated-exchanges.ts";
 import { waitClocks } from "./wait-clocks.ts";
 import { repeatedDetails } from "./spoken-details.ts";
@@ -203,7 +204,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    answerContext: answerContext(trace, prompts, linkedInputs),
+    answerContext: answerContext(trace, prompts, linkedInputs), repeatedOpenings: repeatedOpenings(trace, prompts, linkedInputs),
     prompts, promptLinks, wordAccess: wordAccess(trace, prompts), sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null, linkedInputs), duringTasks: taskConversation(trace, prompts),
     middleTurns: [null, 6].map(join => middleTurns(segments, join, linkedInputs)),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
