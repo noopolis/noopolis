@@ -30,7 +30,7 @@ import { createPlatformFlows } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { clearOfOpenHall, hbfLampLit, hbfOpenAir, hbfUnderStreet } from "../three/berlin-hbf-platforms.ts";
-import { libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
+import { libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, wearsRomans, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -344,7 +344,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
-      const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
+      const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
+      const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, looks.periodOutfit?.(id))) };
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,

@@ -68,7 +68,7 @@ describe("a full house", () => {
     expect(single + rest).toBeGreaterThan(inPicture - 60); expect(single + rest).toBeLessThanOrEqual(N);
     expect(list.length).toBeLessThanOrEqual(12);
     there.fill(0); expect(frame()).toHaveLength(0);
-    expect(holding.has(canvas), "a modern city on the same card keeps its own people").toBe(false);
+    expect(holding.get(canvas), "the card holds the Romans, not the people of a modern city").toBe(data);
     crowd.dispose();
   });
   it("gives twelve bodies and twenty people right at the eye their own file", { timeout: 60_000 }, async () => {

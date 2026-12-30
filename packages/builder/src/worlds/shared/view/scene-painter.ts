@@ -40,7 +40,7 @@ export interface PaintInput {
   // Lazily loaded authored landmark GLBs and any coarse base-mesh spans they replace once ready.
   landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
   // Where the library people are worn: world units a metre, and the crowd too small for bodies (library/crowd.ts).
-  people?: { readonly unit: number; readonly far: readonly Figure[] } | undefined;
+  people?: { readonly unit: number; readonly romans?: boolean; readonly far: readonly Figure[] } | undefined;
   replacedSpans?: readonly Span[] | undefined;
   // Keys of the backdrop tile spans those landmark GLBs replace.
   replacedKeys?: readonly number[] | undefined;
@@ -225,9 +225,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const visitors = guest.now; guest.now = undefined;
       const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye;
       const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
-      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow);
-      const rooms = split && roomFigures(opened, mesh.looks), overlay = rooms ? rooms.overlay : opened;
-      if (rooms) split.figures.push(...rooms.figures);
+      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans), split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress);
+      const rooms = split && roomFigures(opened, mesh.looks, loaded?.dress), overlay = rooms ? rooms.overlay : opened;
+      if (rooms) split.figures.push(...rooms.figures, ...people!.far);
+      if (visitors && split) visitors.figures.push(...split.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
       posed = bodies.acts;
@@ -299,7 +300,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
-        ...(loaded && { people: { library: loaded, figures: split ? split.figures.concat(people!.far) : [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
+        ...(loaded && { people: { library: loaded, figures: visitors?.figures ?? split?.figures ?? [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
         ...(visitors && !loaded && { people: { ...visitors, seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
@@ -316,7 +317,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         if (x < -16 || y < -16 || x > c.w + 16 || y > c.h + 48) return false;
         const eye = c.perspective?.eye;
         return eye ? Math.hypot(item.at[0]! - eye[0]!, item.at[2]! - eye[2]!) < 18 : c.scale * people.unit > 12;
-      }))) requestLibrary();
+      }))) requestLibrary(people.romans);
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
