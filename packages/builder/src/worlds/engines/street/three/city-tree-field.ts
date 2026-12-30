@@ -30,6 +30,8 @@ const TWIG = treeColor("#5e544c");
 
 // The Detailed look's first leaves, as photos of April and May show them: a clear yellow green.
 const FRESH_GREEN = "#94b545", FRESH: Partial<Record<TreeKind, string>> = { linden: "#9cbf4c", beech: "#a3c44c", chestnut: "#7fa53c", oak: "#a2b04a", birch: "#9cbb52" };
+// Limes on a street are green before the middle of April.
+const EARLY: Partial<Record<TreeKind, number>> = { linden: 12 };
 
 /** The picture of a grown tree in the distance, counted from 1; 0: none. */
 const farPicture = (kind: TreeKind, blossom: boolean): number => { const look = GROWN_KINDS[kind]; return look ? (blossom && look.farFlowers || look.far) + 1 : 0; };
@@ -38,7 +40,7 @@ export const inBlossom = (instances: Float32Array, tree: number): boolean => ins
 
 /** The tree's 28 instance floats on a day, written at `at`; its leaf stage returned. */
 export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): GrownStage {
-  const form = TREE_FORMS[tree.kind], fresh = renderLook() === "detailed", state = leafState(tree, day, fresh ? FRESH[tree.kind] ?? FRESH_GREEN : undefined);
+  const form = TREE_FORMS[tree.kind], fresh = renderLook() === "detailed", state = leafState(tree, day, fresh ? { fresh: FRESH[tree.kind] ?? FRESH_GREEN, early: EARLY[tree.kind] ?? 0 } : undefined);
   const blossom = state.blossom && form.leaves.blossom ? treeColor(form.leaves.blossom) : null, share = ["blossom", "cherry", "lapacho", "jacaranda"].includes(tree.kind) ? .77 : .13;
   const leaf = blossom ? state.leaf.map((c, i) => c + (blossom[i]! - c) * share) : state.leaf;
   const base = kinds.indexOf(tree.kind) * layers, leafColor = packed(leaf);

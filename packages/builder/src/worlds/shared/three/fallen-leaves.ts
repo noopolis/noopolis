@@ -142,7 +142,7 @@ export const lawnChunk = `vec3 lawnGround(vec3 c,vec2 p,float px){
   // The shade of a tree and its roots leave little of the grass beside the trunk.
   float shade=fallenAt.w>1.5&&max(abs(at.x-.5),abs(at.y-.5))<.499 ? textureLod(fallenMap,at,0.).a : 0.;
   float worn=smoothstep(.62,.86,.62*shade+.3*noise(g*1.7+3.)+.2*tuft)+.7*smoothstep(.76,.84,noise(g*.55+23.)*.8+.2*tuft);
-  vec3 earth=vec3(.31,.255,.18)*(.66+.42*tuft+.3*near*(noise(g*55.)-.5));
+  vec3 earth=vec3(.27,.215,.16)*(.66+.42*tuft+.3*near*(noise(g*55.)-.5));
   c=mix(c,earth,clamp(worn,0.,1.)*mix(.7,1.-.6*smoothstep(.55,.7,blade),near));
   if(near>0.&&seasonGreen>.8&&noise(g*.45+61.)>.5){
     vec2 cell=floor(g/.13),off=fract(g/.13)-.5-.6*(vec2(hash(cell+2.),hash(cell+4.))-.5);
