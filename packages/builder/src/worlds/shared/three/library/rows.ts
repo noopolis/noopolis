@@ -37,7 +37,7 @@ export class Rows {
     for (const [name, a] of made) g.setAttribute(name, a);
   }
   begin(): void { this.count = 0; }
-  add(f: Figure, c: Choice, size: number, now: Shown, before: Shown, left: number, first: number, corners: number, bone = 0, scale = 1): void {
+  add(f: Figure, c: Pick<Choice, "inks">, size: number, now: Shown, before: Shown, left: number, first: number, corners: number, bone = 0, scale = 1): void {
     if (this.count * 4 >= this.inks.length) this.room(2 * this.count);
     const i = this.count++, k = i * 4, [at, turn, frames, then, part] = this.numbers as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array], { inks } = this;
     at[k] = f.x; at[k + 1] = f.y; at[k + 2] = f.z; at[k + 3] = f.unit;

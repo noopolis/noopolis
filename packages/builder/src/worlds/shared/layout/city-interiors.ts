@@ -29,7 +29,7 @@ const textile = (n: number): string => textiles[n % textiles.length] ?? "";
 
 function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Bed[] {
   const w = room.people.length > 1 ? 2.08 : 1.35;
-  if (kitBed(m, x, z, w + .13, 2.29, modernBedding.mattress, col)) {
+  if (kitBed(m, x, z, w + .13, 2.29, modernBedding.mattress, col, (room.sleepers ?? room.people)[0]?.id)) {
     const side = x + w / 2 + .45;
     fitFixture(m, "nightstand", side, .14, z - .79, .64, .49, .58);
     fitFixture(m, "table-lamp", side, .63, z - .79, .37, .49, .32);

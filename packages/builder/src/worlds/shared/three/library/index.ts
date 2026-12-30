@@ -4,3 +4,5 @@ export { armsOf, headsFor, puppetOf, romanOf, romansIn, seatRomans, TINTS, type 
 export { ACTS, type House, type HouseFrame } from "./house-frame.ts";
 export type { Act, Choice, Figure, Library } from "./frame.ts";
 export { aboutAxis, blendPose, POSE, setBone, turnOnto, unitVector, type Puppet } from "./puppet.ts";
+export const loadResidentBody = async (...args: Parameters<typeof import("./near.ts").residentBody>) =>
+  (await import("./near.ts")).residentBody(...args);
