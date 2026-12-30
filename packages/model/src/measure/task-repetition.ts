@@ -34,10 +34,11 @@ export function taskRepetition(trace: BehaviorTrace) {
     pending.delete(work);
     if (!interrupted || interrupted.taskId === e.taskId) continue;
     const end = ends.get(key(interrupted));
-    if (end?.kind !== "interrupted" || end.seq >= e.seq || e.t < end.t || e.t - end.t > 120) continue;
+    const linked = e.resumedFrom === interrupted.taskId;
+    if (end?.kind !== "interrupted" || end.seq >= e.seq || e.t < end.t || (!linked && e.t - end.t > 120)) continue;
     const spent = end.t - interrupted.t;
     if (spent < 0) continue;
-    restarts.push({ earlier: interrupted.t, t: e.t, agent: e.agent, place: e.place, room: e.room, label: e.label,
+    restarts.push({ linked, earlier: interrupted.t, t: e.t, agent: e.agent, place: e.place, room: e.room, label: e.label,
       clock: interrupted.clock, interruptedAt: end.clock, restartedAt: e.clock, spentSec: spent, breakSec: e.t - end.t,
       firstBudgetSec: interrupted.durationSec ?? null, nextBudgetSec: e.durationSec ?? null,
       priorRemainingSec: interrupted.durationSec ? Math.max(0, interrupted.durationSec - spent) : null });

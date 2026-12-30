@@ -103,13 +103,15 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const taskId = "task-" + (world.record.length + 1);
       const missing = timed && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId);
       if (missing) return missing;
+      const work = { agent: agentId, place: place.id, room: prop.room, prop: prop.prop, action: prop.action };
+      const period = timed ? world.workProgress.begin(work, world.seconds(), prop.durationSec, prop.selected) : undefined;
       world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: prop.room,
-        ...(timed ? { durationSec: prop.durationSec, taskId } : { instant: true }) });
+        ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
-      if (timed) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, prop.durationSec, taskId);
+      if (period) hooks?.onHomeAction?.(agentId, place.id, prop.room, prop.prop, prop.action, period.durationSec, taskId);
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
-      if (timed) return `You start to ${prop.action} at the ${prop.prop} (${prop.durationSec}s).`;
+      if (period) return `You start to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
       if (prop.action === "unpack groceries") return "You unpack your groceries into the kitchen.";
       if (prop.sleep) return hooks?.onSleep?.(agentId, prop.sleep === "nap") ?? "You get into bed and fall asleep.";
       me.sitting = prop.prop === "sofa" || prop.prop === "bed" || prop.prop === "book";

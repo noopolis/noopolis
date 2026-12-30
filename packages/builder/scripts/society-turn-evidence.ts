@@ -47,7 +47,8 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
   const pickups = atHome ? (reachable?.length ? "Within reach to take now: " + reachable.join(", ") + "."
     : "Nothing is laid out or held out for you to take.") : "";
-  const context = [physicalContext(world, id, view), pickups, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
+  const paused = atHome ? world.workProgress.describe(id, world.placeOf(id)?.id ?? "", world.roomOf(id) ?? "", world.seconds()) : [];
+  const context = [physicalContext(world, id, view), pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",

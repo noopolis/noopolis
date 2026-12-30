@@ -101,7 +101,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const conversation = task && !QUIET_ACT.has(task.action) && task.room !== "bathroom"
       && (reason === "entered room" || (reason === "heard" && world.of(id).heard.at(-1)?.band === "clear"
         && (task.action === "eat" || peersIn(view.where(id).place, id).length === 1)));
-    const interrupt = conversation || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
+    const interrupt = conversation || (task && reason === "schedule") || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
     const now = nowSec(atBeat);

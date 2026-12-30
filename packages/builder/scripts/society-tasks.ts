@@ -10,10 +10,11 @@ export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string) 
 export function createTasks(world: World, notify?: TaskObserver) {
   const active = world.activeTasks;
   let last = -Infinity;
-  const end = (agent: string, status: TaskStatus, reason: string) => {
+  const end = (agent: string, status: TaskStatus, reason: string, now = world.seconds()) => {
     const task = active.get(agent);
     if (!task) return;
     active.delete(agent);
+    if (status === "interrupted") world.workProgress.pause(task, now);
     const expectsUnpack = !!notify && task.action === "unpack groceries" && status === "completed";
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
     notify?.(task, status, reason);
@@ -32,15 +33,16 @@ export function createTasks(world: World, notify?: TaskObserver) {
     active.set(task.agent, task);
   };
   const advance = (now: number): string[] => {
-    if (now < last) active.clear();
+    if (now < last) { active.clear(); world.workProgress.reset(); }
     last = now;
     const done: string[] = [];
+    const stop = (id: string, reason: string) => end(id, "interrupted", reason, now);
     for (const [id, task] of active) {
-      if (world.sleeping(id)) interrupt(id, "fell asleep");
-      else if (task.place && world.placeOf(id)?.id !== task.place) interrupt(id, "left the place");
-      else if (task.room && world.roomOf(id) !== task.room) interrupt(id, "left the room");
-      else if (task.action === "cut cardboard" && !world.propContext(id).scissors) interrupt(id, "no longer holding scissors");
-      else if ((task.action === "wipe groceries" || task.action === "unpack groceries") && !world.propContext(id).hasGoods) interrupt(id, "no longer holding groceries");
+      if (world.sleeping(id)) stop(id, "fell asleep");
+      else if (task.place && world.placeOf(id)?.id !== task.place) stop(id, "left the place");
+      else if (task.room && world.roomOf(id) !== task.room) stop(id, "left the room");
+      else if (task.action === "cut cardboard" && !world.propContext(id).scissors) stop(id, "no longer holding scissors");
+      else if ((task.action === "wipe groceries" || task.action === "unpack groceries") && !world.propContext(id).hasGoods) stop(id, "no longer holding groceries");
       else if (now >= task.startedSec + task.durationSec) {
         end(id, "completed", "finished");
         done.push(id);

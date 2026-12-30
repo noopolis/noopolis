@@ -77,4 +77,19 @@ describe("repeated work", () => {
     expect(again({ ...start(95, "three"), room: "living room" })).toEqual([]);
     expect(again({ ...start(95, "three"), agent: "b" })).toEqual([]);
   });
+  it("rejects invented progress, changes of room or actor, and spending the same interrupted time twice", () => {
+    const pause = [start(10, "one"), end(90, "one", "interrupted")];
+    const resume = { ...start(95, "two", 100), timing: "remaining", resumedFrom: "one" };
+    const issues = (...events: Record<string, unknown>[]) => auditBehavior(buildBehaviorTrace({
+      worldEvents: [at(0, "arrive"), ...events], durationSec: 200, simSecondsPerTick: 1,
+    })).activity.errors.map(e => e.issue);
+    expect(issues(...pause, resume, end(195, "two"))).toEqual([]);
+    const error = "resumption inconsistent with interrupted work";
+    for (const change of [{ room: "bedroom" }, { place: "other" }, { agent: "b" }, { durationSec: 180 },
+      { durationSec: 10 }, { resumedFrom: "missing" }, { timing: "choice" }, { resumedFrom: "" }]) {
+      expect(issues(...pause, { ...resume, ...change })).toContain(error);
+    }
+    expect(issues(...pause, resume, end(195, "two"), { ...resume, tick: 196, taskId: "three" })).toEqual([error]);
+    expect(issues(start(0, "one", 80), end(80, "one"), resume)).toContain(error);
+  });
 });

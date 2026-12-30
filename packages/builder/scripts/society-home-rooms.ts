@@ -1,5 +1,6 @@
 // Maps an agent's indoor home spot or routine activity to a physical room name ("bedroom", "bathroom", "kitchen",
 // "living room") for realistic room-to-room acoustics, indoor walking, room-aware presence, and in-sight home signs.
+import { workHint, workPeriod } from "./society-work-progress.ts";
 import { pantryStaple } from "@noopolis/model";
 import type { PlaceKind } from "./society-bodies.ts";
 
@@ -141,7 +142,7 @@ function propAvailable(label: string, context: string | undefined): boolean {
 
 export function homeRoomThings(room: string | undefined, opts?: PropContext): string[] {
   return Object.entries(homeRoomPropTargets(room, opts)).map(([label, actions]) =>
-    label + (label === "kettle" && opts?.kettleNote ? " (" + opts.kettleNote + ")" : "") + ": " + actions.join(", "));
+    label + (label === "kettle" && opts?.kettleNote ? " (" + opts.kettleNote + ")" : "") + ": " + actions.join(", ") + workHint(actions));
 }
 
 function unavailable(action: string, opts?: PropContext) {
@@ -206,7 +207,7 @@ const durationSeconds: Record<string, number> = {
 };
 
 export type HomePropMatch =
-  | { ok: true; durationSec: number; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
+  | { ok: true; durationSec: number; selected: boolean; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
   | { ok: false; text: string };
 
 /** Resolves a home `use(thing, action)` call strictly within the resident's current room (epistemic room scoping). */
@@ -237,7 +238,9 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
   const verbText = action === "sleep" ? "gets into bed to sleep"
     : action === "nap" ? "lies down for a nap"
       : "uses the " + foundSpec.label + " (" + action + ")";
-  return { ok: true, durationSec: durationSeconds[action] ?? 0, room: foundRoom, prop: foundSpec.label, action, verbText, ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
+  const period = workPeriod(action, wantAct, durationSeconds[action] ?? 0);
+  if ("error" in period && period.error !== undefined) return { ok: false, text: period.error };
+  return { ok: true, durationSec: period.durationSec, selected: period.selected, room: foundRoom, prop: foundSpec.label, action, verbText, ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
 }
 
 /** Acoustic sleep-arousal strength (0..1) from speech volume, shared bedroom, and direct naming. */

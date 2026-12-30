@@ -53,6 +53,8 @@ export function bodyRecorder() {
 export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agent" | "place" | "room" | "t" | "clock" | "seq">): TaskEvent {
   const duration = ev.durationSec;
   return {
+    ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
+    ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
     ...(ev.expectsUnpack === true && { expectsUnpack: true }),
     ...at, label: [str(ev.action), str(ev.prop) || str(ev.thing)].filter(Boolean).join(" "), taskId: str(ev.taskId),
     kind: ev.status === "completed" || ev.status === "interrupted" ? ev.status : "start",
@@ -109,6 +111,18 @@ export function activityEvidence(trace: BehaviorTrace) {
       continue;
     }
     map.set(task.taskId, task);
+  }
+  const resumed = new Set<string>();
+  for (const task of tasks) {
+    if (task.kind !== "start" || (task.timing !== "remaining" && !task.resumedFrom)) continue;
+    const previous = origins.get(task.resumedFrom ?? ""), stop = previous && finishes.get(previous.taskId);
+    if (!task.taskId || task.timing !== "remaining" || !previous || !stop || stop.kind !== "interrupted"
+        || previous.agent !== task.agent || !task.place || previous.place !== task.place || !task.room || previous.room !== task.room
+        || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || previous.t >= stop.t
+        || !previous.durationSec || !task.durationSec || resumed.has(previous.taskId)
+        || Math.abs(previous.durationSec - (stop.t - previous.t) - task.durationSec) > 1e-6) {
+      error(task, "resumption inconsistent with interrupted work");
+    } else resumed.add(previous.taskId);
   }
   // A switch may log the replacement first. Compare half-open lifetimes after pairing both boundaries.
   const occupiedUntil = new Map<string, number>();
@@ -169,7 +183,8 @@ export function activityEvidence(trace: BehaviorTrace) {
     if (!trace.body?.frames && finish && due !== undefined && !errors.some(e => e.taskId === task.taskId)) {
       busy.push({ agent: task.agent, from: task.t, to: expectedEnd, place: task.place });
     }
-    return { agent: task.agent, clock: task.clock, label: task.label, status, depictedSec, taskId: task.taskId,
+    return { ...(task.timing && { timing: task.timing }), ...(task.resumedFrom && { resumedFrom: task.resumedFrom }),
+      agent: task.agent, clock: task.clock, label: task.label, status, depictedSec, taskId: task.taskId,
       expectedSec: Math.max(0, expectedEnd - task.t), declaredSec: task.durationSec ?? null, elapsedSec: finish ? finish.t - task.t : null };
   });
   return { records, busy, errors, orphanTaskIds: [...orphanTaskIds] };

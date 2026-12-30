@@ -22,6 +22,8 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  timing?: "choice" | "remaining" | "default";
+  resumedFrom?: string;
   expectsUnpack?: boolean;
   agent: string;
   place: string;

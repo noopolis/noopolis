@@ -89,7 +89,7 @@ const COMPACT_DESC: Readonly<Record<string, string>> = {
   go: "Walk to a listed place, spot, or transit line.",
   leave: "Step outside or get off transit.",
   wait: "Stay quiet/busy (optional 'for': time or event).",
-  use: "Use a listed thing/item action with exact names.",
+  use: "Use a listed thing/action. For flexible work you can choose the duration, e.g. 'read for 12 min'.",
   hand: "Offer held item to '@name' next to you, or put it down (to:'here', 'door', or a nearby surface).",
   take: "Take an offered or left item here.",
 };
@@ -97,7 +97,7 @@ const COMPACT_DESC: Readonly<Record<string, string>> = {
 const COMPACT_PARAM: Readonly<Record<string, string>> = {
   from: "source name", text: "line to say", to: "@name or destination", on: "'phone' or network",
   volume: "whisper, normal, or shout", for: "time or event", thing: "thing or item name",
-  action: "exact action name", item: "item or 'cash N'",
+  action: "listed action, optional for N min where shown", item: "item or 'cash N'",
 };
 
 function compactParams(parameters: unknown): unknown {

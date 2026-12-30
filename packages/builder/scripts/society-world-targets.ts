@@ -2,6 +2,7 @@
 import { actionChoices, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
+import { workChoices } from "./society-work-progress.ts";
 import { homeDropTargets, withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
 
@@ -47,7 +48,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
     const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as TargetPlace)));
     if (open.length) byThing[thing.label] = open;
   }
-  for (const [label, actions] of Object.entries(homeProps ?? {})) if (!byThing[label] && actions.length) byThing[label] = [...actions];
+  for (const [label, actions] of Object.entries(homeProps ?? {})) if (!byThing[label] && actions.length) byThing[label] = actions.flatMap(workChoices);
   for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
   for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
   const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));

@@ -23,6 +23,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
+    ...(activity.timing.choice || activity.timing.remaining ? [`  Activity durations ${JSON.stringify(activity.timing)}`] : []),
     ...(activity.meals.intervals.length ? [`  Shared eating ${activity.meals.sharedSec}s in the same room, ${activity.meals.allPresentEatingSec}s with everyone present eating`] : []),
     ...(actions.recovery.eligible ? [
       `  Over ${actions.recovery.thresholdSec}s without a new prompt after refusal ${actions.recovery.delayed.length}/${actions.recovery.evaluable} evaluable | ${actions.recovery.unknownAtThreshold} cut off before threshold`,
