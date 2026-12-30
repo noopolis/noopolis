@@ -1,27 +1,52 @@
 // Waiting at the nearest free kerb keeps a person or a bicycle outside the moving line of a crash.
 import { CITY_UNIT } from "@noopolis/model";
+import { renderLook } from "../../../core/index.ts";
 import type { CrashAppearance } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import type { CityMap } from "./city-map-data.ts";
+import { PARKED_CARS, type SurveyObjectKind } from "./city-map-survey.ts";
+import { streetIndex, streetTile, streetTileCount } from "./city-street-tiles.ts";
+import { surveyAt, surveyChanges } from "./city-survey-tiles.ts";
+import { carAxes } from "./street-car-geometry.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import { barrierIndex, terrainWalkY, type BarrierIndex, type Point2D } from "./street-accident-clearance.ts";
 
 interface Vehicle {
+  readonly id?: string | undefined;
   readonly at?: ArrayLike<number> | undefined;
   readonly mode?: string | undefined;
   readonly heading?: number | undefined;
-  readonly damage?: Partial<Pick<CrashAppearance, "driver" | "right" | "dents">> | undefined;
+  readonly parked?: boolean | undefined;
+  readonly damage?: Partial<Pick<CrashAppearance, "driver" | "right" | "dents" | "pose" | "debris">> | undefined;
   readonly tow?: unknown;
   readonly response?: unknown;
   readonly waiting?: unknown;
   readonly moving?: boolean | undefined;
 }
-const UNIT = 1 / CITY_UNIT;
 
 type Spot = [number, number];
+interface CarBox { readonly x: number; readonly z: number; readonly fx: number; readonly fz: number; readonly hl: number; readonly hw: number }
+interface CircleObs { readonly x: number; readonly z: number; readonly r: number }
 interface Exit { readonly path: readonly Spot[]; readonly length: number }
-const destinations = new WeakMap<object, Exit>();
+interface CachedWalk { sig: string; exit: Exit; boardKey?: string; board?: Exit }
+
+const UNIT = 1 / CITY_UNIT;
+const BODY_M = .28, BODY = BODY_M * UNIT;
+const FURNITURE_M: Readonly<Record<string, number>> = { lamp: .15, signals: .15, bollard: .15, bin: .35, bench: .8, "bike-rack": .95 };
+const SURVEY_M: Partial<Record<SurveyObjectKind, number>> = {
+  bollard: .15, "bollard-chain": .2, mast: .15, signal: .15, sign: .1, column: .7, rack: .95, bench: .8, bin: .35, cabinet: .5,
+  "lamp-top": .15, "lamp-arm": .15, "lamp-side": .15, "lamp-double": .15, stop: .2, shelter: 1.7, table: .95, menu: .35,
+};
+const STREET_FURN_M: Readonly<Record<string, number>> = {
+  "street-lamp": .15, "street-bollard": .15, "street-bench": .8, "street-bin": .35, "street-bike-rack": .95,
+  "quay-bench": .8, "quay-bench-teak": .8, "quay-charger": .35, "quay-parking-machine": .35, "quay-lantern": .15,
+};
+const destinations = new WeakMap<object, CachedWalk>();
+
+const streetCarDims = (kind: string): readonly [number, number] => kind.startsWith("van-") ? [5.30, 2.02] : [4.85, 1.92];
+const vehicleDims = (mode?: string): readonly [number, number] =>
+  mode === "bus" ? [12.0, 2.55] : mode === "tram" ? [18.0, 2.45] : mode === "van" ? [5.93, 2.02] : [4.80, 1.90];
 
 function pathLength(pts: readonly Point2D[]): number {
   let total = 0;
@@ -43,24 +68,190 @@ function samplePath(pts: readonly Point2D[], dist: number): { at: Spot; heading:
   return { at: [end[0], end[1]], heading: 0 };
 }
 
-/** Stop furniture needs far more room than a person. Check the actual walk against trunks,
- * posts, barriers and bridge parapets, and the destination against walls, lanes and tracks. */
-function wayOut(x: number, z: number, c: number, s: number, side: number, map?: CityMap): Exit | undefined {
+function pointHitsCar(p: Spot, box: CarBox, pad: number): boolean {
+  const dx = p[0] - box.x, dz = p[1] - box.z;
+  return Math.abs(dx * box.fx + dz * box.fz) < box.hl + pad && Math.abs(-dx * box.fz + dz * box.fx) < box.hw + pad;
+}
+
+function segHitsCar(a: Spot, b: Spot, box: CarBox, pad: number): boolean {
+  const hl = box.hl + pad, hw = box.hw + pad;
+  const u0 = (a[0] - box.x) * box.fx + (a[1] - box.z) * box.fz;
+  const v0 = -(a[0] - box.x) * box.fz + (a[1] - box.z) * box.fx;
+  const u1 = (b[0] - box.x) * box.fx + (b[1] - box.z) * box.fz;
+  const v1 = -(b[0] - box.x) * box.fz + (b[1] - box.z) * box.fx;
+  let t0 = 0, t1 = 1;
+  for (const [p0, dp, h] of [[u0, u1 - u0, hl], [v0, v1 - v0, hw]] as const) {
+    if (Math.abs(dp) < 1e-9) { if (Math.abs(p0) > h) return false; continue; }
+    let lo = (-h - p0) / dp, hi = (h - p0) / dp;
+    if (lo > hi) { const tmp = lo; lo = hi; hi = tmp; }
+    t0 = Math.max(t0, lo); t1 = Math.min(t1, hi);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+interface WalkField {
+  readonly ground: ReturnType<typeof stopClearanceIndex> | undefined;
+  readonly barriers: BarrierIndex | undefined;
+  readonly cars: readonly CarBox[];
+  readonly poles: readonly CircleObs[];
+  readonly bridge: boolean;
+  pointBlocked(p: Spot, ignoreCars?: ReadonlySet<CarBox>, ignorePoles?: ReadonlySet<CircleObs>): boolean;
+  segBlocked(a: Spot, b: Spot, ignoreCars?: ReadonlySet<CarBox>, ignorePoles?: ReadonlySet<CircleObs>): boolean;
+}
+
+function walkSignature(x: number, z: number, map: CityMap | undefined, vehicles: readonly Vehicle[]): string {
+  let parts = map ? `${streetTileCount(map.city)}:${surveyChanges()}` : "0:0";
+  const y0 = terrainWalkY(map, x, z);
+  for (const v of vehicles) {
+    if (!v.parked || !v.at || v.mode === "walk" || v.mode === "cart" || v.mode === "signal") continue;
+    if (Math.abs(v.at[0]! - x) > 18 || Math.abs(v.at[2]! - z) > 18 || Math.abs(v.at[1]! - y0) > 1.2) continue;
+    parts += `|${Math.round(v.at[0]! * 20)},${Math.round(v.at[2]! * 20)}`;
+  }
+  return parts;
+}
+
+function localField(x: number, z: number, map: CityMap | undefined, vehicles: readonly Vehicle[]): WalkField {
   const ground = map && stopClearanceIndex(map);
   const barriers: BarrierIndex | undefined = map && barrierIndex(map);
-  const obstacles = ground?.localObstacles([x, z], 12).trees.slice() ?? [];
-  if (map) for (const { kind, at } of map.furniture) {
-    if (kind !== "crossing" && Math.abs(at[0] - x) < 12 && Math.abs(at[1] - z) < 12) obstacles.push(at);
+  const cars: CarBox[] = [], poles: CircleObs[] = [];
+  const y0 = terrainWalkY(map, x, z);
+
+  if (ground) for (const t of ground.localObstacles([x, z], 14).trees) poles.push({ x: t[0]!, z: t[1]!, r: (.30 + BODY_M) * UNIT });
+  if (map) {
+    for (const { kind, at } of map.furniture) {
+      if (kind !== "crossing" && Math.abs(at[0] - x) < 14 && Math.abs(at[1] - z) < 14) poles.push({ x: at[0], z: at[1], r: ((FURNITURE_M[kind] ?? .20) + BODY_M) * UNIT });
+    }
+    const idx = streetIndex(map.city);
+    if (idx) {
+      const col = Math.floor((x - idx.origin[0]) / idx.tileSize), row = Math.floor((z - idx.origin[1]) / idx.tileSize);
+      for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+        const tile = streetTile(map.city, col + dc, row + dr);
+        if (!tile) continue;
+        for (const c of tile.cars) {
+          if (Math.abs(c.at[0] - x) > 18 || Math.abs(c.at[1] - z) > 18) continue;
+          const { fx, fz } = carAxes(c.yaw), [l, w] = streetCarDims(c.kind);
+          cars.push({ x: c.at[0], z: c.at[1], fx, fz, hl: l * .5 * UNIT, hw: w * .5 * UNIT });
+        }
+        for (const f of tile.furniture) {
+          const rad = STREET_FURN_M[f.kind];
+          if (rad && Math.abs(f.at[0] - x) < 14 && Math.abs(f.at[1] - z) < 14) poles.push({ x: f.at[0], z: f.at[1], r: (rad + BODY_M) * UNIT });
+        }
+      }
+    }
+    if (renderLook() === "detailed") {
+      const seen = new Set<object>();
+      for (const ox of [-14, 0, 14]) for (const oz of [-14, 0, 14]) {
+        const tile = surveyAt(map.city, x + ox, z + oz);
+        if (!tile || seen.has(tile)) continue;
+        seen.add(tile);
+        for (const o of tile.objects) {
+          if (Math.abs(o.at[0] - x) > 18 || Math.abs(o.at[1] - z) > 18) continue;
+          if (o.kind === "car") {
+            const spec = PARKED_CARS[o.detail % 8] ?? PARKED_CARS[0];
+            cars.push({ x: o.at[0], z: o.at[1], fx: Math.cos(o.yaw), fz: Math.sin(o.yaw), hl: spec.length * .5 * UNIT, hw: (spec.model === "van" ? 2.04 : 1.90) * .5 * UNIT });
+          } else if (SURVEY_M[o.kind]) poles.push({ x: o.at[0], z: o.at[1], r: (SURVEY_M[o.kind]! + BODY_M) * UNIT });
+        }
+      }
+    }
   }
-  const bridge = ground?.inWater(x, z, .2);
-  const legClear = (a: Spot, b: Spot) =>
-    !ground?.segmentHitsBuilding(a, b)
-    && !barriers?.segmentBlocked(a, b)
-    && !obstacles.some(p => projectOnSegment(p, a, b).distance < .21);
+  for (const v of vehicles) {
+    if (!v.parked || !v.at || v.mode === "walk" || v.mode === "cart" || v.mode === "signal") continue;
+    if (Math.abs(v.at[0]! - x) > 18 || Math.abs(v.at[2]! - z) > 18 || Math.abs(v.at[1]! - y0) > 1.2) continue;
+    const h = v.heading ?? 0, [l, w] = vehicleDims(v.mode);
+    cars.push({ x: v.at[0]!, z: v.at[2]!, fx: Math.cos(h), fz: Math.sin(h), hl: l * .5 * UNIT, hw: w * .5 * UNIT });
+  }
+  const bridge = Boolean(ground?.inWater(x, z, .2));
+  const pointBlocked = (p: Spot, ignoreCars?: ReadonlySet<CarBox>, ignorePoles?: ReadonlySet<CircleObs>): boolean =>
+    Boolean(ground?.inGroundBuilding(p[0], p[1]))
+    || (!bridge && Boolean(ground?.inWater(p[0], p[1], .15)))
+    || Boolean(barriers?.pointBlocked(p[0], p[1]))
+    || cars.some(c => !ignoreCars?.has(c) && pointHitsCar(p, c, BODY))
+    || poles.some(o => !ignorePoles?.has(o) && (p[0] - o.x) ** 2 + (p[1] - o.z) ** 2 < o.r * o.r);
+  const segBlocked = (a: Spot, b: Spot, ignoreCars?: ReadonlySet<CarBox>, ignorePoles?: ReadonlySet<CircleObs>): boolean =>
+    Boolean(ground?.segmentHitsBuilding(a, b))
+    || Boolean(barriers?.segmentBlocked(a, b))
+    || cars.some(c => !ignoreCars?.has(c) && segHitsCar(a, b, c, BODY))
+    || poles.some(o => !ignorePoles?.has(o) && projectOnSegment([o.x, o.z], a, b).distance < o.r);
+  return { ground, barriers, cars, poles, bridge, pointBlocked, segBlocked };
+}
+
+function clearTarget(to: Spot, c: number, s: number, field: WalkField): Spot {
+  if (!field.pointBlocked(to)) return to;
+  for (const rM of [.4, .8, 1.3, 1.9, 2.6]) {
+    const r = rM * UNIT;
+    for (const [al, ac] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]] as const) {
+      const cand: Spot = [to[0] + (c * al - s * ac) * r, to[1] + (s * al + c * ac) * r];
+      if (!field.pointBlocked(cand)) return cand;
+    }
+  }
+  return to;
+}
+
+/** Shortest collision-free polyline around parked cars, poles, trees, barriers, and buildings. */
+function routeAround(from: Spot, rawTo: Spot, c: number, s: number, field: WalkField, adjustTo = false): Spot[] | undefined {
+  const to = adjustTo ? clearTarget(rawTo, c, s, field) : rawTo;
+  if (field.pointBlocked(to)) return undefined;
+  const ignoreFromCars = new Set(field.cars.filter(b => pointHitsCar(from, b, BODY)));
+  const ignoreFromPoles = new Set(field.poles.filter(o => (from[0] - o.x) ** 2 + (from[1] - o.z) ** 2 < o.r * o.r));
+  const ic = ignoreFromCars.size ? ignoreFromCars : undefined;
+  const ip = ignoreFromPoles.size ? ignoreFromPoles : undefined;
+  if (!field.segBlocked(from, to, ic, ip)) return [from, to];
+
+  const minX = Math.min(from[0], to[0]) - 6 * UNIT, maxX = Math.max(from[0], to[0]) + 6 * UNIT;
+  const minZ = Math.min(from[1], to[1]) - 6 * UNIT, maxZ = Math.max(from[1], to[1]) + 6 * UNIT;
+  const nodes: Spot[] = [from, to];
+  const push = (p: Spot) => { if (!field.pointBlocked(p)) nodes.push(p); };
+  const pad = BODY + .08 * UNIT;
+  for (const b of field.cars) {
+    if (b.x < minX - 4 || b.x > maxX + 4 || b.z < minZ - 4 || b.z > maxZ + 4) continue;
+    const pl = b.hl + pad, pw = b.hw + pad, rx = -b.fz, rz = b.fx;
+    for (const sl of [-1, 0, 1]) for (const sw of [-1, 0, 1]) {
+      if (!sl && !sw) continue;
+      push([b.x + b.fx * sl * pl + rx * sw * pw, b.z + b.fz * sl * pl + rz * sw * pw]);
+    }
+  }
+  for (const o of field.poles) {
+    if (o.x < minX || o.x > maxX || o.z < minZ || o.z > maxZ) continue;
+    const r = o.r + .12 * UNIT;
+    push([o.x + r, o.z]); push([o.x - r, o.z]); push([o.x, o.z + r]); push([o.x, o.z - r]);
+  }
+  const dx = to[0] - from[0], dz = to[1] - from[1], along = dx * c + dz * s, across = -dx * s + dz * c;
+  push([from[0] + c * along, from[1] + s * along]);
+  push([from[0] - s * across, from[1] + c * across]);
+
+  const n = nodes.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+  dist[0] = 0;
+  for (let step = 0; step < n; step++) {
+    let u = -1, best = Infinity;
+    for (let i = 0; i < n; i++) if (!done[i] && dist[i]! < best) { best = dist[i]!; u = i; }
+    if (u < 0 || u === 1) break;
+    done[u] = 1;
+    const pu = nodes[u]!;
+    for (let v = 0; v < n; v++) {
+      if (done[v]) continue;
+      const pv = nodes[v]!, edge = Math.hypot(pv[0] - pu[0], pv[1] - pu[1]);
+      if (dist[u]! + edge >= dist[v]! || edge > 30 * UNIT) continue;
+      if (field.segBlocked(pu, pv, u === 0 ? ic : undefined, u === 0 ? ip : undefined)) continue;
+      dist[v] = dist[u]! + edge;
+      prev[v] = u;
+    }
+  }
+  if (prev[1]! < 0) return undefined;
+  const out: Spot[] = [];
+  for (let cur = 1; cur >= 0; cur = prev[cur]!) out.push(nodes[cur]!);
+  return out.reverse();
+}
+
+/** Stop furniture needs far more room than a person. Check the actual walk against parked cars,
+ * trunks, posts, barriers and bridge parapets, and the destination against walls, lanes and tracks. */
+function wayOut(x: number, z: number, c: number, s: number, side: number, field: WalkField): Exit | undefined {
+  const { ground, barriers, bridge } = field;
   let bridgeEdge: Exit | undefined;
   const shifts = [0, -.7, .7, -1.5, 1.5, -3, 3, -5.5, 5.5, -9, 9];
   for (const exitSide of [side, -side]) {
-    const doorBase: Spot = [x - s * exitSide * 1.7 * UNIT, z + c * exitSide * 1.7 * UNIT];
+    const rawDoor: Spot = [x - s * exitSide * 1.7 * UNIT, z + c * exitSide * 1.7 * UNIT];
+    const doorBase = field.pointBlocked(rawDoor) ? clearTarget(rawDoor, c, s, field) : rawDoor;
     for (let n = 0; n <= 44; n++) {
       const d = (1.75 + n * .5) * UNIT * exitSide;
       for (const shiftM of shifts) {
@@ -74,14 +265,17 @@ function wayOut(x: number, z: number, c: number, s: number, side: number, map?: 
         const onRoad = blocked.includes("road") || Boolean(nearRoad && nearRoad.dist < nearRoad.half + .08);
         if (onRoad && !bridge) continue;
         const pavement: Spot = [a, b];
-        const door: Spot = [doorBase[0] + c * (Math.abs(shiftM) <= 1.5 ? shift * .5 : 0),
+        if (field.pointBlocked(pavement)) continue;
+        const doorCand: Spot = [doorBase[0] + c * (Math.abs(shiftM) <= 1.5 ? shift * .5 : 0),
           doorBase[1] + s * (Math.abs(shiftM) <= 1.5 ? shift * .5 : 0)];
+        const door = field.pointBlocked(doorCand) ? doorBase : doorCand;
         let path: Spot[] | undefined;
-        if (legClear(door, pavement)) path = [door, pavement];
+        if (!field.segBlocked(door, pavement)) path = [door, pavement];
         else if (Math.abs(shiftM) > .2) {
           const mid: Spot = [doorBase[0] + c * shift, doorBase[1] + s * shift];
-          if (legClear(doorBase, mid) && legClear(mid, pavement)) path = [doorBase, mid, pavement];
+          if (!field.pointBlocked(mid) && !field.segBlocked(doorBase, mid) && !field.segBlocked(mid, pavement)) path = [doorBase, mid, pavement];
         }
+        path ??= routeAround(door, pavement, c, s, field);
         if (!path) continue;
         const len = pathLength(path);
         if (len < 1e-4) continue;
@@ -93,25 +287,42 @@ function wayOut(x: number, z: number, c: number, s: number, side: number, map?: 
   return bridgeEdge;
 }
 
-function stepOut(car: Vehicle, map?: CityMap) {
+function stepOut(car: Vehicle, map: CityMap | undefined, vehicles: readonly Vehicle[]) {
   const state = car.damage?.driver;
   if (!car.at || !state || state === "gone") return [];
-  const h = car.heading ?? 0, c = Math.cos(h), s = Math.sin(h), side = car.damage?.right ? -1 : 1;
-  const x = car.at[0]!, z = car.at[2]!, key = car.damage?.dents;
-  let exit = key && destinations.get(key);
-  if (!exit) {
-    exit = wayOut(x, z, c, s, side, map);
+  const deb = car.damage?.debris, pose = car.damage?.pose;
+  const rx = deb && pose ? deb.at[0] + pose.x * UNIT : car.at[0]!, rz = deb && pose ? deb.at[1] + pose.z * UNIT : car.at[2]!;
+  const winched = Boolean(deb && pose && deb.time >= 123 && Math.hypot(car.at[0]! - rx, car.at[2]! - rz) < 12 * UNIT);
+  const h = winched ? Math.PI / 2 - pose!.heading : (car.heading ?? 0), c = Math.cos(h), s = Math.sin(h), side = car.damage?.right ? -1 : 1;
+  const x = winched ? rx : car.at[0]!, z = winched ? rz : car.at[2]!, key = car.damage?.dents;
+  const sig = walkSignature(x, z, map, vehicles);
+  let entry = key ? destinations.get(key) : undefined;
+  let field: WalkField | undefined;
+  if (!entry || entry.sig !== sig) {
+    field = localField(x, z, map, vehicles);
+    const exit = wayOut(x, z, c, s, side, field);
     if (!exit) return [];
-    if (map && key) destinations.set(key, exit);
+    entry = { sig, exit };
+    if (map && key) destinations.set(key, entry);
   }
+  const { exit } = entry;
   const walkSpeed = 1.25 * UNIT, end = exit.path[exit.path.length - 1]!;
   if (state.board) {
     if (state.board.in <= 0) return [];
     const target: Spot = [state.board.at[0], state.board.at[1]];
-    const barriers = map && barrierIndex(map), ground = map && stopClearanceIndex(map);
-    const direct = !barriers?.segmentBlocked(end, target) && !ground?.segmentHitsBuilding(end, target);
-    const boardPath: Spot[] = direct ? [end, target] : [...exit.path.slice().reverse(), target];
-    const boardLen = pathLength(boardPath);
+    const bKey = `${Math.round(target[0] * 100)},${Math.round(target[1] * 100)}`;
+    if (!entry.board || entry.boardKey !== bKey) {
+      field ??= localField(x, z, map, vehicles);
+      const routed = routeAround(end, target, c, s, field, true);
+      const boardPath = routed ?? (() => {
+        const rev = exit.path.slice().reverse();
+        const tail = routeAround(rev[rev.length - 1]!, target, c, s, field, true);
+        return tail ? [...rev, ...tail.slice(1)] : [...rev, clearTarget(target, c, s, field)];
+      })();
+      entry.boardKey = bKey;
+      entry.board = { path: boardPath, length: pathLength(boardPath) };
+    }
+    const { path: boardPath, length: boardLen } = entry.board;
     const speed = Math.max(walkSpeed, boardLen / 6.0);
     const boardSec = Math.max(1.2, boardLen / speed);
     if (state.board.in < boardSec) {
@@ -127,12 +338,12 @@ function stepOut(car: Vehicle, map?: CityMap) {
   const dist = goingBack ? Math.max(0, returning * walkSpeed) : Math.min(exit.length, Math.max(0, state.elapsed) * walkSpeed);
   const moving = goingBack || dist < exit.length - 1e-5;
   const sample = samplePath(exit.path, dist);
-  const heading = moving ? sample.heading + (goingBack ? Math.PI : 0) : Math.atan2(z - end[1], x - end[0]);
+  const heading = moving ? sample.heading + (goingBack ? Math.PI : 0) : Math.atan2(car.at[2]! - end[1], car.at[0]! - end[0]);
   return [{ id: state.id, mode: "walk", at: [sample.at[0], terrainWalkY(map, sample.at[0], sample.at[1]), sample.at[1]],
     heading, moving, stride: moving ? (goingBack ? exit.length - dist : dist) : 0, scale: PEOPLE_SCALE }];
 }
 
-export const driversOnFoot = (vehicles: readonly Vehicle[], map?: CityMap) => vehicles.flatMap(v => stepOut(v, map));
+export const driversOnFoot = (vehicles: readonly Vehicle[], map?: CityMap) => vehicles.flatMap(v => stepOut(v, map, vehicles));
 
 export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
   const hazards = vehicles.filter(v => v.at && (v.damage || v.tow));
@@ -149,8 +360,9 @@ export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
     const dx = x - p.x, dz = z - p.z, along = dx * p.c + dz * p.s;
     return along > -p.half - r && along < p.half + r + (anticipate ? p.ahead : 0) && Math.abs(dx * p.s - dz * p.c) < 1.15 * UNIT + r;
   });
-  const drivers = driversOnFoot(hazards, map);
-  const barriers = map && barrierIndex(map);
+  const drivers = driversOnFoot(vehicles, map);
+  const firstAt = hazards[0]!.at!;
+  let field: WalkField | undefined;
   const avoid = (at: ArrayLike<number>, cycle: boolean): number[] | undefined => {
     const x = at[0]!, y = at[1]!, z = at[2]!;
     if (Math.abs(y - terrainWalkY(map, x, z)) > .6 || !near(x, z, 28)) return;
@@ -160,15 +372,14 @@ export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
     const r = (cycle ? 1.12 : .46) * UNIT, car = inLane(x, z, r, !driver);
     if (!car) return;
     const side = Math.sign((z - car.z) * car.c - (x - car.x) * car.s) || 1;
-    const ground = map && stopClearanceIndex(map);
+    field ??= localField(firstAt[0]!, firstAt[2]!, map, vehicles);
     for (let n = 1; n <= 24; n++) for (const sign of [side, -side]) {
       const px = x - car.s * n * .25 * sign, pz = z + car.c * n * .25 * sign;
       if (inLane(px, pz, r) || waiting.some(([a, b]) => Math.hypot(a - px, b - pz) < 2 * r)) continue;
-      if (ground && (ground.pointViolations(px, pz).length || ground.segmentHitsBuilding([x, z], [px, pz]))) continue;
-      if (barriers && (barriers.pointBlocked(px, pz) || barriers.segmentBlocked([x, z], [px, pz]))) continue;
+      if (field.ground && (field.ground.pointViolations(px, pz).length || field.ground.segmentHitsBuilding([x, z], [px, pz]))) continue;
+      if (field.pointBlocked([px, pz]) || field.segBlocked([x, z], [px, pz])) continue;
       waiting.push([px, pz]);
-      const first = hazards[0]!.at!;
-      return [px, y, pz, cycle ? at[3]! : Math.atan2(first[2]! - pz, first[0]! - px), 0];
+      return [px, y, pz, cycle ? at[3]! : Math.atan2(firstAt[2]! - pz, firstAt[0]! - px), 0];
     }
     return [];
   };

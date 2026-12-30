@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
+import { setRenderLook } from "../../../core/index.ts";
 import { cityMap } from "./city-map-data.ts";
+import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "./city-street-tiles.ts";
+import { provideSurvey, resetSurvey } from "./city-survey-tiles.ts";
+import { carAxes } from "./street-car-geometry.ts";
 import { bystanders } from "./street-accident-bystanders.ts";
 
 test("walkers and bicycles wait outside the cars, without shifting a crossing on a different level", () => {
@@ -66,4 +71,90 @@ test("car 0 driver boards the tow truck cab and terrain maps lift drivers to gro
   assert.ok(walking[0]!.moving);
   assert.ok(Math.abs(walking[0]!.at[1]! - (0.33 + 0.08 + 16.5)) < 1e-4);
   assert.deepEqual(board(0), []);
+});
+
+test("drivers walk around Detailed parked cars, poles, and trees on exit and on the way to the tow truck", () => {
+  const town = cityMap("berlin");
+  const amsMap = {
+    ...town, city: "amsterdam", hasTerrain: false,
+    ways: [{ kind: "street" as const, flags: 0, layer: 0, lanes: 2, points: [[-10, 4], [20, 4]] as [number, number][] }],
+    barriers: [], water: [], rails: [], cover: [], buildingsNear: () => [],
+    trees: [[5.6, 6.2] as [number, number]],
+    furniture: [{ kind: "lamp" as const, at: [4.2, 5.7] as [number, number] }],
+  };
+  const carX = 5.4, carZ = 5.2, carYaw = Math.PI / 2;
+  const cm = (u: number) => Math.round(u * CITY_UNIT * 100);
+  setRenderLook("detailed");
+  try {
+    provideStreetIndex("amsterdam", { version: 2, unit: CITY_UNIT, tileSize: 48, origin: [0, 0], tiles: ["0_0"], sources: [] });
+    // Place an SUV (car-saloon-d = index 4) along the kerb directly between the driver's kerb waiting spot and the tow cab door.
+    provideStreetTile("amsterdam", 0, 0, { c: [[4, cm(carX), cm(carZ), Math.round(carYaw * 1000), 330]] });
+    const dents = { crush: new Float32Array(0), way: new Float32Array(0), high: new Float32Array(0), broken: [], seed: 1 };
+    const { fx, fz, rx, rz } = carAxes(carYaw);
+    let sawMove = false;
+    for (let s = 0; s <= 12; s += 0.1) {
+      const board = s >= 6 ? { at: [7.6, 4.6] as readonly [number, number], in: 12 - s } : undefined;
+      const drvs = bystanders([{
+        at: [3.2, .316, 4], mode: "car", heading: 0,
+        damage: { right: false, dents, driver: { id: "driver/ams", elapsed: s, ...(board && { board }) } },
+      }], amsMap)!.drivers;
+      if (s === 12) continue;
+      assert.equal(drvs.length, 1);
+      const [px, , pz] = drvs[0]!.at;
+      if (s > 6 && drvs[0]!.moving) sawMove = true;
+      const dx = (px! - carX) * CITY_UNIT, dz = (pz! - carZ) * CITY_UNIT;
+      const insideCar = Math.abs(dx * fx + dz * fz) < 4.62 / 2 + 0.15 && Math.abs(dx * rx + dz * rz) < 1.88 / 2 + 0.15;
+      assert.equal(insideCar, false, `driver walked through parked SUV at s=${s.toFixed(1)} (${px!.toFixed(2)}, ${pz!.toFixed(2)})`);
+      assert.ok(Math.hypot(px! - 5.6, pz! - 6.2) * CITY_UNIT > 0.35, `driver clipped tree at s=${s.toFixed(1)}`);
+      assert.ok(Math.hypot(px! - 4.2, pz! - 5.7) * CITY_UNIT > 0.25, `driver clipped lamp pole at s=${s.toFixed(1)}`);
+    }
+    assert.ok(sawMove, "driver must walk to board the tow truck");
+  } finally {
+    resetStreetTiles();
+    setRenderLook("current");
+  }
+});
+
+test("drivers and pushed-aside bystanders avoid simulated and surveyed parked cars", () => {
+  const town = cityMap("berlin");
+  const berlinMap = {
+    ...town, city: "berlin", hasTerrain: false,
+    ways: [{ kind: "street" as const, flags: 0, layer: 0, lanes: 2, points: [[-10, 4], [20, 4]] as [number, number][] }],
+    barriers: [], water: [], rails: [], cover: [], trees: [], furniture: [], buildingsNear: () => [],
+  };
+  const parkedCar = { id: "parked/1", mode: "car", parked: true, at: [4.8, .316, 5.1], heading: 0 };
+  const cm = (u: number) => Math.round(u * CITY_UNIT * 100);
+  setRenderLook("detailed");
+  try {
+    // Also place a surveyed parked car (SURVEY_OBJECTS index 17 = "car") further along the kerb.
+    provideSurvey("berlin", { version: 1, unit: CITY_UNIT, tileSize: 48, origin: [0, 0], tiles: ["0_0"], sources: [] }, {
+      "0_0": { o: [[17, cm(7.5), cm(5.1), 0, 1]] },
+    });
+    const dents = { crush: new Float32Array(0), way: new Float32Array(0), high: new Float32Array(0), broken: [], seed: 1 };
+    for (let s = 0; s <= 12; s += 0.1) {
+      const board = s >= 6 ? { at: [9.2, 4.5] as readonly [number, number], in: 12 - s } : undefined;
+      const avoid = bystanders([
+        { at: [3.2, .316, 4], mode: "car", heading: 0, damage: { right: false, dents, driver: { id: "driver/ber", elapsed: s, ...(board && { board }) } } },
+        parkedCar,
+      ], berlinMap)!;
+      if (s === 12) continue;
+      const [px, , pz] = avoid.drivers[0]!.at;
+      const inSim = Math.abs(px! - 4.8) * CITY_UNIT < 4.7 / 2 + 0.15 && Math.abs(pz! - 5.1) * CITY_UNIT < 1.85 / 2 + 0.15;
+      const inSurvey = Math.abs(px! - 7.5) * CITY_UNIT < 4.7 / 2 + 0.15 && Math.abs(pz! - 5.1) * CITY_UNIT < 1.85 / 2 + 0.15;
+      assert.equal(inSim, false, `driver walked through simulated parked car at s=${s.toFixed(1)}`);
+      assert.equal(inSurvey, false, `driver walked through surveyed parked car at s=${s.toFixed(1)}`);
+    }
+    // A passing walker pushed off the crash lane must not be pushed inside the simulated parked car.
+    const avoid = bystanders([
+      { at: [4.8, .316, 4], mode: "car", heading: 0, damage: {} },
+      parkedCar,
+    ], berlinMap)!;
+    const moved = avoid([4.8, .316, 4.1, 0], false)!;
+    assert.ok(moved.length >= 3);
+    const inSim = Math.abs(moved[0]! - 4.8) * CITY_UNIT < 4.7 / 2 + 0.15 && Math.abs(moved[2]! - 5.1) * CITY_UNIT < 1.85 / 2 + 0.15;
+    assert.equal(inSim, false, "bystander must not be pushed into a parked car");
+  } finally {
+    resetSurvey();
+    setRenderLook("current");
+  }
 });
