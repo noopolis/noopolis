@@ -109,7 +109,7 @@ async function vehicle(name: keyof typeof saddles) {
 const outside = (p: number, [a, b]: readonly number[]) => Math.max(0, a! - p, p - b!);
 it("puts hips, both hands and both soles on their supports, with both tyres clear of legs and cloth", async () => {
   const data = await readPeople((await loadPeopleFile("people"))!);
-  const fleet = new Map(await Promise.all((Object.keys(models) as Ride[]).map(async act => [act, await Promise.all(models[act].map(vehicle))] as const)));
+  const fleet = new Map(await Promise.all((Object.keys(models) as (keyof typeof models)[]).map(async act => [act, await Promise.all(models[act].map(vehicle))] as const)));
   let leastBehind = Infinity, mostBehind = -Infinity;
   const worst = { seat: 0, grip: 0, sole: 0, radius: 0, centre: 0 };
   for (const person of data.persons) {
