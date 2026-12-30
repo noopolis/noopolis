@@ -1,3 +1,4 @@
+import { taskQuestions } from "./task-questions.ts";
 import { doorObservation } from "./door-observation.ts";
 import { conversationAfterMove, outsidePlans } from "./followup-observation.ts";
 import { speechAfterRefusal, pickupHistory } from "./action-dialogue.ts";
@@ -154,6 +155,6 @@ function repeatedPreparation(trace: BehaviorTrace) {
 export function reviewOpportunities(trace: BehaviorTrace) {
   return { doors: doorObservation(trace), outsidePlans: outsidePlans(trace), conversationAfterMove: conversationAfterMove(trace),
     speechAfterRefusal: speechAfterRefusal(trace), pickupHistory: pickupHistory(trace), taskRepetition: taskRepetition(trace),
-    taskMentions: taskMentions(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
+    taskQuestions: taskQuestions(trace), taskMentions: taskMentions(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
     textsAfterContact: textsAfterContact(trace), recurringQuestions: recurringQuestions(trace), repeatedPreparation: repeatedPreparation(trace) };
 }

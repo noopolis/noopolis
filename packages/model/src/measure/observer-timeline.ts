@@ -241,6 +241,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
           ? " in " + (r.receipt.t - r.t) + "s" + (r.receipt.from ? " via " + r.receipt.from : "")
           : " · " + r.observedAfterSec + "s to " + r.stop)),
     ]),
+    ...review.taskQuestions.map(r => pair(r, r.agent + " asked " + r.to + " about " + r.activity + " · " + r.status
+      + (r.sinceEndSec === null ? "" : " " + r.sinceEndSec + "s earlier")
+      + r.current.map(c => " · " + c.label + (c.shown === true ? " shown" : c.shown === false ? " absent from prompt" : " (visibility unknown)")).join(""))),
     ...review.taskMentions.flatMap(r => r.attempts.map(a => pair({ earlier: r.t, t: a.t },
       r.agent + " mentioned " + r.activity + " · " + a.status + (a.active ? " (already active)" : "")))),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
