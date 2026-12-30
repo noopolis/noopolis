@@ -56,6 +56,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     }),
     `  Review cues — repeated failed pickups ${review.pickupRetries.length}, interface language after refusal ${review.interfaceSpeech.length}, whereabouts after contact ${review.whereabouts.length}`,
     ...(texts.records.length ? [`  Texts sent ${texts.records.length}, verified presentations ${texts.checked - texts.errors.length}, unknown ${texts.records.filter(r => r.status === "unknown").length}, no recorded presentation ${texts.records.filter(r => r.status === "no-presentation-recorded").length}, inconsistencies ${texts.errors.length}, unlinked presentations ${texts.unlinked}`] : []),
+    `  Phrases reused with a third person after 30–1800s ${review.repeatedDetails.links.length} / ${review.repeatedDetails.withLaterAddress} possible · ${review.repeatedDetails.delivered} verified at addressee · ${review.repeatedDetails.distinct} distinct`,
+    ...review.repeatedDetails.links.slice(0, 6).map(r => `    ${r.first} ${r.from} to ${r.via} “${r.detail}” · presented ${r.presented} · ${r.clock} ${r.via} to ${r.to} · presented ${r.presentedAgain ?? "unverified"}`),
     ...review.textsAfterContact.slice(0, 3).map(r => `    ${r.clock} ${r.agent} texted ${r.to} — ${r.text.slice(0, 105)} | ${r.contact.clock} ${r.contact.agent} at ${r.contact.place} — ${r.contact.text.slice(0, 105)}`),
     ...review.recurringQuestions.slice(0, 3).map(r => `    ${r.clock} ${r.agent} question to ${r.to} shares “${r.shared.join(", ")}” with one at ${r.earlierAt} and a response at ${r.responseAt} (hearing ${r.replyHeard})`),
     ...review.doors.overlaps.slice(0, 4).map(r => `    ${r.clock} ${r.place} · bathroom shared by ${r.people.join(" and ")} for ${r.seconds}s`),

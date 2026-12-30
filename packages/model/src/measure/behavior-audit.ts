@@ -1,3 +1,4 @@
+import { repeatedDetails } from "./spoken-details.ts";
 import { checkoutWindows } from "./checkout-windows.ts";
 import { householdPresence } from "./household-presence.ts";
 import { roomCrossings } from "./room-crossings.ts";
@@ -247,6 +248,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     minutes: minuteAudit(trace),
     conversation,
     review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
+      repeatedDetails: repeatedDetails(trace, conversation.prompts),
       checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       households: householdPresence(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),

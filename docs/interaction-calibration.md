@@ -9,6 +9,7 @@ Use Node 26, the installed workspace, curl and tar. The commands read public ann
 ```sh
 pnpm --silent eval:controls > /tmp/noopolis-dev.json
 pnpm --silent eval:controls --reserved > /tmp/noopolis-validation.json
+pnpm --silent eval:details --reserved > /tmp/noopolis-details.json
 pnpm --silent eval:turns > /tmp/noopolis-length-dev.json
 pnpm --silent eval:turns --reserved > /tmp/noopolis-length-check.json
 pnpm --silent eval:requests --reserved > /tmp/noopolis-requests-check.json
@@ -277,3 +278,24 @@ The order distinguishes a room that briefly held both people from an arrival aft
 - The child is elsewhere, including at the threshold, or the evidence is insufficient. Missing bodies and unlocated motionless actors leave holes in coverage.
 
 A visitor could be absent from the cast. A position at the entrance can be represented in a living room. The measure says who was recorded in the unit, without assigning responsibility or deciding whether a child was supervised. It has no effect on the consistency score. Omit `--scene` for a run without a matching background.
+
+## When wording returns
+
+Two reviewers noticed a child asking for a particular kind of tape. A shopper used those same words 18 minutes later in another place. The new check marks such paths for review. It never assigns credit for remembering something.
+
+- Count the first appearance in the clip of each adjacent pair of different words with at least four letters each. Normalize Unicode and case. Keep common expressions. Punctuation, hyphens, numbers and intervening words break a pair.
+- Require a known speaker, a direct addressee, an unambiguous line ID and those words in that listener’s verified prompt once they could hear them. Masked words do not count. For the opportunity count, the listener must then address a third person between 30 and 1,800 seconds after the original utterance began.
+- For the first qualifying reuse of each pair, the timeline links both minutes. Report separately whether the third person received those words. The first observed use need not be original. Earlier messages, a shared object, a prior plan or a common phrase could all explain a match.
+
+### How often do two different dinners share a phrase?
+
+These are exploratory results on the same 20 [CHiME-6](https://www.chimechallenge.org/datasets/chime6) dinners used earlier. The transcripts lack addressee and prompt evidence. For every first use in a dinner, count **other speakers’** utterances starting 30–1,800 seconds later, at whole-second resolution. Search that many consecutive utterances in the next dinner in the same group, wrapping around at its end when choosing the next session. Start at the same fraction of the recording by utterance index, shifted earlier if necessary to fit the whole window. Speakers differ across each pair of dinners. Search all rooms. The comparison matches the number of utterances, with no alignment by word count, topic, room or elapsed time.
+
+Of 57,902 first uses, 141 had no eligible later utterance. All remaining windows fit. A different person in the same dinner reused the words in 2,759 of 57,761 windows (4.8%). A different dinner matched 1,774 times (3.1%). Both matched in 443 cases. The same-dinner count was higher in 19 of 20 recordings. Related phrases share windows and people, so these counts are dependent.
+
+| Pair observed in any of eight other recordings | Eligible | Same dinner | Different dinner |
+|---|---:|---:|---:|
+| Yes | 18,863 | 2,025 | 1,605 |
+| No | 38,898 | 734 | 169 |
+
+The eight reference recordings exclude both dinners being compared, within the same development or check split. This follow-up was selected after seeing the aggregate result. The gap for common expressions is small. Even a locally uncommon expression can recur in a different dinner. The simulation has far fewer conversational opportunities and a stricter evidence rule. The percentages are unsuitable targets for it.
