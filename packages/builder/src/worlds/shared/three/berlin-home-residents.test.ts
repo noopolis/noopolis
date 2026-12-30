@@ -11,7 +11,8 @@ import { CHILD, fileOf, nearChild, withChildren } from "./library/child.ts";
 import { choose, isCovered } from "./library/choice.ts";
 import { measureResident } from "./library/near.ts";
 import { readNear, readPeople, type PeopleData } from "./library/pack.ts";
-import { splitFigures } from "./library/split.ts";
+import { roomFigures, splitFigures } from "./library/split.ts";
+import type { LiveLooks } from "../../core/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -68,16 +69,21 @@ test("solo sleeper in a double bed gets two pillows and a duvet that rises only 
   assert.ok(emptyDuvet < .06, `empty side stays flat (${emptyDuvet})`);
 });
 
-test("splitFigures gives pilot home residents their exact street identity and ignores outdoor agents and robots", () => {
-  const mk = (id: string, child: boolean, indoors: boolean, look: "person" | "robot" = "person"): BodyTraffic => ({
+test("splitFigures routes sleeping pilot residents to FlatPeople and awake adults and children to LibraryCrowd with street identity", () => {
+  const bed = { side: 1, exit: 0, roll: 0, fold: 0, cover: { id: "b", edge: 1, length: 1.8, width: 1.35, height: .31, offset: .32 } };
+  const mk = (id: string, child: boolean, indoors: boolean, sleeping: boolean, look: "person" | "robot" = "person"): BodyTraffic => ({
     at: [0, .3, 0], turn: [0, 1], scale: child ? .62 : .8, indoors, roomLight: indoors ? 4 : 0,
-    body: { id, posture: indoors ? "sleeping" : "standing", idle: true, look: { look, child, scale: child ? .83 : 1.05 } },
+    body: { id, posture: sleeping ? "sleeping" : "standing", idle: true, ...(sleeping && { bed }), look: { look, child, scale: child ? .83 : 1.05 } },
   }) as unknown as BodyTraffic;
-  const items = [mk("jonas", true, true), mk("lukas", false, true), mk("hannah", false, true, "robot"), mk("outsider", false, false)];
-  const { home, rest } = splitFigures(items, .42, undefined, undefined, 0, undefined, data.persons);
+  const looks = Object.assign((id: string) => id === "hannah" ? "robot" : "person", {
+    child: (id: string) => id === "jonas" || id === "mia",
+  }) as unknown as LiveLooks;
+  const items = [mk("jonas", true, true, true), mk("lukas", false, true, true), mk("mia", true, true, false), mk("hannah", false, true, true, "robot"), mk("outsider", false, false, false)];
+  const { home, figures } = splitFigures(items, .42, looks, undefined, 0, undefined, data.persons);
   assert.ok(home);
   assert.deepEqual([...home.keys()].sort(), ["jonas", "lukas"]);
-  assert.equal(rest.length, 4, "home residents stay in rest for FlatRoom instead of crowd figures");
+  assert.deepEqual(figures.map(f => f.id), ["mia", "outsider"]);
+  assert.equal(figures[0]!.child, true);
   assert.equal(home.get("jonas")!.child, true);
   assert.equal(home.get("lukas")!.child, false);
   assert.equal(home.get("hannah"), undefined, "robot keeps robot identity");
@@ -86,6 +92,19 @@ test("splitFigures gives pilot home residents their exact street identity and ig
     const child = id === "jonas";
     assert.deepEqual(home.get(id)!.choice, choose(id, data.persons, undefined, undefined, child));
   }
+  const mesh = {
+    robotBodies: [
+      { id: "jonas", at: [0, 0, 0], heading: 0, scale: .77 * .587, posture: "standing" },
+      { id: "emre", at: [1, 0, 0], heading: 0, scale: .499, posture: "standing" },
+    ],
+    figures: new Map([["jonas", [[0, 1]]], ["emre", [[1, 2]]]]),
+  };
+  const off = roomFigures({ layers: [{ mesh, alpha: 1 }] } as never, looks, undefined, false);
+  assert.deepEqual(off.figures.map(f => f.id), ["emre"], "outside pilot homes indoor children stay unchanged");
+  const on = roomFigures({ layers: [{ mesh, alpha: 1 }] } as never, looks, undefined, true);
+  assert.deepEqual(on.figures.map(f => f.id), ["jonas", "emre"], "pilot homes draw standing children and adults via LibraryCrowd");
+  assert.equal(on.figures[0]!.child, true);
+  assert.ok(Math.abs(on.figures[0]!.unit - .587 * .709) < .01, "child unit undoes .77 actor scale before CHILD sizing");
 });
 
 test("Floor 1 without a cooker keeps the exact room metre scale for Berlin residents", () => {

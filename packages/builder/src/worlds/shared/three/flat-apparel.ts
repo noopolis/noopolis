@@ -59,8 +59,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
   const lidDark = style ? vec3(style.skin, .78) : "vec3(.496,.251,.169)";
   const lidLight = style ? vec3(style.skin, .96) : "vec3(.616,.344,.227)";
   const neckY = m?.neckY ?? (tall ? 1.495 : 1.429);
-  const neckCtr = num(m ? neckY - .008 : (tall ? 1.485 : 1.421));
-  const neckMax = num(m ? Math.min(m.eyeY - .075, neckY + .055) : (tall ? 1.495 : 1.469));
+  const neckCtr = num(m ? neckY - (m.child ? .026 : .008) : (tall ? 1.485 : 1.421));
+  const neckMax = num(m ? Math.min(m.eyeY - (m.child ? .115 : .075), neckY + (m.child ? .018 : .055)) : (tall ? 1.495 : 1.469));
   const hipLow = num(m ? .81 * ratio : .823);
   const neckScale = m?.child ? ".88" : "1.";
   const shirtCloth = style ? vec3(style.shirt) : (tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)");
@@ -83,12 +83,16 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
           p.z-=band*max(0.,p.z-.049)*.82;
         }`;
   const hatVert = m?.hatted
-    ? `if(inBed>.5 && j.x==54 && p.y>${num(m.eyeY + .047)}){
-          float dy=clamp((p.y-${num(m.eyeY + .015)})/.108,0.,.98);
-          float dx=clamp(p.x/.085,-.95,.95);
-          float domeZ=${num(m.eyeZ - .085)}+.095*sqrt(max(0.,1.-dy*dy-dx*dx*.7));
-          float brim=smoothstep(${num(m.eyeY + .047)},${num(m.eyeY + .065)},p.y);
+    ? `if(inBed>.5 && j.x==54 && p.y>${num(m.eyeY + .028)}){
+          float dy=clamp((p.y-${num(m.eyeY + .012)})/.104,0.,.98);
+          float brim=smoothstep(${num(m.eyeY + .028)},${num(m.eyeY + .05)},p.y);
+          float maxX=.082*sqrt(max(.06,1.-dy*dy*.88));
+          if(abs(p.x)>maxX) p.x=mix(p.x,sign(p.x)*maxX,brim);
+          float dx=clamp(p.x/.082,-.95,.95);
+          float domeZ=${num(m.eyeZ - .085)}+.093*sqrt(max(0.,1.-dy*dy-dx*dx*.75));
           if(p.z>domeZ) p.z=mix(p.z,domeZ,brim);
+          float crownY=${num(m.eyeY + .112)}-.018*dx*dx;
+          if(p.y>crownY) p.y=mix(p.y,crownY,brim);
         }`
     : "";
   const hatFrag = m?.hatted && style
