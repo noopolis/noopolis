@@ -141,6 +141,10 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     const known = buildings[local(file.walls![i]!)];
     if (known) buildings[known.index] = { ...known, paint: wallPaint(file.walls![i + 1]!) };
   }
+  for (let i = 0; i + 3 < (file.balconies?.length ?? 0); i += 4) {
+    const known = buildings[local(file.balconies![i]!)], [edge, columns, floors] = file.balconies!.slice(i + 1, i + 4);
+    if (known) buildings[known.index] = { ...known, balconies: [...known.balconies ?? [], { edge: edge!, columns: columns!, floors: floors! }] };
+  }
   for (let i = 0; i + 3 < (file.grids?.length ?? 0); i += 4) {
     const known = buildings[local(file.grids![i]!)], [bay, ground, storey] = [1, 2, 3].map((k) => file.grids![i + k]! * TOWER_STEP);
     if (known) buildings[known.index] = { ...known, grid: { bay: bay!, ground: ground!, storey: storey! } };

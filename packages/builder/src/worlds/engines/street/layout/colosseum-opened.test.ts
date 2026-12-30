@@ -5,6 +5,7 @@ import { DECK, drawColosseumBelow, fourfold, HALF_U, HALF_V, NICHES, RAMPS, STRA
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { drawColosseumGround, INNER_STAIRS, INNER_WALLS, PIER_RINGS, QUARTERS, radial, STAIR_END, STREET_STAIRS } from "./colosseum-ground.ts";
 import { inside, without, type Spot } from "./colosseum-masonry.ts";
+import { CLEAR } from "./colosseum-place.ts";
 import { ARENA_DOORS, colosseumSite, ovalDepth, SAND, type ColosseumSite } from "./colosseum-plan.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -57,7 +58,7 @@ describe("the rooms under the arena", () => {
   it("has thirty-two lifts at the edge and twenty ramps, with a hatch in the sand over each", () => {
     expect(fourfold(NICHES)).toHaveLength(32); expect(fourfold(RAMPS)).toHaveLength(20);
     const cavea = corners(drawColosseumCavea);
-    for (const [u, v] of [...fourfold(NICHES), ...fourfold(RAMPS)]) expect(cavea.some(([x, y, h]) => Math.abs(h + 1.3) < .1 && Math.hypot(x - u, y - v) < 2), `${u} ${v}`).toBe(true);
+    for (const [u, v] of [...fourfold(NICHES), ...fourfold(RAMPS)]) expect(cavea.some(([x, y, h]) => Math.abs(h - SAND - CLEAR) < .01 && Math.hypot(x - u, y - v) < 2), `${u} ${v}`).toBe(true);
   });
 });
 

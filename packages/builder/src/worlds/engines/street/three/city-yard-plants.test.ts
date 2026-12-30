@@ -64,6 +64,17 @@ test("a plant is light: leaf planes, a closed core and stems, at most 220 triang
   }
 });
 
+test("no leaf plane of a hedge lies flat: from beside it the leaves on top would be stripes", () => {
+  for (const near of [true, false]) {
+    const points = corners(yardPlantModel("hedge", near));
+    for (let i = 0; i < points.length; i += 3) if (points[i]![5]! >= 2) {
+      const [a, b, c] = [points[i]!, points[i + 1]!, points[i + 2]!] as const, u = [0, 1, 2].map((k) => b[k]! - a[k]!), v = [0, 1, 2].map((k) => c[k]! - a[k]!);
+      const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+      expect(Math.abs(n[1]!) / Math.hypot(...n)).toBeLessThan(0.86);
+    }
+  }
+});
+
 test("a bush stands in the grass: leaves and core reach the ground on every side", () => {
   for (const model of BUSHES) for (const near of [true, false]) {
     const low = new Array<number>(8).fill(1);

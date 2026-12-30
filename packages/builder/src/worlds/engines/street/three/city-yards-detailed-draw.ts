@@ -69,8 +69,9 @@ export function yardSkipMapTreesDetailed(map: CityMap): ReadonlySet<number> | un
 const LOW_WALL = 0.45;
 // A surface leans to the colour it has in the sun on the air pictures: the baked one keeps the shadow of the houses,
 // which falls on it once more.
-const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = { stone: rgb("#8d897f"), gravel: rgb("#5f574a") };
-const GREEN = 0.8;
+const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = {
+  stone: rgb("#8d897f"), gravel: rgb("#5f574a"), lawn: rgb("#66783f"), bed: rgb("#625f45"), woods: rgb("#585a3e"),
+};
 
 const shade = ([r, g, b]: YardRgb, k: number): YardRgb => [Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k)];
 const boardTone = (seed: number, i: number): number => 0.84 + (hashOf(seed + i * 31) % 100) / 100 * 0.3;
@@ -80,8 +81,7 @@ export const isExtension = (shed: YardShed): boolean => shed.roof !== "glass"
 
 export function sunlitPatch({ surface, color }: YardPatch): YardRgb {
   const to = SUNLIT[surface];
-  if (to) return [color[0] * 0.35 + to[0] * 0.65, color[1] * 0.35 + to[1] * 0.65, color[2] * 0.35 + to[2] * 0.65];
-  return surface === "lawn" || surface === "bed" || surface === "woods" ? shade(color, GREEN) : color;
+  return to ? [color[0] * 0.35 + to[0] * 0.65, color[1] * 0.35 + to[1] * 0.65, color[2] * 0.35 + to[2] * 0.65] : color;
 }
 
 /** Where a tree stands and how wide its crown is: one that meets a wall grows along it, not over the roof, and its trunk

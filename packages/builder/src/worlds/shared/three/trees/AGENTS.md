@@ -30,11 +30,12 @@ The leaves and barks are CC0 scans of [ambientCG](https://ambientcg.com) (1K PNG
 | elm | LeafSet014 | Bark001 |
 | linden | LeafSet004 | Bark012 |
 | plane | LeafSet010 | Bark009 |
+| cherry, blossom | LeafSet014, the picture of the elm; flowers drawn by `flower()` and `cluster()` | Bark012, the picture of the linden |
 
 From packages/builder, with numpy, scipy, Pillow and Basis Universal 2.50 on PATH:
 
 ```sh
-python3 blender/build_crowns.py /path/to/scans src/worlds/shared/three/trees/grown elm,linden,plane
+python3 blender/build_crowns.py /path/to/scans src/worlds/shared/three/trees/grown elm,linden,plane,cherry
 ```
 
 The build also leaves the layers as l*.png beside its results. Do not commit those. A new kind needs its measurements,

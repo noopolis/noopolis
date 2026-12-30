@@ -2,6 +2,7 @@
 // the closed top storey with its windows and round shields, the stones that carry the masts, and the steps round the foot.
 // Heights and widths follow Duc's elevation, checked on a photo of the standing north side.
 import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
+import { CLEAR } from "./colosseum-place.ts";
 import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { drawChariot } from "./colosseum-chariot.ts";
@@ -137,8 +138,8 @@ function drawPassage(m: CitySolids, bay: Bay, t: Storey, i: number): void {
   across(back, floor, back, spring, SHADED, .62);
   // On the ground every bay leads on; higher up the stairs come out in every second one.
   if (floor && i % 2) return;
-  const half = 1.75, w = half / bay.half, top = Math.min(spring - .3, floor + 5.6) - half, rim: Point3[] = [bay.at(-w, back + .06, floor), bay.at(w, back + .06, floor)];
-  for (let j = 0; j <= 6; j++) rim.push(bay.at(w * Math.cos(Math.PI * j / 6), back + .06, top + half * Math.sin(Math.PI * j / 6)));
+  const half = 1.75, w = half / bay.half, top = Math.min(spring - .3, floor + 5.6) - half, rim: Point3[] = [bay.at(-w, back + CLEAR, floor), bay.at(w, back + CLEAR, floor)];
+  for (let j = 0; j <= 6; j++) rim.push(bay.at(w * Math.cos(Math.PI * j / 6), back + CLEAR, top + half * Math.sin(Math.PI * j / 6)));
   m.face(rim, DARK, 1);
 }
 
