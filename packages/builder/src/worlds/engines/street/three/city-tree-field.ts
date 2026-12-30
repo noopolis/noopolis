@@ -2,6 +2,7 @@
 // each tree planted once (city-tree-plan.ts) into square cells, its model by distance and its leaves' stage on a day
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs, the sheet and row of its far pictures).
+import { renderLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
@@ -82,6 +83,7 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replante
       const t = planted[tree]!;
       return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant);
     },
+    ...(planted.some(tree => GROWN_KINDS[tree.kind]) && { pictured: tree => renderLook() === "detailed" && !!GROWN_KINDS[planted[tree]!.kind] }),
     ...(replanted && { places: replanted }),
     instances(on) {
       settle(on);

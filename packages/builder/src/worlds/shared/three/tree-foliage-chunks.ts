@@ -64,13 +64,13 @@ vec4 foliageAt(vec2 at,vec4 mask){
 }`;
 
 export const foliageLightChunk = `
-float leafGreen(vec3 paint){ return clamp((paint.g-paint.r)*10.,0.,1.); }
+float leafGreen(vec3 paint){ return clamp((paint.g-paint.r)*20.,0.,1.); }
 // Each twig has its own tone. In autumn some are still green and some brown already.
 vec3 leafInk(vec3 paint){
   vec3 ink=crownInk(paint);
   float own=crown.z, turning=1.-leafGreen(paint);
   ink=mix(ink,dot(ink,vec3(.3,.59,.11))*mix(vec3(.8,1.12,.5),vec3(1.35,.9,.5),step(.5,own)),turning*smoothstep(.28,.5,abs(own-.5)));
-  return ink*(1.+vec3(.2,.1,.16)*(own-.5));
+  return ink*vec3(1.05,1.,1.2)*(1.+vec3(.12,.1,.08)*(own-.5));
 }
 vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   vec2 lean=picture.rg*2.-1.;
@@ -79,17 +79,17 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   vec3 n=wood ? normalize(crown) : flat_;
   vec3 side=normalize(cross(wood ? vec3(.02,1.,.01) : vec3(.31,.9,.2),n)), up=cross(n,side);
   n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
-  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.1+1.9*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
+  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.3+1.6*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
   vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.3)*(wood ? 1.1*tone : .8) : leafInk(paint)*tone;
-  if(!wood && !twig) ink*=1.+vec3(.16,.03,-.1)*lean.x+.1*lean.y;
+  if(!wood && !twig) ink*=1.+vec3(.1,.03,-.06)*lean.x+.1*lean.y;
   if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
   vec3 c=sunShadeWithN(ink*sky,0.,1.,n);
   if(sunShadowParams.x<-.5) return c;
   sunShadowSoft=0.;
   float lit=mix(1.,sunShadowAt(wood ? max(d,0.) : .7),sunGrade.x)*left;
   // A leaf lit from behind glows yellow-green: the light has passed through it.
-  vec3 through=wood || twig ? vec3(0.) : ink*mix(vec3(2.05,1.75,.85),vec3(1.75,2.,1.05),leafGreen(paint))*max(-d,0.);
+  vec3 through=wood || twig ? vec3(0.) : ink*mix(vec3(2.05,1.75,.85),vec3(1.9,2.,1.15),leafGreen(paint))*max(-d,0.);
   return c+sunToneGrade(sunColor*sunGrade.w*lit*(ink*max(d,0.)+through));
 }
 // The light on the picture of a far tree: the mean of what its near leaves send on.

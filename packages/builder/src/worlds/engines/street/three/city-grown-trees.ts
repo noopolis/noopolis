@@ -11,8 +11,8 @@ export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: numbe
 
 // Far twigs are fewer and larger; the crown keeps its cover.
 interface Step { twigs: number; grow: number; thinnest: number; sides: readonly [number, number, number] }
-const CLOSE: Step = { twigs: 1, grow: 1, thinnest: 0, sides: [14, 6, 3] };
-const NEAR: Step = { twigs: .36, grow: 1.6, thinnest: .0032, sides: [8, 4, 3] };
+const CLOSE: Step = { twigs: .9, grow: 1, thinnest: 0, sides: [14, 6, 3] };
+const NEAR: Step = { twigs: .33, grow: 1.55, thinnest: .0032, sides: [8, 4, 3] };
 // Bark repeats every so many shares of the height: half a metre on a street elm.
 const BARK = .032, INSET = .004;
 

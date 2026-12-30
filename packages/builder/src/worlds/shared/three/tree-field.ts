@@ -25,7 +25,7 @@ export const TREE_NEAR = 0, TREE_FAR = 1, TREE_CLOSE = 2, TREE_LIMIT = 128;
 // Canvas pixels per world unit: start loading a little ahead of the transition. Covered summer plants fade out over
 // HIGH_START..HIGH_END units (48 m to 72 m) when looking steeply down; outside full-leaf summer they stay.
 const CROWD_START = 100, FROM_ABOVE = .7, AERIAL_EYE_Y = 5.3, TILT_START = .65, TILT_END = .8, HIGH_START = 20, HIGH_END = 30, SKY_REACH = 4.07;
-const CANOPY_FROM = 135, CANOPY_TO = 285, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55, CLOSE_SCALE = 84;
+const CANOPY_FROM = 135, CANOPY_TO = 285, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55, CLOSE_SCALE = 84, PICTURED = 2;
 const OWN_NEAR_WEIGHT = 25, OWN_FAR_WEIGHT = 140;
 export const TREE_CARD = new Float32Array([-.5, 0, 0, 0, 0, -1, .5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1,
   -.5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1, -.5, 1, 0, 0, 0, -1]);
@@ -45,6 +45,8 @@ export interface TreeSource {
    *  trees below `[treeStart, treeEnd]` fade to cards; `own` plants below `plantNear` use their far model,
    *  and `own` cells draw from the same mesh budget as the trees. */
   readonly screenPointsFromAbove?: readonly [treeStart: number, treeEnd: number, plantNear: number, phoneTreeStart?: number, phoneTreeEnd?: number];
+  /** The far picture of this tree is one of its own mesh: it takes over at PICTURED times the scale. */
+  pictured?(tree: number): boolean;
   readonly stride: number;
 }
 
@@ -109,7 +111,7 @@ function nearest(source: TreeSource, data: Float32Array, bands: Int8Array, view:
           Math.abs(x * down[0] + y * down[1] + z * down[2]) > view.h * span * .5 + height) continue;
       const distance = Math.sqrt(x * x + y * y + z * z);
       const scale = perspective ? eyeScale(view, distance) : view.scale, points = scale * height;
-      if (scale >= LOAD_SCALE && points >= minPoints) candidates.push({ tree, distance, scale, points });
+      if (scale >= LOAD_SCALE * (source.pictured?.(tree) ? PICTURED : 1) && points >= minPoints) candidates.push({ tree, distance, scale, points });
     }
   }
   return candidates;
@@ -175,7 +177,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     if (!firstSeen.has(model)) firstSeen.set(model, now);
     const age = (now - firstSeen.get(model)!) / 220;
     const edge = Math.max(0, 4 * (pts ? cut / Math.max(.001, points) : distance / radius) - 3);
-    const target = Math.min((scale - FADE_START) / (FADE_END - FADE_START), pts ? (points - ptStart) / Math.max(1, ptEnd - ptStart) : 1, 1 - crowd * edge);
+    const target = Math.min((scale / (source.pictured?.(tree) ? PICTURED : 1) - FADE_START) / (FADE_END - FADE_START), pts ? (points - ptStart) / Math.max(1, ptEnd - ptStart) : 1, 1 - crowd * edge);
     if (target > 0 && age < 1) fading = true;
     const share = Math.round(16 * Math.max(0, target) * Math.min(1, age));
     if (share > 0) {
@@ -187,6 +189,8 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     prior.look = look;
     return last;
   }
+  // Pictured crowns are many leaves deep: the nearest go first and hide the rest from the graphics card.
+  const nearer = close.some(({ tree }) => source.pictured?.(tree)) ? new Map(close.map(({ tree, distance }) => [tree, distance])) : undefined;
   const byModel = new Map<Vertices, { trees: number[]; shares: number[] }>();
   const add = (model: Vertices, tree: number, share: number): void => {
     let group = byModel.get(model);
@@ -213,7 +217,15 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
       }
     }
   });
-  const groups = [...byModel].map(([model, group]) => ({ model, trees: Int32Array.from(group.trees), coverage: Uint8Array.from(group.shares) }));
+  const away = (tree: number): number => nearer!.get(tree) ?? Infinity, first = (a: number, b: number): number => a === b ? 0 : a - b;
+  if (nearer) for (const group of byModel.values()) {
+    const order = group.trees.map((tree, i) => ({ tree, share: group.shares[i]!, distance: away(tree) })).sort((a, b) => first(a.distance, b.distance));
+    group.trees = order.map(o => o.tree);
+    group.shares = order.map(o => o.share);
+  }
+  const drawn = [...byModel];
+  if (nearer) drawn.sort(([, a], [, b]) => first(away(a.trees[0]!), away(b.trees[0]!)));
+  const groups = drawn.map(([model, group]) => ({ model, trees: Int32Array.from(group.trees), coverage: Uint8Array.from(group.shares) }));
   const frame: TreeFrame = { source, day, instances, groups, fading };
   picks.set(frame, { places, bands, state, look, selection });
   return frame;
