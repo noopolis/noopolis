@@ -229,3 +229,25 @@ Run `pnpm eval:groceries RUN1 RUN2 --out NEW_DIRECTORY`. Give one reader each of
 The development set used the first 26 recordings plus the two pause trials. Reserve the 17 intervening recordings for the wording revision. Both sets were already part of the wider investigation. We fixed the revised detector at `ff0d991ca` before asking new readers about the second set. Match each recording, speaker, recipient, event sequence, product, medium and displayed words across versions. Context includes earlier utterances, without proving that each was understood.
 
 On the reserved set the rule missed four implied requests, including two products from the same low-stock answer. It also treated two offers or statements of personal need as requests, and marked three other remarks as declines. No clear declines appeared in that set. Both readers found “No milk” ambiguous. These labels are leads for reviewing a chain of decisions. They cannot assign ownership, infer intent with certainty or prescribe what a simulated person must buy.
+
+### Follow the hands and the conversation separately
+
+The [purchase evidence](../packages/model/src/measure/errand-evidence.ts) now links the buyer's repetition of the product to a named speaker in the next two minutes, related transactions with a participant in common, and the last position observed in each distinguishable lot. A repetition can be a refusal. A deposit has no known pickup until the corresponding transfer completes. If units cannot be distinguished, show the ambiguity and related purchases. Do not guess which unit was delivered. A successful direct transfer uses the buyer's offer time for the prompt check. Unpacking uses the task start where available.
+
+Of 133 mention and purchase pairs in the 45 recordings, 76 had the updated request cue, 23 of those had a buyer repetition and three had ambiguous units. Splitting distinguishable lots produced 78 paths. Twenty had no later handling and one lacked a comparable prompt. Among the other 57, nine quoted the earlier words at both payment and release, one at release alone, 31 only at payment and 16 at neither. These are paths, so a receipt, a single request or an item can contribute more than once. Loss of the exact quote coexisted with successful deliveries.
+
+V52 (`78beb235d`) uses a separate cue for an item currently held at home. Match a staple word on the actual package and receipt to a full direct remark in the person's earlier prompt and their own reply to that speaker before buying it. Bring back the words of both, without assigning the package. Suppress reminders for partial hearing, changed information, a later text from that speaker, a prior session, and words already in the usual reminder. Allow one return after two complete clock minutes when a new remark concerns a product or the shopping. The time windows and word matching are assumptions.
+
+An isolated replay reconstructed carried goods from unambiguous ledger entries, the linked transfers and unpacking. Only runs with grocery mentions entered the replay. It checked 317 prompts at home with a traced item in hand. Eleven separate exchanges came back, one twice. In V42 Rosa's words reappeared at 09:43:58 and 09:47:46 when Diego asked for the bags. An earlier version used up the second reminder on an unrelated “I'll check.” These are simulated inputs to the memory function, with the rest of history held fixed. The next decision could differ in a fresh recording.
+
+### New observations to collect
+
+Use the V33 home design, all 13 people, the Gemini endpoint and the [same comparison settings](interaction-validation.md#plan-before-collecting-repeats). Keep the first sealed run on each side including behavioral failures. Check the observations and coverage with the same evaluator. Have separate pairs of blind readers see the actions with speech and the speech by itself in opposite orders. Keep disagreements, order, objections, and any case in which the preferred scene has more physical errors.
+
+| Seed | Local clock | Versions | Primary observation |
+| --- | --- | --- | --- |
+| `almagro-allocation-31` | 09:17–10:02 | V51, V52 | Opportunities to restore a two-sided exchange, what reached the buyer and who got each purchase |
+| `almagro-household-32` | 07:53–08:28 | Original, V52 | Household presence, actual shared time, task continuity, waking and conversational initiative |
+| `almagro-basket-33` | 09:20–09:58 | Original, V52 | Body contradictions, payment, location, timing and later grocery handling |
+
+Report a missing opportunity as such. Check collateral effects on repetition, silence, explicit waits, failed and empty decisions and action timing. A new purchase or a different family conversation need not reproduce the same errand. The original comparisons combine several changes and cannot isolate the effect of any one.
