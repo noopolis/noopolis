@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { CITY_UNIT, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
+import { frameTransition } from "../../../../simulation/live/live-motion.ts";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { packSessionTrafficRoad, type CityRoadTrafficPlan } from "./city-traffic-codec.ts";
@@ -304,4 +305,69 @@ it("never hides an already visible car mid-street when a sudden obstacle enclose
   for (let z = -3; z <= 3; z += 1.2) d.block(50, z, 0, 6, 1.5, true);
   const next = d.drive({ ...spec, place: 51.5 });
   assert.equal(next?.hidden, false, "visible car must not vanish mid-street when enclosed");
+});
+
+it("paused flights and trips into unused corners of a diagonal flight match a fresh opening", () => {
+  const flow = flowAt(0, () => 80);
+  const boxAt = (x: number, z: number): readonly [number, number, number, number] => [x - 35, x + 35, z - 35, z + 35];
+  const snap = (clock: ReturnType<typeof roadClock>, tick: number, box: readonly [number, number, number, number]) => {
+    const r = clock({ renderTick: tick, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
+    return new Map(appendRoadTrafficPoses(view, [], { seed: "town", ...r }, box, r.tick, scale, "city").filter((p) => p.id?.startsWith("flow/")).map((p) => [p.id!, p]));
+  };
+  const same = (expected: Map<string, RoadTrafficPose>, got: Map<string, RoadTrafficPose>, label: string) => {
+    assert.ok(expected.size >= 3, `${label}: expected >= 3 cars, got ${expected.size}`);
+    assert.deepEqual([...got.keys()].sort(), [...expected.keys()].sort(), `${label}: car IDs differ (${got.size} vs ${expected.size})`);
+    for (const [id, p] of expected) assert.ok(metres(p, got.get(id)!) < 1e-4, `${label}: ${id} moved ${metres(p, got.get(id)!)}`);
+  };
+  const pan = roadClock(), target = 2;
+  for (let j = 0; j <= 30; j++) snap(pan, target - 1 + j / 30, boxAt(70, 0));
+  const fly = (from: readonly [number, number], to: readonly [number, number], steps: number) => {
+    let last = new Map<string, RoadTrafficPose>();
+    for (let j = 1; j <= steps; j++) {
+      const f = j / steps;
+      last = snap(pan, target, boxAt(from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f));
+    }
+    return last;
+  };
+  // Diagonal flight from (70, 0) to (430, 200) spans [35, 465] x [-35, 235], enclosing the unseen corner (70, 200).
+  same(snap(roadClock(), target, boxAt(430, 200)), fly([70, 0], [430, 200], 24), "diagonal flight arrival");
+  snap(pan, target, boxAt(70, 0));
+  const freshCorner = snap(roadClock(), target, boxAt(70, 200));
+  same(freshCorner, snap(pan, target, boxAt(70, 200)), "direct move into unused corner");
+  snap(pan, target, boxAt(70, 0));
+  same(freshCorner, fly([70, 0], [70, 200], 12), "flight into unused corner");
+});
+
+it("keeps cars clear of a drawn bus moving continuously between session ticks", () => {
+  const laneZ = 0.56 * scale, dm = 1 / CITY_UNIT, flow = flowAt(0, () => 40);
+  const obsView = buildSessionRoadTraffic({
+    signals: [light("a", 5, 0)] as never,
+    road: { nodes: nodes.slice(0, 22).join(","), links: links.slice(0, 20).join(","), signalNodes: { 5: 0 } },
+  })!;
+  // A bus moving at 6 m/s (37.5 world units per 15 s tick) straight along the lane through a signal queue.
+  const busAt = (x: number) => ({ id: "line-bus/1", mode: "bus", service: "line-bus", at: [x, ROAD_Y, laneZ, 0] as [number, number, number, number] });
+  const frameFor = (tick: number) => {
+    const x0 = 160 + tick * 37.5, x1 = x0 + 37.5;
+    const trail = Array.from({ length: 16 }, (_, k) => [x0 + (x1 - x0) * k / 15, ROAD_Y, laneZ, 0] as [number, number, number, number]);
+    return { tick, loop: 0, agents: [], vehicles: [{ ...busAt(x1), trail }] };
+  };
+  const frames = [frameFor(0), frameFor(1), frameFor(2), frameFor(3)];
+  const samplers = [frameTransition(frames[0]!, frames[1]!, true)!, frameTransition(frames[1]!, frames[2]!, true)!, frameTransition(frames[2]!, frames[3]!, true)!];
+  const clock = roadClock(), bounds = [140, 320, -35, 35] as const;
+  let passed = 0, worst = 0;
+  for (let j = 0; j < 900; j++) {
+    const t = j / 30 / 15, idx = Math.floor(t), frac = t - idx;
+    const drawn = samplers[idx]!(frac).vehicles![0]!;
+    const bus: RoadTrafficPose = { ...drawn, at: drawn.at!.slice(0, 3), heading: drawn.at![3]!, scale };
+    const road = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
+    const poses = appendRoadTrafficPoses(obsView, [bus], { seed: "town", ...road }, bounds, road.tick, scale, "city");
+    for (const car of poses) {
+      if (!car.id?.startsWith("flow/") || ((car as { alpha?: number }).alpha ?? 1) < 1) continue;
+      if (Math.abs(car.at![0]! - bus.at![0]!) < 2) passed++;
+      const depth = boxOverlap(car.at![0]!, car.at![2]!, Math.cos(car.heading ?? 0), Math.sin(car.heading ?? 0), 4.5 * dm / 2, 1.88 * dm / 2, bus.at![0]!, bus.at![2]!, 1, 0, 12 * dm / 2, 2.55 * dm / 2, 0) * CITY_UNIT;
+      if (depth > worst) worst = depth;
+    }
+  }
+  assert.ok(passed > 20, `expected bus to pass cars, got ${passed} close frames`);
+  assert.equal(worst, 0, `drawn bus overlapped a flow car by ${worst.toFixed(2)} m`);
 });
