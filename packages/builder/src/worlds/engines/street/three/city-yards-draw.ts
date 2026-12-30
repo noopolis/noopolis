@@ -4,6 +4,7 @@
 import { orientedBox, type Point2 } from "../../../shared/layout/index.ts";
 import { Surface, surfaceOf, type SurfaceId } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { yardsOf } from "../layout/city-yards-detailed.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { YardDivider, YardPatch, YardRgb, YardShed, YardShrub, YardSurface } from "../layout/city-map-yards.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -11,6 +12,7 @@ import { hashOf, rgb, wallLight, type BackdropSink, type GroundSink } from "./ci
 import { drawTerrainPolygon } from "./city-backdrop-terrain.ts";
 import { beam, edgeFace, stripPiece } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
+import { yardLook } from "./city-yards-late.ts";
 
 const YARD_SURFACE_ID: Readonly<Record<YardSurface, SurfaceId>> = {
   lawn: Surface.grass,
@@ -40,10 +42,10 @@ const tintRgb = ([r, g, b]: YardRgb, seed: number, spread = 0.06): YardRgb => {
 
 /** Draws a ground tile's yard base patches first, then sub-patches, inside Layer.cover before map.cover. */
 export function* drawYardGroundInSteps(sink: GroundSink, map: CityMap, patchIndices: readonly number[]): Generator<void> {
-  const yards = map.yards;
+  const yards = yardsOf(map);
   if (!yards || !patchIndices.length) return;
   const bases: YardPatch[] = [];
-  const subs: YardPatch[] = [];
+  const subs: YardPatch[] = [], look = yardLook(map);
   for (const idx of patchIndices) {
     const p = yards.patches[idx];
     if (!p) continue;
@@ -53,9 +55,9 @@ export function* drawYardGroundInSteps(sink: GroundSink, map: CityMap, patchIndi
   let drawn = 0;
   const emit = (patch: YardPatch, lift: number): void => {
     const surface = surfaceOf(YARD_SURFACE_ID[patch.surface], patch.angle);
-    const y = GROUND_Y + lift;
-    if (map.hasTerrain) drawTerrainPolygon(sink, Layer.cover, patch.rings, y, patch.color, surface, map);
-    else sink.polygon(Layer.cover, patch.rings, y, patch.color, surface);
+    const y = GROUND_Y + lift, color = look ? look.sunlitPatch(patch) : patch.color;
+    if (map.hasTerrain) drawTerrainPolygon(sink, Layer.cover, patch.rings, y, color, surface, map);
+    else sink.polygon(Layer.cover, patch.rings, y, color, surface);
   };
   for (const p of bases) {
     emit(p, 0.002);
@@ -232,14 +234,17 @@ export function* drawYardStructuresInSteps(
   dividerIndices: readonly number[],
   shrubIndices: readonly number[],
 ): Generator<void> {
-  const yards = map.yards;
+  const yards = yardsOf(map);
   if (!yards) return;
+  const look = yardLook(map);
   let drawn = 0;
   for (const idx of shedIndices) {
     const s = yards.sheds[idx];
     if (!s) continue;
     const lift = map.hasTerrain ? map.groundOffset(s.centre[0], s.centre[1]) : 0;
-    drawShed(sink, s, lift, idx * 37 + 11);
+    if (look?.isExtension(s)) continue;
+    if (look && s.roof !== "glass") look.drawGardenHouse(sink, map, s, GROUND_Y + lift, idx * 37 + 11);
+    else drawShed(sink, s, lift, idx * 37 + 11);
     if (++drawn % 20 === 0) yield;
   }
   for (const idx of dividerIndices) {
@@ -247,10 +252,11 @@ export function* drawYardStructuresInSteps(
     if (!d) continue;
     const p = d.points[0]!;
     const lift = map.hasTerrain ? map.groundOffset(p[0], p[1]) : 0;
-    drawDivider(sink, d, lift, idx * 53 + 7);
+    if (!look?.drawDetailedDivider(sink, d, GROUND_Y + lift, idx * 53 + 7)) drawDivider(sink, d, lift, idx * 53 + 7);
     if (++drawn % 20 === 0) yield;
   }
-  for (const idx of shrubIndices) {
+  // In the Detailed look bushes and hedges stand among the trees (city-yard-plants.ts).
+  if (!look) for (const idx of shrubIndices) {
     const sh = yards.shrubs[idx];
     if (!sh) continue;
     const lift = map.hasTerrain ? map.groundOffset(sh.at[0], sh.at[1]) : 0;
