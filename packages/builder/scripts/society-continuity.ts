@@ -7,6 +7,30 @@ import type { World, WorldEntry } from "./society-world.ts";
 const agreement = /\b(?:I['’]ll|we['’]ll|I(?: am|['’]m) going to|agreed|promise|deal|I won['’]t|we won['’]t|let['’]s)\b/i;
 const ago = (minute: number, then: number) => (minute - then + 1440) % 1440;
 
+/** Preserve unit prices on one's own receipt. A basket can include supplies
+ * for multiple homes. Only the buyer knows what they paid at this point. */
+function shoppingReceipt(e: WorldEntry): string {
+  const fallback = () => String(e.item || "shopping").slice(0, 215);
+  if (!Array.isArray(e.goods) || !e.goods.length) return fallback();
+  const lines: string[] = [];
+  let total = 0;
+  for (const g of e.goods as unknown[]) {
+    if (!g || typeof g !== "object" || !("label" in g) || typeof g.label !== "string"
+        || !("unitPrice" in g) || typeof g.unitPrice !== "number" || !Number.isSafeInteger(g.unitPrice) || g.unitPrice <= 0
+        || !("count" in g) || typeof g.count !== "number" || !Number.isSafeInteger(g.count) || g.count <= 0) return fallback();
+    const note = "note" in g && typeof g.note === "string" && g.note ? " (" + g.note + ")" : "";
+    total += g.unitPrice * g.count;
+    lines.push((g.count === 1 ? "" : g.count + "x ") + g.label + note + " $" + g.unitPrice + (g.count === 1 ? "" : " each"));
+  }
+  if (total !== e.sum) return fallback();
+  let text = "";
+  for (const line of lines) {
+    if (text.length + line.length > 358) return text ? text + " …" : fallback();
+    text += (text ? ", " : "") + line;
+  }
+  return text;
+}
+
 /** A short literal record of one's own choices. Never infer an agreement from somebody else's speech. */
 function episodicNote(world: World, e: WorldEntry): string {
   const where = typeof e.place === "string" ? world.places.get(e.place)?.name : undefined;
@@ -29,7 +53,7 @@ function episodicNote(world: World, e: WorldEntry): string {
       return "unsuccessful " + String(e.verb) + " " + what + " — " + e.result.slice(0, 90);
     }
     case "bank": return /^pay basket\b/i.test(String(e.action))
-      ? "paid" + (typeof e.sum === "number" ? " $" + e.sum : "") + " for " + String(e.item || "shopping").slice(0, 215) + at : "";
+      ? "paid" + (typeof e.sum === "number" ? " $" + e.sum : "") + " for " + shoppingReceipt(e) + at : "";
     case "unpacked": {
       const goods = Array.isArray(e.goods) ? (e.goods as unknown[]).flatMap(g =>
         g && typeof g === "object" && "label" in g && typeof g.label === "string" ? [g.label] : []) : [];

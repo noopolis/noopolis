@@ -1,10 +1,26 @@
 // Grammar target enums for small browser models (`DecisionTargets`), extracted from `society-world.ts`.
-import { actionChoices, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
+import { actionChoices, itemText, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
 import { workChoices } from "./society-work-progress.ts";
 import { homeDropTargets, withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
+
+/** A small model has a closed action vocabulary. Allow quoted amounts too,
+ * without enumerating the entire wallet or revealing an unseen receipt. */
+function amounts(agent: AgentState, balance: number) {
+  const options = new Set(Array.from({ length: Math.min(balance, 20) }, (_, i) => i + 1));
+  if (balance > 0) options.add(balance);
+  const heard = agent.heard.filter(r => r.band === "clear" && r.called && r.read).slice(-6);
+  for (const line of heard) {
+    const money = /\$\s*(\d{1,9})(?!\d|[.,]\d)|(?<![\d.,])\b(\d{1,9})\s+pesos?\b|^\s*(\d{1,9})[.!]?\s*$/giu;
+    for (const m of line.text.matchAll(money)) {
+      const sum = Number(m[1] ?? m[2] ?? m[3]);
+      if (sum > 0 && sum <= balance) options.add(sum);
+    }
+  }
+  return [...options];
+}
 
 export interface TargetPlace { id: string; setup: PlaceSetup }
 
@@ -57,10 +73,10 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
   const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
   const cash = agent.items.find((item) => item.kind === "money");
-  const handable = [...agent.items.filter((item) => item.kind !== "money").map(packageLabel), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
+  const handable = [...agent.items.filter((item) => item.kind !== "money").map(packageLabel), ...(cash ? amounts(agent, cash.count).map(n => cash.label + " " + n) : [])];
   const takable = [
     ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : packageLabel(offer.item))),
-    ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map(entry => packageLabel(entry.item)),
+    ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map(entry => entry.item.kind === "money" ? itemText(entry.item) : packageLabel(entry.item)),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {

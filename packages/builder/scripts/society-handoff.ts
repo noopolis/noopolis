@@ -82,8 +82,13 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
     };
 
   const take: Handler = (params) => {
-      const want = readItemRef(str(params, "item")).label;
-      const offers = world.offers.filter(entry => entry.to === agentId && world.nextTo(entry.from, agentId));
+      const requested = str(params, "item");
+      const { label: want, count } = readItemRef(requested);
+      // Cash offers and deposits are actual piles. Asking for a particular
+      // amount must not pick the first, differently sized pile nearby.
+      const exactCash = want === "cash" && /\d/.test(requested);
+      const eligible = (e: { item: Item }) => !exactCash || (e.item.kind === "money" && e.item.count === count);
+      const offers = world.offers.filter(entry => eligible(entry) && entry.to === agentId && world.nextTo(entry.from, agentId));
       const offered = carriedItem(offers.map(entry => entry.item), want);
       const offer = offers.find(entry => entry.item === offered);
       if (offer) {
@@ -104,7 +109,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
       }
       const place = world.placeOf(agentId);
-      const nearby = world.left.filter(entry => withinReach(entry, place?.id, me().spot, world.zoneOf(agentId)));
+      const nearby = world.left.filter(entry => eligible(entry) && withinReach(entry, place?.id, me().spot, world.zoneOf(agentId)));
       const loose = carriedItem(nearby.map(entry => entry.item), want);
       const lying = nearby.find(entry => entry.item === loose);
       const shop = world.shopFloor(place);
@@ -132,8 +137,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       world.addItem(agentId, lying.item);
       const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;
       world.log("take", { transferId: lying.transferId, ...(lying.openingItem && { openingItem: lying.openingItem }), agent: agentId, item: shown, count: lying.item.count, ...identity(lying.item), place: lying.place, spot: lying.spot });
-      options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
-      return "You take the " + lying.item.label + ".";
+      options.acted(agentId, "takes the " + shown + (lying.spot ? " from the " + lying.spot : ""));
+      return "You take the " + shown + ".";
     };
 
   return { hand, take };

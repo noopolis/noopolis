@@ -338,3 +338,38 @@ it("retains an updated errand through a polite closing without exposing unheard 
   expect(past).not.toMatch(/Different request|Distant voice|Private aside/);
   expect(recentExperience(world, "p", view.minute + 181)).not.toMatch(/milk|Thank you/);
 });
+
+it("keeps itemized prices private to the buyer and falls back for an inconsistent or legacy receipt", () => {
+  const { world, view } = errand();
+  const fields = { action: "pay basket in cash", item: "bread and lentils", sum: 240, place: "market",
+    goods: [{ label: "bread", count: 1, unitPrice: 60, note: "for Pat" }, { label: "lentils", count: 2, unitPrice: 90 }] };
+  world.log("bank", { ...fields, agent: "p" });
+  expect(recentExperience(world, "p", view.minute + 32)).toContain("paid $240 for bread (for Pat) $60, 2x lentils $90 each");
+  expect(recentExperience(world, "q", view.minute + 32)).not.toContain("lentils");
+  world.log("bank", { ...fields, agent: "q", sum: 100 });
+  expect(recentExperience(world, "q", view.minute + 32)).toContain("paid $100 for bread and lentils");
+  expect(recentExperience(world, "q", view.minute + 32)).not.toContain("$90");
+});
+
+it("distinguishes two cash deposits and a direct offer, and never takes a different amount", () => {
+  const { world } = errand();
+  const verbs = (id: string) => handoffTools({ world, acted() {}, wake() {} }, id, (fields, key) => String(Reflect.get(fields, key) ?? ""));
+  for (const id of ["p", "q"]) world.of(id).spot = "doorway";
+  world.of("p").items = [{ id: "purse", kind: "money", label: "cash", count: 600 }];
+  const heard = { read: true, band: "clear", minute: 560, who: "Pat", speaker: "Pat", called: true, place: "flat" } as const;
+  world.of("p").heard.push({ ...heard, line: "a", text: "It was $147, plus 260 pesos. Not $608." },
+    { ...heard, line: "b", text: "I have $41.", read: false }, { ...heard, line: "c", band: "partial", text: "$53" });
+  const options = world.targets("p").fields["hand.item"];
+  expect(options).toEqual(expect.arrayContaining(["cash 1", "cash 20", "cash 147", "cash 260", "cash 600"]));
+  for (const n of [41, 53, 608]) expect(options).not.toContain("cash " + n);
+  for (const n of [147, 260]) expect(verbs("p").hand({ item: "cash " + n, to: "door" })).toContain("leave cash");
+  expect(verbs("p").hand({ item: "cash 10", to: "@pat" })).toContain("hold out");
+  expect(world.targets("q").fields["take.item"]).toEqual(expect.arrayContaining(["cash 147", "cash 260", "cash 10"]));
+  expect(verbs("q").take({ item: "cash 200" })).toContain("Nothing");
+  expect(verbs("q").take({ item: "cash 260" })).toContain("cash 260");
+  expect(world.left.map(d => d.item.count)).toEqual([147]);
+  expect(world.offers).toHaveLength(1);
+  expect(verbs("q").take({ item: "cash 10" })).toContain("take cash 10");
+  expect(world.of("q").items.find(i => i.kind === "money")?.count).toBe(270);
+  expect(world.of("p").items.find(i => i.kind === "money")?.count).toBe(183);
+});
