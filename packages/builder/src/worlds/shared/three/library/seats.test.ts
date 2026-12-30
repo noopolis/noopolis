@@ -54,7 +54,7 @@ describe("clothes on a seat", () => {
   it("hang together in every size: no side of a triangle grows long on the seat, nothing is under the floor", () => {
     const falls = romans.persons.filter((p) => p.seats), { shape, span } = romans, far = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
     const rest = (c: number): number[] => [shape[c * 8]! & 65535, shape[c * 8]! >>> 16, shape[c * 8 + 1]! & 65535].map((v) => v / 65535 * span[1]);
-    expect(falls.length).toBeGreaterThan(8);
+    expect(falls.length).toBe(romans.persons.length);
     for (const p of falls) for (const [size, [first, count]] of p.seats!.entries()) {
       const at = Array.from({ length: count }, (_, i) => placeIn(romans, cornerOf(romans, first, i), p.clips["sit"]![0])), stood = p.levels[size]![0];
       const torn = at.filter((a, i) => { const j = i % 3 === 2 ? i - 2 : i + 1, was = far(rest(stood + i), rest(stood + j)); return far(a, at[j]!) > Math.max(was * 1.5, was + .06) + .05; });
@@ -64,8 +64,9 @@ describe("clothes on a seat", () => {
   });
   it("come with the near body of everybody who has them far away", async () => {
     for (const { id, falls } of romans.persons) {
-      const { seat, places } = await readNear((await loadPeopleFile(id))!);
+      const { seat, places, woven } = await readNear((await loadPeopleFile(id))!);
       expect(!!seat, id).toBe(!!falls);
+      expect(woven, id).toBe(/toga|palla/.test(id)); // the hem of a tunic is a drawing and keeps it
       if (seat) expect(seat.places.length, id).toBe(places.length);
     }
     expect(readdirSync(join(import.meta.dirname, "files")).length).toBeGreaterThan(33);
