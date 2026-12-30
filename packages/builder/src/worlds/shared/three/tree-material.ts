@@ -261,10 +261,12 @@ export class TreeLayer extends TreeDraws {
     anchorLod(this.depth, scene.uniforms["sunLightMatrix"]?.value);
   }
 
-  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
+  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current", dropGrown = false): void {
     this.detailed.value = look === "detailed";
     if (frame) this.prepare(renderer);
-    if (frame && look === "detailed") this.prepareGrown(renderer);
+    if (dropGrown) {
+      if (this.foliage.value) { this.foliage.value.dispose(); this.foliage.value = null; this.grown.value = false; this.growing = false; }
+    } else if (frame && look === "detailed") this.prepareGrown(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);
       casters.push({ geometry, instanced: true, still: true, material: this.depth });
