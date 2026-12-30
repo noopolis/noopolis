@@ -2,10 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
 import { colosseumSeating } from "./colosseum-crowd.ts";
-import { colosseumSite, cuttingBay, cuttingEnd, depthOf, SEAT_DOORS } from "./colosseum-plan.ts";
-import { drawColosseumCavea } from "./colosseum-cavea.ts";
+import { BAYS, colosseumSite, cuttingBay, cuttingEnd, depthOf, SEAT_DOORS } from "./colosseum-plan.ts";
+import { DOOR_WALLS, drawColosseumCavea } from "./colosseum-cavea.ts";
 import { drawColosseumPaved, drawColosseumPlain } from "./colosseum-plain.ts";
 import { CUTTINGS, ENDS, PARAPET, slopeBeside, stonePlaces } from "./colosseum-stones.ts";
+import type { Point3 } from "./street-path-types.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 
@@ -19,7 +20,7 @@ const seen = (door: (typeof CUTTINGS)[number], [x, y, z]: readonly [number, numb
 describe("the carved stones", () => {
   it("stand at every column, door and balustrade", () => {
     const count = (...names: readonly string[]): number => places.filter(({ name }) => names.includes(name)).length;
-    expect(count("granite", "cipollino")).toBe(80); expect(count("capital")).toBe(84); expect(count("gate")).toBe(SEAT_DOORS.length - CUTTINGS.length);
+    expect(count("granite", "cipollino")).toBe(80); expect(count("capital")).toBe(84); expect(count("gate", "gate-shut")).toBe(SEAT_DOORS.length - CUTTINGS.length);
     expect(count("cutting-first", "cutting-second")).toBe(44); expect(count(...ENDS)).toBe(88); expect(count("panel")).toBe(CUTTINGS.length * 9);
     for (const { front } of places) expect(Math.hypot(...front)).toBeCloseTo(1, 6);
   });
@@ -59,6 +60,16 @@ describe("the carved stones", () => {
       }
     }
     expect(inside).toEqual([]);
+  });
+  it("go through walls that stand on the edge of their floor, without a slit", () => {
+    const solid = citySolids(); drawColosseumCavea(solid, site);
+    for (const [radius, foot] of DOOR_WALLS) for (let bay = 0; bay < BAYS; bay++) {
+      const [a, b] = [-.5, .5].map((half) => site.at(bay + half, depthOf(radius), foot)) as [Point3, Point3], long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      for (const { points } of solid.faces) for (const [x = 0, y = 0, z = 0] of points) {
+        const along = ((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / long, off = ((x - a[0]) * (b[2] - a[2]) - (z - a[2]) * (b[0] - a[0])) / long;
+        if (Math.abs(y - a[1]) * M < .001 && along > .001 && along < long - .001 && Math.abs(off) * M < .12) expect(Math.abs(off) * M, `${radius} ${bay}`).toBeLessThan(.001);
+      }
+    }
   });
   it("have plain fellows for far eyes, and floors of slabs in rings round them", () => {
     const plain = citySolids(), paved = citySolids();

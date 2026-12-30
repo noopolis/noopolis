@@ -80,10 +80,11 @@ function drawCutRow(m: CitySolids, site: ColosseumSite, bay: number, door: SeatD
 export const DOOR_WALLS = [[WALKWAY.to, WALKWAY.floor, WALKWAY.top], [HIGH_WALL.radius, HIGH_WALL.from, HIGH_WALL.top - .7], [COLONNADE.wall, RANKS[3]!.height[1], COLONNADE.floor], [COLONNADE.back, 42.5, COLONNADE.roof]] as const;
 /** The wall of a bay, open where a door goes through it. */
 function drawDoorWall(m: CitySolids, site: ColosseumSite, bay: number, [radius, foot, top]: (typeof DOOR_WALLS)[number], paint: Material, shade: readonly number[]): void {
-  const [nx, nz] = site.outward(bay), light = facing([-nx, -nz]), d = depthOf(radius), piece = (from: number, to: number, h0: number): void => {
-    if (to - from > 1e-4) m.face([site.at(bay + from, d, h0), site.at(bay + to, d, h0), site.at(bay + to, d, top), site.at(bay + from, d, top)], paint, light, shade);
-  };
-  const [x0, , z0] = site.at(bay - .5, d, 0), [x1, , z1] = site.at(bay + .5, d, 0), wide = GATE_HOLE.half / (Math.hypot(x1 - x0, z1 - z0) * CITY_UNIT);
+  const [nx, nz] = site.outward(bay), light = facing([-nx, -nz]), d = depthOf(radius), [x0, , z0] = site.at(bay - .5, d, 0), [x1, , z1] = site.at(bay + .5, d, 0);
+  // Straight from one end of the bay to the other, as the floor before it: on the arc a slit would open between them.
+  const p = (t: number, h: number): Point3 => [x0 + (x1 - x0) * (t + .5), site.y0 + h / CITY_UNIT, z0 + (z1 - z0) * (t + .5)];
+  const piece = (from: number, to: number, h0: number): void => { if (to - from > 1e-4) m.face([p(from, h0), p(to, h0), p(to, top), p(from, top)], paint, light, shade); };
+  const wide = GATE_HOLE.half / (Math.hypot(x1 - x0, z1 - z0) * CITY_UNIT);
   let from = -.5;
   for (const door of SEAT_DOORS) {
     const off = ((door.bay - bay + BAYS * 1.5) % BAYS) - BAYS / 2;
@@ -129,14 +130,18 @@ function drawColonnade(ring: Ring): void {
 /** The inner edge of the outside wall's cornice, as a radius. */
 const depthEdge = 77.8;
 
+/** The steps between the seats: half their width, and from and to which radius and height each reaches. */
+export const AISLE_HALF = .55;
+export function aisleSteps(rank: Rank, bay: number): readonly { readonly r0: number; readonly r1: number; readonly h0: number; readonly h1: number }[] {
+  const high = (rank.height[1] - rank.height[0]) / rank.rows, cut = cuttingAt(rank, bay);
+  return Array.from({ length: rank.rows }, (_, row) => row).filter((row) => !(cut && row >= cut.row && row <= cut.row + CUT_ROWS))
+    .map((row) => { const { radius, height, depth } = rowAt(rank, row); return { r0: radius - depth * .5, r1: radius, h0: height - high, h1: height - high * .5 }; });
+}
 /** Steps half as high as a seat, in the rows of one bay. */
 function drawAisle(m: CitySolids, site: ColosseumSite, rank: Rank, bay: number): void {
-  const [paint, front] = SEATS[rank.id], half = .55, high = (rank.height[1] - rank.height[0]) / rank.rows;
-  const cut = cuttingAt(rank, bay);
-  for (let row = 0; row < rank.rows; row++) {
-    if (cut && row >= cut.row && row <= cut.row + CUT_ROWS) continue;
-    const { radius, height, depth } = rowAt(rank, row), r0 = radius - depth * .5, h0 = height - high, h1 = height - high * .5;
-    const p = (side: number, r: number, h: number): Point3 => across(site, bay, side * half, r, h);
+  const [paint, front] = SEATS[rank.id], high = (rank.height[1] - rank.height[0]) / rank.rows;
+  for (const { r0, r1: radius, h0, h1 } of aisleSteps(rank, bay)) {
+    const height = h0 + high, depth = (radius - r0) * 2, p = (side: number, r: number, h: number): Point3 => across(site, bay, side * AISLE_HALF, r, h);
     m.face([p(-1, r0, h0), p(1, r0, h0), p(1, r0, h1), p(-1, r0, h1)], front, .8);
     m.face([p(-1, r0, h1), p(1, r0, h1), p(1, radius, h1), p(-1, radius, h1)], paint, .9);
     m.face([p(-1, radius, height + .012), p(1, radius, height + .012), p(1, radius + depth * .5, height + .012), p(-1, radius + depth * .5, height + .012)], paint, .86);

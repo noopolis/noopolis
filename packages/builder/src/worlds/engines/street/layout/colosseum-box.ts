@@ -78,9 +78,19 @@ function drawBase(box: Box): void {
   for (const side of [-1, 1]) block(box, Math.min(side * half, side * (half - .2)), Math.max(side * half, side * (half - .2)), .2 - FACE, deep, FLOOR, FLOOR + .8, MARBLE);
 }
 
+/** One drum of a column of the porch, from one radius and height to the next. */
+function tube({ m, p, light }: Box, s: number, r0: number, h0: number, r1: number, h1: number, paint: Material): void {
+  const q = (k: number, r: number, h: number): Point3 => p(s + Math.cos(k * Math.PI / 5) * r, .3 + Math.sin(k * Math.PI / 5) * r, h);
+  for (let k = 0; k < 10; k++) m.face([q(k, r0, h0), q(k + 1, r0, h0), q(k + 1, r1, h1), q(k, r1, h1)], paint, light * (.86 + .16 * -Math.sin((k + .5) * Math.PI / 5)));
+}
+/** The capitals of the porch in plain faces: what carved ones stand in for (boxCapitals). */
+export function drawBoxCapitals(m: CitySolids, site: ColosseumSite): void {
+  for (const own of [true, false]) for (const s of [-COLUMN, COLUMN]) tube(boxOf(m, site, own), s, .17, HEAD - .5, .26, HEAD - .06, SHADE);
+}
+
 // Two posts and two columns in front, a wall with panels and a door with a curtain behind, and the beam on them.
 function drawPorch(box: Box): void {
-  const { m, p, light, own } = box, { half, deep } = BOX, shaft = DRESS[own ? "emperor" : "giver"][2], frame = own ? PORPHYRY : YELLOW;
+  const { own } = box, { half, deep } = BOX, shaft = DRESS[own ? "emperor" : "giver"][2], frame = own ? PORPHYRY : YELLOW;
   for (const s of [-POST, POST]) for (const r of [.3, deep - .25]) {
     block(box, s - .27, s + .27, r - .27, r + .27, FLOOR, HEAD - .4, MARBLE);
     plate(box, s - .16, s + .16, r - .29, FLOOR + 1, HEAD - .65, frame);
@@ -89,11 +99,8 @@ function drawPorch(box: Box): void {
   }
   for (const s of [-COLUMN, COLUMN]) {
     block(box, s - .28, s + .28, .02, .58, FLOOR, FLOOR + .2, MARBLE);
-    const q = (k: number, r: number, h: number): Point3 => p(s + Math.cos(k * Math.PI / 5) * r, .3 + Math.sin(k * Math.PI / 5) * r, h);
-    for (let k = 0; k < 10; k++) for (const [r0, h0, r1, h1, paint] of [[.27, FLOOR + .2, .21, FLOOR + .38, MARBLE], [.2, FLOOR + .38, .165, HEAD - .5, shaft], [.17, HEAD - .5, .26, HEAD - .06, SHADE]] as const) {
-      const turned = light * (.86 + .16 * -Math.sin((k + .5) * Math.PI / 5));
-      m.face([q(k, r0, h0), q(k + 1, r0, h0), q(k + 1, r1, h1), q(k, r1, h1)], paint, turned);
-    }
+    tube(box, s, .27, FLOOR + .2, .21, FLOOR + .38, MARBLE);
+    tube(box, s, .2, FLOOR + .38, .165, HEAD - .5, shaft);
     block(box, s - .28, s + .28, .02, .58, HEAD - .06, HEAD, MARBLE);
   }
   block(box, -half, half, deep - .2, deep, FLOOR, HEAD, SHADE);

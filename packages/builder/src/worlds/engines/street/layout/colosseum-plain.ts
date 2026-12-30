@@ -1,15 +1,18 @@
 // What near eyes see as carved stone (colosseum-stones.ts), in plain faces for an eye too far to tell and until the stones
-// are in: the columns of the top colonnade, the cuttings and doors to the seats, and the floors of the walkways. And the
+// are in: the columns of the top colonnade, the capitals of the two boxes, the cuttings and doors to the seats, and the floors of the walkways. And the
 // floors with their slabs in rings, which only near eyes get.
 import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { drawBoxCapitals } from "./colosseum-box.ts";
+import { AISLE_HALF, aisleSteps } from "./colosseum-cavea.ts";
 import { drawArenaNets } from "./colosseum-podium.ts";
 import { across, ringOf } from "./colosseum-place.ts";
-import { BAYS, COLONNADE, CUT_HALF, cuttingBay, cuttingEnd, depthOf, HIGH_WALL, RANKS, SEAT_DOORS, WALKWAY, type ColosseumSite, type SeatDoor } from "./colosseum-plan.ts";
+import { AISLES, BAYS, COLONNADE, CUT_HALF, cuttingBay, cuttingEnd, depthOf, HIGH_WALL, RANKS, SEAT_DOORS, WALKWAY, type ColosseumSite, type SeatDoor } from "./colosseum-plan.ts";
 import { CAPITAL, CUTTINGS, PARAPET, SHAFT, slopeBeside } from "./colosseum-stones.ts";
 import type { Point3 } from "./street-path-types.ts";
 
+const STEP = ancientPaint("whiteMarble", "#cbc3b5"), STEP_WOOD = ancientPaint("timber", "#6d4f35");
 const MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), CARVED = ancientPaint("whiteMarble", "#e8e2d6"), STONE = ancientPaint("limestone", "#cfc4b4"), FLOOR = ancientPaint("plaster", "#c9bda9"), GRANITE = ancientPaint("plaster", "#9d9389"), DARK = "#2b241d", JOINT = "#8d8170";
 /** The level rings one walks on: from and to which radius, and how high. */
 const WALKS = [[RANKS[1]!.radius[1], WALKWAY.to, WALKWAY.floor], [RANKS[2]!.radius[1], HIGH_WALL.radius, HIGH_WALL.from], [RANKS[3]!.radius[1], COLONNADE.wall, RANKS[3]!.height[1]]] as const;
@@ -27,9 +30,10 @@ export function drawColosseumPlain(m: CitySolids, site: ColosseumSite): void {
     for (const s of [-1, 1]) plate(s * .7, s * .865, 0, 1.84, .09, MARBLE);
     plate(-.95, .95, 1.84, 2.07, .1, MARBLE);
   }
+  drawBoxCapitals(m, site);
 }
 
-/** The floors in slabs along the rows, and the nets of the arena, for a near eye. */
+/** The floors in slabs along the rows, the sides of the steps between them, and the nets of the arena, for a near eye. */
 export function drawColosseumPaved(m: CitySolids, site: ColosseumSite): void {
   for (let bay = 0; bay < BAYS; bay++) {
     const ring = ringOf(m, site, bay);
@@ -44,6 +48,10 @@ export function drawColosseumPaved(m: CitySolids, site: ColosseumSite): void {
         m.face([site.at(bay + a, d0, h), site.at(bay + b, d0, h), site.at(bay + b, d1, h), site.at(bay + a, d1, h)], FLOOR, tone);
       }
     }
+  }
+  for (const rank of RANKS) for (const bay of AISLES[rank.id]) for (const { r0, r1, h0, h1 } of aisleSteps(rank, bay)) for (const s of [-1, 1]) {
+    const p = (r: number, h: number): Point3 => across(site, bay, s * AISLE_HALF, r, h);
+    m.face([p(r0, h0), p(r1, h0), p(r1, h1), p(r0, h1)], rank.id === "wood" ? STEP_WOOD : STEP, .7);
   }
   drawArenaNets(m, site);
 }
