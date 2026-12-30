@@ -43,7 +43,7 @@ export class VenueGlbLayer {
   private readonly renderer: WebGLRenderer;
   private readonly zones = new Map<VenueZoneId, ZoneRuntime>();
   private readonly uniforms: VenueShaderUniforms = { detailed: { value: 0 }, light: { value: new Color(1, 1, 1) } };
-  private readonly outdoor: VenueShaderUniforms = { detailed: this.uniforms.detailed, light: { value: new Color(1, 1, 1) } };
+  private readonly outdoor: VenueShaderUniforms = { exterior: true, detailed: this.uniforms.detailed, light: { value: new Color(1, 1, 1) } };
   private courtDrawn = false;
   private active: Group | undefined;
   private readonly courtView = new CourtView();

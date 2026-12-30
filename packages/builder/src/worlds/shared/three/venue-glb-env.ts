@@ -5,14 +5,15 @@ import {
   MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PMREMGenerator, RepeatWrapping, RGBAFormat,
   Scene, Vector3, type Material, type Texture, type WebGLRenderer,
 } from "three";
+import { COURT_SKY, COURT_OUTPUT } from "./doral-court-light.ts";
+import { doralNight } from "./doral-film-tone.ts";
 import { ball } from "./doral-shapes.ts";
-
 export interface VenueShaderUniforms {
+  readonly exterior?: boolean;
   readonly detailed: { value: number };
   /** Daylight on what does not glow by itself: 1 by day, less in the evening. */
   readonly light: { value: Color };
 }
-
 /**
  * Patches Three.js PBR shaders so they match both render looks without double-tonemapping, and optionally
  * multiplies baked Cycles multi-bounce GI lightmaps (TEXCOORD_1):
@@ -70,6 +71,10 @@ export function applyFilmicPbr(
     prev?.(shader, renderer);
     shader.uniforms["uVenueDetailed"] = uniforms.detailed;
     shader.uniforms["uVenueLight"] = uniforms.light;
+    if (uniforms.exterior) {
+      shader.uniforms["uDoralNight"] = doralNight;
+      shader.fragmentShader = COURT_SKY + shader.fragmentShader;
+    }
     if (useLm && lmTex) {
       shader.uniforms["uVenueLm"] = { value: lmTex };
       shader.uniforms["uVenueLmGain"] = { value: lmGain };
@@ -103,15 +108,15 @@ export function applyFilmicPbr(
       "#include <colorspace_fragment>",
       `if (uVenueDetailed >= 0.5) {
         gl_FragColor.rgb = pow(max(gl_FragColor.rgb, vec3(0.0)), vec3(1.0 / 2.2));
+  ${uniforms.exterior ? COURT_OUTPUT : ""}
       } else {
         #include <colorspace_fragment>
       }`,
     );
   };
-  material.customProgramCacheKey = () => (useLm ? "doral-filmic-gi-v7" : "doral-filmic-pbr-v7");
+  material.customProgramCacheKey = () => `doral-filmic-${useLm ? "gi" : "pbr"}-${uniforms.exterior ? "court" : "room"}-v8`;
   material.needsUpdate = true;
 }
-
 /** Synthesizes a bright December Miami HDR sky dome and prefilters it through PMREMGenerator for crisp reflections. */
 export function buildMiamiPmrem(renderer: WebGLRenderer): Texture | null {
   try {
@@ -153,7 +158,6 @@ export function buildMiamiPmrem(renderer: WebGLRenderer): Texture | null {
     return null;
   }
 }
-
 /** Synthesizes an interior ballroom PMREM envMap: lower soft warm white for Plenary, or crisp neutral white for Bilateral. */
 export function buildInteriorPmrem(renderer: WebGLRenderer, mode: "plenary" | "bilateral"): Texture | null {
   try {
@@ -188,7 +192,6 @@ export function buildInteriorPmrem(renderer: WebGLRenderer, mode: "plenary" | "b
     return null;
   }
 }
-
 /** Synthesizes a tileable fine woven carpet texture + soft fabric waves bump map for Welcome & Terrace carpets. */
 export function buildWovenCarpetBump(): DataTexture {
   const S = 128;
@@ -215,7 +218,6 @@ export function buildWovenCarpetBump(): DataTexture {
   tex.needsUpdate = true;
   return tex;
 }
-
 /** Creates a bright sunlit Miami sky dome mesh for exterior summit zones so Detailed ACES hits photo sky luminance (~255). */
 export function buildSunlitSkyDome(radius = 85, clearBlue = false): Mesh {
   const geo = ball(radius, 24, 16);
@@ -248,7 +250,6 @@ export function buildSunlitSkyDome(radius = 85, clearBlue = false): Mesh {
   mesh.renderOrder = -10;
   return mesh;
 }
-
 /** Calibrates welcome-ground-garden: woven scarlet carpet, dark garden soil border (replacing white strip), and dark boxwood. */
 export function calibrateGardenMaterial(m: MeshStandardMaterial, carpetBump: Texture | null): void {
   const n = m.name.toLowerCase();
@@ -280,7 +281,6 @@ export function calibrateGardenMaterial(m: MeshStandardMaterial, carpetBump: Tex
     m.roughness = 0.72;
   }
 }
-
 /** Converts an embedded Cycles equirectangular courtyard reflection probe into a sharp PMREM glass envMap. */
 export function buildGlassReflectionEnv(renderer: WebGLRenderer, equirectTex: Texture): Texture | null {
   try {

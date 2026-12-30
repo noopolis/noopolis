@@ -1,5 +1,6 @@
 // The surveyed golf wings join the arrival houses to the garden gallery. All dimensions in metres.
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, ShapeUtils, Vector2 } from "three";
+import { WALL_ILLUMINATION } from "./doral-court-light.ts";
 import { DORAL_FILM_GLSL, doralNight } from "./doral-film-tone.ts";
 
 type Corner = readonly [x: number, z: number];
@@ -19,7 +20,7 @@ export function clubhouseShell(): Mesh<BufferGeometry, MeshBasicMaterial> {
     }
   }
 
-  function wing(outline: readonly Corner[], base: number, top: number, floors: number, tile = false): void {
+  function wing(outline: readonly Corner[], base: number, top: number, floors: number, tile = false, pilasters = false): void {
     const plan = outline.map(([x, z]) => new Vector2(x, z));
     if (ShapeUtils.isClockWise(plan)) plan.reverse();
     const roof = tile ? tiles : membrane;
@@ -45,6 +46,11 @@ export function clubhouseShell(): Mesh<BufferGeometry, MeshBasicMaterial> {
       panel(-.1, run + .1, top - .17, top, .21, roof);
       const pitch = (top - base - .32) / floors, count = Math.round(run / 3.64);
       if (run < 2.45) continue;
+      if (pilasters) for (let j = 0; j <= count; j += 2) {
+        const s = .25 + (run - .5) * j / count;
+        panel(s - .24, s + .24, base + .35, top - .38, .11, trim);
+        sill(s - .31, s + .31, top - .62, .18, .16, trim);
+      }
       for (let k = 0; k < floors; k++) {
         const y = base + k * pitch;
         if (k) sill(0, run, y, .13, .095, trim);
@@ -68,6 +74,15 @@ export function clubhouseShell(): Mesh<BufferGeometry, MeshBasicMaterial> {
   wing([[-101, 28], [-82, 45], [-109, 69], [-128, 52]], -.15, 8.11, 2);
   wing([[-130, 43], [-100, 70], [-113, 83], [-141, 56]], -.18, 7.84, 2, true);
   // A continuous drum inside the ornamental front arc supports the entire round cornice.
+  // The colonnade returns behind its end piers, including the stepped plinth.
+  for (const end of [-1, 1]) {
+    const x = -73.2 + end * 26.65, inner = x - end * 2.75;
+    wing([[x, 50.8], [x, 58.28], [inner, 58.28], [inner, 50.8]], -.14, 7.83, 2);
+  }
+  // The high hall meets the low west gallery. Its corner positions are measured
+  // on the base of the building, below the projecting cornice.
+  wing([[-79.18, -1.6], [-63.04, -13.49], [-34.12, 26.13], [-50.56, 38.02]], -.15, 13.31, 3, false, true);
+  wing([[-83, -5], [-76, -5], [-68.5, 10.3], [-83, 10.3]], -.16, 7.72, 2);
   function circle(radius: number): Corner[] {
     return Array.from({ length: 28 }, (_, i) => {
       const angle = i * Math.PI / 14;
@@ -84,9 +99,9 @@ export function clubhouseShell(): Mesh<BufferGeometry, MeshBasicMaterial> {
   mat.onBeforeCompile = shader => {
     shader.uniforms["uDoralNight"] = doralNight;
     shader.vertexShader = "attribute float lamp; varying float vRoom;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoom = lamp;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vRoom;\n" + DORAL_FILM_GLSL)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vRoom;\n" + DORAL_FILM_GLSL + WALL_ILLUMINATION)
       .replace("#include <colorspace_fragment>", `
-        gl_FragColor.rgb *= mix(vec3(1.), vec3(.013, .016, .023), smoothstep(.08, .99, uDoralNight));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, nightWall(gl_FragColor.rgb), smoothstep(.08, .99, uDoralNight));
         gl_FragColor.rgb += vRoom * vec3(.37, .213, .089) * smoothstep(.3, .93, uDoralNight);
         gl_FragColor.rgb = doralFilmInput(sRGBTransferOETF(gl_FragColor).rgb);`);
   };
