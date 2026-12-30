@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { auditBehavior, buildBehaviorTrace, observerTimeline, type BehaviorTrace, type BodySpan } from "./index.ts";
+import { auditBehavior, buildBehaviorTrace, observerTimeline, renderScreenplay, type BehaviorTrace, type BodySpan } from "./index.ts";
 
 const at = { place: "flat", spot: "doorway", room: "living room", tick: 1, agent: "a" };
 const say = { ...at, kind: "say", line: "a", text: "Here." };
@@ -47,4 +47,23 @@ it("checks the other person's frame even for a handoff with no named surface", (
   expect(evidence(trace([span("kitchen")], hand)).locations.handoffs.unknown).toBe(1);
   expect(evidence(trace([span("open room")], drop)).locations.transfers.unknown).toBe(1);
   expect(evidence(trace([{ ...span("open room"), zone: "living room" }], drop)).locations.transfers.currentDifferent).toBe(0);
+});
+
+it("shows position as well as common room, keeping event and body accounts independent", () => {
+  const living = { ...span("open room", 0, 1), zone: "living room" };
+  const kitchen = { ...span("open room", 1, 3), zone: "kitchen" };
+  const t = trace([living, kitchen],
+    { ...move, room: "open room", spot: "kitchen" },
+    { ...say, room: "open room", zone: "living room" },
+    { ...at, kind: "task_end", status: "completed", room: "open room", zone: "kitchen", action: "eat" },
+    { ...say, tick: 2, line: "other", room: "open room", text: "Thanks." });
+  const script = renderScreenplay(t, { observableOnly: true });
+  expect(script).toContain("[flat/open room · living room] *a seen");
+  expect(script).toContain("[flat/open room · kitchen] *a walks to kitchen");
+  expect(script).toContain("[flat/open room · kitchen] *a seen");
+  expect(script).toContain("[flat/open room · kitchen] *a completed eat");
+  expect(script).toContain("[flat/open room · living room] a (heard:");
+  expect(script).toContain("[flat/open room] a (heard:");
+  expect(renderScreenplay(t)).not.toContain("open room ·");
+  expect(evidence(t).locations.speech.currentDifferent).toBe(1);
 });

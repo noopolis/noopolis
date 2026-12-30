@@ -74,6 +74,10 @@ export function exchangesInvolving(trace: BehaviorTrace, ids: readonly string[],
 
 function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[]) {
   const trace = bodyCoverage(input).trace;
+  // In a studio, hearing can carry across a single room even when people
+  // stand in different areas. Never infer an area from a later body frame.
+  const area = (room: string, zone?: string) => slice.observableOnly && room === "open room" && zone && zone !== room
+    ? room + " · " + zone : room;
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
   const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
   const placeSet = slice.places?.length ? new Set(slice.places) : null;
@@ -90,14 +94,14 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     const show = (span: BodySpan, t: number, detail: string) => {
       const place = span.place || (span.activity === "walking" ? "en route" : "unknown");
       if (!inWindow(t, place)) return;
-      const at = [place, span.room].filter(Boolean).join("/");
+      const at = [place, area(span.room, span.zone)].filter(Boolean).join("/");
       const state = span.sleeping ? "asleep" : span.activity || "no activity shown";
       const status = span.activity === "walking" && span.stationary ? ", no measured movement" + (span.navigation ? " (" + span.navigation + ")" : "") : "";
       lines.push({ participants: [span.agent], t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}${status}*` });
     };
     for (const span of trace.body.spans) {
       const prev = last.get(span.agent);
-      if (!prev || prev.end !== span.begin || prev.place !== span.place || prev.room !== span.room
+      if (!prev || prev.end !== span.begin || prev.place !== span.place || area(prev.room, prev.zone) !== area(span.room, span.zone)
           || prev.activity !== span.activity || prev.stationary !== span.stationary || prev.navigation !== span.navigation || prev.sleeping !== span.sleeping) {
         show(span, start + span.begin * step, prev && prev.end !== span.begin ? "seen after gap" : "seen");
       }
@@ -116,8 +120,8 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     const origin = s.kind === "go" ? s.from || s.place : s.place;
     if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
     const order = s.seq ?? 0;
-    if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + s.room : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
-    else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
+    if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + area(s.room, s.spot) : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
+    else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.room === "open room" && slice.observableOnly ? area(s.room, s.spot) : s.spot}] *${s.agent} walks to ${s.spot}*` });
     else if (s.kind === "arrive" && s.t !== startT) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
     else if (s.kind === "go") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
     else if (s.kind === "encounter") {
@@ -134,11 +138,14 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     if (e.seq === undefined) return;
     const result = trace.action.find(a => a.agent === e.agent && a.t === e.t && a.outcomeSource
       && (a.seq ?? 0) > (e.seq ?? 0));
-    if (result?.ok && result.verb === verb) reported.add(result);
+    if (result?.ok && result.verb === verb) { reported.add(result); return result; }
   };
   if (slice.observableOnly) for (const e of trace.transfers ?? []) {
     if (!inWindow(e.t, e.place)) continue;
-    const where = [e.place, e.spot].filter(Boolean).join("/");
+    const result = markResult(e, e.kind === "take" ? "take" : "hand");
+    const spot = result?.place === e.place && result.room === "open room" && result.spot === e.spot
+      ? area(result.room, e.spot) : e.spot;
+    const where = [e.place, spot].filter(Boolean).join("/");
     const n = e.count && e.count > 1 && e.item !== "cash " + e.count ? e.count + " × " : "";
     const item = n + e.item;
     const description = e.kind === "hand" ? "offers " + item + (e.to ? " to " + e.to : "")
@@ -146,7 +153,6 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
       : e.from ? "takes " + item + " from " + e.from : "picks up " + item;
     lines.push({ participants: [e.agent, e.to, e.from].filter(Boolean), t: e.t, seq: e.seq, place: e.place,
       text: `${e.clock} [${where}] *${e.agent} ${description}*` });
-    markResult(e, e.kind === "take" ? "take" : "hand");
   }
   const picksBySlot = new Map<string, { t: number; seq: number; place: string; section: string; agent: string; item: string; reserved: boolean; qty: number; total: number }>();
   for (const a of trace.action) {
@@ -166,10 +172,10 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
       lines.push({ participants: [a.agent], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}] *${a.agent} ${change}*` });
     }
     else if (a.verb === "bank") lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
-    else if (!a.ok) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${failedAttempt(a)}*` });
+    else if (!a.ok) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + area(a.room, a.spot) : ""}] *${failedAttempt(a)}*` });
     else if (a.verb === "use" && a.item) {
       const direction = useDirection(a);
-      if (direction) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${direction}*` });
+      if (direction) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + area(a.room, a.spot) : ""}] *${direction}*` });
     }
     else if (a.verb === "hand" || a.verb === "take" || a.verb === "look") {
       const action = a.verb === "hand" && /^You hold out/.test(a.result) ? "offers" : a.verb;
@@ -198,7 +204,7 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
   for (const task of trace.tasks ?? []) {
     if (task.kind === "start" || !inWindow(task.t, task.place)) continue;
     const detail = task.reason ? ` (${task.reason})` : "";
-    lines.push({ participants: [task.agent], t: task.t, seq: task.seq, place: task.place, text: `${task.clock} [${task.place}/${task.room}] *${task.agent} ${task.kind} ${task.label}${detail}*` });
+    lines.push({ participants: [task.agent], t: task.t, seq: task.seq, place: task.place, text: `${task.clock} [${task.place}/${area(task.room, task.zone)}] *${task.agent} ${task.kind} ${task.label}${detail}*` });
   }
   for (const m of slice.observableOnly ? [] : trace.mind) {
     if (!inWindow(m.t, m.place)) continue;
@@ -251,7 +257,7 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     }).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    rows.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    rows.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + area(sp.room, sp.zone) : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
   return rows.sort((a, b) => a.t - b.t || a.seq - b.seq);
