@@ -233,7 +233,7 @@ def _bake_cycles_ao_to_vertex_colors(objs: list[bpy.types.Object]) -> None:
 
 
 def _export_lods(obj: bpy.types.Object, part_id: str, ratios: tuple[float, float, float] = (1.0, 0.35, 0.12)) -> dict:
-    """Export near, mid, far WebP-packed GLBs plus sheet.json to g20-parts/<part_id>/."""
+    """Export near, mid, far WebP-packed GLBs plus sheet.json."""
     part_dir = os.path.join(PARTS_ROOT, part_id)
     os.makedirs(part_dir, exist_ok=True)
     info = {"part": part_id, "lods": {}, "sources": "OSM footprints + Poly Haven CC0 2K PBR scans + Cycles Metal AO bake"}

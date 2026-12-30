@@ -26,7 +26,7 @@ from entrance_environment import (
 
 
 def _build_standin_context(col: bpy.types.Collection, spec: dict, mats: dict[str, bpy.types.Material]) -> None:
-    """Mount READY g20-parts from models & nature agents, using clean textured stand-ins only where missing."""
+    """Mount the available models and use textured stand-ins for missing pieces."""
     # 1. Ground lawn, horizon & motor court paving (prefer real nature agent GLBs.)
     lawn_glb = _find_part_glb("doral-lawn")
     paving_glb = _find_part_glb("entrance-paving")
@@ -123,7 +123,7 @@ def _build_standin_context(col: bpy.types.Collection, spec: dict, mats: dict[str
             mesh_f.materials.append(_m)
         _link(bpy.data.objects.new("StandIn_LionFountain", mesh_f), col)
 
-    # 3. Vehicles: mount READY parts from g20-parts/ (police motorcycles pulled 2.5m inside the 15.2m outer curb.)
+    # 3. Keep motorcycles 2.5 m inside the 15.2 m outer kerb.
     placements = spec["placementsGltfMeters"]
     car_black = make_metal("StandIn_Car_Black", (0.018, 0.020, 0.024), metallic=0.35, roughness=0.08)
     for key, part_folder, dims, pos_override in [

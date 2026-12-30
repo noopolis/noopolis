@@ -86,6 +86,10 @@ def water_mask(rgb, rect, rings):
 
 
 def save(name, rgb, mask, quality):
+    if name == "doral-aerial-ground.webp":
+        rgb = roof_membrane(rgb)
+    elif name == "doral-aerial-mid.webp":
+        rgb = roof_membrane(rgb, (944, 849), .54)
     soft = nd.gaussian_filter(mask.astype(float), 0.8)
     rgba = np.dstack([rgb, 255 - soft * 127]).round().clip(0, 255).astype(np.uint8)
     Image.fromarray(rgba).save(OUT / name, quality=quality, alpha_quality=90, method=6)

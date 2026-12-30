@@ -15,7 +15,7 @@ export interface VenueShaderUniforms {
 
 /**
  * Patches Three.js PBR shaders so they match both render looks without double-tonemapping, and optionally
- * multiplies baked Cycles multi-bounce GI lightmaps (TEXCOORD_1) matching feat/berlin-hauptbahnhof:
+ * multiplies baked Cycles multi-bounce GI lightmaps (TEXCOORD_1):
  * - Current look (detailed=0): applies ACES filmic tone curve + sRGB output directly to canvas.
  * - Detailed look (detailed=1): encodes linear HDR via pow(L, 1/2.2) into sceneRT so DetailedPostPass's
  *   toLinear() recovers exact physical radiance before its single ACES + bloom + FXAA pass.

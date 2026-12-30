@@ -3,7 +3,7 @@ denoise for the Doral Arrival Road still scene (ground, road, kerb, buildings, P
 plus Cycles per-vertex lighting (COLOR_0) for grass blades & hedge micro-leaves, with all 23 finished
 free-library palms standing in place casting real path-traced canopy shade.
 
-Copies the exact bake & OIDN denoise method from station_bake_utils.py (feat/station-places-cities).
+Copies the exact bake & OIDN denoise method from station_bake_utils.py.
 Also renders an Arrival Road Cycles ground-truth reference still (1500x584) from the exact frozen camera.
 """
 

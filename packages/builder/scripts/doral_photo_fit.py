@@ -77,15 +77,20 @@ def fit_buildings(buildings, photo_path):
     print(f"[fit] {moved} house outlines moved onto their roofs in the air picture")
 
 
-def roof_membrane(atlas):
+def roof_membrane(atlas, centre=(588, 168), scale=1):
     """Continue the white membrane across the lettering on the circular roof.
     Take texture from the parallel strip towards the centre, clear of the parapet and plant."""
     out = atlas.copy()
-    y, x = np.mgrid[132:206, 556:616]
+    cx, cy = centre
+    r = round(39 * scale)
+    v, u = np.mgrid[cy-r:cy+r, cx-r:cx+r]
+    x, y = 588 + (u - cx) / scale, 168 + (v - cy) / scale
     across = (x - 588) * .888 + (y - 168) * .46
     along = (y - 168) * .888 - (x - 588) * .46
     blend = np.clip(np.minimum(12.5 - np.abs(across), 35.5 - np.abs(along)) / 2.5, 0, 1)[..., None]
     # Repeat only the clear central span so the curved rim stays round.
     row, col = 159 + ((y - 159) % 18), 560 + ((x - 560) % 12)
-    out[y, x] = atlas[y, x] * (1 - blend) + atlas[row, col] * blend
+    row = np.rint(cy + (row - 168) * scale).astype(int)
+    col = np.rint(cx + (col - 588) * scale).astype(int)
+    out[v, u] = atlas[v, u] * (1 - blend) + atlas[row, col] * blend
     return out

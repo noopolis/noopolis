@@ -1,4 +1,4 @@
-// Packs all Trump National Doral G20 GLB parts from g20-parts/ into public/doral-scene/ with
+// Packs all entrance models into the scene with
 // EXT_meshopt_compression geometry and KHR_texture_basisu (KTX2) mipmapped textures, enforcing
 // the < 12 MB first-view and < 60 MB total budgets. Also packs the Miami December HDRI + sky dome.
 // Usage: node --conditions=noopolis-source packages/builder/scripts/pack-doral-glb.ts

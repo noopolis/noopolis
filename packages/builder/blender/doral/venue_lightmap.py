@@ -1,6 +1,6 @@
 """Cycles Metal GPU multi-bounce Global Illumination lightmap baker for Doral G20 venues.
 
-Follows the exact Hauptbahnhof (feat/berlin-hauptbahnhof/hbf_lightmap.py) pipeline:
+Bake the venue in the following passes.
   1. Packs target meshes into a shared non-overlapping UVMap_Light (UV layer 1 -> glTF TEXCOORD_1).
   2. Bakes Cycles multi-bounce diffuse irradiance (DIRECT + INDIRECT, no albedo) into an sRGB PNG.
   3. Embeds the lightmap inside the exported GLB via a tiny hidden carrier quad (__VenueLmGi) so
