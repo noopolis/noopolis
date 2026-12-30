@@ -249,7 +249,7 @@ async function execute(options: HeadlessOptions) {
   const info = { comparison, projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
   const byPurpose: Record<string, number> = {};
   let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0, latencyTicks = 0;
-  const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append) => {
+  const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append, emit) => {
     const session = await openSession(settings, input);
     const observe = observations(project, input), indoors = indoorRecorder(project);
     // Bodies act on an answer only once it has arrived.
@@ -260,7 +260,7 @@ async function execute(options: HeadlessOptions) {
     const spec = headlessSocietyInput(project);
     const models = Object.fromEntries(spec.agents.filter((agent) => agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
     const society = await startSociety(mind, {
-      ...spec, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0, councilMode,
+      ...spec, captureTraining: options.includePrivate ?? false, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0, councilMode,
       ...(options.mindConfig && { mindConfig: options.mindConfig }),
       post(event) {
         indoors.note(event);
@@ -321,7 +321,7 @@ async function execute(options: HeadlessOptions) {
     } finally {
       society.stop();
     }
-    const files = await society.files();
+    const files = await society.files(emit);
     const worldRecord = files.find((file) => file.path === "organization/raw/noopolis/world.jsonl");
     if (worldRecord) measure.ingestWorldEvents(worldRecord.text);
     files.push({ path: MEASURE_RECORD, text: JSON.stringify(measure.snapshot(), null, 2) + "\n" });

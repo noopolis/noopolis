@@ -15,7 +15,7 @@ export const exportPath = (agentId: string, path: string): string | null =>
     : path.startsWith("private-training/pi/raw/") ? "organization/private/daimon/" + agentId + "/" + path
       : null;
 
-export function runCapture(mind: SocietyModule, seed: string, keys: readonly string[]) {
+export function runCapture(mind: SocietyModule, seed: string, keys: readonly string[], captureTraining = true) {
   const runId = "noopolis-" + seed + "-" + new Date().toISOString().replace(/[:.]/g, "-");
   const store = mind.memoryFileStore();
   const root = (agentId: string): string => "agents/" + agentId;
@@ -28,7 +28,7 @@ export function runCapture(mind: SocietyModule, seed: string, keys: readonly str
       const home = mind.scrubbedRuntimeHomeFiles(mind.browserRuntimeHomeFiles(store, root(agentId)), scrub);
       return mind.startBrowserAgentLoop({
         agentId,
-        mind: mind.piBrowserMind({ agentId, session, openDreamSession, home, rawTrainingCapture: RAW_TRAINING, memoryTools: bank.binding }),
+        mind: mind.piBrowserMind({ agentId, session, openDreamSession, home, ...(captureTraining && { rawTrainingCapture: RAW_TRAINING }), memoryTools: bank.binding }),
         recorder: new mind.BrowserTurnRecorder({ storage: mind.runtimeHomeLedgerStorage(store, root(agentId)), runId }),
         runtimeHomePath: "browser:/agents/" + agentId,
         causalRunId: runId,
@@ -38,15 +38,17 @@ export function runCapture(mind: SocietyModule, seed: string, keys: readonly str
     /** One file of an agent's runtime home, such as its causal ledger `telemetry/causal.jsonl`; empty before it exists. */
     read: async (agentId: string, path: string): Promise<string> => (await store.read(root(agentId) + "/" + path)) ?? "",
     /** The portable files of the agents with a runtime home, then the Mneme ledgers of `memoryOnly`, agents without one. */
-    async files(agentIds: readonly string[], memoryOnly: readonly string[] = []): Promise<RunFile[]> {
+    async files(agentIds: readonly string[], memoryOnly: readonly string[] = [], emit?: (file: RunFile) => Promise<void>): Promise<RunFile[]> {
       const files: RunFile[] = [];
+      // The CLI stages one agent at a time. The browser still receives the complete export.
+      const save = async (file: RunFile) => { if (emit) await emit(file); else files.push(file); };
       const ledgers = async (agentId: string): Promise<void> => {
-        for (const file of await memoryLedgerFiles(mind, agentId)) files.push({ path: "organization/raw/mneme/" + agentId + "/" + file.name, text: file.text });
+        for (const file of await memoryLedgerFiles(mind, agentId)) await save({ path: "organization/raw/mneme/" + agentId + "/" + file.name, text: file.text });
       };
       for (const agentId of [...agentIds].sort()) {
         for (const file of await mind.exportBrowserFiles(store, root(agentId))) {
           const path = exportPath(agentId, file.path);
-          if (path) files.push({ path, text: file.text });
+          if (path) await save({ path, text: file.text });
         }
         await ledgers(agentId);
       }

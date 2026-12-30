@@ -128,12 +128,18 @@ test("failed or repeated writes cannot publish a partial run or change an existi
   const dir = path.join(root, RUNS_RELATIVE_DIR, "partial");
   const info = { projectId: "local", createdAt: new Date().toISOString(), model: { source: "test", model: "faux-1" }, seed: "local", simSecondsPerTick: 60 } as const;
   const privateFile = { path: "organization/private/daimon/a/private-training/pi/raw/turn.json", text: "private" };
-  await assert.rejects(recordRun(dir, true, info, async (append) => {
+  await assert.rejects(recordRun(dir, true, info, async (append, emit) => {
     await append("partial");
+    await emit(privateFile);
+    await emit({ path: "organization/raw/mneme/a/events.jsonl", text: "unfinished" });
     throw Error("interrupted");
   }), /interrupted/);
   assert.deepEqual(await readdir(path.dirname(dir)), []);
-  await recordRun(dir, false, info, async () => [privateFile]);
+  const early = { path: "organization/raw/mneme/a/events.jsonl", text: "early\n" };
+  await assert.rejects(recordRun(dir, false, info, async (_append, emit) => { await emit(early); return [early]; }), /exist/i);
+  assert.deepEqual(await readdir(path.dirname(dir)), []);
+  await recordRun(dir, false, info, async (_append, emit) => { await emit(privateFile); await emit(early); return []; });
+  assert.equal(await readFile(path.join(dir, early.path), "utf8"), early.text);
   assert.equal(existsSync(path.join(dir, privateFile.path)), false);
   await assert.rejects(recordRun(dir, true, info, async () => []), /empty output/);
   assert.equal(existsSync(dir + ".private"), false);
@@ -261,3 +267,46 @@ test("endpoint runs record cached token telemetry in usage-summary.json and scal
   assert.ok((fullDay.usage.byPurpose["talk"] ?? 0) > 0, "selective mode should emit fast talk turns");
   assert.ok((fullDay.usage.byPurpose["council"] ?? 0) > 0, "selective mode should preserve salient councils");
 }, 90000);
+
+
+test("a model-driven resident makes the same choices with or without a private training export", async t => {
+  const root = await scratch(t);
+  const run = async (includePrivate: boolean) => runHeadlessSociety({ ...options, target,
+    llmAgents: ["lucia"], ticks: 9, beatTicks: 1,
+    outDir: path.join(root, includePrivate ? "full" : "public"), includePrivate,
+  });
+  const portable = await run(false), full = await run(true);
+  assert.ok(full.privateDir);
+  assert.equal(portable.privateDir, undefined);
+  const all = await checkFiles(full.privateDir, "private-manifest.json");
+  assert.ok(all.files.some(f => f.path.includes("/lucia/private-training/") && f.path.endsWith("/provider-exchange.json")));
+  for (const run of [portable, full]) {
+    assert.ok(run.manifest.files.every(f => !f.path.includes("private-training")));
+    await checkFiles(run.outDir, "manifest.json");
+  }
+  for (const path of [WORLD_RECORD, WORLD_FRAMES_RELATIVE_PATH]) {
+    assert.deepEqual(await rows(portable.outDir, path), await rows(full.outDir, path));
+  }
+  const ledger = "organization/raw/mneme/lucia/events.jsonl";
+  const contents = async (dir: string) => {
+    const events = await rows(dir, ledger);
+    const positions = new Map(events.map((row, i) => [row.id, i]));
+    // IDs and the order of same-millisecond parents are fresh on each run.
+    const manuals = new Map<string, string>();
+    const parent = (id: string) => {
+      if (!/^daimon:lucia-manual-\d+-\d+$/.test(id)) return String(positions.get(id) ?? id);
+      if (!manuals.has(id)) manuals.set(id, "manual-" + manuals.size);
+      return manuals.get(id);
+    };
+    return events.map(({ type, content, parentEventIds }) => ({
+      type, content: JSON.stringify(content).replace(/Recalled (evt_[\da-f-]+):/gu, (_s, id: string) => {
+        assert.ok(positions.has(id));
+        return "Recalled #" + positions.get(id) + ":";
+      }),
+      parents: Array.isArray(parentEventIds) ? parentEventIds.map(parent).sort() : [],
+    }));
+  };
+  const recorded = await contents(full.outDir);
+  assert.ok(recorded.some(e => e.type === "memory.claimed"));
+  assert.deepEqual(await contents(portable.outDir), recorded);
+}, 30000);

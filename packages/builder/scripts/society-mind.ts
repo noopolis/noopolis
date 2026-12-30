@@ -5,7 +5,7 @@ import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-m
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
-import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
+import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { runRooms } from "./society-networks.ts";
 import type { InnerStep } from "./society-talk.ts";
@@ -55,7 +55,7 @@ export interface SocietyOptions {
   models: Record<string, RunModel>; narrator: RunModel | null; local: LocalAsk | null; seed: string; beatMs: number;
   startDate?: string | undefined; focusPlace?: string | undefined; clothing?: DressRules | undefined;
   contagion?: ContagionConfig | undefined; councilMode?: "always" | "selective" | undefined;
-  mindConfig?: MindConfigInput | undefined;
+  mindConfig?: MindConfigInput | undefined; captureTraining?: boolean;
   post: (event: SocietyEvent) => void;
 }
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
@@ -122,7 +122,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     onTaskEnd: observeTaskEnd(world, post, onCognition, cognition.onUse, cognition.finishPantry, cognition.inspectPantry) });
   autonomyRef.current = autonomy;
   const watch = modelCalls((kind, fields) => records.model({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }), () => view.tick ?? 0);
-  const capture = runCapture(mind, options.seed, keys);
+  const capture = runCapture(mind, options.seed, keys, options.captureTraining);
   const { run: moneyRun, save: saveWallets } = await restoreWallets(options.savedProject, world, capture.runId);
   const payday = payroll(world, (staff, text) => {
     const spec = agents.find((agent) => agent.id === staff);
@@ -387,7 +387,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     stop(): void { stopped = true; if (timer !== null) clearInterval(timer); state("stopped"); },
     councils: (agentId: string): Council[] => records.councils(agentId),
     line: records.line,
-    files: async () => [...await capture.files([...sessions.keys()], openBanks().filter((id) => agents.some((agent) => agent.id === id && agent.body === "mechanical"))), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
+    files: async (emit?: (file: RunFile) => Promise<void>) => [...await capture.files([...sessions.keys()], openBanks().filter((id) => agents.some((agent) => agent.id === id && agent.body === "mechanical")), emit), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
     privateCaptureFiles: () => capture.privateFiles(records.calls, agents.flatMap((agent) => records.councils(agent.id))),
     history: (agentId: string): Promise<AgentHistory> => agentHistory(agentId, [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))], transport, world.record),
     records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),

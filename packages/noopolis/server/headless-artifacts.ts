@@ -39,7 +39,7 @@ async function save(dir: string, file: RunFile): Promise<Digest> {
 
 /** Stream the potentially large frame log, then publish the portable directory only once both manifests are ready. */
 export async function recordRun(outDir: string, includePrivate: boolean, info: RunInfo,
-  simulate: (append: (line: string) => Promise<void>) => Promise<RunFile[]>) {
+  simulate: (append: (line: string) => Promise<void>, emit: (file: RunFile) => Promise<void>) => Promise<RunFile[]>) {
   const runId = path.basename(outDir);
   const privateDir = includePrivate ? outDir + ".private" : undefined;
   const portable = await stage(outDir);
@@ -50,6 +50,14 @@ export async function recordRun(outDir: string, includePrivate: boolean, info: R
     await mkdir(path.dirname(target), { recursive: true });
     const hash = createHash("sha256");
     let bytes = 0, framesCount = 0;
+    const files: Digest[] = [];
+    const privateFiles: Digest[] = [];
+    const emit = async (file: RunFile) => {
+      if (file.path.startsWith("organization/private/")) {
+        if (captures) privateFiles.push(await save(captures, file));
+      } else if (file.path.startsWith("organization/raw/")) files.push(await save(portable, file));
+      else throw Error("Unexpected society record path: " + file.path);
+    };
     const frames = await open(target, "wx");
     let records: RunFile[];
     try {
@@ -58,18 +66,12 @@ export async function recordRun(outDir: string, includePrivate: boolean, info: R
         hash.update(line);
         bytes += Buffer.byteLength(line);
         framesCount++;
-      });
+      }, emit);
     } finally {
       await frames.close();
     }
-    const files: Digest[] = [{ path: WORLD_FRAMES_RELATIVE_PATH, bytes, sha256: hash.digest("hex") }];
-    const privateFiles: Digest[] = [];
-    for (const file of records) {
-      if (file.path.startsWith("organization/private/")) {
-        if (captures) privateFiles.push(await save(captures, file));
-      } else if (file.path.startsWith("organization/raw/")) files.push(await save(portable, file));
-      else throw Error("Unexpected society record path: " + file.path);
-    }
+    files.push({ path: WORLD_FRAMES_RELATIVE_PATH, bytes, sha256: hash.digest("hex") });
+    for (const file of records) await emit(file);
     if (captures && privateDir) {
       const index = { schema: "noopolis.headless-private.v1", runId, files: privateFiles.sort(byPath) };
       await writeFile(path.join(captures, "private-manifest.json"), manifestText(index), { mode: 0o600 });
