@@ -41,6 +41,7 @@ const mime: Record<string, string> = {
   ".js": "text/javascript", ".css": "text/css", ".avif": "image/avif", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json",
 };
 const MAX_BODY = 2 * 1024 * 1024;
+const IMMUTABLE_ASSET = /^assets\/[^/]+-[\w-]{6,}\.\w+$/;
 const BASE_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -235,7 +236,10 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = ran
     const file = route ? indexPath : path.join(path.dirname(indexPath), name);
     const body = await fs.readFile(file).catch(() => null);
     if (!body) return send(res, 404, { error: "Missing packaged asset" });
-    const headers = isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {};
+    const headers = {
+      ...(isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {}),
+      ...(!route && IMMUTABLE_ASSET.test(name) ? { "Cache-Control": "public, max-age=31536000, immutable" } : {}),
+    };
     if (route) {
       const meta = `<meta name="noopolis-folder" content="connected"><meta name="noopolis-token" content="${token}">`;
       return send(res, 200, body.toString().replace(/<head\b[^>]*>/i, (open) => open + meta),
