@@ -1,3 +1,4 @@
+import { cardboardSupply } from "../bundles/home-equipment.ts";
 import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import type { BehaviorTrace, PortableItem, TaskEvent, TransferEvent } from "./behavior-types.ts";
 
@@ -24,9 +25,9 @@ function material(label: string): RegExp | undefined {
   return undefined;
 }
 
-function inReach(tool: Tool, task: TaskEvent) {
+function inReach(tool: Tool, task: TaskEvent, supply = false) {
   return tool.owner === task.agent || (!tool.owner && task.place === tool.place && surfaces.has(tool.spot)
-    && householdSurfaceArea(tool.spot) === (task.zone ?? task.room) && task.label !== "cut cardboard table");
+    && householdSurfaceArea(tool.spot) === (task.zone ?? task.room) && (supply || task.label !== "cut cardboard table"));
 }
 
 /** Follow physical copies from the declared initial stock. Offers alone never change possession.
@@ -43,19 +44,40 @@ export function portableEvidence(trace: BehaviorTrace) {
     }
     tracked.set(original.id, { ...original, deposit: "", steps: [] });
   }
-  const result = () => ({ recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
+  const cutting = (trace.tasks ?? []).filter(t => t.kind === "start" && t.label === "cut cardboard table");
+  const supplies = cutting.map(t => ({ agent: t.agent, t: t.t, clock: t.clock, taskId: t.taskId, materialId: t.materialId ?? null,
+    recorded: !!t.materialId && !!trace.portableStock }));
+  const result = () => ({ supplies, recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
   if (!trace.portableStock) {
-    const modern = trace.tasks?.find(e => e.toolId) ?? trace.transfers?.find(e => /^(?:entry|placed)\//.test(e.itemId ?? ""));
+    const modern = trace.tasks?.find(e => e.toolId || e.materialId) ?? trace.transfers?.find(e => /^(?:entry|placed)\//.test(e.itemId ?? ""));
     if (modern) errors.push({ clock: modern.clock, agent: modern.agent, place: modern.place, summary: "tool evidence without opening stock" });
     return result();
   }
   const events: Event[] = [...trace.transfers ?? [], ...trace.tasks ?? []].sort((a, b) => a.seq - b.seq);
-  const working = new Map<string, Usage>();
+  const working = new Map<string, Usage>(), materials = new Map<string, Usage>();
+  const declared = [...tracked.values()].some(tool => cardboardSupply(tool.item));
   for (const e of events) {
     const { agent, clock, place, kind, t, seq } = e;
     const fail = (summary: string) => errors.push({ clock, agent, place, summary });
     if ("taskId" in e) {
+      // The workpiece and the scissors have independent chains of custody.
+      // Old records can verify the scissors but not the material being cut.
+      const cuttingNow = e.label === "cut cardboard table", previous = materials.get(e.taskId);
+      if (kind !== "start") materials.delete(e.taskId);
       if (kind === "interrupted") { working.delete(e.taskId); continue; }
+      if (e.materialId || previous || cuttingNow && declared) {
+        checked++;
+        const stock = tracked.get(e.materialId ?? "");
+        if (!cuttingNow || !stock || !cardboardSupply(stock.item) || stock.id === e.toolId
+          || (kind === "completed" && previous?.tool !== stock.id)) fail("missing or different material for " + e.taskId);
+        else if (!inReach(stock, e, true) || previous?.lost) fail("material out of reach for " + e.taskId);
+        else if (kind === "start" && [...materials.values()].some(u => u.tool === stock.id && !u.lost))
+          fail("material already in use for " + e.taskId);
+        else {
+          if (kind === "start") materials.set(e.taskId, { start: e, tool: stock.id, lost: false });
+          stock.steps.push({ agent, clock, place, kind, t, seq });
+        }
+      }
       const usage = working.get(e.taskId);
       const id = kind === "start" ? e.toolId : usage?.tool;
       const expected = material(e.label);
@@ -103,6 +125,9 @@ export function portableEvidence(trace: BehaviorTrace) {
     } else {
       if (agent !== tool.owner) { fail(e.item + " offered or left by a non-holder"); continue; }
       if (kind === "leave-item") Object.assign(tool, { owner: "", place, spot: e.spot, deposit: e.transferId });
+    }
+    for (const usage of materials.values()) {
+      if (usage.tool === tool.id && !inReach(tool, usage.start, true)) usage.lost = true;
     }
     for (const usage of working.values()) {
       if (usage.tool === tool.id && !inReach(tool, usage.start)) usage.lost = true;

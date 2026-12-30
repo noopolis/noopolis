@@ -28,6 +28,7 @@ export interface TaskEvent {
   prop?: string;
   ingredient?: string;
   toolId?: string;
+  materialId?: string;
   zone?: string;
   timing?: "choice" | "remaining" | "default";
   resumedFrom?: string;

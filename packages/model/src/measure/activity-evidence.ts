@@ -57,6 +57,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
   return {
     ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
     ...(str(ev.ingredient) && { ingredient: str(ev.ingredient) }),
+    ...(str(ev.materialId) && { materialId: str(ev.materialId) }),
     ...(str(ev.toolId) && { toolId: str(ev.toolId) }),
     ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
@@ -113,7 +114,7 @@ export function activityEvidence(trace: BehaviorTrace) {
     const continued = atStart && previous.timing === "remaining" && !!previous.resumedFrom && resumed.has(previous.resumedFrom);
     if (!task.taskId || task.timing !== "remaining" || !previous || !stop || stop.kind !== "interrupted"
         || previous.agent !== task.agent || !task.place || previous.place !== task.place || !task.room || previous.room !== task.room
-        || previous.toolId !== task.toolId || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || (previous.t >= stop.t && !deferred && !continued)
+        || previous.toolId !== task.toolId || previous.materialId !== task.materialId || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || (previous.t >= stop.t && !deferred && !continued)
         || !previous.durationSec || !task.durationSec || resumed.has(previous.taskId)
         || Math.abs(previous.durationSec - (stop.t - previous.t) - task.durationSec) > 1e-6) {
       error(task, "resumption inconsistent with interrupted work");

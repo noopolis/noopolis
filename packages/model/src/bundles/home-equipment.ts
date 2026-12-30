@@ -13,3 +13,9 @@ export function requiresBothHands(prop: string, action: string): boolean {
     default: return false;
   }
 }
+
+/** A portable supply can be held or set down. A project name, a sketch of
+ * a box, or words in the description of a room do not create one. */
+export function cardboardSupply(label: string): boolean {
+  return /^(?:(?:a|an|the|big|large|small|empty|flat|folded|spare|corrugated|brown|old|some|piece of|sheet of) )*cardboard(?: (?:box|sheet|pieces?|scraps?))?$/iu.test(label.trim().replace(/\s+/gu, " "));
+}
