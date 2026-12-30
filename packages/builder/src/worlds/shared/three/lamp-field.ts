@@ -328,10 +328,12 @@ uniform float streetNight;
 const float streetNight=0.;
 #endif`;
 /** Every leaf by night (crowns, grown twigs, pictures of far trees, bushes): the eye sees no green in it. Under the moon it is
- * blue, over a lamp-lit street (`streetNight`) grey, and so is the wood between the leaves. */
+ * blue, over a lamp-lit street (`streetNight`) grey, and so is the wood between the leaves. The glow of the
+ * city (LEAF_GLOW) keeps the shape of a crown readable before the sky where no lamp reaches it. */
 export const leafNightChunk = `
-vec3 leafNight(vec3 c){return dot(c,vec3(.299,.587,.114))*mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight);}
-vec3 woodNight(vec3 c){return mix(c,vec3(dot(c,vec3(.299,.587,.114))),.85*streetNight)*.6;}`;
+const float LEAF_GLOW=.045;
+vec3 leafNight(vec3 c){return dot(c,vec3(.299,.587,.114))*mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight)+LEAF_GLOW*streetNight;}
+vec3 woodNight(vec3 c){return mix(c,vec3(dot(c,vec3(.299,.587,.114))),.85*streetNight)*.6+LEAF_GLOW*streetNight;}`;
 export const streetNightChunk = `
 #ifndef STATIC_EXTERIOR
   bool streetBody=streetNight>0. && nightGlow>0. && isTraffic<1.5 && smoothLit<.5 && abs(indoorLit)<.5 && roomLampDir.y<.1 && (abs(lampFlag)<.5 || lampFlag>3.5);
