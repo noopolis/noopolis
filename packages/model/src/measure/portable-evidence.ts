@@ -33,6 +33,8 @@ function inReach(tool: Tool, task: TaskEvent) {
  * Older logs without a stock declaration cannot establish that a named tool ever existed. */
 export function portableEvidence(trace: BehaviorTrace) {
   const tracked = new Map<string, Tool>(), errors: Problem[] = [];
+  const choices: { clock: string; t: number; earlier: number; agent: string; place: string; item: string;
+    at: string; selected: string; local: boolean; alternatives: string[] }[] = [];
   let checked = 0;
   for (const original of trace.portableStock ?? []) {
     if (!original.id || !original.item || !!original.place === !!original.owner || tracked.has(original.id)) {
@@ -41,7 +43,7 @@ export function portableEvidence(trace: BehaviorTrace) {
     }
     tracked.set(original.id, { ...original, deposit: "", steps: [] });
   }
-  const result = () => ({ recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors });
+  const result = () => ({ recorded: !!trace.portableStock, tools: [...tracked.values()], checked, errors, choices });
   if (!trace.portableStock) {
     const modern = trace.tasks?.find(e => e.toolId) ?? trace.transfers?.find(e => /^(?:entry|placed)\//.test(e.itemId ?? ""));
     if (modern) errors.push({ clock: modern.clock, agent: modern.agent, place: modern.place, summary: "tool evidence without opening stock" });
@@ -85,6 +87,18 @@ export function portableEvidence(trace: BehaviorTrace) {
       const available = e.from ? tool.owner === e.from && e.from !== agent
         : !tool.owner && tool.place === place && tool.spot === e.spot && (e.openingItem ? !tool.deposit : !!e.transferId && e.transferId === tool.deposit);
       if (!available) { fail(e.item + " taken from the wrong person or surface"); continue; }
+      // A valid ledger can still select the wrong copy. Restrict the comparison
+      // to identified tools of the same label on surfaces in the same room.
+      const result = !e.from && trace.action.find(a => a.agent === agent && a.t === t && (a.seq ?? 0) > seq && a.outcomeSource);
+      const at = result && result.ok && result.place === place && result.verb === "take" && result.pickupPosition;
+      const room = at && householdSurfaceArea(at);
+      if (at && room && room === householdSurfaceArea(tool.spot)) {
+        const options = [...tracked.values()].filter(o => !o.owner && o.place === place && o.item === e.item && householdSurfaceArea(o.spot) === room);
+        const local = options.find(o => o.spot === at);
+        const alternatives = [...new Set(options.map(o => o.spot))].filter(spot => spot !== tool.spot);
+        if (local && alternatives.length) choices.push({ agent, clock, t, place, item: tool.item, at,
+          earlier: local.steps.at(-1)?.t ?? t, selected: tool.spot, local: tool.spot === at, alternatives });
+      }
       Object.assign(tool, { owner: agent, place: "", spot: "", deposit: "" });
     } else {
       if (agent !== tool.owner) { fail(e.item + " offered or left by a non-holder"); continue; }

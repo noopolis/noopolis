@@ -305,6 +305,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         outcomeSource: typeof ev.ok === "boolean" ? "explicit" : "inferred",
         ok: typeof ev.ok === "boolean" ? ev.ok : verb === "wait" || !failedResult(result), result, item, section: sec, to, amount: 0, inspectedBeforePick,
         ...(reason && { reason }),
+        ...(verb === "take" && str(ev.spot) && { pickupPosition: str(ev.spot) }),
         ...(verb === "use" && str(params.action) && { requestedAction: str(params.action) }),
       });
     } else if (kind === "pick" && agent) {

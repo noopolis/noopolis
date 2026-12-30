@@ -61,3 +61,25 @@ it("links pickup, offer, receipt and work in the review timeline", () => {
     "colored pencils · b take → b start · 1s",
   ]);
 });
+
+it("compares the chosen surface with identical stock at the actor's recorded position", () => {
+  const item = "cotton mask", a = "placed/flat/0", b = "placed/flat/1";
+  const stock = at(0, "portable-stock", { items: [
+    { id: a, item, place: "flat", spot: "sewing table" }, { id: b, item, owner: "b" },
+  ] });
+  const deposit = at(1, "leave-item", { agent: "b", item, itemId: b, count: 1, spot: "doorway", transferId: "gift" });
+  const act = at(2, "verb", { agent: "a", spot: "doorway", verb: "take", ok: true, params: { item } });
+  const far = at(2, "take", { agent: "a", spot: "sewing table", openingItem: a, itemId: a, count: 1, item });
+  const near = at(2, "take", { agent: "a", spot: "doorway", itemId: b, count: 1, transferId: "gift", item });
+  const inspect = (...events: Record<string, unknown>[]) => auditBehavior(trace(stock, ...events)).transfers.portable;
+  expect(inspect(deposit, far, act)).toMatchObject({ errors: [], choices: [
+    { earlier: 1, t: 2, selected: "sewing table", local: false, alternatives: ["doorway"] },
+  ] });
+  expect(inspect(deposit, near, act).choices).toMatchObject([{ local: true, selected: "doorway", alternatives: ["sewing table"] }]);
+  expect(inspect(deposit, far).choices).toEqual([]);
+  expect(inspect(far, act).choices).toEqual([]);
+  expect(inspect(deposit, far, { ...act, spot: "" }).choices).toEqual([]);
+  expect(inspect(deposit, far, { ...act, spot: "kitchen" }).choices).toEqual([]);
+  expect(inspect(deposit, near, act, { ...far, tick: 3 }, { ...act, tick: 3 }).choices).toHaveLength(1);
+  expect(observerTimeline(trace(stock, deposit, far, act)).pairs.some(p => p.label.includes("took cotton mask from sewing table"))).toBe(true);
+});

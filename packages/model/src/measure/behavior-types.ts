@@ -80,6 +80,8 @@ export interface ActionEvent {
   reservation?: { note: string; forAgent: string };
   reserved?: boolean;
   checkout?: { marks?: boolean; id: string; method: string; party: string; structured: boolean; priced: boolean };
+  /** Recorded position before a pickup. The source of the object may be elsewhere. */
+  pickupPosition?: string;
   requestedAction?: string;
   outcomeSource?: "explicit" | "inferred";
   t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;

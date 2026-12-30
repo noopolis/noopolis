@@ -100,6 +100,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     bodyMinutes: { complete: complete.length, affected: complete.filter(m => m.bodyConflicts.length > 0).length },
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
+    surfaceChoices: audit.transfers.portable.choices,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
     questionWindows: { total: c.questionWindows.length, over30Sec: longWindows.length,
       stoppedBy: tally(longWindows.map(w => w.status)), incompletePresence: longWindows.filter(w => w.unknownSec > 0).length,
@@ -117,6 +118,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...audit.transfers.portable.choices.map(r => pair(r, r.agent + " at " + r.at + " took " + r.item + " from "
+      + r.selected + " · also available on " + r.alternatives.join(", "))),
     ...audit.texts.timing.returns.map(r => pair(r, r.agent + " saw a text from " + r.to + " and sent " + r.characters
       + " characters back " + (r.inSameTick ? "on the same tick" : r.seconds + "s later")
       + (r.beganBeforeDisplay ? " · already writing" : ""))),
