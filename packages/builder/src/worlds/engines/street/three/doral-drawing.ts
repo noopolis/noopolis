@@ -58,7 +58,7 @@ export async function doralParts() {
   const { DoralScene, hallSpot, foyerSpot } = await loadDoralScene();
   const seated = doralHall(hallSpot);
   const visitors = [
-    [-2.84, -9.4, 18, "delegate-4"], [-1.72, -9.13, 184, "security-4"], [3.65, -8.67, -130, "elder-tie"],
+    [-2.84, -9.4, 18, "delegate-4"], [-1.72, -9.13, 184, "security-4"], [3.65, -8.67, -130, "jacket-dark"],
   ] as const;
   function hall(...args: Parameters<typeof seated>): HallPeople | undefined {
     const centre = foyerSpot(args[0]);

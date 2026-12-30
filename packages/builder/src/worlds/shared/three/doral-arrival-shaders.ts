@@ -88,9 +88,13 @@ export const ARRIVAL_LAWN = METRES + `
   vec3 green = mix(vec3(0.735, 1.137, 0.42), vec3(0.785, 1.115, 0.50), smoothstep(0.02, 0.06, lawnY));
   green = mix(green, vec3(0.90, 1.08, 0.40), 0.20 * smoothstep(0.50, 0.85, doralNoise(at.xz * 0.55 + 9.2)));
   float shade = .61 + .39 * smoothstep(.18, .83, doralNoise(at.xz * .38) * .72 + .28 * tufts);
-  float turf = max(.004 * (1. - uDoralNight), .036 * pow(max(lawnY, .00001) / .036, .74));
-  gl_FragColor.rgb = green * vec3(.30, .253, .31) * shade * turf * mix(1.0, 0.72, uDoralWet);
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(3.70, 2.85, 2.95), smoothstep(0.35, 0.95, uDoralSunStrength));
+  // Under the palms, scattered skylight is softer than the direct sun in the light map.
+  float skylight = (1. - uDoralNight) / max(uDoralExposure, .28);
+  float lawnShade = shade * (.77 + .46 * tufts) * (.54 + .92 * blades);
+  float reflected = .043 * lawnShade * skylight;
+  float sunlit = min(.053, lawnY * .38) * uDoralSunStrength;
+  gl_FragColor.rgb = vec3(.75, 1., .48) * reflected + green * sunlit;
+  gl_FragColor.rgb *= mix(1.0, 0.72, uDoralWet);
   float pool = min(length(at.xz - vec2(37.8, 7.18)), length(at.xz - vec2(33.19, 1.24)));
   gl_FragColor.rgb += uDoralNight * vec3(.072,.061,.019) * exp(-.91 * pool * pool);
 `;

@@ -12,8 +12,8 @@ const FRONDS = `
   float frond = dot(gl_FragColor.rgb, vec3(.2126,.7152,.0722));
   float veins = dot(diffuseColor.rgb, vec3(.19,.74,.07));
   float through = max(dot(-normalize(vViewPosition), normalize(uDoralSunDir)), 0.);
-  float leafLight = (.0018 + .022 * sqrt(max(veins, 0.))) * (.47 + .53 * through);
-  vec3 transmitted = vec3(.69, 1.06, .30) * leafLight * (1. - uDoralNight);
+  float leafLight = (.020 + .046 * sqrt(max(veins, 0.))) * (.8 + .2 * through);
+  vec3 transmitted = vec3(.75, 1., .45) * leafLight * (1. - uDoralNight) / max(uDoralExposure, .28);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, frond * vec3(.77, 1.07, .49), .46) * .44 + transmitted;
 `;
 

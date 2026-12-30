@@ -73,3 +73,13 @@ test("the cream finish has little relief and the tile courses follow each pitch"
   plaster.dispose();
   roof.dispose();
 });
+
+test("the shaded lawn and fronds retain indirect daylight as exposure changes", () => {
+  for (const [part, name] of [["doral-arrival-details", "Arrival_BermudaLawnBlades"], ["royal-palm-a", "Frond"]] as const) {
+    const mat = surface(part, name);
+    const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <dithering_fragment>" };
+    mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0], {} as Parameters<typeof mat.onBeforeCompile>[1]);
+    expect(shader.fragmentShader).toContain("(1. - uDoralNight) / max(uDoralExposure, .28)");
+    mat.dispose();
+  }
+});
