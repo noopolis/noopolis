@@ -101,11 +101,29 @@ vec4 sampleRoofPhoto(vec3 p,float nY){
   best.a*=smoothstep(.22,.34,nY);
   return best;
 }
+// Bilateral 8-tap two-ring local flat-roof mean (~1.5 m & ~3.0 m reach) to calm photo cloud stains smoothly
+// near the camera (<40 m) without bleeding across party walls, skylights, or solar panels.
+vec3 sampleRoofPhotoFlatMean(vec3 p,float nY,vec3 center){
+  vec3 acc=center; float wSum=1.;
+  vec2 offs[8]=vec2[8](
+    vec2(.60,.24),vec2(-.60,-.24),vec2(-.24,.60),vec2(.24,-.60),
+    vec2(1.15,-.48),vec2(-1.15,.48),vec2(.48,1.15),vec2(-.48,-1.15)
+  );
+  for(int i=0;i<8;i++){
+    vec4 s=sampleRoofPhoto(vec3(p.x+offs[i].x,p.y,p.z+offs[i].y),nY);
+    if(s.a>.65){
+      vec3 d=s.rgb-center;
+      float wt=exp(-dot(d,d)*18.);
+      acc+=s.rgb*wt; wSum+=wt;
+    }
+  }
+  return acc/wSum;
+}
 // Blends orthorectified, de-lit roof photo detail onto real roof planes in Detailed look (0 effect when inactive).
 // The photo gives true roof colour and real large features (patches, moss, skylights); from ~100 m down to near
-// (25-40 m), smoothly blends sharp procedural material detail (pantile courses, staggered slate shingles,
-// standing-seam zinc, straight 1 m bitumen roll seams and crushed gravel) in the colour of the photo, with
-// zero jump as the camera descends and zero glazed specular stripes or white-spot injection.
+// (10-40 m), smoothly blends sharp procedural material detail (pantile courses, staggered slate shingles,
+// standing-seam zinc, straight 1 m bitumen roll seams with repair patches, and organic fine gravel) in the colour
+// of the photo, calming flat-roof photo clouds near the camera with zero grid blocks or specular glaze.
 vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,float near,float s,float t,float fs,float ft){
   float slopeGate=1.-smoothstep(3.2,4.2,tilt);
   if(slopeGate<=.001||nY<=.22)return proc;
@@ -165,35 +183,46 @@ vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,f
       photoCol*=pat;
     }
   } else {
-    // Flat roofs: straight 1 m bitumen roll seams, crisp crushed gravel aggregate & sharp-bordered wear marks.
-    // Smoothly fades in from ~100 m down to 25 m (zero jump, zero effect on 150 m nadir).
+    // Flat roofs: weaken blurry photo clouds near the camera (<40 m) while keeping exact photo colour, then
+    // overlay 1 m bitumen roll sheets with thin straight seams & repair patches, or isotropic fine organic gravel.
     vec2 fp=vec2(p.x*.914+p.z*.407,-p.x*.407+p.z*.914);
-    bool isSedum=photoCol.g>photoCol.r*1.12&&photoCol.g>photoCol.b*1.08;
-    float nearSeam=1.-smoothstep(.016,.064,pxSize);
-    float nearG1=1.-smoothstep(.012,.054,pxSize);
-    float nearG2=1.-smoothstep(.006,.028,pxSize);
+    float cloudCalm=1.-smoothstep(.018,.072,pxSize);
+    vec3 meanCol=cloudCalm>.01?sampleRoofPhotoFlatMean(p,nY,photoCol):photoCol;
+    float meanLum=dot(meanCol,vec3(.2126,.7152,.0722));
+    float keepObj=smoothstep(.26,.48,abs(lum-meanLum)/max(meanLum,.04));
+    photoCol=mix(photoCol,meanCol,cloudCalm*.86*(1.-keepObj));
+    bool isSedum=meanCol.g>meanCol.r*1.12&&meanCol.g>meanCol.b*1.08;
+    float nearSeam=1.-smoothstep(.016,.076,pxSize);
+    float nearG1=1.-smoothstep(.014,.062,pxSize);
+    float nearG2=1.-smoothstep(.006,.030,pxSize);
+    float nearG3=1.-smoothstep(.002,.014,pxSize);
+    vec2 g1=vec2(fp.x*.809+fp.y*.588,-fp.x*.588+fp.y*.809);
+    vec2 g2=vec2(fp.x*.292+fp.y*.956,-fp.x*.956+fp.y*.292);
     if(isSedum){
-      float veg=(roofNoise(fp*18.)-.5)*.18*nearG1+(roofNoise(fp*46.+vec2(3.1,7.4))-.5)*.14*nearG2;
+      float veg=(roofNoise(fp*22.)-.5)*.16*nearG1+(roofNoise(g1*58.+vec2(3.1,7.4))-.5)*.14*nearG2;
       photoCol*=1.+veg;
     } else {
-      float gravelW=smoothstep(.10,.21,lum);
+      float gravelW=smoothstep(.39,.48,meanLum);
       float stripU=fp.x/${g(STRIP)}, sv=fract(stripU), sid=floor(stripU);
-      float crossV=fp.y/2.6+.5*mod(sid,2.), cv=fract(crossV);
-      float lapDark=1.-smoothstep(0.,.055,sv);
-      float lapLip=smoothstep(.05,.075,sv)*(1.-smoothstep(.075,.11,sv));
-      float crossDark=1.-smoothstep(0.,.018,cv);
-      float stripVar=(roofHash(vec2(sid,floor(crossV)))-.5)*.09;
-      float bitMicro=(roofNoise(fp*48.+vec2(1.9,5.3))-.5)*.10*nearG2;
-      float bitPat=1.+(stripVar-.24*lapDark+.07*lapLip-.14*crossDark)*nearSeam+bitMicro;
-      // Crushed gravel ballast: sharp multi-scale stone pebbles (zero blurry clouds).
-      float peb1=(roofHash(floor(fp*32.))-.5)*.22*nearG1;
-      float peb2=(roofHash(floor(fp*68.+vec2(5.3,9.1)))-.5)*.18*nearG2;
-      float pebBase=(roofNoise(fp*14.+vec2(2.7,4.1))-.5)*.10*nearG1;
-      float gravPat=1.+peb1+peb2+pebBase-.08*lapDark*nearSeam;
-      // Crisp clear-bordered mineral/puddle contour edge (never fuzzy fog).
-      float pudN=roofNoise(fp*1.25+vec2(4.2,1.8));
-      float pudRing=(smoothstep(.60,.64,pudN)-smoothstep(.64,.70,pudN))*-.08*nearSeam;
-      photoCol*=mix(bitPat,gravPat,gravelW)+pudRing;
+      float crossV=fp.y/2.1+.5*mod(sid,2.), cv=fract(crossV);
+      float fwU=fwidth(stripU)+1e-4, fwV=fwidth(crossV)+1e-4;
+      float lapW=max(.026,fwU*1.25), crossW=max(.012,fwV*1.25);
+      float lapDark=(1.-smoothstep(0.,lapW,sv))*clamp(.052/lapW,.35,1.);
+      float lapLip=smoothstep(lapW*.85,lapW*1.45,sv)*(1.-smoothstep(lapW*1.45,lapW*2.2,sv))*clamp(.052/lapW,.25,1.);
+      float crossDark=(1.-smoothstep(0.,crossW,cv))*clamp(.024/crossW,.35,1.);
+      float stripVar=(roofHash(vec2(sid,floor(crossV)))-.5)*.055;
+      // Occasional crisp torch-on bitumen repair patches with clean edges (independent of photo map pixels).
+      vec2 pCell=floor(fp/1.45), pF=fract(fp/1.45);
+      float inPatch=step(.84,roofHash(pCell+vec2(11.7,5.3)))*smoothstep(.08,.11,pF.x)*(1.-smoothstep(.88,.91,pF.x))*smoothstep(.12,.15,pF.y)*(1.-smoothstep(.82,.85,pF.y));
+      float patchTone=(roofHash(pCell+vec2(3.1,9.7))>.5?-.075:.055)*inPatch;
+      float bitG=(roofNoise(g1*86.+vec2(2.4,7.1))-.5)*.07*nearG2+(roofNoise(g2*180.+vec2(8.2,1.6))-.5)*.06*nearG3;
+      float bitPat=1.+(stripVar-.22*lapDark+.06*lapLip-.11*crossDark+patchTone)*nearSeam+bitG;
+      // Fine organic river gravel: 3 incommensurate rotated noise octaves (1-5 cm stones, zero square-block grid).
+      float peb1=(roofNoise(fp*42.+vec2(1.3,4.7))-.5)*.12*nearG1;
+      float peb2=(roofNoise(g1*98.+vec2(6.1,2.9))-.5)*.13*nearG2;
+      float peb3=(roofNoise(g2*205.+vec2(3.7,8.3))-.5)*.11*nearG3;
+      float gravPat=1.+peb1+peb2+peb3+(patchTone*.45-.05*lapDark)*nearSeam;
+      photoCol*=mix(bitPat,gravPat,gravelW);
     }
   }
   photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));
