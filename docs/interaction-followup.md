@@ -41,3 +41,25 @@ Compare V44 against the prompt change alone, with the same V33 home export and G
 | `almagro-conversation-22` | 20:44–21:24 |
 
 A successful case needs specific convincing behavior in a context that allowed an alternative. Look for a cost in repetitive questions, abrupt topic shifts, half-finished activities or rushed dialogue. A larger number of lines or mentions of money is not a win. Treat two orders that disagree as mixed, retain every window in the report and do not claim a general improvement from one scene.
+
+## When a remark brings a text to mind
+
+In V27 Martín was shown a negative answer about boxes at 09:40:33. At 10:18:13 he told Vale he was going to check with Inés and Tomás for boxes. At 10:21:40 he asked Tomás again. See [the original case](interaction-validation.md#what-happened-after-the-delivery). A useful intervention would have to precede the second question. Remembering a reply after the question has been asked is too late to affect it.
+
+`audit.review.textRevisits` screens the first 39 recordings through the morning comparison. Keep only verified presentations. Look for a spoken line by that reader five minutes to three hours later with two shared words or one shared word and the sender's name. Fold accents, omit common words and require at least four letters. Check the next prompt within five minutes, after the spoken line. Record whether it includes the entire text and whether any more recent text from the same sender has been seen. One message can contribute several cases.
+
+Of 168 texts seen, 34 had 58 matches. All 58 had a next prompt and 19 contained the words. Two blind reviewers in opposite orders read the 58 cases mixed with 18 sampled other pairings from the recordings. They saw each first text, later texts from that sender and the reader's remark. They judged whether the **first** text in isolation would give useful information at the next decision. They saw neither the screen result nor the next prompt.
+
+| Cases | Both useful | Both incidental or unclear | Both misleading | Split |
+|---|---:|---:|---:|---:|
+| Match, latest from sender | 23 | 3 | 0 | 0 |
+| Match, later texts also seen | 15 | 14 | 2 | 1 |
+| Other pairings | 2 | 15 | 1 | 0 |
+
+The three misleading cases concern one obsolete suggestion of a photo. The two useful cases outside the screen involved an earlier request for bread and an earlier request for yerba and lentils. The later remarks used a pronoun or a price. The reviewers do not establish the true relevance of a text and the sampled alternatives are not known negatives. The display count measures only the current prompt, excluding memory elsewhere.
+
+### Narrow intervention and check
+
+Allow at most one reminder at the next turn following the recipient's own recent remark. Use only their most recent presented text from a matching sender. A newer message from that sender disqualifies the older one even when it uses different words. This sacrifices possibly useful older reminders to reduce stale ones. Keep the original wording and the time. Never call an unanswered send a receipt. Test the rule on the earlier cases, before and independently of the next simulation. Treat that replay as development.
+
+Next compare the V45 prompt and the same build with the reminder on `almagro-revisit-23`, 09:18–10:48, and `almagro-revisit-24`, 09:19–10:49. Both use the V33 home design and the earlier Gemini settings. Record the first sealed run per cell, every eligible later remark, the text at the decision, further questions to the same person and whatever the person actually does. Retain outcomes where nothing qualifies. Use independent action and dialogue judgements with both orders. Returning to a subject is not intrinsically an error.
