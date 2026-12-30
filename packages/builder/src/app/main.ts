@@ -1,7 +1,7 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
 import { applyTheme, installTooltips, readTheme } from "@noopolis/ui";
-import { setPreferenceStorage } from "../worlds/contract/index.ts";
+import { installLoadRetry, setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
@@ -31,6 +31,13 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 // the static shell is on screen meanwhile.
 // The address as opened: a debug pointer's project may be missing here, and the app then moves on before the panel loads.
 const openedAt = location.href;
+let staleRelease = false;
+installLoadRetry({
+  onStaleRelease: () => {
+    staleRelease = true;
+    toast("A new version is available.", () => location.reload(), "Reload", true);
+  },
+});
 await yieldToPage();
 setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
@@ -69,7 +76,7 @@ session.page = bindNavigation(app, (next) => {
 });
 // A short message over the page; with `undo`, it offers to take the change back and stays a while longer, and
 // while it is pointed at or focused.
-function toast(text: string, undo?: () => void): void {
+function toast(text: string, undo?: () => void, actionLabel = "Undo", sticky = false): void {
   const el = pageElement("#toast", HTMLElement);
   const hide = (): void => { if (!el.matches(":hover, :focus-within")) el.classList.remove("show"); else toastTimer = setTimeout(hide, 1200); };
   el.replaceChildren(text);
@@ -77,7 +84,7 @@ function toast(text: string, undo?: () => void): void {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button quiet toast-undo";
-    button.textContent = "Undo";
+    button.textContent = actionLabel;
     button.addEventListener("click", () => { el.classList.remove("show"); undo(); }, { once: true });
     el.append(button);
   }
@@ -87,7 +94,7 @@ function toast(text: string, undo?: () => void): void {
   el.style.bottom = notice ? Math.round(innerHeight - notice.top + 8) + "px" : "";
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, undo ? 10000 : 4400);
+  if (!sticky) toastTimer = setTimeout(hide, undo ? 10000 : 4400);
 }
 function reset(s: Society | undefined): void {
   saveView(ui);
@@ -122,7 +129,7 @@ function select(id: string, reveal = false, showInspector = true, keepScene = fa
 const libraries = createLibraryStore(() => session.data, (next) => projects.writeLibrary(next));
 const shell: Shell = { session, ui, app, dialog, libraries, society, render, navigate, toast, select };
 const projects = createProjectActions(shell);
-const report = (error: unknown): void => toast(message(error));
+const report = (error: unknown): void => { if (!staleRelease) toast(message(error)); };
 // The handlers come with the workbench chunk, so the first action on a browsing page waits for it. They are set up as
 // soon as the chunk draws a page, so the sidebar's inline edits work before any action.
 let dispatch: Dispatch | undefined;

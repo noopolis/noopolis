@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#121318">
     <script>try{var t=localStorage.getItem("noopolis:theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="light"?"#f3f2ee":"#121318")}}catch(e){}</script>
+    <script>(()=>{let L=location,d=[400,1500,4e3];L.protocol[0]=="h"&&addEventListener("error",e=>{let t=e.target,g=t instanceof Element&&t.tagName,s=g=="LINK"?t.rel=="stylesheet"&&t.getAttribute("href"):g=="SCRIPT"?t.type=="module"&&t.getAttribute("src"):g=="IMG"&&t.getAttribute("src"),u;if(!s)return;try{u=new URL(s,L.href)}catch{return}if(u.origin!=L.origin||u.protocol[0]!="h")return;let P=u.searchParams,D=t.dataset;P.delete("_r");let b=u.href,n=D.ru==b?+D.rt||0:0;if(n>=(g=="IMG"?1:3))return;e.stopImmediatePropagation();D.ru=b;P.set("_r",D.rt=""+(n+1));let x=u.href;setTimeout(()=>{if(g=="IMG"){try{t.isConnected&&new URL(t.getAttribute("src")||"",L.href).href==b&&(t.src=x)}catch{}}else if(g=="LINK")t.href=x;else{let c=document.createElement("script");c.type="module";t.crossOrigin!=null&&(c.crossOrigin=t.crossOrigin);c.dataset.ru=b;c.dataset.rt=D.rt;c.src=x;t.replaceWith(c)}},d[n])},true)})()</script>
     <link rel="icon" type="image/svg+xml" href="/src/assets/noopolis-mark.svg?inline">
     <title>Noopolis</title>
     <link rel="preload" href="./node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>

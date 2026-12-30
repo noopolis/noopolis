@@ -1,8 +1,11 @@
 // The What if arm worker: runs one arm of a branch on an engine of its own and posts its trace back, with progress on
 // the way. When the job carries a money spec and the paused run's money, the arm's own world layer opens on that money
 // at the moment and settles its sales and wages as it steps (branch-arm-sales.ts). One worker runs one arm, so arms share no engine or money state with each other or the live run.
+import { installLoadRetry } from "../src/worlds/contract/index.ts";
 import { importEngine, loadEngine, runArm, type ArmJob, type BranchEngine, type BranchPlan } from "../src/simulation/live/index.ts";
 import { armSales, type ArmSalesSpec } from "./branch-arm-sales.ts";
+
+installLoadRetry();
 
 export interface ArmRequest { type: "arm"; job: ArmJob; plan: BranchPlan }
 

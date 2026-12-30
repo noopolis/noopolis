@@ -39,10 +39,38 @@ function channel(): Channel {
   if (typeof Worker === "undefined") return inPlace();
   try {
     const worker = new Worker(new URL("./session-record-worker.ts", import.meta.url), { type: "module", name: "Noopolis session recording" });
+    let active: Channel | null = null;
+    let listener: (reply: RecordingReply) => void = () => {};
+    let opened: RecordingRequest | null = null;
+    const queued: RecordingRequest[] = [];
+    const fallBack = (): void => {
+      if (active) return;
+      worker.terminate();
+      const local = inPlace();
+      active = local;
+      local.onReply(listener);
+      if (opened) local.send(opened);
+      for (const item of queued) local.send(item);
+      queued.length = 0;
+    };
+    worker.onmessage = ({ data }: MessageEvent<RecordingReply>) => {
+      queued.length = 0;
+      listener(data);
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      fallBack();
+    };
     return {
-      send: (request, transfer = []) => worker.postMessage(request, transfer),
-      onReply: (listener) => { worker.onmessage = ({ data }: MessageEvent<RecordingReply>) => listener(data); },
-      close: () => worker.terminate(),
+      send: (request, transfer = []) => {
+        if (active) return active.send(request, transfer);
+        if (request.type === "open") opened = request;
+        else if (transfer.length === 0 && queued.length < 32) queued.push(request);
+        try { worker.postMessage(request, transfer); }
+        catch { fallBack(); }
+      },
+      onReply: (next) => { listener = next; active?.onReply(next); },
+      close: () => { if (active) active.close(); else worker.terminate(); },
     };
   } catch {
     return inPlace();

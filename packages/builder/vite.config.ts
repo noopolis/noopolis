@@ -7,6 +7,7 @@ import { staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
 import { cityMaps } from "./scripts/vite-city-maps.ts";
 import { generatedFiles } from "./scripts/generated-files.ts";
+import { retryDynamicImports } from "./scripts/vite-retry-imports.ts";
 
 // The editor builds from the model's TypeScript source, so a workspace build never bundles a stale dist/.
 const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json"));
@@ -37,6 +38,7 @@ export default defineConfig({
     cityMaps(),
     marketplace(),
     generatedFiles(),
+    retryDynamicImports(),
     staticPages(),
   ],
   // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts). The browser
@@ -53,7 +55,7 @@ export default defineConfig({
         if (source.endsWith("/simulation/live/index.ts") && importer?.endsWith("/scripts/society-wallets.ts"))
           return path.resolve(path.dirname(importer), "../src/simulation/live/session-holdings.ts");
       },
-    }],
+    }, retryDynamicImports()],
     rollupOptions: {
       treeshake: { moduleSideEffects: actsOnLoad },
       output: {
