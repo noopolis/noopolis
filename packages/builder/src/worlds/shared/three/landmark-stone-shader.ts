@@ -7,6 +7,7 @@ import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { monumentOrnament, ornamentChunk } from "./landmark-ornament.ts";
+import { porticoChunk } from "./landmark-portico.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
@@ -19,9 +20,11 @@ export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: num
   ["stone", 0.80, 0.735, 0.62], ["column", 0.785, 0.727, 0.625], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
   ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
-  ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.40, 0.47, 0.48],
+  ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", .425, .548, .485],
   ["marble", 0.86, 0.85, 0.82], ["grille", 0.135, 0.145, 0.165], ["mask", 0.83, 0.82, 0.80],
   ["tablet", 0.84, 0.83, 0.80], ["veined", 0.78, 0.78, 0.76],
+  ["flute", .785, .727, .625], ["frieze", .82, .76, .64], ["granite", .289, .27, .253],
+  ["coping", .415, .395, .34], ["sash", .16, .17, .18],
 ];
 /** Bands lit by floodlights: foot, top, strength and how fast the light thins out upwards, in the building's metres. */
 type FloodBands = readonly (readonly [foot: number, top: number, strength: number, fall: number])[];
@@ -41,6 +44,8 @@ in vec4 tangent;
 out vec2 vCastUV;
 out vec4 vCastTangent;
 uniform mat4 projectionMatrix;
+uniform vec4 viewEye;
+${names}
 uniform mat4 modelMatrix;
 ${eyeDepthUniform}
 out vec3 vOwn;
@@ -51,14 +56,21 @@ flat out ivec3 vKind;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  vec4 world4=modelMatrix*vec4(position,1.);
-  vCastUV=uv;
+  vKind=ivec3(color.rba*255.+.5);
+  vec3 p=position;
+  if(vKind.x==FLUTE&&viewEye.w>.5){
+    vec3 eye=viewEye.xyz-(modelMatrix*vec4(p,1.)).xyz;
+    float metres=length(eye)/length(modelMatrix[0].xyz);
+    float hollow=float(vKind.y%2)*(1.-smoothstep(22.,25.,metres));
+    p-=normal*.032*hollow;
+  }
+  vec4 world4=modelMatrix*vec4(p,1.);
+  vCastUV=vKind.x==SASH?vec2(vKind.y%2,(vKind.y/2)%2):uv;
   vCastTangent=abs(color.a*255.-254.)<.5?tangent:vec4(0.);
-  vOwn=position;
+  vOwn=p;
   vOwnNormal=normal;
   vNormal=mat3(modelMatrix)*normal;
   vOpen=color.g;
-  vKind=ivec3(color.rba*255.+.5);
   skyVertex(world4.xyz);
   // The shadow is looked up a hand before the wall, so that a wall the sun grazes does not shade itself in stripes.
   sunVertex(world4.xyz+vNormal*.06);
@@ -124,13 +136,19 @@ vec3 weathered(vec3 c,vec2 wall,vec3 n,float much){
   return mix(c,c*vec3(.72,.66,.58),(1.-smoothstep(.12,.55,vOpen))*.30*much);
 }
 ${ornamentChunk}
+${porticoChunk}
 vec3 paintAt(int kind,float seed,vec3 n,out float shine){
+  bool hall=floodBands[1].x<25.;
+  if(kind==FLUTE){kind=COLUMN;seed=floor(seed*.5)*2.;}
   vec3 c=PAINT[kind];
   shine=0.;
   if(kind==STONE||kind==COLUMN||kind==PLASTER||kind==RELIEF)c*=stoneTint;
   bool level=abs(n.y)>.7;
   vec2 along=normalize(vec2(-n.z,n.x)+vec2(1e-5,0.));
   vec2 wall=level?vOwn.xz:vec2(dot(vOwn.xz,along),vOwn.y);
+  if(kind==GRANITE)return granite();
+  if(kind==COPING)return weathered(c,vec2(vOwn.x,vOwn.z+vOwn.y),n,.48);
+  if(kind==FRIEZE)return c*stoneTint*letters()*(1.-.15*joint(vOwn.z/1.53,.004));
   if(kind==STONE||kind==STEP){
     const float COURSE=.62;
     float row=floor(wall.y/COURSE),at=wall.x/1.32+.5*mod(row,2.);
@@ -144,7 +162,7 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     float cut=max(joint(at,width),joint(across,width*2.));
     float lip=joint(across-.031,.015)*(1.-smoothstep(.02,.12,fwidth(across)));
     c*=1.+lip*(.06+.12*chip)-(kind==STEP?.21:.35)*cut;
-    c=weathered(c,wall,n,kind==STEP?.5:.8);
+    c=weathered(c,wall,n,kind==STEP?.5:(hall?.47:.8));
   }else if(kind==COLUMN){
     // The drums of a shaft come from different beds: some honey, some pale, some patched along a half.
     if(!level)wall.x=atan(n.z,n.x)*.6+seed;
@@ -155,6 +173,7 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=.97+.05*hash(block+11.);
     c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
     c=weathered(c,wall,n,.45);
+    if(hall)c*=vec3(.895,.914,.932);
   }else if(kind==VEINED){
     // Slabs cut across a bed of grey marble. Its hairline veins turn over the tread.
     vec2 p=vOwn.xz-vec2(54.5,.6);
@@ -191,13 +210,15 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c=kind==RIB?c*(.82+.3*run):mix(c*.62,mix(c*1.25,PAINT[RIB],.45),smoothstep(.45,1.,run*.65+patch_*.45));
     shine=.12;
   }else if(kind==VERDIGRIS){
-    // Dark bronze in the recesses. The exposed edges carry a pale, mottled blue-green patina.
-    vec2 sampleOnMetal=vec2(dot(vOwn.xz,vec2(.73,.68)),vOwn.y);
-    float crust=noise(sampleOnMetal*4.6)+.52*noise(sampleOnMetal*17.)+.31*noise(sampleOnMetal*48.);
-    float patina=smoothstep(.52,1.22,crust+.31*n.y);
-    c=mix(vec3(.215,.225,.215),c*1.31,patina);
-    c*=.81+.28*noise(sampleOnMetal*vec2(71.,36.));
-    shine=.16;
+    // Exposed shoulders and narrow vertical drains weather first. Undercuts stay dark brown.
+    vec2 p=vec2(dot(vOwn.xz,vec2(.73,.68)),vOwn.y);
+    float grain=noise(p*19.),spot=noise(p*5.6);
+    float rain=noise(p*vec2(23.,1.4)+spot*.41);
+    float runoff=smoothstep(.70,.91,rain*.8+.2*grain)*smoothstep(-.25,.25,n.y);
+    float cap=smoothstep(.36,.88,n.y+spot*.36-.15);
+    float patina=max(runoff,cap);
+    c=mix(vec3(.157,.129,.107)*(.8+.46*spot),c*(.82+.36*grain),patina);
+    shine=.115-.075*patina;
   }else if(kind==ROOF){
     c*=.92+.12*noise(wall*1.3);
     c*=1.-.2*joint(wall.x/.62,.02);
@@ -237,6 +258,10 @@ void main(){
     N=normalize(mat3(modelMatrix)*own);
   }
   float reliefLight=1.;
+  if(kind==FLUTE){
+    own=fluteNormal(own,reliefLight);
+    N=normalize(mat3(modelMatrix)*own);
+  }
   if(kind==GRILLE||kind==MASK||kind==TABLET){
     reliefLight=cutStone(own,kind);
     N=normalize(mat3(modelMatrix)*own);
@@ -254,13 +279,18 @@ void main(){
   // At the foot of a recess the last light is warm bounce. On carved faces keep the local modelling.
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
   // The short recesses beside the east porch exchange light with the pale stone jambs.
+  if(floodBands[1].x<25.&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE))open=.24+.76*open;
   if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
   float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
   vec3 way=reflect(-V,N);
   vec3 mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.3,way.y))*mix(1.,.05,nightGlow);
-  if(kind==GLASS){
+  float room=0.;
+  if(kind==SASH){
+    vec3 pane=sash(V,way,skyAir.z>0.?skyLookup(way):mirror,own,rim,room);
+    lit=mix(lit,pane,.95*(1.-nightGlow));
+  }else if(kind==GLASS){
     // Reflected elevation moves over the panes as the eye moves. The skyline breaks up the reflected sky.
     float azimuth=atan(way.z,way.x);
     float skyline=.09+.14*noise(vec2(azimuth*8.,2.));
@@ -286,19 +316,20 @@ void main(){
     // Uplights at the bases of the columns, then a brighter ring round the drum. Keep copper in silhouette.
     float up=.83-.44*own.y,near=.42+.58*sqrt(open);
     float porch=smoothstep(-12.,-8.,vOwn.x);
-    float pool=kind==COLUMN?1.26:mix(.52,.46+.67*beam,porch);
+    float pool=(kind==COLUMN||kind==FLUTE)?1.26:mix(.52,.46+.67*beam,porch);
     if(tower&&h>21.){
       float ring=.40+.105*cos(12.*atan(vOwn.z,vOwn.x));
       pool=mix(pool,ring,smoothstep(21.,26.,h));
     }
     float power=floodAt(h)*up*near*pool;
-    if(kind==STEP)power=.15+.22*beam;
+    if(kind==STEP||kind==GRANITE||kind==COPING)power=.15+.22*beam;
     if(kind==MARBLE||kind==MASK||kind==TABLET||kind==VEINED){
       float side=max(0.,dot(own,vec3(.69,-.38,.615)));
       power=(.075+.46*side)*(.23+.77*open);
     }
     vec3 flood=FLOODLIGHT*power*nightGlow;
-    if(kind==GLASS){
+    if(kind==SASH)c+=vec3(1.,.79,.49)*room*nightGlow;
+    else if(kind==GLASS){
       float glow=.34+.66*smoothstep(.31,.67,hash(floor(vec2(along*.33,h*.19))));
       c+=vec3(1.,.87,.64)*glow*nightGlow*(tower?.255:.82);
     }else c+=ink*flood/(1.+power*.19);

@@ -1,6 +1,7 @@
 // A repeat of the wrought iron, four inscriptions or reliefs and the face of a fountain spout.
 // Each grey level is a height. The stone shader lights the cuts and the rolled edges in the street.
 import { CanvasTexture } from "three";
+import { porticoAtlas } from "./landmark-portico.ts";
 import { phoneTier } from "./quality.ts";
 
 type Pen = CanvasRenderingContext2D;
@@ -165,6 +166,7 @@ export function monumentOrnament(): CanvasTexture {
   iron(p);
   p.restore();
   lion(p);
+  porticoAtlas(p);
   p.fillStyle = "#888";
   p.fillRect(0, 576, 1024, 448);
   p.textAlign = "center";

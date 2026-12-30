@@ -136,7 +136,7 @@ def write(path: str, name: str, mesh: Masonry, light: dict) -> None:
 # Each building, the tone of its stone and the bands its floodlights reach after dusk: foot, top, strength, how fast the
 # light thins out.
 TOWER = {"tint": [0.94, 0.99, 1.075], "flood": [[0.0, 26.4, 1.40, 0.048], [26.4, 41.5, 1.89, 0.034], [41.6, 48.5, 1.11, 0.10], [49.0, 67.0, 0.12, 0.05]]}
-THEATRE = {"tint": [0.61, 0.605, 0.64], "flood": [[4.5, 22.9, 2.24, 0.026], [23.0, 32.6, 1.94, 0.026], [0.0, 4.5, 0.57, 0.095]]}
+THEATRE = {"tint": [0.87, 0.846, 0.83], "flood": [[4.5, 22.9, 2.24, 0.026], [23.0, 32.6, 1.94, 0.026], [0.0, 4.5, 0.57, 0.095]]}
 BUILDINGS = {
     "franzoesischer-dom": (lambda m, f: build_tower(m, f, FRENCH), TOWER),
     "deutscher-dom": (lambda m, f: build_tower(m, f, GERMAN), TOWER),

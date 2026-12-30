@@ -9,7 +9,7 @@ from gendarmenmarkt_monument import build_monument
 from masonry_figures import Figures
 from masonry_carving import theatre_scene
 from masonry_mesh import Masonry, Side
-from masonry_orders import brackets, entablature, flight, gable, ionic
+from masonry_orders import brackets, entablature, gable, ionic
 
 BASE, SPRING, EAVE = 5.15, 16.95, 19.65  # Top of the ground floor, foot and top of the main entablature.
 FRONT, WING, BACK, REAR = 22.85, 13.0, -26.0, -28.6  # The planes of the walls to the east and west.
@@ -32,9 +32,9 @@ def windows(side: Side, s0: float, s1: float, pattern: str, post: float = 0.5, r
         s = s0 + (k + 0.5) * pitch
         for row, (h, t) in enumerate(rows):
             if kind == "d" and row == 0:
-                out.append((s, FLOOR, pitch - post, h + t - FLOOR, depth, "glass", False))
+                out.append((s, FLOOR, pitch - post, h + t - FLOOR, depth, "sash", False))
             else:
-                out.append((s, h, pitch - post, t, 0.3 if kind == "b" else depth, "plaster" if kind == "b" else "glass", False))
+                out.append((s, h, pitch - post, t, 0.3 if kind == "b" else depth, "plaster" if kind == "b" else "sash", False))
     for k in range(len(pattern) + 1):
         s = min(max(s0 + k * pitch, s0 + post * 0.25), s1 - post * 0.25)
         w = post * (0.5 if 0 < k < len(pattern) else 0.25)
@@ -208,7 +208,8 @@ def porch(m: Masonry, figures: Figures) -> None:
         v = MIDDLE + (k - 2.5) * 5.08
         if 0 < k < 5:
             m.box(FRONT, 28.1, v - 0.45, v + 0.45, SPRING + 0.25, SPRING + 0.9, bottom=True)
-    m.moulding(entablature(SPRING, EAVE, 0.92), line)
+    profile = entablature(SPRING, EAVE, 0.92)
+    m.moulding(profile, line, finishes={(1, 7): "frieze"})
     for a, b in zip(line, line[1:]):
         side = Side(m, a, b)
         brackets(side, 0.1, side.length - 0.1, SPRING + 0.74 * (EAVE - SPRING), 0.16, 0.1, 0.72, 0.6)
@@ -235,8 +236,23 @@ def stairs(m: Masonry, figures: Figures) -> None:
     """The great stairs between two side blocks with an animal of bronze and its rider on each."""
     south, north = MIDDLE - HALF, MIDDLE + HALF
     inner_s, inner_n = south + 2.75, north - 2.75
-    with m.at(EDGE, (inner_s + inner_n) / 2, 0):
-        flight(m, 0.0, FLOOR, (inner_n - inner_s) / 2, 27, 0.33)
+    # The narrow shadow under each worn lip separates the long slabs. The masonry closes the ends.
+    rise, tread = FLOOR / 27, .33
+    for k in range(27):
+        u, h = EDGE + k * tread, FLOOR - k * rise
+        line = [(u, h), (u + .026, h - .012), (u + .026, h - .048), (u, h - .057), (u, h - rise)]
+        if k < 26:
+            line.append((u + tread, h - rise))
+        for (x, y), (a, b) in zip(line, line[1:]):
+            m.face([(x, inner_s, y), (a, inner_s, b), (a, inner_n, b), (x, inner_n, y)], "granite")
+    for v, sign in ((inner_s, 1), (inner_n, -1)):
+        # A sloping curb abuts the level pedestal, projecting into the flight.
+        path = [(v, -.04), (v + .36 * sign, -.04), (v + .36 * sign, .285), (v + .33 * sign, .325), (v, .325)]
+        ends = [[(u, z, max(0, y + h)) for z, h in path] for u, y in [(EDGE, FLOOR), (EDGE + 26 * tread, 0)]]
+        for a, b in zip(ends, (1, -1)):
+            m.face(a[::-b * sign], "coping")
+        for a, b, c, d in zip(ends[0], ends[0][1:], ends[1], ends[1][1:]):
+            m.face([a, b, d, c][::sign], "coping")
     for v0, v1 in ((south, inner_s), (inner_n, north)):
         path = [(EDGE - 0.4, v0), (BLOCK_END, v0), (BLOCK_END, v1), (EDGE - 0.4, v1)]
         for a, b in zip(path, path[1:]):
