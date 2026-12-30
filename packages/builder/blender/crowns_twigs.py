@@ -45,7 +45,31 @@ def paste(sheet, leaf, foot, angle, length, narrow, facing, light):
     sheet[yy, xx, :3] = sheet[yy, xx, :3] * (1 - cv) + value * cv
     sheet[yy, xx, 3] = np.maximum(sheet[yy, xx, 3], cover[inside])
 
-def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full=1., hand=0, tone=1.):
+def flower(sheet, at, size, spin, facing, light):
+    """A cherry flower: five round petals with a notch, a small dark eye with stamens."""
+    N, R, tilt = sheet.shape[0], int(size) + 2, max(.4, np.sqrt(max(0, 1 - facing[0] ** 2 - facing[1] ** 2)))
+    x0, y0 = int(at[0]) - R, int(at[1]) - R
+    X, Y = np.meshgrid(np.arange(2 * R) + x0 + .5 - at[0], np.arange(2 * R) + y0 + .5 - at[1])
+    way = np.arctan2(facing[1], facing[0]); u, v = (X * np.cos(way) + Y * np.sin(way)) / tilt, -X * np.sin(way) + Y * np.cos(way)
+    r, a = np.hypot(u, v) / (size / 2), np.arctan2(v, u) + spin
+    t = np.abs((a * 5 / (2 * np.pi)) % 1 - .5) * 2
+    edge = .5 + .5 * np.sqrt(np.clip(t * 1.25, 0, 1)) - .13 * np.clip((t - .82) / .18, 0, 1)
+    cover = np.clip((edge - r) * size / 2 + .5, 0, 1)
+    tone = 1.04 - .34 * np.exp(-(r / .2) ** 2) - .2 * np.exp(-((t / .16) ** 2)) * np.clip(r * 1.6, 0, 1) - .07 * np.cos(a * 35) * np.exp(-((r - .32) / .1) ** 2)
+    X, Y = X + at[0], Y + at[1]; ok = (X >= 0) & (Y >= 0) & (X < N) & (Y < N) & (cover > .02)
+    yy, xx, cv = Y[ok].astype(int), X[ok].astype(int), cover[ok][:, None]
+    dish = .3 * r[ok]; lean = np.stack([facing[0] - np.cos(np.arctan2(Y[ok] - at[1], X[ok] - at[0])) * dish, facing[1] - np.sin(np.arctan2(Y[ok] - at[1], X[ok] - at[0])) * dish], 1)
+    value = np.concatenate([.5 + .5 * np.clip(lean, -1, 1), np.clip(tone[ok] * light * .5, 0, 1)[:, None]], 1)
+    sheet[yy, xx, :3] = sheet[yy, xx, :3] * (1 - cv) + value * cv; sheet[yy, xx, 3] = np.maximum(sheet[yy, xx, 3], cover[ok])
+
+def cluster(sheet, at, wide, size, rng):
+    """A ball of flowers: the ones at the back first, each turned away from the middle."""
+    n = max(3, int(rng.uniform(24, 34) * (wide / (3 * size)) ** 2)); z = np.sort(rng.random(n) ** .75); dim = rng.uniform(.84, 1.02); squash = 1 + rng.normal(size=2) * .12
+    for k, h in enumerate(z):
+        a, r = k * 2.39996 + rng.normal() * .3, np.sqrt(max(0, 1 - min(h, 1) ** 2)); d = np.array([np.cos(a), np.sin(a)]) * r * squash * rng.uniform(.78, 1.1)
+        flower(sheet, at + d * wide / 2, size * rng.uniform(.86, 1.12), rng.random() * 6.3, np.clip(d * .85 + rng.normal(size=2) * .12, -.9, .9), (.66 + .34 * h) * dim * rng.uniform(.95, 1.05))
+
+def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full=1., hand=0, tone=1., bloom=0):
     """An elm twig: a zigzag shoot, side shoots left and right in turn, a leaf at each bend."""
     sheet = np.zeros((N, N, 4), np.float32); sheet[..., :3] = [.5, .5, .5]
     px = N / metres
@@ -78,6 +102,14 @@ def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full
         sheet[..., :3] = sheet[..., :3] * (1 - w) + np.array([.5, .5, .16]) * w
         sheet[..., 3] = np.maximum(sheet[..., 3], wood)
     if bare: bark(); return sheet
+    if bloom:
+        # Flowers before leaves: round clusters on the short spurs of a dark twig, some of them at its tip.
+        bark(); spots = []
+        for p, a, size in [jobs[j] for j in rng.permutation(len(jobs))]:
+            q = p + np.array([np.cos(a), np.sin(a)]) * bloom * .55 * px
+            if min(*q) < .1 * N or max(*q) > .9 * N or any(np.hypot(*(q - o)) < bloom * .46 * px for o in spots): continue
+            spots.append(q); cluster(sheet, q, bloom * rng.uniform(.5, 1.08) * px, .038 * px, rng)
+        return sheet
     order = rng.permutation(len(jobs))
     for k, j in enumerate(order):
         if k == len(order) // 2: bark()
