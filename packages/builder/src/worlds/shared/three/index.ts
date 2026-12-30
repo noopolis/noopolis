@@ -29,7 +29,7 @@ export { StreetCarLayer } from "./street-car-layer.ts";
 export * from "./car-riders.ts";
 export * from "./ground-shader.ts";
 export { shopFrontsOf } from "./shop-surface.ts";
-export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type FieldGround, type LampField, type LampSource, type LitFront } from "./lamp-field.ts";
+export { boundsRound, FIELD_TEXEL, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type FieldGround, type LampField, type LampSource, type LitFront } from "./lamp-field.ts";
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";

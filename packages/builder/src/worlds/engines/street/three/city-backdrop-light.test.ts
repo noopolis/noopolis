@@ -145,6 +145,24 @@ describe("the lamps of the street tiles", () => {
     drawing.mockRestore();
   });
 
+  it("stay out of a station hall up to the feet of its vault, wherever its outline crosses the grid", () => {
+    // A hall that stands askew, so that its edges cross the grid at every place.
+    const turn = ([x, z]: Point2): Point2 => [x * .86 - z * .51, x * .51 + z * .86], ring = ([[-12, -5], [12, -5], [12, 5], [-12, 5]] as Point2[]).map(turn);
+    const hall: MapBuilding = { ...house, shed: true, rings: [ring], centre: [0, 0], box: [-13, 13, -11, 11] };
+    const steps = bakeLight({ ...map, buildings: [hall], furniture: [] }, new Map()).lamps!.all();
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { data, width, height, frame: [l, n, w, d] } = step.value;
+    // What the shader reads: the four spots round a point, blended.
+    const sky = (at: Point2): number => {
+      const [x, z] = turn(at), u = (x - l) / w * width - .5, v = (z - n) / d * height - .5, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j;
+      const spot = (a: number, b: number): number => data[((j + b) * width + i + a) * 4 + 3]!;
+      return (spot(0, 0) * (1 - s) + spot(1, 0) * s) * (1 - t) + (spot(0, 1) * (1 - s) + spot(1, 1) * s) * t;
+    };
+    for (let x = -11; x <= 11; x += .3) for (const z of [-5, 0, 5]) expect(sky([x, z])).toBe(0);
+    expect(sky([0, 9])).toBe(64);
+  });
+
   it("shine out of a gate on its own side only", () => {
     const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };
     deep.buildingsNear = () => deep.buildings;

@@ -9,7 +9,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
-import { boundsRound, lampFieldInSteps, LAMP_SPAN, type FieldGround, type LampField, type LampSource, type LightMap, type LitFront } from "../../../shared/three/index.ts";
+import { boundsRound, FIELD_TEXEL, lampFieldInSteps, LAMP_SPAN, type FieldGround, type LampField, type LampSource, type LightMap, type LitFront } from "../../../shared/three/index.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { litByLamps, withFronts } from "./city-shop-light.ts";
@@ -271,7 +271,10 @@ function lampField(map: CityMap, bounds: CityMap["bounds"], lamps: readonly Poin
 function fieldGround(map: CityMap): FieldGround {
   if (map.hasTerrain) return { hills: { rise: Math.max(1, map.maxGroundOffset), at: map.groundOffset } };
   const roofs = shedFrames(map).map(({ building }) => building);
-  return { roofed: (x, z) => roofs.some(({ box: [l, r, n, f], rings }) => x >= l && x <= r && z >= n && z <= f && inFootprint([x, z], rings)) };
+  // One texel of eaves: a vault stands with its feet on the outline, where the grid would tell roof and sky by turns.
+  const m = FIELD_TEXEL, about: readonly Point2[] = [[0, 0], [m, m], [m, -m], [-m, m], [-m, -m]];
+  return { roofed: (x, z) => roofs.some(({ box: [l, r, n, f], rings }) => x >= l - m && x <= r + m && z >= n - m && z <= f + m
+    && about.some(([dx, dz]) => inFootprint([x + dx, z + dz], rings))) };
 }
 
 // The light of a lit shop on the street before it: warm, wide and low.
