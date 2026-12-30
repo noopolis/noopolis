@@ -214,6 +214,9 @@ export function createStreetTrafficHeatmap(
     syncLayersDataset(layers);
     if (!visible || !lastCamera) {
       chrome.hideHotspots();
+      if (overlayCanvas.width > 0 && overlayCanvas.height > 0) {
+        overlayCanvas.getContext("2d")?.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      }
       return;
     }
 
@@ -274,6 +277,7 @@ export function createStreetTrafficHeatmap(
           jumpPhase = "full";
           delete pane.dataset["trafficJump"];
           chrome.setCoarseState(null, "full");
+          dirty = true;
         } else {
           jumpPhase = "handoff";
           handoffStart = performance.now();
@@ -282,11 +286,19 @@ export function createStreetTrafficHeatmap(
           dirty = true;
           scheduleHandoffLoop();
         }
+      } else if (!frame && jumpPhase === "handoff" && !userHasHeatmap()) {
+        cancelAnimationFrame(animRaf);
+        animRaf = 0;
+        jumpPhase = "full";
+        delete pane.dataset["trafficJump"];
+        chrome.setCoarseState(null, "full");
+        dirty = true;
       }
 
       lastRenderTick = frame?.renderTick ?? frame?.tick ?? lastRenderTick;
       recomputeSnapshots();
       if (userHasHeatmap() || jumpPhase !== "full") dirty = true;
+      else if (dirty) repaint();
     },
     draw(camera, pixelRatio) {
       const sig = `${camera.w},${camera.h},${camera.scale.toFixed(4)},${camera.ox.toFixed(2)},${camera.oy.toFixed(2)},${camera.right[0].toFixed(4)},${camera.right[2].toFixed(4)},${camera.down[1].toFixed(4)},${pixelRatio}`;
@@ -300,6 +312,13 @@ export function createStreetTrafficHeatmap(
     },
     syncUi() {
       chrome.syncFilter(ui.trafficFilter ?? "all");
+      if (jumpPhase === "handoff" && !userHasHeatmap()) {
+        cancelAnimationFrame(animRaf);
+        animRaf = 0;
+        jumpPhase = "full";
+        delete pane.dataset["trafficJump"];
+        chrome.setCoarseState(null, "full");
+      }
       recomputeSnapshots();
       dirty = true;
       if (jumpPhase === "handoff") scheduleHandoffLoop();
