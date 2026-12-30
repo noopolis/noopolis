@@ -7,13 +7,13 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { drawBoxCapitals } from "./colosseum-box.ts";
 import { AISLE_HALF, aisleSteps } from "./colosseum-cavea.ts";
 import { drawArenaNets } from "./colosseum-podium.ts";
-import { across, ringOf } from "./colosseum-place.ts";
+import { across, ringOf, straightBefore } from "./colosseum-place.ts";
 import { AISLES, BAYS, COLONNADE, CUT_HALF, cuttingBay, cuttingEnd, depthOf, HIGH_WALL, RANKS, SEAT_DOORS, WALKWAY, type ColosseumSite, type SeatDoor } from "./colosseum-plan.ts";
-import { CAPITAL, CUTTINGS, PARAPET, SHAFT, slopeBeside } from "./colosseum-stones.ts";
+import { CAPITAL, CUTTINGS, GATE_REACH, PARAPET, SHAFT, slopeBeside } from "./colosseum-stones.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const STEP = ancientPaint("whiteMarble", "#cbc3b5"), STEP_WOOD = ancientPaint("timber", "#6d4f35");
-const MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), CARVED = ancientPaint("whiteMarble", "#e8e2d6"), STONE = ancientPaint("limestone", "#cfc4b4"), FLOOR = ancientPaint("plaster", "#c9bda9"), GRANITE = ancientPaint("plaster", "#9d9389"), DARK = "#2b241d", JOINT = "#8d8170";
+const MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), CARVED = ancientPaint("whiteMarble", "#e8e2d6"), STONE = ancientPaint("limestone", "#cfc4b4"), FLOOR = ancientPaint("plaster", "#c9bda9"), GRANITE = ancientPaint("plaster", "#9d9389"), DARK = "#2b241d", OAK = ancientPaint("timber", "#5a4129"), JOINT = "#8d8170";
 /** The level rings one walks on: from and to which radius, and how high. */
 const WALKS = [[RANKS[1]!.radius[1], WALKWAY.to, WALKWAY.floor], [RANKS[2]!.radius[1], HIGH_WALL.radius, HIGH_WALL.from], [RANKS[3]!.radius[1], COLONNADE.wall, RANKS[3]!.height[1]]] as const;
 
@@ -25,8 +25,8 @@ export function drawColosseumPlain(m: CitySolids, site: ColosseumSite): void {
   }
   for (const door of CUTTINGS) drawCutting(m, site, door);
   for (const door of SEAT_DOORS) if (door.kind === "wall") {
-    const plate = (s0: number, s1: number, h0: number, h1: number, out: number, paint: Material): void => { const p = (s: number, h: number): Point3 => across(site, door.bay, s, door.radius - out, door.floor + h); m.face([p(s0, h0), p(s1, h0), p(s1, h1), p(s0, h1)], paint, 1); };
-    plate(-.8, .8, 0, 1.9, .03, DARK);
+    const before = straightBefore(site, door.bay, door.radius, GATE_REACH), plate = (s0: number, s1: number, h0: number, h1: number, out: number, paint: Material): void => { const p = (s: number, h: number): Point3 => across(site, door.bay, s, door.radius - before - out, door.floor + h); m.face([p(s0, h0), p(s1, h0), p(s1, h1), p(s0, h1)], paint, 1); };
+    plate(-.8, .8, 0, 1.9, .03, door.radius === COLONNADE.back ? OAK : DARK);
     for (const s of [-1, 1]) plate(s * .7, s * .865, 0, 1.84, .09, MARBLE);
     plate(-.95, .95, 1.84, 2.07, .1, MARBLE);
   }

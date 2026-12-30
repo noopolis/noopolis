@@ -3,6 +3,7 @@
 // how it differs from its fellows.
 import { boxCapitals } from "./colosseum-box.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { straightBefore } from "./colosseum-place.ts";
 import { BAYS, COLONNADE, cuttingBay, cuttingEnd, depthOf, rowAt, RANKS, SEAT_DOORS, type ColosseumSite, type Rank, type SeatDoor } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -35,6 +36,8 @@ export function slopeBeside(door: SeatDoor): { readonly rise: number; readonly f
  * size. A seat is 76 cm deep: it stands free on it, before the next step and the post, at most 90 cm high. */
 export const PARAPET = { inner: .85, outer: 1.07, high: .815 } as const, FOOT = { beside: 1.02, size: .74 } as const;
 
+/** Half the width of a door in a wall with its frame. */
+export const GATE_REACH = .87;
 /** The fields of tendrils in the balustrades: how long and high one is, how high over the slope they begin and how far under the face
  * of the slab, how far back from the front the first begins; and over the door, down from the top of its slab. */
 const FIELD = { long: 1.3, size: .97, foot: .185, sunk: .049, begin: .97, over: { size: 1.3, under: .853, out: .021 } } as const;
@@ -52,7 +55,11 @@ export function stonePlaces(site: ColosseumSite): readonly StonePlace[] {
   }
   SEAT_DOORS.forEach((door, i) => {
     const at = site.at(door.bay, depthOf(door.radius), door.floor), seed = seedOf(i + 100);
-    if (door.kind === "wall") { out.push({ name: door.radius === COLONNADE.back ? "gate-shut" : "gate", at, front: inward(door.bay, door.radius), size: 1, deep: 1, seed }); return; }
+    if (door.kind === "wall") {
+      const front = inward(door.bay, door.radius), before = straightBefore(site, door.bay, door.radius, GATE_REACH) / M;
+      out.push({ name: door.radius === COLONNADE.back ? "gate-shut" : "gate", at: [at[0] + front[0] * before, at[1], at[2] + front[1] * before], front, size: 1, deep: 1, seed });
+      return;
+    }
     const { deep, first, rise } = slopeBeside(door), end = site.at(cuttingBay(door, cuttingEnd(door)), depthOf(cuttingEnd(door)), door.floor), long = Math.hypot(end[0] - at[0], end[2] - at[2]), front = [(at[0] - end[0]) / long, (at[2] - end[2]) / long] as const;
     out.push({ name: rankOf(door).id === "second" ? "cutting-second" : "cutting-first", at, front, size: 1, deep: (long * M - BEND) / deep, seed });
     const end_ = ENDS[CUTTINGS.indexOf(door) % ENDS.length]!, rank = rankOf(door), middle_ = depthOf(door.radius + rowAt(rank, 0).depth / 2);

@@ -30,6 +30,15 @@ describe("a door in a wall", () => {
     expect(stones.map(({ name }) => name)).toEqual(doors.map(({ radius }) => radius === COLONNADE.back ? "gate-shut" : "gate"));
     const back = new Map(["gate", "gate-shut"].map((name) => [name, span(every(name as StoneName), 2)[0]]));
     stones.forEach((stone, i) => { const facade = own(stone, site.at(doors[i]!.bay, 0, doors[i]!.floor))[2]; expect(back.get(stone.name)! * stone.deep, `${doors[i]!.serves} ${doors[i]!.bay}`).toBeGreaterThan(facade + .3); });
+    // The wall goes straight behind the frame, and the frame stands out of it on both sides.
+    const solid = citySolids(); drawColosseumCavea(solid, site);
+    stones.forEach((stone, i) => {
+      const walls = solid.faces.map(({ points }) => points.map((p) => own(stone, p as unknown as V))).filter((p) => p.every(([x, , z]) => Math.abs(x) < 9 && Math.abs(z) < .8) && Math.max(...p.map(([, y]) => y)) > 1.9 && Math.min(...p.map(([, y]) => y)) < .01);
+      for (const x of [-.87, -.75, .75, .87]) {
+        const z = Math.max(...walls.map((p) => { const foot = p.filter(([, y]) => y < .01).sort((a, b) => a[0] - b[0]), [a, c] = [foot[0]!, foot.at(-1)!]; return x < a[0] || x > c[0] ? -Infinity : a[2] + (c[2] - a[2]) * (x - a[0]) / (c[0] - a[0]); }));
+        expect(z, `${doors[i]!.serves} ${doors[i]!.bay} ${x}`).toBeLessThan(.012); expect(z).toBeGreaterThan(-.06);
+      }
+    });
     // Whoever looks in meets a leaf within a hand of the wall.
     for (const { arrays } of (models.get("gate-shut") as CarvedModel).levels) for (let x = -.66; x < .7; x += .11) for (let y = .1; y < 1.8; y += .13) {
       const hit = Array.from({ length: arrays.index.length / 3 }, (_, t) => [0, 1, 2].map((k) => { const v = arrays.index[t * 3 + k]! * 3; return [arrays.position[v]!, arrays.position[v + 1]!, arrays.position[v + 2]!] as const; }) as [V, V, V])
