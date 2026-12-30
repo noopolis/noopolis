@@ -87,7 +87,7 @@ export function passingCorridor(
     const in1 = Math.max(0, blockStart - (vehicleHalfLenM + 1.5) * UNIT), in0 = Math.max(0, in1 - 10 * UNIT);
     return { shift: passSign * (Math.max(wreckHalfM, 1.32) + vehicleHalfM + .45) * UNIT, in0, in1, out0, out1: outEnd };
   }
-  const step = 1.2 * UNIT;
+  const step = .8 * UNIT;
   const halfList = wreckHalfM < 1.32 ? [1.32, Math.max(wreckHalfM, .86)] : [wreckHalfM];
   const shifts: number[] = [];
   for (const halfM of halfList) {
@@ -99,7 +99,7 @@ export function passingCorridor(
   const clearAt = (d: number, lat: number, slope: number): boolean => {
     const [x0, , z0, bh] = sampleRoadRoute(route, d, driveSide, scale);
     const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat;
-    return obstacles.vehicleClear(cx, cz, bh + Math.atan2(slope, 1), vehicleHalfLenM, vehicleHalfM, .06, undefined, ignoreIds, atTime);
+    return obstacles.vehicleClear(cx, cz, bh + Math.atan2(slope, 1), vehicleHalfLenM, vehicleHalfM, .14, undefined, ignoreIds, atTime);
   };
   for (const rampM of [10, 16, 26]) {
     const in1 = Math.max(0, blockStart - (vehicleHalfLenM + 1.2) * UNIT), in0 = Math.max(0, in1 - rampM * UNIT);
@@ -119,21 +119,28 @@ export function passingCorridor(
   return { shift: 0, in0: blockStart, in1: blockStart, out0, out1: outEnd };
 }
 
-/** Pulls an approaching service vehicle smoothly behind any live transit blocking its curve, never reversing past `minD`. */
+/** Pulls an approaching service vehicle smoothly behind any live transit or braking queue vehicle blocking its curve, never reversing past `minD`. */
 export function dynamicHoldOnCurve(
   route: ViewRoadRoute, rawD: number, latAt: (d: number) => { lat: number; slope: number },
   hlM: number, hwM: number, driveSide: RoadDriveSide, scale: number, obstacles: AccidentObstacles, atTime: number,
-  minD = 0, ignoreIds?: ReadonlySet<string>,
+  minD = 0, extraBoxes?: readonly ObstacleBox[], ignoreIds?: ReadonlySet<string>,
 ): number {
+  const hl = hlM * UNIT, hw = hwM * UNIT, pad = .14 * UNIT;
   const check = (d: number): boolean => {
     if (d < 0 || d > route.length) return true;
     const { lat, slope } = latAt(d);
     const [x0, , z0, bh] = sampleRoadRoute(route, d, driveSide, scale);
-    const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat;
-    return obstacles.vehicleClear(cx, cz, bh + Math.atan2(slope, 1), hlM, hwM, .08, new Set(["parked"]), ignoreIds, atTime);
+    const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat, h = bh + Math.atan2(slope, 1), c = Math.cos(h), s = Math.sin(h);
+    if (!obstacles.vehicleClear(cx, cz, h, hlM, hwM, .12, new Set(["parked"]), ignoreIds, atTime)) return false;
+    if (extraBoxes) for (const b of extraBoxes) {
+      if (b.id && ignoreIds?.has(b.id)) continue;
+      if (Math.abs(b.x - cx) > hl + b.hl + hw + b.hw + 1 || Math.abs(b.z - cz) > hl + b.hl + hw + b.hw + 1) continue;
+      if (boxOverlap(cx, cz, c, s, hl, hw, b.x, b.z, b.fx, b.fz, b.hl, b.hw, pad) > 0) return false;
+    }
+    return true;
   };
   if (check(rawD)) return rawD;
-  for (let back = 1.5; back <= 45; back += 1.5) {
+  for (let back = 1.5; back <= 55; back += 1.5) {
     const cand = rawD - back * UNIT;
     if (cand < minD) return minD;
     if (cand < 0) return -1;
@@ -283,22 +290,27 @@ export function planAccidentService(inp: ServicePlanInput): ServicePlan {
     if (planCache.size > 128) planCache.delete(planCache.keys().next().value!);
     planCache.set(cacheKey, entry);
   }
-  const near = transit?.length ? transit.filter(tb => Math.abs(tb.x - at[0]) <= 52 && Math.abs(tb.z - at[1]) <= 52) : undefined;
-  if (!near?.length) return entry.plan;
-  const effQTail = queuedTransitTail(route, qTail, driveSide, scale, near);
-  const needsReplan = Math.abs(effQTail - qTail) > .5 * UNIT
-    || corridorHitsTransit(route, entry.plan.policeCor, 2.35, .95, driveSide, scale, near)
-    || corridorHitsTransit(route, entry.plan.towCor, 4.5, 1.15, driveSide, scale, near);
+  const allTransit = transit?.length ? transit.filter(tb => Math.abs(tb.x - at[0]) <= 130 && Math.abs(tb.z - at[1]) <= 130) : undefined;
+  const near = allTransit?.filter(tb => Math.abs(tb.x - at[0]) <= 52 && Math.abs(tb.z - at[1]) <= 52);
+  if (!allTransit?.length) return entry.plan;
+  const effQTail = near?.length ? queuedTransitTail(route, qTail, driveSide, scale, near) : qTail;
+  const needsReplan = Boolean(near?.length) && (Math.abs(effQTail - qTail) > .5 * UNIT
+    || corridorHitsTransit(route, entry.plan.policeCor, 2.35, .95, driveSide, scale, near!)
+    || corridorHitsTransit(route, entry.plan.towCor, 4.5, 1.15, driveSide, scale, near!));
   if (!needsReplan) {
     return {
       ...entry.plan,
-      baseObs: extendObstacles(entry.staticField, undefined, near),
-      towObs: extendObstacles(entry.staticTowField, [entry.policeBox], near),
+      baseObs: extendObstacles(entry.staticField, undefined, allTransit),
+      towObs: extendObstacles(entry.staticTowField, [entry.policeBox], allTransit),
     };
   }
-  const tSig = `${Math.round(effQTail * 2)}${near.map(tb => `|${Math.round(tb.x)},${Math.round(tb.z)}`).join("")}`;
-  if (entry.transitSig === tSig && entry.transitPlan) return entry.transitPlan;
-  const built = buildPlan(inp, extendObstacles(entry.staticField, undefined, near), extendObstacles(entry.staticTowField, undefined, near), effQTail, near);
+  const tSig = `${Math.round(effQTail * 2)}${near!.map(tb => `|${Math.round(tb.x)},${Math.round(tb.z)}`).join("")}`;
+  if (entry.transitSig === tSig && entry.transitPlan) {
+    return allTransit.length > near!.length
+      ? { ...entry.transitPlan, baseObs: extendObstacles(entry.transitPlan.baseObs, undefined, allTransit), towObs: extendObstacles(entry.transitPlan.towObs, undefined, allTransit) }
+      : entry.transitPlan;
+  }
+  const built = buildPlan(inp, extendObstacles(entry.staticField, undefined, allTransit), extendObstacles(entry.staticTowField, undefined, allTransit), effQTail, near);
   entry.transitSig = tSig;
   entry.transitPlan = built.plan;
   return built.plan;

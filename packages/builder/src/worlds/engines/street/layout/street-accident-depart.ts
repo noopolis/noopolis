@@ -254,7 +254,8 @@ export function emitAccidentDepart(
     const alpha = routeEndFade(unit.route, car.dist, unit.pace);
     if (alpha <= 0) continue;
     if (car.x < minX - 10 || car.x > maxX + 10 || car.z < minZ - 10 || car.z > maxZ + 10) continue;
-    const nudge = unit.spec.kind === "tow" ? parkedClearNudge(car.x, car.z, car.heading, unit.spec.lengthM * .5, unit.spec.widthM * .5, unit.spec.tow?.right ? 1 : -1, map) : 0;
+    const nudge = unit.spec.kind === "tow" || unit.spec.kind === "police"
+      ? parkedClearNudge(car.x, car.z, car.heading, unit.spec.lengthM * .5, unit.spec.widthM * .5, unit.spec.tow?.right ? 1 : -1, map) : 0;
     const ux = car.x - Math.sin(car.heading) * nudge, uz = car.z + Math.cos(car.heading) * nudge;
     const y = terrainRoadY(map, ux, uz), moving = car.speed > 0.05 * unit.pace;
     const tow = unit.spec.tow?.kind === "flatbed" ? { ...unit.spec.tow, amber: tSec % 0.82 < 0.38 } : unit.spec.tow;

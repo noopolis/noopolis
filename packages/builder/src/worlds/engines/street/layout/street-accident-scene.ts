@@ -278,7 +278,11 @@ export function accidentScene(
         const polLat = (dd: number) => !policeBehind && t < POLICE ? lateralAt(dd, policeCor.in0, policeCor.in1, policeCor.out0, policeCor.out1, policeCor.shift) : { lat: 0, slope: 0 };
         const rawD = t < POLICE ? policeStop - approachDist(POLICE - t, polApp.cruiseMps) / U : t < policeLeave ? policeStop : policeStop + run(t - policeLeave, 8.0) / U;
         const minD = t < POLICE ? (highs?.get(policeId) ?? 0) : 0;
-        const d = t < POLICE && transit?.length ? dynamicHoldOnCurve(route, rawD, polLat, 2.35, .95, view.driveSide, scale, baseObs, t, minD) : rawD;
+        const liveQueue: ObstacleBox[] | undefined = t < POLICE && a.queue.length ? poses.filter(p => p.at && a.queue.some(q => q.id === p.id)).map(p => {
+          const sz = roadVehicleSize(p.mode), ph = p.heading ?? 0;
+          return { id: p.id, kind: "queue", x: p.at![0]!, z: p.at![2]!, fx: Math.cos(ph), fz: Math.sin(ph), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT };
+        }) : undefined;
+        const d = t < POLICE && (transit?.length || liveQueue?.length) ? dynamicHoldOnCurve(route, rawD, polLat, 2.35, .95, view.driveSide, scale, baseObs, t, minD, liveQueue) : rawD;
         if (t < POLICE && d > minD) highs?.set(policeId, d);
         const { lat: rawLat, slope } = polLat(d), lat = approachParkedNudge(route, d, rawLat, slope, 2.35, .95, view.driveSide, scale, map, parked);
         onLane(policeId, "drive", first.route, d, (t < POLICE && d === rawD) || t >= policeLeave, lat, slope, {

@@ -6,6 +6,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { emergencyRoutes, type PatrolRoute } from "../layout/emergency-routes.ts";
 import { boxOverlap } from "../layout/street-box-overlap.ts";
+import { parkedClearNudge } from "../layout/street-accident-field.ts";
 import { sampleSmoothedLaneCurve } from "../layout/street-road-curves.ts";
 import { queuedDistance } from "../layout/street-signal-queue.ts";
 import type { SessionTrafficInput } from "../layout/street-traffic-placement.ts";
@@ -159,7 +160,7 @@ function clearOfObstacles(
   return true;
 }
 
-export function yieldToPatrols(base: readonly TrafficPose[], units: readonly TrafficPose[], side: "left" | "right", scale: number): TrafficPose[] {
+export function yieldToPatrols(base: readonly TrafficPose[], units: readonly TrafficPose[], side: "left" | "right", scale: number, map?: CityMap): TrafficPose[] {
   const result = base.slice(), hand = side === "left" ? -1 : 1, unit = metres(scale);
   const stacked = new Set(base.filter((o, i) => o.parked && o.at && base.some((q, j) => j !== i && !q.parked && q.at && Math.hypot(q.at[0]! - o.at![0]!, q.at[2]! - o.at![2]!) < .1 * unit)));
   const hazards = base.filter(p => p.at && (p.damage || p.tow));
@@ -206,6 +207,10 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
       }
     }
     let placed = shiftPose(responder, hold > 0 ? 0 : -hand * unit * Math.min(1.47, dodge), hold * unit, hold > 0);
+    if (map && placed.at) {
+      const nudge = parkedClearNudge(placed.at[0]!, placed.at[2]!, h, rhl / unit, rhw / unit, -hand, map);
+      if (nudge) placed = { ...placed, at: [placed.at[0]! - s * nudge, placed.at[1]!, placed.at[2]! + c * nudge] };
+    }
     if (!clearOfObstacles(placed.at![0]!, placed.at![2]!, h, rhl, rhw, y, unit, result, -1, .12, stacked)) {
       let resolved = false;
       for (let back = Math.max(hold, 0) + 1; back <= 120; back += back < 32 ? 1.5 : 2.5) {
@@ -292,7 +297,7 @@ export function emergencyTraffic(_project: string, scale: number, mix?: SirenMix
       : routes.map((route,i) => patrolPose(route,i,tick,step,scale,map));
     const units = holdOnHazards(rawUnits, base, tick, step, map);
     if (!units.length) { mix?.(tick*step,[]); return base; }
-    const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale);
+    const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale,map);
     mix?.(tick*step,combined.slice(base.length).filter(pose => pose.response?.siren));
     return combined;
   };
