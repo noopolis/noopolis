@@ -38,7 +38,7 @@ export function cooking(seconds: number): Hands {
   const right = move(spoon, knife, prep), left = move(handle, [-.634, .069, .172], prep);
   right[1] += arc; left[1] += arc;
   return { act: prep > .5 ? "cut" : pour > .45 ? "serve" : lift > .06 ? "lift" : "stir",
-    at: [-.19 - .38 * prep - .061 * lift, 0, .488], left, right, tools };
+    at: [-.19 - .38 * prep - .061 * lift, 0, .53], left, right, tools };
 }
 
 export function dishCentre(seconds: number): Triple {
@@ -64,7 +64,7 @@ export function washing(seconds: number, dishes: boolean): Hands {
   const tools: Placement[] = [{ name: "soap", at: [-.163, .004, -.048] },
     { name: "towel", at: [.188, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
-  return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .365], left, right, tools };
+  return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .41], left, right, tools };
 }
 
 export function taskAt(rest?: RestTag): PlacedFixture["name"] | undefined {
@@ -86,10 +86,9 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
   const [offset, , front] = hands.at;
   const pose = restPose(draw.rest), base = top.point(hands.at);
   base[1] = fixture.at[1]!;
-  const sink = fixture.name !== "cooker-60";
-  pose.pelvis[0] = sink ? -.36 : -.26;
-  pose.chest[0] = sink ? -.32 : -.24;
-  pose.head[0] = -.24;
+  pose.pelvis[0] = -.08;
+  pose.chest[0] = -.06;
+  pose.head[0] = -.28;
   const goals = [hands.left, hands.right].map(([x, h, z]): Triple =>
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
   const result = withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);

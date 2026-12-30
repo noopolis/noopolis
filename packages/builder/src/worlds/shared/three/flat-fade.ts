@@ -1,4 +1,4 @@
-import { DirectionalLight, HemisphereLight, Mesh, Scene, type Camera, type Material, type Object3D, type WebGLRenderer } from "three";
+import { DirectionalLight, HemisphereLight, Mesh, Scene, SkinnedMesh, type Camera, type Material, type Object3D, type WebGLRenderer } from "three";
 import { lodFadeChunk } from "./shader-chunks.ts";
 
 // Both sides draw through the current camera. Positive and negative shares
@@ -10,8 +10,8 @@ export class RoomFade {
   private toward = false;
   private readonly originals = new Map<Mesh, Material | Material[]>();
   private readonly copies = new Map<Material, Material>();
-  private readonly primed = new WeakSet<Mesh>();
-  private readonly watched = new Set<Mesh>();
+  private readonly primedKeys = new Set<string>();
+  private readonly watched = new Map<string, Mesh>();
   private compiling: { mesh: Mesh; done: boolean } | null = null;
   private readonly probe = new Scene();
   private readonly lights = new Scene().add(new HemisphereLight(), new DirectionalLight());
@@ -49,11 +49,18 @@ export class RoomFade {
     return Array.isArray(material) ? material.map(m => this.copyOf(m)) : this.copyOf(material);
   }
 
-  // Record meshes on the far character so their /room fade materials compile and prime
-  // one mesh per frame ahead of the first crossing, then reuse them on every crossing.
+  private variantKey(mesh: Mesh): string {
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    return (mesh instanceof SkinnedMesh ? "s:" : "m:") + mats.map(m => m.type + ":" + m.customProgramCacheKey()).join("|");
+  }
+
+  // Record one representative mesh per shader variant on the far character so /room fade
+  // materials compile and prime one variant per frame ahead of the first crossing.
   watch(holder: Object3D): void {
     holder.traverse(object => {
-      if (object instanceof Mesh && !this.primed.has(object)) this.watched.add(object);
+      if (!(object instanceof Mesh)) return;
+      const key = this.variantKey(object);
+      if (!this.primedKeys.has(key) && !this.watched.has(key)) this.watched.set(key, object);
     });
   }
 
@@ -69,7 +76,7 @@ export class RoomFade {
 
   warmStep(renderer: WebGLRenderer, camera: Camera): boolean {
     if (typeof renderer.compileAsync !== "function") {
-      for (const mesh of this.watched) this.primed.add(mesh);
+      for (const key of this.watched.keys()) this.primedKeys.add(key);
       this.watched.clear();
       return false;
     }
@@ -90,14 +97,14 @@ export class RoomFade {
         renderer.setScissorTest(scissor);
         mesh.material = this.originals.has(mesh) ? this.maskedMaterial(orig) : orig;
       }
-      this.primed.add(mesh);
+      this.primedKeys.add(this.variantKey(mesh));
       return true;
     }
-    const next = this.watched.values().next();
+    const next = this.watched.entries().next();
     if (next.done) return false;
-    const mesh = next.value;
-    this.watched.delete(mesh);
-    if (this.primed.has(mesh)) return this.watched.size > 0;
+    const [key, mesh] = next.value;
+    this.watched.delete(key);
+    if (this.primedKeys.has(key)) return this.watched.size > 0;
     const orig = this.originals.get(mesh) ?? mesh.material;
     mesh.material = this.maskedMaterial(orig);
     this.probe.children = [mesh];
@@ -124,6 +131,7 @@ export class RoomFade {
     for (const copy of this.copies.values()) copy.dispose();
     this.copies.clear();
     this.watched.clear();
+    this.primedKeys.clear();
     this.compiling = null;
     for (const light of this.lights.children) (light as HemisphereLight | DirectionalLight).dispose();
   }

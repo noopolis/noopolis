@@ -11,7 +11,7 @@ export const flatDetail = (distanceMetres: number, open = false): boolean =>
 
 /** Approach band where the room loads and compiles ahead of the crossing, without showing yet. */
 export const flatPreload = (distanceMetres: number): boolean =>
-  renderLook() === "detailed" && distanceMetres < 18;
+  renderLook() === "detailed" && distanceMetres < 15;
 
 const KEEP_MS = 18_000;
 const memoryTight = (): boolean => {

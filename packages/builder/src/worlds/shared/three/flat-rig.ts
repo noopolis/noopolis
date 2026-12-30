@@ -158,20 +158,20 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   if (draw.held && targets.kind !== "seated" && !draw.sleep) {
     // Move the torso and hips so both true-length arms reach standing chores with a natural bend.
     const l1 = bind.shoulder.distanceTo(bind.elbow), l2 = bind.elbow.distanceTo(bind.wrist);
-    const maxReach = (l1 + l2) * .955;
+    const maxReach = (l1 + l2) * .965;
     const goalW = [point(targets.arms[0].end), point(targets.arms[1].end)] as const;
     const midX = (goalW[0].x + goalW[1].x) * .5, midZ = Math.max(.15, (goalW[0].z + goalW[1].z) * .5);
     const yawMax = Math.max(-.48, Math.min(.48, Math.atan2(midX, midZ) * .72));
     const baseHips = hips.clone(), basePelvis = pelvis.clone(), baseChest = chest.clone(), baseHead = head.clone();
     const applyLean = (bend: number): number => {
-      const dp = bend * .74, dc = bend * .44, dy = bend * .025, dz = bend * .10;
+      const dp = bend * .38, dc = bend * .20, dy = bend * .16, dz = bend * .18;
       const yaw = yawMax * Math.min(1, .35 + bend * .85);
       hips.copy(baseHips).add(joint(0, -dy, -dz));
       pelvis.copy(basePelvis).premultiply(new Quaternion().setFromAxisAngle(xAxis, dp))
         .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw * .3));
       chest.copy(baseChest).premultiply(new Quaternion().setFromAxisAngle(xAxis, dp + dc))
         .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw));
-      head.copy(baseHead).premultiply(new Quaternion().setFromAxisAngle(xAxis, .38 * (dp + dc)))
+      head.copy(baseHead).premultiply(new Quaternion().setFromAxisAngle(xAxis, .72 * (dp + dc)))
         .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw * .75));
       const w0 = place(bind.waist, root, pelvis, hips);
       let worst = 0;
@@ -182,8 +182,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       return worst;
     };
     if (applyLean(0) > maxReach) {
-      let lo = 0, hi = 1;
-      for (let step = 0; step < 10; step++) {
+      let lo = 0, hi = 1.4;
+      for (let step = 0; step < 12; step++) {
         const mid = (lo + hi) * .5;
         if (applyLean(mid) <= maxReach) hi = mid; else lo = mid;
       }

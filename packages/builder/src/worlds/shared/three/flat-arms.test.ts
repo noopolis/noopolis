@@ -120,6 +120,11 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
       const item = atCounter(actor, f, hands);
       const size = item.scale * poseResident(data, item.character!, tall);
       const { elbows } = checkArmLengths(data, tall, `${name} t=${t}`);
+      if (name === "basin") {
+        const crown = xform(data, 54, new Vector3(0, 1.62, .10));
+        const headZ = hands.at[2] - crown.z * size / top.unit;
+        assert.ok(headZ > -.07, `${name} t=${t} head ${headZ.toFixed(3)} too close to mirror (-0.17)`);
+      }
       for (const side of [0, 1] as const) {
         const sign = side ? -1 : 1, a = side ? 30 : 6;
         const elbowY = elbows[side].y * size / almagroUnit;
