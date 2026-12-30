@@ -11,7 +11,7 @@ import { linkDeliveries, prepareSession } from "../../simulation/live/index.ts";
 import { loadEngine, must } from "../../simulation/world/world-test-support.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { playToTick } from "../../../scripts/time-driver.ts";
+import { installPacedClock, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 import { axeViolations, openBuild, settle } from "./v33-browser-test-support.ts";
 
@@ -84,7 +84,7 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
     const berlinStart = must(prepareSession(berlin).input).settings.startMinute ?? 0;
     const clock = (minute: number): string => [Math.floor(minute / 60) % 24, Math.floor(minute) % 60].map((part) => String(part).padStart(2, "0")).join(":");
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
-    await page.clock.install();
+    await installPacedClock(page);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     try {

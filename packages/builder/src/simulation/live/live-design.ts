@@ -68,7 +68,7 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 // The preview session files (the world, browser-agents.json and live-session.json) for a project; without `crowd`,
 // the same files with no crowd placed, which play while the whole session compiles. With `late`, the crowd
 // comes in after the session's start.
-export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true, late?: LateCrowd): Record<string, string> {
+export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true, late?: LateCrowd, legacyOpening = false): Record<string, string> {
   // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts); the rules
   // in force then reshape those days below.
   const hearing = declared.civics?.hearing;
@@ -203,7 +203,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
   if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
-  const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets);
+  const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets, legacyOpening);
   const crowdIds = gatewayAliases && Object.keys(world.cohorts ?? {});
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
@@ -223,7 +223,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
 
   /** Opens the crowd's day and writes the session's world and settings. */
   function finish(world: LiveWorld, session: SessionSettings): Record<string, string> {
-    if (crowdIds) openCrowdDay(world, session, crowdIds, tickMinutes(world.clock) * 60);
+    if (crowdIds) openCrowdDay(world, session, crowdIds, tickMinutes(world.clock) * 60, legacyOpening);
     // Crowd streams take narrow passages in turns instead of meeting head on inside them.
     if (world.navigation) addNarrowPassages(world.navigation);
     finalizeGroupProfiles(world);
