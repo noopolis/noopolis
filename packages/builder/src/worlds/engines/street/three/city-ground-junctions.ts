@@ -26,8 +26,8 @@ export interface JunctionArm extends CoreArm {
   readonly setback: number;
   readonly layer: number;
   look: Look;
-  readonly wayIndex?: number;
-  readonly wayKind?: "main" | "busway" | "street" | "service" | "pedestrian";
+  readonly wayIndex?: number | undefined;
+  readonly wayKind?: "main" | "busway" | "street" | "service" | "pedestrian" | undefined;
 }
 
 // Clamped mitre intersection on the outer side of a turn from arm a CCW to arm b.
