@@ -78,6 +78,16 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(result.drawnDots, 0);
   });
 
+  it("keeps a cyclist in a face close-up when the wheel contact is below the picture", () => {
+    const camera = eyeCamera([0, 1.04, 0], 0, 0, 26, 1280, 960);
+    const result = walkers.prepare({
+      camera, walkers: [], library: { unit: 1 / 2.4, wears: () => true },
+      cycleLinks: new Float32Array([0, -1.2, 0, -.7, 1, 0, 0, 0, 0]),
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    assert.ok(result.robots.some(p => p.mode === "cycle"));
+  });
+
   it("culls walkers behind an eye-level camera", () => {
     const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900);
     const result = walkers.prepare({

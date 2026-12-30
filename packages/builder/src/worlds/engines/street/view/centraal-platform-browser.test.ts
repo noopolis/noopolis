@@ -146,7 +146,7 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
   const pose = platformPose();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, outline: false, inspectorOpen: false,
     cityTourSeen: true, hideDistrictTitles: true, cityAnchor: pose["cityAnchor"], yaw: pose["yaw"], tilt: 0.3, zoom: 19 };
-  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "&lighting=standard" : "&quality=high";
   const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}${quality}&look=day&capture=landing#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] },
     { ["noopolis.view.v2." + project.id]: JSON.stringify(view) });
@@ -166,7 +166,7 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
     const minute = startMinute + Math.floor(tick / ticksPerMinute);
     await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail })), { fraction, minute });
     await page.waitForFunction(() => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0", undefined, { timeout: 120_000 });
-    await frameDone(page, 40);
+    await frameDone(page, process.env.NOOPOLIS_SWIFTSHADER ? 6 : 40);
     await dock(page, false);
   };
   // Doors open over DOOR_TICKS and riders rise and walk the aisle before stepping out onto the platform mid-dwell.

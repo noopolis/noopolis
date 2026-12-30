@@ -31,7 +31,7 @@ const wearsNamed = (id: string, looks: LiveLooks | undefined): boolean => !!look
 const shows = (body: RobotBody): boolean => (!body.activity || body.activity in acts || body.activity === "browsing") && !outside.has(body.rest?.act ?? "");
 const dresses = (body: RobotBody | undefined, id: string | undefined, looks?: LiveLooks): boolean =>
   !!id && (id.includes(".") || wearsNamed(id, looks) && !!body && shows(body)) && body?.look?.look === "person" && (!body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
-  && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
+  && body.rest?.act !== "linen" && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
 
 export const actOf = (moving: boolean, activity: string | undefined, seated = false): Act => seated ? "sit" : moving ? "walk" : acts[activity ?? ""] ?? "stand";
 
@@ -72,7 +72,7 @@ function named(f: Figure, looks: LiveLooks | undefined): Figure {
 }
 
 /** The figures of a frame's traffic, and the traffic without them. */
-export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?: string })[] | undefined, unit: number, looks?: LiveLooks): { rest: BodyTraffic[]; figures: Figure[] } {
+export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?: string })[] | undefined, unit: number, looks?: LiveLooks, eye?: readonly number[], glow = 0): { rest: BodyTraffic[]; figures: Figure[] } {
   const rest: BodyTraffic[] = [], figures: Figure[] = [];
   for (const item of traffic ?? []) {
     const { body, riders } = item;
@@ -84,8 +84,11 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     }
     // Until the file of a bike is in, its rider is the body of the whole.
     if (ride && body?.carrierMesh && body.at && body.id && dresses(body, body.id, looks)) {
-      figures.push(named(rider(item, { ...body, id: body.id, at: body.at, scale: item.scale * (body.look?.scale ?? 1) }, ride), looks));
-      rest.push({ ...item, body: undefined, mesh: body.carrierMesh });
+      const cyclist = named(rider(item, { ...body, id: body.id, at: body.at, scale: item.scale * (body.look?.scale ?? 1) }, ride), looks);
+      const vehicle = { ...item, body: undefined, mesh: body.carrierMesh };
+      figures.push(cyclist);
+      rest.push(vehicle);
+      loadedPeople()?.pedals(vehicle, cyclist, rest, eye, glow);
       continue;
     }
     const sitting = (r: SeatedRider): boolean => r.posture === "seated" || r.posture === "riding" && !!ride;
@@ -101,7 +104,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     });
     const vehicle = { ...item, riders: kept };
     rest.push(vehicle);
-    if (cyclist) loadedPeople()?.pedals(vehicle, cyclist, rest);
+    if (cyclist) loadedPeople()?.pedals(vehicle, cyclist, rest, eye, glow);
   }
   return { rest, figures };
 }

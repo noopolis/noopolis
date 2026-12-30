@@ -4,7 +4,7 @@ import { asMesh, type CarvedStones, type CityMesh, type OwnDraw } from "../../..
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { awningHides, FURLED } from "../layout/colosseum-awning.ts";
-import { colosseumPeople, colosseumSeating, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
+import { colosseumPeople, colosseumSeating, colosseumShell, sitterOf, type ColosseumSeat } from "../layout/colosseum-crowd.ts";
 import { SAND_CORNERS } from "../layout/colosseum-cavea.ts";
 import { FLOOR_HOLES } from "../layout/colosseum-ground.ts";
 import { ARENA_A, ARENA_B, EMPEROR_SIDE, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
@@ -16,6 +16,7 @@ import { colosseumStones } from "../three/colosseum-stone-kit.ts";
 import { drawStands, lookOf, type DrawnStands } from "../three/pompeii-stands.ts";
 import { awningCrew, type AwningMoment } from "./colosseum-awning-crew.ts";
 import type { ShipsScene, ShipsShow } from "./colosseum-ships.ts";
+import { seatHouse } from "./colosseum-romans.ts";
 import { shellHides } from "./venue-shell-cull.ts";
 
 /** How far a long shadow of the wall reaches past it; from where on the figures in the arches have limbs, and to
@@ -31,10 +32,10 @@ const ROPES = { shadeless: true } as const;
 export type LiveModels = readonly { readonly mesh: CityMesh; readonly version: number; readonly first?: number; readonly shadeless?: boolean }[];
 export type LiveGround = NonNullable<ShipsScene["groundCut"]>;
 export interface LiveColosseum {
-  /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. */
-  draw(camera: SceneCamera, moment: AwningMoment): { readonly models: LiveModels | undefined; readonly out: boolean; readonly moving: boolean; readonly ships: "ready" | "on" | "wait"; readonly groundCut?: LiveGround | undefined };
-  /** The carved stones for this eye, or undefined where the plain ones stand. They are fetched once somebody comes near. */
-  stones(camera: SceneCamera): OwnDraw | undefined;
+  /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. `again` draws once more. */
+  draw(camera: SceneCamera, moment: AwningMoment, again: () => void): { readonly models: LiveModels | undefined; readonly out: boolean; readonly moving: boolean; readonly ships: "ready" | "on" | "wait"; readonly groundCut?: LiveGround | undefined };
+  /** What draws itself for this eye: the carved stones, fetched once somebody comes near, and the boats and the water of the show. */
+  own(camera: SceneCamera): OwnDraw | undefined;
   /** Its people for this camera; those under the cloth are left out unless the building lies `open`, which has none. */
   people(camera: SceneCamera, minute: number, open: boolean): DrawnStands;
   toggle(): void;
@@ -75,7 +76,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   };
   /** Columns, doors and floors: plain, or the floors that lie round the carved stones once those can be drawn. */
   const rest = (camera: SceneCamera): "plain" | "paved" => nearStones(camera)?.ready ? "paved" : "plain";
-  let cloth = FURLED, minute = 0, dressed = 0, house: CityMesh | undefined, count = 0, cavity: CityMesh | undefined;
+  let cloth = FURLED, minute = 0, dressed = 0, romans = false, few: readonly ColosseumSeat[] | undefined, house: CityMesh | undefined, count = 0, cavity: CityMesh | undefined, redraw = (): void => {};
   const model = (mesh: CityMesh): { mesh: CityMesh; version: number } => {
     let version = versions.get(mesh);
     if (version === undefined) versions.set(mesh, version = ++count);
@@ -83,8 +84,8 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   };
   /** The house in one model, where that is what this eye sees; made ready over some frames before. */
   const farHouse = (camera: SceneCamera): CityMesh | undefined => {
-    if (!showIsOn(minute) || pixels(body, camera) >= HOUSE_PX) return undefined;
-    const seats = colosseumSeating(map, b), until = performance.now() + HOUSE_MS;
+    if (romans || !showIsOn(minute) || pixels(body, camera) >= HOUSE_PX) return undefined;
+    const seats = few ??= colosseumSeating(map, b).filter((seat) => seat.few), until = performance.now() + HOUSE_MS;
     while (dressed < seats.length && performance.now() < until) lookOf(seats[dressed++]!, sitterOf);
     return house ??= dressed < seats.length ? undefined : drawColosseumHouse(seats, (seat) => lookOf(seat, sitterOf));
   };
@@ -94,7 +95,10 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       if (out) { crew.toggle(); aside = true; }
       return { at: [ax, ay, az], yaw: Math.atan2(nx - ax, nz - az), tilt: 1, half: [ARENA_A / CITY_UNIT, ARENA_B / CITY_UNIT] };
     },
-    stones: nearStones,
+    own(camera) {
+      const parts = [nearStones(camera), began !== undefined && overRim(body, camera) ? ships?.show.own : undefined].filter((part) => part !== undefined);
+      return parts.length ? { emit: (stage) => { for (const part of parts) part.emit(stage); }, dispose: () => { for (const part of parts) part.dispose(); } } : undefined;
+    },
     toggle: () => { crew.toggle(); aside = false; },
     ships(again) {
       if (began !== undefined || wanted || !showIsOn(minute)) return;
@@ -111,7 +115,8 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       ground.robotBodies.splice(0, Infinity, ...bodies);
       return { layers: [{ mesh: ground, alpha: 1, floor }, ...(shell > 0 ? (["outside", "cavea", "plain"] as const).map((name) => ({ mesh: body.part(name)!, alpha: shell })) : [])], cavity: cavity ??= holeOf(body), ...signs };
     },
-    draw(camera, moment) {
+    draw(camera, moment, again) {
+      redraw = again;
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
       out = awning.out;
       cloth = awning.state; minute = moment.minute;
@@ -123,12 +128,14 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       return { models: meshes.map((mesh) => ({ ...model(mesh), ...(wet && (mesh === body.part("cavea") ? { first: SAND_CORNERS } : mesh === body.part("masts") && ROPES)) })), out: awning.out, moving: awning.moving || t !== undefined, ships: word, groundCut: scene?.groundCut };
     },
     people: (camera, now, open) => {
-      const t = open ? undefined : second(), inShow = ships && t !== undefined ? ships.show.people(camera, t) : [], stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
-      if (house && farHouse(camera)) return { poses: [], items: inShow };
+      const t = open ? undefined : second(), { items: inShow, crew } = ships && t !== undefined ? ships.show.people(camera, t, out, romans) : { items: [], crew: [] }, stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
       const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
       const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;
-      const stands = drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, now, emit, view, stir); } }, camera, (x, y, z) => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + HEAD, z))));
+      const hidden = (x: number, y: number, z: number, up = 0): boolean => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + up, z)));
+      romans = seatHouse(map, b, camera, now, stir, hidden, redraw, crew);
+      if (romans || house && farHouse(camera)) return { poses: [], items: inShow };
+      const stands = drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, now, emit, view, stir); } }, camera, (x, y, z) => hidden(x, y, z, HEAD));
       return inShow.length ? { poses: stands.poses, items: [...stands.items, ...inShow] } : stands;
     },
   };

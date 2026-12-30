@@ -1,8 +1,7 @@
 // The people of one body in one draw call, one row of numbers each.
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material } from "three";
-import type { Choice } from "./choice.ts";
 import type { Shown } from "./figure.ts";
-import type { Figure } from "./frame.ts";
+import type { Choice, Figure } from "./frame.ts";
 
 const PARTS = [["personAt", 4], ["personTurn", 4], ["personNow", 4], ["personThen", 4], ["personPart", 3]] as const;
 
@@ -38,7 +37,7 @@ export class Rows {
     for (const [name, a] of made) g.setAttribute(name, a);
   }
   begin(): void { this.count = 0; }
-  add(f: Figure, c: Choice, size: number, now: Shown, before: Shown, left: number, first: number, corners: number, bone = 0, scale = 1): void {
+  add(f: Figure, c: Pick<Choice, "inks">, size: number, now: Shown, before: Shown, left: number, first: number, corners: number, bone = 0, scale = 1): void {
     if (this.count * 4 >= this.inks.length) this.room(2 * this.count);
     const i = this.count++, k = i * 4, [at, turn, frames, then, part] = this.numbers as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array], { inks } = this;
     at[k] = f.x; at[k + 1] = f.y; at[k + 2] = f.z; at[k + 3] = f.unit;

@@ -32,6 +32,8 @@ export interface PeopleData {
   /** Two texels a bone and frame: turn, then place (32767 is 4 m). */
   readonly motion: Int16Array;
   readonly picture: Uint8Array; readonly zones: Uint8Array;
+  /** Frames at the end of the motions that a scene writes itself (live.ts). */
+  readonly live?: Range;
 }
 
 /** Things hang on two bones after the 65 of the body: in the hand and on the back. */
@@ -122,6 +124,17 @@ export async function readNear(bytes: Uint8Array): Promise<NearBody> {
     return out;
   };
   const normals = four(new Int8Array(corners * 4)), joints = four(new Uint8Array(corners * 4)), weights = four(new Uint8Array(corners * 4));
+  // The two atlas layouts have one eye disc each, shared by both eyes. Restrict it to the
+  // face as the other layout can have hair here. The fourth position component is free.
+  const [low, reach] = list["span"] as [number, number];
+  for (let i = 0; i < corners; i++) {
+    const k = i * 4;
+    if (joints[k] !== 54 || Math.abs(low + places[k]! * reach / 65535) > .054 ||
+        low + places[k + 1]! * reach / 65535 < 1.28 || low + places[k + 2]! * reach / 65535 < .039) continue;
+    const u = uv[i * 2]! / 65535, v = uv[i * 2 + 1]! / 65535;
+    const dx = (u - (v > .82 ? .1453 : .10437)) * 1856 / 1024, dy = v - (v > .82 ? .93193 : .71593);
+    if (dx * dx + dy * dy < .0585 ** 2) places[k + 3] = 65535;
+  }
   return { places, normals, uv, joints, weights, strands: four(new Uint8Array(corners * 4), !!list["tone"]), index, solid: list["body"] as number,
     span: list["span"] as [number, number], tone: list["tone"] as number[] | undefined, picture: part("picture"), folds: part("folds"), zones: part("zones") };
 }

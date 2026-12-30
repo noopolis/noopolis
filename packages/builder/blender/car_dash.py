@@ -239,6 +239,9 @@ def console(c):
     """The middle of the floor: tunnel, tray, gear lever in its boot, hand brake; and three pedals."""
     y, out = c.floor, []
     ends = [(.60, .125, .30), (.50, .125, .30), (.44, .118, .215), (.30, .110, .165), (.10, .096, .150), (-.02, .082, .150), (-.16, .078, .150), (-.38, .078, .140), (-.50, .078, .125), (-.52, .072, .110)]
+    ends = [(z + c.gear_z - .255, w, h) for z, w, h in ends]
+    if c.seat_x <= .355:
+        ends = [(z, min(w, c.seat_x - .313 + .15 * max(0, z - c.seat_z - .20)), h) for z, w, h in ends]
     rings = [[(p[0] * w / .10, y - .02 + (p[1] + .5) * (h + .02), z) for p in round_rect(.20, 1., .03, 4)] for z, w, h in ends]
     rings = [[(px, min(py, y + h), z) for px, py, z in ring] for ring, (_, _, h) in zip(rings, ends)]
     out.append(loft(rings, "car_plastic", 40).called("console"))
@@ -260,7 +263,7 @@ def console(c):
     wx, pz = c.wheel[0], c.pedal_z
     for name, dx, w, h, up in (("clutch", .115, .055, .050, .0), ("brake", .005, .060, .050, .0), ("gas", -.105, .042, .110, -.055)):
         px, py = wx + dx, y + .155 + up
-        arm = spline([(px, y + .42, pz + .13), (px, y + .30, pz + .10), (px, py + .02, pz + .025)], 9)
+        arm = spline([(px, min(c.wheel[1] - .27, y + .42), pz + .13), (px, y + .30, pz + .10), (px, py + .02, pz + .025)], 9)
         out.append(sweep(arm, [(.004, .008), (-.004, .008), (-.004, -.008), (.004, -.008)], "car_rubber").called(name + " pedal"))
         pad = box((w, h, .012), .004, "car_rubber", 2)
         ribs = [box((w - .012, .0035, .004), .001, "car_rubber", 1).at(0, k * .011, -.007) for k in range(-int(h / .028), int(h / .028) + 1)]

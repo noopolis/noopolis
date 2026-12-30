@@ -1,6 +1,6 @@
 // Roof covers drawn by the scene shader on plain model triangles: clay pantiles, glazed black pantiles, slate, zinc
 // with standing seams and bitumen, laid in courses up each plane. A roof vertex carries its cover and its plane's lay
-// in its colour, two for each step over a channel's value (higher tags carry per-face finishes): the cover in red,
+// in its colour, two for each step over a channel's value (higher tags carry per-face finishes, with the way of their grain): the cover in red,
 // the way the plane rises in green (256 steps round) and how steeply in blue (32 steps a unit). So a backdrop tile's
 // roofs need no extra floats and no draw of their own, and every triangle of a plane lays its courses alike. The
 // courses fade to the plain colour where they would shrink under a few pixels. Plain strings and numbers: no three.js
@@ -24,7 +24,7 @@ export function roofInk([r, g, b]: readonly [number, number, number], { cover, g
 export function readRoofInk([r, g, b]: readonly [number, number, number]): [[number, number, number], RoofLay | undefined] {
   if (r < 1.5) return [[r, g, b], undefined];
   const cover = Math.floor(r / 2) as RoofCoverId, way = Math.floor(g / 2), steep = Math.floor(b / 2), angle = way / TURN * 2 * Math.PI;
-  if (cover > RoofCover.tegula) return [[r - 2 * cover, g, b], undefined];
+  if (cover > RoofCover.tegula) return [[r - 2 * cover, g - 2 * way, b - 2 * steep], undefined];
   return [[r - 2 * cover, g - 2 * way, b - 2 * steep], { cover, gx: Math.cos(angle) * steep / SLOPE, gz: Math.sin(angle) * steep / SLOPE }];
 }
 
@@ -67,14 +67,6 @@ vec3 cityRoof(vec3 base){
 
 export const roofCoverChunk = `flat in float roofCover;
 flat in vec2 roofLay;
-uniform sampler2D roofPhotoMap0;
-uniform sampler2D roofPhotoMap1;
-uniform sampler2D roofPhotoMap2;
-uniform sampler2D roofPhotoMap3;
-uniform sampler2D roofPhotoMap4;
-uniform sampler2D roofPhotoMap5;
-uniform vec4 roofPhotoFrames[6];
-uniform float roofPhotoFades[6];
 ${cityRoofChunk}
 float roofHash(vec2 c){
   vec3 h=fract(vec3(c.xyx)*vec3(.1031,.1030,.0973));
@@ -86,6 +78,15 @@ float roofNoise(vec2 q){
   vec2 i=floor(q),f=fract(q),w=f*f*(3.-2.*f);
   return mix(mix(roofHash(i),roofHash(i+vec2(1.,0.)),w.x),mix(roofHash(i+vec2(0.,1.)),roofHash(i+1.),w.x),w.y);
 }
+#ifdef ROOF_PHOTOS
+uniform sampler2D roofPhotoMap0;
+uniform sampler2D roofPhotoMap1;
+uniform sampler2D roofPhotoMap2;
+uniform sampler2D roofPhotoMap3;
+uniform sampler2D roofPhotoMap4;
+uniform sampler2D roofPhotoMap5;
+uniform vec4 roofPhotoFrames[6];
+uniform float roofPhotoFades[6];
 // Samples up to 6 whole-house roof photo tiles (each house belongs to exactly one tile inside its padded box,
 // so no tile border ever cuts through a roof). Strictly gated off vertical walls (nY <= 0.22).
 vec4 sampleRoofPhoto(vec3 p,float nY){
@@ -237,6 +238,10 @@ vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,floa
   if(w<=.001)return matShaded;
   return mix(matShaded,baseShaded,w);
 }
+#else
+vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,float near,float s,float t,float fs,float ft){return proc;}
+vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,float cover,float shadowVis){return matShaded;}
+#endif
 // A roof's colour at p: courses up the slope (s, along it) and tiles across it (t).
 vec3 roofSurface(vec3 base,vec3 p,float cover,float nY){
   float tilt=length(roofLay);

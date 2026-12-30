@@ -3,6 +3,7 @@
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
+import { leafNightChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
@@ -74,6 +75,8 @@ void main(){
     p=vec3(turn.x*axis.x-turn.y*axis.z,axis.y,turn.y*axis.x+turn.x*axis.z);
     p+=width*(position.x*right+top*(position.y-.5)*up);
     uv=position.xy+vec2(.5,0.);
+    vec3 petals=unpackInk(itemPaletteA.z);
+    if(farPicture>.5 && petals.b>petals.g+.004) paint=petals;
     if(farPicture>.5) farAt=farCells(face,position.x*right+(position.y-.5)*up,turn);
   }else{
     vec3 point=treePoint(position,itemDeformation,itemGait);
@@ -125,6 +128,7 @@ ${foliageCutChunk}
 #ifndef TREE_DEPTH
 uniform vec3 daylightGain;
 uniform float nightGlow;
+uniform float streetNight;${leafNightChunk}
 ${sunFragmentChunk()}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -147,10 +151,11 @@ void main(){
 #else
     vec3 c=foliageColour(picture,paint,bark,mask,face);
     if(nightGlow>0.){
-      c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+      c=mix(c,mask.x<3.5 && mask.z>.5 ? leafNight(c) : woodNight(c),nightGlow);
       c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
-    fragColor=vec4(skyTint(c),mask.x<3.5 ? LEAF_TONES : 1.);
+    // Without this the picture pass lifts pale bark in the shade to one grey, and its relief is gone.
+    fragColor=vec4(skyTint(c),mask.x<3.5 ? LEAF_TONES : 1.+(LEAF_TONES-1.)*paleBark(paint));
 #endif
     return;
   }
@@ -158,7 +163,7 @@ void main(){
   bool leaf=mask.x>.5;
   if(card && farPicture>.5){
     vec4 picture=farPictureAt();
-    leaf=mask.z>.5 && picture.a>(mask.z<1.5 ? .7 : .42);
+    leaf=mask.z>.5 && picture.a>(mask.z<1.5 && petal(paint)<.5 ? .7 : .42);
     float wood=mask.z<.5 ? picture.r : picture.g;
     if(!leaf && wood<.17) discard;
 #ifdef TREE_DEPTH
@@ -166,7 +171,7 @@ void main(){
 #else
     vec3 c=farColour(leaf,leaf ? picture.b*2. : wood,paint,bark);
     if(nightGlow>0.){
-      c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+      c=mix(c,leaf ? leafNight(c) : woodNight(c),nightGlow);
       c+=(leaf ? paint*picture.b : bark*wood)*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
     fragColor=vec4(skyTint(c),leaf ? LEAF_TONES : 1.);
@@ -229,8 +234,8 @@ void main(){
   }
   vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
   // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
-  // green in it. Lamps still light the leaves next to them.
-  if(detailed && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+  // green in it (leafNight). Lamps still light the leaves next to them.
+  if(detailed && nightGlow>0.) c=mix(c,leaf ? leafNight(c) : woodNight(c),nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif

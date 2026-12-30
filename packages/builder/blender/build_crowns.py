@@ -1,5 +1,5 @@
 """Grow the trees of the Detailed look: src/worlds/shared/three/trees/grown.
-python3 blender/build_crowns.py <scans> <out folder> elm,linden,plane   (numpy, scipy, Pillow; basisu 2.50 on PATH)
+python3 blender/build_crowns.py <scans> <out folder> elm,linden,plane,cherry,chestnut,oak,birch   (numpy, scipy, Pillow; basisu 2.50 on PATH)
 Writes a file for each kind (skeletons and twigs) and foliage.ktx2: leaves, bark and far sheet of each kind, and after the
 elm's leaves the bare twigs that all kinds share. trees/AGENTS.md names the scans."""
 import sys, json, struct, subprocess, os, glob
@@ -36,18 +36,19 @@ def tree(form, seed):
     c = np.zeros(len(cards), dtype=[("p", "<i2", 3), ("d", "i1", 2), ("n", "i1", 2), ("s", "u1"), ("o", "u1")])
     c["p"] = np.round(cards[:, :3] / top / REACH * 32767); c["d"], c["n"] = octo(cards[:, 3:6]), octo(cards[:, 6:9])
     c["s"] = np.round(cards[:, 9] / top * 255 / .12); c["o"] = np.round(np.clip(sky, 0, 1) * 255)
-    chains = [simple(b, p, r) for b in branches(p, parent, r, .0165)]
+    chains = [simple(b, p, r) for b in branches(p, parent, r, form.get("thin", .0165))]
     n = np.concatenate([[(*p[i], min(r[i], r[b[1]] * 1.15) if k == 0 and b[0] else r[i]) for k, i in enumerate(b)] for b in chains])
     w = np.zeros(len(n), dtype=[("p", "<i2", 3), ("r", "<u2")]); w["p"] = np.round(n[:, :3] / top / REACH * 32767); w["r"] = np.round(np.clip(n[:, 3] / top / .05, 0, 1) * 65535)
     return c.tobytes() + w.tobytes(), dict(twigs=len(c), chains=[len(b) for b in chains])
 def birch():
-    """White bark with short dark lines across it and black cracked fields: the fields are the furrows of Bark001."""
+    """White bark that peels in bands, with thin dark lines across it and few black cracked scars: these are the furrows of Bark001."""
     rng, n = np.random.default_rng(8), 512; old = picture("Bark001")
-    smooth = lambda a, s: (lambda g: (g - g.mean()) / g.std())(gaussian_filter(a, s, mode="wrap"))
-    field = np.clip((smooth(rng.normal(size=(n, n)), (30, 22)) - .95) / .5, 0, 1)
-    lines = np.clip((smooth(rng.normal(size=(n, n)), (1.3, 11)) - 1.75) / .5, 0, 1)
-    tone = .56 + .02 * smooth(rng.normal(size=(n, n)), (2, 26)); tone = tone * (1 - .62 * lines); tone = tone * (1 - field) + old[..., 2] * .34 * field
-    relief = old[..., :2] * field[..., None] + .5 * (1 - field[..., None]); return np.dstack([relief, np.clip(tone, 0, 1), np.ones((n, n))])
+    noise = lambda *size: (lambda g: (g - g.mean()) / g.std())(gaussian_filter(rng.normal(size=(n, n)), size, mode="wrap"))
+    rough = noise(5, 7); scar = np.clip((noise(14, 34) + .45 * rough - 1.75) / .35, 0, 1)
+    lines = np.clip((noise(1.2, 16) + .25 * noise(2, 3) - 1.75) / .5, 0, 1) * np.clip(.6 + .5 * noise(40, 40), 0, 1)
+    peel = noise(2.5, 40); tone = (.56 + .022 * noise(2, 26) + .02 * peel) * (1 - .6 * lines); tone = tone * (1 - scar) + old[..., 2] * .36 * scar
+    relief = np.dstack([np.full((n, n), .5), np.clip(.5 + .54 * np.gradient(peel, axis=0), 0, 1)])
+    relief = old[..., :2] * scar[..., None] + relief * (1 - scar[..., None]); return np.dstack([relief, np.clip(tone, 0, 1), np.ones((n, n))])
 def picture(name, patches=False):
     """R, G: relief, B: lightness, A: how much of it wears the bark's first colour. The rest is the fresh bark of a plane."""
     first = lambda *keys: next(f for k in keys for f in glob.glob(f"{SCANS}/{name}/*{k}*") if f[-3:] in ("png", "jpg"))
@@ -64,8 +65,12 @@ def kind(name):
     print(name, len(body), [(t[1]["twigs"], len(t[1]["chains"]), sum(t[1]["chains"])) for t in trees], flush=True)
     leaves = spray.scans(f"{SCANS}/{form['scan']}")
     sheets = [spray.sheet_of(leaves, 5, **form["twig"]), birch() if form["bark"] == "birch" else picture(form["bark"], form.get("patches", False)), far.sheet(form, form["seeds"], leaves)]
+    # Two kinds may wear one bark picture: it belongs to the first of them.
+    if "leaves_of" in form: sheets[0] = None
+    if "flowers" in form: sheets += [spray.sheet_of(leaves, 5, **form["flowers"]), far.sheet(form, form["seeds"], leaves, "flowers")]
+    if any(k != name and KINDS[k]["bark"] == form["bark"] for k in sys.argv[3].split(",")[:sys.argv[3].split(",").index(name)]): sheets.pop(1)
     if name == "elm": sheets.insert(1, spray.sheet_of(leaves, 5, bare=True, **form["twig"]))
-    return sheets
+    return [s for s in sheets if s is not None]
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     with Pool(3) as pool: layers = sum(pool.map(kind, sys.argv[3].split(",")), [])

@@ -4,11 +4,16 @@ import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
 import type { CitySurveyTile } from "../layout/city-map-survey.ts";
+import * as resort from "./doral-parts.ts";
 import { layPart, type LampField, type LightMap } from "../../../shared/three/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { unmappedLamps } from "./city-street-light.ts";
 import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
 
 const survey = vi.hoisted(() => ({ tiles: [] as [string, unknown][] }));
 vi.mock("./city-survey.ts", async (original) => ({ ...await original<object>(), surveyedTiles: () => survey.tiles as [string, CitySurveyTile][] }));
+
+vi.mock("./doral-parts.ts", async (original) => { const parts = await original<typeof resort>(); return { ...parts, doralDrawing: vi.fn(parts.doralDrawing) }; });
 
 const real = cityMap("amsterdam");
 // A house whose outline runs counter-clockwise, its front edge (0) facing -z.
@@ -117,8 +122,50 @@ describe("the lamps of the street tiles", () => {
   const lightAt = ({ frame: [l, n, w, d], data, width, height }: LampField, x: number, z: number): number =>
     data[(Math.floor((z - n) / d * height) * width + Math.floor((x - l) / w * width)) * 4 + 2]!;
 
+  it("are assumed along the streets of a city whose map knows few, and nowhere near one it knows", () => {
+    const tokyo = cityMap("tokyo"), streets = tokyo.ways.filter(({ kind }) => kind === "main").slice(0, 40), few: CityMap = Object.assign(Object.create(tokyo), { ways: streets, rails: [] });
+    const all = (known: Point2[]): Point2[] => { const steps = unmappedLamps(few, known); for (;;) { const step = steps.next(); if (step.done) return step.value; } };
+    const free = all([]), known = free[0]!;
+    expect(free.length).toBeGreaterThan(10);
+    const left = all([known]);
+    expect(left.length).toBeLessThan(free.length);
+    for (const [x, z] of left) expect(Math.hypot(x - known[0], z - known[1])).toBeGreaterThan(12);
+    const steps = unmappedLamps(map, []);
+    expect(steps.next()).toEqual({ done: true, value: [] });
+  });
+
+  it("include the resort's own in Doral once its drawing is in", () => {
+    const doral: CityMap = Object.assign(Object.create(cityMap("doral")), { bounds: [-20, 20, -20, 20], buildings: [], buildingsNear: () => [], furniture: [], ways: [] });
+    const near = (): number => lightAt(run(bakeLight(doral, new Map()).lamps!.all()), 5, 5);
+    const drawing = vi.mocked(resort.doralDrawing);
+    drawing.mockReturnValue(undefined);
+    expect(near()).toBe(0);
+    drawing.mockReturnValue({ nightGlows: (glow: (x: number, z: number, reach: number, peak: number) => void) => glow(5, 6, 3, 90) } as never);
+    expect(near()).toBeGreaterThan(60);
+    drawing.mockRestore();
+  });
+
+  it("stay out of a station hall up to the feet of its vault, wherever its outline crosses the grid", () => {
+    // A hall that stands askew, so that its edges cross the grid at every place.
+    const turn = ([x, z]: Point2): Point2 => [x * .86 - z * .51, x * .51 + z * .86], ring = ([[-12, -5], [12, -5], [12, 5], [-12, 5]] as Point2[]).map(turn);
+    const hall: MapBuilding = { ...house, shed: true, rings: [ring], centre: [0, 0], box: [-13, 13, -11, 11] };
+    const steps = bakeLight({ ...map, buildings: [hall], furniture: [] }, new Map()).lamps!.all();
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { data, width, height, frame: [l, n, w, d] } = step.value;
+    // What the shader reads: the four spots round a point, blended.
+    const sky = (at: Point2): number => {
+      const [x, z] = turn(at), u = (x - l) / w * width - .5, v = (z - n) / d * height - .5, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j;
+      const spot = (a: number, b: number): number => data[((j + b) * width + i + a) * 4 + 3]!;
+      return (spot(0, 0) * (1 - s) + spot(1, 0) * s) * (1 - t) + (spot(0, 1) * (1 - s) + spot(1, 1) * s) * t;
+    };
+    for (let x = -11; x <= 11; x += .3) for (const z of [-5, 0, 5]) expect(sky([x, z])).toBe(0);
+    expect(sky([0, 9])).toBe(64);
+  });
+
   it("shine out of a gate on its own side only", () => {
     const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };
+    deep.buildingsNear = () => deep.buildings;
     const field = run(bakeLight(deep, new Map()).lamps!.all());
     expect(lightAt(field, 1.5, -1.5)).toBeGreaterThan(60);
     expect(lightAt(field, 1.5, 5.6)).toBe(0);

@@ -20,9 +20,9 @@ export const SITS = { x: .42, z: .6 } as const;
 const lift = (x: number, from: number, to: number): number => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t; };
 const keelAt = (x: number): number => -HULL.draught + lift(-x, 3.4, 6.25) * 1.15 + lift(x, 4.6, 6.2) * .22;
 const railAt = (x: number): number => RAIL + lift(-x, 2.6, 6.25) * .75 + lift(x, 3, 6.2) * .42;
-const beamAt = (x: number): number => HALF * Math.max(.02, 1 - Math.abs(x / 6.2) ** 3) ** .8;
+export const beamAt = (x: number): number => HALF * Math.max(.02, 1 - Math.abs(x / 6.2) ** 3) ** .8;
 /** A point of the side: `t` from the keel (0) to the rail (1), `out` metres off the planks. */
-function sideAt(x: number, t: number, side: number, out = 0): P {
+export function sideAt(x: number, t: number, side: number, out = 0): P {
   const a = t * Math.PI / 2, keel = keelAt(x);
   return [x, keel + (railAt(x) - keel) * (1 - Math.cos(a)) ** 1.05, side * (beamAt(x) * Math.sin(a) ** .75 + out)];
 }
@@ -94,7 +94,8 @@ function drawEnds(m: Sink): void {
   }
 }
 
-const STEER: P = [-4.75, 1.32, 1.12];
+/** Where the oars of the helm turn. */
+export const STEER: P = [-4.75, 1.32, 1.12];
 /** One oar as drawn: level, square to the ship, its middle at the port. */
 function drawOar(m: Sink, [x, y, z]: P, side: number, inside: number, long: number, blade: number): void {
   const at = (d: number, dy = 0): P => [x, y + dy, z + side * d];

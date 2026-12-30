@@ -2,7 +2,7 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
-import type { Object3D, WebGLRenderer } from "three";
+import type { Camera, Object3D, RawShaderMaterial, WebGLRenderer } from "three";
 import type { CityPlates } from "@noopolis/model";
 import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
@@ -59,6 +59,7 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
   // Throws no sun shadow.
   shadeless?: boolean;
   // Changes when the model is another one, so the sun's shadows are drawn again.
@@ -69,6 +70,7 @@ export interface BodyBatch {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
 }
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
@@ -173,6 +175,7 @@ export interface BackdropDraw {
   facadeMode?: number;
   ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
@@ -291,6 +294,11 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
+  flat?: {
+    mask(id: string, holder: Object3D): void;
+    emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;
+    prime?(renderer: WebGLRenderer, camera: Camera): void;
+  } | undefined;
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
   reach: number;

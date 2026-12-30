@@ -2,6 +2,7 @@ import { nightStreetLife, venueStands } from "./night-street-life.ts";
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
+import { linenView } from "./street-linen-view.ts";
 import { streetPhones } from "./street-phones.ts";
 import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
@@ -79,10 +80,9 @@ export interface StreetLive {
   dispose(): void;
 }
 export { countRecordedCohortWalkers };
-
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity), !!city.mapCity), lookup = streetLocator(city, project, resolve, deferred);
-  const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
+  const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project), linen = linenView(project, lookup);
   let pendingGuests: Promise<void> | null = null;
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
@@ -193,7 +193,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const still = !cohort && !agent.moving && !agent.offstage;
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
-        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
+        const phase = home ? phones.note(agent.id, linen.routine.housePhase(home, minute, agent.id)) : "day";
         const pending = anchor?.offstage && anchor.pending;
         const previous = still && !pending && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
@@ -210,9 +210,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (anchor && !pending) {
-          const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute) : officeSeatSpot(anchor, pose.scale ?? scale);
+          const spot = home && !agent.place?.includes("/") ? linen.routine.houseSpot(home, agent.id, minute) : officeSeatSpot(anchor, pose.scale ?? scale);
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot, home && minute !== undefined && tick !== undefined
-            ? homeRequest(lookup, home, agent.id, agent.place, minute, tick, layer.frame?.tickSeconds ?? 60, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1)
+            ? homeRequest(linen.routine, home, agent.id, agent.place, minute, tick, layer.frame?.tickSeconds ?? 60, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1)
             : officeTripRequest(agent, locate, scale));
         }
         const step = walkGait.sample(agent.id, pose, tick);
@@ -333,23 +333,24 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return undergroundStationRiders(underground, poses, vehicleTraffic, scale, layer.frame?.renderTick ?? 0, maxDepthMetres).length;
     },
     traffic(overlay, camera, selectedId, stationStands = true) {
-      const floor = overlay?.inside?.index;
-      const openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
+      const floor = overlay?.inside?.index, openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
       const maxDepthMetres = openUnderground && overlay?.inside?.base !== undefined
         ? (openUnderground.surfaceY - overlay.inside.base) * CITY_UNIT + 0.8
         : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
+      linen.open(overlay, camera, layer.frame, interior);
       visitors?.(interior, layer.frame, (overlay?.amount ?? 0) > .5 ? overlay?.id : undefined, floor);
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
+      const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,
           parkedAt: layer.frame.parkedAt,
           flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, ...road,
+          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, library: !!library, ...road,
         }, visibleGroundBounds(camera, ROAD_Y, 16), road.tick, scale, architecture)
         : vehicleTraffic;
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
@@ -363,7 +364,6 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
       const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings);
-      const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
       const prepared = walkers.prepare({
         camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
