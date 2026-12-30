@@ -206,3 +206,55 @@ it("pairs both selected topics without using up the second reminder or pinning a
   expect(recall()).not.toContain(first);
   expect(recall()).not.toContain("Still nothing.");
 });
+
+function afterTrip(reply = "Yeah, both.") {
+  const { world, view, agents, where, clock, autonomy } = setup();
+  const spec = agents.find(s => s.id === "lucia");
+  if (!spec) throw Error("Missing actor");
+  const question = "Want me to grab flour while I'm out? Coffee too?";
+  const step = (tick: number) => {
+    clock.minute = 480 + Math.floor(tick / 60);
+    clock.time = clockTime(clock.minute);
+    Object.assign(view, { tick, simTimeSec: 28800 + tick, simSecondsPerTick: 1 });
+    world.speech.advance();
+  };
+  step(5);
+  world.speak("lucia", question, "normal", "diego");
+  step(12);
+  world.speak("diego", reply, "normal", "lucia");
+  step(55);
+  const heard = world.of("lucia").heard.at(-1);
+  if (!heard) throw Error("Missing answer");
+  heard.read = true;
+  logWake(world, "lucia", 55, "Diego Ruiz said: “" + reply + "”", [heard]);
+  where.lucia = { moving: false, place: "shop" };
+  step(842);
+  const recall = () => recentExperience(world, spec.id, view.minute);
+  return { world, where, question, reply, heard, spec, view, recall, autonomy };
+}
+
+it("carries the context of an answer recalled from another place into the shop in both prompt formats", async () => {
+  const { question, reply, world, view, recall, spec, autonomy } = afterTrip();
+  const parts = wakeParts(world.wakeInput("lucia", { posts: [], messages: 0, reach: [] }));
+  const situation = groundedSituation(parts, world, spec, view);
+  await autonomy.enrichWake(spec, parts, "", "");
+  const expected = "08:00 you asked Diego Ruiz “" + question + "” | 08:00 you heard Diego Ruiz at Vega Flat say “" + reply + "”";
+  for (const text of [recall(), situation, autonomy.formatDeltaWake(spec, parts, "", true)]) expect(text).toContain(expected);
+  expect(recentExperience(world, "nico", view.minute)).not.toContain(question);
+  const both = afterTrip("Yes, please.");
+  expect(both.recall().split(both.question)).toHaveLength(2);
+  expect(both.recall().split(both.reply)).toHaveLength(2);
+});
+
+it("does not add an earlier question for an unread, indirect, incomplete or cross-session answer", () => {
+  for (const mode of ["unread", "indirect", "partial", "reset", "different", "truncated"]) {
+    const { question, heard, world, where, recall } = afterTrip(mode === "truncated" ? "A long sentence. ".repeat(7) : undefined);
+    if (mode === "unread") heard.read = false;
+    if (mode === "indirect") heard.called = false;
+    if (mode === "partial") heard.band = "partial";
+    if (mode === "reset") world.log("session", { session: 2 });
+    if (mode === "different") heard.speaker = "A different person";
+    if (mode === "truncated") where.lucia = { moving: false, place: "park" };
+    expect(recall(), mode).not.toContain(question);
+  }
+});

@@ -80,7 +80,7 @@ function conversations(world: World, id: string, minute: number, errand: boolean
   const known = world.of(id).heard.filter(e => e.read && e.band === "clear" && ago(minute, e.minute) <= (errand && e.called ? 180 : 60));
   const replies = known.filter(e => e.called && ago(minute, e.minute) > 0
     && (agreement.test(e.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(e.text))).slice(-2);
-  const visited = new Map<string, number>(), encounters: string[] = [];
+  const visited = new Map<string, number>(), encounters: { text: string; line?: HeardLine }[] = [];
   const current = world.placeOf(id)?.id;
   for (const e of known.slice().reverse()) {
     const passing = e.place.startsWith("passing:");
@@ -90,18 +90,26 @@ function conversations(world: World, id: string, minute: number, errand: boolean
     // The final line of a visit is often a goodbye. Keep the preceding exchange during an errand.
     if (!at || count >= (errand && !passing ? 2 : 1)) continue;
     visited.set(pair, count + 1);
-    const quote = replies.includes(e) ? "" : " say “" + e.text.slice(0, errand ? 180 : 105) + "”";
-    encounters.push(clockTime(e.minute) + " you heard " + e.speaker + (passing ? " " : " at ") + at + quote);
+    const shown = replies.includes(e) ? "" : e.text.slice(0, errand ? 180 : 105);
+    const text = clockTime(e.minute) + " you heard " + e.speaker + (passing ? " " : " at ") + at
+      + (shown ? " say “" + shown + "”" : "");
+    // Keep the original selection and order. A location-only reminder or
+    // shortened quote cannot support a second pairing.
+    encounters.push({ text, ...(!passing && shown && shown === e.text && { line: e }) });
     if (encounters.length === (errand ? 6 : 4)) break;
   }
   const linked = earlierExchange(world.of(id), replies, world.seconds(), presenting);
-  const paired = replies.flatMap(e => {
-    const question = ownQuestion(world, id, e);
-    const quote = clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”";
-    if (!question || linked.includes(question.note) || remarks.some(r => r.includes("“" + question.text + "”"))) return [quote];
+  const included = new Set<string>();
+  function pair(quote: string, line?: HeardLine) {
+    const question = line && ownQuestion(world, id, line);
+    if (!question || included.has(question.note) || linked.includes(question.note)
+      || remarks.some(r => r.includes("“" + question.text + "”"))) return [quote];
+    included.add(question.note);
     return [question.note, quote];
-  });
-  return [...(linked ? [linked] : []), ...paired, ...encounters.reverse()];
+  }
+  const paired = replies.flatMap(e => pair(clockTime(e.minute) + " " + (e.speaker ?? e.who)
+    + " said to you “" + e.text.slice(0, 145) + "”", e));
+  return [...(linked ? [linked] : []), ...paired, ...encounters.reverse().flatMap(e => pair(e.text, e.line))];
 }
 
 /** Re-anchor across long pauses, changes of room, and compressed model history. Common to both clients.
