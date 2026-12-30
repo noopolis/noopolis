@@ -17,6 +17,8 @@ Use all 13 people with `gemini-4-hydrogen-low` on the same local endpoint. Set a
 - **Secondary comparisons.** Report physically linked speech timing, meal overlap, actual pickups, interrupted tasks, empty responses and observed checkout progress where available. Inspect examples most likely to overturn the aggregate reading. Do not optimize for talk, speed, purchases, agreement or a specific storyline.
 - **Independent reading.** For each of the four pairs give one public action and speech view and one speech-only view to two fresh model reviewers each, counterbalancing order within the view. Conceal versions and scores. Keep ties, objections and splits. Compare the two repetitions before making any directional claim. Reviewers share a model family. There are only two sampled outcomes per setting and no estimate of human preference.
 
+See [the results and revised checks](interaction-repeats.md) for the repetitions.
+
 ## Recreating the inputs
 
 Use [the live comparison flags](interaction-calibration.md#running-a-live-comparison) with the values above. Export once from a generated V22 registry at `c556b337a` and use that same folder as the first argument after `run` for both versions. The legacy binary lacks `--provider-wait-sec`. That option only affects waiting for the endpoint on the host.

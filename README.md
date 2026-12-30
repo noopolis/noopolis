@@ -56,7 +56,8 @@ Use `noopolis eval <run-dir>` for those checks. The older `noopolis grade`
 command reports a dialogue heuristic. Neither score measures a percentage
 of human realism. The [Almagro study](docs/interaction-results.md) and
 [follow-up trials](docs/interaction-trials.md) compare the minute-by-minute
-evidence with independent observations.
+evidence with independent observations. The [repeated comparisons](docs/interaction-repeats.md)
+keep both the frozen scores and later findings.
 
 The editable design is in `noopolis.json`. Group memberships connect residents
 to their homes and daytime places. Agent trips store their destinations, times
