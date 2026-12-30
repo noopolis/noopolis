@@ -152,6 +152,11 @@ describe("carved people", () => {
   it("switches at the detached monument in metres, independent of the building origin", async () => {
     const kit = await library(), load = vi.fn(async () => kit);
     const mesh = (await read("konzerthaus")).scene.children[0] as Mesh;
+    const portraits = new Set(["poet", "lyre", "drama", "scroll", "tablet"]);
+    const places = mesh.userData["casts"] as [string, ...number[]][];
+    const fountain = places.filter(([name]) => portraits.has(name));
+    expect(fountain.map(([name]) => name).sort()).toEqual([...portraits].sort());
+    expect(fountain.every(site => site[4]! > 52)).toBe(true);
     const eye = [0, 1.6, .6, 1];
     mesh.matrixWorld.makeScale(.416, .416, .416);
     const mat = new RawShaderMaterial({ uniforms: { castNormal: { value: null }, castEye: { value: null } } });
@@ -165,7 +170,7 @@ describe("carved people", () => {
     sync();
     const figures = mesh.children[0] as Mesh;
     expect(figures.visible).toBe(true);
-    const count = ["poet", "lyre", "drama", "scroll", "tablet"].reduce((n, k) => n + kit.poses.get(k)!.index!.count, 0);
+    const count = [...portraits].reduce((n, k) => n + kit.poses.get(k)!.index!.count, 0);
     expect(figures.geometry.drawRange.count).toBe(count);
     eye[0] = (54.5 + 35) * .416;
     sync();

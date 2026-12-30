@@ -19,7 +19,7 @@ export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: num
   ["stone", 0.80, 0.735, 0.62], ["column", 0.785, 0.727, 0.625], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
   ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
-  ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.30, 0.47, 0.42],
+  ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.40, 0.47, 0.48],
   ["marble", 0.86, 0.85, 0.82], ["grille", 0.135, 0.145, 0.165], ["mask", 0.83, 0.82, 0.80],
   ["tablet", 0.84, 0.83, 0.80], ["veined", 0.78, 0.78, 0.76],
 ];
@@ -191,9 +191,13 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c=kind==RIB?c*(.82+.3*run):mix(c*.62,mix(c*1.25,PAINT[RIB],.45),smoothstep(.45,1.,run*.65+patch_*.45));
     shine=.12;
   }else if(kind==VERDIGRIS){
-    float worn=noise(vOwn.xz*2.4+vOwn.y*3.1);
-    c=mix(c*.55,c*1.12,smoothstep(.25,.75,worn));
-    shine=.1;
+    // Dark bronze in the recesses. The exposed edges carry a pale, mottled blue-green patina.
+    vec2 sampleOnMetal=vec2(dot(vOwn.xz,vec2(.73,.68)),vOwn.y);
+    float crust=noise(sampleOnMetal*4.6)+.52*noise(sampleOnMetal*17.)+.31*noise(sampleOnMetal*48.);
+    float patina=smoothstep(.52,1.22,crust+.31*n.y);
+    c=mix(vec3(.215,.225,.215),c*1.31,patina);
+    c*=.81+.28*noise(sampleOnMetal*vec2(71.,36.));
+    shine=.16;
   }else if(kind==ROOF){
     c*=.92+.12*noise(wall*1.3);
     c*=1.-.2*joint(wall.x/.62,.02);
