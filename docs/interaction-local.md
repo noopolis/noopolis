@@ -200,3 +200,79 @@ Run `pnpm --silent eval:exchanges --reserved`. In isolation, every one of 36,808
 V74 (`7e45b4451`) keeps the same one-decision protocol. A buyer previously had zero of the 23 stocked fixture products available through that protocol. Each can now be chosen from its own shelf and placed in the basket. A clerk can name a product and person for a reservation. A request to go together can include a nearby companion and still requires the usual agreement. These are controlled world checks. They do not show a simulated buyer made a purchase.
 
 The same mode previously described combining actions and gave a duration example unavailable on some objects. General instructions with the name Ada and no extra profile fields shrank from 4,826 to 828 characters. The person's role, goal, story, voice, inner tensions, contacts and cognition hint stay in place. The profile age, if supplied, is explicit. Native tool sessions use the earlier instructions.
+
+## Development readings of V74 and V75
+
+All four readings still preferred V70 in each comparison. V74 had more talk and V75 had more quiet. Neither recording showed a timed household task. Both failed the solo speech check. The labels below use a fresh six-minute replay of the first sealed recording for each build.
+
+| Six-minute observation | V74 | V75 |
+| --- | ---: | ---: |
+| Decisions, including waits and observations | 126 | 61 |
+| Waits, observations | 6, 1 | 19, 0 |
+| Rejected commands / explicit results | 1 / 131 | 0 / 62 |
+| Spoken lines | 106 | 40 |
+| Normal speech with clear, partial only, voice only, or no receipt | 87, 14, 1, 3 | 38, 1, 0, 1 |
+| Reused wording / opportunities | 41 / 85 | 12 / 29 |
+| Whole lines | 23 | 6 |
+| Repeated pairs / opportunities | 12 / 33 | 3 / 15 |
+| Matches across speakers in one room / opportunities | 10 / 54 | 3 / 31 |
+| Matches after hearing words in any room / opportunities | 14 / 78 | 3 / 29 |
+
+In V74, Vale really got to the store. At 09:22:53 she addressed Martín, who was absent. Nico heard her across two shop zones, got the words at 09:23:03 and repeated them back verbatim at 09:23:08. Talk about milk continued past 09:24:12. Looking only for unheard speech or matching room identifiers misses this exchange. In another household Bruno brought up crayons again after nearly four minutes.
+
+The [replay across rooms](../packages/model/src/measure/shared-wording.ts) requires a six-word sequence from a different speaker, verified as present in the later speaker's prompt. Require the two utterances to start at most 30 seconds apart, in order. Reject ambiguous line IDs. V74 had five matches across rooms. Two matches involved a line addressed to a third party, one with no recorded receipt for that addressee. In 63 earlier runs there were three matches across 1,979 opportunities, one across rooms, one directed to a third party and no missing target receipt. At 09:48:49–09:49:11 in the V60 shop clip, Bruno attributes the cutlery location to his mother. In the longer delivery clip at 11:04:03–18, Lucía reinforces Diego's plan to Alma. Both are useful reasons to repeat something.
+
+V75 (`bd2f5b9bc`) puts the current place, visible people in speaking range, overlapping voices and identity next to the choice. At 09:20:13 Tomás greeted Lucía despite her absence. There was no explicit recipient field. Rosa's apparent self-talk seemed reasonable to the readers. They also credited Diego engaging with Alma, then noticed the same idea returning. Nobody spoke during 09:22 or 09:23. After a 141-second gap in spoken lines, Tomás and Bruno reused earlier wording. In V70, different actions around a cup and a report helped distinguish people and gave them something to come back to.
+
+## Who is called
+
+A [spoken name](../packages/builder/scripts/society-spoken-address.ts) can be a call, a report, a possessive or part of a quotation. The recipient field stays explicit. A title such as Dad must have a unique corresponding relationship. Both simulation drivers use the same authored family information. There is no inference from age, proximity or surname.
+
+Two blind readers in opposite orders marked 122 distinct speaker, listener and line combinations. They agreed on all 122. The source was 1,331 clear, untargeted, non-passing line and listener combinations with known fixture actors from the 63 earlier runs and V70–V74. The sample included all 61 distinct changed cases from 67 changed classifications, and 61 controls containing names. Of the controls, 40 retained a call and 21 retained a mention. The change was selected using these cases and the readers share a model family.
+
+| Classification on this selected sample | True calls / 60 | False calls / 62 |
+| --- | ---: | ---: |
+| Earlier name matching | 53 | 48 |
+| V75 | 40 | 0 |
+| After retaining short greetings and joint calls (`b8793f4ab`) | 53 | 0 |
+
+The initial fix lost 13 genuine calls, including acknowledgments without a comma and greetings to both parents. Seven pet names and nicknames remained ambiguous for the rule. These are development examples, unsuitable for estimating accuracy on fresh conversations.
+
+## Speech starts during other voices
+
+Run `pnpm --silent eval:wording --reserved`. The [overlap check](../packages/model/src/measure/speech-overlap.ts) uses the strict interior of another person's interval in the same channel. It counts distinct speakers. A short start has at most three words. A long one has at least eight. Neither is automatically an interruption. A dinner interval may include pauses. Count the four location-annotated dinners separately from the simulated home and shop scenes.
+
+| Source and time basis | All starts | During another voice | Short among these | Long among these | During two or more voices |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dinner development, original times | 6,644 | 5,512 | 2,679 | 1,755 | 1,831 |
+| Dinner development, whole seconds | 6,644 | 4,039 | 2,077 | 1,196 | 701 |
+| Dinner check, original times | 9,958 | 5,672 | 2,891 | 1,159 | 1,237 |
+| Dinner check, whole seconds | 9,958 | 2,677 | 1,415 | 509 | 255 |
+| Dinner check, endings estimated at 3.3 words/s | 9,958 | 2,710 | 1,424 | 543 | 141 |
+| V70, simulated duration | 79 | 8 | 0 | 8 | 2 |
+| V71, simulated duration | 92 | 13 | 0 | 13 | 1 |
+| V72, simulated duration | 59 | 18 | 0 | 16 | 9 |
+| V73, simulated duration | 56 | 25 | 0 | 25 | 11 |
+| V74, simulated duration | 106 | 25 | 0 | 24 | 8 |
+| V75, simulated duration | 40 | 15 | 0 | 15 | 1 |
+
+Whole seconds round both edges down. Recomputing endings on the check recordings at 2.65 and 3.94 words per second gives 4,115 and 1,874 starts during speech respectively. The fraction of those with three words or fewer stays near half. The scripts detected an added speaker within each of 16,602 intervals, then a third speaker within both. Changing actor back to the first, switching room or moving onto either boundary gave zero matches in 66,408 controls. The simulation supplies estimated durations. A separate check counts the ongoing-voice cue visible to the mind, including nearby rooms. In V74 that gave 30 starts during speech, including 28 long ones. In V75 all 15 were long. The check can identify a tendency to give speeches over one another. It cannot tell assent from disagreement.
+
+## The next decision after talking
+
+[Conversation pauses](../packages/model/src/measure/conversation-pauses.ts) follow a single successful spoken command or an untimed wait with verified words from another person in the prompt. Require a unique recorded prompt, same-tick explicit result, known resident, and continuous awake body evidence with no other observed activity. Check the next 30 seconds after the end of speech or after the listener's decision. A recorded speech end takes precedence over an estimate. Count earlier returns prompted by other events. A physical choice needs an accepted movement, use, handoff or pickup command. Check completed work separately. The interval is an inspection window. Quiet can be entirely appropriate.
+
+| Clip | Prompt after speaking / observable | Accepted physical choices | Prompt after listening / observable | Accepted physical choices | Cut short | Unverified |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| V70 | 48 / 59 | 15 | 1 / 1 | 1 | 0 | 12 |
+| V71 | 72 / 84 | 13 | 5 / 11 | 2 | 2 | 2 |
+| V72 | 40 / 52 | 3 | 2 / 6 | 0 | 3 | 3 |
+| V73 | 43 / 53 | 1 | 4 / 8 | 0 | 2 | 0 |
+| V74 | 66 / 72 | 6 | 2 / 5 | 1 | 2 | 0 |
+| V75 | 30 / 39 | 1 | 7 / 16 | 0 | 0 | 0 |
+
+In V75 nine intervals between successive prompts in a continuous awake span with no displayed work lasted 202–243 seconds. Four followed speech and five followed a wait. That tally omits people with no later prompt. The fixed window retained 18 occasions with no prompt in 30 seconds. Boundaries are covered by 100 tests across five tick sizes and four speech lengths, including recordings that stop at the deadline, missing frames and overlapping body records.
+
+V76 (`63ccf9082`) uses the same clock in both drivers. A resident idle indoors can reconsider once, 12–20 seconds after speaking or pausing in response to heard words. A signal can win first. After the extra decision, conversation alone cannot keep renewing it. There is no compulsory action. The timing is an engineering hypothesis. The dinner corpus contains no hidden decision clock.
+
+The controlled replay crossed three residents with four starting seconds, company or solitude, and nine kinds of turn. In V75 zero of 48 speaking and listening cases got a new decision within 45 seconds. In V76 all 48 did, 13–20 seconds after speaking or listening. Speaking again produced no second early decision. All 24 interruptions took priority in both builds. Neither build gave an extra prompt in the other 144 cases covering ordinary waits, requested waits, time reminders, walking, active work and combined physical action with speech.
