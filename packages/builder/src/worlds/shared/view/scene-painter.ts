@@ -242,8 +242,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
       if (flat && home.outgoing.length) moving.push({
-        alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value,
-      });
+        alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value });
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });

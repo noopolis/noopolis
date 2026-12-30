@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { Quaternion, Vector3 } from "three";
-import { bedMotion, linenAt, linenFrame, restLegLength, restSkeleton, sleeperMatrices, type LinenPlan, type PlacedFixture, type Triple } from "../layout/index.ts";
+import { bedMotion, linenAt, linenFrame, restLegLength, restSkeleton, sleeperMatrices, type LinenPlan, type PlacedFixture } from "../layout/index.ts";
 import { atCounter, cooking, washing, worktop } from "./flat-hands.ts";
 import { handProp } from "./flat-props.ts";
 import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";

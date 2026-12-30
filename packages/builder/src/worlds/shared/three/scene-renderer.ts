@@ -21,7 +21,7 @@ import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices, VenueScene } from "./scene-frame.ts";
+import type { BodyInstance, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices, VenueScene } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
 import { TileOrder } from "./tile-order.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
