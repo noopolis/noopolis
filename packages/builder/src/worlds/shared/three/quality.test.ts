@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
+import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
 import { StreetPeople } from "./library/gate.ts";
-import { zoomDetail, zoomVertices, detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
+import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -178,4 +178,16 @@ test("the same near pack survives a quick return, then releases once while idle 
   held.away(false);
   held.dispose();
   assert.equal(dispose.mock.calls.length, 2);
+});
+
+test("a strained phone drops what only an eye close by sees, then the street, also at eye height", (t) => {
+  vi.stubGlobal("navigator", { webdriver: true, maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8 });
+  vi.stubGlobal("innerWidth", 390);
+  t.onTestFinished(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); pinLook(null); });
+  const canvas = {}, strain = vi.spyOn(detailPressure, "strain", "get");
+  const atEye = { scale: 56, perspective: { eye: [0, 1, 0], groundY: 0, focal: 900, near: .08, far: 500 } } as never;
+  const levels = [0, 1, 2].map((step) => { strain.mockReturnValue(step); return [strained(), zoomDetail(canvas, atEye)]; });
+  assert.deepEqual(levels, [[false, 2], [true, 2], [true, 1]]);
+  pinLook("detailed");
+  assert.deepEqual([strained(), zoomDetail(canvas, atEye)], [false, 2], "a chosen look keeps everything");
 });

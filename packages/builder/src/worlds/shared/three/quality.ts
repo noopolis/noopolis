@@ -143,13 +143,21 @@ export function zoomDetail(owner: object, view: ZoomView): number {
   const eye = typeof view === "number" ? undefined : view.perspective;
   const scale = typeof view === "number" ? view : view.scale;
   const height = eye && (eye.eye[1] ?? 0) - (eye.groundY ?? 0);
-  return range.update(eye && height && height > 0 ? Math.min(scale, eye.focal / height) : scale, detailPressure.tier(base));
+  const level = range.update(eye && height && height > 0 ? Math.min(scale, eye.focal / height) : scale, detailPressure.tier(base));
+  // At eye height every threshold is passed, so the lowest tier also needs a lower ceiling.
+  return base === "low" && detailPressure.strain > 1 ? Math.min(level, 1) : level;
 }
 
 export function zoomVertices(): number {
   const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
   return chosenLook() ? detailLimits.high.vertices : detailPressure.vertices(base);
 }
+
+/** A phone whose camera picks the detail: no look was chosen. */
+export const automaticPhone = (): boolean => !chosenLook() && phoneTier();
+
+/** A small screen that misses frames: it goes without the bodies that only an eye close by tells apart. */
+export const strained = (): boolean => automaticPhone() && detailPressure.strain > 0;
 
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 

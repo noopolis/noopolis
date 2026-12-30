@@ -5,14 +5,22 @@ export const houseColorUniforms = `uniform sampler2D houseWallMap;
 uniform sampler2D houseTrimMap;
 uniform vec4 houseColorFrame;
 uniform float houseColorOn;
+// A square map holds the colours themselves, one with a row more their numbers (house-ink.ts).
+vec4 houseInkAt(sampler2D mapTex,vec2 uv){
+  ivec2 size=textureSize(mapTex,0);
+  if(size.x==size.y)return texture(mapTex,uv);
+  int ink=int(texelFetch(mapTex,ivec2(uv*float(size.x)),0).r*255.+.5)*3;
+  if(ink==0)return vec4(0.);
+  return vec4(texelFetch(mapTex,ivec2(ink,size.x),0).r,texelFetch(mapTex,ivec2(ink+1,size.x),0).r,texelFetch(mapTex,ivec2(ink+2,size.x),0).r,1.);
+}
 vec4 sampleHouseMap(sampler2D mapTex,vec3 N,vec3 p,float inward){
   vec2 uv=(p.xz-N.xz*inward-houseColorFrame.xy)*houseColorFrame.zw;
   if(uv.x<=.0005||uv.x>=.9995||uv.y<=.0005||uv.y>=.9995)return vec4(0.);
-  vec4 s=texture(mapTex,uv);
+  vec4 s=houseInkAt(mapTex,uv);
   if(s.a>.5)return s;
   vec2 uv2=(p.xz-N.xz*(inward*.32)-houseColorFrame.xy)*houseColorFrame.zw;
   if(uv2.x<=.0005||uv2.x>=.9995||uv2.y<=.0005||uv2.y>=.9995)return vec4(0.);
-  return texture(mapTex,uv2);
+  return houseInkAt(mapTex,uv2);
 }`;
 
 /** The red bricks of the palette as our photos of Amsterdam walls have them: in the sun red is at most half as much again as

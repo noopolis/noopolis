@@ -4,6 +4,7 @@
 import { pedalAngle } from "./pedals.ts";
 import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group, InstancedBufferGeometry, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type Camera, type IUniform, type Object3D, type WebGLRenderer } from "three";
 import type { AxisView } from "../axis-camera.ts";
+import { automaticPhone, strained } from "../quality.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
 import { clipOf, Motions, onRide, showClip, type Shown } from "./figure.ts";
@@ -26,6 +27,8 @@ export const MOST_FULL = 48, MOST_LIGHT = 600, MOST_ALL = 24_000;
 export const MOST_BYTES = 80e6;
 /** How tall the smallest are drawn from above, CSS pixels. */
 const SEEN_PX = 8;
+/** How many near bodies a phone holds, and how many stand there at once: the nearest first, as everywhere. */
+export const PHONE_NEAR = [3, 14] as const;
 /** Kinds of arms drawn at once, and how many bear them. */
 const ARMS = [3, 64] as const;
 
@@ -72,7 +75,8 @@ export class LibraryCrowd {
     // Compiles what a mesh draws with, beside the page's own work.
     const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
-    this.textures = peopleTextures(data, reader, notifyLibrary);
+    const phone = automaticPhone();
+    this.textures = peopleTextures(data, reader, notifyLibrary, phone);
     const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
     this.solid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
@@ -89,7 +93,7 @@ export class LibraryCrowd {
       uniforms: { eyeDepth: city["eyeDepth"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
     this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
-    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near); this.arms = new NearPeople(own.motionMap, city, build, reader, data.joints, ARMS);
+    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near ?? (phone ? PHONE_NEAR : undefined)); this.arms = new NearPeople(own.motionMap, city, build, reader, data.joints, ARMS);
     this.live = new LiveFrames(data, this.textures.motion);
     const all = new Group();
     all.add(this.sizes[0]!.mesh.clone(), new Mesh(this.under.geometry, this.shade), ...this.spots.map((m) => m.clone()));
@@ -119,6 +123,7 @@ export class LibraryCrowd {
       if (px >= LIGHT_PX) large.push({ f, px }); else this.smallest(f, px, above, seconds);
     }
     // The nearest first: they take the larger bodies until those are given out.
+    const plain = strained();
     const { had } = this, has = new Map<string, 1 | 2>(), kept = (id: string, body: 1 | 2): number => (had.get(id) ?? 0) >= body ? BUFFER : 1;
     large.sort((a, b) => b.px * kept(b.f.id, 1) - a.px * kept(a.f.id, 1));
     this.cast.settle(large.slice(0, MOST_LIGHT).filter(({ f }) => !f.wears).map(({ f }) => f));
@@ -129,7 +134,7 @@ export class LibraryCrowd {
       if (!onRide(f.act) && !own) this.under.add(f, c, size, now, before, left, 0, 0); // no foot on the ground
       for (const [bone, held] of [[HAND, now.hand], [BACK, now.back]] as readonly [number, Held | undefined][])
         if (held) this.things.add(f, c, size, now, before, 0, ...things[held[0]]!, bone, held[2]);
-      if (px * kept(f.id, 2) >= NEAR_PX && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
+      if (!plain && px * kept(f.id, 2) >= NEAR_PX && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
       const level = px * kept(f.id, 1) >= FULL_PX * BUFFER && this.sizes[0]!.count < MOST_FULL ? 0 : 1;
       if (!level) has.set(f.id, 1);
       this.sizes[level]!.add(f, c, size, now, before, left, ...c.person.levels[level]);

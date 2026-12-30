@@ -359,3 +359,31 @@ test("automatic phone medium tier keeps soft PCF shadow filtering at medium shad
     Object.defineProperty(globalThis, "localStorage", { value: prevStor, configurable: true });
   }
 });
+
+test("a phone that turns on the street draws the shadows of still things a few times a second, not in each frame", () => {
+  const view = (yaw: number): AxisView => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(0.72), st = Math.sin(0.72);
+    return { w: 390, h: 844, scale: 3, ox: 195, oy: 422, right: [c, 0, -s], down: [s * st, -ct, c * st], front: [s * ct, st, c * ct] };
+  };
+  const sun = clearDawnSun(), casters = [makeCaster()];
+  let now = 1000;
+  vi.stubGlobal("location", { search: "" }); vi.stubGlobal("localStorage", { getItem: () => null, setItem() {}, removeItem() {} });
+  vi.stubGlobal("innerWidth", 390); vi.stubGlobal("navigator", { maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8 });
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  pinQuality("medium");
+  const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+  try {
+    // Trees come into view and leave it on the turn, so that the casters change in each of the 60 frames of a second.
+    for (let i = 0; i < 60; i++, now += 1000 / 60) pass.render(sun, view(0.002 * Math.sin(i / 3)), 200, casters, "street" + i);
+    assert.ok(stub.renders >= 3 && stub.renders <= 5, `${stub.renders} draws of the map`);
+    assert.ok(pass.pending(), "what came into view last is still drawn when the camera rests");
+    now += 300;
+    pass.render(sun, view(0), 200, casters, "street59");
+    pass.render(sun, view(0), 200, casters, "street59");
+    assert.ok(!pass.pending());
+    vi.stubGlobal("innerWidth", 1440); vi.stubGlobal("navigator", { maxTouchPoints: 0 });
+    const before = stub.renders;
+    for (let i = 0; i < 10; i++) pass.render(sun, view(0), 200, casters, "desk" + i);
+    assert.equal(stub.renders - before, 10, "a computer draws each change at once");
+  } finally { pass.dispose(); clock.mockRestore(); pinQuality(null); vi.unstubAllGlobals(); }
+});

@@ -19,24 +19,38 @@ export class DetailRange {
 
 // The resolution governor can hit its pixel floor even on a busy machine. Sample
 // the same draws for geometry. Isolated stalls and time spent off screen do not count.
+// A climb that fails soon after shows what the device cannot hold: that level stays shut.
+const WINDOW_MS = 3000, TRIAL_MS = 20_000;
 export class DetailPressure {
   private step = 0;
   private since = -Infinity;
   private samples = 0;
   private slow = 0;
   private fast = 0;
+  private from = 0;
+  private last = -Infinity;
+  private climbed = -Infinity;
+  private least = 0;
+
+  /** How many steps the detail is down. */
+  get strain(): number { return this.step; }
 
   note(now: number, gap: number, heap: number, phone = false): void {
     if (gap <= 0 || gap > 500) return;
+    if (now - this.last > 1000) this.samples = this.slow = this.fast = 0;
+    this.last = now;
+    if (!this.samples) this.from = now - gap;
     if (gap > (phone ? 36 : 23)) this.slow++;
     if (gap < (phone ? 34 : 18)) this.fast++;
-    if (++this.samples < 45) return;
-    if ((this.slow >= 9 || heap > .82) && (now - this.since >= 4000 || (heap > .82 && !this.step))) {
+    if (++this.samples < 45 && now - this.from < WINDOW_MS) return;
+    const slow = this.slow >= this.samples / 5;
+    if ((slow || heap > .82) && (now - this.since >= WINDOW_MS || (heap > .82 && !this.step))) {
       this.step = Math.min(2, this.step + 1);
       this.since = now;
-    } else if (this.fast >= 42 && heap < .68 && this.step && now - this.since >= 8000) {
+      if (slow && now - this.climbed < TRIAL_MS) this.least = this.step;
+    } else if (this.fast >= 42 && heap < .68 && this.step > this.least && now - this.since >= 8000) {
       this.step--;
-      this.since = now;
+      this.since = this.climbed = now;
     }
     this.samples = this.slow = this.fast = 0;
   }

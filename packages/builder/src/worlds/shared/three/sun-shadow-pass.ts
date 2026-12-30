@@ -3,7 +3,7 @@
 // sized by display quality tier (high: 2048 4-tap PCF + close bodies; medium: 1024 buildings; low: disabled).
 import {
   BasicDepthPacking, Camera, ClampToEdgeWrapping, DataTexture, DepthTexture, DoubleSide, GLSL3, LessEqualDepth, Matrix4, Mesh,
-  MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
+  MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RedFormat, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
   WebGLRenderTarget, type BufferGeometry, type IUniform, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import { chosenLook, cinematicLighting, renderLook, type ShadowQuality } from "../../core/index.ts";
@@ -11,7 +11,7 @@ import {
   screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
-import { qualityProfile } from "./quality.ts";
+import { automaticPhone, qualityProfile } from "./quality.ts";
 import { trafficWorldPointShader } from "./shader-chunks.ts";
 
 import { shadowRegion } from "./map-tiles-view.ts";
@@ -56,6 +56,9 @@ void main(){
 
 const TRAFFIC_SHADOW_MAX_ACROSS = 320;
 const SHADOW_MARGIN = 1.06;
+// A phone draws the shadows of what stands still again when the camera leaves the map's margin. Trees and tiles that come
+// into view on a turn wait this long, milliseconds: drawn anew in each frame, the shadows would cost a third of its draws.
+const SHADOW_HOLD = 250;
 
 function shadowSize(tier: ShadowQuality, cinematic = false, maxTex = 2048): number {
   if (tier === "full") return cinematic && maxTex >= 4096 ? 4096 : 2048;
@@ -125,7 +128,7 @@ export class SunShadowPass {
   private mapSize = 0;
   private lastKey = "";
   private covered: { key: string; baseKey: string; lx: number; ly: number; lz: number; minR: number; maxR: number; minU: number; maxU: number; nearL: number; farL: number; span: number } | null = null;
-  private hasRendered = false;
+  private hasRendered = false; private renderedAt = -Infinity;
   private deferred = false;
 
   // `bodies`: the posed bodies' bone matrices (body-draws.ts), so a posed person casts its pose.
@@ -220,13 +223,15 @@ export class SunShadowPass {
     u.sunShadowParams.value[2] = !fastShadow && (tier === "full" || (tier === "medium" && !chosenLook() && renderLook() === "detailed")) ? 1 : 0;
     u.sunShadowMap.value = this.depthTexture!;
 
-    const hasInstanced = casters.some((c) => c.instanced && !c.still) || !!people;
+    const phone = automaticPhone(), hasInstanced = casters.some((c) => c.instanced && !c.still) || (!!people && !phone);
     const baseKey = `${size}|${casterSig}`, fullKey = `${size}|${fit.key}|${casterSig}`, staticKey = `${baseKey}|${fit.sunKey}`;
     const c = this.covered;
-    const sameSun = c && (c.key === staticKey || (!chosenLook() && fit.span > 400 && c.baseKey === baseKey && fit.lx * c.lx + fit.ly * c.ly + fit.lz * c.lz >= 0.99999));
-    if (!hasInstanced && (fullKey === this.lastKey || (this.hasRendered && sameSun
-      && fit.minR >= c.minR && fit.maxR <= c.maxR && fit.minU >= c.minU && fit.maxU <= c.maxU
-      && fit.reqNearL <= c.nearL && fit.minL >= c.farL && fit.span >= c.span * 0.85))) return;
+    const nearSun = c && !chosenLook() && (phone || fit.span > 400) && fit.lx * c.lx + fit.ly * c.ly + fit.lz * c.lz >= 0.99999;
+    const inside = c && this.hasRendered && fit.minR >= c.minR && fit.maxR <= c.maxR && fit.minU >= c.minU && fit.maxU <= c.maxU
+      && fit.reqNearL <= c.nearL && fit.minL >= c.farL && fit.span >= c.span * 0.85;
+    if (!hasInstanced && (fullKey === this.lastKey || inside && (c.key === staticKey || nearSun && c.baseKey === baseKey))) return;
+    if (phone && !hasInstanced && inside && nearSun && performance.now() - this.renderedAt < SHADOW_HOLD) { this.deferred = true; return; }
+    this.renderedAt = performance.now();
     // The projected depth and bias must belong to the texture we actually rendered.
     this.lightMatrix.copy(this.candidate);
     u.sunShadowParams.value[3] = fit.bias;
@@ -303,7 +308,7 @@ export class SunShadowPass {
     depthTexture.wrapT = ClampToEdgeWrapping;
     this.depthTexture = depthTexture;
     this.target = new WebGLRenderTarget(size, size, {
-      depthBuffer: true, stencilBuffer: false, depthTexture, minFilter: NearestFilter, magFilter: NearestFilter,
+      depthBuffer: true, stencilBuffer: false, depthTexture, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, // Only the depth is read.
     });
     this.mapSize = size; this.lastKey = ""; this.covered = null;
   }

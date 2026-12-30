@@ -51,3 +51,25 @@ test("the smallest screen can still shed two layers of cached geometry and recov
   assert.equal(draw(45, 33.3), 1_200_000);
   assert.equal(draw(270, 33.3), 1_500_000);
 });
+
+test("a device that misses frames for three seconds goes one step down, also when it draws very slowly", () => {
+  for (const gap of [40, 90, 300]) {
+    const load = new DetailPressure();
+    let time = 0;
+    while (time < 3000 + gap) load.note(time += gap, gap, 0, true);
+    assert.equal(load.strain, 1, `${gap} ms a frame`);
+  }
+});
+
+test("a level the device could not hold stays shut", () => {
+  const load = new DetailPressure();
+  let time = 0;
+  // The full detail costs this phone 50 ms a frame, one step less 33 ms.
+  const steps: number[] = [];
+  for (let i = 0; i < 6000; i++) {
+    const gap = load.strain ? 33.3 : 50;
+    load.note(time += gap, gap, 0, true);
+    if (steps.at(-1) !== load.strain) steps.push(load.strain);
+  }
+  assert.deepEqual(steps, [0, 1, 0, 1], "it tries the full detail once more, and then no longer");
+});

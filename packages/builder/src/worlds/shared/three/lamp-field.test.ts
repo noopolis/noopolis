@@ -328,3 +328,25 @@ describe("lamp field", () => {
     expect(streetNightChunk).toMatch(/streetBody=streetNight>0\. && nightGlow>0\. && isTraffic<1\.5 && smoothLit<\.5 && abs\(indoorLit\)<\.5/);
   });
 });
+
+describe("the night light on a phone", () => {
+  it("takes no memory by day and comes with the first lamp", () => {
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("location", { search: "" });
+    try {
+      const night = new NightLight(), given: { texture: Texture }[] = [];
+      const materials = { lightWith(light: { texture: Texture }) { given.push(light); } } as unknown as SceneMaterials;
+      const map: LightMap = { width: 64, height: 32, data: new Uint8Array(64 * 32 * 4), frame: [0, 0, 64, 32], floor: 0, sources: [1, 1] };
+      const size = (): number[] => { const { width, height } = given.at(-1)!.texture.image as { width: number; height: number }; return [width, height]; };
+      night.apply(materials, map, true, false, 0);
+      expect(size()).toEqual([1, 1]);
+      expect(night.pending()).toBe(false);
+      night.apply(materials, map, true, true, .1);
+      expect(size()).toEqual([64, 32]);
+      vi.stubGlobal("innerWidth", 1440);
+      night.apply(materials, map, true, false, 0);
+      expect(size()).toEqual([64, 32]);
+      night.dispose();
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
