@@ -3,11 +3,11 @@
 import itertools
 
 HOLDS = {
-    "door card": "door opener, door speaker, window crank, lock knob, kick panel, middle pillar, body trim, dash, seam, sill, body, window",
+    "door card": "door opener, front pillar, door speaker, window switch, window crank, lock knob, kick panel, middle pillar, body trim, dash, seam, sill, body, window",
     "front pillar": "kick panel, body trim, dash, seam, body, roof lining, demister",
     "middle pillar": "body trim, roof lining, seam, body, side panel, belt",
     "rear pillar": "body, body trim, roof lining, seam, tail lamp, side panel, shelf",
-    "side panel": "rear speaker, body, body trim, carpet, seam, tail lamp, bench back, bench cushion, shelf, sill, belt",
+    "side panel": "window, rear speaker, body, body trim, carpet, seam, tail lamp, bench back, bench cushion, shelf, sill, belt",
     "kick panel": "body, body trim, sill, seam, carpet, dash",
     "seat": "seat, head rest, buckle",
     "head rest": "head rest, bench back",

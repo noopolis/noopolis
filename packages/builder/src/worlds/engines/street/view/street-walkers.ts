@@ -191,7 +191,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the screen while the face still fills it.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
+        const pad = eye?.walkingTo ? Math.max(margin, tall) : library && existing?.mode === "cycle" ? Math.max(margin, tall * 1.2) : margin;
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
@@ -348,7 +348,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: street,
-        y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
+        y: ROAD_Y, library: !!library, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
         // The ridden bike only draws close up; a far rider is a dot and needs no pose.
         eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, ...cycleAppearance(id, slot, models[slot], local) } : undefined)) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;

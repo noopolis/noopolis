@@ -5,6 +5,7 @@ import type { LeafStage } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, type TreeKind } from "../layout/city-tree-species.ts";
 import { grownTree, treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
 import { GROWN_KINDS, grownModel } from "./city-grown-trees.ts";
+import { roundWood } from "./city-tree-bark.ts";
 import { leafSprays } from "./city-tree-sprays.ts";
 
 export type TreeLod = "close" | "near" | "far";
@@ -51,23 +52,27 @@ function branches(kind: DrawnKind, mesh: Mesh, stage: LeafStage, slim: boolean):
 }
 
 const cache = new Map<string, Float32Array>();
-export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number): Float32Array {
+export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number, blossom = false): Float32Array {
   if (lod === "far") return TREE_CARD;
   const detailed = renderLook() === "detailed";
   if (detailed && GROWN_KINDS[kind]) {
-    const tree = grownTree(kind, variant), key = "grown/" + kind + "/" + stage + "/" + variant + "/" + lod;
+    const { of, flowers } = GROWN_KINDS[kind], blooming = blossom && flowers !== undefined;
+    const tree = grownTree(of ?? kind, variant), key = "grown/" + (of ?? kind) + "/" + (blooming ? "bloom" : stage) + "/" + variant + "/" + lod;
     if (!tree) return TREE_CARD;
     let grown = cache.get(key);
-    if (!grown) cache.set(key, grown = grownModel(tree, kind, stage, lod === "close"));
+    if (!grown) cache.set(key, grown = grownModel(tree, kind, stage, lod === "close", blooming));
     return grown;
   }
   const asset = treeAsset(kind, variant);
   if (!asset) return TREE_CARD;
-  const key = kind + "/" + stage + "/" + variant + (detailed ? "/detailed" : "");
+  const key = kind + "/" + stage + "/" + variant + (detailed ? "/detailed/" + lod : "");
   let model = cache.get(key);
   if (!model) {
     model = branches(kind, asset, stage, detailed && !OWN_BOLE.has(kind));
-    if (detailed && stage !== "bare") model = leafSprays(kind, model);
+    if (detailed) {
+      if (stage !== "bare") model = leafSprays(kind, model);
+      model = roundWood(kind, model, lod === "close");
+    }
     cache.set(key, model);
   }
   return model;

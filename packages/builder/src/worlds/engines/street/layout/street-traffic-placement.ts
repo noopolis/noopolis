@@ -35,6 +35,7 @@ export interface RoadTrafficSnapshot {
   readonly cycleLinks?: readonly number[] | undefined;
   readonly cycleClock?: number | undefined;
   readonly residentScale?: number | undefined;
+  readonly library?: boolean | undefined;
   readonly jumped?: boolean | undefined;
 }
 
@@ -63,6 +64,7 @@ export interface ViewRoadTraffic {
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
 const viewRoadMeta = new WeakMap<ViewRoadTraffic, { readonly road: SessionTrafficRoadMeta | undefined; readonly driveSide: "left" | "right"; legacy?: { routes: ViewRoadRoute[]; totalLength: number } }>();
 const recordedMotion = new WeakMap<() => void, Map<string, { x: number; z: number; tick: number; vx: number; vz: number }>>();
+const lastLibrary = new WeakMap<() => void, boolean>();
 const vehicleBox = (mode: string | undefined): { length: number; width: number } =>
   VEHICLE_SIZES[(mode === "car" || mode === "drive" ? "sedan" : mode) as keyof typeof VEHICLE_SIZES] ?? VEHICLE_SIZES.sedan;
 
@@ -275,7 +277,9 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const pace = snapshot.through?.pace ?? 1;
     const clockScale = snapshot.cycleClock !== undefined && snapshot.sessionTick !== undefined && snapshot.sessionTick !== 0
       ? snapshot.cycleClock / snapshot.sessionTick : 1;
-    const motionKey = drivers.clear, simBefore = drivers.atTick(), reset = Boolean(snapshot.jumped || simBefore === undefined);
+    const motionKey = drivers.clear, simBefore = drivers.atTick(), library = Boolean(snapshot.library), modeChanged = (lastLibrary.get(motionKey) ?? library) !== library;
+    lastLibrary.set(motionKey, library);
+    const reset = Boolean(snapshot.jumped || modeChanged || simBefore === undefined);
     let motion = recordedMotion.get(motionKey);
     if (!motion || reset) recordedMotion.set(motionKey, (motion = new Map()));
     const recSpeed = new Map<RoadTrafficPose, number>();
@@ -293,7 +297,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const transit = prepareRoadTransit(base, drivers, view.driveSide, renderTick, snapshot.sessionTick ?? renderTick, pace, snapshot.tickSeconds ?? 1, scale, reset, view.roomAt);
     const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
-      jumped: snapshot.jumped, room: view.roomAt,
+      jumped: snapshot.jumped || modeChanged, room: view.roomAt,
       block: (includeStatic, includeMoving, roadTick, fresh) => {
         if (includeStatic) {
           for (let i = 0; i < parked.length; i++) {
@@ -316,7 +320,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
           const bnds: [number, number, number, number] = [bx0 - 16, bx1 + 16, bz0 - 16, bz1 + 16];
           const samples = Math.abs(stepClock) > .2 ? [[clock, -1], [clock - stepClock * .5, 0], [clock - stepClock, 1]] as const : [[clock, -1], [clock - stepClock, 1]] as const;
           for (const [atClock, dir] of samples) {
-            placeRiders({ rows: snapshot.cycleLinks, bounds: bnds, clock: atClock, residentScale: cycleScale, y: ROAD_Y, maxTotal: 20000 }, (at, moving) => {
+            placeRiders({ rows: snapshot.cycleLinks, bounds: bnds, clock: atClock, residentScale: cycleScale, y: ROAD_Y, library, maxTotal: 20000 }, (at, moving) => {
               const h = at[3]!, ex = moving ? half : 0;
               drivers.block(at[0]! + Math.cos(h) * ex * .5 * dir, at[2]! + Math.sin(h) * ex * .5 * dir, h, 2.05 * dm + ex, 1.0 * dm, true);
             });
