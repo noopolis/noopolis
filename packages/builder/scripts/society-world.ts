@@ -68,7 +68,7 @@ export function createWorld(options: WorldOptions) {
   let left: Left[] = entranceItems(options.places);
   const inventory = portableStock(left, state), parcels = openingDeliveries(state);
   let making: Making[] = [];
-  const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [], cursors = new Map<string, number>();
+  const voices: { speaker: string; place: string; at: Earshot; started: number }[] = [], cursors = new Map<string, number>();
   const roomWalks = new Map<string, number>();
   const activeTasks = new Map<string, HomeTask>();
   const workInSight = (id: string) => visibleWork(activeTasks, id, placeOf(id)?.id, roomOf(id), nameOf, clockSec(view));
@@ -213,9 +213,12 @@ export function createWorld(options: WorldOptions) {
       return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
     }
     const id = "line-" + (lineCount += 1);
-    const at = earshot(speaker), { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, clockSec(view));
-    while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
-    voices.push({ speaker, place: place.id, at, minute: view.minute });
+    const at = earshot(speaker), started = clockSec(view);
+    const { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, started);
+    // Two clock-minute labels can cover almost two minutes. Use elapsed time even across midnight.
+    if ((voices.at(-1)?.started ?? started) > started) voices.length = 0;
+    while (voices[0] && started - voices[0].started > 60) voices.shift();
+    voices.push({ speaker, place: place.id, at, started });
     log("say", { agent: speaker, estimatedSpeechSec, line: id, place: place.id, spot: at.spot, ...(at.room === "open room" && { zone: zoneOf(speaker) }), ...(at.room && { room: at.room }), volume, text, ...(to && { to }) });
     const own = of(speaker).said;
     own.push({ untilSec, line: id, minute: view.minute, place: place.id, text, ...(to && { addressed: nameOf(to) }) });
@@ -235,7 +238,7 @@ export function createWorld(options: WorldOptions) {
         }
         continue;
       }
-      const near = new Set(voices.filter((voice) => voice.place === place.id && voice.minute >= view.minute - 1 && voice.speaker !== listenerId
+      const near = new Set(voices.filter((voice) => voice.place === place.id && voice.speaker !== listenerId
         && voice.speaker !== speaker && spotDistance(voice.at, listenerAt) <= 5).map((voice) => voice.speaker)).size;
       const voice = placedVoice(place.kind === "home",
         { id, text, volume, speaker: nameOf(speaker), at },
@@ -343,8 +346,12 @@ export function createWorld(options: WorldOptions) {
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {
       if (clockAt === undefined) { sessions = record.filter((e) => e.kind === "session").length; clockAt = record.findLast((e) => e.kind !== "opening")?.tick; }
-      if (clockAt !== undefined && tick < clockAt) log("session", { session: sessions += 1, from: clockAt });
-      speech.advance(clockAt !== undefined && tick < clockAt);
+      const rewind = clockAt !== undefined && tick < clockAt;
+      if (rewind) {
+        voices.length = 0;
+        log("session", { session: sessions += 1, from: clockAt });
+      }
+      speech.advance(rewind);
       clockAt = tick;
     },
     isStaff, fixed, newId, speak, speech, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
