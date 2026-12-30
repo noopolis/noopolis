@@ -29,7 +29,7 @@ import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./par
 import { cutawayArea, enamelOf, populationVisuals, wornColours } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
-import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
+import { emitVehicleRiderDots, hashId, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod } from "./street-vehicle-dots.ts";
 
 interface WalkerCounts {
   readonly dots: DotDraw | null;
@@ -315,38 +315,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           if (!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(vz)) continue;
           const p = camera.project([vx, vy, vz]);
           if (p.x < -margin - 16 || p.x > camera.w + margin + 16 || p.y < -margin - 16 || p.y > camera.h + margin + 16) continue;
-          const riders: string[] = [];
-          if (typeof vehicle.driver === "string" && vehicle.driver) riders.push(vehicle.driver);
-          // Only the first MAX_VEHICLE_DOTS riders are drawn, and a full train lists hundreds.
-          if (Array.isArray(vehicle.passengers)) for (const r of vehicle.passengers) {
-            if (riders.length >= MAX_VEHICLE_DOTS) break;
-            if (typeof r === "string" && r && !riders.includes(r)) riders.push(r);
-          }
-          const reported = typeof vehicle.riderCount === "number" && Number.isFinite(vehicle.riderCount) ? Math.round(vehicle.riderCount)
-            : typeof vehicle.crowdRiders === "number" && Number.isFinite(vehicle.crowdRiders) ? Math.round(vehicle.crowdRiders) : 0;
-          const totalRiders = Math.min(MAX_VEHICLE_DOTS, Math.max(riders.length, reported));
-          if (totalRiders <= 0) continue;
-          const vScale = typeof vehicle.scale === "number" && vehicle.scale > 0 ? vehicle.scale : scale;
-          const halfLen = vehicleCabinHalfLength(vehicle.mode) * vScale;
-          const heading = typeof vehicle.heading === "number" && Number.isFinite(vehicle.heading) ? vehicle.heading : 0;
-          const cos = Math.cos(heading), sin = Math.sin(heading);
-          const riderY = vy + 0.95 * vScale;
-          for (let i = 0; i < totalRiders; i++) {
-            const riderId = riders[i];
-            const named = riderId !== undefined && !riderId.includes(".");
-            if (library && !named) continue; // Under a roof: only the people a map marks show through it.
-            const group = riderId !== undefined
-              ? walkerGroupColor(riderId, namedGroups)
-              : (groupCycle[i % groupCycle.length] ?? "coral");
-            const along = totalRiders === 1 ? 0 : ((i / (totalRiders - 1)) * 2 - 1) * halfLen;
-            const across = totalRiders > 2 ? (i % 2 === 0 ? 0.22 : -0.22) * vScale : 0;
-            const rx = vx + cos * along - sin * across;
-            const rz = vz + sin * along + cos * across;
+          emitVehicleRiderDots(vehicle, vx, vy, vz, scale, namedGroups, groupCycle, selectedId, Boolean(library), (rx, ry, rz, group, named, sel) => {
             ensureDotCapacity(dotCount + 1);
-            writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, rx, riderY, rz, group, dotAlpha, named, riderId === selectedId);
+            writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, rx, ry, rz, group, dotAlpha, named, sel);
             dotCount++;
             drawnWalkers++;
-          }
+          });
         }
       }
 
