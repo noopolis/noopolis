@@ -163,7 +163,7 @@ describe("near cloth quality, per-pack smoothing, props and seam weights", () =>
       const near = new NearPeople({ value: null }, { sunLightMatrix: { value: null } }, async () => {}, reader, data.joints);
       const view = { right: [1, 0, 0], down: [0, -1, 0], front: [0, 0, 1], scale: 10, ox: 0, oy: 0, w: 1280, h: 720 } as never;
       const fig = { id: "t.1", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: .42, act: "stand", stride: 0, room: 0 } as never;
-      const shown = { a: 0, b: 0, mix: 0 };
+      const shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
       const loadId = async (person: PeopleData["persons"][number]) => {
         for (let i = 0; i < 200 && !near.bodies.get(person.id)?.ready(); i++) {
           near.begin(view);
