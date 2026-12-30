@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { wakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { recentExperience, visitPlan } from "./society-continuity.ts";
-import { groundedSituation } from "./society-turn-evidence.ts";
+import { conversationCue, groundedSituation } from "./society-turn-evidence.ts";
 import { createTasks } from "./society-tasks.ts";
 import { useThing } from "./society-use.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
@@ -123,4 +123,13 @@ it("keeps table work grounded in the tools, groceries and materials available", 
   plain.of("p").spot = "kitchen";
   expect(plain.targets("p").dependent?.["use.action"]?.options.table).not.toContain("write list");
   expect(useThing(plain, "p", "table", "cut cardboard", () => {})).toContain("no cardboard");
+});
+
+it("allows brief responses only as an option after clear, recent direct conversation", () => {
+  const line = { called: true, band: "clear", minute: 400, text: "I am nearly ready." } as const;
+  expect(conversationCue([line], 401)).toContain("single word");
+  expect(conversationCue([{ ...line, text: "Where is it?" }], 400)).toContain("missing detail");
+  expect(conversationCue([line], 403)).toBe("");
+  expect(conversationCue([{ ...line, called: false }], 400)).toBe("");
+  expect(conversationCue([{ ...line, band: "partial" }], 400)).toBe("");
 });

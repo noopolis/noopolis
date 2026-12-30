@@ -1,5 +1,5 @@
 import { visitPlan } from "./society-continuity.ts";
-import { audibleFor } from "./society-turn-evidence.ts";
+import { audibleFor, conversationCue } from "./society-turn-evidence.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Pure decoupled sensory perception, organic wake rhythm, and associative memory for autonomous LLM bodies.
@@ -342,7 +342,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const allMems = [...extraMemories, ...memoryNotes].filter((m) => { const k = m.toLowerCase(); if (seenMems.has(k)) return false; seenMems.add(k); return true; }).slice(0, 3);
     const memBlock = allMems.length ? ["Comes to mind: " + allMems.join(" | ")] : [];
     const actHint = !heardLines.length && !phoneLines.length && spec.body !== "llm" && here.activity ? ["Activity: " + activityPhrase(here.activity) + "."] : [];
-    parts.news = [tasks.description(spec.id, nowSec(0)), ...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint].filter(Boolean);
+    parts.news = [tasks.description(spec.id, nowSec(0)), ...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint, conversationCue(selected, view.minute)].filter(Boolean);
     for (const entry of selected) entry.read = true;
     return selected;
   };

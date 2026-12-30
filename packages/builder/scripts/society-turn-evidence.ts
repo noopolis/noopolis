@@ -1,6 +1,7 @@
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
+import type { HeardLine } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
@@ -51,4 +52,13 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
     contacts.length ? "Phone contacts: " + contacts.join(", ") + "." : "",
     view.where(id).moving ? "Already travelling. Wait for arrival before acting at the destination." : "",
   ].filter(Boolean).join(" ");
+}
+
+/** Keep the choice to listen, act or elaborate with the person. Never insert, trim or prescribe a line. */
+export function conversationCue(selected: readonly Pick<HeardLine, "called" | "band" | "minute" | "text">[], minute: number) {
+  const last = selected.at(-1);
+  if (!last || last.band !== "clear" || !last.called || (minute - last.minute + 1440) % 1440 > 1) return "";
+  return /[?¿？]/u.test(last.text)
+    ? "Answer as you would in person. Often just the missing detail is enough. Explain if it matters."
+    : "A quick reaction can be a single word or sound. If the action speaks for itself, just do it. Let a finished exchange end.";
 }
