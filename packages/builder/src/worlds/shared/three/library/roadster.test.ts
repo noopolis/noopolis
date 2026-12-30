@@ -133,3 +133,28 @@ it("keeps the front lamp, rear lamp and rack reflector rigid at every size, with
     }
   }
 });
+
+it("draws a rider's bicycle past forty metres as one light mesh of the same size, lamps and paint", async () => {
+  const make = await loadRoadster();
+  await requestRoadster();
+  const reach = (points: readonly { readonly v: readonly number[]; readonly x: number; readonly y: number }[]) => [0, 1, 2].flatMap((axis) => {
+    const all = points.flatMap(({ v, x, y }) => v.filter((_, i) => i % 6 === axis).map((n) => n + [x, y, 0][axis]!));
+    return [Math.min(...all) / unit, Math.max(...all) / unit];
+  });
+  for (const height of [1.05, .95, .90]) {
+    const near = make(height, 2), far = make(height, 3);
+    const wheels = vehicleParts(near.frame)!.wheels.map(({ mesh, spec }) => ({ v: mesh.vertices, x: spec.x, y: spec.y }));
+    const seen = reach([{ v: near.frame.vertices, x: 0, y: 0 }, ...wheels]), light = reach([{ v: far.frame.vertices, x: 0, y: 0 }]);
+    light.forEach((n, i) => expect(Math.abs(n - seen[i]!), `side ${i} at ${height}`).toBeLessThan(.045));
+    expect(far.frame.triangleIndices!.length / 3).toBeLessThan(450);
+    const inks = (v: readonly number[], k: number) => v.filter((_, i) => i % 6 === k);
+    expect(Math.min(...inks(far.frame.vertices, 3))).toBeLessThan(-1); // painted as its rider's
+    expect(Math.min(...inks(far.frame.vertices, 5).filter((b) => b > -4.5))).toBeLessThan(-2.5); // the rear lamp glows
+  }
+  const bike: BodyTraffic = { at: [0, 0, 0], mesh: make(1.05, 0).frame, scale: 1, turn: [1, 0], ink: [], step: 0 }, parts: BodyTraffic[] = [];
+  const rider: Figure = { id: "cycle.34", unit, act: "ride", stride: 0, x: -.2, y: .74 - .45 * unit, z: 0, ahead: 1, across: 0, room: 0 };
+  pedals(bike, rider, parts, [41 * unit, 0, 0]);
+  expect(vehicleParts(bike.mesh!)).toBeUndefined();
+  expect(parts.filter((part) => part.rig?.[2] === RigKind.wheel)).toHaveLength(0);
+  expect(rider.act).toBe("upright");
+});

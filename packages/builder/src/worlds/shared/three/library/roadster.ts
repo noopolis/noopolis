@@ -4,14 +4,15 @@ import { loadModelFile } from "#body-models";
 import { MODEL_PER_METRE as scale } from "../../layout/index.ts";
 import { cityMesh, type CityMesh } from "../city-mesh.ts";
 import { attachVehicleWheels } from "../traffic-rig.ts";
+import { farCrate, farRoadster } from "./roadster-far.ts";
 
 const path = "vehicles/roadster";
 
 export interface Roadster {
   frame: CityMesh;
   crate: CityMesh;
-  cranks: CityMesh;
-  pedals: readonly CityMesh[];
+  /** The far one turns nothing: its cranks stand in the frame. */
+  turning?: { readonly cranks: CityMesh; readonly pedals: readonly CityMesh[] };
 }
 
 type Piece = Mesh & { material: MeshStandardMaterial };
@@ -99,15 +100,20 @@ function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMe
     pivot.z += side ? .15 : -.15;
     return assemble(groups.get(key)!, pivot, 1);
   });
+  return sized((drop) => {
+    const frame = assemble(groups.get("frame")!, new Vector3(), scale, drop);
+    attachVehicleWheels(frame, wheels);
+    return { frame, crate, turning: { cranks, pedals } };
+  });
+}
+
+/** One bike for each of the three frame heights the riders take. */
+function sized(build: (drop: number) => Roadster): (height: number) => Roadster {
   const sizes = new Map<number, Roadster>();
   return height => {
     const size = height > 1 ? .74 : height > .936 ? .67 : .658;
     let bike = sizes.get(size);
-    if (!bike) {
-      const frame = assemble(groups.get("frame")!, new Vector3(), scale, (.74 - size) / scale);
-      attachVehicleWheels(frame, wheels);
-      sizes.set(size, bike = { frame, crate, cranks, pedals });
-    }
+    if (!bike) sizes.set(size, bike = build((.74 - size) / scale));
     return bike;
   };
 }
@@ -133,6 +139,7 @@ export async function loadRoadster(): Promise<(height: number, level?: number) =
     groups[level]!.get(node?.name ?? "frame")!.push(child as Piece);
   });
   const crate = assemble(groups[0]!.get("crate")!, new Vector3(), scale);
-  const levels = groups.map(group => buildLevel(scene, group, crate));
+  const light = farCrate();
+  const levels = [...groups.map(group => buildLevel(scene, group, crate)), sized(drop => ({ frame: farRoadster(p => fit(p, drop)), crate: light }))];
   return (height, level = 0) => levels[level]!(height);
 }

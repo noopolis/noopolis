@@ -111,7 +111,7 @@ export function pedals(item: BodyTraffic, rider: Figure, out: BodyTraffic[], eye
     const range = ((eye[0]! - x) ** 2 + (eye[1]! - y) ** 2 + (eye[2]! - z) ** 2) / (unit * unit);
     if (!asked) void requestRoadster();
     close = range < 100;
-    bike = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45, close ? 0 : range < 24 * 24 ? 1 : 2);
+    bike = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45, close ? 0 : range < 24 * 24 ? 1 : range < 40 * 40 ? 2 : 3);
     if (bike) rider.act = rider.act === "ride" || rider.act === "upright" ? "upright" : "uprightlow";
   }
   const common = { step: 0, scale: unit, turn: item.turn, ink: item.ink, alpha: item.alpha, roomLight: item.roomLight };
@@ -120,12 +120,14 @@ export function pedals(item: BodyTraffic, rider: Figure, out: BodyTraffic[], eye
     if (unitOf(rider.id, 95) < .24) out.push({ ...common, at: item.at, scale: item.scale, mesh: bike.crate, rig: item.rig });
     if (close && glow > 0) out.push({ ...common, at: item.at, mesh: light ??= spill(), alpha: .065 * glow * (item.alpha ?? 1) });
   }
-  out.push({ ...common, mesh: bike?.cranks ?? (arms ??= cranks()), at: [x + c * axle, y + HEIGHT * unit, z + s * axle],
+  const turning = bike?.turning;
+  if (bike && !turning) return;
+  out.push({ ...common, mesh: turning?.cranks ?? (arms ??= cranks()), at: [x + c * axle, y + HEIGHT * unit, z + s * axle],
     rig: [0, lean, RigKind.wheel, phase, -HEIGHT] });
   for (const sign of [1, -1]) {
     const along = axle + unit * sign * LENGTH * Math.sin(phase), height = HEIGHT + sign * LENGTH * Math.cos(phase);
     const side = -sign * .15 * unit;
-    out.push({ ...common, mesh: bike?.pedals[sign > 0 ? 0 : 1] ?? (platform ??= pedal()), at: [x + c * along - s * side * Math.cos(lean), y + height * unit - side * Math.sin(lean), z + s * along + c * side * Math.cos(lean)],
+    out.push({ ...common, mesh: turning?.pedals[sign > 0 ? 0 : 1] ?? (platform ??= pedal()), at: [x + c * along - s * side * Math.cos(lean), y + height * unit - side * Math.sin(lean), z + s * along + c * side * Math.cos(lean)],
       rig: [0, lean, RigKind.body, 0, -height] });
   }
 }
