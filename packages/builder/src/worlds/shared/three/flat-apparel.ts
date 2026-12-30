@@ -63,9 +63,12 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
   if(eyelids>.5 && local.z>.056 && vKind!=3){
     vec2 eye=vec2(abs(local.x)-.032,local.y-${tall ? "1.638" : "1.548"});
-    float cover=1.-smoothstep(.76,1.,length(eye/vec2(.020,.011)));
-    float lash=1.-smoothstep(.0006,.002,abs(eye.y+.002-9.*eye.x*eye.x));
-    c=mix(c,mix(vec3(.33,.145,.096),vec3(.049,.024,.021),lash),cover);
+    float cover=1.-smoothstep(.67,1.,length((eye-vec2(0.,.002))/vec2(.027,.018)));
+    float crease=eye.y+.002-7.*eye.x*eye.x;
+    float blur=max(.00065,fwidth(crease));
+    float lash=(1.-smoothstep(.00025,.00095+blur,abs(crease)))*(1.-smoothstep(.011,.018,abs(eye.x)));
+    vec3 lid=vec3(.413,.204,.156)*(.98+eye.y*3.);
+    c=mix(c,lid*(1.-.62*lash),cover);
   }
   if(lather>.001 && palmArea>.01 && vKind==0){
     // A film in bind space stays on the moving fingers. Each cell spans 2.4 mm.

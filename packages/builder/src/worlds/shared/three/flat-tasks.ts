@@ -55,8 +55,9 @@ export class FlatTasks {
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
         const lift = (mattressTop * unit - keeper.cover.height) * (1 - body.bed.exit);
-        // The bed is longer than its sleepers: they move up until the shoulders reach the pillow.
-        const up = (.54 * linenFrame(keeper).unit - .49 * unit) * (1 - body.bed.exit);
+        // Undo the sleeping pose's hip offset in actor units. The headboard belongs to
+        // the bed, but the distance from the hip to the resting head belongs to the body.
+        const up = (.45 * item.scale - .064 * linenFrame(keeper).unit - .483 * unit) * (1 - body.bed.exit);
         return { ...item, at: [item.at[0]! + up * item.turn[0]!, item.at[1]! + lift, item.at[2]! + up * item.turn[1]!], character: fitted };
       }
       return { ...item, character: fitted };

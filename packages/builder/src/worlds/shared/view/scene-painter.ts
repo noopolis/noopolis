@@ -15,9 +15,7 @@ import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
 import { cullBaseSpans, intersectSpans, skylineReach, subtractSpans } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
-
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
-
 export interface PaintInput {
   again?: () => void;
   camera: SceneCamera;
