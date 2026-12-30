@@ -31,6 +31,7 @@
     "eval:overheard": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-overheard.ts",
     "eval:blind": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-review.ts",
     "eval:mutations": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-mutations.ts",
+    "eval:length": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-length.ts",
     "eval:replies": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-replies.ts",
     "eval:meals": "node packages/model/scripts/interaction-controls/meals.ts",
     "eval:requests": "node packages/model/scripts/interaction-controls/requests.ts",

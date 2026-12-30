@@ -2,11 +2,12 @@ import type { BehaviorTrace } from "@noopolis/model";
 
 /** A short, actor-specific record before the first utterance. Restrict facts to
  * observed actions, stripping tool feedback, private messages and inferred motives. */
-export function physicalHistory(trace: BehaviorTrace, speaker: string, before: number) {
+export function physicalHistory(trace: BehaviorTrace, speaker: string, before: number, beforeSeq?: number) {
   type Point = { agent: string; t: number; seq?: number };
   const rows: { t: number; seq: number; fact: string }[] = [];
   const note = (e: Point, fact: string) => {
-    if (e.agent !== speaker || e.t >= before || e.t < before - 120) return;
+    if (e.agent !== speaker || e.t > before || e.t < before - 120) return;
+    if (e.t === before && (beforeSeq === undefined || e.seq === undefined || e.seq >= beforeSeq)) return;
     rows.push({ t: e.t, seq: e.seq ?? 0, fact: fact.replace(/\s+/gu, " ").trim().slice(0, 100) });
   };
   for (const e of trace.state) {

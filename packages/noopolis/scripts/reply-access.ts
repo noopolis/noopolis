@@ -7,6 +7,7 @@ type Line = ContextLine & {
 
 interface ReplyAccess {
   lines: Line[];
+  middle: ReturnType<typeof conversationEvidence>["middleTurns"];
   sample: ReturnType<typeof replyPairs<Line>>;
   audible: number;
   known: (line: Line, reply: Line) => boolean;
@@ -15,7 +16,7 @@ interface ReplyAccess {
 /** Freeze the eligible set before drawing alternatives. Eventual acoustic access
  * does not show that the words were available when the reply was chosen. */
 export function replyAccess(trace: BehaviorTrace): ReplyAccess {
-  const { promptLinks, prompts } = conversationEvidence(trace);
+  const { promptLinks, prompts, middleTurns } = conversationEvidence(trace);
   const input = new Map(promptLinks.map(row => [row.seq, row.inputs]));
   const once = new Set<string>(), duplicate = new Set<string>();
   const spoken = trace.speech.filter(s => s.kind === "say");
@@ -39,5 +40,5 @@ export function replyAccess(trace: BehaviorTrace): ReplyAccess {
     !!line.id && !duplicate.has(line.id) && line.heard?.[reply.speaker] === "clear" && prompts.rows.some(p =>
       p.status === "verified" && p.agent === reply.speaker && p.line === line.id && p.t >= line.available
       && p.seq !== undefined && line.seq !== undefined && reply.seq !== undefined && p.seq > line.seq && p.seq < reply.seq);
-  return { lines, sample, audible, known };
+  return { lines, sample, audible, known, middle: middleTurns };
 }

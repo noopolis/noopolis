@@ -295,3 +295,17 @@ In the two check dinners with rooms, rounding both ends down to seconds changed 
 Across the simulations there were 869 unjoined middle turns with two prompt links and no estimated overlap. Of 503 with seven words or more, 263 began with up to three words ending in a period, question or exclamation mark or ellipsis followed by a space. Restrict the judge comparison to sentence boundaries without ellipses, clear hearing in both directions, and speech to one another or the room. Sample one per eligible recording. Keep the exact words up to and including the first stop as an alternative. No paraphrasing.
 
 Use two new readers per view. Reverse the alternatives between readers. One view stops at the choice and another includes the next recorded line from A. The latter can reward wording that the next speaker used. Keep those votes separate. Agreement or disagreement on these short excerpts cannot tell us how the rest of an edited conversation would actually unfold.
+
+Use `pnpm --silent eval:length RUN_A RUN_B … --out NEW_DIRECTORY`. Give one file to each reader. For each pair of readers separately, score choices in ascending ID order with `pnpm --silent eval:length --score NEW_DIRECTORY.key.json --first VOTES --second VOTES`. Use A or B, T for equally plausible, N for neither and U for insufficient information. The second sheet reverses both the order of the clips and the columns. These are preferences. The recorded version has no presumption of being better.
+
+Out of 247 eligible exchanges across 45 recordings, 29 different recordings supplied one clip each. All 38 earlier lines from other speakers in those clips had verified prompt access. The third view came after the initial readings and includes the responding person's last five observable actions in two minutes, including earlier actions on the same tick. Twenty clips had one or more such actions.
+
+| Two fresh readers per row | Both chose full | Both chose opening only | Both tied | Disagreed |
+|---|---:|---:|---:|---:|
+| Lead-in | 15 | 5 | 1 | 8 |
+| Lead-in plus the next line | 24 | 0 | 4 | 1 |
+| Lead-in plus earlier actions | 16 | 5 | 2 | 6 |
+
+- **Physical context.** In V20 at 09:20:26 Bruno wanted the box. Vale warned him about scissors. One lead-in reader called both versions off topic. She had offered scissors on that tick. He took them three seconds later. Both readers given earlier actions preferred the full line. The box question was still open.
+- **Hindsight.** The same five openings won both prospective comparisons. In four of those cases the readers given the next line chose the full reply and in one they tied. Three explicit continuations involved pasta, masks and flour. In the fourth, Diego declined to volunteer after Lucía elaborated on a request about bread. The connection is more ambiguous. The record shows what happened after the full line. We cannot observe how anyone would have responded to a shorter one.
+- **Decision.** Keep brevity descriptive. Extra information can advance a plan or sound abrupt. An automatic sentence limit would remove the question about masks that led Rosa to give Lucía a mask for Nico in V39. The new view in the timeline is **Brief turns between two lines**.
