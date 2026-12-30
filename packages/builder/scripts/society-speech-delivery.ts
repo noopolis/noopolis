@@ -27,15 +27,26 @@ export function placedVoice(home: boolean, line: Utterance, listener: Listener, 
   return { got, sameRoom, carries };
 }
 
-export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
+/** Model a visible address only among people together at the same spot.
+ * Passing speech, a remote recipient and a masked line carry no such cue. */
+export function visibleAddress(speaker: string, observer: string, to: string | undefined,
+  nextTo: (a: string, b: string) => boolean, nameOf: (id: string) => string) {
+  return to && to !== observer && to !== speaker && nextTo(speaker, observer) && nextTo(speaker, to)
+    ? { toward: { id: to, name: nameOf(to) } } : {};
+}
+export function addressCue(line: Pick<HeardLine, "toward">) {
+  return line.toward ? " (to " + line.toward.name + ")" : "";
+}
+
+export interface HeardDetail extends Pick<HeardLine, "toward"> { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 export interface Delivery {
   id: string; listener: AgentState; line: HeardLine; voiceOnly: boolean;
   why?: string | undefined; ambient?: boolean; inRange: () => boolean;
 }
 type Remember = (heard: HeardDetail) => void;
 type Waiting = Delivery & { memories: Remember[]; addressed: boolean; end: number };
-const detailOf = (agent: string, { band, text, speaker, who }: HeardLine): HeardDetail => ({
-  agent, band, text, speaker: speaker ?? undefined, who,
+const detailOf = (agent: string, { band, text, speaker, who, toward }: HeardLine): HeardDetail => ({
+  agent, band, text, speaker: speaker ?? undefined, who, ...(toward && { toward }),
 });
 
 /** If the listener leaves before the estimated end, keep only a prefix. Never infer missing
@@ -62,10 +73,11 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
     const { id, listener, voiceOnly, why, ambient, addressed, end } = item;
     const line = heardPrefix(item.line, now, end) ?? { ...item.line, band: "gist" as const,
       text: item.line.who + " talking", called: false, untilSec: now };
+    if (line.band !== "clear") delete line.toward;
     listener.heard.push(line);
     if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
     log("heard", { agent: id, line: line.line, band: line.band, text: line.text, as: line.speaker ?? line.who,
-      called: line.called, ...(voiceOnly && { voiceOnly }), ...(now < end && { interrupted: true }) });
+      called: line.called, ...(line.toward && { toward: line.toward.id, towardName: line.toward.name }), ...(voiceOnly && { voiceOnly }), ...(now < end && { interrupted: true }) });
     for (const remember of item.memories) remember(detailOf(id, line));
     if (now < end) {
       if (line.called) wake(id, "called");
@@ -107,7 +119,7 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
   function dialogue(id: string, text: string, details: readonly HeardDetail[] | undefined, remember: (id: string, text: string) => void) {
     remember(id, 'said "' + text + '"');
     whenHeard(details ?? [], h => {
-      if (h.band !== "gist") remember(h.agent, (h.speaker ?? h.who) + ' said "' + h.text + '"');
+      if (h.band !== "gist") remember(h.agent, (h.speaker ?? h.who) + ' said "' + h.text + '"' + addressCue(h));
     });
   }
   /** An unrelated wake may happen mid-sentence. The listener can perceive a
@@ -126,7 +138,7 @@ export function digest(heard: readonly HeardLine[]): string[] {
   const out: string[] = [];
   const gists = new Map<string, HeardLine[]>();
   for (const line of heard) {
-    if (line.band !== "gist") { out.push((line.speaker ?? line.who) + (line.band === "partial" ? " (partly heard)" : "") + ": “" + line.text + "”"); continue; }
+    if (line.band !== "gist") { out.push((line.speaker ?? line.who) + (line.band === "partial" ? " (partly heard)" : "") + ": “" + line.text + "”" + addressCue(line)); continue; }
     const key = (line.spot ?? "") + "/" + Math.floor(line.minute);
     gists.set(key, [...gists.get(key) ?? [], line]);
   }

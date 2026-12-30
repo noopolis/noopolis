@@ -2,7 +2,7 @@ import { withClockWait } from "./society-wait-clock.ts";
 import { applauseInRange, streetSound } from "./society-public-sound.ts";
 import { attentionQueue } from "./society-attention-queue.ts";
 import { visitPlan } from "./society-continuity.ts";
-import { audibleFor, conversationCue, REACTION, turnRecorder } from "./society-turn-evidence.ts";
+import { audibleFor, conversationCue, REACTION, spokenCue, turnRecorder } from "./society-turn-evidence.ts";
 import { tableAttention } from "./society-shared-attention.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { breaksQuiet, reactionSeconds, speechAttention } from "./society-wake-policy.ts";
@@ -260,8 +260,7 @@ export function createAutonomy(options: AutonomyOptions) {
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
     const { selected } = audibleFor(world, spec.id, view.minute);
-    const heardLines = selected.map((entry) =>
-      ((view.minute - entry.minute + 1440) % 1440 > 1 || entry.place !== here.place ? "Earlier, " : "") + (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: “" + entry.text + "”");
+    const heardLines = selected.map(entry => spokenCue(entry, view.minute, here.place));
     // 2. Direct room signs and unread Agora/network posts so agents never burn extra `read()` round-trips.
     const signLines: string[] = [];
     const unseenSigns = world.signsInSight(spec.id).filter((sign) => !me.seenSigns.has(sign));

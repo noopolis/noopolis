@@ -49,7 +49,8 @@ export function indexHearing(events: readonly Raw[], step?: number) {
       const band = voice || masked ? "gist" : invalid || caught === undefined || (raw !== "clear" && raw !== "partial") ? "unknown" : raw;
       if (e.called === true) called.push(person);
       heardBy.set(person, band);
-      receipts.set(person, { ...(band === "partial" && caught && { words: caught }),
+      receipts.set(person, { ...(chars(e.toward) && { toward: chars(e.toward) }), ...(chars(e.towardName) && { towardName: chars(e.towardName) }),
+        ...(band === "partial" && caught && { words: caught }),
         ...(typeof e.receivedSeq === "number" && { receivedSeq: e.receivedSeq,
           ...(step && tick !== undefined && typeof e.tick === "number" && e.tick >= tick && { receivedAfterSec: (e.tick - tick) * step }) }),
         ...(early && band === "partial" && { interruptedAfterSec: cut }),
@@ -124,8 +125,12 @@ export function promptEvidence(trace: BehaviorTrace) {
     if (s.kind !== "say" || !s.line) continue;
     if (lines.has(s.line)) errors.push({ clock: s.clock, place: s.place, agent: s.agent, summary: "duplicate spoken line " + s.line });
     lines.set(s.line, s);
-    for (const [person, r] of Object.entries(s.receipts ?? {})) if (r.invalid) {
-      errors.push({ clock: s.clock, place: s.place, agent: person, summary: "words incompatible with " + s.line });
+    for (const [person, r] of Object.entries(s.receipts ?? {})) {
+      if (r.invalid) errors.push({ clock: s.clock, place: s.place, agent: person, summary: "words incompatible with " + s.line });
+      if ((r.toward || r.towardName) && (!r.towardName || !r.toward || r.toward !== s.to || person === s.to || s.agent === s.to ||
+        s.heardBy?.[person] !== "clear" || s.place.startsWith("passing:"))) {
+        errors.push({ clock: s.clock, place: s.place, agent: person, summary: "unsupported visible addressee on " + s.line });
+      }
     }
   }
   const unexpected = unexpectedQuotes(lines.values());
@@ -142,9 +147,12 @@ export function promptEvidence(trace: BehaviorTrace) {
       const quote = prefix + "“" + words + "”";
       let offset = words ? w.text.indexOf(quote, after) : -1;
       while (offset > 0 && as && /[\p{L}\p{N}]/u.test(w.text[offset - 1] ?? "")) offset = w.text.indexOf(quote, offset + 1);
+      const visible = s?.receipts?.[w.agent]?.towardName;
+      const tail = w.text.slice(offset + quote.length);
+      const wrongAddress = visible ? !tail.startsWith(" (to " + visible + ")") : tail.startsWith(" (to ");
       const outOfOrder = s && (w.t < availableTo(s, w.agent) || beforeReceipt(w, s));
       const status = bad.has(id) || outOfOrder || !s || !band || band === "gist" || band === "pending" || seen.has(id) ? "unsupported"
-        : !words || (!w.text && !w.promptRecorded) ? "unknown" : offset < 0 ? "mismatch" : "verified";
+        : !words || (!w.text && !w.promptRecorded) ? "unknown" : offset < 0 || wrongAddress ? "mismatch" : "verified";
       if (status === "verified") after = offset + quote.length;
       if (status === "unsupported" || status === "mismatch") {
         errors.push({ clock: w.clock, place: w.place, agent: w.agent, summary: id + " prompt content " + status });

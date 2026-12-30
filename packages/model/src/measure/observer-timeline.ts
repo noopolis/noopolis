@@ -152,7 +152,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       + (r.measuredOverlap ? " · recorded overlap" : r.measuredOverlap === null && r.estimatedOverlap ? " · estimated overlap" : ""))),
     ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
     ...review.overheard.entries.filter(r => r.beforeTarget).map(r => pair(r,
-      r.person + " spoke back after hearing " + r.speaker + " address " + r.addressed + " · shown after " + (r.presented - r.earlier)
+      r.person + " spoke back after hearing " + r.speaker + " address " + r.addressed + (r.targetShown ? " · addressee shown" : "") + " · shown after " + (r.presented - r.earlier)
       + "s · spoke " + (r.t - r.presented) + "s later" + (r.alsoAddressed ? " · also addressed" : ""))),
     ...audit.embodiment.separatedHearing.map(r => pair(r, r.summary)),
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },

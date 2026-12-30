@@ -1,3 +1,4 @@
+import { addressCue } from "./society-speech-delivery.ts";
 import { clockReceipt } from "./society-wait-clock.ts";
 import { briefEntries } from "./society-room-contacts.ts";
 import { applauseInRange } from "./society-public-sound.ts";
@@ -79,10 +80,16 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
 export function sensedSituation(parts: WakeParts, world: World, spec: AgentMindSpec, view: WorldView) {
   return {
     presentNames: parts.people.map(p => p.split(" @")[0] ?? p),
-    heardLines: audibleFor(world, spec.id, view.minute).selected.map(e => (e.speaker ?? e.who) + ": " + e.text),
+    heardLines: audibleFor(world, spec.id, view.minute).selected.map(e => (e.speaker ?? e.who) + ": " + e.text + addressCue(e)),
     holding: parts.holding, shopNotes: parts.things.filter(t => /reserved|behind till/i.test(t)),
     situation: groundedSituation(parts, world, spec, view),
   };
+}
+
+export function spokenCue(entry: HeardLine, minute: number, place: string | undefined) {
+  const earlier = (minute - entry.minute + 1440) % 1440 > 1 || entry.place !== place;
+  return (earlier ? "Earlier, " : "") + (entry.speaker ?? entry.who)
+    + (entry.band === "partial" ? " (partly heard)" : "") + " said: “" + entry.text + "”" + addressCue(entry);
 }
 
 export const REACTION = "In this exchange, keep it natural. ";

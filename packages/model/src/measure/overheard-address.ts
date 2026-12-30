@@ -39,6 +39,7 @@ export function overheardAddress(trace: BehaviorTrace, prompts: ReturnType<typeo
       }
       entries.push({ line: line.line, speaker: line.agent, addressed: line.to, person, place: line.place,
         clock: line.clock, earlier: line.t, presented: shown.t, t: next?.t ?? shown.t, spokeBack: !!next,
+        targetShown: line.receipts?.[person]?.toward === line.to,
         alsoAddressed: direct.has(JSON.stringify([line.agent, person, shown.t, shown.seq])),
         beforeTarget: !!next && (!target || after(target, next)), targetStart: target?.t ?? null });
     }

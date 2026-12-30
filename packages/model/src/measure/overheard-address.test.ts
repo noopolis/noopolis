@@ -33,3 +33,18 @@ it("marks other direct context in that same prompt without assuming which speech
   expect(auditBehavior(actual).review.overheard.entries).toMatchObject([{ alsoAddressed: true }]);
   expect(observerTimeline(actual).pairs.some(r => r.label.includes("also addressed"))).toBe(true);
 });
+
+it("checks the addressee separately from the words and rejects ungrounded directions", () => {
+  const test = (toward: string, suffix: string) => {
+    const t = trace({ ...cue, text: cue.text + suffix }, join);
+    const receipt = t.speech[0]?.receipts?.c;
+    if (!receipt) throw Error("Missing receipt");
+    if (toward) Object.assign(receipt, { toward, towardName: "B" });
+    return auditBehavior(t).conversation.prompts;
+  };
+  expect(test("b", " (to B)")).toMatchObject({ verified: 1, errors: [] });
+  expect(test("b", "").errors[0]?.summary).toContain("mismatch");
+  expect(test("b", " (to C)").errors[0]?.summary).toContain("mismatch");
+  expect(test("c", " (to B)").errors[0]?.summary).toContain("unsupported visible");
+  expect(test("", " (to B)").errors[0]?.summary).toContain("mismatch");
+});

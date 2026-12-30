@@ -75,6 +75,15 @@ const edits: Edit[] = [
     seen.t = sent.t - 1;
     return true;
   } },
+  { name: "change visible addressee", gate: "prompt-delivery", change(t) {
+    for (const w of t.sense) for (const id of w.heardLines ?? []) {
+      const label = t.speech.find(s => s.line === id)?.receipts?.[w.agent]?.towardName;
+      if (!label || !w.text.includes(" (to " + label + ")")) continue;
+      w.text = w.text.replaceAll(" (to " + label + ")", " (to somebody else)");
+      return true;
+    }
+    return false;
+  } },
   { name: "append the unheard full line beside a valid partial receipt", gate: "prompt-delivery", change(t) {
     for (const w of t.sense) for (const id of w.heardLines ?? []) {
       const s = t.speech.find(e => e.line === id && e.heardBy?.[w.agent] === "partial");

@@ -11,7 +11,7 @@ import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
-import { digest, placedVoice, speechDelivery, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
+import { digest, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
@@ -67,8 +67,7 @@ export function createWorld(options: WorldOptions) {
   let left: Left[] = entranceItems(options.places);
   const inventory = portableStock(left, state), parcels = openingDeliveries(state);
   let making: Making[] = [];
-  const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
-  const cursors = new Map<string, number>();
+  const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [], cursors = new Map<string, number>();
   const roomWalks = new Map<string, number>();
   const activeTasks = new Map<string, HomeTask>();
   const workInSight = (id: string) => visibleWork(activeTasks, id, placeOf(id)?.id, roomOf(id), nameOf, clockSec(view));
@@ -262,7 +261,8 @@ export function createWorld(options: WorldOptions) {
       const ambient = !called && !awaited;
       const audible = got.band === "clear" || (got.band === "partial" && (sameZone || got.text.includes("?")));
       const why = called ? (got.text.includes("?") ? "called?" : "called") : awaited ? "heard " + listener.waitingFor : audible ? (got.text.includes("?") ? "heard?" : "heard") : undefined;
-      const line: HeardLine = { ...got, ...(!to && clear && { roomRemark: true }), startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
+      const address = got.band === "clear" && to && state.has(to) && spec?.senses?.body !== "dog" && visibleAddress(speaker, listenerId, to, nextTo, nameOf);
+      const line: HeardLine = { ...got, ...address, ...(!to && clear && { roomRemark: true }), startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
       deliveries.push({ id: listenerId, listener, line, voiceOnly: spec?.senses?.body === "dog", why, ambient,
         inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker)
           && voice.carries(earshot(speaker), earshot(listenerId)) });

@@ -6,7 +6,7 @@ import type { ActionSetup, Clothes, Heard, Item } from "@noopolis/model";
 export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
 
 /** A line one agent heard, kept until it reads. */
-export interface HeardLine extends Heard { roomRemark?: boolean; startedSec?: number; untilSec?: number; line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
+export interface HeardLine extends Heard { toward?: { id: string; name: string }; roomRemark?: boolean; startedSec?: number; untilSec?: number; line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
 /** A line an agent said aloud. */
 export interface SaidLine { addressed?: string; untilSec?: number; line: string; minute: number; place: string; text: string }
 export interface Offer { transferId?: string; from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }

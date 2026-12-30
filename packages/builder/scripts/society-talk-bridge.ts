@@ -1,3 +1,4 @@
+import { addressCue } from "./society-speech-delivery.ts";
 // Bridges room talk, Jungian councils, Mneme memory recall/writing, live home activity beats, and multi-day stochastic
 // contagion for society-mind. Also what society-mind shares with them: the work in flight and an agent's unread counts.
 import { networkName, networkRoom, type ContagionConfig } from "@noopolis/model";
@@ -123,7 +124,7 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     if (SALIENT.test(text)) remember(agent, note(nameOf(agent), text));
     // A listener keeps only its own share of the line, and only when that share is worth keeping.
     world.speech.whenHeard(heardDetails, detail => {
-      if (SALIENT.test(detail.text)) remember(detail.agent, note(detail.speaker ?? detail.who, perceived(detail)));
+      if (SALIENT.test(detail.text)) remember(detail.agent, note(detail.speaker ?? detail.who, perceived(detail)) + addressCue(detail));
     });
   };
 
