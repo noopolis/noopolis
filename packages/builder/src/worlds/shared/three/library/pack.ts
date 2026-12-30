@@ -114,7 +114,9 @@ export function laySeats(shape: Uint32Array, corners: number, persons: readonly 
     from += met.size;
     return [start, count];
   };
-  return { persons: persons.map((p) => p.falls ? { ...p, seats: p.levels.map(([first, count]) => seated(first, count)) as unknown as LibraryPerson["levels"] } : p), shape: out, corners: end };
+  // One size after the other, in the order the places are stored.
+  const seats = ([a, b, c, d]: LibraryPerson["levels"]): LibraryPerson["levels"] => [seated(...a), seated(...b), seated(...c), seated(...d)];
+  return { persons: persons.map((p) => p.falls ? { ...p, seats: seats(p.levels) } : p), shape: out, corners: end };
 }
 
 export async function readPeople(bytes: Uint8Array): Promise<PeopleData> {
