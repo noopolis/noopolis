@@ -85,7 +85,10 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     const b = band(id, points.getY(k));
     samples[id]![b]! += colours.getY(k);
     weights[id]![b]!++;
+    // The index ranges switch capitals at 6 m. Neither mesh participates in the statue fade at 26 to 30 m.
+    if (parts[id]!.ionic) colours.setW(k, 1);
   }
+  if (capital) colours.needsUpdate = true;
   const groups = sites.map(([name, ...m]) => {
     const replacement = portraits?.get(name);
     const shared = name === "ionic" ? capital : poses.get(name);
@@ -129,7 +132,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
         tint[k * 4] = finish;
         tint[k * 4 + 1] = Math.round(sky * 255);
         tint[k * 4 + 2] = seed;
-        tint[k * 4 + 3] = 254;
+        tint[k * 4 + 3] = part.ionic ? 255 : 254;
       }
       for (let i = 0; i < pose.index!.count; i++) index[next++] = first + pose.index!.getX(i);
       part.ranges.push([begin, next]);

@@ -79,12 +79,14 @@ describe("carved people", () => {
       const sites = mesh.userData["casts"] as Parameters<typeof fittedCarvings>[1];
       expect(sites.length).toBeGreaterThan(50);
       const base = mesh.geometry, proxy = base.getAttribute("color");
+      const original = Array.from({ length: proxy.count }, (_, i) => Math.round(proxy.getW(i) * 255));
       const { geometry, stop } = fittedCarvings(base, sites, poses, portraits);
       const p = geometry.getAttribute("position"), color = geometry.getAttribute("color");
       const old = base.index!, src = base.getAttribute("position"), low = sites.map(() => Infinity), kind = sites.map(() => -1);
       let failures = 0;
       for (let i = 0; i < old.count; i++) {
-        const j = old.getX(i), id = Math.round(proxy.getW(j) * 255);
+        const j = old.getX(i), id = original[j]!;
+        if (Math.round(proxy.getW(j) * 255) !== (sites[id]?.[0] === "ionic" ? 255 : id)) failures++;
         if ((id === 255) !== (i < stop)) failures++;
         if (id === 255) continue;
         low[id] = Math.min(low[id]!, src.getY(j));
@@ -99,7 +101,7 @@ describe("carved people", () => {
           foot = Math.min(foot, p.getY(i));
           depth = Math.min(depth, p.getX(i));
           sky += color.getY(i);
-          if (color.getX(i) !== kind[id] || Math.round(color.getW(i) * 255) !== 254) failures++;
+          if (color.getX(i) !== kind[id] || Math.round(color.getW(i) * 255) !== (pose === "ionic" ? 255 : 254)) failures++;
         }
         expect(foot, name + pose).toBeCloseTo(pose === "ionic" ? 16.257 + .3168 - .277 : low[id]!, 3);
         expect(sky).toBeGreaterThan(0);
