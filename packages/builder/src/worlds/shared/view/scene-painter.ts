@@ -307,7 +307,14 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         return f && worn.library.crown(f, worn.library.data, worn.seconds, c);
       };
       renderer.paint(frame);
-      if (people && !loaded) requestLibrary();
+      // A sealed hall can contain a whole delegation behind the entrance. Fetch bodies on approach.
+      if (people && !loaded && (!frame.backdrop?.venue || opened || all?.some(item => {
+        if (!item.body && !item.riders?.length) return false;
+        const { x, y } = c.project(item.at);
+        if (x < -16 || y < -16 || x > c.w + 16 || y > c.h + 48) return false;
+        const eye = c.perspective?.eye;
+        return eye ? Math.hypot(item.at[0]! - eye[0]!, item.at[2]! - eye[2]!) < 18 : c.scale * people.unit > 12;
+      }))) requestLibrary();
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();

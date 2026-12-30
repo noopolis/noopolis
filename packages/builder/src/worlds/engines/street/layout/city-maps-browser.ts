@@ -1,6 +1,7 @@
 // The baked city maps in the browser: fetched as lazy JSON assets from /cities/<id>/ (vite-city-maps.ts) on the
 // static site and dev server, and read from inert <script type="application/json" id="noopolis-city-map-<id>"> tags
 // in the single-file offline build so script parse cost and bundler heap stay flat as more cities are added.
+import { cityFolder, provideMeasuredCity } from "./city-data-choice.ts";
 import type { CityMapFile } from "./city-map-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
 import type { CityRoofsFile } from "./city-map-roof-model.ts";
@@ -32,6 +33,7 @@ const assetSpecs: Readonly<Record<string, CityAssetSpec>> = {
   pompeii: spec("pompeii", { houses: true }),
   evian: spec("evian"),
   doral: spec("doral"),
+  "doral-detailed": { ...spec("doral"), map: "cities/doral-detailed/map.json" },
   "new-york": spec("new-york", { transit: true, traffic: true }),
   "berlin-zehlendorf": spec("berlin-zehlendorf", { transit: true, traffic: true }),
   "amsterdam-ndsm": spec("amsterdam-ndsm", { transit: true, traffic: true }),
@@ -40,7 +42,7 @@ const assetSpecs: Readonly<Record<string, CityAssetSpec>> = {
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();
 
-export const cityMapFiles = (id: string): CityMapFiles | undefined => loaded.get(id);
+export const cityMapFiles = (id: string): CityMapFiles | undefined => loaded.get(cityFolder(id));
 
 /** Raw JSON text of an embedded offline city map element registered by offline.html, or null outside it. */
 export const offlineCityMapText = (id: string): string | null =>
@@ -65,7 +67,8 @@ async function fetchJson<T>(relative: string): Promise<T> {
   return await response.json() as T;
 }
 
-export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
+export function loadCityMapFiles(city: string): Promise<CityMapFiles> {
+  const id = cityFolder(city);
   const known = pending.get(id);
   if (known) return known;
   const embedded = offlineCityMapText(id);
@@ -86,6 +89,7 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
         urls.houses ? fetchJson<NonNullable<CityMapFiles["houses"]>>(urls.houses) : Promise.resolve(undefined),
         urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs) : Promise.resolve(undefined),
         urls.yards && isMainThread() ? fetchJson<CityYardsFile>(urls.yards).catch(() => undefined) : Promise.resolve(undefined),
+        id === city ? undefined : import("./doral-venue.ts").then(({ doralVenue }) => provideMeasuredCity(doralVenue)),
       ]).then(
         ([map, settled, transit, traffic, houses, roofs, yards]) => {
           const files: CityMapFiles = {

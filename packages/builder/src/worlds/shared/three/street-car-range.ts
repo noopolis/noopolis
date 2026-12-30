@@ -2,7 +2,7 @@
 // Before the first visible car, stop as soon as one is found. No lighting or vehicle files are needed yet.
 import { trafficVisible, type SceneCamera } from "../layout/index.ts";
 import type { AxisView } from "./axis-camera.ts";
-import type { TileDraw } from "./scene-frame.ts";
+import type { CarHolder } from "./scene-frame.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import type { FleetState } from "./traffic-models.ts";
@@ -11,7 +11,7 @@ export type Vehicle = TrafficItem & { fleet?: FleetState; id?: string; model?: s
 type Visible = { car: StreetCarPlacement; dist: number }[];
 const CAR_ROOM = 1.5, MIRROR_REACH = 25;
 
-export function parkedInView(tiles: readonly TileDraw[], view: AxisView, lowTier: boolean, seen?: Visible): boolean {
+export function parkedInView(tiles: readonly CarHolder[], view: AxisView, lowTier: boolean, seen?: Visible): boolean {
   if (!view.perspective) return false;
   const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
   const midDist = lowTier ? 12 : 26, maxDrawDist = lowTier ? 30 : 75;
@@ -29,7 +29,7 @@ export function parkedInView(tiles: readonly TileDraw[], view: AxisView, lowTier
   return !!seen?.length;
 }
 
-export function mirroredInView(tiles: readonly TileDraw[], view: AxisView, seen?: Visible): boolean {
+export function mirroredInView(tiles: readonly CarHolder[], view: AxisView, seen?: Visible): boolean {
   if (!view.perspective) return false;
   const { eye: [ex = 0, , ez = 0], focal } = view.perspective, { front, right } = view, flat = Math.hypot(front[0], front[2]) || 1;
   const side = Math.hypot(view.w, view.h) / 2 / focal;

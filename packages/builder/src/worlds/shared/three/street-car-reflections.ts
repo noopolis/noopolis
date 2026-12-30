@@ -1,12 +1,14 @@
 // A local reflection probe in world space. Keep the nearest facade segments already captured for visibility.
 // A ray from the actual paint or pane then sees the right house, even as the car moves along the kerb.
 import { Vector3, Vector4 } from "three";
-import type { SceneLighting, TileDraw } from "./scene-frame.ts";
+import type { MapTile } from "./map-tile.ts";
+import type { CarHolder, SceneLighting } from "./scene-frame.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import type { TreeFrame } from "./tree-field.ts";
 
 const WALLS = 12, TREES = 6;
+const isMapTile = (tile: CarHolder["tile"]): tile is MapTile => "flats" in tile;
 
 export class CarStreet {
   readonly uniforms = {
@@ -52,7 +54,7 @@ export class CarStreet {
     }
   }
 
-  update(eye: Vector3, light: SceneLighting, tiles: readonly TileDraw[], visibility?: TileOcclusion, trees?: TreeFrame | null): void {
+  update(eye: Vector3, light: SceneLighting, tiles: readonly CarHolder[], visibility?: TileOcclusion, trees?: TreeFrame | null): void {
     const { carSky, carHorizon, carWalls, carEaves, carCount } = this.uniforms;
     const sky = light.sky;
     if (sky) {
@@ -66,7 +68,7 @@ export class CarStreet {
     if (!visibility) return;
     let count = 0, changed = false;
     for (const { tile } of tiles) {
-      const wall = visibility.walls(tile);
+      const wall = isMapTile(tile) ? visibility.walls(tile) : undefined;
       if (wall?.length) { count++; if (!this.sources.has(wall)) changed = true; }
     }
     if (!changed && count === this.sources.size && this.last.distanceToSquared(eye) < .16) return;
@@ -75,7 +77,7 @@ export class CarStreet {
     carCount.value = 0;
     const edges = carWalls.value, roofs = carEaves.value;
     for (const { tile } of tiles) {
-      const walls = visibility.walls(tile);
+      const walls = isMapTile(tile) ? visibility.walls(tile) : undefined;
       if (!walls?.length) continue;
       this.sources.add(walls);
       for (let i = 0; i < walls.length; i += 8) {

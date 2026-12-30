@@ -12,7 +12,7 @@ import { mirroredInView, parkedInView } from "./street-car-range.ts";
 import { phoneTier } from "./quality.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
 import type { AxisView } from "./axis-camera.ts";
-import type { SceneLighting, TileDraw } from "./scene-frame.ts";
+import type { CarHolder, SceneLighting } from "./scene-frame.ts";
 import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
 import type { CarLod, CarModel } from "./street-car-models.ts";
@@ -163,7 +163,7 @@ export class StreetCarLayer {
   }
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
-  emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates, trees?: TreeFrame | null): number {
+  emit(tiles: readonly CarHolder[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates, trees?: TreeFrame | null): number {
     this.drivers.riders.length = 0;
     if (!view.perspective) { this.cabins([]); this.keep(new Set()); return 0; }
     const [ex = 0, ey = 0, ez = 0] = view.perspective.eye;
@@ -227,7 +227,7 @@ export class StreetCarLayer {
   }
 
   /** Adds the cars the canal mirrors to `target`, one draw a model, also those above the picture. Returns how many. */
-  mirror(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
+  mirror(tiles: readonly CarHolder[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
     if (!view.perspective || phoneTier()) return 0;
     const seen: { car: StreetCarPlacement; dist: number }[] = [];
     mirroredInView(tiles, view, seen);

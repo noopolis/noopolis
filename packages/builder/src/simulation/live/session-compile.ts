@@ -4,7 +4,7 @@
 // so a worker's input is byte-identical to one compiled in the page.
 import { cityEnvironment, compileBrowserSession, type ProjectFiles, type Society } from "@noopolis/model";
 import { parse } from "yaml";
-import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { chooseCityData, loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles, type LateCrowd } from "./live-design.ts";
 import { openingTick, type CrowdStart } from "./crowd-start.ts";
 import { wholeDay } from "./live-passes.ts";
@@ -95,9 +95,9 @@ export async function prepareLoadedSession(project: Society, crowd = true, start
 // an `early` session of a design with a crowd, with the session without its crowd; `start` says when that crowd comes in, and the worker asks for it again (`clock`)
 // just before the crowd's day opens. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed"; start?: CrowdStart | undefined; legacyOpening?: boolean | undefined }
+export type CompileRequest = { type: "compile"; id: number; project: Society; detailed?: boolean; early?: boolean | "if-needed"; start?: CrowdStart | undefined; legacyOpening?: boolean | undefined }
   | { type: "clock"; id: number; start?: CrowdStart | undefined }
-  | { type: "lay-out"; id: number; project: Society }
+  | { type: "lay-out"; id: number; project: Society; detailed?: boolean }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "uncached"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
@@ -135,6 +135,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       clocks.delete(data.id);
       return;
     }
+    chooseCityData(data.detailed ?? false);
     if (data.type === "lay-out") {
       const { id, project } = data;
       const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })

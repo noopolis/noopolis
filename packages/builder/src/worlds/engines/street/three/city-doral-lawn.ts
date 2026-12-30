@@ -1,0 +1,53 @@
+// The lawns of the real Doral, added to the detailed ground shader (ground-shader.ts) the way a survey adds its paving:
+// standing blades worked out along the look of each pixel, clumps and dry straws, at their true size. Sizes are in metres.
+
+const chunk = `
+float lawnTop(vec2 m,float near){return mix(noise(m*34.+5.),noise(m*88.)*.66+noise(m*31.+5.)*.34,near);}
+float evening(){return max(smoothstep(.08,.45,sunGrade.y),smoothstep(.1,.5,nightGlow));}
+vec3 doralLawn(vec3 c,vec2 p){
+  vec2 m=p*2.4,dx=dFdx(m),dy=dFdy(m);
+  // Upright blades stay sharp across the look long after the flat ground has blurred along it.
+  float w=min(length(dx),length(dy)),near=1.-smoothstep(.003,.010,w),seen=1.-smoothstep(.010,.036,w);
+  float clump=noise(m*3.1),patchy=noise(m*.41+9.)*.6+noise(m*.12)*.4;
+  float shade=1.;
+  vec2 at=m;
+  if(seen>.01&&viewEye.w>.5){
+    vec3 to=(viewEye.xyz-world)*2.4;
+    vec2 run=to.xz/max(to.y,.25);
+    run*=min(1.,16./max(length(run),1e-3));
+    float jitter=hash(gl_FragCoord.xy),h=0.;
+    for(int i=0;i<12;i++){
+      h=1.-(float(i)+jitter)/12.;
+      at=m+run*(.055*h);
+      if(lawnTop(at,near)>.18+.72*h)break;
+    }
+    float own=hash(floor(at*88.)+3.),straw=step(.978,hash(floor(at*62.)+11.));
+    shade=mix(1.,(.36+1.05*h)*(.74+.52*own)*1.22,seen);
+    c=mix(c,c*vec3(1.75,1.28,1.25),straw*seen*.6);
+    c=mix(c,c*vec3(1.10,1.05,.80),own*h*seen);
+  }
+  shade*=(.84+.32*clump*sharp(.32,w)+.16*(1.-sharp(.32,w)))*(.80+.40*patchy);
+  // Sunny grass is a pale yellow green, evening grass a deep one; both drift from patch to patch.
+  float eve=evening(),drift=noise(m*.23+31.)*.6+noise(m*.9+4.)*.4;
+  return c*mix(vec3(.84,.76,.82),vec3(.52,.55,.62),eve)*mix(vec3(.94,.99,1.03),vec3(1.07,1.01,.94),smoothstep(.25,.75,drift))*shade;
+}
+`;
+
+const PATCHES: readonly (readonly [find: string, put: string])[] = [
+  ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
+  ["  if(code<.5){\n    c*=.94", "  bool turf=(code>1.5&&code<2.5)||(code>3.5&&code<4.5);\n  if(turf){\n    c=doralLawn(albedo,p);\n  }else if(code<.5){\n    c*=.94"],
+  ["if(ancientMaterial<2.5)c=sampleGroundSurface(", "if(!turf&&ancientMaterial<2.5)c=sampleGroundSurface("],
+  // Grass keeps its green in the gold of the evening and in the blue of the shade, pale paving does not turn pink and the asphalt of a clear noon stays grey.
+  ["vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);",
+    "vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);\n"
+    + "  if(code<.5||code>1.5){vec3 light=lit/max(c,vec3(.002));lit=c*mix(vec3(dot(light,vec3(.3,.6,.1))),light,turf?.3:.55);if(code>7.5&&code<8.5)lit*=mix(.62,1.,evening());}"],
+];
+
+/** The detailed ground shader with Doral's lawns in it. */
+export function doralLawnGround(source: string): string {
+  return PATCHES.reduce((text, [find, put]) => {
+    const at = text.indexOf(find);
+    if (at < 0 || text.includes(find, at + 1)) throw new Error("The ground shader no longer holds: " + find.slice(0, 40));
+    return text.slice(0, at) + put + text.slice(at + find.length);
+  }, source);
+}

@@ -1,6 +1,6 @@
 // Keep the vehicle lighting and the model loader off the other looks' entry path.
 import type { Object3D } from "three";
-import type { BodyInstance, SceneFrame } from "./scene-frame.ts";
+import type { BodyInstance, CarHolder, SceneFrame } from "./scene-frame.ts";
 import type { StreetCarLayer } from "./street-car-layer.ts";
 import { drivingDistance, mirroredInView, parkedInView } from "./street-car-range.ts";
 import { phoneTier } from "./quality.ts";
@@ -35,16 +35,16 @@ export class StreetCarView {
   }
   get drawn() { return this.layer?.drawn ?? this.empty; }
   get change(): number { return this.layer?.change ?? 0; }
-  draw({ backdrop, view, lighting }: SceneFrame, list: Object3D[], canal: Object3D[] | null, moving: (alpha: number, riders: readonly BodyInstance[]) => void): void {
+  draw({ backdrop, view, lighting }: SceneFrame, list: Object3D[], canal: Object3D[] | null, moving: (alpha: number, riders: readonly BodyInstance[]) => void, cars: readonly CarHolder[] = backdrop?.tiles ?? []): void {
     if (!backdrop || this.loading) return;
     if (!this.layer) {
       const lowTier = phoneTier();
-      if (parkedInView(backdrop.tiles, view, lowTier) || canal && !lowTier && mirroredInView(backdrop.tiles, view)) this.start();
+      if (parkedInView(cars, view, lowTier) || canal && !lowTier && mirroredInView(backdrop.tiles, view)) this.start();
       return;
     }
     const city = backdrop.trafficCity;
     const dutch = city === "amsterdam" || city === "amsterdam-ndsm" || backdrop.amsterdamSurface;
-    this.layer.emit(backdrop.tiles, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate), backdrop.trees);
+    this.layer.emit(cars, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate), backdrop.trees);
     moving(1, this.layer.drivers.riders);
     if (canal) this.layer.mirror(backdrop.tiles, view, lighting, canal);
   }
