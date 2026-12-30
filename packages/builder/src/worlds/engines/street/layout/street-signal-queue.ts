@@ -27,6 +27,7 @@ export interface RouteSignalStop {
 
 export interface QueueRoute {
   readonly length: number;
+  readonly open?: boolean | undefined;
   readonly signals: readonly RouteSignalStop[];
 }
 
@@ -104,7 +105,9 @@ export function redAhead(route: QueueRoute, signals: readonly RoadSignalTiming[]
   let way = Infinity;
   const margin = 1.45 * scale + .02;
   for (const stop of route.signals) {
-    const signal = signals[stop.signalIdx], left = stop.dist - margin - dist;
+    const signal = signals[stop.signalIdx];
+    let left = stop.dist - margin - dist;
+    if (route.open === false && left < -.2) left += route.length;
     // A car standing right on the line is held by it.
     if (!signal || left < -.2 || left >= way) continue;
     const cycle = Math.max(2, signal.cycleTicks), open = Math.max(1, Math.min(cycle - 1, signal.openTicks));
@@ -122,9 +125,12 @@ export function behindRed(route: QueueRoute, signals: readonly RoadSignalTiming[
   const margin = 1.45 * scale + .02;
   for (const stop of route.signals) {
     const signal = signals[stop.signalIdx], line = stop.dist - margin;
-    if (!signal || dist <= line || dist > line + .25) continue;
+    if (!signal) continue;
+    let ahead = dist - line;
+    if (route.open === false && ahead < -route.length / 2) ahead += route.length;
+    if (ahead <= 0 || ahead > .25) continue;
     const cycle = Math.max(2, signal.cycleTicks), open = Math.max(1, Math.min(cycle - 1, signal.openTicks));
-    if (wrap(renderTick - signal.offsetTicks, cycle) >= open) return Math.max(0, line);
+    if (wrap(renderTick - signal.offsetTicks, cycle) >= open) return route.open === false ? wrap(line, route.length) : Math.max(0, line);
   }
   return dist;
 }

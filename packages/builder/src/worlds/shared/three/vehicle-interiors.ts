@@ -100,6 +100,10 @@ export function vehicleSeats(model: string, roadVehicles?: RoadVehicleStyle): re
 }
 
 // World position of a seated rider, matching trafficPoint's rotation convention.
+/** A place in a vehicle, along it, over the road and across it, in the world. */
+export const vehicleSpot = (at: readonly number[], [c = 1, s = 0]: readonly number[], scale: number, x: number, y: number, z: number): Point =>
+  [at[0]! + scale * (c * x - s * z), at[1]! + scale * y, at[2]! + scale * (s * x + c * z)];
+
 export function vehicleSeatWorld(at: Point, turn: readonly [number, number], scale: number, seat: VehicleSeat): Point {
   const [ax = 0, ay = 0, az = 0] = at;
   const [c, s] = turn;

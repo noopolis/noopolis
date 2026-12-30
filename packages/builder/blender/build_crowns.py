@@ -1,7 +1,7 @@
 """Grow the trees of the Detailed look: src/worlds/shared/three/trees/grown.
 python3 blender/build_crowns.py <scans> <out folder> elm,linden,plane,cherry,chestnut,oak,birch   (numpy, scipy, Pillow; basisu 2.50 on PATH)
 Writes a file for each kind (skeletons and twigs) and foliage.ktx2: leaves, bark and far sheet of each kind, and after the
-elm's leaves the bare twigs that all kinds share. trees/AGENTS.md names the scans."""
+elm's leaves the bare twigs that all kinds share, and last the boughs. trees/AGENTS.md names the scans."""
 import sys, json, struct, subprocess, os, glob
 from multiprocessing import Pool
 import numpy as np
@@ -74,6 +74,7 @@ def kind(name):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     with Pool(3) as pool: layers = sum(pool.map(kind, sys.argv[3].split(",")), [])
+    layers += [spray.sheet_of(spray.scans(f"{SCANS}/{scan}"), 5, **style) for scan, style in BOUGHS]
     names = []
     for k, q in enumerate(layers):
         f = f"{OUT}/l{k}.png"; Image.fromarray(np.round(np.clip(q, 0, 1) * 255).astype("uint8"), "RGBA").save(f); names.append(f)

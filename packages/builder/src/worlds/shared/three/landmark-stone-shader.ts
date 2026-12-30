@@ -12,6 +12,7 @@ import { porticoChunk } from "./landmark-portico.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
+import { roundFloodChunk, roundLitChunk, roundNightChunk } from "./landmark-round-night.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -103,7 +104,7 @@ ${lightChunk(true)}
 ${lampFieldChunk}
 ${nightFrontChunk}
 ${sunFragmentChunk()}
-${names}
+${names}${roundNightChunk}
 const vec3 PAINT[${STONE_FINISHES.length}]=vec3[](${paints});
 const vec3 FLOODLIGHT=vec3(1.,.855,.64);
 
@@ -311,7 +312,7 @@ void main(){
     vec3 H=normalize(V+sunDir);
     lit+=sunColor*(kind==GOLD?PAINT[GOLD]*1.6:vec3(.5))*pow(max(dot(N,H),0.),kind==GOLD?18.:34.)*shine*shadowVis*(1.-nightGlow);
   }
-  vec3 c=nightFront(lit,ink*open,frontSpill(skyWorld,N)*open,.6);
+  vec3 c=nightFront(lit,ink*open,frontSpill(skyWorld,N)*open,.6);${roundLitChunk}
   if(nightGlow>0.){
     float h=vOwn.y;
     bool tower=floodBands[1].x>25.;
@@ -332,7 +333,7 @@ void main(){
     if(kind==MARBLE||kind==MASK||kind==TABLET||kind==VEINED){
       float side=max(0.,dot(own,vec3(.69,-.38,.615)));
       power=(.075+.46*side)*(.23+.77*open);
-    }
+    }${roundFloodChunk}
     vec3 flood=FLOODLIGHT*power*nightGlow;
     if(kind==SASH)c+=vec3(1.,.79,.49)*room*nightGlow;
     else if(kind==GLASS){

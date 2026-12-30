@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { eyeCamera, roadVehicleSize } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { STREET_CAR_SPECS } from "./street-car-catalog.ts";
-import { StreetDrivers } from "./street-car-drive.ts";
+import { drivingLook, StreetDrivers } from "./street-car-drive.ts";
 import { StreetCarView } from "./street-car-view.ts";
 
 const drive = (model: string, id = "17", z = 2) => ({
@@ -78,7 +78,8 @@ test("the canal fleet follows registrations while preserving distinct shades for
 
 test("the renderer waits until a moving or parked body first enters the picture", () => {
   const view = new StreetCarView({} as never);
-  const draw = (z: number) => view.draw({ view: eye, backdrop: { tiles: [{ tile: { cars: [{ at: [0, 0, z] }] } }] } } as never, [], null, () => {});
+  const frame = (z: number, glows?: readonly object[]): Parameters<StreetCarView["draw"]> => [{ view: eye, lighting: { glows }, backdrop: { tiles: [{ tile: { cars: [{ at: [0, 0, z] }] } }] } } as never, [], null, () => {}];
+  const draw = (z: number) => view.draw(...frame(z));
   try {
     assert.equal(view.loading, false);
     draw(-8);
@@ -88,6 +89,13 @@ test("the renderer waits until a moving or parked body first enters the picture"
     draw(8);
     assert.equal(view.loading, true);
   } finally { view.dispose(); }
+
+  // The light a tram throws on the road at night is drawn by the same layer.
+  const lit = new StreetCarView({} as never);
+  try {
+    lit.draw(...frame(80, [{}]));
+    assert.equal(lit.loading, true);
+  } finally { lit.dispose(); }
 
   const road = new StreetCarView({} as never);
   try {
@@ -106,5 +114,20 @@ test("the same moving car keeps its type and paint at every range and in a crowd
     };
     const close = choices(2);
     for (const z of [11, 19.99, 20.01, 25, 30, 75]) assert.deepEqual(choices(z), close);
+  }
+});
+
+test("cars that follow each other on one line do not look alike three in a row", () => {
+  for (const city of ["berlin", "paris", "new-york", "tokyo"]) for (let line = 0; line < 40; line++) {
+    // Along a line the numbers step by neighbouring Fibonacci numbers, forward and back.
+    for (const [on, back] of [[2, 1], [5, 8], [34, 21], [34, 55], [89, 55], [89, 144]] as const) for (let first = 10144; first < 10200; first++) {
+      // A shade moves all three channels alike, so their differences name the paint.
+      const looks = [first, first + on, first + on - back].map((n) => {
+        const { id, paintHex } = drivingLook(city, "car", `flow/car/${line}/${n}`), [r, g, b] = [16, 8, 0].map((bit) => paintHex >> bit & 255);
+        return `${id} ${r! - g!} ${g! - b!}`;
+      });
+      const alike = new Set(looks).size === 1;
+      assert.equal(alike, false, `${city} line ${line} number ${first}`);
+    }
   }
 });

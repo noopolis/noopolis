@@ -2,6 +2,11 @@ import { Scene, type Camera, type Mesh, type Object3D, type RawShaderMaterial, t
 import { linenAt, linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import { household } from "./flat-household.ts";
+import { FlatLight } from "./flat-light.ts";
+import { local, roomPlan, type Plan } from "./flat-plan.ts";
+import { finishRoom } from "./flat-surfaces.ts";
+import { FlatWalls } from "./flat-walls.ts";
 import { Fittings } from "./flat-fittings.ts";
 import { keepsakes } from "./flat-keepsakes.ts";
 import { FlatTasks } from "./flat-tasks.ts";
@@ -20,12 +25,14 @@ class Bed {
 
   private readonly rise: number;
   private readonly metre: number;
+  private readonly fitted: boolean;
 
   constructor(state: LinenState, material: RawShaderMaterial, flat: OpenFlat) {
     const { keeper, berths } = state.plan;
     const { width, unit } = linenFrame(keeper);
     this.width = width;
     this.metre = roomMetre(flat);
+    this.fitted = !!flat.lockdown;
     this.rise = flat.lockdown ? (mattressTop * roomMetre(flat) - keeper.cover.height) / unit : 0;
     this.pad = new Fabric([...mattressPatches, ...pillowPatches(berths.length)], keeper, material);
     this.sheet = new Fabric(coverPatches, keeper, material);
@@ -50,7 +57,7 @@ class Bed {
     }
     const still = loads.every(p => p.fold === 1);
     const covered = state.stage !== "bare" && (state.stage !== "stripping" || state.gather < .96);
-    if (covered && changed) this.sheet.update(point => drape(this.raised(point), width, state, loads, 0));
+    if (covered && changed) this.sheet.update(point => drape(this.raised(point), width, state, loads, 0, this.fitted));
     if (covered && !still) this.sheet.breathe(seconds);
     list.push(this.pad.mesh);
     if (covered) list.push(this.sheet.mesh);
@@ -80,6 +87,9 @@ export class FlatRoom {
   private readonly asleep = new Map<string, BedMotion>();
   private readonly warmQueue: WarmJob[] = [];
   private readonly probe = new Scene();
+  private interior: { plan: Plan; light: FlatLight; walls?: FlatWalls } | undefined;
+  private home: ReturnType<typeof household> | undefined;
+  hidden: ReadonlySet<string> | null | undefined;
   private stage = 0;
   private dropStage = 0;
   private live = false;
@@ -95,8 +105,13 @@ export class FlatRoom {
       this.replaced.add("bedding/" + plan.keeper.cover.id + "/sheet");
     }
     if (!flat.lockdown) return;
-    for (const name of dining) this.replaced.add(name);
+    for (const name of dining) if (name !== "galley/room" || this.home) this.replaced.add(name);
+    if (this.home) this.replaced.add("galley/fitted");
     for (const f of flat.fixtures) {
+      if (this.home?.door && f.name === "fridge" && f.id) {
+        this.replaced.add(f.id + "/on");
+        this.replaced.add(f.id + "/off");
+      }
       if (!f.id || (f.name !== "cooker-60" && f.name !== "basin" && f.name !== "sink-60")) continue;
       this.replaced.add(f.id + "/trim");
       this.replaced.add(f.id + "/on");
@@ -132,12 +147,21 @@ export class FlatRoom {
       this.trim = flatMaterial(base, keeper, false, true);
       this.cotton = flatMaterial(base, keeper, true);
       for (const m of [this.surface, this.trim, this.cotton]) m.uniforms["lodFade"] = this.fade.near;
+      const plan = this.flat.lockdown && roomPlan(this.flat);
+      if (plan) {
+        const light = new FlatLight(plan);
+        this.interior = { plan, light };
+        finishRoom(this.surface, plan, light, true);
+        finishRoom(this.trim, plan, light, true);
+        finishRoom(this.cotton, plan, light, false);
+      }
       if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
       this.stage = 1;
       if (this.live) return;
     }
     if (this.stage === 1) {
       if (this.flat.lockdown) {
+        if (this.interior) this.interior.walls = new FlatWalls(this.interior.plan, this.trim);
         this.ornaments = keepsakes(this.flat, this.surface);
         this.queueWarm(this.ornaments[0]);
       }
@@ -145,6 +169,7 @@ export class FlatRoom {
       if (this.live) return;
     }
     if (this.stage === 2) {
+      if (this.interior) this.home = household(this.flat, this.interior.plan, this.trim);
       for (const state of this.flat.beds) {
         const id = state.plan.keeper.cover.id;
         if (!this.beds.has(id)) {
@@ -175,13 +200,33 @@ export class FlatRoom {
     if (this.stage < 4) this.buildStep(base, renderer);
     if (renderer && this.flat.lockdown && this.surface) this.people.load(this.surface, renderer);
     if (renderer && !this.fade.near.value) return;
+    if (this.interior) {
+      const { plan, walls, light } = this.interior, eye = this.flat.eye;
+      const at = eye && local(plan, eye);
+      const settled = this.asleep.size > 1 && this.flat.beds.every(b =>
+        b.plan.berths.every(person => (this.asleep.get(person.id)?.exit ?? 1) < .02));
+      light.update(at ?? [0, 0], base.uniforms["sunDir"]?.value, settled);
+      if (walls) {
+        const daylight = (1 - base.uniforms["nightGlow"]!.value) * this.fade.near.value;
+        walls.reveal(at, ((eye?.[1] ?? 0) - plan.floor) / plan.unit, [], daylight);
+        list.push(walls.mesh);
+        if (walls.windows.visible) list.push(walls.windows);
+      }
+      if (this.home) {
+        list.push(this.home.mesh);
+        if (this.home.door) {
+          this.home.door.place(this.hidden);
+          list.push(this.home.door.mesh);
+        }
+      }
+    }
     this.people.emit(list, this.surface);
     this.dining.emit(list, this.surface);
     list.push(...this.ornaments);
     if (this.flat.lockdown) for (const f of this.flat.fixtures) {
       if (f.id && (f.name === "cooker-60" || f.name === "basin" || f.name === "sink-60")) this.fittings.emit(list, f, this.tasks.using(f), this.seconds, this.trim);
     }
-    this.tasks.emit(list, this.trim);
+    this.tasks.emit(list, this.trim, this.home && this.flat.fixtures.find(f => f.name === "basin"));
     for (const state of this.flat.beds) {
       const id = state.plan.keeper.cover.id;
       let bed = this.beds.get(id);
@@ -240,7 +285,7 @@ export class FlatRoom {
       return false;
     }
     if (this.dropStage === 3) {
-      this.dining.dispose();
+      this.releaseRoom();
       for (const mesh of this.ornaments) mesh.geometry.dispose();
       this.ornaments = [];
       this.trim?.dispose(); this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
@@ -254,8 +299,19 @@ export class FlatRoom {
     return true;
   }
 
-  private releaseFixtures(): void {
+  private releaseRoom(): void {
     this.dining.dispose();
+    this.interior?.walls?.dispose();
+    this.interior?.light.dispose();
+    this.interior = undefined;
+    this.home?.mesh.geometry.dispose();
+    this.home?.door?.mesh.geometry.dispose();
+    this.home = undefined;
+    this.hidden = undefined;
+  }
+
+  private releaseFixtures(): void {
+    this.releaseRoom();
     for (const bed of this.beds.values()) bed.dispose();
     for (const mesh of this.ornaments) mesh.geometry.dispose();
     this.ornaments = [];

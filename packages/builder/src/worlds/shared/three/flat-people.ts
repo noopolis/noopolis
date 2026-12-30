@@ -1,5 +1,5 @@
 import type { BodyTraffic } from "./body-parts.ts";
-import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
+import { DataTexture, NearestFilter, Quaternion, Vector3, Vector4, RGBAIntegerFormat, ShortType, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
 import { loadResidentBody } from "./library/index.ts";
 import { clothes, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
@@ -16,6 +16,7 @@ const wardrobe = new Map<string, Build>([
   ["almagro/mara", { file: "jumper-white", tall: false, day: 0x427aa4, night: 0x857186 }],
   ["almagro/julian", { file: "jumper-beige", tall: true, day: 0x8d8174, night: 0x968577 }],
 ]);
+export const isFlatResident = (character?: string): boolean => !!character && wardrobe.has(character);
 const still = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
 const natural = 0x808080;
 
@@ -29,6 +30,9 @@ class Resident {
   private readonly foam = { value: 0 };
   private readonly eyelids = { value: 0 };
   private readonly sleeping = { value: 0 };
+  readonly feet = [new Vector4(), new Vector4()];
+  private readonly sole = new Vector3();
+  private readonly rotation = new Quaternion();
   private readonly glasses = new Spectacles();
   private size = 0;
   private readonly props = new HeldProps();
@@ -102,6 +106,18 @@ class Resident {
     const wash = seconds % 18;
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     this.size = scale * poseResident(this.data, draw, this.build.tall);
+    // Take the centre of each sole through the same packed ankle pose as the mesh.
+    for (let i = 0; i < 2; i++) {
+      const o = (61 + i * 3) * 8, sign = i ? -1 : 1, foot = this.feet[i]!;
+      const p = this.sole.set(sign * (this.build.tall ? .195 : .168), 0, this.build.tall ? .039 : .052);
+      p.applyQuaternion(this.rotation.fromArray(this.data, o).normalize());
+      p.x += this.data[o + 4]! * 4 / 32767;
+      p.y += this.data[o + 5]! * 4 / 32767;
+      p.z += this.data[o + 6]! * 4 / 32767;
+      p.multiplyScalar(this.size);
+      if (Math.abs(at[1]! + p.y - floor) > .086 * this.size) foot.set(0, 0, 0, 0);
+      else foot.set(at[0]! + p.x * turn[1]! + p.z * turn[0]!, at[2]! - p.x * turn[0]! + p.z * turn[1]!, turn[0]!, turn[1]!);
+    }
     this.motion.needsUpdate = true;
     const { rows } = this.body!;
     rows.begin();
@@ -188,10 +204,14 @@ export class FlatPeople {
   }
 
   emit(list: Object3D[], material: RawShaderMaterial): void {
+    const feet = material.uniforms["homeFeet"]?.value as Vector4[] | undefined;
+    let count = 0;
     for (const { body, resident } of this.shown.values()) {
+      if (feet) for (const foot of resident.feet) feet[count++]?.copy(foot);
       list.push(body);
       resident.accessories(list, material);
     }
+    if (feet) while (count < feet.length) feet[count++]!.set(0, 0, 0, 0);
   }
 
   dispose(): void {

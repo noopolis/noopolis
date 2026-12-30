@@ -1,17 +1,20 @@
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
-import { linenFrame, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
+import { linenFrame, sleeperMatrices, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
+import { isFlatResident } from "./flat-people.ts";
 import { handProp } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
 import { tendBed } from "./linen-hands.ts";
+import { tuckedSleepingRobot } from "./robot-body-sleep.ts";
 import { Tools } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 interface Work { fixture: PlacedFixture; hands: ReturnType<typeof washing>; wearing?: TrafficItem }
 export class FlatTasks {
   readonly tending = new Map<string, TrafficItem>();
+  private readonly hanging = washing(0, false).tools;
   private readonly working = new Map<string, Work>();
   private readonly tools = new Map<PlacedFixture, Tools>();
 
@@ -28,17 +31,41 @@ export class FlatTasks {
       this.working.set(body.id, { fixture, hands });
     }
     const linen = flat.beds.filter(state => ["making", "stripping", "fresh"].includes(state.stage));
-    if (!flat.lockdown && !this.working.size && !linen.length) return posed;
+    const berths = new Map<string, number>();
+    for (const state of flat.beds) for (const b of state.plan.berths) berths.set(b.id, b.scale);
+    const sleepers = new Map<string, NonNullable<NonNullable<BodyTraffic["body"]>["bed"]>>();
+    for (const t of traffic) if (t.body?.id && t.body.bed) sleepers.set(t.body.id, t.body.bed);
+    if (!flat.lockdown && !this.working.size && !linen.length && !sleepers.size) return posed;
     const items: TrafficItem[] = [];
+    const tucked = new Map<string, Float32Array>();
     for (const item of posed as readonly (TrafficItem & { id?: string })[]) {
       const id = item.character?.id ?? item.id, work = id && this.working.get(id);
       const state = (item.character || item.mesh.skin) && linen.find(b => b.plan.keeper.id === id);
+      const sleep = id ? sleepers.get(id) : undefined;
       if (state && id && traffic.some(t => t.body?.id === id && t.body.rest?.act === "linen")) {
         const first = this.tending.get(id) ?? tendBed(item, state, seconds, flat.lockdown ? roomMetre(flat) : undefined);
         this.tending.set(id, first);
         items.push({ ...item, at: first.at, turn: first.turn, pose: first.pose, character: first.character });
-      } else if (!work) items.push(item);
-      else if (item.character) {
+      } else if (!work) {
+        const resident = !!item.character && (!item.character.character || isFlatResident(item.character.character));
+        if (sleep && id && !(flat.lockdown && resident)) {
+          const skin = item.character ? { rest: item.character.rest, measures: item.character.measures } : item.mesh.skin;
+          if (skin) {
+            let pose = tucked.get(id);
+            if (!pose) {
+              pose = sleeperMatrices(skin, sleep, item.scale, seconds, berths.get(id) ?? item.scale, true);
+              tucked.set(id, pose);
+            }
+            items.push({ ...item, pose, ...(item.character && { character: { ...item.character, pose } }) });
+            continue;
+          }
+          if (!item.character && sleep.exit < .2) {
+            items.push({ ...item, mesh: tuckedSleepingRobot(item.mesh) });
+            continue;
+          }
+        }
+        items.push(item);
+      } else if (item.character) {
         const { pose, character, at, turn } = work.wearing ??= atCounter(item, work.fixture, work.hands);
         items.push({ ...item, pose, character, at, turn });
       } else if (!work.wearing) items.push(item);
@@ -49,15 +76,22 @@ export class FlatTasks {
     const floor = keeper.at[1] - keeper.cover.height;
     return items.map(item => {
       const draw = item.character;
-      if (!draw || !((item.roomLight ?? 0) & 4)) return item;
-      const body = traffic.find(t => t.body?.id === draw.id)?.body;
+      if (!((item.roomLight ?? 0) & 4)) return item;
+      const id = draw?.id ?? (item as { id?: string }).id;
+      const body = id ? traffic.find(t => t.body?.id === id)?.body : undefined;
+      if (!draw) {
+        if (!body?.bed) return item;
+        const lift = (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit);
+        return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!] };
+      }
       const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, prop: handProp(body?.rest) };
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
-        const lift = (mattressTop * unit - keeper.cover.height) * (1 - body.bed.exit);
-        // Undo the sleeping pose's hip offset in actor units. The headboard belongs to
-        // the bed, but the distance from the hip to the resting head belongs to the body.
-        const up = (.45 * item.scale - .064 * linenFrame(keeper).unit - .483 * unit) * (1 - body.bed.exit);
+        const lift = (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit);
+        const resident = !draw.character || isFlatResident(draw.character);
+        // Undo the sleeping pose's hip offset in actor units for FlatPeople. Other sleepers
+        // share the raised mattress height without shifting along the headboard.
+        const up = resident ? (.45 * item.scale - .064 * linenFrame(keeper).unit - .483 * unit) * (1 - body.bed.exit) : 0;
         return { ...item, at: [item.at[0]! + up * item.turn[0]!, item.at[1]! + lift, item.at[2]! + up * item.turn[1]!], character: fitted };
       }
       return { ...item, character: fitted };
@@ -67,7 +101,12 @@ export class FlatTasks {
     for (const work of this.working.values()) if (work.fixture === f && work.wearing) return true;
     return false;
   }
-  emit(list: Object3D[], material: RawShaderMaterial): void {
+  emit(list: Object3D[], material: RawShaderMaterial, basin?: PlacedFixture): void {
+    if (basin && !this.using(basin)) {
+      let tools = this.tools.get(basin);
+      if (!tools) this.tools.set(basin, tools = new Tools(material));
+      tools.show(list, basin, this.hanging);
+    }
     for (const { fixture, hands, wearing } of this.working.values()) {
       if (!wearing) continue;
       let tools = this.tools.get(fixture);

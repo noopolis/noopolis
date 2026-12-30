@@ -235,20 +235,21 @@ describe("lamp field", () => {
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);
   });
 
-  it("a lamp-lit street has pools: the ground under a lamp has 1.5 to 7.5 times the light of the ground between two, as in photos", () => {
+  it("a lamp-lit street has pools: the ground under a lamp has 3 to 7.5 times the light of the ground between two, as in the photos with the clearest pools", () => {
     const read = (from: string, what: RegExp): number => Number(what.exec(from)?.[1]);
     const pool = read(groundGlowChunk, /nightLamp\*lamp\.x\*([\d.]+)\+/), moonlight = read(groundGlowChunk, /mix\(1\.,([\d.]+),nightGlow\)/);
     const street = read(lampFieldChunk, /NIGHT_STREET=([\d.]+)/), share = read(groundLampChunk, /groundLamp\(world\.xz\)\*([\d.]+)/);
     const root = read(lampFieldChunk, /NIGHT_ROOT=([\d.]+)/), pivot = read(lampFieldChunk, /NIGHT_PIVOT=([\d.]+)/);
+    const [knee = 1, press = 1] = /nightLuma\(lit\)-([\d.]+)\)\*([\d.]+)/.exec(groundGlowChunk)?.slice(1).map(Number) ?? [];
     // The grey of a paving (dark asphalt, clinker, light slabs) as the shader lights it, then as the screen shows it.
     const shown = (grey: number, lamp: number): number => {
       const lamplit = 0.83, sum = grey * 0.42 * moonlight + pivot * grey ** root * lamplit * (lamp * share * pool + street);
-      const v = (sum / (1 + Math.max(0, sum - 0.35) * 1.2)) ** 2.2 * 1.6;
+      const v = (sum / (1 + Math.max(0, sum - knee) * press)) ** 2.2 * 1.6;
       return v / (v + 0.85);
     };
     for (const grey of [0.2, 0.4, 0.6]) {
       const ratio = shown(grey, lampFall(0.5)) / shown(grey, lampFall(6));
-      expect(ratio).toBeGreaterThan(1.5);
+      expect(ratio).toBeGreaterThan(3);
       expect(ratio).toBeLessThan(7.5);
     }
     // A white stripe on dark setts has 2.11 times their light in a picture at 13:00. At night it stays readable and does not shine.
