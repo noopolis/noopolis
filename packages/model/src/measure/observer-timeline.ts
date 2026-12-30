@@ -27,7 +27,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   const start = traceStart(trace), step = trace.simSecondsPerTick;
   const cast = agents.filter(id => !id.startsWith("place:")).sort();
   const index = new Map(cast.map((name, i) => [name, i]));
-  const minutes = audit.minutes.map(m => ({
+  const minutes = audit.minutes.map((m, i) => ({
+    speechPlaces: audit.conversation.repeatedPhrases.locations.minutes[i] ?? [],
     ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as PublicEvent[],
     pantryConflicts: [] as { clock: string; agent: string; explanation: string }[],
     bodyConflicts: [] as { clock: string; agent: string; explanation: string }[],

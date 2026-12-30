@@ -16,7 +16,7 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
       { tick: 0, minute: 439, kind: "arrive", place: "home", agent: "p" },
       { tick: 8, kind: "say", agent: "p", text: "Where is q today?" },
       { tick: 15, kind: "task_end", taskId: "a", agent: "p", action: "make coffee", status: "completed" },
-      { tick: 62, kind: "say", agent: "q", text: name + " <i>Hi</i>" },
+      { tick: 62, kind: "say", agent: "q", place: "Shop <i>here</i>", text: name + " <i>Hi</i>" },
       { tick: 115, kind: "task_end", taskId: "b", agent: "p", action: "make coffee", status: "completed" },
       { tick: 121, kind: "verb", agent: "p", verb: "take", ok: false, result: "Nothing here." },
     ] })),
@@ -36,9 +36,13 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   }
   await page.setViewportSize({ width: 390, height: 840 });
   const minute = page.locator("#map button");
+  const places = page.locator("#spoken-places");
   expect(await minute.count()).toBe(3);
+  expect(await places.isVisible()).toBe(false);
   expect(await page.locator("#clock").textContent()).toContain("07:21");
   await minute.nth(2).press("ArrowLeft");
+  expect(await places.textContent()).toBe("Shop <i>here</i> · 1 spoken line · 1 speaker");
+  expect(await places.locator("i").count()).toBe(0);
   const events = page.locator("#events");
   expect(await events.textContent()).toContain("B <i>Hi</i>");
   expect(await events.locator("i").count()).toBe(0);
@@ -46,6 +50,7 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   expect(await events.textContent()).toContain("A <i>Hi</i>");
   await minute.first().locator("i").nth(1).click();
   expect(await page.locator("#actor").inputValue()).toBe("q");
+  expect(await places.isVisible()).toBe(false);
   expect(await events.textContent()).toContain("No matching");
   await page.locator("#jump").click();
   expect(await events.textContent()).toContain("Nothing here");

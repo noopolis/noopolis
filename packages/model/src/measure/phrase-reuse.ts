@@ -1,3 +1,4 @@
+import { speechPlaces } from "./speech-places.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 import type { ContextLine } from "./reply-pairs.ts";
@@ -8,7 +9,7 @@ const contains = (text: string, phrase: string) => (" " + phraseTokens(text).joi
 /** One hit per later utterance, even when a longer passage recurs. Choose
  * the most recent whole-line match if possible, otherwise the latest
  * six-word match. A change of room need not end a conversation. */
-export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
+export function phraseReuse<T extends ContextLine>(lines: readonly T[], onOpportunity?: (line: T) => void) {
   const index = new Map<string, T>();
   const exact = new Map<string, T>();
   const rows: { first: T; next: T; phrase: string; identical: boolean }[] = [];
@@ -22,6 +23,7 @@ export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
     eligible++;
     if (next.start - (recent.get(next.speaker) ?? -Infinity) <= 300) {
       opportunities++;
+      onOpportunity?.(next);
       spans += words.length - 5;
     }
     recent.set(next.speaker, next.start);
@@ -95,7 +97,9 @@ export function repeatedPhrases(trace: BehaviorTrace, prompts: ReturnType<typeof
     seen.add(s.line);
   }
   const chronology = speech.filter(r => Number.isFinite(r.t)).sort((a, b) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0));
-  const reuse = phraseReuse(chronology);
+  const possible = new Set<SpeechEvent>();
+  const reuse = phraseReuse(chronology, line => possible.add(line));
+  const locations = speechPlaces(trace, speech, possible, new Set(reuse.rows.map(r => r.next)));
   const rows = reuse.rows.map(({ first, next, phrase, identical }) => {
     const source = (s: SpeechEvent) => s.line && !duplicates.has(s.line) ? s.line : null;
     const shown = (s: SpeechEvent, id: string) => {
@@ -117,6 +121,6 @@ export function repeatedPhrases(trace: BehaviorTrace, prompts: ReturnType<typeof
       first: first.clock, source: source(first), line: source(next), audience };
   });
   const joined = joinedPhraseProfile(chronology.map(s => ({ ...s, room: JSON.stringify([s.place, s.room]) })));
-  return { lines: speech.length, joined, missingTime: speech.length - chronology.length, eligible: reuse.eligible,
+  return { lines: speech.length, joined, locations, missingTime: speech.length - chronology.length, eligible: reuse.eligible,
     opportunities: reuse.opportunities, spans: reuse.spans, rows };
 }

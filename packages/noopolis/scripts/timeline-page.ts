@@ -40,7 +40,7 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 .stopped{background:repeating-linear-gradient(135deg,var(--walk),var(--walk) 2px,var(--quiet) 2px,var(--quiet) 5px)}
 .asleep{background:var(--sleep)}.quiet{background:var(--quiet)}.refused{background:var(--fault)}
 .gap{background:repeating-linear-gradient(135deg,var(--quiet),var(--quiet) 2px,var(--soft) 2px,var(--soft) 3px)}
-#clock{font-weight:650;min-width:94px}#details{font-size:13px;margin:6px 0}#events{height:183px;overflow:auto;border-block:1px solid var(--line);padding:5px 0}
+#clock{font-weight:650;min-width:94px}#spoken-places{white-space:pre-line;overflow-wrap:anywhere}#details{font-size:13px;margin:6px 0}#events{height:183px;overflow:auto;border-block:1px solid var(--line);padding:5px 0}
 #events p{padding:3px 4px;overflow-wrap:anywhere;font-size:13px}#events p:first-child{padding-top:0}
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
 #events .action{color:var(--soft)}
@@ -81,7 +81,7 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <p id="at-start"></p><p id="find-note" class="guide">Press Enter or Shift + Enter to move between events. A mention alone cannot establish that an item was present.</p></details>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
 <button id="issue" hidden>Next body conflict</button><button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
-<p id="details" aria-live="polite"></p><div id="conflicts" aria-live="polite"></div>
+<p id="details" aria-live="polite"></p><p id="spoken-places" class="guide" hidden></p><div id="conflicts" aria-live="polite"></div>
 <label id="input-control" hidden><input id="inputs" type="checkbox" aria-describedby="input-note">Show spoken words in the speaker’s prompt</label>
 <p class="guide" id="input-note" hidden>Only verified quotes in that decision are shown. A speaker may remember an earlier exchange or speak for another reason.</p>
 <div id="events" tabindex="0" aria-label="Observed events in this minute"></div>

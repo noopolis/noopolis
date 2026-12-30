@@ -60,6 +60,12 @@ export function timelineApp() {
   metrics.push(
     { title: "Repeated wording", note: "One person reused six consecutive words within five minutes. Both lines must be long enough. Check what listeners actually heard and whether they asked for clarification.",
       values: (s: Summary) => [s.continuity.phrases.hits, s.continuity.phrases.opportunities] },
+    { title: "Lines from the busiest place", note: "Share of located spoken starts from the place with the most lines, including visitors and all its rooms. Select a minute to see counts by place. A busy household can be ordinary.",
+      values: (s: Summary) => [s.continuity.locations.peak, s.continuity.locations.placed] },
+    { title: "Only one place speaking", note: "Full minutes with at least two spoken starts, all located. Counts minutes where every line started in the same place. A single conversation can span several rooms.",
+      values: (s: Summary) => [s.continuity.locations.single, s.continuity.locations.minutes] },
+    { title: "Repeated wording when only one place spoke", note: "Within those minutes, how often did a speaker reuse six words from the previous five minutes? Counts chances to repeat, even if the earlier line was elsewhere.",
+      values: (s: Summary) => [s.continuity.locations.singleHits, s.continuity.locations.singleOpportunities] },
     { title: "Repeated wording after joining", note: "Same check after joining nearby fragments by the same speaker in the same room. Joining cannot establish who heard the words.",
       values: (s: Summary) => [s.continuity.phrases.joined.hits, s.continuity.phrases.joined.opportunities] },
     { title: "Both speakers reused wording", note: "Two local turns of at least four words each, with an earlier exchange in the same order and room within five minutes. Each speaker reuses at least four consecutive words. This can include ordinary clarification.",
@@ -161,6 +167,13 @@ export function timelineApp() {
     const p = m.actors[person.selectedIndex - 1];
     get("details").textContent = p ? describe(p, m.seconds) :
       m.utterances + " lines · " + m.wakes + " prompts · " + m.tasksStarted + " tasks started · " + m.tasksEnded + " ended · " + refusals(m.refused);
+    const places = get("spoken-places");
+    places.hidden = !!p || !m.speechPlaces.length;
+    places.textContent = places.hidden ? "" : m.speechPlaces.map(row => [
+      row.place ?? "Place unknown", row.lines + (row.lines === 1 ? " spoken line" : " spoken lines"),
+      row.speakers + (row.speakers === 1 ? " speaker" : " speakers"),
+      row.opportunities ? row.hits + "/" + row.opportunities + " reused wording" : "",
+    ].filter(Boolean).join(" · ")).join("\\n");
     const transcript = get("events");
     transcript.replaceChildren();
     const who = r.cast[person.selectedIndex - 1];

@@ -14,6 +14,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
   const interrupted = observed.filter(a => a.interrupted !== null);
   const immediate = plans.filter(p => p.when === "immediate");
   return {
+    locations: phrases.locations.summary,
     submittedSpeech: conversation.submittedSpeech.summary,
     questionAccess: conversation.questionAccess.summary,
     afterConversation: review.conversationPauses.summary,
