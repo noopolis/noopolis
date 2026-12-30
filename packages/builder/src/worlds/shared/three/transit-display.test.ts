@@ -12,6 +12,7 @@ import { vehicleFrame } from "./vehicle-frame.ts";
 import { PLATE_PAINT } from "./vehicle-plates.ts";
 
 const CITIES_DIR = resolve(import.meta.dirname, "../../../../../registry/cities");
+const SOCIETIES_DIR = resolve(import.meta.dirname, "../../../../../registry/societies");
 const VEHICLES_DIR = resolve(import.meta.dirname, "./vehicles");
 
 const TRANSIT_MODELS = [
@@ -90,6 +91,17 @@ describe("city transit destination signs and liveries", () => {
       }
     }
     expect(checkedLines).toBeGreaterThanOrEqual(40);
+    for (const slug of readdirSync(SOCIETIES_DIR).sort()) {
+      const projPath = resolve(SOCIETIES_DIR, slug, "project.json");
+      if (!existsSync(projPath)) continue;
+      const doc = JSON.parse(readFileSync(projPath, "utf8")) as {
+        society?: { worldLayout?: string; liveSession?: { publicTransport?: { lines?: { id: string; mode: string; vehicleModel?: string }[] } } };
+      };
+      if (doc.society?.worldLayout !== "new-york") continue;
+      for (const line of doc.society.liveSession?.publicTransport?.lines ?? []) {
+        if (line.mode === "bus") expect(line.vehicleModel, `${slug}/${line.id}`).toBe("nyc-bus");
+      }
+    }
   });
 
   it("replaces baked static sign tiles with dynamic displays on every bus and street tram GLB", async () => {

@@ -107,7 +107,7 @@
             "dwellSeconds": 20,
             "hours": { "from": "00:00", "to": "23:59" },
             "speedKmh": 14,
-            "vehicleModel": "bus",
+            "vehicleModel": "nyc-bus",
             "capacity": 80
           }
         ]
