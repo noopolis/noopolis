@@ -1,5 +1,5 @@
 // Dual Cycles Global Illumination lightmap carrier extractor and shader hook for the Doral scene.
-// Matches feat/station-places-cities landmark-gi-lightmap.ts: extracts __LmSky + __LmLamp carrier
+// Extracts __LmSky + __LmLamp carrier
 // quads from baked GLBs and replaces flat diffuse lighting with Cycles path-traced sky + lamp GI,
 // plus per-vertex Cycles GI (COLOR_0) for finished botanical palms and grass tufts.
 import {

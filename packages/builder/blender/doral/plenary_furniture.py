@@ -220,7 +220,7 @@ def _create_seat_props_mesh(
     with_bottles_and_cup: bool = True,
 ) -> bpy.types.Mesh:
     """Build one complete leader's tabletop station: vivid royal-blue G20 nameplate, slim curved gooseneck mic with red LED,
-    leather briefing folder + agenda sheets, and authentic beverage set (cobalt Saratoga water bottles, porcelain cup on
+    leather briefing folder + agenda sheets, and authentic beverage set (cobalt water bottles, porcelain cup on
     saucer, clear water glass, or the white thermal tumbler).
     Local coords: origin at tabletop (z=0), +Y points INWARD toward center of oval (facing camera across table).
     """
@@ -290,7 +290,7 @@ def _create_seat_props_mesh(
     _box_bm(bm, 0.25, 0.20, 0.004, (0.04, -0.20, 0.016), mat_idx=5)
     _box_bm(bm, 0.008, 0.15, 0.008, (-0.14, -0.19, 0.004), mat_idx=2)
 
-    # 4. Authentic Saratoga cobalt-blue water bottles + porcelain coffee cup & saucer (delegate seats)
+    # 4. Authentic cobalt-blue water bottles + porcelain coffee cup & saucer (delegate seats)
     if with_bottles_and_cup:
         for bx, by in ((0.35, 0.05), (0.43, 0.10)):
             bot_prof = [

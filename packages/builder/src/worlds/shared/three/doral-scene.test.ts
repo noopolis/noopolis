@@ -1,3 +1,5 @@
+import { eyeCamera } from "../layout/index.ts";
+import { groundsInView } from "./doral-entrance-host.ts";
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { Group, Raycaster, Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
@@ -126,4 +128,35 @@ test("a phone drops the court behind the eye and restores it on the return", () 
   court.set(phone, root, release);
   expect(part.visible).toBe(true);
   part.geometry.dispose();
+});
+
+test("the foyer is covered over the full approach to the hall", () => {
+  const mesh = foyerFloor(), up = new Vector3(0, 1, 0);
+  for (const z of [172, 181, 190, 195, 199, 215, 228, 249]) {
+    const ceiling = new Raycaster(new Vector3(60.88, 1.6, z), up).intersectObject(mesh)[0];
+    expect(ceiling?.distance).toBeGreaterThan(2);
+    expect(ceiling?.distance).toBeLessThan(7);
+  }
+  mesh.geometry.dispose();
+});
+
+test("the entrance cannot start the welcome court behind the clubhouse", () => {
+  const layer = new VenueGlbLayer({} as WebGLRenderer);
+  const court = layer["zones"].get("welcome")!;
+  court.requested = true;
+  const load = vi.spyOn(layer as unknown as { ensureZoneLoaded(): void }, "ensureZoneLoaded");
+  for (const w of [390, 1280]) {
+    layer.emit([], {} as SceneLighting, { ...view, w, perspective: { ...view.perspective!, eye: [-140.875, 1.063, -12.75] } }, false);
+  }
+  expect(load).not.toHaveBeenCalled();
+  layer.emit([], {} as SceneLighting, { ...view, perspective: { ...view.perspective!, eye: [-182, 1, 21] } }, false);
+  expect(load).toHaveBeenCalledTimes(1);
+  layer.dispose();
+});
+
+test("the porch hides the site maps until the eye turns or rises", () => {
+  const approach = eyeCamera([-140.875, 1.063, -12.75], 1.49626, -.06506, 43.8, 1440, 900);
+  expect(groundsInView(approach)).toBe(false);
+  expect(groundsInView({ ...approach, front: [0, 0, 1] })).toBe(true);
+  expect(groundsInView({ ...approach, perspective: { ...approach.perspective!, eye: [-140.875, 9.5, -12.75] } })).toBe(true);
 });

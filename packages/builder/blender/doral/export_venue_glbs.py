@@ -233,7 +233,7 @@ def _bake_cycles_ao_to_vertex_colors(objs: list[bpy.types.Object]) -> None:
 
 
 def _export_lods(obj: bpy.types.Object, part_id: str, ratios: tuple[float, float, float] = (1.0, 0.35, 0.12)) -> dict:
-    """Export near, mid, far WebP-packed GLBs plus sheet.json to g20-parts/<part_id>/."""
+    """Export near, mid, far WebP-packed GLBs plus sheet.json."""
     part_dir = os.path.join(PARTS_ROOT, part_id)
     os.makedirs(part_dir, exist_ok=True)
     info = {"part": part_id, "lods": {}, "sources": "OSM footprints + Poly Haven CC0 2K PBR scans + Cycles Metal AO bake"}
@@ -304,7 +304,7 @@ def main() -> None:
     s_club = _export_lods(club, "venue-clubhouse", ratios=(0.15, 0.06, 0.025))
     s_lodges = _export_lods(lodges, "venue-lodges-north", ratios=(0.12, 0.05, 0.02))
 
-    # Copy runtime-ready GLBs into Builder's shared/three/venues/ for direct Three.js mounting.
+    # Copy the packed venue models for display.
     os.makedirs(BUILDER_VENUES, exist_ok=True)
     for pid in ("venue-porte-cochere", "venue-clubhouse", "venue-lodges-north"):
         for lod in ("near", "mid"):

@@ -1,3 +1,4 @@
+import { clubhouseShell } from "./doral-clubhouse.ts";
 // Lazy-loaded Doral 3D Entrance scene layer for SceneRenderer: streams Meshopt + KTX2 GLBs by distance
 // (near/mid/far LODs, desktop 60 FPS + lighter phone tier), matches Cycles lighting with real HDRI IBL,
 // AgX tone mapping, soft-edged directional sun shadows, and grounded contact occlusion, and swaps out
@@ -23,7 +24,6 @@ import { doralPart } from "./doral-part-pieces.ts";
 import { DoralSitePalms } from "./doral-site-palms.ts";
 import { addLawnBlades, showLawnBlades } from "./doral-lawn-blades.ts";
 import { refineDoralPartMaterials, VEHICLE_PART, type DoralMaterialContext } from "./doral-entrance-materials.ts";
-
 interface ManifestPart {
   readonly firstView?: DoralLod;
   readonly lods: Partial<Record<DoralLod, { readonly file: string; readonly bytes: number }>>;
@@ -35,7 +35,6 @@ interface DoralManifest {
   readonly totalBytes: number;
   readonly parts: Readonly<Record<string, ManifestPart>>;
 }
-
 /** The light of the sky, 256 by 128 half floats of red, green and blue. */
 async function skyLight(url: string): Promise<DataTexture> {
   const three = new Uint16Array(await (await fetch(url)).arrayBuffer()), four = new Uint16Array(256 * 128 * 4).fill(0x3c00);
@@ -45,7 +44,6 @@ async function skyLight(url: string): Promise<DataTexture> {
   light.needsUpdate = true;
   return light;
 }
-
 interface PlacementState extends Stand { currentLod: DoralLod | null }
 
 const LOD_RANK: Readonly<Record<DoralLod, number>> = { far: 0, mid: 1, near: 2 };
@@ -57,6 +55,7 @@ export class DoralEntranceLayer {
   private readonly root = new Group();
   private readonly pbrCamera = new Camera();
   private readonly eyeWorld = new Vector3();
+  private readonly clubhouse = clubhouseShell();
   private readonly eyeMetres = new Vector3();
   private readonly isPhone: boolean;
   private readonly rig: DoralLightingRig;
@@ -92,7 +91,7 @@ export class DoralEntranceLayer {
     this.root.scale.setScalar(DORAL_METRE_SCALE);
     this.scene.add(this.root);
     this.rig.attachTo(this.scene, this.root);
-    this.root.add(this.sitePalms.group);
+    this.root.add(this.sitePalms.group, this.clubhouse);
 
     this.pbrCamera.matrixAutoUpdate = false;
     this.pbrCamera.matrixWorldAutoUpdate = false;
@@ -182,6 +181,7 @@ export class DoralEntranceLayer {
     this.matCtx.windClock.value = clockSec;
     this.matCtx.wet.value = Math.max(0, Math.min(1, wet));
     this.rig.sync(lighting, this.eyeWorld, !!view.perspective, this.matCtx.emissives, wet, clockSec);
+    this.clubhouse.visible = this.replacedBuildings.has(128);
     showLawnBlades(this.root, this.eyeMetres);
     // Lying flat, these shades are thinner than a pixel or two from eye height a hundred metres away.
     for (const quad of this.rig.contactGroup.children) {
@@ -224,6 +224,7 @@ export class DoralEntranceLayer {
 
   dispose(): void {
     this.disposed = true;
+    this.clubhouse.geometry.dispose(); this.clubhouse.material.dispose();
     this.sitePalms.dispose(); this.rig.dispose();
     this.ktx2.dispose();
     this.batches.dispose();
@@ -299,7 +300,8 @@ export class DoralEntranceLayer {
     const palm = spec.part.includes("palm"), vehicle = VEHICLE_PART.test(spec.part);
     // Keep fine carving for a close look. A whole row shares its nearest tree's level.
     const near = palm ? 4 : spec.part === "doral-arrival-houses" ? 36 : 17;
-    const mid = palm ? 12 : vehicle ? 42 : spec.part === "doral-hedge" ? 28 : 74;
+    const mid = palm ? (this.isPhone ? 5 : 8) : vehicle ? 42 : spec.part === "doral-hedge" ? 28
+      : /flowerbed|entrance-paving/.test(spec.part) ? 21 : this.isPhone && spec.part === "lion-fountain" ? 19 : 74;
     let want: DoralLod = effective <= Math.min(spec.nearDist, near) + (prev === "near" ? HYSTERESIS_M : 0) ? "near"
       : effective <= Math.min(spec.midDist, mid) + (prev === "mid" ? HYSTERESIS_M : 0) ? "mid" : "far";
     if (this.isPhone && spec.phoneMaxLod && LOD_RANK[want] > LOD_RANK[spec.phoneMaxLod]) want = spec.phoneMaxLod;

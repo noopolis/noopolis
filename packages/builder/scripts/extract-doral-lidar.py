@@ -1,4 +1,4 @@
-"""Extract USGS 3DEP / NOAA 2021 Miami-Dade QL1 LiDAR (EPT 10338, AWS S3 public) for Trump National Doral site
+"""Extract USGS 3DEP / NOAA 2021 Miami-Dade QL1 LiDAR (EPT 10338, AWS S3 public) for Doral site
 into a single compact JSON data file (<= 300 KB):
   - Individual tree detection (> 3 m): x, z, height, crown width, palm (0..3) vs broadleaf (4..6) by 3D crown shape
   - Building roof planes & heights (eave, median, ridge, flat vs pitched, rooftop HVAC fraction)

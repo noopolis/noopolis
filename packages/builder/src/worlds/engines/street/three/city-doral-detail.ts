@@ -1,4 +1,4 @@
-// Ground-level exterior detail for Trump National Doral Miami & 2026 G20 Summit, drawn per 48-unit detail tile:
+// Ground-level exterior detail for Doral Miami & 2026 G20 Summit, drawn per 48-unit detail tile:
 // - Main Entrance Arrival Motor Court & Ornate Lion Fountain with Presidential & G20 motorcade
 // - Palm-lined Entrance Boulevard, Stone-Arch Balustraded Bridge, Gatehouse & Monument Sign
 // - G20 NSSE Security Checkpoints, Concrete Jersey Barriers, Perimeter Fencing & Road Closures (NW 87th / NW 36th)
@@ -134,12 +134,14 @@ function drawLagoonBridge(sink: BackdropSink, ground: GroundSink, cx: number, cz
   const len = u(24.0), halfW = u(5.2);
   // Crisp 2-lane dark asphalt roadway deck with white edge lines & double yellow centre stripe through the bridge.
   const q = (dx: number, dz: number): [number, number, number] => [cx + c * dx - s * dz, y0 + 0.015, cz + s * dx + c * dz];
-  ground.quad(Layer.main, q(-len / 2, -halfW), q(len / 2, -halfW), q(len / 2, halfW), q(-len / 2, halfW), rgb("#3d4148"), surfaceOf(Surface.asphalt, yaw));
+  // Continue the carriageway to both road junctions. Only the span over water has rails.
+  const approach = -12.56, departure = 18.94;
+  ground.quad(Layer.main, q(approach, -halfW), q(departure, -halfW), q(departure, halfW), q(approach, halfW), rgb("#3d4148"), surfaceOf(Surface.asphalt, yaw));
   for (const side of [-1, 1]) {
-    ground.quad(Layer.paint, q(-len / 2, side * (halfW - u(0.45))), q(len / 2, side * (halfW - u(0.45))),
-      q(len / 2, side * (halfW - u(0.32))), q(-len / 2, side * (halfW - u(0.32))), rgb("#edeae0"), surfaceOf(Surface.paint, yaw));
-    ground.quad(Layer.paint, q(-len / 2, side * u(0.08)), q(len / 2, side * u(0.08)),
-      q(len / 2, side * u(0.20)), q(-len / 2, side * u(0.20)), rgb("#e2b438"), surfaceOf(Surface.paint, yaw));
+    ground.quad(Layer.paint, q(approach, side * (halfW - u(0.45))), q(departure, side * (halfW - u(0.45))),
+      q(departure, side * (halfW - u(0.32))), q(approach, side * (halfW - u(0.32))), rgb("#edeae0"), surfaceOf(Surface.paint, yaw));
+    ground.quad(Layer.paint, q(approach, side * u(0.08)), q(departure, side * u(0.08)),
+      q(departure, side * u(0.20)), q(approach, side * u(0.20)), rgb("#e2b438"), surfaceOf(Surface.paint, yaw));
   }
   for (const side of [-1, 1]) {
     const bx = cx - s * side * halfW, bz = cz + c * side * halfW;
@@ -171,7 +173,7 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
   m.box(cx, y0 + u(3.4), cz, u(6.2), u(0.3), u(4.4), TRIM, yaw);
   m.box(cx, y0 + u(3.7), cz, u(4.8), u(1.2), u(3.2), TERRACOTTA, yaw);
   m.box(cx, y0 + u(1.1), cz, u(3.6), u(1.4), u(3.65), illuminated("#466276", true), yaw);
-  // Flanking cream limestone resort monument walls + gold Trump National Doral plaque + lift-gate arms.
+  // Flanking cream limestone resort monument walls + gold Doral plaque + lift-gate arms.
   for (const side of [-1, 1]) {
     const offset = u(side > 0 ? 10.5 : -19.5);
     const wx = cx - s * offset, wz = cz + c * offset;
@@ -217,17 +219,31 @@ function drawSecurityCheckpoint(sink: BackdropSink, cx: number, cz: number, yaw:
   drawPoliceCruiser(sink, cx - c * u(4.5) - s * u(3.2), y0, cz - s * u(4.5) + c * u(3.2), yaw + 0.35);
 }
 
-/** Crisp white pool deck umbrellas & tennis nets over the full-res draped NAIP orthophoto pools & dark-green courts. */
-function drawPoolAndTennis(sink: BackdropSink, _ground: GroundSink, sq: readonly [number, number, number, number]): void {
-  if (inTile(sq, -141, 21)) {
-    for (const [x, z] of POOL_SHADES) poolShade(sink, x, z);
-  }
-  if (inTile(sq, -223, 62)) {
-    const m = citySolids();
-    const y0 = GROUND_Y + 0.04;
-    for (const [cx, cz] of NETS) {
-      m.box(cx, y0 + 0.01, cz, u(10.8), u(0.92), u(0.08), "#f0eee8");
+/** The courts need physical surfaces even where the high view fades out. */
+function drawPoolAndTennis(sink: BackdropSink, ground: GroundSink, sq: readonly [number, number, number, number]): void {
+  if (inTile(sq, -141, 21)) for (const [x, z] of POOL_SHADES) poolShade(sink, x, z);
+  for (const [cx, cz] of NETS) {
+    if (!inTile(sq, cx, cz)) continue;
+    const y = GROUND_Y + .042;
+    const panel = (x: number, z: number, w: number, h: number, paint: string, level: number) => {
+      const pt = (a: number, b: number): [number, number, number] => [cx + u(x + a * w), y + level * .001, cz + u(z + b * h)];
+      ground.quad(level === 2 ? Layer.paint : Layer.cover, pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5),
+        rgb(paint), surfaceOf(Surface.paint, 0));
+    };
+    panel(0, 0, 18.2, 36.5, "#3b6858", 0);
+    panel(0, 0, 10.97, 23.77, "#3b657a", 1);
+    const line = "#d5d9d4";
+    for (const side of [-1, 1]) {
+      for (const x of [4.115, 5.485]) panel(side * x, 0, .055, 23.77, line, 2);
+      panel(0, side * 11.885, 11.02, .08, line, 2);
+      panel(0, side * 6.4, 8.23, .055, line, 2);
     }
+    panel(0, 0, .055, 12.8, line, 2);
+    const m = citySolids();
+    for (const side of [-1, 1]) m.box(cx + side * u(5.4), y, cz, u(.08), u(1.06), u(.08), FENCE_METAL);
+    for (let k = 1; k < 10; k++) m.box(cx, y + u(.091 * k), cz, u(10.8), u(.026), u(.02), FENCE_METAL);
+    for (let k = -35; k <= 35; k++) m.box(cx + u(.15 * k), y, cz, u(.016), u(.91), u(.018), FENCE_METAL);
+    m.box(cx, y + u(.885), cz, u(10.8), u(.055), u(.04), line);
     appendFaces(sink, m.faces);
   }
 }
@@ -260,7 +276,7 @@ function drawGolfCourseDetail(sink: BackdropSink, ground: GroundSink, sq: readon
   if (m.faces.length) appendFaces(sink, m.faces);
 }
 
-/** Draws all bespoke Trump National Doral exterior detail & G20 motorcades owned by this 48-unit tile. */
+/** Draws all bespoke Doral exterior detail & G20 motorcades owned by this 48-unit tile. */
 export function drawDoralDetail(
   sink: BackdropSink,
   ground: GroundSink,
@@ -322,7 +338,7 @@ export function drawDoralDetail(
   if (inTile(sq, -127.6, 23.5)) drawLakeSprayFountain(sink, -127.6, 23.5, 0.3);
   if (inTile(sq, -245, -108)) drawLakeSprayFountain(sink, -245, -108);
   if (inTile(sq, -206, -12)) {
-    // Lined-up white Trump National Doral golf carts by the clubhouse starter plaza.
+    // Lined-up white Doral golf carts by the clubhouse starter plaza.
     for (let i = 0; i < 6; i++) {
       drawGolfCart(sink, -204 - i * 1.45, yRoad, -10 - i * 0.85, -0.68);
     }

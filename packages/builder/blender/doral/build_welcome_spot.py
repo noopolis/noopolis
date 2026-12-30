@@ -1,4 +1,4 @@
-"""Build and compose the Trump National Doral G20 Welcome Spot (where leaders were greeted).
+"""Build and compose the Doral G20 Welcome Spot (where leaders were greeted).
 
 Owns: ground, plush scarlet red carpet, 2-person protocol standing marks, lush multi-color
 flower bed (red/yellow/white/violet poinsettias, marigolds, petunias, mulch), 3 stepped rows

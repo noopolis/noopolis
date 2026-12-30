@@ -1,4 +1,4 @@
-// Trump National Doral Miami bespoke landmark builders registered under doral-detailed/<name> (the detailed look; the plain city keeps doral-landmark-builders.ts).
+// Doral Miami bespoke landmark builders registered under doral-detailed/<name> (the detailed look; the plain city keeps doral-landmark-builders.ts).
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { room } from "./city-map-rooms.ts";

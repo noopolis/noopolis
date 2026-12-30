@@ -1,4 +1,4 @@
-// Generates crisp vector-rendered PNG textures for the Trump National Doral Presidential Bilateral Room
+// Generates crisp vector-rendered PNG textures for the Doral Presidential Bilateral Room
 // (MIAMI G20 2026 gold wall medallion, Presidential Seal, Doral navy-cream medallion carpet, damask G20 wallpaper,
 // saturated US & India flags, and INDIA / UNITED STATES royal-blue bilateral nameplates).
 import { mkdirSync, readdirSync } from "node:fs";

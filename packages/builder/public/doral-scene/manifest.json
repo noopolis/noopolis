@@ -6,8 +6,8 @@
     "ibl": "miami-sky-light.bin",
     "iblBytes": 196608
   },
-  "firstViewBytes": 10220290,
-  "totalBytes": 47192018,
+  "firstViewBytes": 9151462,
+  "totalBytes": 45265918,
   "parts": {
     "doral-arrival-houses": {
       "firstView": "mid",
@@ -18,7 +18,7 @@
         },
         "mid": {
           "file": "doral-arrival-houses-mid.glb",
-          "bytes": 1394708
+          "bytes": 1226364
         }
       }
     },
@@ -31,11 +31,11 @@
         },
         "mid": {
           "file": "lion-fountain-mid.glb",
-          "bytes": 653628
+          "bytes": 573100
         },
         "far": {
           "file": "lion-fountain-far.glb",
-          "bytes": 358496
+          "bytes": 309176
         }
       }
     },
@@ -48,7 +48,7 @@
         },
         "mid": {
           "file": "entrance-paving-mid.glb",
-          "bytes": 479748
+          "bytes": 473484
         },
         "far": {
           "file": "entrance-paving-far.glb",
@@ -65,11 +65,11 @@
         },
         "mid": {
           "file": "doral-fountain-flowerbed-mid.glb",
-          "bytes": 269180
+          "bytes": 236332
         },
         "far": {
           "file": "doral-fountain-flowerbed-far.glb",
-          "bytes": 98460
+          "bytes": 86476
         }
       }
     },
@@ -82,11 +82,11 @@
         },
         "mid": {
           "file": "doral-hedge-mid.glb",
-          "bytes": 114512
+          "bytes": 103900
         },
         "far": {
           "file": "doral-hedge-far.glb",
-          "bytes": 20108
+          "bytes": 19928
         }
       }
     },
@@ -99,7 +99,7 @@
         },
         "mid": {
           "file": "doral-tropical-bed-mid.glb",
-          "bytes": 102780
+          "bytes": 96128
         }
       }
     },
@@ -130,7 +130,7 @@
         },
         "mid": {
           "file": "doral-arrival-details-mid.glb",
-          "bytes": 2002212
+          "bytes": 1831040
         }
       }
     },
@@ -143,11 +143,11 @@
         },
         "mid": {
           "file": "royal-palm-a-mid.glb",
-          "bytes": 394164
+          "bytes": 368764
         },
         "far": {
           "file": "royal-palm-a-far.glb",
-          "bytes": 157356
+          "bytes": 145256
         }
       }
     },
@@ -160,11 +160,11 @@
         },
         "mid": {
           "file": "royal-palm-b-mid.glb",
-          "bytes": 504384
+          "bytes": 458388
         },
         "far": {
           "file": "royal-palm-b-far.glb",
-          "bytes": 214420
+          "bytes": 194716
         }
       }
     },
@@ -177,11 +177,11 @@
         },
         "mid": {
           "file": "royal-palm-c-mid.glb",
-          "bytes": 519124
+          "bytes": 475416
         },
         "far": {
           "file": "royal-palm-c-far.glb",
-          "bytes": 229664
+          "bytes": 209664
         }
       }
     },
@@ -194,11 +194,11 @@
         },
         "mid": {
           "file": "royal-palm-d-mid.glb",
-          "bytes": 507448
+          "bytes": 473576
         },
         "far": {
           "file": "royal-palm-d-far.glb",
-          "bytes": 226620
+          "bytes": 209644
         }
       }
     },
@@ -211,11 +211,11 @@
         },
         "mid": {
           "file": "royal-palm-e-mid.glb",
-          "bytes": 410032
+          "bytes": 394668
         },
         "far": {
           "file": "royal-palm-e-far.glb",
-          "bytes": 150280
+          "bytes": 143040
         }
       }
     },
@@ -228,11 +228,11 @@
         },
         "mid": {
           "file": "royal-palm-f-mid.glb",
-          "bytes": 391868
+          "bytes": 365016
         },
         "far": {
           "file": "royal-palm-f-far.glb",
-          "bytes": 156000
+          "bytes": 143852
         }
       }
     },
@@ -245,11 +245,11 @@
         },
         "mid": {
           "file": "date-palm-mid.glb",
-          "bytes": 401356
+          "bytes": 361328
         },
         "far": {
           "file": "date-palm-far.glb",
-          "bytes": 186608
+          "bytes": 167332
         }
       }
     },
@@ -262,11 +262,11 @@
         },
         "mid": {
           "file": "limousine-mid.glb",
-          "bytes": 517676
+          "bytes": 456228
         },
         "far": {
           "file": "limousine-far.glb",
-          "bytes": 509188
+          "bytes": 449132
         }
       }
     },
@@ -279,11 +279,11 @@
         },
         "mid": {
           "file": "escort-suv-mid.glb",
-          "bytes": 431416
+          "bytes": 374836
         },
         "far": {
           "file": "escort-suv-far.glb",
-          "bytes": 425784
+          "bytes": 370112
         }
       }
     },
@@ -296,11 +296,11 @@
         },
         "mid": {
           "file": "sedan-black-mid.glb",
-          "bytes": 1484188
+          "bytes": 1346188
         },
         "far": {
           "file": "sedan-black-far.glb",
-          "bytes": 1449780
+          "bytes": 1315656
         }
       }
     },
@@ -313,11 +313,11 @@
         },
         "mid": {
           "file": "suv-black-mid.glb",
-          "bytes": 756004
+          "bytes": 545256
         },
         "far": {
           "file": "suv-black-far.glb",
-          "bytes": 631032
+          "bytes": 458300
         }
       }
     },
@@ -330,11 +330,11 @@
         },
         "mid": {
           "file": "golf-cart-mid.glb",
-          "bytes": 533604
+          "bytes": 458716
         },
         "far": {
           "file": "golf-cart-far.glb",
-          "bytes": 524164
+          "bytes": 450948
         }
       }
     },
@@ -355,7 +355,7 @@
       "lods": {
         "far": {
           "file": "miami-sky-far.glb",
-          "bytes": 106656
+          "bytes": 94588
         }
       }
     },

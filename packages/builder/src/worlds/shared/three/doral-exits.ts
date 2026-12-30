@@ -1,5 +1,6 @@
 // The two recessed exits of the plenary hall, in metres relative to its centre.
 import { BoxGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
+import { doralNight } from "./doral-film-tone.ts";
 import { joined } from "./doral-shapes.ts";
 
 function painted(x: number, y: number, z: number, w: number, h: number, d: number, paint: string): BoxGeometry {
@@ -57,7 +58,8 @@ export function foyerFloor(): Mesh {
   const tiles: BoxGeometry[] = [];
   for (const [left, right, start, end] of [[29.5, 93.6, 170.4, 181.9], [29.8, 91.7, 181.9, 188.2],
     [11, 103.8, 188.2, 253.8], [91.7, 109.7, 185.3, 188.2], [103.8, 109.7, 188.2, 240]] as const) {
-    tiles.push(painted((left + right) / 2, .006, (start + end) / 2, right - left, .08, end - start, "#aa9585"));
+    for (const [y, paint] of [[.006, "#70524b"], [4.63, "#e1d8c8"]] as const)
+      tiles.push(painted((left + right) / 2, y, (start + end) / 2, right - left, .08, end - start, paint));
   }
   // The outside face of the room must stop the sightline across it, also before the interior has loaded.
   const x = 60.88, z = 206.54;
@@ -88,5 +90,26 @@ export function foyerFloor(): Mesh {
       }
     }
   }
-  return new Mesh(joined(tiles), new MeshBasicMaterial({ vertexColors: true }));
+  const finish = new MeshBasicMaterial({ vertexColors: true });
+  finish.onBeforeCompile = shader => {
+    shader.uniforms["uEvening"] = doralNight;
+    shader.vertexShader = "varying vec3 vLobby;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvLobby = position;");
+    shader.fragmentShader = "varying vec3 vLobby; uniform float uEvening;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      vec2 panel = fract((vLobby.xz - vec2(60.88, 192.0)) / 3.6 + 0.5) - 0.5;
+      float radius = length(panel) * 3.6;
+      float lamp = exp(-radius * radius * 0.55);
+      float rim = max(abs(panel.x), abs(panel.y));
+      float night = smoothstep(0.1, 0.88, uEvening);
+      vec3 warm = vec3(1.0, 0.81, 0.62);
+      diffuseColor.rgb *= mix(vec3(0.68), warm * 0.15, night) + warm * lamp * 0.28;
+      if (vLobby.y > 4.55) {
+        diffuseColor.rgb *= 1.0 - 0.32 * smoothstep(0.486, 0.497, rim);
+        diffuseColor.rgb += warm * ((1.0 - smoothstep(0.08, 0.13, radius)) * 1.4 + 0.20 * exp(-radius * 2.5));
+      } else if (vLobby.y < 0.06) {
+        vec2 weave = sin(vLobby.xz * 10.472);
+        diffuseColor.rgb *= 0.84 + 0.16 * weave.x * weave.y;
+        diffuseColor.rgb += vec3(0.022, 0.016, 0.008) * smoothstep(0.94, 1.0, abs(weave.x * weave.y));
+      }`);
+  };
+  return new Mesh(joined(tiles), finish);
 }

@@ -1,6 +1,6 @@
-"""Exact 12-point Camera Resection Solver for the arrival photo of Trump National Doral.
+"""Exact 12-point Camera Resection Solver for the arrival photo of Doral.
 
-Anchored directly to the REAL 3D coordinates of Trump National Doral's Main Entrance (verified against
+Anchored directly to the REAL 3D coordinates of Doral's Main Entrance (verified against
 the photo & Doral_LowWidePorteCochere):
 - Camera stands on the sweeping approach drive ~50 m east-southeast of the Porte-Cochere (z ~ 1.68 m eye height)
 - Lion Fountain center (0, 0, 2.4 m) peeks behind mid-left date palm at photo (u=580, v=262)

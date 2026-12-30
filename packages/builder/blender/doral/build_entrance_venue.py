@@ -1,4 +1,4 @@
-"""Build the photorealistic Trump National Doral Main Entrance architectural venue in Blender.
+"""Build the photorealistic Doral Main Entrance architectural venue in Blender.
 
 Run headless:
   blender --background --python packages/builder/blender/doral/build_entrance_venue.py
@@ -156,7 +156,7 @@ def build_villa_lodge(
     baluster_mesh: bpy.types.Mesh,
     pilaster_mesh: bpy.types.Mesh,
 ) -> None:
-    """Build a 3-storey Trump National Doral Villa Lodge (10.2m eave + terracotta barrel-tile hipped roof)."""
+    """Build a 3-storey Doral Villa Lodge (10.2m eave + terracotta barrel-tile hipped roof)."""
     pts = ensure_ccw(fp_pts)
     build_extruded_shell(col, f"{name}_Shell", pts, 0.0, 10.2, mats["stucco"], mats["roof_deck"])
     add_facade_openings_and_balconies(

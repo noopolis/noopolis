@@ -1,4 +1,4 @@
-"""Build full-resolution orthophoto draping textures for Trump National Doral Aerial:
+"""Build full-resolution orthophoto draping textures for Doral Aerial:
   1. doral-aerial-ground.webp (1500x1080 RGBA WebP, <= 1.2 MB):
      - Full-res public NAIP orthophoto draped over open ground, roads, parking, freeform Lagoon Pools +
        pale sand deck + bridge, and 4 crisp dark-green tennis courts with white lines.
@@ -38,11 +38,11 @@ def main():
     assert src is not None, f"missing {AERIAL_PHOTO}"
     # Full resolution (1500x1080, ~0.34 m/px): crisp real NAIP orthophoto, NEVER downscaled or repainted.
     W, H = 1500, 1080
-    img = cv2.resize(src, (W, H), interpolation=cv2.INTER_AREA)
+    img = roof_membrane(cv2.resize(src, (W, H), interpolation=cv2.INTER_AREA))
 
     # Save crisp full-res orthophoto directly for 3D roof draping (exact tan tiles, grey flat parts & HVAC.)
     OUT_ROOFS.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(OUT_ROOFS), roof_membrane(img), [cv2.IMWRITE_WEBP_QUALITY, 86])
+    cv2.imwrite(str(OUT_ROOFS), img, [cv2.IMWRITE_WEBP_QUALITY, 86])
 
     lidar = json.loads(LIDAR_JSON.read_text(encoding="utf-8"))
     stride = int(lidar.get("treeStride", 8))

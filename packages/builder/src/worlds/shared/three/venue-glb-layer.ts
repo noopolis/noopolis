@@ -169,7 +169,10 @@ export class VenueGlbLayer {
     const near = (zone: ZoneRuntime): number => Math.hypot((eye[0] ?? 0) - zone.spec.origin[0], (eye[2] ?? 0) - zone.spec.origin[2]);
     const inside = (zone: ZoneRuntime): boolean => zone.spec.id === "plenary" ? !!hallSpot(view) : near(zone) < zone.spec.radius && (eye[1] ?? 0) < zone.spec.maxEyeY;
     const court = this.zones.get("welcome")!;
-    const zone = [...this.zones.values()].find((z) => z !== court && inside(z)) ?? (near(court) < COURT_SEEN ? court : undefined);
+    const hall = this.zones.get("plenary")!;
+    const outside = near(court) < COURT_SEEN || near(hall) < 38
+      || (eye[2] ?? 0) > 20 && (eye[2] ?? 0) < 88 && Math.abs((eye[0] ?? 0) + 165) < 42;
+    const zone = [...this.zones.values()].find((z) => z !== court && inside(z)) ?? (outside ? court : undefined);
     if (!zone) return;
     this.ensureZoneLoaded(zone, view.w < 640);
     if (zone.readyCount < zone.spec.assets.length) return;

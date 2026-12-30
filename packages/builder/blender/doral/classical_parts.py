@@ -1,4 +1,4 @@
-"""Reusable classical architectural mesh generators for Trump National Doral."""
+"""Reusable classical architectural mesh generators for Doral."""
 
 from __future__ import annotations
 import bmesh

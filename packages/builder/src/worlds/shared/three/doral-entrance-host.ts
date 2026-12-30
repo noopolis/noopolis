@@ -49,11 +49,20 @@ function aerialInView(view: AxisView): boolean {
   return !view.perspective || (view.perspective.eye[1] ?? 0) * 2.4 >= 22;
 }
 
+/** At the front drive the porch blocks the far grounds. A turn towards the pool needs them again. */
+export function groundsInView(view: AxisView): boolean {
+  if (!view.perspective || aerialInView(view)) return true;
+  const [x = 0, y = 0, z = 0] = view.perspective.eye;
+  return y * 2.4 > 7 || x < ENTRANCE_X - 9 || x > ENTRANCE_X + 16
+    || Math.abs(z - ENTRANCE_Z) > 5 || view.front[0] < .86 || view.w > 1.9 * view.perspective.focal;
+}
+
 export class DoralSceneHost {
   private readonly renderer: WebGLRenderer;
   private layer: DoralEntranceLayer | null = null;
   private aerial: DoralAerialLayer | null = null;
   private loading = false;
+  private overviewSince: number | undefined;
   private loadingAerial = false;
   private disposed = false;
   private readyDirty = false;
@@ -102,7 +111,7 @@ export class DoralSceneHost {
   /** Masks out procedural backdrop buildings/fountain spans whose high-res 3D GLBs are now active. */
   maskTiles(draws: readonly TileDraw[], active: boolean | undefined, view: AxisView, opened?: string | null, court?: ReadonlySet<number>): readonly TileDraw[] {
     if (!active || opened) return draws;
-    const hidden = new Set([...court ?? [], ...this.layer?.hiddenIds() ?? [], ...this.aerial?.hiddenIds(view) ?? []]);
+    const hidden = new Set([...court ?? [], ...(entranceInView(view) && this.layer ? this.layer.hiddenIds() : []), ...this.aerial?.hiddenIds(view) ?? []]);
     if (!hidden.size) return draws;
     let changed = false;
     const masked = draws.map((draw) => {
@@ -131,9 +140,8 @@ export class DoralSceneHost {
   maskVenues(base: LayerDraw, backdrop: BackdropDraw | null, view: AxisView, court?: ReadonlySet<number>): LayerDraw {
     const spans = backdrop?.venue?.spans;
     if (!spans || backdrop.venue?.opened) return base;
-    const eye = view.perspective?.eye, high = this.aerial?.hiddenIds(view);
-    // At street level the entrance models cover the views from the arrival road and the porch only.
-    const near = eye && Math.hypot(((eye[0] ?? 0) - ENTRANCE_X) * 2.4, ((eye[2] ?? 0) - ENTRANCE_Z) * 2.4) < 70 ? this.layer?.hiddenIds() : undefined;
+    const high = this.aerial?.hiddenIds(view);
+    const near = entranceInView(view) ? this.layer?.hiddenIds() : undefined;
     const holes: Span[] = [];
     for (const [id, span] of spans) if (high?.has(id) || near?.has(id) || court?.has(id)) holes.push(span);
     return holes.length ? { ...base, spans: withoutSpans(base.spans, holes),
@@ -149,7 +157,13 @@ export class DoralSceneHost {
   render(active: boolean | undefined, view: AxisView, reach: number, lighting: SceneLighting, clock: number, opened?: string | null, wet = 0, finishedCars?: ReadonlySet<StreetCarPlacement>): void {
     if (!active || this.disposed || this.indoors) return;
     // A first visit away from the gate may cull some of its parts. Do not wait for those to load the pool.
-    if (!opened && (this.aerial || aerialInView(view) || !entranceInView(view) || this.layer && (this.layer.ready() || !this.layer.pending()))) {
+    // A fitted map is painted before the saved camera arrives. Wait for a settled overview
+    // before fetching all three map scales. Moving onto the grounds needs no such wait.
+    const overview = !opened && !this.aerial && aerialInView(view);
+    this.overviewSince = overview ? this.overviewSince ?? performance.now() : undefined;
+    const fitting = overview && performance.now() - this.overviewSince! < 850;
+    if (fitting) this.readyDirty = true;
+    if (!opened && !fitting && (this.aerial || groundsInView(view))) {
       this.ensureAerial(view.w < 640);
       this.aerial?.render(view, reach, lighting, opened, finishedCars, clock);
     }

@@ -9,7 +9,7 @@ Matched side-by-side to the summit TV pictures:
     and cantilevered curved inner walnut peninsula table (matching the foreground table in the main TV view)
   - 39 smooth Subsurf-sculpted cream leather executive armchairs (leather_white PBR) + aides' row
   - Vivid royal-blue G20 nameplates (UNITED KINGDOM, CHINA, UNITED STATES, ITALY, ...), slim curved gooseneck mics with red
-    LED rings, leather briefing folders + agenda pages, cobalt-blue glass Saratoga water bottles, porcelain cups on saucers
+    LED rings, leather briefing folders + agenda pages, cobalt-blue glass water bottles, porcelain cups on saucers
     and one white thermal tumbler.
 
 Run headless:
@@ -243,7 +243,7 @@ def main() -> None:
     if os.environ.get("RENDER_EYE_ONLY") == "1":
         return
 
-    # Render 2: Delegate Seat Close-Up (ITALY plate, 2 cobalt Saratoga bottles, porcelain cup, red-LED mic, double gold-band wall.)
+    # Render 2: Delegate Seat Close-Up (ITALY plate, 2 cobalt bottles, porcelain cup, red-LED mic, double gold-band wall.)
     italy_rec = next((r for r in seat_records if r[2] == 14), seat_records[13])
     it_pos, it_yaw, _ = italy_rec
     # Local +Y is inward direction toward table center

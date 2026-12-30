@@ -29,7 +29,6 @@ import { anchorLod } from "./lod-mask.ts"; import { FadedMaterialPool } from "./
 import { qualityProfile } from "./quality.ts";
 import type { LightTexture } from "./lamp-field.ts";
 import { cinematicLighting } from "../../core/index.ts";
-
 // How strongly a ghost's faces and contour show and blend: over what is drawn, writing no depth.
 const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
 const GHOST_BLEND = {
@@ -39,7 +38,7 @@ const GHOST_BLEND = {
 
 // A model at full opacity, its depth alone, or its colour blended over the depth it laid down.
 export type ModelPass = "solid" | "depth" | "blend";
-export type IndoorMode = boolean | "enclosed";
+export type IndoorMode = boolean | "enclosed" | "grounds";
 interface Uniform<T> { value: T }
 // The sky's uniforms (sky-draws.ts), shared by every material that draws a lit surface.
 export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
@@ -235,13 +234,13 @@ export class SceneMaterials {
   warmAncient(renderer: WebGLRenderer): void { renderer.initTexture(this.light.ancientTile.value ??= ancientTexture()); }
   model(traffic: boolean, pass: ModelPass, alpha = 1, indoor: IndoorMode = false, skin = false): RawShaderMaterial {
     if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
-    const mode = indoor === "enclosed" ? "/enclosed" : indoor ? "/indoor" : "";
-    const still = !traffic && pass === "solid" && !indoor;
+    const mode = indoor === "grounds" ? "/grounds" : indoor === "enclosed" ? "/enclosed" : indoor ? "/indoor" : "";
+    const still = !traffic && pass === "solid" && (!indoor || indoor === "grounds");
     return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : "") + this.night(still), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
-      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1 };
+      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1, ...(indoor === "grounds" && { RESORT_GROUNDS: 1 }) };
       if (traffic && pass === "solid" && !skin) material.defines = { ...material.defines, UNSKINNED: 1 };
-      this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor ? 1 : 0 });
+      this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor === true ? 1 : 0 });
       return material;
     });
   }
@@ -365,7 +364,7 @@ export class SceneMaterials {
       blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
     }));
     material.depthFunc = depthFunc;
-    this.set(material, { trafficPass: traffic, opacity: alpha, indoorPass: indoor === "enclosed" ? -1 : indoor ? 1 : 0 });
+    this.set(material, { trafficPass: traffic, opacity: alpha, indoorPass: indoor === "enclosed" ? -1 : indoor === true ? 1 : 0 });
     return material;
   }
 

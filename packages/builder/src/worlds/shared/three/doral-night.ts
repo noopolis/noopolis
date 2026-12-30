@@ -8,14 +8,15 @@ export function outdoorGain(mean: number, glow: number): number {
 // A small light aimed up the bark. The fronds transmit some of the light on
 // their lower faces. All instances share the shader and need no extra draws.
 const PALM_LIGHT = `
+  vec2 foot = (vDoralWorld.xz + vec2(151.5, 13.5)) * 2.4;
+  vec2 lamp = abs(foot - vec2(-4.2, 0.1)) - vec2(0., 5.1);
+  float nearLamp = 1.0 - smoothstep(0.65, 4.8, length(lamp));
   float heightM = max(0.0, (vDoralWorld.y - 0.30) * 2.4);
   vec3 worldN = inverseTransformDirection(normal, viewMatrix);
-  vec3 towardsLamp = normalize(vec3(0.65, -0.5 - heightM * 0.15, 0.52));
-  float facing = max(dot(worldN, towardsLamp), 0.0);
-  float spot = (0.18 + 1.65 * facing) / (1.0 + 0.082 * heightM * heightM);
-  float scatter = 0.065 * smoothstep(2.0, 7.0, heightM) * (1.0 + facing);
-  vec3 palmTint = sqrt(clamp(diffuseColor.rgb, 0.0, 1.0));
-  gl_FragColor.rgb += uDoralNight * palmTint * (vec3(1.0, 0.52, 0.20) * (spot + scatter) + vec3(0.008, 0.013, 0.034));
+  float facing = max(dot(worldN, normalize(vec3(0.65, -0.5 - heightM * 0.15, 0.52))), 0.0);
+  float spot = nearLamp * (0.09 + 0.56 * facing) / (1.0 + 0.25 * heightM * heightM);
+  gl_FragColor.rgb *= mix(1.0, 0.24, uDoralNight);
+  gl_FragColor.rgb += uDoralNight * sqrt(clamp(diffuseColor.rgb, 0.0, 1.0)) * vec3(1.0, 0.68, 0.37) * spot;
 `;
 
 const DRIVE = `
@@ -40,6 +41,7 @@ const PLASTER = `
 export function nightFinish(part: string, name: string, mode: string): string {
   if (part === "miami-sky") return SKYLINE;
   if (part.includes("palm") || /palm_?bark/.test(name)) return PALM_LIGHT;
+  if (mode === "fountain_stone" || part === "golf-cart") return PLASTER;
   if (mode === "paving" || mode === "arrival_road" || /tworowstone|granitekerb/.test(name)) return DRIVE;
   if (/house_(stucco|eave|tile|coral|trim)|proshop_(cream|terra|lime)/.test(name)) return PLASTER;
   return "";

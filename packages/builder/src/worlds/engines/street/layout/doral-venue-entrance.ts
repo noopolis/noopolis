@@ -1,5 +1,5 @@
 // Main Entrance Porte-Cochere (OpenStreetMap way 1061778142) and Spa Arrival Canopy (way 640170427) of
-// Trump National Doral Miami: grand Florida Italianate limestone drive-through canopy with fluted Corinthian columns
+// Doral Miami: grand Florida Italianate limestone drive-through canopy with fluted Corinthian columns
 // on stepped plinths, coffered ceiling with warm illuminated brass hanging lanterns, balustraded classical parapet roof,
 // terracotta barrel-tile crown, crimson VIP G20 arrival carpet, brass stanchions, and classical urn planters.
 import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
@@ -61,7 +61,7 @@ function parapetBalustrade(m: CitySolids, e: Edge, y: number): void {
   }
 }
 
-/** Draws the grand Main Entrance Porte-Cochere (way 1061778142) of Trump National Doral Miami. */
+/** Draws the grand Main Entrance Porte-Cochere (way 1061778142) of Doral Miami. */
 export function drawDoralPorteCochere(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return b.top;
