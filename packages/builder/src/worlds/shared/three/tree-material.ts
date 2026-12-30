@@ -107,7 +107,7 @@ void main(){
 #endif
 }`;
 
-const fragment = `precision highp float;
+export const treeFragmentShader = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
 in vec3 world;
@@ -135,6 +135,8 @@ ${foliageLightChunk}
 #endif
 void main(){
   bool card=mask.x<0.;
+  // Read before any point is cut out: beside a cut point some graphics cards know no slope, and leaf edges would be black.
+  vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.), face=raw/max(length(raw),1.e-9);
   if(mask.w<1. && mask.w>0.){
     if(card==(lodOrder()<mask.w)) discard;
   }
@@ -143,7 +145,7 @@ void main(){
 #ifdef TREE_DEPTH
     fragColor=vec4(0.);
 #else
-    vec3 face=cross(dFdx(world)*512.,dFdy(world)*512.), c=foliageColour(picture,paint,bark,mask,face/max(length(face),1.e-9));
+    vec3 c=foliageColour(picture,paint,bark,mask,face);
     if(nightGlow>0.){
       c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
       c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
@@ -195,8 +197,7 @@ void main(){
 #ifdef TREE_DEPTH
   fragColor=vec4(0.);
 #else
-  vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
-  vec3 normal=raw/max(length(raw),1.e-9);
+  vec3 normal=face;
   if(!card && !leaf && detailed){
     // Grey-brown ridged elm bark on 3D street tree trunks (vertical furrows + flaky grain + ridge normal relief).
     float ang=atan(normal.z,normal.x);
@@ -250,7 +251,7 @@ export class TreeLayer extends TreeDraws {
   constructor(scene: RawShaderMaterial) {
     super();
     const common = {
-      vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
+      vertexShader: vertex, fragmentShader: treeFragmentShader, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
       uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailed: this.detailed, foliage: this.foliage, grown: this.grown },
     };
     this.colour = new RawShaderMaterial(common);
