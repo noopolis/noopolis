@@ -11,7 +11,7 @@ const sources = positionals.map(p => resolve(p));
 if (!values.out || !sources.length || new Set(sources).size !== sources.length) {
   throw Error("Usage: pnpm eval:overheard RUN [RUN ...] --out NEW_DIRECTORY");
 }
-const sample = [];
+const sample: (ReturnType<typeof overheardClips>[number] & { source: string })[] = [];
 let clear = 0, presented = 0, shown = 0, spokeBack = 0, before = 0;
 for (const source of sources) {
   const { trace } = await readBehaviorRun(source);
