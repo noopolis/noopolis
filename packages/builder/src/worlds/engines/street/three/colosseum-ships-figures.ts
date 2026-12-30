@@ -12,6 +12,7 @@ import { rowed, SHIPS, shipAt, STRIKE, type Ship, type ShipAt } from "../layout/
 import { HANDS, handAt, type Hand, type HandAt } from "../layout/colosseum-ships-crew.ts";
 import { eased, HULL, SHOW, waterAt } from "../layout/colosseum-ships-plan.ts";
 import { dressedId } from "../layout/pompeii-venue-crowd.ts";
+import type { BoatMoment, DrawnFleet } from "./colosseum-fleet.ts";
 import { aboard, alongOar, benchAt, galley, galleyPose, HELM_GRIP, PORT, SEAT, SITS, PLANKS, type OarAt } from "./colosseum-ships-hull.ts";
 
 /** The colour of each fleet's paint, crests and shields: red as traces on the ship of Pisa, and a blue-green for the other. */
@@ -136,9 +137,9 @@ const white: readonly number[] = [1, 1, 1];
 const buffers = new Map<string, Float32Array<ArrayBuffer>>();
 const bufferOf = (id: string): Float32Array<ArrayBuffer> => { let b = buffers.get(id); if (!b) buffers.set(id, b = new Float32Array(poseFloats)); return b; };
 
-/** Everything of the show that moves, for this camera at second `t`. */
-export function drawFleets(site: ColosseumSite, camera: SceneCamera, t: number): TrafficItem[] {
-  const items: TrafficItem[] = [], water = waterAt(t), [ox, , oz] = site.put(0, 0, 0), [ex, , ez] = site.put(M, 0, 0), east = Math.atan2(ez - oz, ex - ox);
+/** Everything of the show that moves, for this camera at second `t`. The boats go to `fleet` where it can draw them, else they are plain ones among the items. */
+export function drawFleets(site: ColosseumSite, camera: SceneCamera, t: number, fleet?: DrawnFleet, cover = 0): TrafficItem[] {
+  const items: TrafficItem[] = [], boats: BoatMoment[] = [], water = waterAt(t), [ox, , oz] = site.put(0, 0, 0), [ex, , ez] = site.put(M, 0, 0), east = Math.atan2(ez - oz, ex - ox);
   const turnOf = (heading: number): readonly [number, number] => [Math.cos(heading + east), Math.sin(heading + east)];
   const eye = camera.perspective, seen = (u: number, v: number, h: number, pad: number): number => {
     const [x, y, z] = site.put(u, v, h);
@@ -155,8 +156,11 @@ export function drawFleets(site: ColosseumSite, camera: SceneCamera, t: number):
     const calm = s.sunk ? .25 : 1, bob = calm * Math.sin(t * 1.3 + ship.id * 1.7) * .02, at = { s: { ...s, list: s.list + calm * Math.sin(t * .9 + ship.id) * .012, sunk: s.sunk - bob }, oars: oarsOf(ship, s, t), bob };
     ships.set(ship.id, at);
     const moves = s.speed > .5;
-    items.push({ mesh: galley(), at: site.put(s.u, s.v, water), scale: 1 / M, turn: turnOf(s.heading), step: 0, cabin: seen(s.u, s.v, water, 8) < SHIP_SHADE_PX, ink: FLEETS[ship.fleet]!, pose: galleyPose(at.s.list, at.s.sunk, calm * Math.sin(t * 1.1 + ship.id * 2.3) * .008, at.oars, Math.sin(t * .5 + ship.id) * .5, bufferOf(`ship.${ship.id}`)), ...(moves && { mode: "boat" }) } as TrafficItem);
+    const px = seen(s.u, s.v, water, 8), place = { at: site.put(s.u, s.v, water), turn: turnOf(s.heading), pose: galleyPose(at.s.list, at.s.sunk, calm * Math.sin(t * 1.1 + ship.id * 2.3) * .008, at.oars, Math.sin(t * .5 + ship.id) * .5, bufferOf(`ship.${ship.id}`)) }, paint = FLEETS[ship.fleet]!;
+    boats.push({ ...place, paint, id: ship.id, px, shade: px >= SHIP_SHADE_PX, hull: { u: s.u, v: s.v, heading: s.heading, speed: s.speed, sunk: at.s.sunk, rowed: rowed(ship, t) } });
+    if (!fleet?.ready) items.push({ mesh: galley(), ...place, scale: 1 / M, step: 0, cabin: px < SHIP_SHADE_PX, ink: paint, ...(moves && { mode: "boat" }) } as TrafficItem);
   }
+  fleet?.set(boats, water, t, cover);
   const people: { readonly hand: Hand; readonly at: HandAt; readonly foot: readonly [number, number, number]; readonly heading: number; readonly px: number }[] = [];
   for (const hand of HANDS) {
     const at = handAt(hand, t);

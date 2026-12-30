@@ -3,7 +3,7 @@
 import { renderLook } from "../../../core/index.ts";
 import { holding, type Library } from "./frame.ts";
 
-const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
+const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 

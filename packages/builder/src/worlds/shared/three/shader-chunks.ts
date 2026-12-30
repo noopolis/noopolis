@@ -39,12 +39,10 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   p.xy += vec2(lift * .28 + .35 * stroke, lift + stroke);
   return p;
 }`;
-
 // Model-space motion of any body (idle look signals or robot breath/gestures) before its walk.
 export const bodyMotionShader = `${robotMotionShader}
 ${bodyIdleShader}
 vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){ return d.x<-.5 ? bodyIdlePoint(p,d,g,f) : robotMotionPoint(p,d); }`;
-
 // A tree (itemRoom 8): unit-tall model widened by d.x, trunk stretched by d.y from fork d.z, leaning by gait.
 export const treePointShader = `uniform float treeClock;
 vec3 treePoint(vec3 p,vec3 d,vec2 lean){
@@ -59,7 +57,6 @@ vec3 treePoint(vec3 p,vec3 d,vec2 lean){
   p.xz+=vec2(turn.x+.38*turn.y,.38*turn.x-turn.y)*wave*p.y*p.y;
   return p;
 }`;
-
 // Transform from an item's model space to world space, shared by scene and sun shadow passes.
 export const trafficWorldPointShader = `${bodyMotionShader}
 #ifndef UNSKINNED
@@ -224,13 +221,13 @@ void main(){
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
 #ifndef AUTHORED_SURFACE
   float garden=roofCover-${GARDEN_TAG}.,cover=garden<-.5?roofCover:0.,finish=cover-${FINISH_OFFSET}.; // A garden wall is plain paint but for Rome close up.
-  vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
+  vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover,N.y) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
 #ifndef MODERN_ONLY
   if(cover>6.5 && finish<.5) ink=romeRoof(inkBase,lightPoint); // Rome in the Detailed look (rome-roofs.ts).
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
-    ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && finish==${ancientFinishId.latericium}.) ink=romeBrick(inkBase,uv,3.,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeRound(romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.)),lightPoint,N);
+    if(dot(roofLay,roofLay)>0.){ vec2 way=normalize(roofLay); uv=vec2(n.y>max(n.x,n.z)?dot(lightPoint.xz,vec2(-way.y,way.x)):lightPoint.y,dot(lightPoint.xz,way)); } ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && finish==${ancientFinishId.latericium}.) ink=romeBrick(inkBase,uv,3.,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeRound(romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.)),lightPoint,N);
     if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
     if(finish==${ancientFinishId.terracotta}. && closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && N.y>.3) ink=romeGreen(inkBase) ? romeLawn(lightPoint) : romeTop(inkBase,lightPoint,N,length(fwidth(lightPoint)));
   }
@@ -249,7 +246,7 @@ void main(){
   vec3 shaded=lampFlag>2.5&&lampFlag<3.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
 #ifndef AUTHORED_SURFACE
-  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis);
+  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofPhotoShade(shaded,roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis),ink,lightPoint,N.y,cover,shadowVis);
 #endif
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   if(lampFlag>1.5 && lampFlag<2.5 && isTraffic>1.5){
@@ -273,6 +270,9 @@ void main(){
 #ifndef STATIC_EXTERIOR
   bool oldStreet=lightRise>0.&&nightGlow>0.&&abs(lampFlag)<.5&&abs(indoorLit)<.5;
   if(oldStreet)c=oldNight(c,ink,nightGlow);
+#endif
+#ifdef RESORT_GROUNDS
+  if(lampFlag<0.5 || lampFlag>3.5) c*=mix(vec3(1.),vec3(.24,.21,.17),smoothstep(.2,1.,nightGlow));
 #endif
   if((lampFlag<0.5 || lampFlag>3.5) && indoorLit<0.5 && nightGlow>0.)
     c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;${nightModelLitChunk}${streetNightLitChunk}

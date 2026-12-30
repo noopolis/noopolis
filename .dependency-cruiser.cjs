@@ -30,8 +30,10 @@ const ENTRY_POINTS = [
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
   `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
+  `${SRC}worlds/shared/three/venue-files-browser\\.ts$`, // #venue-models under the browser condition
   `${SRC}worlds/shared/three/library/files-browser\\.ts$`, // #library-people under the browser condition
   `${SRC}worlds/shared/three/landmark-files-browser\\.ts$`, // #landmark-models under the browser condition
+  `${SRC}worlds/engines/street/three/stone-files-browser\\.ts$`, // #colosseum-stones under the browser condition
   `${SRC}.+/[a-z0-9-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
@@ -43,6 +45,7 @@ const ENTRY_POINTS = [
   "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
+  "^packages/builder/blender/.+\\.mjs$", // offline Blender asset texture generators
   "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills|pages-release-marker|ci-plan|ci-ffmpeg|commit-policy|summarize-nightly|run-nightly-shard|vitest-software-gl)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
   "^packages/noopolis/scripts/(check-simulation|agent-smoke)\\.ts$", // the skill's check and the agent smoke run, run with node
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",

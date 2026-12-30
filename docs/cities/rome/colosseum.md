@@ -21,6 +21,7 @@ The inside lies within 0.3 m of Golvin's section. The cornices outside follow th
 - **North: the emperor. South: the giver of the games.** See "Which side was the emperor's" below.
 - West: the gate of the parade. East: the gate through which the dead left.
 - 124 doors lead to the seats: in cuttings through the rows, in the walls behind the walkways, and at the top. Which arch leads to which door is inferred.
+- Between the doors of the high wall every bay has one window with a marble frame, let 40 cm into the wall. Their size is inferred.
 - 14 small doors open on the arena, two of them under the boxes (Golvin's plan).
 
 ## The two boxes
@@ -70,9 +71,11 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 ## Marble
 
 - The outside is travertine. Marble was inside: the seats (the building's museum: white marble for the cavea), the linings of the gates and their passages, and the carved parts.
-- Capitals of the top colonnade: Corinthian, 1.35 m high (the museum's pieces measure 0.9 to 1.5 m). One in eight carries a head, after the piece with a Medusa.
-- Balustrades at the 44 doors of the cuttings, with griffins, winged sphinxes or horns of plenty at their ends, after the museum's pieces. Which stood at which door is not known.
-- Capitals, griffins, sphinxes and horns have a carved version for eyes within 25 m or inside, and one in blocks beyond. `blender/build_colosseum_carvings.py` makes them.
+- The top colonnade: 80 Corinthian columns. Capitals are 1.2 m high (the museum's pieces measure 0.9 to 1.5 m). The shafts are of one piece, round, of grey granite or cipollino, as the shafts that lie in the building. Each stands on an Attic base.
+- Balustrades at the 44 doors of the cuttings. Their slabs carry tendrils, and a griffin, a dolphin or a scroll stands at the foot, after pieces found here and in other Roman theatres. They are 75 to 90 cm high and stand free on the lowest seat. Which stood at which door is not known.
+- Doors: a frame of three bands with a cornice, a worn sill, and a vaulted passage with steps. A cutting runs straight and square to its door, and its slabs lie along the rows with staggered joints. The 24 doors at the top are drawn shut, two leaves of oak in a niche, for the outer wall stands 60 cm behind them. Inferred.
+- Two versions. Within 120 m, or inside, each stone is drawn as it was carved, in four levels of detail (`shared/three/carved-stone*.ts`). Beyond, the building's own model carries plain ones (`layout/colosseum-plain.ts`). `layout/colosseum-stones.ts` says where each stone stands.
+- What is cut to rule (shafts, bases, frames, slabs, steps) is made in the page. What was carved comes from one file, `three/stones/colosseum.bin`, which `blender/build_colosseum_stones.py` and `scripts/pack-stones.mjs` write.
 
 ## The wall round the arena
 
@@ -116,10 +119,14 @@ The ships follow from the arena (83 x 48 m) and the depth:
 | Oars | 12, each 3.55 m long with one man | its benches and the reconstruction |
 | Ram | sheathed in bronze | Pisa ends in a pointed forefoot of oak, and the museum calls it a ship without a ram; the small warship of Phanagoria (first century BC, about 19 x 2.8 m) had a bronze casing |
 | Paint | white with a broad red band; a blue-green band for the other fleet | red and white traces at Pisa; the second colour is inferred |
+| Timber | strakes edge to edge on ribs, two wales, a cap on the side, decks and benches of boards, a port with a leather sleeve, a thole and a loop for each oar | the finds at Pisa and the rebuilt ships |
 | Eye, curled stem, fan at the stern | drawn | ships on Trajan's column and on Pompeian wall paintings |
 | Crew | 18: twelve rowers, helmsman, trumpeter, four fighters | twelve places at Pisa; Martial's "naval trumpet"; the rest is inferred |
 | Speed | up to 3.5 m/s, 7 knots | the rebuilt trireme Olympias passed 9 knots in her trials and turned within two and a half lengths |
 
 - Ships of the line were far too large: a trireme like Olympias is 36.9 m long, 5.5 m wide and draws 1.25 m. The lake ships of Nemi were over 70 m long. Neither could turn here.
 - Inferred: four ships a side, the course of the fight, the boards that go from the middle to both ends, and the lining of the basin. No source says who won in the theatre, so nobody wins. That ships in the show carried rams is inferred too.
+- Inferred: how wide the strakes are (about 16 cm), where the paint has worn off, and that the oars have leather sleeves here as on larger ships.
+- The water stands in a closed basin without wind or current. So it is dark and calm and mirrors the wall, the seats and the ships; only bows and oars move it. The mirror is worked out in the shader from the shape of the house and of the hulls, the house is not drawn a second time.
+- For near eyes the ships and the water have their own shaders (`three/colosseum-boat.ts`, `three/colosseum-fleet.ts`, `shared/three/carved-boat-shader.ts`, `shared/three/basin-water.ts`). Until those are ready, and where the browser cannot draw them, the plain ship and the plain water stand in.
 - Eighteen men sail in each ship. Those who jump swim to an open door in the arena wall and climb out. Nobody is hurt.

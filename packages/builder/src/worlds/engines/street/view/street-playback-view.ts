@@ -5,13 +5,12 @@ import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentimen
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
-import type { VehicleSnapshot } from "../layout/vehicle-inspection.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import type { StreetActor } from "../three/street-vehicle-picking.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import type { DistrictUi } from "./street-district-controls.ts";
-import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
-import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
+import { vehicleDisplay, type VehicleSnapshot } from "../layout/vehicle-inspection.ts";
+import { doralDrawing } from "../three/doral-parts.ts";
+import { streetActorAt, streetVehicleAt, type StreetActor } from "../three/street-vehicle-picking.ts";
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { berlinHbfGlbDraws } from "../three/berlin-hbf-glb.ts";
 import { hbfReplacedKeys } from "../three/berlin-hbf-platforms.ts";
@@ -28,7 +27,7 @@ import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, paintWithBodyBudget, streetPixelRatio } from "../../../shared/three/index.ts";
+import { bodyCrowns, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -156,8 +155,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
         const rect = space.getBoundingClientRect();
         next = bodyIdOf(streetActorAt(city.mesh, camera, event.clientX - rect.left, event.clientY - rect.top, overlay, actors));
       }
-      if (next !== hoveredAgent) {
-        hoveredAgent = next;
+      if (next !== hoveredAgent) { hoveredAgent = next;
         if (ui.showVitals) labels?.(districts.reserved, true);
       }
     });
@@ -201,7 +199,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
     const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady);
-    traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
+    // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
+    const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
+    traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
     entities = trafficEntities(traffic);
     // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
     const floors = (cut?.layers ?? []).filter((l) => l.alpha > 0 && (l.floor === undefined || l.floor === cut?.inside?.index)).map((l) => l.mesh);
@@ -267,7 +267,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
-    const ratio = pixelRatio(), arena = colosseumDraw(cityMap, (b) => {
+    const ratio = camera.w < 640 && doralDrawing(city.mapCity) ? Math.min(pixelRatio(), 1.4) : pixelRatio(), arena = colosseumDraw(cityMap, (b) => {
       const id = opensAs(cityMap!, b.index, city.buildings);
       return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), square: city.buildings.get("colosseum-plaza"), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
     });
@@ -277,7 +277,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : overlay;
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(paintOverlay && { overlay: paintOverlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
-      sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), ...(drawn.people && { people: drawn.people }), lighting: live.lighting,
+      sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), ...(drawn.people && { people: hall ? { ...drawn.people, far: [...drawn.people.far, ...hall.figures] } : drawn.people }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
       openWindows: live.applause?.open, shut: withoutSurveyedStops(city.mapCity, city.mesh, live.shut),
       ...(landmarkModels.length ? { landmarkModels } : {}),
@@ -294,7 +294,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
-      if (mapTiles.pending) queue();
+      if (mapTiles.pending && !mapTiles.asyncOnly) queue();
     }
     live.paint(cut);
     heatmap.draw(camera, ratio);
@@ -312,10 +312,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (cameraDirty) { cameraDirty = false; redrawCamera(); }
     else paint();
   });
-  function queue(cameraChanged = false): void {
-    cameraDirty ||= cameraChanged;
-    repaint.queue(cameraChanged);
-  }
+  function queue(cameraChanged = false): void { cameraDirty ||= cameraChanged; repaint.queue(cameraChanged); }
+  const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue())];
   const view: StreetPlayback = {
     walkers: () => traffic,
     agentPose: live.agentPose,
@@ -380,6 +378,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     },
     dispose() {
       disposed = true;
+      for (const stop of stopAsyncWatch) stop();
       repaint.cancel();
       cancelAnimationFrame(hoverRaf);
       hoverAbort.abort();

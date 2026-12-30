@@ -82,14 +82,26 @@ test("each city folder holds its configuration, areas and baked map, naming regi
   for (const id of await readdir(root)) {
     const files = (await readdir(path.join(root, id))).sort();
     const read = async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(root, id, name), "utf8"));
-    const city = parseCityDefinition(await read("city.json"), id);
+    // `doral-detailed` is the second data set of `doral` for the Detailed look and shares its `settled.json`.
+    const second = id === "doral-detailed", city = parseCityDefinition(await read("city.json"), second ? "doral" : id);
     // A paged city (docs/cities.md) is baked as pages and an overview instead of one map. Its transit, traffic,
-    // real roofs (`roofs.json`, only with a `map.roofModel`), house plots (`house-plots.json`), backyards (`yards.json`), street props (`street.json`), shops (`shops.json`) and photo facades (`facades/`) are baked beside, and a README may credit its sources.
+    // real roofs (`roofs.json`, only with a `map.roofModel`), house plots (`house-plots.json`), backyards (`yards.json`), street props (`street.json`), shops (`shops.json`), measured site (`lidar-site.json`), photo facades (`facades/`) and roof photos (`roof-photos.json`, `roof-photos/`) are baked beside, and a README may credit its sources.
     assert.equal(files.includes("roofs.json"), !!city.map.roofModel, id + " has roofs.json exactly when it names a roof model");
     assert.equal(files.includes("roof-faces.json"), !!city.map.roofFaces, id + " has roof-faces.json exactly when it names surveyed roof faces");
+    assert.equal(files.includes("roof-photos.json"), files.includes("roof-photos"), id + " has roof-photos.json exactly when roof-photos/ exists");
     if (files.includes("facades")) assert.ok((await readdir(path.join(root, id, "facades"))).includes("manifest.json"), id + " facades/ has manifest.json");
-    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "roof-faces.json", "house-plots.json", "yards.json", "street.json", "shops.json", "house-colors.json", "street", "facades", "README.md"].includes(file)),
-      city.map.pages ? ["areas.geo.json", "city.json", "overview.json", "pages"] : ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
+    if (files.includes("roof-photos.json")) {
+      const roofFiles = new Set(await readdir(path.join(root, id, "roof-photos")));
+      const index = (await read("roof-photos.json")) as { tiles: { id: string; photo: string; far?: string; bodies: string }[] };
+      assert.ok(index.tiles.length > 0, id + " roof-photos.json lists at least one tile");
+      for (const tile of index.tiles) {
+        assert.ok(roofFiles.has(tile.photo), `${id} roof-photos/${tile.photo}`);
+        if (tile.far) assert.ok(roofFiles.has(tile.far), `${id} roof-photos/${tile.far}`);
+        assert.ok(roofFiles.has(tile.bodies), `${id} roof-photos/${tile.bodies}`);
+      }
+    }
+    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "roof-faces.json", "roof-photos.json", "house-plots.json", "yards.json", "street.json", "shops.json", "house-colors.json", "lidar-site.json", "street", "facades", "roof-photos", "README.md"].includes(file)),
+      city.map.pages ? ["areas.geo.json", "city.json", "overview.json", "pages"] : ["areas.geo.json", "city.json", "map.json", ...(second ? [] : ["settled.json"])], id);
     const credits = await readFile(path.join(root, id, "README.md"), "utf8");
     const source = city.map.treeRegister ?? city.map.imports?.find(item => item.kind === "trees");
     if (source) assert.ok(credits.includes(source.attribution), id + " credits its tree data");
