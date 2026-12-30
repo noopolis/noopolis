@@ -1,3 +1,4 @@
+import { purchaseRecall } from "./society-purchase-recall.ts";
 import { recentCustomers } from "./society-counter-memory.ts";
 import { earlierText } from "./society-earlier-text.ts";
 import { earlierExchange } from "./society-earlier-exchange.ts";
@@ -147,7 +148,9 @@ export function recentExperience(world: World, id: string, minute: number, prese
     const quote = earlier.time + " " + episodicNote(world, earlier);
     if (!messages.includes(quote) && !physical.includes(quote)) messages.push(quote);
   }
-  return [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
+  const past = [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
+  const remembered = errand && purchaseRecall(world, id, past, minute);
+  return remembered ? past + (past ? " | " : "") + remembered : past;
 }
 
 /** What the speaker can estimate by distance. Do not reveal the identities or hearing of
