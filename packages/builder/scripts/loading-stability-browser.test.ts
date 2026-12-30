@@ -43,8 +43,11 @@ const watch = ({ chrome, controls }: { chrome: string[]; controls: string }): vo
     return [r.x, r.y, r.width, r.height].map((n) => n.toFixed(1)).join(",");
   };
   const shown = (el: Element): boolean => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
-  const fontLoaded = (): boolean =>
-    [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, "") === "DM Sans" && f.status === "loaded");
+  const fontLoaded = (): boolean => {
+    let loaded = false;
+    document.fonts.forEach((f) => { if (f.family.replace(/^["']|["']$/g, "") === "DM Sans" && f.status === "loaded") loaded = true; });
+    return loaded;
+  };
   const sample = (): void => {
     const snap: Record<string, string> = {};
     for (const selector of chrome) {
