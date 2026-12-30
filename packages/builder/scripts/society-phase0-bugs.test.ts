@@ -32,7 +32,8 @@ const contagion: ContagionConfig = {
 function bridged(agents: AgentMindSpec[], seed: string, line?: string, rules?: ContagionConfig) {
   const clock = { minute: 600 };
   const at: Whereabouts = { place: "flat", moving: false };
-  const flat = worldPlace({ id: "flat", name: "The flat", kind: "home", bundles: [{ bundle: "room-with-rules", params: { quiet: 0.5, spots: ["sofa", "kitchen"] } }] });
+  // Normal speech reaches 8 m here. The open kitchen is 7 m away, outside is 9 m.
+  const flat = worldPlace({ id: "flat", name: "The flat", kind: "home", bundles: [{ bundle: "room-with-rules", params: { quiet: 0.8, spots: ["sofa", "kitchen"] } }] });
   const view: WorldView = { time: "10:00", get minute() { return clock.minute; }, places: [flat], where: () => at };
   const world = createWorld({ seed, agents, places: [flat], view, wake: () => undefined });
   const flight = inFlight();

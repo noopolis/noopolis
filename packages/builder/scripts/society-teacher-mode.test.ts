@@ -83,7 +83,8 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     expect(heardLines(teacher.seen.prompt)).toHaveLength(14);
     expect(teacher.seen.prompt).toContain("Line 1 ");
     expect(teacher.seen.prompt).toContain("Line 14 ");
-    expect(teacher.seen.system).toContain("Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory.");
+    expect(teacher.seen.system).toContain("quick reaction");
+    expect(teacher.seen.system).toContain("4-5 sentences");
     expect(teacher.said.length).toBeGreaterThan(LONGEST);
     expect(teacher.said).toContain("shopping list for tomorrow morning.");
   });
@@ -192,6 +193,8 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     world.log("health", { event: "prodrome", agent: "tm-mara", text: "Mara notices a scratchy throat and fatigue (37.5°C)" });
 
     // Roll clock across midnight into Day 2 -> triggers onNewDay(1, 0) and nightly Mneme consolidation
+    // Otherwise another conversation can start on the new day and supply fresh events.
+    at.sleeping = true;
     clock.day = 1;
     clock.minute = 15;
     clock.time = "00:15";
@@ -222,8 +225,8 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     expect(dreamPrompts).toHaveLength(beforeDay3);
   });
 
-  it("caps teacher-mode concurrent room deliberations to 2 across 3 occupied rooms", async () => {
-    const places = ["flat-a", "flat-b", "flat-c"].map((id) => worldPlace({ id, name: id, kind: "home" }));
+  it("caps teacher-mode concurrent room deliberations to 4 across 5 occupied rooms", async () => {
+    const places = ["flat-a", "flat-b", "flat-c", "flat-d", "flat-e"].map((id) => worldPlace({ id, name: id, kind: "home" }));
     const agents: AgentMindSpec[] = places.flatMap((place, idx) => [
       { id: "c" + idx + "a", name: "Host" + idx, body: "mechanical", rules: "deterministic", voice: true, home: place.id },
       { id: "c" + idx + "b", name: "Guest" + idx, body: "mechanical", rules: "deterministic", voice: true, home: place.id },
@@ -232,11 +235,11 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
       time: "12:00", minute: 720, day: 0, places,
       where: (id) => ({ place: agents.find((a) => a.id === id)?.home ?? "flat-a", moving: false }),
     };
-    const world = createWorld({ seed: "cap-2", agents, places, view, wake: () => undefined });
+    const world = createWorld({ seed: "cap-4", agents, places, view, wake: () => undefined });
     const flight = inFlight();
     let inFlightCount = 0, peak = 0, seq = 0;
     const bridge = createTalkBridge({
-      mind, seed: "cap-2", agents, world, view, records: lineRecords(), localModel: false, track: flight.track,
+      mind, seed: "cap-4", agents, world, view, records: lineRecords(), localModel: false, track: flight.track,
       cast: () => "", transcript: () => undefined,
       speak: () => async () => {
         inFlightCount += 1;
@@ -250,6 +253,6 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     });
     bridge.step(0);
     await flight.idle();
-    expect(peak).toBe(2);
+    expect(peak).toBe(4);
   });
 });
