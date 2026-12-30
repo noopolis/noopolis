@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { blindFiles, individualFiles, clusteredTranscript, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
+import { blindFiles, individualFiles, clusteredTranscript, layeredReview, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
 
 test("only the words spoken aloud and comparable metadata survive a dialogue review", () => {
   const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 60, worldEvents: [
@@ -145,4 +145,35 @@ test("individual readers see one neutral file each and the source map keeps the 
   expect(rows.map(x => x.name)).toEqual([1, 2, 3, 4].map(i => "reader-" + i + "/record.txt"));
   expect(individualFiles(entries.slice(0, 1), () => 0)).toHaveLength(2);
   expect(() => individualFiles(entries, n => n)).toThrow("Invalid draw");
+});
+
+test("fixed speech stays byte identical through the added physical, listener and hearing views", () => {
+  const trace = buildBehaviorTrace({ durationSec: 90, simSecondsPerTick: 1, worldEvents: [
+    { tick: 0, kind: "spot", agent: "a", spot: "kitchen", place: "home" },
+    { tick: 2, kind: "say", agent: "a", line: "one", to: "b", text: "Here.\nCareful." },
+    { tick: 3, kind: "heard", agent: "b", line: "one", band: "clear" },
+    { tick: 4, kind: "hand", agent: "a", to: "b", item: "tea", place: "home" },
+    { tick: 5, kind: "phone", agent: "a", to: "b", text: "secret message" },
+    { tick: 6, kind: "verb", agent: "a", verb: "read", ok: false, result: "secret failure" },
+    { tick: 7, kind: "post", agent: "b", text: "secret post" },
+    { tick: 8, kind: "wake", agent: "b", text: "secret prompt" },
+    { tick: 36, kind: "say", agent: "c", place: "home", line: "two", text: "That door." },
+    { tick: 37, kind: "heard", agent: "a", line: "two", band: "gist", text: "secret metadata" },
+    { tick: 80, kind: "say", agent: "d", place: "shop", text: "Not nearby." },
+  ] });
+  const show = (layer: string) => layeredReview(trace, ["a", "b"], layer);
+  const speech = show("speech"), actions = show("actions"), listeners = show("listeners"), heard = show("hearing");
+  const talk = (s: string) => s.split("\n").filter(x => x.includes("  “"));
+  expect(speech.spoken).toBe(1);
+  expect(actions.spoken).toBe(1);
+  expect(talk(actions.text)).toEqual(talk(speech.text));
+  expect(speech.text).not.toContain("offers tea");
+  expect(actions.text).toContain("offers tea");
+  expect(listeners.additional).toBe(1);
+  expect(listeners.text).toContain("That door.");
+  expect(heard.text.split("\n").filter(s => !s.includes("Hearing ·")).join("\n")).toBe(listeners.text);
+  expect(heard.text).toContain("Hearing · a gist");
+  expect(heard.text).not.toMatch(/secret|Not nearby/u);
+  expect(show("speech")).toEqual(speech);
+  expect(() => show("other")).toThrow("Unknown");
 });

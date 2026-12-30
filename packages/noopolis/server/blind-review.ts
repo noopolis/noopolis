@@ -1,20 +1,47 @@
-import { auditBehavior, exchangesInvolving, renderScreenplay, followedScreenplay, formatClock, type BehaviorTrace } from "@noopolis/model";
+import { auditBehavior, exchangesInvolving, observableRows, renderScreenplay, followedScreenplay, formatClock, type BehaviorTrace } from "@noopolis/model";
+
+const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
+function spokenLine(s: BehaviorTrace["speech"][number]) {
+  const where = [s.place, s.room].filter(Boolean).map(clean).join("/") || "location unknown";
+  const to = s.to ? " to " + clean(s.to) : "";
+  const volume = s.volume && s.volume !== "normal" ? " (" + clean(s.volume) + ")" : "";
+  return `${s.clock} [${where}] ${clean(s.agent)}${to}${volume}  “${clean(s.text)}”`;
+}
 
 /** A second reading that does not expose differences in task or listener telemetry between versions. */
 export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClock" | "durationSec">, empty = "No speech starts recorded in this window."): string {
-  const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
   const events = trace.speech.filter(s => s.kind === "say");
-  const lines = events.map(s => {
-    const where = [s.place, s.room].filter(Boolean).map(clean).join("/") || "location unknown";
-    const to = s.to ? " to " + clean(s.to) : "";
-    const volume = s.volume && s.volume !== "normal" ? " (" + clean(s.volume) + ")" : "";
-    return `${s.clock} [${where}] ${clean(s.agent)}${to}${volume}  “${clean(s.text)}”`;
-  });
+  const lines = events.map(spokenLine);
   return [
     `=== Speech starts · ${trace.startClock ?? "start unknown"} · ${trace.durationSec} seconds observed ===`,
     "Only speech is shown. Who caught the words, when they finished and what happened off mic are unknown here.",
     ...(lines.length ? lines : [empty]),
   ].join("\n");
+}
+
+/** Hold the speech rendering fixed and add one source of evidence at a
+ * time. Listener-only exchanges can include other voices in the group.
+ * Phone traffic and posts stay out, including their contents. */
+export function layeredReview(trace: BehaviorTrace, ids: readonly string[], layer: string) {
+  if (!["speech", "actions", "listeners", "hearing"].includes(layer)) throw Error("Unknown evidence layer");
+  const core = exchangesInvolving(trace, ids);
+  const keep = layer === "speech" || layer === "actions" ? core : exchangesInvolving(trace, ids, true);
+  const words = trace.speech.filter(s => keep.has(s)).map(s => {
+    const bands = layer === "hearing" ? Object.entries(s.heardBy ?? {}).map(([id, band]) => clean(id) + " " + clean(band)) : [];
+    const status = bands.length ? "\n    Hearing · " + bands.join(", ") : "";
+    return { t: s.t, seq: s.seq ?? 0, text: spokenLine(s) + status };
+  });
+  const other = layer === "speech" ? [] : observableRows({ ...trace, speech: [], drafts: [], textPresentations: [],
+    action: trace.action.filter(a => !["read", "say", "wait", "phone", "post"].includes(a.verb)) })
+    .filter(r => r.participants.some(person => ids.includes(person)) || r.place === "street" && !r.participants.length)
+    .map(r => ({ t: r.t, seq: r.seq, text: clean(r.text) }));
+  const rows = [...words, ...other].sort((a, b) => a.t - b.t || a.seq - b.seq);
+  const text = [
+    "Following " + ids.map(clean).join(", ") + " · " + trace.startClock + " · " + trace.durationSec + " seconds observed",
+    "Times mark speech starts. Groups may include bystanders. Other events may be omitted. An offer alone does not prove receipt.",
+    ...(rows.length ? rows.map(r => r.text) : ["No matching events."]),
+  ].join("\n");
+  return { text, spoken: words.length, additional: words.length - core.size, actions: other.length };
 }
 
 /** Sensitivity to one storyline. Keep or omit a whole local exchange, even
