@@ -1,0 +1,397 @@
+// How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
+// steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
+export interface DrivenCar {
+  dist: number; travel: number; speed: number; accel: number; swerve: number;
+  x: number; z: number; heading: number; hidden: boolean;
+}
+interface Body {
+  x: number; z: number; prevX: number; prevZ: number; cos: number; sin: number; prevCos: number; prevSin: number;
+  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; mark: number; at: number;
+  cellMinX: number; cellMaxX: number; cellMinZ: number; cellMaxZ: number;
+}
+interface Seen extends DrivenCar, Body {
+  place: number; stuck: number; avoid: number;
+  prevDist: number; prevTravel: number; prevSwerve: number; prevHidden: boolean;
+}
+export type RoadSpot = readonly [x: number, y: number, z: number, heading: number];
+export interface Drive {
+  readonly id: string; readonly place: number; readonly length: number; readonly pace: number;
+  readonly long: number; readonly wide: number; readonly metre: number; readonly tickSeconds: number; readonly open: boolean;
+  readonly at: (dist: number) => RoadSpot; readonly red: (dist: number, speed: number) => number;
+}
+export interface RoadDrivers {
+  atTick(): number | undefined; renderAt(): number | undefined;
+  bounds(): readonly [number, number, number, number] | undefined;
+  cover(b: readonly [number, number, number, number]): void;
+  begin(road: number, keepStatic?: boolean, warmup?: boolean): void; interp(road: number): void; clear(): void;
+  block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number): void;
+  drive(car: Drive): DrivenCar | undefined; has(id: string): boolean;
+  read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
+  free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
+  enter(car: Drive, dist: number, hidden: boolean): DrivenCar;
+}
+
+/** Exact 2D SAT overlap depth (world units) between two oriented boxes with half-extents (al, aw) and (bl, bw). */
+export function boxOverlap(
+  ax: number, az: number, ac: number, as: number, al: number, aw: number,
+  bx: number, bz: number, bc: number, bs: number, bl: number, bw: number, pad = 0,
+): number {
+  const dx = bx - ax, dz = bz - az, reach = al + aw + bl + bw + pad;
+  if (Math.abs(dx) > reach || Math.abs(dz) > reach) return 0;
+  const c = Math.abs(ac * bc + as * bs), s = Math.abs(as * bc - ac * bs);
+  return Math.max(0, Math.min(
+    al + bl * c + bw * s + pad - Math.abs(dx * ac + dz * as),
+    aw + bw * c + bl * s + pad - Math.abs(dx * as - dz * ac),
+    bl + al * c + aw * s + pad - Math.abs(dx * bc + dz * bs),
+    bw + aw * c + al * s + pad - Math.abs(dx * bs - dz * bc),
+  ));
+}
+
+function hashId(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** A step of the clock longer than this (ticks) is a jump to another moment. */
+export const JUMP = 3;
+/** Fixed physics step in road ticks so playback and post-jump warm-up integrate identically. */
+export const SIM_STEP = .5;
+const CELL = 9, CATCH_UP = 1.32, FOLLOW = .85, SWEEP = [.2, .4, .6, .8] as const;
+const BRAKE_MPS2 = 3.4, PULL_AWAY_MPS2 = 2.4, GAP_M = 1.4, SIDE_M = .16, PASS_M = .32, MAX_SWERVE_M = 4.8;
+
+export function roadDrivers(): RoadDrivers {
+  const seen = new Map<string, Seen>();
+  let road: number | undefined, lastRender: number | undefined, prevRoad = 0, alpha = 1, stepping = true, warming = false;
+  let cov: [number, number, number, number] | undefined, hasDynBlock = false, hasStatBlock = false, stamp = 0;
+  const grid = new Map<number, Body[]>();
+  const cell = (v: number): number => Math.floor(v / CELL), key = (x: number, z: number): number => x * 0x100000 + z;
+
+  const addToGrid = (b: Body): void => {
+    const r = b.long + b.wide;
+    const x0 = cell(b.x - r), x1 = cell(b.x + r), z0 = cell(b.z - r), z1 = cell(b.z + r);
+    b.cellMinX = x0; b.cellMaxX = x1; b.cellMinZ = z0; b.cellMaxZ = z1;
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+      const k = key(ix, iz), list = grid.get(k);
+      if (list) list.push(b); else grid.set(k, [b]);
+    }
+  };
+  const removeFromGrid = (b: Body): void => {
+    for (let ix = b.cellMinX; ix <= b.cellMaxX; ix++) for (let iz = b.cellMinZ; iz <= b.cellMaxZ; iz++) {
+      const k = key(ix, iz), list = grid.get(k);
+      if (!list) continue;
+      const idx = list.indexOf(b);
+      if (idx >= 0) { list[idx] = list[list.length - 1]!; list.pop(); if (!list.length) grid.delete(k); }
+    }
+    b.cellMinX = 1; b.cellMaxX = 0; b.cellMinZ = 1; b.cellMaxZ = 0;
+  };
+  const moveInGrid = (b: Body): void => {
+    const r = b.long + b.wide;
+    if (cell(b.x - r) === b.cellMinX && cell(b.x + r) === b.cellMaxX && cell(b.z - r) === b.cellMinZ && cell(b.z + r) === b.cellMaxZ) return;
+    removeFromGrid(b); addToGrid(b);
+  };
+  const found: Body[] = [], nearbyBuf: Body[] = [];
+  const nearInto = (out: Body[], x: number, z: number, reach: number): Body[] => {
+    out.length = 0; const tag = ++stamp;
+    const x0 = cell(x - reach), x1 = cell(x + reach), z0 = cell(z - reach), z1 = cell(z + reach);
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+      const list = grid.get(key(ix, iz));
+      if (!list) continue;
+      for (let n = 0; n < list.length; n++) { const b = list[n]!; if (b.mark !== tag) { b.mark = tag; out.push(b); } }
+    }
+    return out;
+  };
+
+  const poseAt = (spot: RoadSpot, swerve: number, dSwerve = 0, way = 0): [number, number, number, number, number] => {
+    const [bx, , bz, bh] = spot, bc = Math.cos(bh), bs = Math.sin(bh);
+    const h = bh + (Math.abs(dSwerve) > 1e-5 && way > 1e-4 ? Math.max(-.05, Math.min(.05, Math.atan2(dSwerve, Math.max(way, .8)))) : 0);
+    return [bx - bs * swerve, bz + bc * swerve, Math.cos(h), Math.sin(h), h];
+  };
+
+  const hitsAny = (self: Body | null, x: number, z: number, c: number, s: number, long: number, wide: number, pad: number, sx?: number, sz?: number, sc?: number, ss?: number, movePad = pad, carsOnlySweep = false): boolean => {
+    const list = nearInto(found, sx !== undefined ? (x + sx) * .5 : x, sz !== undefined ? (z + sz) * .5 : z, long + wide + Math.max(pad, movePad) + (sx !== undefined ? 2.5 : 1));
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i]!;
+      if (o === self || o.hidden) continue;
+      if (boxOverlap(x, z, c, s, long, wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) > 0) return true;
+      if (!self && o.turn >= 0 && o.at === road && boxOverlap(x, z, c, s, long, wide, o.prevX, o.prevZ, o.prevCos, o.prevSin, o.long, o.wide, pad) > 0) return true;
+      if (sx !== undefined && (!carsOnlySweep || o.turn >= 0)) {
+        const moved = o.turn >= 0 && o.at === road, sp = moved ? movePad : Math.max(pad, movePad * .65);
+        for (let k = 0; k < SWEEP.length; k++) {
+          const f = SWEEP[k]!, ax = sx + (x - sx) * f, az = sz! + (z - sz!) * f, ac = sc! + (c - sc!) * f, as = ss! + (s - ss!) * f, n = Math.hypot(ac, as) || 1;
+          const ox = moved ? o.prevX + (o.x - o.prevX) * f : o.x, oz = moved ? o.prevZ + (o.z - o.prevZ) * f : o.z;
+          const oc = moved ? o.prevCos + (o.cos - o.prevCos) * f : o.cos, os = moved ? o.prevSin + (o.sin - o.prevSin) * f : o.sin, on = Math.hypot(oc, os) || 1;
+          if (boxOverlap(ax, az, ac / n, as / n, long, wide, ox, oz, oc / on, os / on, o.long, o.wide, sp) > 0) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const gapTo = (x: number, z: number, c: number, s: number, long: number, wide: number, other: Body, side: number): number => {
+    const dx = other.x - x, dz = other.z - z, along = dx * c + dz * s;
+    if (along <= 0) return Infinity;
+    const across = Math.abs(-dx * s + dz * c);
+    if (across > wide + other.long + other.wide + side) return Infinity;
+    const cos = Math.abs(c * other.cos + s * other.sin), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+    if (across > wide + other.long * sin + other.wide * cos + side) return Infinity;
+    return along - long - other.long * cos - other.wide * sin;
+  };
+
+  const clearBlocked = (keepStatic: boolean): void => {
+    if (!hasDynBlock && (keepStatic || !hasStatBlock)) return;
+    const minTurn = keepStatic ? -1 : 0;
+    for (const [k, list] of grid) {
+      let write = 0;
+      for (let i = 0; i < list.length; i++) if (list[i]!.turn >= minTurn) list[write++] = list[i]!;
+      if (write) list.length = write; else grid.delete(k);
+    }
+    hasDynBlock = false;
+    if (!keepStatic) hasStatBlock = false;
+  };
+
+  const interpPose: DrivenCar = { dist: 0, travel: 0, speed: 0, accel: 0, swerve: 0, x: 0, z: 0, heading: 0, hidden: false };
+  const readCar = (car: Seen, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar => {
+    if (car.hidden || (car.prevHidden && alpha < 1 - 1e-6)) {
+      interpPose.hidden = true; interpPose.dist = car.dist; return interpPose;
+    }
+    let dd = car.dist - car.prevDist;
+    if (dd < -length * .5) dd += length;
+    if (alpha >= 1 - 1e-6 || (Math.abs(dd) < 1e-6 && Math.abs(car.swerve - car.prevSwerve) < 1e-6)) return car;
+    if (open && car.dist < car.prevDist) {
+      const d = alpha < .5 ? car.prevDist : car.dist, sw = alpha < .5 ? car.prevSwerve : car.swerve;
+      const [ix, iz, , , ih] = poseAt(at(d), sw);
+      Object.assign(interpPose, { dist: d, travel: car.prevTravel + (car.travel - car.prevTravel) * alpha, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
+      return interpPose;
+    }
+    const stepDist = dd * alpha, d = (car.prevDist + stepDist) % length, sw = car.prevSwerve + (car.swerve - car.prevSwerve) * alpha;
+    const [ix, iz, ih] = Math.hypot(car.x - car.prevX, car.z - car.prevZ) < 6
+      ? [car.prevX + (car.x - car.prevX) * alpha, car.prevZ + (car.z - car.prevZ) * alpha, Math.atan2(car.prevSin + (car.sin - car.prevSin) * alpha, car.prevCos + (car.cos - car.prevCos) * alpha)]
+      : (([x, z, , , h]) => [x, z, h] as const)(poseAt(at(d), sw));
+    Object.assign(interpPose, { dist: d, travel: car.prevTravel + stepDist, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
+    return interpPose;
+  };
+
+  return {
+    atTick: () => road,
+    renderAt: () => lastRender,
+    bounds: () => cov,
+    cover(b) { cov = [b[0], b[1], b[2], b[3]]; },
+    begin(now, keepStatic = false, warmup = false) {
+      stepping = true; alpha = 1; warming = warmup; clearBlocked(keepStatic);
+      if (now === road) return;
+      const before = road; prevRoad = before ?? now; road = now;
+      for (const [id, car] of seen) {
+        if (before !== undefined && now - car.at > JUMP) { if (car.cellMinX <= car.cellMaxX) removeFromGrid(car); seen.delete(id); }
+        else if (before !== undefined && car.at !== before && car.cellMinX <= car.cellMaxX) removeFromGrid(car);
+      }
+    },
+    interp(now) { stepping = false; lastRender = now; const span = road !== undefined ? road - prevRoad : 0; alpha = span > 1e-9 ? Math.max(0, Math.min(1, (now - prevRoad) / span)) : 1; },
+    clear() { seen.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
+    block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0) {
+      if (isStatic) hasStatBlock = true; else hasDynBlock = true;
+      const c = Math.cos(heading), s = Math.sin(heading);
+      addToGrid({
+        x, z, prevX: x, prevZ: z, cos: c, sin: s, prevCos: c, prevSin: s,
+        long: length / 2, wide: (width ?? length / 2) / 2,
+        speed, hidden: false, turn: isStatic ? -1 : -2, passable, mark: 0, at: road ?? 0,
+        cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0,
+      });
+    },
+    has: (id) => seen.has(id),
+    free: (x, z, heading, long, wide, pad = .08) => !hitsAny(null, x, z, Math.cos(heading), Math.sin(heading), long / 2, wide / 2, pad),
+    read(id, length, open, at) {
+      const car = seen.get(id);
+      return car && !stepping ? readCar(car, length, open, at) : undefined;
+    },
+    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red }, dist, hidden) {
+      const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick;
+      const light = hidden ? Infinity : red(dist, pace);
+      const speed = light < Infinity ? Math.min(pace, Math.sqrt(2 * brake * Math.max(0, light))) : pace;
+      const [x, z, cos, sin, heading] = poseAt(at(dist), 0);
+      const car: Seen = {
+        dist, travel: dist, speed, accel: 0, swerve: 0, x, z, prevX: x, prevZ: z, cos, sin, prevCos: cos, prevSin: sin, heading, hidden,
+        at: road ?? 0, place, prevDist: dist, prevTravel: dist, prevSwerve: 0, prevHidden: hidden,
+        long: long / 2, wide: wide / 2, turn: hashId(id), stuck: 0, avoid: 0, passable: false, mark: 0,
+        cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0,
+      };
+      seen.set(id, car);
+      if (!hidden) addToGrid(car);
+      return car;
+    },
+    drive({ id, place, length, pace, metre, tickSeconds, open, at, red }) {
+      const car = seen.get(id);
+      if (!car) return undefined;
+      if (!stepping) return readCar(car, length, open, at);
+      if (road === undefined || road < car.at) return undefined;
+      const step = road - car.at;
+      if (step === 0) return car;
+      car.prevDist = car.dist; car.prevTravel = car.travel; car.prevSwerve = car.swerve; car.prevHidden = car.hidden;
+      car.prevX = car.x; car.prevZ = car.z; car.prevCos = car.cos; car.prevSin = car.sin;
+      const prevPlace = car.place;
+      const moved = place - prevPlace - Math.round((place - prevPlace) / length) * length;
+      car.at = road; car.place = place;
+      const half = length / 2, lead = prevPlace - car.dist + half, off = lead - Math.floor(lead / length) * length - half;
+      if (car.hidden) {
+        const entryDist = open && place < 4 ? 0 : place, spot = at(entryDist);
+        if (!warming && (!open || place >= 4) && cov && spot[0] >= cov[0] && spot[0] <= cov[1] && spot[2] >= cov[2] && spot[2] <= cov[3]) return car;
+        if (hitsAny(car, spot[0], spot[2], Math.cos(spot[3]), Math.sin(spot[3]), car.long, car.wide, SIDE_M * metre)) return car;
+        const [sx, sz, sc, ss, sh] = poseAt(spot, 0), light = red(entryDist, pace);
+        const spd = light < Infinity ? Math.min(pace, Math.sqrt(2 * BRAKE_MPS2 * metre * tickSeconds * tickSeconds * Math.max(0, light))) : pace;
+        Object.assign(car, { hidden: false, dist: entryDist, prevDist: entryDist, swerve: 0, prevSwerve: 0, speed: spd, accel: 0, stuck: 0, avoid: 0, x: sx, z: sz, prevX: sx, prevZ: sz, cos: sc, sin: ss, prevCos: sc, prevSin: ss, heading: sh });
+        addToGrid(car);
+        return car;
+      }
+      const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick, gapLeft = GAP_M * metre;
+      let speed = Math.max(0, Math.min(CATCH_UP * pace, moved / step + FOLLOW * off, car.speed + PULL_AWAY_MPS2 * perTick * step));
+      let most = Infinity, held = false;
+      const light = red(car.dist, car.speed);
+      if (light < Infinity) {
+        speed = Math.min(speed, Math.sqrt(2 * brake * light));
+        most = light;
+        held = light < 2 * metre;
+      }
+
+      const baseSpot = at(car.dist), [bx, , bz, bh] = baseSpot, bc = Math.cos(bh), bs = Math.sin(bh);
+      const maxSwerve = MAX_SWERVE_M * metre, passPad = PASS_M * metre, sidePad = SIDE_M * metre;
+      const nearby = nearInto(nearbyBuf, bx + bc * 2, bz + bs * 2, 13);
+      let wantSwerve = 0, shiftLeft = 0, shiftRight = 0, hasOthers = false;
+      for (let i = 0; i < nearby.length; i++) {
+        const other = nearby[i]!;
+        if (other === car || other.hidden) continue;
+        hasOthers = true;
+        const dx = other.x - bx, dz = other.z - bz, along = dx * bc + dz * bs, across = -dx * bs + dz * bc;
+        const facing = bc * other.cos + bs * other.sin, absF = Math.abs(facing), sinF = Math.sqrt(Math.max(0, 1 - facing * facing));
+        const oHalfL = other.long * absF + other.wide * sinF, oHalfW = other.long * sinF + other.wide * absF;
+        const clear = car.wide + oHalfW + passPad, rear = other.turn < 0 && other.passable && other.speed > 0 && facing > .3 ? 24 * metre : 1.2 * metre;
+        if ((other.passable || (car.stuck >= 1 && other.speed < .05 * pace && facing < .7)) && along > -(car.long + oHalfL + rear) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
+          const defLeft = across >= 0;
+          const goLeft = car.avoid !== 0 ? car.avoid < 0
+            : car.stuck >= 1.5 ? (Math.floor((car.stuck - 1.5) / 6) % 2 === 0 ? !defLeft : defLeft)
+            : (Math.abs(car.swerve) > .15 * metre ? car.swerve <= across : defLeft);
+          if (goLeft) shiftLeft = Math.min(shiftLeft, across - clear);
+          else shiftRight = Math.max(shiftRight, across + clear);
+        } else if (other.turn >= 0 && facing < -.7 && along > -(car.long + oHalfL) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
+          const share = clear - Math.abs(across);
+          if (across < 0) shiftRight = Math.max(shiftRight, share);
+          else shiftLeft = Math.min(shiftLeft, -share);
+        }
+      }
+      if (shiftLeft < 0 && shiftRight === 0) wantSwerve = Math.max(-maxSwerve, shiftLeft);
+      else if (shiftRight > 0 && shiftLeft === 0) wantSwerve = Math.min(maxSwerve, shiftRight);
+      else if (shiftLeft < 0 && shiftRight > 0) wantSwerve = Math.abs(shiftLeft) <= shiftRight ? Math.max(-maxSwerve, shiftLeft) : Math.min(maxSwerve, shiftRight);
+
+      const maxLat = Math.max(.14 * metre, Math.min(1.4 * metre, 2.8 * metre * tickSeconds * step));
+      let nextSwerve = car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve));
+      const sx = bx - bs * nextSwerve, sz = bz + bc * nextSwerve;
+
+      const satPad = .11 * metre, movePad = .26 * metre;
+      if (hasOthers) {
+        const [fx, fz, fc, fs] = poseAt(at((car.dist + .5 * metre) % length), nextSwerve);
+        for (let i = 0; i < nearby.length; i++) {
+          const other = nearby[i]!;
+          if (other === car || other.hidden) continue;
+          const facing = bc * other.cos + bs * other.sin;
+          const gap = gapTo(sx, sz, bc, bs, car.long, car.wide, other, sidePad);
+          if (gap > CELL) continue;
+          if (gap < -.4 * metre && boxOverlap(fx, fz, fc, fs, car.long, car.wide, other.x, other.z, other.cos, other.sin, other.long, other.wide, satPad) === 0) continue;
+          if (other.turn >= 0) {
+            if (facing < -.7) {
+              const dx = other.x - sx, dz = other.z - sz, absF = -facing, sinF = Math.sqrt(Math.max(0, 1 - absF * absF));
+              if (Math.abs(-dx * bs + dz * bc) > car.wide + other.long * sinF + other.wide * absF + sidePad) continue;
+            }
+            if (facing < .7) {
+              const otherGap = gapTo(other.x, other.z, other.cos, other.sin, other.long, other.wide, car, sidePad);
+              if (otherGap < CELL && (gap < otherGap - .3 * metre || (Math.abs(gap - otherGap) <= .3 * metre && car.turn < other.turn))) continue;
+            }
+          }
+          const room = Math.max(0, gap - gapLeft), theirs = Math.max(0, other.speed * facing);
+          speed = Math.min(speed, Math.sqrt(theirs * theirs + 2 * brake * room));
+          most = Math.min(most, Math.max(0, gap - gapLeft / 2));
+        }
+      }
+
+      let way = Math.max(0, Math.min(most, speed * step));
+      if (open && car.dist + way >= length) {
+        const nextDist = car.dist + way - length, [wx, wz, wc, ws, wh] = poseAt(at(nextDist), 0);
+        if (hitsAny(car, wx, wz, wc, ws, car.long, car.wide, satPad)) {
+          car.hidden = true; car.dist = 0; car.swerve = 0; removeFromGrid(car); return car;
+        }
+        car.dist = nextDist; car.travel += way; car.swerve = 0; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
+        car.x = wx; car.z = wz; car.cos = wc; car.sin = ws; car.heading = wh;
+        moveInGrid(car);
+        return car;
+      }
+
+      let chosen: [number, number, number, number, number] | null;
+      const maxMove = 1.35 * pace * step;
+      if (!hasOthers && way < 2 && Math.abs(car.swerve) < .2 * metre && Math.abs(nextSwerve) < .2 * metre) {
+        chosen = poseAt(at((car.dist + way) % length), nextSwerve, nextSwerve - car.swerve, way);
+      } else {
+        const tryMove = (w: number, sw: number, swept = true, pad = satPad): [number, number, number, number, number] | null => {
+          const p = w === 0 && sw === car.swerve ? [car.x, car.z, car.cos, car.sin, car.heading] as [number, number, number, number, number]
+            : poseAt(at((car.dist + w) % length), sw, sw - car.swerve, w);
+          if (Math.hypot(p[0] - car.x, p[1] - car.z) > maxMove) return null;
+          const sweep = w > 0 || sw !== car.swerve;
+          return hitsAny(car, p[0], p[1], p[2], p[3], car.long, car.wide, pad, sweep ? car.x : undefined, car.z, car.cos, car.sin, movePad, !swept) ? null : p;
+        };
+        const tryAlt = (): [number, number, number, number, number] | null => {
+          if (nextSwerve === car.swerve || (car.stuck < 1 && Math.abs(wantSwerve - car.swerve) <= .3 * metre)) return null;
+          const dir = -Math.sign(nextSwerve - car.swerve), alt = Math.max(-maxSwerve, Math.min(maxSwerve, car.swerve + dir * maxLat));
+          const k = tryMove(0, alt);
+          if (k) { nextSwerve = alt; car.avoid = dir; }
+          return k;
+        };
+        chosen = tryMove(way, nextSwerve);
+        if (!chosen && way === 0) chosen = tryAlt();
+        if (!chosen && nextSwerve !== car.swerve) { const k = tryMove(way, car.swerve); if (k) { chosen = k; nextSwerve = car.swerve; } }
+        if (!chosen && way > 0) {
+          for (const dSw of [-.6 * metre, .6 * metre, -maxLat, maxLat]) {
+            const sw = Math.max(-maxSwerve, Math.min(maxSwerve, car.swerve + dSw));
+            if (Math.abs(sw - car.swerve) > maxLat + 1e-6) continue;
+            const k = tryMove(way, sw);
+            if (k) { chosen = k; nextSwerve = sw; break; }
+          }
+        }
+        if (!chosen && way > 0) {
+          let lo = 0, hi = way, best: [number, number, number, number, number] | null = null, bestW = 0;
+          for (let iter = 0; iter < 4; iter++) {
+            const mid = (lo + hi) / 2, p = tryMove(mid, nextSwerve);
+            if (p) { best = p; bestW = mid; lo = mid; } else hi = mid;
+          }
+          if (best) { chosen = best; way = bestW; }
+          else { way = 0; chosen = tryMove(0, nextSwerve) ?? tryAlt() ?? (nextSwerve = car.swerve, tryMove(0, car.swerve)); }
+        }
+        if (!chosen) {
+          const shifts = [wantSwerve, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4, -4, 4.8, -4.8]
+            .map((m, i) => Math.max(-maxSwerve, Math.min(maxSwerve, i < 2 ? m : m * metre)))
+            .sort((a, b) => Math.abs(a - car.swerve) - Math.abs(b - car.swerve));
+          for (const sw of shifts) if (Math.abs(sw - car.swerve) <= 1.5 * metre) {
+            const p = tryMove(0, sw); if (p) { chosen = p; nextSwerve = sw; way = 0; break; }
+          }
+          if (!chosen) {
+            const ws = way > 0 ? [way, 0, Math.min(most, pace * step), Math.min(most, maxMove)] : [0, Math.min(most, pace * step), Math.min(most, maxMove)];
+            const clipped = hitsAny(car, car.x, car.z, car.cos, car.sin, car.long, car.wide, 0);
+            escape: for (const pad of [satPad, .02 * metre]) for (const sw of shifts) for (const w of ws) {
+              const p = tryMove(w, sw, !clipped, pad);
+              if (p) { chosen = p; nextSwerve = sw; way = w; break escape; }
+            }
+          }
+        }
+        if (!chosen) {
+          if (warming) { car.hidden = true; removeFromGrid(car); return car; }
+          chosen = [car.x, car.z, car.cos, car.sin, car.heading]; nextSwerve = car.swerve; way = 0;
+        }
+      }
+
+      speed = way / step;
+      car.stuck = speed < .1 * pace && !held ? car.stuck + step : 0;
+      if (car.stuck === 0 && Math.abs(nextSwerve) < .2 * metre) car.avoid = 0;
+      car.accel = (speed - car.speed) / step; car.speed = speed; car.swerve = nextSwerve;
+      car.dist = (car.dist + way) % length; car.travel += way;
+      car.x = chosen[0]; car.z = chosen[1]; car.cos = chosen[2]; car.sin = chosen[3]; car.heading = chosen[4];
+      moveInGrid(car);
+      return car;
+    },
+  };
+}
