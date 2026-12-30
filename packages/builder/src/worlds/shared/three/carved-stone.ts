@@ -2,7 +2,7 @@
 // all its places at once. How large a stone is on the canvas picks its size; what is out of the picture is not drawn, and
 // only throws its shadow. The stones are sorted anew only when the eye moves. Owned by the code that knows the building.
 import {
-  BufferAttribute, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, RawShaderMaterial, Texture,
+  BufferAttribute, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, RawShaderMaterial, RedFormat, Texture,
   type Camera, type Object3D, type WebGLRenderer,
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
@@ -79,7 +79,8 @@ export class CarvedStones implements OwnDraw {
 
   private texture(picture: ImageBitmap): Texture {
     const t = new Texture(picture);
-    t.flipY = false; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+    // A grey picture: one byte a point, a quarter of what four colours would hold.
+    t.format = RedFormat; t.flipY = false; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
     this.textures.push(t);
     return t;
   }

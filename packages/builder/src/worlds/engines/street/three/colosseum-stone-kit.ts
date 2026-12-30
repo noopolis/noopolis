@@ -7,21 +7,25 @@ import type { ColosseumSite } from "../layout/colosseum-plan.ts";
 import { CUTTINGS, slopeBeside, stonePlaces, type StoneName } from "../layout/colosseum-stones.ts";
 import { columnStone } from "./colosseum-column-stone.ts";
 import { cuttingStone, gateStone, type Fine } from "./colosseum-door-stones.ts";
+import { shutGateStone } from "./colosseum-shut-door.ts";
 
 const SIZES: readonly Fine[] = [0, 1, 2];
 /** Down to how many pixels of the stone's own size each fineness is drawn. */
 const levels = (make: (fine: Fine) => CarvedModel["levels"][number]["arrays"], downs: readonly number[]): CarvedModel => ({ levels: SIZES.map((fine) => ({ arrays: make(fine), down: downs[fine] ?? 0 })) });
 
-/** All stones of the building, or undefined where the page has no file beside it. */
-export async function colosseumStones(site: ColosseumSite): Promise<CarvedStones | undefined> {
+/** Every kind of stone in all its sizes, or undefined where the page has no file beside it. */
+export async function colosseumStoneModels(): Promise<ReadonlyMap<StoneName, CarvedModel> | undefined> {
   const bytes = await loadColosseumStones();
   if (!bytes) return undefined;
   const carved = await openStonePack(bytes), of = (serves: string) => slopeBeside(CUTTINGS.find((door) => door.serves === serves)!);
-  const models = new Map<StoneName, CarvedModel>([
+  return new Map<StoneName, CarvedModel>([
     ["granite", levels((fine) => columnStone("granite", fine), [700, 160])], ["cipollino", levels((fine) => columnStone("cipollino", fine), [700, 160])],
     ["cutting-first", levels((fine) => cuttingStone(of("first"), fine), [420, 110])], ["cutting-second", levels((fine) => cuttingStone(of("second"), fine), [420, 110])],
-    ["gate", levels(gateStone, [260, 70])], ...(Object.entries(carved) as [StoneName, CarvedModel][]),
+    ["gate", levels(gateStone, [260, 70])], ["gate-shut", levels(shutGateStone, [260, 70])], ...(Object.entries(carved) as [StoneName, CarvedModel][]),
   ]);
-  const places = stonePlaces(site);
-  return new CarvedStones([...models].map(([name, model]) => ({ model, places: places.filter((p) => p.name === name).map((p) => ({ ...p, size: p.size / CITY_UNIT })) })));
+}
+/** All stones of the building on their places. */
+export async function colosseumStones(site: ColosseumSite): Promise<CarvedStones | undefined> {
+  const models = await colosseumStoneModels(), places = stonePlaces(site);
+  return models && new CarvedStones([...models].map(([name, model]) => ({ model, places: places.filter((p) => p.name === name).map((p) => ({ ...p, size: p.size / CITY_UNIT })) })));
 }

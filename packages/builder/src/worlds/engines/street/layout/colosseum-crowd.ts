@@ -6,7 +6,7 @@
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import {
-  AISLES, axes, BAYS, BOX, boxSeats, colosseumSite, CUT_HALF, CUT_ROWS, cuttingAt, cuttingBay, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
+  AISLES, axes, BAYS, BOX, boxSeats, colosseumSite, CUT_ROWS, cuttingAt, cuttingBay, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
   type ColosseumSite, type Rank, type SeatDoor,
 } from "./colosseum-plan.ts";
 import { PASSAGE } from "./colosseum-outside.ts";
@@ -39,6 +39,8 @@ interface House {
 }
 interface Block extends StandsPart { readonly places: readonly number[]; readonly corners: readonly Point3[]; readonly offset: number }
 
+/** Beside a cutting stand its balustrade and a beast at the foot of it, out to 1.16 m from the middle (colosseum-stones.ts); a shoulder more is free. */
+const BESIDE_CUT = 1.46;
 /** Metres of bench for one place, the share of places taken by rank, and how far out in the square a way begins. */
 const PLACE = .62, SQUARE = 24;
 const TAKEN: Readonly<Record<Rank["id"], number>> = { podium: .6, first: .4, second: .34, third: .3, wood: .27 };
@@ -85,7 +87,7 @@ function seatsOf(site: ColosseumSite): ColosseumSeat[] {
         const s = (k + .5) / count - .5, along = bay + s, id = `colosseum.${rank.id}.${row}.${bay}.${k}`;
         // Friends and households sit together.
         if (hash01(`${rank.id}.${row}.${bay}.${k >> 2}`, 5) * .55 + hash01(id) * .45 > .5 + (TAKEN[rank.id] - .5) * .8) continue;
-        if (cuts.some((middle) => Math.abs(s - middle) * wide < CUT_HALF + .45) || AISLES[rank.id].some((aisle) => apart(aisle, along) * wide < .85) || inBox(rank, row, along, wide)) continue;
+        if (cuts.some((middle) => Math.abs(s - middle) * wide < BESIDE_CUT) || AISLES[rank.id].some((aisle) => apart(aisle, along) * wide < .85) || inBox(rank, row, along, wide)) continue;
         const { door } = wayIn(rank, row, along);
         seats.push({ id, rank: rank.id, row, along, bay, at: site.at(along, depth, height), heading: look(along), step: (height - footAt(rank, row)) / M, door, arch: nearest(ENTRY_BAYS[rank.id], door.bay, (e) => e) });
       }

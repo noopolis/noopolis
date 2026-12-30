@@ -144,7 +144,7 @@ def wing(s):
 
 
 def skin(s):
-    """Feathers on neck and breast, ribs, tufts on the legs, and the lines of shoulder, sinew and haunch."""
+    """Feathers on neck and breast, ribs, tufts on the legs, and the lines of shoulder and haunch."""
     def plumage(x, f, z):
         axis = np.interp(z, [.50, .64, .73, .82, .90], [.05, .085, .125, .160, .205])
         t, side = scales(np.arctan2(x, f - axis) / .36, -(z * .92 - (f - axis) * .35) / .036, .5)
@@ -156,5 +156,4 @@ def skin(s):
     s.carve(lambda x, f, z: .0030 * np.sin((f - .35 * z) * 2 * np.pi / .018) * smooth(.235, .20, z) * smooth(.150, .17, z) * smooth(.12, .135, x), (.08, -.36, .15), (.17, -.16, .24))
     s.carve(lambda x, f, z: .003 * np.sin((z - .8 * f + 3 * x) * 2 * np.pi / .016) * smooth(.37, .39, z), (0, -.48, .36), (.04, -.41, .48))
     s.groove([(.030, .655), (.115, .665), (.160, .610), (.165, .545)], .005, .009, (.07, 0, .5), (.2, .2, .7))
-    s.groove([(.185, .440), (.232, .330), (.285, .215), (.318, .160)], .0045, .0065, (.07, .15, .14), (.2, .35, .46))
     s.groove([(-.290, .400), (-.210, .405), (-.130, .355), (-.095, .300), (-.120, .245)], .0045, .009, (.07, -.32, .2), (.2, -.05, .45))

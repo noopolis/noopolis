@@ -9,7 +9,7 @@ import type { Point3 } from "./street-path-types.ts";
 /** The height of a capital, and the thickness of a shaft under it: those found are 0.9 to 1.5 m high. */
 export const CAPITAL = 1.2, SHAFT = .48;
 export const ENDS = ["griffin", "dolphin", "scroll"] as const;
-export type StoneName = "capital" | (typeof ENDS)[number] | "granite" | "cipollino" | "cutting-first" | "cutting-second" | "gate" | "panel";
+export type StoneName = "capital" | (typeof ENDS)[number] | "granite" | "cipollino" | "cutting-first" | "cutting-second" | "gate" | "gate-shut" | "panel";
 export interface StonePlace {
   readonly name: StoneName;
   /** The foot of the stone in world units, and the level direction its front looks. */
@@ -31,12 +31,13 @@ export function slopeBeside(door: SeatDoor): { readonly rise: number; readonly f
   return { rise, first: rowAt(rank, 0).height + (door.radius - rank.radius[0]) * rise - door.floor, deep: cuttingEnd(door) - door.radius };
 }
 
-/** How wide the wall beside a cutting is, and where the stone at its foot stands: beside the middle, and back from the front. */
-export const PARAPET = { inner: .85, outer: 1.07, high: .815 } as const, FOOT = { beside: 1.03, back: .5 } as const;
+/** How wide the wall beside a cutting is; and the beast or scroll at its foot: how far beside the middle, and times its own
+ * size. A seat is 76 cm deep: it stands free on it, before the next step and the post, at most 90 cm high. */
+export const PARAPET = { inner: .85, outer: 1.07, high: .815 } as const, FOOT = { beside: 1.02, size: .74 } as const;
 
 /** The fields of tendrils in the balustrades: how long and high one is, how high over the slope they begin and how far under the face
- * of the slab, how far back from the front the first begins; and over the door. */
-const FIELD = { long: 1.3, size: .97, foot: .185, sunk: .049, begin: .97, over: { size: 1.42, foot: 2.555, out: .021 } } as const;
+ * of the slab, how far back from the front the first begins; and over the door, down from the top of its slab. */
+const FIELD = { long: 1.3, size: .97, foot: .185, sunk: .049, begin: .97, over: { size: 1.3, under: .853, out: .021 } } as const;
 /** The rows bend and a balustrade is straight: so much less deep is a cutting than its middle line, or the row behind would show. */
 const BEND = .09;
 
@@ -51,13 +52,15 @@ export function stonePlaces(site: ColosseumSite): readonly StonePlace[] {
   }
   SEAT_DOORS.forEach((door, i) => {
     const at = site.at(door.bay, depthOf(door.radius), door.floor), seed = seedOf(i + 100);
-    if (door.kind === "wall") { out.push({ name: "gate", at, front: inward(door.bay, door.radius), size: 1, deep: door.radius === COLONNADE.back ? .3 : 1, seed }); return; }
+    if (door.kind === "wall") { out.push({ name: door.radius === COLONNADE.back ? "gate-shut" : "gate", at, front: inward(door.bay, door.radius), size: 1, deep: 1, seed }); return; }
     const { deep, first, rise } = slopeBeside(door), end = site.at(cuttingBay(door, cuttingEnd(door)), depthOf(cuttingEnd(door)), door.floor), long = Math.hypot(end[0] - at[0], end[2] - at[2]), front = [(at[0] - end[0]) / long, (at[2] - end[2]) / long] as const;
     out.push({ name: rankOf(door).id === "second" ? "cutting-second" : "cutting-first", at, front, size: 1, deep: (long * M - BEND) / deep, seed });
-    const end_ = ENDS[CUTTINGS.indexOf(door) % ENDS.length]!;
+    const end_ = ENDS[CUTTINGS.indexOf(door) % ENDS.length]!, rank = rankOf(door), middle_ = depthOf(door.radius + rowAt(rank, 0).depth / 2);
+    // A row is straight within its bay, a hand before the ring the door is on: the beast stands in the middle of it.
+    const [a, b] = [-.5, .5].map((half) => site.at(door.bay + half, middle_, door.floor + first)) as [Point3, Point3], line = [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2] as const;
     for (const side of [-1, 1]) {
-      const x = side * FOOT.beside / M, back = -FOOT.back / M;
-      out.push({ name: end_, at: [at[0] + front[1] * x + front[0] * back, at[1] + first / M, at[2] - front[0] * x + front[1] * back], front, size: .95, deep: 1, seed: seedOf(i * 2 + side + 300) });
+      const x = side * FOOT.beside / M;
+      out.push({ name: end_, at: [line[0] + front[1] * x, line[1], line[2] - front[0] * x], front, size: FOOT.size, deep: 1, seed: seedOf(i * 2 + side + 300) });
     }
     // Tendrils on both faces of the two balustrades, and over the door.
     const stretch = (long * M - BEND) / deep, own = (x: number, y: number, z: number): Point3 => [at[0] + (front[1] * x + front[0] * z) / M, at[1] + y / M, at[2] + (front[1] * z - front[0] * x) / M];
@@ -66,8 +69,8 @@ export function stonePlaces(site: ColosseumSite): readonly StonePlace[] {
       const z = -(FIELD.begin + rest + k * (FIELD.long * FIELD.size + rest) + FIELD.long * FIELD.size / 2);
       out.push({ name: "panel", at: own(side * middle + face * half, first - z / stretch * rise + FIELD.foot, z), front: [face * front[0], face * front[1]], size: FIELD.size, deep: 1, lean: face * rise / stretch, seed: seed * .5 + .1 * k });
     }
-    out.push({ name: "panel", at: own(0, FIELD.over.foot, -deep * stretch + FIELD.over.out), front: [-front[1], front[0]], size: FIELD.over.size, deep: 1, seed: seed * .5 });
+    out.push({ name: "panel", at: own(0, first + rise * deep + PARAPET.high - FIELD.over.under, -deep * stretch + FIELD.over.out), front: [-front[1], front[0]], size: FIELD.over.size, deep: 1, seed: seed * .5 });
   });
-  for (const { at, front } of boxCapitals(site)) out.push({ name: "capital", at, front, size: .37, deep: 1, seed: .4 });
+  for (const { at, front } of boxCapitals(site)) out.push({ name: "capital", at, front, size: .4, deep: 1, seed: .4 });
   return out;
 }

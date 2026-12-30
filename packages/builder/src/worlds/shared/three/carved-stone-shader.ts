@@ -86,7 +86,7 @@ ${lightChunk(true)}
 ${lampFieldChunk}
 ${nightFrontChunk}
 ${sunFragmentChunk()}
-const int MARBLE=0,TRAVERTINE=1,GRANITE=2,CIPOLLINO=3;
+const int MARBLE=0,TRAVERTINE=1,GRANITE=2,CIPOLLINO=3,OAK=5,IRON=7;
 
 float hash3(vec3 p){
   p=fract(p*.1031);
@@ -148,6 +148,16 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
     c=mix(c,vec3(.62,.60,.57),pow(vein,16.)*.22*(.35+one)+pow(thin,18.)*.10);
     c=mix(c,c*vec3(.97,.905,.79),smoothstep(.35,.85,noise3(q*.9+20.))*.55);
     c*=.985+.04*fine;shine=.12;
+  }else if(vKind==IRON){
+    c=vec3(.17,.155,.145)*(.85+.3*cloud);shine=.2;
+  }else if(vKind>=OAK){
+    // Old oak: the grain runs up a board and along a crossbar, with dark pores and a face that sun and dust turned grey.
+    vec3 g=vKind==OAK?q:q.yxz;
+    float year=noise3(g*vec3(38.,1.1,38.)+noise3(g*vec3(5.,.7,5.))*2.);
+    c=mix(vec3(.30,.205,.125),vec3(.47,.345,.225),year*.75+cloud*.25);
+    c=mix(c,vec3(.45,.40,.335),smoothstep(.45,.8,noise3(g*vec3(9.,.8,9.)+11.))*.35);
+    c*=1.-.35*smoothstep(.62,.8,noise3(g*vec3(260.,7.,260.)))*shown(.006,pixel);
+    rough+=year*.0009*shown(.02,pixel);shine=.05;
   }else{
     c=vec3(.70,.635,.54)*(.86+.2*cloud);shine=0.;
   }
@@ -165,7 +175,7 @@ void main(){
   vec3 ink=paintAt(vOwn,pixel,rough,shine);
 #ifdef CUT_MAP
   // The map holds the fine cuts as slopes along the two ways of the picture, side by side in grey.
-  vec2 half_=vec2(vUv.x*.5,vUv.y),slope=(vec2(texture(cutMap,half_).g,texture(cutMap,half_+vec2(.5,0.)).g)*255.-128.)/127.*cutDepth;
+  vec2 half_=vec2(vUv.x*.5,vUv.y),slope=(vec2(texture(cutMap,half_).r,texture(cutMap,half_+vec2(.5,0.)).r)*255.-128.)/127.*cutDepth;
   vec2 du=dFdx(vUv),dv=dFdy(vUv);
   vec3 px=cross(dy,N),py=cross(N,dx),T=px*du.x+py*dv.x,B=px*du.y+py*dv.y;
   float longest=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));

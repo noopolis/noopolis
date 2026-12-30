@@ -4,7 +4,7 @@
 
 export type P3 = readonly [x: number, y: number, z: number];
 /** What a stone is made of, in the order of the shader (carved-stone-shader.ts). */
-export const KINDS = ["marble", "travertine", "granite", "cipollino", "plaster"] as const;
+export const KINDS = ["marble", "travertine", "granite", "cipollino", "plaster", "oak", "oakAcross", "iron"] as const;
 export type StoneKind = (typeof KINDS)[number];
 export interface StoneArrays { readonly position: Float32Array; readonly normal: Int8Array; readonly look: Uint8Array; readonly uv: Uint16Array | undefined; readonly index: Uint16Array | Uint32Array }
 export interface StoneFinish { readonly kind: StoneKind; readonly seed?: number; readonly light?: number | ((p: P3) => number) }
