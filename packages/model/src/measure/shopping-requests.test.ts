@@ -56,3 +56,12 @@ it("requires a matched pickup by the intended person, not a deposit, someone els
   const sameLabel = { ...buy, goods: [milk, { label: "whole milk", count: 1 }] };
   expect(audit(...decline, sameLabel, drop, take)?.outcome).toBe("ambiguous");
 });
+
+it("compares the reminder in the actual collection and payment prompts, without assuming recollection", () => {
+  const ask = "No milk, please.";
+  const pick = at(8, "pick", { place: "market", reserved: true, item: "whole milk", price: 60, section: "checkout" });
+  const omitted = at(7, "wake", { place: "market", text: "Reserved milk here.", heardLines: [] });
+  const shown = { ...omitted, tick: 9, text: "Earlier, Pat said “" + ask + "”" };
+  expect(audit(...talk(ask), omitted, pick, shown, buy)).toMatchObject({ atCollection: false, atPayment: true });
+  expect(audit(...talk(ask), { ...omitted, text: undefined }, pick, buy)?.atCollection).toBeNull();
+});

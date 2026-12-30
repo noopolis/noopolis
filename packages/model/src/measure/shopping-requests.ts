@@ -6,7 +6,7 @@ import { formatClock } from "./trace-clock.ts";
 
 type History = ReturnType<typeof followItems>;
 type Directed = { line: string; to: string; status: string; content: string | null };
-type Mention = { t: number; seq: number; clock: string; via: "speech" | "text"; saidAt: string; stance: string };
+type Mention = { words: string; t: number; seq: number; clock: string; via: "speech" | "text"; saidAt: string; stance: string };
 const lower = (text: string) => text.trim().normalize("NFC").toLowerCase();
 const after = (a: { t: number; seq: number }, b: { t: number; seq: number }) => a.t > b.t || (a.t === b.t && a.seq > b.seq);
 const normalize = (s: string) => lower(s).replace(/['’]/gu, "").replace(/\s+/gu, " ");
@@ -53,18 +53,26 @@ export function shoppingRequests(trace: BehaviorTrace, history: History, directe
         const meaning = stance(s.text, product);
         if (!meaning || !directed.some(d => d.to === agent && d.line === s.line && d.status === "presented" && d.content === "verified")) continue;
         const seen = trace.sense.find(w => w.agent === agent && s.line && w.heardLines?.includes(s.line) && w.t >= availableTo(s, agent));
-        if (seen) facts.push({ t: seen.t, seq: seen.seq ?? 0, clock: seen.clock, via: "speech", saidAt: s.clock, stance: meaning });
+        if (seen) facts.push({ words: s.text, t: seen.t, seq: seen.seq ?? 0, clock: seen.clock, via: "speech", saidAt: s.clock, stance: meaning });
       }
       for (const msg of trace.textPresentations ?? []) {
         if (msg.from !== who || msg.agent !== agent) continue;
         const meaning = stance(msg.text, product);
         const link = texts.records.find(r => r.messageId && r.messageId === msg.messageId && r.status === "presented");
-        if (meaning && link) facts.push({ t: msg.t, seq: msg.seq, clock: msg.clock, via: "text", saidAt: link.clock, stance: meaning });
+        if (meaning && link) facts.push({ words: msg.text, t: msg.t, seq: msg.seq, clock: msg.clock, via: "text", saidAt: link.clock, stance: meaning });
       }
     }
     facts.sort((a, b) => a.t - b.t || a.seq - b.seq);
-    const latest = facts.findLast(m => after(purchase, m)) ?? null;
+    const known = facts.findLast(m => after(purchase, m));
     const later = facts.find(m => after(m, purchase)) ?? null;
+    const inDecision = (event: { t: number; seq: number }) => {
+      if (!known || !after(event, known)) return null;
+      const w = trace.sense.findLast(w => w.agent === agent && after(event, { t: w.t, seq: w.seq ?? 0 }));
+      return w?.promptRecorded && w.t >= known.t ? w.text.includes("“" + known.words + "”") : null;
+    };
+    const pick = trace.action.findLast(a => a.agent === agent && a.place === purchase.place && a.verb === "pick"
+      && a.item === item && a.ok && a.result.startsWith("collected reserved ") && after(purchase, { t: a.t, seq: a.seq ?? 0 }));
+    const atCollection = pick && purchase.reserved ? inDecision({ t: pick.t, seq: pick.seq ?? 0 }) : null;
     const batches = history.filter(b => b.steps[0]?.seq === seq && b.item === item && b.note === purchase.note);
     const steps = batches.flatMap(b => b.steps).sort((a, b) => a.t - b.t || a.seq - b.seq);
     const ambiguous = batches.length !== 1 || batches.some(b => b.ambiguous);
@@ -73,7 +81,7 @@ export function shoppingRequests(trace: BehaviorTrace, history: History, directe
     const last = steps.at(-1);
     const outcome = ambiguous ? "ambiguous" : !who ? "unknown-beneficiary" : receipt ? "received"
       : stored ? "stored-without-receipt" : last?.kind === "deposited" ? "deposited" : "no-recorded-receipt";
-    rows.push({ agent, t, clock, name, who, item, latest, later, outcome, receipt: ambiguous ? null : receipt?.clock ?? null,
+    rows.push({ agent, t, clock, name, who, item, latest: known ?? null, later, outcome, atCollection, atPayment: inDecision(purchase), receipt: ambiguous ? null : receipt?.clock ?? null,
       storedAt: stored?.place ?? null, storedBy: stored?.agent ?? null, last: last?.t ?? t, lastClock: formatClock(last?.t ?? t) });
   }
   return rows;

@@ -1,5 +1,6 @@
 import { clockTime, spotDistance, reachOf, type Volume } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { isGroceryItem } from "./society-home-rooms.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 const agreement = /\b(?:I['’]ll|we['’]ll|I(?: am|['’]m) going to|agreed|promise|deal|I won['’]t|we won['’]t|let['’]s)\b/i;
@@ -44,21 +45,23 @@ function episodicNote(world: World, e: WorldEntry): string {
 }
 
 /** Remember only speech already heard clearly and presented. A voice in passing does not prove a joint trip. */
-function conversations(world: World, id: string, minute: number) {
-  const known = world.of(id).heard.filter(e => e.read && e.band === "clear" && ago(minute, e.minute) <= 60);
+function conversations(world: World, id: string, minute: number, errand: boolean) {
+  const known = world.of(id).heard.filter(e => e.read && e.band === "clear" && ago(minute, e.minute) <= (errand && e.called ? 180 : 60));
   const replies = known.filter(e => e.called && ago(minute, e.minute) > 0
     && (agreement.test(e.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(e.text))).slice(-2);
-  const visited = new Set<string>(), encounters: string[] = [];
+  const visited = new Map<string, number>(), encounters: string[] = [];
   const current = world.placeOf(id)?.id;
   for (const e of known.slice().reverse()) {
     const passing = e.place.startsWith("passing:");
     if (!e.speaker || (!passing && (!e.called || e.place === current))) continue;
     const at = passing ? "on the " + e.place.slice(8) : world.places.get(e.place)?.name;
-    if (!at || visited.has(e.speaker + "|" + e.place)) continue;
-    visited.add(e.speaker + "|" + e.place);
-    const quote = replies.includes(e) ? "" : " say “" + e.text.slice(0, 105) + "”";
+    const pair = e.speaker + "|" + e.place, count = visited.get(pair) ?? 0;
+    // The final line of a visit is often a goodbye. Keep the preceding exchange during an errand.
+    if (!at || count >= (errand && !passing ? 2 : 1)) continue;
+    visited.set(pair, count + 1);
+    const quote = replies.includes(e) ? "" : " say “" + e.text.slice(0, errand ? 180 : 105) + "”";
     encounters.push(clockTime(e.minute) + " you heard " + e.speaker + (passing ? " " : " at ") + at + quote);
-    if (encounters.length === 4) break;
+    if (encounters.length === (errand ? 6 : 4)) break;
   }
   return [...replies.map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”"),
     ...encounters.reverse()];
@@ -69,12 +72,18 @@ function conversations(world: World, id: string, minute: number) {
  * dropoff. Neither paying for goods nor mentioning a delivery confirms receipt. */
 export function recentExperience(world: World, id: string, minute: number) {
   const physical: string[] = [], remarks: string[] = [], errands: string[] = [];
-  const record = world.record;
+  const record = world.record, place = world.placeOf(id);
+  const errand = (place?.kind === "shop" && !world.isStaff(id, place)) || world.of(id).items.some(isGroceryItem);
+  const messages: string[] = [];
   let purchases = 0, handled = 0;
   for (let i = record.length - 1; i >= 0; i--) {
     const e = record[i];
     if (!e || e.kind === "session" || ago(minute, e.minute) > 180) break;
     if (e.agent !== id || (e.kind === "phone-presented" && e.via === "prompt" && e.minute === minute && e.tick === world.currentTick())) continue;
+    if (errand && e.kind === "phone-presented") {
+      if (messages.length < 2) messages.push(e.time + " " + episodicNote(world, e));
+      continue;
+    }
     const receipt = e.kind === "bank" && /^pay basket\b/i.test(String(e.action));
     const handling = ["leave-item", "unpacked", "take", "hand"].includes(e.kind)
       || (e.kind === "task_end" && e.action === "wipe groceries" && e.status === "completed");
@@ -96,7 +105,7 @@ export function recentExperience(world: World, id: string, minute: number) {
       remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
     }
   }
-  return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute)].join(" | ");
+  return [...physical.reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand), ...messages.reverse()].join(" | ");
 }
 
 /** What the speaker can estimate by distance. Do not reveal the identities or hearing of

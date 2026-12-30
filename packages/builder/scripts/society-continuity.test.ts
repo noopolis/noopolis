@@ -315,3 +315,25 @@ it("shares a studio for speech, sight and attention but keeps work and transfers
   expect(world.nextTo("p", "q")).toBe(false);
   expect(world.speak("p", "Hello?", "normal", "q").heardDetails.some(d => d.band === "clear")).toBe(false);
 });
+
+it("retains an updated errand through a polite closing without exposing unheard or unrelated speech", () => {
+  const { world, view, event } = errand();
+  Object.assign(view, { where: () => ({ place: "market", moving: false }) });
+  const heard = { read: true, band: "clear", minute: 561, who: "Pat", speaker: "Pat", called: true, place: "neighbor" } as const;
+  world.of("p").heard.push(
+    { ...heard, line: "1", text: "I'm fine for milk and bread. Just eggs." },
+    { ...heard, line: "2", text: "Thank you." },
+    { ...heard, line: "3", text: "Different request.", read: false },
+    { ...heard, line: "4", text: "Distant voice.", band: "partial" },
+    { ...heard, line: "5", text: "Private aside.", called: false },
+  );
+  event(26, "notice", "market");
+  world.log("phone-presented", { agent: "p", from: "q", text: "Get oat milk instead.", via: "prompt" });
+  for (let i = 0; i < 8; i++) event(27 + i, "arrive", "market");
+  const past = recentExperience(world, "p", view.minute);
+  expect(past).toContain("I'm fine for milk and bread. Just eggs.");
+  expect(past).toContain("Thank you.");
+  expect(past).toContain("saw text from Pat “Get oat milk instead.”");
+  expect(past).not.toMatch(/Different request|Distant voice|Private aside/);
+  expect(recentExperience(world, "p", view.minute + 181)).not.toMatch(/milk|Thank you/);
+});
