@@ -63,11 +63,12 @@ export function stonePlaces(site: ColosseumSite): readonly StonePlace[] {
     const { deep, first, rise } = slopeBeside(door), end = site.at(cuttingBay(door, cuttingEnd(door)), depthOf(cuttingEnd(door)), door.floor), long = Math.hypot(end[0] - at[0], end[2] - at[2]), front = [(at[0] - end[0]) / long, (at[2] - end[2]) / long] as const;
     out.push({ name: rankOf(door).id === "second" ? "cutting-second" : "cutting-first", at, front, size: 1, deep: (long * M - BEND) / deep, seed });
     const end_ = ENDS[CUTTINGS.indexOf(door) % ENDS.length]!, rank = rankOf(door), middle_ = depthOf(door.radius + rowAt(rank, 0).depth / 2);
-    // A row is straight within its bay, a hand before the ring the door is on: the beast stands in the middle of it.
-    const [a, b] = [-.5, .5].map((half) => site.at(door.bay + half, middle_, door.floor + first)) as [Point3, Point3], line = [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2] as const;
+    // A row is straight within its bay, a hand before the ring the door is on, and seldom square to the cutting: a beast stands
+    // in the middle of the row, at one distance from the cutting's own middle line.
+    const [a, b] = [-.5, .5].map((half) => site.at(door.bay + half, middle_, door.floor + first)) as [Point3, Point3], [ax, az] = [a[0] - at[0], a[2] - at[2]], along = [b[0] - a[0], b[2] - a[2]] as const;
     for (const side of [-1, 1]) {
-      const x = side * FOOT.beside / M;
-      out.push({ name: end_, at: [line[0] + front[1] * x, line[1], line[2] - front[0] * x], front, size: FOOT.size, deep: 1, seed: seedOf(i * 2 + side + 300) });
+      const x = side * FOOT.beside / M, k = (x - ax * front[1] + az * front[0]) / (along[0] * front[1] - along[1] * front[0]);
+      out.push({ name: end_, at: [a[0] + along[0] * k, a[1], a[2] + along[1] * k], front, size: FOOT.size, deep: 1, seed: seedOf(i * 2 + side + 300) });
     }
     // Tendrils on both faces of the two balustrades, and over the door.
     const stretch = (long * M - BEND) / deep, own = (x: number, y: number, z: number): Point3 => [at[0] + (front[1] * x + front[0] * z) / M, at[1] + y / M, at[2] + (front[1] * z - front[0] * x) / M];
