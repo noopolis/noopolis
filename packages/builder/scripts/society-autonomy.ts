@@ -95,6 +95,8 @@ export function createAutonomy(options: AutonomyOptions) {
   };
 
   const wake = (id: string, reason: string, atBeat = 0): void => {
+    // Refresh available actions, exits and belongings when a physical attempt failed.
+    if (reason === "blocked action") anchors.delete(id);
     const greeting = /\bwoke up\b/i.test(reason);
     const task = tasks.current(id);
     // A newcomer is visible during everyday work. Attention does not cancel the task or require a greeting.

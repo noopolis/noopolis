@@ -46,3 +46,14 @@ it("does not wake on explicit rest, recovery in the same turn, an active task, t
   record("p", 5, [attempt("take", true), blocked]);
   expect(alarms).toHaveLength(1);
 });
+
+it("lets a failed exit through after a failed pickup without permitting a rapid cycle of different refusals", () => {
+  const { record, alarms } = recorder();
+  record("p", 34, [attempt("take", false)]);
+  record("p", 38, [attempt("go", false)]);
+  record("p", 42, [attempt("go", false)]);
+  record("p", 46, [attempt("use", false)]);
+  record("p", 94, [attempt("go", false)]);
+  record("p", 95, [attempt("use", false)]);
+  expect(alarms).toEqual(["p/blocked action/34", "p/blocked action/38", "p/blocked action/95"]);
+});

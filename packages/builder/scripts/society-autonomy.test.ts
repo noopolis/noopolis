@@ -51,7 +51,6 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     const { where, world, autonomy, wakes } = setup();
     world.speak("lucia", "Diego, pass the butter?", "normal");
     expect(wakes).toEqual(["diego:called?"]);
-    // Directed question wakes Diego on the next beat (at=2) without interrupting bystander Alma.
     const first = autonomy.selectWakes(2, new Set()).map((a) => a.id);
     expect(first).toContain("diego");
     expect(first).not.toContain("alma");
@@ -67,7 +66,6 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     }
     expect(seen).toEqual(new Set(["diego", "alma"]));
 
-    // While absorbed in quiet solo reading, ambient chatter not addressed to you does not jolt you awake.
     where["diego"] = { place: "flat", moving: false, activity: "read" };
     where["alma"] = { place: "flat", moving: false, activity: "read" };
     autonomy.noteOutcome("diego", 6, false, false);
@@ -123,8 +121,10 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     expect(delta).toContain("Pass the salt.");
     expect(delta).not.toContain("Exits:");
     expect(delta.length).toBeLessThan(anchor.length / 2);
+    autonomy.recordTurn("diego", 9, [{ kind: "verb", verb: "go", ok: false, tick: 9, time: "07:00", minute: 420 }]);
+    expect(autonomy.formatDeltaWake(agents[1]!, parts2, "", true)).toContain("Exits:");
+    expect(autonomy.formatDeltaWake(agents[1]!, parts2, "", true)).not.toContain("Exits:");
 
-    // Moving to a new room triggers a fresh full anchor wake automatically.
     where["diego"] = { place: "shop", moving: false };
     const parts3 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
     await autonomy.enrichWake(agents[1]!, parts3, "", "");
