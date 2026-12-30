@@ -107,7 +107,7 @@ it("shows other uses of an occupied object but never invites restarting an ongoi
   expect(menu()).toContain("boil water");
 });
 
-it("treats past decisions as observations while retaining errors, fresh evidence and each person's words", () => {
+it("keeps personal choices separate from fresh observations and errors during the current turn", () => {
   const speak: ChatMessage = { role: "assistant", content: "", tool_calls: [
     { type: "function", id: "2", function: { name: "say", arguments: JSON.stringify({ text: 'Wait, "here"?', to: "@pat" }) } },
   ] };
@@ -118,11 +118,12 @@ it("treats past decisions as observations while retaining errors, fresh evidence
   const original = structuredClone(input);
   const turns = actionFormat(config, tools, input, 3)?.request.messages;
   expect(input).toEqual(original);
-  expect(turns?.map(e => e.role)).toEqual(["system", "user"]);
-  const text = turns?.at(-1)?.content ?? "";
-  expect(text).toContain('text=' + JSON.stringify('Wait, "here"?'));
-  expect(text).toContain('to="@pat"');
-  const order = ["Earlier observation", "Earlier.", "You tried say", "Result: Said aloud.", "Current observation", "Pat said no.",
+  expect(turns?.map(e => e.role)).toEqual(["system", "user", "assistant", "user"]);
+  expect(turns?.[2]?.content).toBe(call("say", { text: 'Wait, "here"?', to: "@pat" }));
+  const text = turns?.map(t => t.content).join("\n") ?? "";
+  expect(text.split('Wait, ')).toHaveLength(2);
+  expect(turns?.at(-1)?.content).not.toContain("Wait, ");
+  const order = ["Earlier observation", "Earlier.", '"name":"say"', "Result: Said aloud.", "Current observation", "Pat said no.",
     "You tried go", "Result: The cafe is closed.", "Choose one action now."].map(s => text.indexOf(s));
   expect(order.every((i, n) => i >= 0 && i > (order[n - 1] ?? -1))).toBe(true);
 });
@@ -169,4 +170,20 @@ it("attaches only post-hook counts to the matching public speech, without adding
   world.speak("lucia", words, "normal");
   expect(world.record.filter(r => r.inputWording)).toHaveLength(1);
   expect(JSON.stringify(world.record)).not.toContain("private");
+});
+
+it("keeps a historical action with its result and leaves unmatched attempts visible as attempts", () => {
+  const turn = (extra: ChatMessage[]) => actionFormat(config, tools, [...messages.slice(0, 2), ...extra,
+    { role: "user", content: "Now." }], 2)?.request.messages ?? [];
+  const tried = { role: "assistant" as const, content: "", tool_calls: [{ type: "function" as const, id: "g",
+    function: { name: "go", arguments: '{"to":"cafe"}' } }] };
+  const feedback = { role: "tool" as const, tool_call_id: "g", content: "Closed." };
+  const result = turn([tried, feedback]);
+  expect(result.at(-2)).toEqual({ role: "assistant", content: call("go", { to: "cafe" }) });
+  expect(result.at(-1)?.content).toContain("Result: Closed.");
+  for (const prior of [[tried], [tried, { ...feedback, tool_call_id: "other" }], [{ ...tried, content: "perhaps" }, feedback]]) {
+    const unmatched = turn(prior);
+    expect(unmatched.some(m => m.role === "assistant")).toBe(false);
+    expect(unmatched.at(-1)?.content).toContain("You tried go");
+  }
 });

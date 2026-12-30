@@ -10,14 +10,17 @@ export interface StructuredActions {
   spoken?: (text: string, evidence: InputWording) => void;
 }
 
-/** A past attempt is part of the person's observations. It is neither
- * proof of success nor a demonstration of how to answer a new turn. Keep
- * names, text and tool feedback in order, including in-turn failures. */
+/** Retain the distinction between a person's own prior actions and what
+ * the world reported back. A fresh attempt inside the current turn still
+ * belongs with its correction. Do not promote free text to an action. */
 function observedHistory(messages: readonly ChatMessage[]): ChatMessage[] {
   const current = messages.findLastIndex(m => m.role === "user");
   return messages.map((m, i) => {
     if (m.role === "user") return { role: "user", content: (i === current ? "\nCurrent observation\n" : "\nEarlier observation\n") + m.content };
     if (m.role !== "assistant") return m;
+    const next = messages[i + 1], first = m.tool_calls?.[0];
+    if (i < current && first?.id && m.tool_calls?.length === 1 && !m.content.trim()
+      && next?.role === "tool" && next.tool_call_id === first.id) return m;
     const attempts = (m.tool_calls ?? []).map(c => {
       const fields = JSON.parse(c.function.arguments || "{}") as Record<string, unknown>;
       const values = Object.entries(fields).map(([name, value]) => name + "=" + JSON.stringify(value)).join(", ");
