@@ -235,6 +235,10 @@ export interface SessionTrafficRoadMeta {
   readonly sides?: string | undefined; readonly sideShare?: number | undefined;
   /** How wide each link's carriageway is without its cycle lanes: half of it, a base 36 digit a link (`HALF_STEP`). */
   halves?: string | undefined;
+  /** The streets under the bus lines (`packBusStreets`). */
+  busStreets?: string | undefined;
+  /** The way each bus line is driven there (`packBusLines`). */
+  busLines?: string | undefined;
 }
 
 /** Packs road geometry, per-link lane offsets and local norms into compact session settings metadata. */

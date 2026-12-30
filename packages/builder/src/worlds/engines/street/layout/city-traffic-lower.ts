@@ -19,6 +19,7 @@ import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
+import { noteBusLines } from "./city-bus-lines.ts";
 import { kerbSpots } from "./city-parked-kerb.ts";
 import { packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
@@ -289,7 +290,7 @@ export function installCityRoadTraffic(
   if (legacy) delete session.trafficRoad.halves;
   else {
     const places = Object.values(session.trafficPlaces);
-    const busPaths = Object.values(world.services ?? {}).flatMap(({ mode, stops }) => mode === "bus" ? stops?.flatMap(({ path }) => path ? [path] : []) ?? [] : []);
+    const busPaths = noteBusLines(map, world.services ?? {}, session.trafficRoad, plan.profile.driveSide);
     const kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places, busPaths);
     places.forEach((place, i) => { session.trafficPlaces![place.id] = { ...place, spots: kerbside[i]! }; });
   }
