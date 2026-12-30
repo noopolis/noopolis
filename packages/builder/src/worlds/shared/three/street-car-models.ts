@@ -2,7 +2,7 @@
 import { distanceWheels } from "./street-car-wheels.ts";
 import { BoxGeometry, BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3, type Material } from "three";
 import { loadModelFile } from "#body-models";
-import type { StreetCarId } from "./street-car-catalog.ts";
+import { STREET_CAR_IDS, type StreetCarId } from "./street-car-catalog.ts";
 import { clearCarPart, type CloseCarParts, RIGHT_STRIP_PART, STRIP_PART, streetCarPart } from "./street-car-paint.ts";
 
 export type CarLod = "close" | "near" | "mid" | "far";
@@ -134,6 +134,13 @@ export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boo
     body.push({ geometry: sign, matrixWorld: new Matrix4().makeTranslation(0, 1.503, -.23), row: streetCarPart("car_taxi") });
   }
   const model = { body: join(body, width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
+  if (more) {
+    // The paint takes light from the street like the ordinary shell. Its first
+    // spare light byte selects the door profile, including after a crash cut.
+    const light = model.body.getAttribute("carLight"), parts = model.body.getAttribute("carPart");
+    const paint = streetCarPart("car_paint"), profile = STREET_CAR_IDS.indexOf(id) / 255;
+    for (let i = 0; i < parts.count; i++) if (parts.getX(i) === paint) light.setX(i, profile);
+  }
   if (more && model.glass) model.glass = more.sealPanes(model.glass, streetCarPart("car_window", more));
   if (lod !== "close") distanceWheels(model.body, id, lod);
   for (const { geometry, material } of meshes) { geometry.dispose(); (material as Material).dispose(); }

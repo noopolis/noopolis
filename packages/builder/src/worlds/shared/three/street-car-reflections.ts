@@ -108,7 +108,7 @@ uniform int carCount;
 uniform vec4 carSky;
 uniform vec3 carHorizon;
 float crossRoad(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
-vec3 carMirror(vec3 p, vec3 ray, float day){
+vec3 carMirror(vec3 p, vec3 ray, float day, float blur){
   float range=22., bay=0., level=0., edge=0.;
   for(int i=0;i<${WALLS};++i){
     if(i>=carCount) break;
@@ -120,7 +120,11 @@ vec3 carMirror(vec3 p, vec3 ray, float day){
     float y=p.y+t*ray.y;
     if(y>carEaves[i] || y<lightFloor) continue;
     range=t; level=(carEaves[i]-y)*.78; bay=u*length(wall.zw)*.84;
-    edge=smoothstep(0.,.04,min(u,1.-u))*smoothstep(0.,.08,level);
+    // Spread a lacquer reflection over an angular cone. A facade farther
+    // from the car covers a smaller part of the cone at its roof and corners.
+    float spread=blur*t;
+    edge=smoothstep(0.,.04+spread/length(wall.zw),min(u,1.-u))*smoothstep(0., .08 + blur * t, level);
+    edge*=smoothstep(-.001,.001+spread,y-lightFloor);
   }
   vec3 sky=mix(carHorizon,carSky.rgb,smoothstep(.03,.85,ray.y));
   vec3 road=mix(vec3(.008,.008,.01),vec3(.16,.15,.145),day);
@@ -170,7 +174,9 @@ void main() {`)
   if(carSurface.z>.5 && gl_FrontFacing){
     float local=1.-smoothstep(16.,26.,length(vViewPosition));
     if(local>0.){
-      vec3 v=normalize(vViewPosition), reflected=carMirror(uCarEye-vViewPosition,reflect(-v,normal),1.-uCarLight.w);
+      vec3 v=normalize(vViewPosition), ray=reflect(-v,normal);
+      float blur=carTint.a*mix(.17,.032,uCarLight.w);
+      vec3 reflected=carMirror(uCarEye-vViewPosition,ray,1.-uCarLight.w,blur);
       carReflection=mix(carReflection,reflected,local);
       float rim=pow(1.-saturate(dot(normal,v)),4.);
       float coat=mix(.095,.135,carSky.w)+.36*rim;
@@ -185,6 +191,8 @@ void main() {`)
         reflected=mix(vec3(.10-.09*uCarLight.w),reflected,.33+.67*clean)/max(carHue,vec3(.22));
         coat*=(1.03+.48*smoothstep(.03,.45,base))*(.6+.4*clean);
         reflectedLight.indirectDiffuse*=mix(1.,.98,local);
+        float skySide=smoothstep(-.18,.54,ray.y);
+        coat*=mix(.48,1.30,skySide)*(1.-uCarLight.w)+uCarLight.w;
         float roadBounce=(1.-uCarLight.w)*(1.-smoothstep(.10,.52,base));
         reflectedLight.indirectDiffuse+=sqrt(diffuseColor.rgb)*(.13*roadBounce*local);
       }

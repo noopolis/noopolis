@@ -98,6 +98,7 @@ for (const id of STREET_CAR_IDS) test(id + " keeps its skin, door shuts and refl
     const p = body.getAttribute("position"), row = body.getAttribute("carPart"), shade = body.getAttribute("carLight");
     const gap = streetCarPart("car_gap", close);
     const paint = streetCarPart("car_paint"), lamp = streetCarPart("car_taillight");
+    const model = STREET_CAR_IDS.indexOf(id);
     const heights = [new Set<number>(), new Set<number>()];
     const sill = new Set<number>();
     const tail = range(body, "car_paint").min;
@@ -111,6 +112,9 @@ for (const id of STREET_CAR_IDS) test(id + " keeps its skin, door shuts and refl
           assert.ok(Math.abs(shade.getZ(i) - .5) > .43, "missing direction across a door");
           across |= shade.getZ(i) > .5 ? 2 : 1;
         }
+      }
+      if (row.getX(i) === paint) {
+        assert.equal(Math.round(shade.getX(i) * 255), model, "one door profile across every triangle of the paint");
       }
       if (row.getX(i) === paint || row.getX(i) === lamp) {
         assert.ok(shade.getW(i) ** 2 > .73, "a corner blackens the door or a rear reflector");
