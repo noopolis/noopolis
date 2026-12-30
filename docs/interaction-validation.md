@@ -1,0 +1,34 @@
+# Repeating the Almagro trials
+
+The [earlier trials](interaction-trials.md) include examples where observers preferred the scene with more impossible actions. The [calibration guide](interaction-calibration.md) describes the controls and what the instruments can establish. Here the question is how much the results depend on the particular conversation sampled.
+
+## Plan before collecting repeats
+
+Freeze the original simulator at `75cf9f59c` and V33 at `ca4526cd3`. Use evaluator `b00a1760e` on both. Preserve both readings if a later check changes a conclusion. The scene is the expanded V22 export with the additional entry items and corrected itinerary. This holds the authored setting fixed. In particular, this design lacks the additional pencils and sewn masks from the later household trials. Report problems with the setting even if both versions encounter them.
+
+| Repetitions per version | Local time | Seed | Main questions |
+|---:|---|---|---|
+| 2 | 07:17–07:42 | `almagro-repeat-08` | Does the breakfast make sense as a sequence of actions and talk? When do the Vegas actually eat together? |
+| 2 | 09:21–09:46 | `almagro-repeat-09` | Do the locations, offers and pickups agree? Do speakers adjust after corrections? Is checkout followed by a plausible departure? |
+
+Use all 13 people with `gemini-4-hydrogen-low` on the same local endpoint. Set adaptive deliberation, deep preset, Jungian psyche, selective council, 16 history wakes, no simulated latency, 1,500 one-second ticks, one tick per beat. Use the first two sealed recordings in each cell, including failures of the behavior checks. Keep unsuccessful attempts in the log. Pair in order of sampling within a cell. A retry for a provider or recording error does not replace a sealed outcome.
+
+- **Primary checks.** Count body conflicts and minutes containing them with complete frames, alongside observed speech and transfer opportunities. Inspect the evidence at each flagged time. Separate checks without coverage. An unobserved purchase, quote or task ending cannot count as correct.
+- **Secondary comparisons.** Report physically linked speech timing, meal overlap, actual pickups, interrupted tasks, empty responses and observed checkout progress where available. Inspect examples most likely to overturn the aggregate reading. Do not optimize for talk, speed, purchases, agreement or a specific storyline.
+- **Independent reading.** For each of the four pairs give one public action and speech view and one speech-only view to two fresh model reviewers each, counterbalancing order within the view. Conceal versions and scores. Keep ties, objections and splits. Compare the two repetitions before making any directional claim. Reviewers share a model family. There are only two sampled outcomes per setting and no estimate of human preference.
+
+## Recreating the inputs
+
+Use [the live comparison flags](interaction-calibration.md#running-a-live-comparison) with the values above. Export once from a generated V22 registry at `c556b337a` and use that same folder as the first argument after `run` for both versions. The legacy binary lacks `--provider-wait-sec`. That option only affects waiting for the endpoint on the host.
+
+```sh
+# Run from packages/noopolis after generating the registry on the chosen version.
+mkdir -p "$SCENE"
+node --conditions=noopolis-source --input-type=module -e '
+  import { registryDocument } from "@noopolis/builder/presets"
+  import { writeDesign } from "@noopolis/model"
+  process.stdout.write(writeDesign(registryDocument("society/scene-covid-couple")))
+' > "$SCENE/noopolis.json"
+```
+
+The compact export omits defaults. Sorted JSON of the read design gives the same digest as the original expanded document irrespective of key order. After assigning every mind the LLM body the [scene fingerprint](../packages/noopolis/server/interaction-setting.ts) is `3e7030eb08639cd00d6573a3ff05639b680950cac161a73a504572da1292bdb0`. The newer home design from V33 gives `76922995ef4ab2e60c7d633a92d4ba2a8587fec88631791f52dea3c260516fca`. These are different conditions. The original binary accepts both designs and has no fingerprint in its manifest. Its configuration has to be checked separately from the launch record.

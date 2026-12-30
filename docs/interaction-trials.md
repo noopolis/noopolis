@@ -177,3 +177,7 @@ V32 lost the clock signal in all four interrupted cases. Without the earlier tur
 V33 keeps an exact time through conversation, movement and ordinary pauses. It shows the person's earlier choice without requiring a particular response. The next named wait replaces the previous one. Sleep or a rewind clears it. An earlier clock minute means the next day. This is a modeling choice about intentions. It gives no guarantee of punctuality. The new evaluator checks the clock field and actual rendered cue, independently of whether a prompt arrived on time.
 
 Use the same 105-minute `almagro-recording-07` settings as V32 for V33. Compare the first valid recordings and count real opportunities to observe a reminder, including none. Use the same blind review and body, request and transfer checks as for the previous long scenes.
+
+## Repeats
+
+[The repeat protocol](interaction-validation.md) fixes the earlier export, two fresh time windows and two attempts per simulator and window. It uses the same original setting on both sides even when a later design would avoid a known problem.
