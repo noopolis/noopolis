@@ -1,5 +1,5 @@
 import { traceStart } from "./activity-evidence.ts";
-import type { BehaviorTrace, TaskEvent } from "./behavior-types.ts";
+import type { BehaviorTrace, SenseEvent, TaskEvent } from "./behavior-types.ts";
 
 const sameWork = (a: TaskEvent, b: TaskEvent) => a.place === b.place && a.room === b.room && a.label === b.label;
 const key = (e: TaskEvent) => JSON.stringify([e.agent, e.taskId]);
@@ -61,6 +61,19 @@ export function taskRepetition(trace: BehaviorTrace) {
 
 const routine = /^(?:brush teeth|take shower|wash face|wash hands|eat)\b/u;
 
+// Match the feedback actually printed in this decision. A remark, an
+// untimed memory or last night's completion is not the current reminder.
+function completionCue(wake: SenseEvent | undefined, done: TaskEvent, activity: string) {
+  if (!wake?.promptRecorded) return null;
+  const text = wake.text.replace(/“[^”\n]*”/gu, "");
+  if (text.includes("Finished: " + activity + " at the ")) return "notice";
+  const when = done.clock.slice(0, 5);
+  const what = activity === "eat" ? "eating" : activity;
+  const marker = when + " you finished " + what;
+  return text.split("Recent actions and words. ").slice(1).some(line =>
+    line.split("\n")[0]?.includes(marker)) ? "reminder" : false;
+}
+
 /** A review window, not a minimum healthy interval. Keep every opportunity,
  * including those cut short by the end of a recording. Use the actor and
  * action across all rooms. A fresh start need not mean a second completion. */
@@ -83,11 +96,16 @@ export function recentRoutines(trace: BehaviorTrace) {
     const intervening = next && tasks.filter(t => t.agent === e.agent && t.kind === "start" && t.seq > e.seq && t.seq < next.seq);
     const consumed = next && trace.action.some(a => a.agent === e.agent && a.verb === "use" && a.outcomeSource && a.ok
       && /^(?:drink|eat)\b/iu.test(a.requestedAction ?? "") && a.seq !== undefined && a.seq > e.seq && a.seq < next.seq);
-    const wake = next && trace.sense.findLast(w => w.agent === e.agent && w.t === next.t && (w.seq ?? 0) < next.seq);
+    const prompts = trace.sense.filter(w => w.agent === e.agent && w.t >= e.t && w.t < end && w.t - e.t <= 1200
+      && (w.t > e.t || (w.seq ?? 0) > e.seq) && (!next || w.t < next.t || (w.t === next.t && (w.seq ?? Infinity) < next.seq)));
+    const cues = prompts.map(w => completionCue(w, e, activity));
+    const atStart = next && prompts.at(-1)?.t === next.t ? cues.at(-1) : null;
     rows.push({ agent: e.agent, activity, clock: e.clock, t: e.t, durationSec: e.t - start.t, observedSec: observed, completeWindow: e.t + 1200 < end,
+      prompts: { count: prompts.length, recorded: cues.filter(c => c !== null).length,
+        notices: cues.filter(c => c === "notice").length, reminders: cues.filter(c => c === "reminder").length },
       next: next ? { earlier: e.t, t: next.t, clock: next.clock, afterSec: next.t - e.t, status: terminal?.kind ?? "unknown",
         otherStarts: intervening?.map(x => x.label) ?? [], foodOrDrink: !!consumed || !!intervening?.some(t => /^(eat|drink)\b/u.test(t.label)),
-        completionInPrompt: wake?.promptRecorded ? wake.text.toLowerCase().replaceAll("finished: ", "finished ").includes("finished " + activity) : null } : null });
+        completionInPrompt: atStart == null ? null : !!atStart } : null });
   }
   return rows;
 }
