@@ -105,3 +105,31 @@ The earlier screen checked for a listener referring to media after being shown t
 Two independent reviewers read all 215 outgoing texts from the first 39 recordings individually, anonymized by row and in opposite random orders. They saw the words as written, including personal names. Both found nine clearly implying current transmission of a visual, five ambiguous and 201 other. The automated rule found eight of the nine and no others. Its miss, “Here's the new one,” refers back to a drawing. The pattern was developed after reading some examples. These counts describe this sample only.
 
 There were 33 texts matching asset nouns. Of the eight with explicit transmission language, five reached a verified screen, one lacked a confirmed display and two lacked tracking IDs. No attachment could travel on this channel. Four spoken reports matched. One followed a message arranging for a neighbor to look out a window, a good example of why these should not trigger automatic penalties. Another was Lucía's “Sent” at 10:55:23 after the 10:54:33 message to Vale in V25. The older recipient check found five candidates and missed this one.
+
+## Fast replies, pauses and requested waits
+
+In `pnpm --silent eval:rhythm --reserved` count five consecutive starts in a room with just two alternating speakers and no step over 30 seconds. On a one-second grid consider the first four lines with at least one second each from start to end and no overlap on that grid. Count cases where every next start is exactly the previous end. Round down both starts and ends of the human recordings from [the timing controls](interaction-calibration.md#conversation-timing). Never use the synthetic durations as measured ends.
+
+| Sample | Alternating | Four qualifying durations | No grid overlap | Four aligned | Of those, overlap in original |
+|---|---:|---:|---:|---:|---:|
+| CHiME-6 development | 181 | 141 | 10 | 2 | 2 |
+| CHiME-6 check | 422 | 280 | 48 | 18 | 18 |
+| Buenos Aires development | 1,703 | 821 | 330 | 118 | 89 |
+| Buenos Aires check | 699 | 376 | 100 | 33 | 24 |
+| First 41 simulations, including both evening versions | 266 | 192 | 181 | 70 | unknown |
+
+Of 171 human windows with all four transitions aligned, 133 contained at least one overlap in the original annotations and none had four exact alignments at the original precision. Only 199 of the 488 grid non-overlap cases also had no overlap at original precision. Altering ends to match the next starts exactly produced 1,612 qualifying windows, all recognized. Extending every such end by one second left none. The simulation has only estimated ends. In all 70 aligned windows each of the four speakers' changes had a verified display of the immediately preceding words. Of those windows, 62 met neither the six-second nor the equally-spaced criterion. Windows overlap. A boundary shared on the grid does not establish whether the words were rushed.
+
+### Would a pause help?
+
+Take non-overlapping excerpts of five starts from these simulated windows, keeping distinct scripts with four clearly heard links. Use the same words in both versions, no action track, showing start times relative to the first line. Shuffle the 37 excerpts. Two fresh observers saw the timings assigned to opposite columns. Both preferred the original in all seven tests that added ten seconds to each step. Both tied all seven identical timings.
+
+In 23 other cases, add one second before each of two selected replies, carrying both changes through the rest of the excerpt. Both readers preferred the extra time seven times and the original five times. They both tied six times and split between a tie and the original five times. In the couple's April exchange both preferred the starts at 0, 5, 7, 10 and 11 seconds. Both preferred the original timing of Bruno's protest about making paste. The small test gives little reason to delay all replies.
+
+### Waiting for a minute
+
+A different timing problem surfaced in the same evening recording. At 21:13:07 Julián chose to wait for one minute. His next decision was 125 seconds later while awake with no recorded task in the intervening time. The earlier clock fix supported `09:00`, but the routine schedule treated `1 min` and `30 min` alike, with a default of four to six minutes subject to interruption.
+
+Across the first 41 recordings, `audit.review.waitClocks` found 2,084 waits, 457 with a goal, 71 clock requests and 32 explicit durations. Elena made 17 duration requests. None of the 37 intervening prompts had a verified remaining-time reminder. Ten requests reached a prompt on or after the due time before a change of plan or cutoff. Of these ten only three were within five seconds. In those three cases a recorded activity ended at the same second. Four durations were repeated, nine replaced, seven cut off before due and two cut off after due with no intervening replacement. An interruption is a reason to check what happened, not evidence the timer failed.
+
+Test a duration reminder against V46 on `almagro-duration-25` from 09:29 to 10:09 and `almagro-duration-26` from 20:51 to 21:31, with Gemini and the V33 home export and the first sealed performance per cell. These are opportunities to observe a wait, without scripting one. Check all requested intervals, earlier signals, task boundaries, repeated waits, sleep and any change in the absolute clock behavior. Also replay the observed duration requests under a controlled clock. Give each window two full and two speech reviews in opposite orders.
