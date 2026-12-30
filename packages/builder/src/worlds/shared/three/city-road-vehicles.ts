@@ -28,6 +28,30 @@ export function roadVehicleStyleKey(style: RoadVehicleStyle | undefined): string
   return key;
 }
 
+/** The line, rank or depot an id belongs to, as a number, and the vehicle's own number in it. */
+export function fleetNumbers(id: string): readonly [group: number, own: number] {
+  const cut = id.lastIndexOf("/") + 1, own = cut ? Number(id.slice(cut)) : NaN, plain = Number.isSafeInteger(own) && own >= 0;
+  let group = 0;
+  for (let i = 0; i < (plain ? cut : id.length); i++) group = (Math.imul(group, 31) + id.charCodeAt(i)) >>> 0;
+  return [group, plain ? own : 0];
+}
+
+// Unmarked delivery vans: silver and dark grey.
+const PLAIN_VANS = ["#9ba0a7", "#2f3339"] as const;
+const vanStyles = new WeakMap<RoadVehicleStyle, readonly RoadVehicleStyle[]>();
+
+/** Vans that follow each other take turns: the city's livery, then the unmarked ones. The number alone decides, so a van never changes its look. */
+export function vanStyle(style: RoadVehicleStyle | undefined, id: string): RoadVehicleStyle | undefined {
+  if (!style) return style;
+  let turns = vanStyles.get(style);
+  if (!turns) {
+    turns = [style, ...PLAIN_VANS.map((paint) => ({ ...style, van: { ...style.van, main: paint, stripe: paint } }))];
+    vanStyles.set(style, turns);
+  }
+  const [group, own] = fleetNumbers(id);
+  return turns[(group % turns.length + own) % turns.length];
+}
+
 export function cityCarColor(style: RoadVehicleStyle | undefined, finishIndex: number): string {
   const palette = (style ?? DEFAULT_ROAD_VEHICLE_STYLE).carPalette;
   return palette[Math.abs(finishIndex) % palette.length] ?? "#7c858f";
