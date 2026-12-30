@@ -171,7 +171,7 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
   sink.quad(d, e, r, l, rgb("#a85c40"), 1, { cover: RoofCover.pantile, gx: s * longSlope, gz: -c * longSlope });
   sink.triangle(a, d, l, rgb("#b96141"), .84, { cover: RoofCover.pantile, gx: c * endSlope, gz: s * endSlope });
   sink.triangle(b, r, e, rgb("#b2613e"), .93, { cover: RoofCover.pantile, gx: -c * endSlope, gz: -s * endSlope });
-  const pt = (p: readonly [number, number, number]): readonly [number, number] => [p[0], p[2]];
+  const pt = (p: readonly [number, number, number]): [number, number] => [p[0], p[2]];
   for (const [p, q] of [[a, b], [e, d], [d, a], [b, e]] as const) coping(sink, pt(p), pt(q), a[1], false);
   coping(sink, pt(l), pt(r), l[1], true);
   for (const side of [-1, 1]) for (const end of [true, false]) {

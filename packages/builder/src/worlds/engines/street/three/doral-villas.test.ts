@@ -62,7 +62,9 @@ test("pitched Doral villa roofs emit flat pantile slope tags while plain platfor
   }
   expect(pantiles).toBeGreaterThan(0);
   const plainSink = new BackdropSink(4096, "berlin");
-  drawPlatformRoof(plainSink, { ...doral, platform: { ...doral.platform!, coping: undefined } });
+  const plainPlatform = { ...doral.platform! };
+  delete plainPlatform.coping;
+  drawPlatformRoof(plainSink, { ...doral, platform: plainPlatform });
   let plainTagged = 0;
   for (let i = 0; i < plainSink.floats; i += 6) {
     const [, lay] = readRoofInk([plainSink.data[i + 3]!, plainSink.data[i + 4]!, plainSink.data[i + 5]!]);
