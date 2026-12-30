@@ -16,5 +16,9 @@ test("villa panes reflect the sky in front of recessed curtains, only in the res
   materials.villaWindow = undefined;
   expect(materials.facade(false, true)).toBe(plain);
   expect(plain.defines).not.toHaveProperty("VILLA_WINDOW");
+  const stripped = plain.fragmentShader.replace(/#ifdef VILLA_WINDOW[\s\S]*?#(?:else([\s\S]*?))?#endif/g, "$1");
+  expect(stripped).not.toContain("1.10,.99,.81");
+  expect(stripped).not.toContain(".021");
+  expect(stripped).not.toContain("sand * .068");
   materials.dispose();
 });
