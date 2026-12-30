@@ -4,7 +4,9 @@ import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByt
 import { layPart, type LampField, type LightTexture } from "./lamp-field.ts";
 import type { LightMap } from "./map-tiles.ts";
 
-const STEP_MS = 1;
+// Milliseconds a frame for the field: at dusk nobody may notice it, after a jump into the night the street waits for it.
+const STEP_MS = 1, HURRY_MS = 12;
+const NONE = new Uint8Array(0);
 
 export class LampFieldTexture {
   private map: LightMap | null = null;
@@ -17,9 +19,9 @@ export class LampFieldTexture {
   pending(): boolean { return !!(this.steps || this.baking); }
 
   /** The baked light the lamps of a map ask for in place of its own: the map's until it is worked out. */
-  light(map: LightMap): LightMap {
+  light(map: LightMap, hurry = false): LightMap {
     this.take(map);
-    const until = performance.now() + STEP_MS;
+    const until = performance.now() + (hurry ? HURRY_MS : STEP_MS);
     while (this.baking && performance.now() < until) {
       const step = this.baking.next();
       if (step.done) [this.baking, this.baked] = [null, step.value];
@@ -36,10 +38,10 @@ export class LampFieldTexture {
   }
 
   /** The field of a map's lamps, or undefined while it is worked out or where the map has none. */
-  of(map: LightMap): LightTexture["lamps"] {
+  of(map: LightMap, hurry = false): LightTexture["lamps"] {
     this.take(map);
     if (this.ready) this.steps ??= map.lamps?.more() ?? null;
-    const until = performance.now() + STEP_MS;
+    const until = performance.now() + (hurry && !this.ready ? HURRY_MS : STEP_MS);
     while (this.steps && performance.now() < until) {
       const step = this.steps.next();
       if (!step.done) continue;
@@ -53,7 +55,19 @@ export class LampFieldTexture {
 
   private start(field: LampField): void {
     const ready = { texture: textureOf(field), frame: field.frame, field, sent: false, ...(field.rise && { rise: field.rise }) };
-    ready.texture.onUpdate = () => { ready.sent = true; };
+    const { texture } = ready, fixed = this.map?.lamps?.fixed?.() ?? false;
+    // Without the data: what the callback below names stays in memory as long as the texture.
+    const bare: LampField = { ...field, data: NONE };
+    texture.onUpdate = () => {
+      // A context that was lost and is back asks for the field again: it is worked out once more.
+      if (!ready.field.data.length) { if (this.ready === ready) this.map = null; return; }
+      ready.sent = true;
+      if (!fixed) return;
+      // Paris holds 12 MB here. The card has it now, and no lamp comes in later.
+      texture.image = { data: NONE, width: bare.width, height: bare.height };
+      texture.source.dataReady = false;
+      ready.field = bare;
+    };
     this.ready = ready;
   }
 
