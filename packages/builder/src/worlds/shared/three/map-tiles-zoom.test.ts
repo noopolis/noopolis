@@ -108,7 +108,7 @@ it("uses buildFastInSteps for uncovered tiles in automatic mode, refines after c
     box: (c, r) => (c === 0 && r === 0 ? [0, 50, 0, 50] : null),
     build: () => { log.push("full"); return { flats: new Float32Array(12) }; },
     *buildInSteps() { yield; log.push("full"); return { flats: new Float32Array(12) }; },
-    *buildFastInSteps() { log.push("fast"); return { flats: new Float32Array(6) }; },
+    *buildFastInSteps() { yield; log.push("fast"); return { flats: new Float32Array(6) }; },
   };
   const source: TileSource = { left: 0, near: 0, width: 50, depth: 50, levels: [blockLevel], sweep: () => { swept++; } };
   const tiles = new MapTiles(source, { slice: 1e9, now: () => clock });
