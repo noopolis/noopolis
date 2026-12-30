@@ -103,11 +103,11 @@ export function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): 
   };
 }
 
-// Muted everyday coat and hair tones for aerial crowd figures before the people library loads (Detailed look only).
-// DotDraws multiplies figure RGB by daylightGain * 0.72, so mid-tone neutral coats match LibraryCrowd by day and darken at night.
+// True-mean clothes-and-shade neutral tones close to hazed street brightness for mid-zoom crowd fade-in (Detailed only).
+// DotDraws multiplies figure RGB by daylightGain * 0.72, keeping mid-zoom figures close to street grey without brown dirt.
 const CALM_COATS: readonly Rgb[] = [
-  [0.54, 0.56, 0.60], [0.64, 0.62, 0.58], [0.48, 0.53, 0.60], [0.66, 0.60, 0.53],
-  [0.54, 0.58, 0.53], [0.60, 0.54, 0.51], [0.50, 0.52, 0.56], [0.68, 0.66, 0.62],
+  [0.60, 0.62, 0.65], [0.64, 0.65, 0.67], [0.56, 0.59, 0.63], [0.67, 0.68, 0.70],
+  [0.58, 0.61, 0.63], [0.62, 0.63, 0.65], [0.54, 0.57, 0.61], [0.69, 0.70, 0.72],
 ];
 
 /** Calm coat tone for an anonymous walker in aerial Detailed views before the people library loads. */

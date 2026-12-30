@@ -349,39 +349,44 @@ it("culls nearby off-screen side walkers on a narrow phone while keeping a cente
   assert.deepEqual(result.robots.map(p => p.id), ["center-near"]);
 });
 
-it("draws calm aerial figures in detailed whole-city views before the people library loads, leaving plain looks unchanged", t => {
+it("fades out sub-pixel aerial crowds smoothly in detailed views, uses neutral grey figures closer in, and leaves plain looks unchanged", t => {
   const project = validateSociety(amsterdamSociety()), city = cityMapScene(project, false, false), walkers = createStreetWalkers(city, project);
-  const cam = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
-  const baseInput = {
-    camera: cam, walkers: [],
+  const base = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
+  const makeInput = (k: number) => ({
+    camera: { ...base, scale: base.scale * k }, walkers: [],
     vehicles: [{ id: "tram-1", mode: "tram", at: [0, 0.35, 0], heading: 0, scale: 0.7, passengers: ["day-workers.1"], riderCount: 6 }],
     crowd: { at: { "dam-square": 20 }, travelling: 400 },
     recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null,
+  });
+  const saved = pinnedLook(); t.onTestFinished(() => pinLook(saved));
+  const figureAlpha = (d: NonNullable<ReturnType<typeof walkers.prepare>["dots"]>) => {
+    for (let i = 0; i < d.count; i++) if (d.data[i * DOT_INSTANCE_FLOATS + 9] === FIGURE_RING) return d.data[i * DOT_INSTANCE_FLOATS + 7]!;
+    return 0;
   };
-  const saved = pinnedLook();
-  t.onTestFinished(() => pinLook(saved));
-
   pinLook("detailed");
-  const detailed = walkers.prepare(baseInput);
-  assert.ok(detailed.dots && detailed.dots.count > 0);
+  const far = walkers.prepare(makeInput(0.5));
+  for (let i = 0; i < (far.dots?.count ?? 0); i++) {
+    const ring = far.dots!.data[i * DOT_INSTANCE_FLOATS + 9]!;
+    assert.ok(ring !== 0 && ring !== FIGURE_RING, "whole-city overview fades out sub-pixel anonymous walkers");
+  }
+  const early = walkers.prepare(makeInput(3)), aEarly = early.dots ? figureAlpha(early.dots) : 0;
+  const mid = walkers.prepare(makeInput(6)), aMid = mid.dots ? figureAlpha(mid.dots) : 0;
+  assert.ok(aEarly > 0 && aEarly < aMid && aEarly < 0.35, `smooth fade-in without step (early=${aEarly}, mid=${aMid})`);
   let figures = 0;
-  for (let i = 0; i < detailed.dots.count; i++) {
-    const o = i * DOT_INSTANCE_FLOATS, ring = detailed.dots.data[o + 9]!;
-    assert.notEqual(ring, 0, "no unmarked neon group dots in detailed aerial crowd");
+  for (let i = 0; i < (mid.dots?.count ?? 0); i++) {
+    const o = i * DOT_INSTANCE_FLOATS, ring = mid.dots!.data[o + 9]!;
+    assert.notEqual(ring, 0, "no unmarked neon group dots in detailed mid-zoom crowd");
     if (ring === FIGURE_RING) {
       figures++;
-      const r = detailed.dots.data[o + 4]!, g = detailed.dots.data[o + 5]!, b = detailed.dots.data[o + 6]!;
-      assert.ok(Math.max(r, g, b) - Math.min(r, g, b) < 0.25, "calm muted coat color");
+      const r = mid.dots!.data[o + 4]!, g = mid.dots!.data[o + 5]!, b = mid.dots!.data[o + 6]!;
+      assert.ok(b >= r && Math.max(r, g, b) - Math.min(r, g, b) < 0.12, "true-mean neutral street-grey coat color");
     }
   }
-  assert.ok(figures > 300, "anonymous detailed aerial crowd uses calm figures and skips unnamed tram riders");
-
+  assert.ok(figures > 50, "mid-zoom detailed crowd fades in neutral figures before library loads");
   for (const plain of ["current", "pixel"] as const) {
     pinLook(plain);
-    const res = walkers.prepare(baseInput);
-    assert.ok(res.dots && res.dots.count === detailed.dots.count + 6, `${plain} keeps unnamed tram riders`);
-    for (let i = 0; i < res.dots.count; i++) {
-      assert.notEqual(res.dots.data[i * DOT_INSTANCE_FLOATS + 9], FIGURE_RING, `${plain} keeps standard dots`);
-    }
+    const res = walkers.prepare(makeInput(0.5));
+    assert.ok(res.dots && res.dots.count > 300, `${plain} keeps full aerial crowd and unnamed tram riders`);
+    for (let i = 0; i < res.dots.count; i++) assert.notEqual(res.dots.data[i * DOT_INSTANCE_FLOATS + 9], FIGURE_RING);
   }
 });

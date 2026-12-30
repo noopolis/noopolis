@@ -39,6 +39,31 @@ uniform float detailAmount;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
+uniform highp vec4 viewEye;
+
+// Soft footprint-filtered street-lamp glow for high aerial night views of modern cities (Detailed look only).
+// Integrates nearby baked street lamps across the large aerial pixel footprint so main streets glow softly instead of aliasing away.
+vec3 aerialStreetGlow(highp vec2 p, float px, float code) {
+  if (viewEye.w > 0.5 || nightGlow <= 0.01 || lightOn <= 0.0 || lightRise > 0.0 || code == 1.0) return vec3(0.0);
+  float aerial = smoothstep(1.2, 4.5, px) * nightGlow;
+  if (aerial <= 0.001) return vec3(0.0);
+  highp vec2 uv0 = (p - lightFrame.xy) * lightFrame.zw;
+  if (uv0.x < 0.0 || uv0.y < 0.0 || uv0.x > 1.0 || uv0.y > 1.0) return vec3(0.0);
+  float r = clamp(px * 0.55, 2.0, 6.5), d = r * 0.7071;
+  highp vec2 du = vec2(r * lightFrame.z, 0.0), dv = vec2(0.0, r * lightFrame.w);
+  highp vec2 d1 = vec2(d * lightFrame.z, d * lightFrame.w), d2 = vec2(d * lightFrame.z, -d * lightFrame.w);
+  highp vec4 s0 = texture(lightMap, uv0);
+  highp vec4 s1 = texture(lightMap, clamp(uv0 + du, 0.0, 1.0)) + texture(lightMap, clamp(uv0 - du, 0.0, 1.0));
+  highp vec4 s2 = texture(lightMap, clamp(uv0 + dv, 0.0, 1.0)) + texture(lightMap, clamp(uv0 - dv, 0.0, 1.0));
+  highp vec4 s3 = texture(lightMap, clamp(uv0 + d1, 0.0, 1.0)) + texture(lightMap, clamp(uv0 - d1, 0.0, 1.0));
+  highp vec4 s4 = texture(lightMap, clamp(uv0 + d2, 0.0, 1.0)) + texture(lightMap, clamp(uv0 - d2, 0.0, 1.0));
+  highp vec2 avg = (s0.rg * 2.0 + s1.rg + s2.rg + s3.rg + s4.rg) * 0.1;
+  float lamp = avg.x + avg.y * 0.6;
+  if (lamp <= 0.005) return vec3(0.0);
+  float road = (code >= 5.5 && code <= 14.5) ? 1.0 : (code >= 1.5 && code <= 4.5) ? 0.18 : 0.45;
+  float soft = lamp / (0.28 + lamp);
+  return vec3(1.0, 0.68, 0.30) * soft * aerial * road * 0.68;
+}
 
 // Enriches ground albedo and returns a perturbed world-space normal and surface roughness near the camera.
 vec3 sampleGroundSurface(

@@ -205,13 +205,16 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const distant = groupFades && !marked && robotAlpha > 0 && dotAlpha > 0;
         if (distant) { robotAlpha = (Math.floor(robotAlpha * 32) + .5) / 32; dotAlpha = 1 - robotAlpha; }
         if (dotAlpha > 0) {
+          const tFade = calmCrowd && !marked && !perspective ? Math.max(0, Math.min(1, (tall - .8) / 2.2)) : 1;
+          const aerialFade = tFade * tFade * (3 - 2 * tFade);
+          if (aerialFade <= 0) return;
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
           const wears = marked ? undefined : worn?.(id);
           if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, wears?.lit ?? (calmCrowd ? calmCrowdTone(id) : enamelOf(id)), dotAlpha, tall);
-          else if (calmCrowd && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, calmCrowdTone(id), dotAlpha * .62, Math.min(Math.max(tall, 3.2), 5));
+          else if (calmCrowd && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, calmCrowdTone(id), dotAlpha * .5 * aerialFade, Math.min(Math.max(tall * 1.5, 1.8), 5));
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
           if (wears && !perspective) dotBuffer.set(wears.shaded, at + 4);
           dotCount++;

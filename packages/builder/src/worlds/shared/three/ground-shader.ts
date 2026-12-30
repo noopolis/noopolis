@@ -376,8 +376,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     float knee=code==1.?.76:mix(.76,.48,nightGlow);
     lit/=1.+max(0.,peak-knee);
     lit+=accent/(1.+max(0.,max(accent.r,max(accent.g,accent.b))-knee));
-  }
-  ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
+  }${detailed ? "\n  if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);\n  lit+=aerialStreetGlow(world.xz,px,code);" : ""}
   fragColor=vec4(skyTint(lit),1.);
 }`;
 }

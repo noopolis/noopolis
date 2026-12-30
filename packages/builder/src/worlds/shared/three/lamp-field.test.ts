@@ -120,4 +120,10 @@ describe("lamp field", () => {
       expect(/lampField|lampsNear|night(Wall|Knee|Model)|NIGHT_GROUND|groundLamp/.test(without(shader))).toBe(false);
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);
   });
+
+  it("adds soft orthographic aerial street-lamp glow only to detailed ground shaders", () => {
+    expect(groundDetailedFragmentShader).toContain("aerialStreetGlow(world.xz,px,code)");
+    expect(groundDetailedFragmentShader).toContain("viewEye.w > 0.5");
+    expect(groundFragmentShader).not.toContain("aerialStreetGlow");
+  });
 });
