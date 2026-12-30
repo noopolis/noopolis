@@ -65,6 +65,12 @@ test("sealed runs replay each tick, isolate private captures and reproduce the s
     assert.equal(line.tick, tick);
     assert.equal(line.frame.tick, tick);
     assert.ok(Array.isArray(line.frame.agents) && line.frame.agents.length > 0);
+    if (tick === 0) {
+      const shoppers: unknown[] = line.frame.agents;
+      assert.ok(shoppers.some(p => p && typeof p === "object" && "id" in p && p.id === "nico"
+        && "place" in p && p.place === "dia-market" && "room" in p && p.room === "checkout"),
+      "a shopkeeper already at the till has a room on the very first frame");
+    }
   }
   const world = await rows(outDir, WORLD_RECORD);
   assert.ok(world.some((row) => row.kind === "health" && row.event === "seeded" && row.agent === "nico"));

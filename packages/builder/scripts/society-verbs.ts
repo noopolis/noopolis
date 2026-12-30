@@ -258,7 +258,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
         world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }) });
-        if (place.kind === "home") options.onSpot?.(agentId, place.id, homeRoomOf("home", spot) ?? spot);
+        options.onSpot?.(agentId, place.id, room ?? spot);
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
       }

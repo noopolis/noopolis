@@ -28,7 +28,7 @@ function cafe(handed?: (from: string, to: string, item: string) => void) {
     ] }),
     worldPlace({ id: "park", name: "Park", kind: "park" }),
   ];
-  const woken: string[] = [], log: string[] = [], gone: string[] = [];
+  const woken: string[] = [], log: string[] = [], gone: string[] = [], sections: string[] = [];
   const world = createWorld({ seed: "run-1", agents, places, view, wake: (id, why) => woken.push(id + ": " + why) });
   const rooms = new Map<string, MoltnetMessage[]>();
   const transport = {
@@ -40,6 +40,7 @@ function cafe(handed?: (from: string, to: string, item: string) => void) {
   };
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
+    onSpot: (who, place, spot) => sections.push(who + "@" + place + ":" + spot),
     mind, world, transport, networks, ...(handed && { handed }), phoneRoom: (a, b) => [a, b].sort().join("--"),
     goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: (who, _place, text, manner) => log.push(who + " " + (manner?.verb ?? "says") + (manner?.spot ? " at the " + manner.spot : "") + ": “" + text + "”"), wake: (who, why) => woken.push(who + ": " + why),
   }, id);
@@ -49,7 +50,7 @@ function cafe(handed?: (from: string, to: string, item: string) => void) {
     return (await tool.execute("call", params)).content.map((part) => part.text ?? "").join("");
   };
   world.settle(new Map());
-  return { world, call, clock, woken, log, gone, tools, rooms, where };
+  return { world, call, clock, woken, log, gone, tools, rooms, where, sections };
 }
 
 async function scene() {
@@ -71,7 +72,7 @@ async function scene() {
 
 describe("the eight verbs in a cafe", () => {
   it("accepts the advertised street exit, leaves the body outside, and needs reentry to reach indoor objects", async () => {
-    const { world, call } = cafe();
+    const { world, call, sections } = cafe();
     expect(world.wakeInput("dev", { reach: [], posts: [], messages: 0 }).leaveTo).toBe("the street");
     expect(await call("dev", "go", { to: "the street" })).toContain("step out");
     expect(world.record.at(-1)).toMatchObject({ kind: "verb", verb: "go", ok: true });
@@ -82,6 +83,7 @@ describe("the eight verbs in a cafe", () => {
     expect(await call("dev", "use", { thing: "espresso machine", action: "make flat white" })).toContain("outside");
     expect(await call("dev", "leave")).toMatch(/already outside/);
     expect(await call("dev", "go", { to: "counter" })).toContain("at the counter");
+    expect(sections).toEqual(["dev@cafe:outside", "dev@cafe:counter"]);
     expect(world.inSight("dev", "max")).toBe(true);
     expect(world.of("dev").outside).toBe(false);
   });

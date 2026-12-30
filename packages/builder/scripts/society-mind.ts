@@ -117,7 +117,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     onSleep: (agent, asleep, place) => { if (!stopped) post({ kind: "sleep", agent, asleep, ...(place && { place }) }); },
     onWake: (id, why) => { wakeAgent(id, why); }, onFailed: (error) => state(scrub(error)),
   });
-  const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
+  const world = createWorld({ seed: options.seed, onSpot, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
   const autonomy = createAutonomy({ mind, world, view, transport, networks, agents, seed: options.seed, startDate: options.startDate, track: flight.track,
     onTaskEnd: observeTaskEnd(world, post, onCognition, cognition.onUse, cognition.finishPantry, cognition.inspectPantry) });
   autonomyRef.current = autonomy;
@@ -361,7 +361,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       for (const spec of agents) {
         const now = world.placeOf(spec.id);
         if (first || !now || now.id === before.get(spec.id) || stopped) continue;
-        if (world.of(spec.id).spot) onSpot(spec.id, now.id, world.roomOf(spec.id) ?? world.of(spec.id).spot ?? "");
         cognition.onArrive(spec.id, now.id, now.name);
         const text = now.setup.space === "vehicle" ? "rides the " + now.name : "arrives at " + now.name;
         post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the walk ended", beat, time: view.time });

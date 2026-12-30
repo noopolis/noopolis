@@ -25,7 +25,6 @@ export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine } 
 import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./society-world-types.ts";
 
 export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
-
 /** What one listener got of a line, as the hearing rule let it through: never more than its share. */
 export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 
@@ -33,6 +32,7 @@ export interface WorldOptions {
   seed: string; agents: readonly AgentMindSpec[]; places: readonly WorldPlace[]; view: WorldView;
   wake: (agentId: string, why: string) => void;
   packages?: readonly string[]; clothing?: DressRules | undefined;
+  onSpot?: (agent: string, place: string, room: string) => void;
   isAsleep?: (id: string) => boolean | undefined;
   onArouse?: (agentId: string, stimulus: string, strength: number) => boolean;
 }
@@ -40,7 +40,6 @@ export interface WorldOptions {
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
 
 export { atNames } from "./society-world-targets.ts";
-
 export function createWorld(options: WorldOptions) {
   const { view, seed } = options;
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
@@ -165,7 +164,9 @@ export function createWorld(options: WorldOptions) {
       agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) {
-        log("arrive", { agent: id, place: now, ...(agent.spot && { spot: agent.spot, room: roomOf(id) ?? agent.spot }) });
+        const room = agent.spot && (roomOf(id) ?? agent.spot);
+        log("arrive", { agent: id, place: now, ...(room && { spot: agent.spot, room }) });
+        if (room) options.onSpot?.(id, now, room);
         if (previous.size > 0) {
           options.wake(id, "arrived");
           for (const [otherId] of state) if (otherId !== id && !isSleeping(otherId) && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
