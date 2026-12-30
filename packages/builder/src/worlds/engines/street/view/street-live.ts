@@ -349,9 +349,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, looks.periodOutfit?.(id))) };
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
-          crowdAt: layer.frame.crowd?.at,
-          parkedAt: layer.frame.parkedAt,
-          flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
+          crowdAt: layer.frame.crowd?.at, parkedAt: layer.frame.parkedAt, flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
           seed: project.id, map, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, library: !!library, ...road,
         }, visibleGroundBounds(camera, ROAD_Y + (map?.hasTerrain ? camera.perspective ? map.groundOffset(camera.perspective.eye[0]!, camera.perspective.eye[2]!) : map.maxGroundOffset * .5 : 0), map?.hasTerrain && !camera.perspective ? 48 : 16), road.tick, scale, architecture)
         : vehicleTraffic;

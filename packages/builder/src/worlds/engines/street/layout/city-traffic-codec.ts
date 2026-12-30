@@ -9,7 +9,7 @@ import {
 } from "./city-traffic-format.ts";
 import type { TrafficPlace, TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
-import { roadLaneOffset } from "./street-road-curves.ts";
+import { HALF_STEP, roadLaneOffset } from "./street-road-curves.ts";
 import { sideStreetShare } from "./through-traffic.ts";
 
 export interface TrafficRoadNode { readonly index: number; readonly at: Point3; readonly heading: number }
@@ -234,6 +234,8 @@ export interface SessionTrafficRoadMeta {
   readonly signalNodes?: Readonly<Record<number, number>> | undefined;
   /** "1" for each link of a side street, and how much through traffic one takes beside a main street. */
   readonly sides?: string | undefined; readonly sideShare?: number | undefined;
+  /** How wide each link's carriageway is without its cycle lanes: half of it, a base 36 digit a link (`HALF_STEP`). */
+  halves?: string | undefined;
 }
 
 /** Packs road geometry, per-link lane offsets and local norms into compact session settings metadata. */
@@ -245,11 +247,13 @@ export function packSessionTrafficRoad(
 ): SessionTrafficRoadMeta {
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const flatNodes: number[] = [], flatLinks: number[] = [], flatOffsets: number[] = [];
+  let halves = "";
   for (const node of plan.nodes) flatNodes.push(round2(node.at[0]), round2(node.at[2]));
   for (const link of plan.links) {
     flatLinks.push(link.from, link.to);
     const half = link.half ?? (link.section.startsWith("rm/") ? link.lanes * 0.65 : link.oneway ? 0.75 : 1.05);
     flatOffsets.push(round2(roadLaneOffset(half, link.lanes, link.oneway, residentScale)));
+    halves += Math.min(35, Math.floor(half / HALF_STEP + 1e-6)).toString(36);
   }
   const signalNodes: Record<number, number> = {};
   for (let i = 0; i < plan.signals.length; i++) signalNodes[plan.signals[i]!.node] = i;
@@ -257,6 +261,7 @@ export function packSessionTrafficRoad(
     nodes: flatNodes.join(","),
     links: flatLinks.join(","),
     offsets: flatOffsets.join(","),
+    halves,
     kerbRadiusU: round2(kerbRadiusU),
     mergeTaperRatio: round2(mergeTaperRatio),
     sides: plan.links.map((link) => (link.section.startsWith("rm/") ? 0 : 1)).join(""),

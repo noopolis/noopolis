@@ -115,8 +115,8 @@ function hideFlowCar(
   }, 0, true);
 }
 
-/** Hands off released queue cars and departing police/tow/car1 into RoadDrivers at exact stopped positions. */
-export function stepAccidentDepart(
+/** Enters newly released queue cars and departing police/tow/car1 into RoadDrivers at exact stopped positions. */
+export function enterAccidentDepart(
   drivers: RoadDrivers,
   view: ViewRoadTraffic,
   signals: readonly RoadSignalTiming[],
@@ -145,7 +145,7 @@ export function stepAccidentDepart(
       redAhead(route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, spd),
     );
     const drive: Drive = {
-      id: q.id, place: q.place, length: route.length, pace: q.pace,
+      id: q.id, place: q.place, length: route.length, pace: q.pace, routeIdx: q.routeIndex,
       long: size.length * dm, wide: size.width * dm, metre: dm, tickSeconds, open, at, red,
     };
     const dist = Math.max(0, Math.min(route.length - 0.1, q.dist)), spot = at(dist);
@@ -167,7 +167,7 @@ export function stepAccidentDepart(
       redAhead(route, signals, d, roadTick, scale, spd),
       redAhead(route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, spd),
     );
-    const drive: Drive = { id: spec.id, place: spec.startDist, length: route.length, pace, long, wide, metre: dm, tickSeconds, open: true, at, red };
+    const drive: Drive = { id: spec.id, place: spec.startDist, length: route.length, pace, routeIdx: spec.routeIndex, long, wide, metre: dm, tickSeconds, open: true, at, red };
     // At high fast-forward (60x), sim seconds outpace roadTick; clear an earlier car1 if tow would spawn on top of it.
     if (spec.kind === "tow") {
       for (const [uid, u] of state.units) {
@@ -185,7 +185,19 @@ export function stepAccidentDepart(
     drivers.enter(drive, spec.startDist, false, 0, true);
     state.units.set(spec.id, { spec, route, pace, long, wide, at, lastDist: spec.startDist, done: false });
   }
+}
 
+/** Advances active departing units in RoadDrivers after buses and cyclists are registered. */
+export function advanceAccidentDepart(
+  drivers: RoadDrivers,
+  view: ViewRoadTraffic,
+  signals: readonly RoadSignalTiming[],
+  roadTick: number,
+  tickSeconds: number,
+  scale: number,
+): void {
+  const state = stateOf(drivers);
+  const dm = metres(1) * scale;
   for (const [id, unit] of state.units) {
     if (unit.done) continue;
     const red = (d: number, spd: number) => Math.min(
@@ -195,7 +207,7 @@ export function stepAccidentDepart(
     const lead = Math.min(unit.pace * 1.5, unit.route.length * 0.25);
     const place = (unit.lastDist + lead) % unit.route.length;
     const car = drivers.drive({
-      id, place, length: unit.route.length, pace: unit.pace,
+      id, place, length: unit.route.length, pace: unit.pace, routeIdx: unit.spec.routeIndex,
       long: unit.long, wide: unit.wide, metre: dm, tickSeconds, open: true, at: unit.at, red,
     });
     if (!car || car.hidden || car.dist >= unit.route.length - 0.35 || car.dist < unit.lastDist - 4) {
@@ -212,6 +224,15 @@ export function stepAccidentDepart(
       unit.lastDist = car.dist;
     }
   }
+}
+
+export function stepAccidentDepart(
+  drivers: RoadDrivers, view: ViewRoadTraffic, signals: readonly RoadSignalTiming[], roadTick: number,
+  tickSeconds: number, scale: number, units: readonly DepartUnitSpec[], queues: readonly QueueHandoffSpec[],
+  reserved: Set<string>, firstStep: boolean,
+): void {
+  enterAccidentDepart(drivers, view, signals, roadTick, tickSeconds, scale, units, queues, reserved, firstStep);
+  advanceAccidentDepart(drivers, view, signals, roadTick, tickSeconds, scale);
 }
 
 /** Emits interpolated poses for all departing police, tow trucks (+ loaded Car 0), and Car 1 still driving to route end. */

@@ -3,32 +3,20 @@
 // session's road links, places only the unrecorded count (`flows.byProfile[mode] - recorded[mode]`),
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
 import { ROAD_Y } from "./city-map-levels.ts";
-import type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
-import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
-import { behindRed, queuedDistance, redAhead, type RoadSignalTiming, type RouteSignalStop } from "./street-signal-queue.ts";
+import { sampleSmoothedLaneCurve } from "./street-road-curves.ts";
+import { buildContinuousRoadRoutes, buildLegacyRoadRoutes, type RoadDriveSide, type ViewRoadRoute } from "./street-route-loops.ts";
+import { behindRed, queuedDistance, redAhead, type RoadSignalTiming } from "./street-signal-queue.ts";
 export type { RoadSignalTiming, RouteSignalStop } from "./street-signal-queue.ts";
+export { buildContinuousRoadRoutes as buildRoadRoutes, buildLegacyRoadRoutes, type RoadDriveSide, type ViewRoadRoute };
 import { SIM_STEP, type Drive, type RoadDrivers } from "./street-car-following.ts";
+import type { RoadRoom, Room } from "./street-road-room.ts";
 import { throughRoads, type ThroughRoads } from "./through-traffic.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { metres, routeMotion, VEHICLE_SIZES, type VehicleMotion } from "../../../shared/layout/index.ts";
 
-export type RoadDriveSide = "left" | "right";
 export type RoadSignalPhase = "green" | "amber" | "red";
-
-export interface ViewRoadRoute {
-  readonly index: number;
-  readonly points: Float32Array;
-  readonly cumLen: Float32Array;
-  readonly headings?: Float32Array | undefined;
-  readonly length: number;
-  // Its length as through traffic takes it: a side street counts by its share.
-  readonly busy: number;
-  readonly open?: boolean | undefined;
-  readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number;
-  readonly signals: readonly RouteSignalStop[];
-}
 
 export interface FlowVehiclePose {
   readonly id: string; readonly vehicleId: string; readonly mode: "car" | "van" | "taxi";
@@ -79,89 +67,6 @@ export function signalPhaseAt(signal: RoadSignalTiming, tick: number): RoadSigna
 export function laneOffsetXZ(heading: number, driveSide: RoadDriveSide, scale: number): readonly [number, number] {
   const offset = 0.56 * scale * (driveSide === "left" ? -1 : 1);
   return [-Math.sin(heading) * offset, Math.cos(heading) * offset];
-}
-
-/** Chains the session's directed road links into continuous C1-smoothed lane routes with signal stops. */
-export function buildRoadRoutes(
-  road: SessionTrafficRoadMeta | undefined, driveSide: RoadDriveSide = "right", scale = 0.7,
-): { routes: ViewRoadRoute[]; totalLength: number } {
-  if (!road || !road.nodes || !road.links) return { routes: [], totalLength: 0 };
-  const rawNodes = road.nodes.split(",").map(Number);
-  const rawLinks = road.links.split(",").map(Number);
-  const rawOffsets = road.offsets ? road.offsets.split(",").map(Number) : undefined;
-  if (rawNodes.length < 4 || rawLinks.length < 2) return { routes: [], totalLength: 0 };
-  const nodeCount = Math.floor(rawNodes.length / 2), edgeCount = Math.floor(rawLinks.length / 2);
-  const defaultOff = 0.56 * scale, kerbRadiusU = road.kerbRadiusU ?? 1.875, mergeTaperRatio = road.mergeTaperRatio ?? 4.5;
-  const outEdges: number[][] = Array.from({ length: nodeCount }, () => []);
-  const inDeg = new Int32Array(nodeCount), edgeFrom = new Int32Array(edgeCount), edgeTo = new Int32Array(edgeCount);
-  const edgeOff = new Float32Array(edgeCount);
-  for (let e = 0; e < edgeCount; e++) {
-    const f = rawLinks[e * 2]!, t = rawLinks[e * 2 + 1]!;
-    if (f < 0 || f >= nodeCount || t < 0 || t >= nodeCount || f === t) continue;
-    edgeFrom[e] = f; edgeTo[e] = t;
-    const o = rawOffsets?.[e];
-    edgeOff[e] = o !== undefined && Number.isFinite(o) ? o : defaultOff;
-    outEdges[f]!.push(e); inDeg[t]!++;
-  }
-
-  const used = new Uint8Array(edgeCount);
-  const routes: ViewRoadRoute[] = [];
-  let totalLength = 0;
-
-  const pushRoute = (nodeSeq: readonly number[], edgeSeq: readonly number[]): void => {
-    if (nodeSeq.length < 2) return;
-    const coords: [number, number][] = nodeSeq.map((n) => [rawNodes[n * 2]!, rawNodes[n * 2 + 1]!]);
-    const curve = buildSmoothedLaneCurve(coords, edgeSeq.map((e) => edgeOff[e]!), driveSide, kerbRadiusU, mergeTaperRatio);
-    if (!curve || curve.length < 4) return;
-    let way = 0, busy = 0;
-    for (let i = 0; i < edgeSeq.length; i++) {
-      const [a, b] = [coords[i]!, coords[i + 1]!], piece = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      way += piece;
-      busy += piece * (road.sides?.[edgeSeq[i]!] === "1" ? road.sideShare ?? 1 : 1);
-    }
-    const stops: RouteSignalStop[] = [];
-    for (let i = 0; i < nodeSeq.length; i++) {
-      const sigIdx = road.signalNodes?.[nodeSeq[i]!], dist = curve.nodeDist[i] ?? 0;
-      if (sigIdx !== undefined && dist > 2.5) stops.push({ dist, signalIdx: sigIdx });
-    }
-    const pLen = curve.points.length;
-    const open = pLen >= 4 && Math.hypot(curve.points[0]! - curve.points[pLen - 2]!, curve.points[1]! - curve.points[pLen - 1]!) > .5;
-    routes.push({
-      index: routes.length, points: curve.points, cumLen: curve.cumLen, headings: curve.headings,
-      length: curve.length, busy: curve.length * busy / Math.max(1e-6, way), open,
-      minX: curve.minX, maxX: curve.maxX, minZ: curve.minZ, maxZ: curve.maxZ, signals: stops,
-    });
-    totalLength += curve.length;
-  };
-
-  const traceEdge = (startEdge: number): void => {
-    used[startEdge] = 1;
-    const seq = [edgeFrom[startEdge]!, edgeTo[startEdge]!], edges = [startEdge], visitedNodes = new Set<number>(seq);
-    let prevNode = seq[0]!, curNode = seq[1]!;
-    for (let hop = 0; hop < 80; hop++) {
-      const px = rawNodes[prevNode * 2]!, pz = rawNodes[prevNode * 2 + 1]!;
-      const cx = rawNodes[curNode * 2]!, cz = rawNodes[curNode * 2 + 1]!, h1 = Math.atan2(cz - pz, cx - px);
-      let bestEdge = -1, bestDot = -0.25;
-      for (const e of outEdges[curNode]!) {
-        if (used[e]) continue;
-        const nxt = edgeTo[e]!;
-        if (nxt === prevNode) continue;
-        const dot = Math.cos(Math.atan2(rawNodes[nxt * 2 + 1]! - cz, rawNodes[nxt * 2]! - cx) - h1);
-        if (dot > bestDot) { bestDot = dot; bestEdge = e; }
-      }
-      if (bestEdge < 0) break;
-      const nxt = edgeTo[bestEdge]!;
-      used[bestEdge] = 1; seq.push(nxt); edges.push(bestEdge);
-      if (visitedNodes.has(nxt)) break;
-      visitedNodes.add(nxt); prevNode = curNode; curNode = nxt;
-    }
-    pushRoute(seq, edges);
-  };
-
-  // Trace from junctions/terminals first so long arterial chains form cleanly, then remaining loops.
-  for (let e = 0; e < edgeCount; e++) if (!used[e] && (inDeg[edgeFrom[e]!]! !== 1 || outEdges[edgeFrom[e]!]!.length !== 1)) traceEdge(e);
-  for (let e = 0; e < edgeCount; e++) if (!used[e]) traceEdge(e);
-  return { routes, totalLength };
 }
 
 /** Stateless, continuous position along `route` that queues at red signals (street-signal-queue.ts). */
@@ -217,12 +122,30 @@ export function routeCounts(routes: readonly ViewRoadRoute[], totalLength: numbe
   return counts;
 }
 
+/** The room along a route, in steps of one unit, for the widest car: from just behind it to a few metres ahead. */
+const roomTables = new WeakMap<ViewRoadRoute, Float32Array>();
+function roomAlong(route: ViewRoadRoute, room: RoadRoom, driveSide: RoadDriveSide, scale: number): (dist: number) => Room {
+  const steps = Math.ceil(route.length) + 1, known = roomTables.get(route), table = known ?? new Float32Array(steps * 4).fill(NaN);
+  if (!known) roomTables.set(route, table);
+  const { length, width } = VEHICLE_SIZES.van, long = metres(length) * scale / 2, wide = metres(width) * scale / 2, out: [number, number, number, number] = [0, 0, 0, 0];
+  return (dist) => {
+    out[0] = out[2] = -Infinity; out[1] = out[3] = Infinity;
+    for (let k = Math.max(0, Math.floor(dist)); k < steps && k <= dist + 4; k++) {
+      if (Number.isNaN(table[k * 4]!)) { const [x, , z, h] = sampleRoadRoute(route, Math.min(k, route.length), driveSide, scale); table.set(room(x, z, h, long, wide), k * 4); }
+      for (let j = 0; j < 4; j++) out[j] = j % 2 ? Math.min(out[j]!, table[k * 4 + j]!) : Math.max(out[j]!, table[k * 4 + j]!);
+    }
+    return out;
+  };
+}
+
 /** The through traffic of a moment: the session's tick, and how many road ticks go by in one of it. */
 export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number; readonly seconds?: number }
 /** Warm-up and external-obstacle hook passed from road placement when drivers are active. */
 export interface FlowWarmUp {
-  readonly jumped?: boolean | undefined; readonly reserved?: ReadonlySet<string> | undefined;
-  readonly block?: ((includeStatic: boolean, includeMoving: boolean, roadTick: number) => void) | undefined;
+  readonly jumped?: boolean | undefined;
+  readonly room?: RoadRoom | undefined;
+  readonly reserved?: ReadonlySet<string> | undefined;
+  readonly block?: ((includeStatic: boolean, includeMoving: boolean, roadTick: number, fresh: boolean) => void) | undefined;
 }
 export const THROUGH_SLOTS = 10_000;
 const NO_RED = (): number => Infinity;
@@ -289,6 +212,35 @@ export function visibleFlowVehicles(
   }
 
   const bounded = maxX - minX < 1e5 && maxZ - minZ < 1e5;
+  const inNoPop = (x: number, z: number): boolean => bounded && x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+  const routeAtCache = new Map<number, (d: number) => [number, number, number, number]>();
+  const hopCache = new Map<number, ((over: number, fromX: number, fromZ: number) => { route: number; dist: number; spot: [number, number, number, number] } | null) | undefined>();
+  const samplerOf = (r: ViewRoadRoute): ((d: number) => [number, number, number, number]) => {
+    let fn = routeAtCache.get(r.index);
+    if (!fn) { fn = (d: number) => sampleRoadRoute(r, d, driveSide, scale); routeAtCache.set(r.index, fn); }
+    return fn;
+  };
+  const roomCache = new Map<number, (dist: number) => Room>();
+  const roomOf = (r: ViewRoadRoute): ((dist: number) => Room) | undefined => {
+    if (!warm?.room) return undefined;
+    let fn = roomCache.get(r.index);
+    if (!fn) roomCache.set(r.index, (fn = roomAlong(r, warm.room, driveSide, scale)));
+    return fn;
+  };
+  const isOpenRoute = (r: ViewRoadRoute): boolean =>
+    r.open ?? Math.hypot(r.points[0]! - r.points[r.points.length - 2]!, r.points[1]! - r.points[r.points.length - 1]!) > .5;
+  const hopOf = (r: ViewRoadRoute) => {
+    if (!r.next) return undefined;
+    if (hopCache.has(r.index)) return hopCache.get(r.index);
+    const tgt = routes[r.next.route], baseD = r.next.dist;
+    const fn = tgt ? (over: number, fromX: number, fromZ: number) => {
+      const atTgt = samplerOf(tgt), p0 = atTgt(baseD);
+      const dist = Math.min(tgt.length - .05, baseD + Math.max(0, over - Math.hypot(p0[0] - fromX, p0[2] - fromZ)));
+      return { route: tgt.index, dist, spot: atTgt(dist) };
+    } : undefined;
+    hopCache.set(r.index, fn);
+    return fn;
+  };
   const readDrive: { id: string; place: number; length: number; pace: number; long: number; wide: number; metre: number; tickSeconds: number; open: boolean; at: (d: number) => [number, number, number, number]; red: () => number } = {
     id: "", place: 0, length: 1, pace: 1, long: 1, wide: 1, metre: driverMetre, tickSeconds, open: false, at: () => [0, ROAD_Y, 0, 0], red: NO_RED,
   };
@@ -299,21 +251,24 @@ export function visibleFlowVehicles(
       for (let n = 0; n < count; n++) {
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer, id = `flow/${mode}/${route.index}/${k}`;
         if (warm?.reserved?.has(id)) continue;
-        const read = drivers!.read(id, route.length, open, at);
+        const activeIdx = drivers!.routeOf?.(id), hopped = activeIdx !== undefined && activeIdx !== route.index;
+        const active = hopped ? (routes[activeIdx] ?? route) : route;
+        const activeOpen = hopped ? isOpenRoute(active) : open, activeAt = hopped ? samplerOf(active) : at;
+        const read = drivers!.read(id, active.length, activeOpen, activeAt);
         if (!read || read.hidden || read.x < minX || read.x > maxX || read.z < minZ || read.z > maxZ) continue;
         // Notify any wrapper around drivers.drive (such as verification harnesses) of the emitted car's dist.
-        Object.assign(readDrive, { id, place: read.dist, length: route.length, pace: speed, long, wide, open, at });
+        Object.assign(readDrive, { id, place: read.dist, length: active.length, pace: speed, long, wide, open: activeOpen, at: activeAt });
         const car = drivers!.drive(readDrive) ?? read;
-        if (passer >= 0) {
+        if (passer >= 0 && !hopped) {
           const slotAt = wrap(flowSlot(basePhase, k) * route.length + renderTick * speed, route.length);
           const come = slotAt + (car.dist > slotAt + 1e-3 ? route.length : 0);
-          if (passer >= passers!.since(through!.tick - come / speed / through!.pace)[route.index]!) continue;
+          if (passer >= passers!.since(through!.tick - come / speed / through!.pace)[route.index]! && !inNoPop(car.x, car.z)) continue;
         }
-        const stands = car.speed < .05 * speed, alpha = routeEndFade(route, car.dist, speed);
+        const stands = car.speed < .05 * speed, alpha = active.next ? 1 : routeEndFade(active, car.dist, speed);
         if (alpha <= 0) continue;
         const driven = { ...car };
         const travelAt = (t: number): number => { const ago = t - renderTick; return driven.travel + driven.speed * ago + driven.accel * ago * Math.max(0, ago) / 2; };
-        const headingAt = (t: number): number => sampleRoadRoute(route, wrap(t, route.length), driveSide, scale)[3];
+        const headingAt = (t: number): number => sampleRoadRoute(active, wrap(t, active.length), driveSide, scale)[3];
         out.push({
           id, vehicleId: id, mode, at: [car.x, ROAD_Y, car.z], heading: car.heading, scale, moving: !stands, waiting: stands, architecture,
           ...(alpha < 1 && { alpha }), motion: () => routeMotion(travelAt, headingAt, { tick: renderTick, tickSeconds, metre: motionMetre }, stands),
@@ -322,7 +277,7 @@ export function visibleFlowVehicles(
     }
   };
 
-  const stepAt = (tick: number, emit: boolean): void => {
+  const stepAt = (tick: number, emit: boolean, warming = false): void => {
     const pad = emit ? 0 : DRIVER_MARGIN, x0 = minX - pad, x1 = maxX + pad, z0 = minZ - pad, z1 = maxZ + pad;
     const sessionTick = through ? through.tick - (renderTick - tick) / through.pace : tick, strict = Boolean(drivers);
     for (let w = 0; w < work.length; w++) {
@@ -330,21 +285,25 @@ export function visibleFlowVehicles(
       for (let n = 0; n < count; n++) {
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer, id = `flow/${mode}/${route.index}/${k}`;
         if (warm?.reserved?.has(id)) continue;
+        const activeIdx = drivers?.routeOf?.(id), hopped = activeIdx !== undefined && activeIdx !== route.index;
+        const active = hopped ? (routes[activeIdx] ?? route) : route;
         const slot = flowSlot(basePhase, k) * route.length, baseRaw = slot + tick * speed;
         if (!emit && drivers && bounded && route.length > 60 && !drivers.has(id)) {
           const rough = at(wrap(baseRaw, route.length));
           if (rough[0] < x0 - 40 || rough[0] > x1 + 40 || rough[2] < z0 - 40 || rough[2] > z1 + 40) continue;
         }
-        const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, tick, speed, scale, density, tickSeconds, strict);
+        const { dist: baseDist, waiting } = hopped ? { dist: 0, waiting: false } : signalControlledDistance(baseRaw, route, signals, tick, speed, scale, density, tickSeconds, strict);
+        const activeAt = hopped ? samplerOf(active) : at, activeOpen = hopped ? isOpenRoute(active) : open;
         const drive: Drive | undefined = drivers && {
-          id, place: baseDist, length: route.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open, at,
-          red: (d, spd) => Math.min(redAhead(route, signals, d, tick, scale, spd), redAhead(route, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
+          id, place: baseDist, length: active.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open: activeOpen,
+          routeIdx: active.index, freeFlow: hopped, at: activeAt, hop: hopOf(active), room: roomOf(active),
+          red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
         };
         let car = drive && drivers!.drive(drive);
-        if (passer >= 0) {
+        if (passer >= 0 && !hopped) {
           const slotAt = wrap(baseRaw, route.length), refDist = car ? car.dist : baseDist;
           const come = slotAt + (refDist > slotAt + 1e-3 ? route.length : 0);
-          if (passer >= passers!.since(sessionTick - come / speed / through!.pace)[route.index]!) continue;
+          if (passer >= passers!.since(sessionTick - come / speed / through!.pace)[route.index]! && !(car && !car.hidden && !warming && inNoPop(car.x, car.z))) continue;
         }
         const attempts = !car && (accept || drivers) ? 16 : 1;
         for (let attempt = 0; attempt < attempts; attempt++) {
@@ -352,6 +311,7 @@ export function visibleFlowVehicles(
           if (!car && drivers) dist = behindRed(route, signals, dist, tick, scale);
           const spot = car ? null : at(dist), x = car ? car.x : spot![0], z = car ? car.z : spot![2], heading = car ? car.heading : spot![3];
           if (x < x0 || x > x1 || z < z0 || z > z1) { if (attempt === 0) break; continue; }
+          if (!car && drive && !warming && inNoPop(x, z)) { drivers!.enter(drive, dist, true); break; }
           const blocked = !car && (drivers ? !drivers.free(x, z, heading, long, wide, .16 * driverMetre) : Boolean(accept && !accept(x, z, heading, mode)));
           if (blocked) { if (drive && attempt === attempts - 1) drivers!.enter(drive, 0, true); continue; }
           car ??= drive && drivers!.enter(drive, dist, false);
@@ -386,8 +346,8 @@ export function visibleFlowVehicles(
       for (let t = start; t <= target + 1e-9; t += SIM_STEP) {
         const atTick = Math.round(t * 1000) / 1000, first = t === start;
         drivers.begin(atTick, !first, fresh);
-        warm?.block?.(first, !fresh || atTick >= target - 4 - 1e-9, atTick);
-        stepAt(atTick, false);
+        warm?.block?.(first, !fresh || atTick >= target - 4 - 1e-9, atTick, fresh);
+        stepAt(atTick, false, fresh);
       }
       drivers.cover(bounds);
     }

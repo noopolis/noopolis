@@ -20,6 +20,9 @@ export interface SmoothedLaneCurve {
 
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Scene units of half a carriageway in one step of the session road data's `halves`. */
+export const HALF_STEP = .1;
+
 /**
  * Computes the unsigned lateral offset (in scene units) from a carriageway's centreline to the
  * driving lane centre for a motor vehicle at `scale`. Single-lane one-way streets stay centred (0);
@@ -153,6 +156,7 @@ export function buildSmoothedLaneCurve(
   driveSide: CurveDriveSide,
   kerbRadiusU = 1.875,
   mergeTaperRatio = 4.5,
+  nodesByLength = false,
 ): SmoothedLaneCurve | null {
   const n = nodeCoords.length;
   if (n < 2) return null;
@@ -326,10 +330,11 @@ export function buildSmoothedLaneCurve(
     }
 
     const segEndDist = runningDist;
-    // Fill nodeDist linearly for any coalesced interior nodes on this straight segment.
+    // Fill nodeDist (evenly for old recordings, else where each node lies) for any coalesced interior nodes on this straight segment.
     const spanNodes = Math.max(1, seg.endNode - seg.startNode);
     for (let ni = seg.startNode + 1; ni < seg.endNode; ni++) {
-      nodeDist[ni] = segStartDist + ((segEndDist - segStartDist) * (ni - seg.startNode)) / spanNodes;
+      const [px, pz] = nodeCoords[ni]!, along = (px - sx) * seg.ux + (pz - sz) * seg.uz;
+      nodeDist[ni] = segStartDist + (nodesByLength ? Math.max(0, Math.min(segEndDist - segStartDist, along)) : ((segEndDist - segStartDist) * (ni - seg.startNode)) / spanNodes);
     }
 
     if (nextCorner) {

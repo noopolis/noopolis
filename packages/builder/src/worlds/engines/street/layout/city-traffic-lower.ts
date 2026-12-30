@@ -19,17 +19,18 @@ import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
+import { kerbSpots } from "./city-parked-kerb.ts";
 import { accidentSections, packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
 import { roadsideObstacles } from "./street-accident-obstacles.ts";
-import { buildRoadRoutes } from "./street-traffic-routes.ts";
+import { buildLegacyRoadRoutes, buildRoadRoutes } from "./street-traffic-routes.ts";
 import { vehiclesByHour } from "./through-traffic.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
-  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly [number, number, number, number][];
+  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly (readonly [number, number, number, number])[];
 }
 
 export interface SessionTrafficSignalMeta {
@@ -112,7 +113,7 @@ function bindMissingPlaces(world: LowerTrafficWorld, session: LowerTrafficSessio
 export function installCityRoadTraffic(
   project: Society, world: LowerTrafficWorld, session: LowerTrafficSession,
   behavior: BehaviorSettings | undefined, residentScale: number, streets?: TrafficLocate,
-  gatewayAliases?: ReadonlyMap<string, string>,
+  gatewayAliases?: ReadonlyMap<string, string>, legacy = false,
 ): boolean {
   const city = cityOfProject(project);
   // The personal transport package decides which private vehicles run and how; vans and taxis always do.
@@ -128,22 +129,14 @@ export function installCityRoadTraffic(
   bindMissingPlaces(world, session, streets, nav.nodes, existingWalkNodes);
 
   const placeCoords: Point2[] = [];
-  for (const place of Object.values(world.places ?? {})) {
-    const p = typeof place.at === "number" ? nav.nodes[place.at] : undefined;
-    if (p && p.length >= 3) placeCoords.push([p[0]!, p[2]!]);
-  }
+  for (const place of Object.values(world.places ?? {})) { const p = typeof place.at === "number" ? nav.nodes[place.at] : undefined; if (p && p.length >= 3) placeCoords.push([p[0]!, p[2]!]); }
   const stopObstacles = collectCityStopObstacles(streets?.city);
   const plan = buildCityRoadTrafficPlan(map, city, behavior, placeCoords, stopObstacles, residentScale);
   if (!plan || !plan.parking.length) return false;
   const { profile: demand, atHome: carAtHome, shared: sharedCars } = carDemand(plan.profile, vehicles);
-
   world.places ??= {};
-  const homeCurbNodes = new Set<number>();
-
-  const linked = new Set<string>();
-  for (const [from, to] of nav.links) {
-    if (typeof from === "number" && typeof to === "number") linked.add(`${from}>${to}`);
-  }
+  const homeCurbNodes = new Set<number>(), linked = new Set<string>();
+  for (const [from, to] of nav.links) if (typeof from === "number" && typeof to === "number") linked.add(`${from}>${to}`);
 
   // 2. Append pruned directed road network nodes and class-tagged road links.
   const roadOffset = nav.nodes.length;
@@ -228,13 +221,12 @@ export function installCityRoadTraffic(
   session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
   // Through traffic does not follow what the residents choose, but a city without cars has none.
-  const { routes } = buildRoadRoutes(session.trafficRoad);
-  const busy = routes.reduce((sum, route) => sum + route.busy, 0);
+  // Their number follows the streets one by one, not how the routes join them.
+  const { routes } = buildRoadRoutes(session.trafficRoad, plan.profile.driveSide);
+  const busy = buildLegacyRoadRoutes(session.trafficRoad, plan.profile.driveSide).routes.reduce((sum, route) => sum + route.busy, 0);
   if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
-  if (session.vehiclesByHour && project.liveSession?.accidents) {
-    const lanes = plan.profile.driveSide === "left" ? buildRoadRoutes(session.trafficRoad, "left").routes : routes;
-    session["accidents"] = { ...accidentSections(plan, map), obstacles: roadsideObstacles(lanes, map) };
-  }
+  if (session.vehiclesByHour && project.liveSession?.accidents)
+    session["accidents"] = { ...accidentSections(plan, map), obstacles: roadsideObstacles(routes, map) };
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),
@@ -287,6 +279,15 @@ export function installCityRoadTraffic(
   for (const tp of plan.depots) if (registerTrafficPlace(tp) !== undefined) depotIds.push(tp.id);
   for (const tp of plan.taxiRanks) if (registerTrafficPlace(tp) !== undefined) rankIds.push(tp.id);
   if (!parkingIds.length) return false;
+  const doors = [...placeCoords, ...[...streets?.city.buildings?.values() ?? []].flatMap(({ entrance: at }): Point2[] => at && at.length > 2 ? [[at[0]!, at[2]!]] : [])];
+  // A run saved before the kerb places and street widths keeps the input it was recorded with.
+  if (legacy) delete session.trafficRoad.halves;
+  else {
+    const places = Object.values(session.trafficPlaces);
+    const busPaths = Object.values(world.services ?? {}).flatMap(({ mode, stops }) => mode === "bus" ? stops?.flatMap(({ path }) => path ? [path] : []) ?? [] : []);
+    const kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places, busPaths);
+    places.forEach((place, i) => { session.trafficPlaces![place.id] = { ...place, spots: kerbside[i]! }; });
+  }
 
   // 7. Declare Simfile 0.2 movement_profiles, access sets, policies and demand.
   const speedScale = worldUnitsPerMeter(residentScale);

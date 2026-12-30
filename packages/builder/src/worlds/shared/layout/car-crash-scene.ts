@@ -113,6 +113,7 @@ export type RecoveryGear = { kind: "triangle" } | {
 };
 /** A vehicle, its occupants and the fragments of one collision. */
 export interface CrashAppearance {
+  readonly crashId?: number | undefined;
   readonly pose: CrashPose;
   readonly body: CarBody;
   readonly dents: Crash["cars"][number]["wreck"];

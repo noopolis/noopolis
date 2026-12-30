@@ -1,4 +1,5 @@
 // Shared by the street placement pass and the accident reader that loads on first approach.
+import type { RoadRoom } from "./street-road-room.ts";
 import type { ViewRoadRoute } from "./street-traffic-routes.ts";
 
 export interface RoadTrafficPose {
@@ -49,4 +50,5 @@ export interface ViewRoadTraffic {
   readonly routes: readonly ViewRoadRoute[];
   readonly totalRouteLength: number;
   readonly laneOffsetAt?: (x: number, z: number, heading: number, fallbackScale: number) => number;
+  readonly roomAt?: RoadRoom | undefined;
 }

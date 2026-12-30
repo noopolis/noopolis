@@ -26,7 +26,7 @@ import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import { largeProfileMetro, smallProfileMetro } from "./metro-vehicles.ts";
 import { ratpBus, ratpMetro } from "./paris-vehicles.ts";
 import { jrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
-import { cityCar, cityCarColor, cityTaxi, cityVan, isBrakingState, roadVehicleStyleKey, trafficSignalPost } from "./city-road-vehicles.ts";
+import { cityCar, cityCarColor, cityTaxi, cityVan, isBrakingState, roadVehicleStyleKey, trafficSignalPost, vanStyle } from "./city-road-vehicles.ts";
 import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
 } from "./vehicle-interiors.ts";
@@ -219,7 +219,7 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   return mesh;
 }
 
-export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, roadVehicles?: RoadVehicleStyle, looks?: LiveLooks): TrafficInstance[] {
+export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, cityVehicles?: RoadVehicleStyle, looks?: LiveLooks): TrafficInstance[] {
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const given of poses) {
     const isRobotSit = given.sit && !given.dressed && (!looks || looks(given.id ?? "") === "robot" && !looks.character?.(given.id ?? ""));
@@ -236,7 +236,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (rides.has(here)) continue;
       rides.add(here);
     }
-    const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId));
+    const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId)), roadVehicles = mode === "van" ? vanStyle(cityVehicles, id) : cityVehicles;
     let scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) * (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
     const poseArch = pose.architecture || architecture, road = mode === "drive" || mode === "van" || mode === "taxi", motion = pose.parked ? undefined : pose.motion?.();
     const motor = road || mode === "bus", braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = pose.damage?.pose.blink ? 2 : motor && motion ? motion.signal : 0;

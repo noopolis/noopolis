@@ -8,7 +8,7 @@ import { driversOnFoot } from "./street-accident-bystanders.ts";
 export { bystanders } from "./street-accident-bystanders.ts";
 import { lateralAt, passingLane, terrainDebrisY, terrainRoadY } from "./street-accident-clearance.ts";
 import {
-  collectDepartReserved, emitAccidentDepart, hasActiveDepart, isDepartOwned,
+  advanceAccidentDepart, collectDepartReserved, emitAccidentDepart, enterAccidentDepart, hasActiveDepart, isDepartOwned,
   resetAccidentDepart, stepAccidentDepart,
   type DepartUnitSpec, type QueueHandoffSpec,
 } from "./street-accident-depart.ts";
@@ -104,7 +104,10 @@ export function blockAccident(drivers: RoadDrivers, poses: readonly RoadTrafficP
   for (const p of poses) {
     const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
       : p.tow ? { length: .45, width: .65 } : roadVehicleSize(p.mode);
-    drivers.block(p.at![0]!, p.at![2]!, p.heading!, length * unit, width * unit, false, false, 0, true);
+    const body = p.damage?.body;
+    const l = body ? Math.max(length * unit, Math.max(body.nose, -body.tail) * 2 / U) : length * unit;
+    const w = body ? Math.max(width * unit, body.half * 2 / U) : width * unit;
+    drivers.block(p.at![0]!, p.at![2]!, p.heading!, l, w, false, false, 0, undefined, true);
   }
 }
 
@@ -179,7 +182,7 @@ export function accidentScene(
       const dents = made.cars[i]!.wreck, elapsed = t - made.rest - 4 - i * 1.2;
       const debrisY = terrainDebrisY(map, a.at[0], a.at[1]);
       const damage: CrashAppearance = {
-        pose: p, body: bodies[i]!, dents, right: view.driveSide === "left",
+        crashId: a.seed, pose: p, body: bodies[i]!, dents, right: view.driveSide === "left",
         ...(i && elapsed >= 0 && t < LEAVE - 2 && { driver: { id: "driver/" + dents.seed, elapsed, returningIn: LEAVE - 2 - t } }),
         ...(!i && elapsed >= 0 && !car0Boarded && {
           driver: { id: driver0Id, elapsed, ...(t >= HOOK + 10 && { board: { at: cabDoor, in: TOW - 0.8 - t } }) },
@@ -355,18 +358,24 @@ export function prepareAccidents(
   const initial = hasAcc ? accidentScene(view, road!, drive!.tick, dtSec, scale, map, drivers, renderTick) : undefined;
   if (initial) for (const id of initial.reserved) reserved.add(id);
   if (drivers) collectDepartReserved(drivers, reserved);
+  let lastScene: AccidentScene | undefined;
   return {
     reserved, initialReserved: initial?.reserved,
-    step(roadTick: number, firstStep: boolean) {
+    block(roadTick: number, firstStep: boolean) {
+      lastScene = undefined;
       if (!drivers || (!hasAcc && !hasActiveDepart(drivers))) return;
       const stepTick = drive ? drive.tick - (renderTick - roadTick) / drive.pace : roadTick;
-      const stepScene = hasAcc ? accidentScene(view, road!, stepTick, dtSec, scale, map, drivers, roadTick) : undefined;
-      if (stepScene) {
-        const handoff = new Set([...stepScene.departUnits.map(u => u.id), ...stepScene.queueHandoffs.map(q => q.id)]);
-        blockAccident(drivers, handoff.size ? stepScene.poses.filter(p => !p.id || !handoff.has(p.id)) : stepScene.poses, scale);
+      lastScene = hasAcc ? accidentScene(view, road!, stepTick, dtSec, scale, map, drivers, roadTick) : undefined;
+      if (lastScene) {
+        const handoff = new Set([...lastScene.departUnits.map(u => u.id), ...lastScene.queueHandoffs.map(q => q.id)]);
+        blockAccident(drivers, handoff.size ? lastScene.poses.filter(p => !p.id || !handoff.has(p.id)) : lastScene.poses, scale);
       }
-      stepAccidentDepart(drivers, view, view.signals, roadTick, tickSeconds, scale, stepScene?.departUnits ?? [], stepScene?.queueHandoffs ?? [], reserved, firstStep);
-      syncReserved(reserved, drivers, stepScene?.reserved);
+      enterAccidentDepart(drivers, view, view.signals, roadTick, tickSeconds, scale, lastScene?.departUnits ?? [], lastScene?.queueHandoffs ?? [], reserved, firstStep);
+    },
+    depart(roadTick: number) {
+      if (!drivers || (!hasAcc && !hasActiveDepart(drivers))) return;
+      advanceAccidentDepart(drivers, view, view.signals, roadTick, tickSeconds, scale);
+      syncReserved(reserved, drivers, lastScene?.reserved);
     },
     finish(bounds: readonly [number, number, number, number], flows: readonly { at: [number, number, number] }[]) {
       if (road && map?.hasTerrain) for (const f of flows) f.at[1] = terrainRoadY(map, f.at[0], f.at[2]);
