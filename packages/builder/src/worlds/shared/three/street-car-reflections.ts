@@ -130,6 +130,12 @@ vec3 carMirror(vec3 p, vec3 ray, float day, float blur){
   }
   vec3 sky=mix(carHorizon,carSky.rgb,smoothstep(.03,.85,ray.y));
   vec3 road=mix(vec3(.008,.008,.01),vec3(.16,.15,.145),day);
+  float dark=1.-day;
+  if(dark>0. && ray.y<-.02){
+    // After dusk the paving shows its pools of lamplight in the doors and sills.
+    vec2 foot=p.xz+ray.xz*min((p.y-lightFloor)/-ray.y,12.);
+    road+=nightLamp*(.12+.5*groundLamp(foot))*dark;
+  }
   // The sky shows through between the eaves. Its low, broad transition loses
   // definition near the sill, where dirt scatters the reflected light.
   vec3 horizon=mix(vec3(.004,.006,.009),vec3(.028,.033,.036),day);
@@ -140,7 +146,7 @@ vec3 carMirror(vec3 p, vec3 ray, float day, float blur){
     vec2 gap=abs(fract(vec2(bay,level))-.5);
     float pane=(1.-smoothstep(.15,.26,gap.x))*(1.-smoothstep(.21,.32,gap.y));
     float cornice=1.-smoothstep(.0,.09,abs(fract(level)-.1));
-    vec3 house=mix(vec3(.021,.022,.03),vec3(.24,.21,.19)+.13*cornice,day);
+    vec3 house=mix(vec3(.13,.12,.11),vec3(.24,.21,.19)+.13*cornice,day);
     float lit=step(.73,fract(sin(dot(floor(vec2(bay,level)),vec2(23.12,3.54)))*897.2));
     vec3 window=mix(vec3(.019,.024,.038)+lit*vec3(1.05,.61,.25),openSky*.08,day);
     result=mix(result,mix(house,window,pane),edge*(1.-smoothstep(16.,22.,range)));
@@ -186,7 +192,8 @@ void main() {`)
       vec3 reflected=carMirror(uCarEye-vViewPosition,ray,1.-uCarLight.w,blur);
       carReflection=mix(carReflection,reflected,local);
       float rim=pow(1.-saturate(dot(normal,v)),4.);
-      float coat=mix(.095,.135,carSky.w)+.36*rim;
+      // Lacquer gives back a 25th of the light. Among the dark tones of the night the eye sees that as a fifth.
+      float coat=mix(mix(.095,.135,carSky.w)+.36*rim,.22+.6*rim,uCarLight.w);
       // This is the single probe shared by every car on the street. Sky and paving reflect
       // at the top surface of clear lacquer, independently of the pigment underneath.
       if(carTint.a>.5){

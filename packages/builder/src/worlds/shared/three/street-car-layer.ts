@@ -21,6 +21,7 @@ import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } fro
 import { StreetDrivers } from "./street-car-drive.ts";
 import { CarStreet } from "./street-car-reflections.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
+import { RoadGlows } from "./road-glow.ts";
 
 interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null; count: number }
 
@@ -41,6 +42,7 @@ export class StreetCarLayer {
   private readonly mirrored = new Map<string, CarBatch>();
   readonly drivers = new StreetDrivers();
   private readonly street = new CarStreet();
+  private readonly glows;
   private readonly uniforms;
   private readonly body;
   private readonly glass;
@@ -62,6 +64,7 @@ export class StreetCarLayer {
   constructor(renderer?: WebGLRenderer, depth = { value: [1, 0, 0] }, night: StreetCarUniforms["night"] = {}) {
     this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, plate: { value: new Vector4(0, 0, 0, OWN_PLATES) }, depth, night, street: this.street.uniforms };
     this.shadowMat = carShadowMaterial(depth);
+    this.glows = new RoadGlows(depth);
     this.dayMap = renderer ? createStreetCarEnvMap(renderer) : null;
     this.nightMap = renderer ? createStreetCarNightMap(renderer) : null;
     this.body = streetCarMaterial(this.dayMap, this.uniforms, false);
@@ -221,12 +224,20 @@ export class StreetCarLayer {
       this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
       this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
       if (car.plain) plain.add(car);
+      if (car.moving && lighting.glow > 0) this.lamps(car, widthM, lengthM, lighting);
       drawn++;
     }
     this.drivers.vehicles.clear();
     this.keep(plain);
     if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls, trees); this.finish(this.batches, lighting, target); }
+    if (lighting.glows?.length) this.glows.emit(lighting.glows, this.uniforms.eye.value, lighting, target);
     return drawn;
+  }
+
+  // The head and tail lamps of a driving car on the road, among those of the trams and buses (vehicle-frame.ts).
+  private lamps({ at, yaw, scale, braking }: StreetCarPlacement, widthM: number, lengthM: number, lighting: SceneLighting): void {
+    const to = lengthM * scale / 2, turn = [Math.cos(yaw + Math.PI / 2), Math.sin(yaw + Math.PI / 2)], piece = { at, turn, from: -to, to, side: widthM * scale * .4 };
+    (lighting.glows ??= []).push({ ...piece, kind: "head" }, { ...piece, kind: "tail", power: braking ? 2 : 1 });
   }
 
   private keep(plain: ReadonlySet<StreetCarPlacement>): void {
@@ -299,6 +310,7 @@ export class StreetCarLayer {
 
   dispose(): void {
     this.disposed = true;
+    this.glows.dispose();
     for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch, true);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
     this.batches.clear(); this.mirrored.clear(); this.models.clear(); this.fetching.clear(); this.retryAt.clear();
