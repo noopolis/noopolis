@@ -185,7 +185,11 @@ describe("the eight verbs in a cafe", () => {
     const { world, tools } = await scene();
     const chat = tools("max").map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
     const decisions = decisionTools(chat, world.targets("max"));
-    expect(decisions.find((tool) => tool.name === "go")?.fields).toEqual([{ name: "to", options: ["table 1", "terrace 1", "Park"] }]);
+    expect(decisions.find((tool) => tool.name === "go")?.fields).toEqual([{ name: "to", options: ["table 1", "terrace 1", "Park", "with @dev", "Park with @dev"] }]);
+    const go = (to: string) => readDecision(JSON.stringify({ name: "go", arguments: { to } }), decisions);
+    expect(go("Park with @dev")).not.toBeNull();
+    expect(go("Park with @gus")).toBeNull();
+    expect(go("table 1 with @dev")).toBeNull();
     expect(decisions.find((tool) => tool.name === "hand")?.fields).toEqual([{ name: "item", options: ["cash 1", "cash 2", "cash 3", "cash 4"] }, { name: "to", options: ["@dev"] }]);
     expect(readDecision("{\"name\":\"use\",\"arguments\":{\"thing\":\"espresso machine\",\"action\":\"make flat white\"}}", decisions)).not.toBeNull();
     expect(readDecision("{\"name\":\"use\",\"arguments\":{\"thing\":\"chair\",\"action\":\"make flat white\"}}", decisions)).toBeNull();
