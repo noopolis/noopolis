@@ -32,6 +32,8 @@ export class LookPipeline {
   private loading = false;
   private failed = false;
   private arrived = -Infinity;
+  private nearAt = -Infinity;
+  private overviewTimer: ReturnType<typeof setTimeout> | undefined;
   private amount = 0;
   get surfaceAmount(): number { return this.amount; }
   get streaming(): boolean { return this.loading || (this.textures !== null && this.amount < 1); }
@@ -92,13 +94,28 @@ export class LookPipeline {
   /** Keep the film tone and base colours while the complete albedo and normal pair arrives. */
   texturesFor(look: RenderLook, view: ZoomView): DetailedTextures | null {
     if (look !== "detailed") { this.amount = 1; return null; }
+    const zoom = zoomDetail(this.renderer.domElement, view), now = performance.now();
+    if (zoom > 0) {
+      this.nearAt = now;
+      clearTimeout(this.overviewTimer); this.overviewTimer = undefined;
+    } else if (this.textures && !chosenLook()) {
+      if (now - this.nearAt >= 1500) { this.releaseTextures(); this.amount = 0; return null; }
+      this.overviewTimer ??= setTimeout(() => { this.overviewTimer = undefined; if (!this.disposed && !chosenLook()) this.releaseTextures(); }, 1500);
+    }
     if (!this.textures) {
-      if (!this.loading && !this.failed && zoomDetail(this.renderer.domElement, view)) void this.warmTextures(look, !chosenLook());
+      if (!this.loading && !this.failed && zoom) void this.warmTextures(look, !chosenLook());
       this.amount = 0;
       return null;
     }
-    this.amount = Math.min(1, (performance.now() - this.arrived) / 220);
+    this.amount = Math.min(1, (now - this.arrived) / 220);
     return this.textures;
+  }
+
+  private releaseTextures(): void {
+    clearTimeout(this.overviewTimer); this.overviewTimer = undefined;
+    this.textures?.dispose();
+    this.textures = null;
+    this.arrived = -Infinity;
   }
 
   /** Binds and clears the look's offscreen target (or the default canvas for "current") before scene drawing. */
@@ -149,7 +166,7 @@ export class LookPipeline {
 
   dispose(): void {
     this.disposed = true;
-    this.textures?.dispose();
+    this.releaseTextures();
     this.detailed?.dispose();
     this.pixel?.dispose();
     this.glow?.dispose();

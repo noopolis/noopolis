@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { pinLook, pinQuality } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { wearsLibrary } from "./library/index.ts";
+import { StreetPeople } from "./library/gate.ts";
 
 const loadDetails = vi.hoisted(() => vi.fn());
 vi.mock("./basis-details.ts", () => ({ loadDetails }));
@@ -65,4 +66,33 @@ it("a failed compressed pair loads the fallback only once, even when the camera 
   expect(pipeline.texturesFor("detailed", 2)).toBe(maps);
   expect(pipeline.texturesFor("detailed", 20)).toBe(maps);
   expect(fallback).toHaveBeenCalledTimes(1);
+});
+
+it("releases streamed detail textures after settling back at city overview in automatic mode", async t => {
+  const renderer = { domElement: {} } as WebGLRenderer;
+  const pipeline = new LookPipeline(renderer);
+  vi.stubGlobal("location", { search: "" });
+  pinQuality("high");
+  t.onTestFinished(() => { pinQuality(null); pinLook(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); pipeline.dispose(); });
+  let clock = 100;
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
+  const maps = { albedo: new DataArrayTexture(), normal: new DataArrayTexture(), dispose: vi.fn() };
+  loadDetails.mockResolvedValueOnce(maps);
+  expect(pipeline.texturesFor("detailed", 9)).toBeNull();
+  await vi.dynamicImportSettled();
+  await Promise.resolve();
+  expect(pipeline.texturesFor("detailed", 9)).toBe(maps);
+  clock += 2000;
+  expect(pipeline.texturesFor("detailed", 1)).toBeNull();
+  expect(maps.dispose).toHaveBeenCalledTimes(1);
+});
+
+it("disposes StreetPeople immediately when returning to city overview while keeping the 12s timer otherwise", () => {
+  const people = new StreetPeople();
+  const dispose = vi.fn();
+  people.use(() => ({ emit: () => false, dispose }));
+  people.away(true, false);
+  expect(dispose).not.toHaveBeenCalled();
+  people.away(true, true);
+  expect(dispose).toHaveBeenCalledTimes(1);
 });

@@ -1,9 +1,9 @@
 import { sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
-import { cityMapLoaded, loadCityMap } from "./city-map-data.ts";
+import { cityMapLoaded, loadCityMap, releaseCityMaps } from "./city-map-data.ts";
 import { offlineCityMapText, provideCityMapFiles } from "#city-maps";
-import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutPart } from "./city-map-layout.ts";
+import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, releaseMapLayout, type MapLayoutPart } from "./city-map-layout.ts";
 import { inOneStep, type WorkSteps } from "../../../core/index.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
 import { cityOfLayout } from "./city-registry.ts";
@@ -74,6 +74,8 @@ export const streetDataReady = (project: Society): boolean => {
 export const loadStreetData = async (project: Society): Promise<void> => {
   const city = cityOfLayout(sceneLayout(project));
   if (!city) return;
+  releaseMapLayout(city.id);
+  releaseCityMaps(city.id);
   if (isPaged(city)) await loadWorkingMap(city, project);
   await loadCityMap(city.id);
 };

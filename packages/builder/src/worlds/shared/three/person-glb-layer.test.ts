@@ -72,3 +72,19 @@ test("idle loaded characters release their GPU resources after 12 seconds unused
     vi.useRealTimers();
   }
 });
+
+test("idle loaded characters release immediately when leaving to city overview", () => {
+  const layer = new PersonLayer({ load: () => Promise.resolve(undefined), prepare: () => Promise.resolve() });
+  const clothesDispose = vi.fn();
+  const internal = layer as unknown as { loaded: Map<string, unknown> };
+  internal.loaded.set("test-char", {
+    character: { scene: { traverse: () => {} }, info: {} },
+    clothes: { dispose: clothesDispose, dress: () => {} },
+    clone: (s: unknown) => s,
+  });
+  layer.begin();
+  layer.emit([], lighting, 1, true);
+  assert.equal(clothesDispose.mock.calls.length, 1);
+  assert.equal(internal.loaded.size, 0);
+  layer.dispose();
+});

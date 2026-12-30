@@ -44,9 +44,9 @@ export class StreetPeople {
     if (this.timer !== undefined) { clearTimeout(this.timer); delete this.timer; }
     return this.crowd ??= load();
   }
-  away(detailed: boolean): void {
+  away(detailed: boolean, immediate = false): void {
     if (!this.crowd) return;
-    if (!detailed) this.dispose();
+    if (!detailed || immediate) this.dispose();
     else this.timer ??= setTimeout(() => this.dispose(), 12000);
   }
   dispose(): void {

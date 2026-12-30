@@ -66,11 +66,11 @@ export class BodyDraws {
     });
   }
 
-  // Disposes the geometries no draw has used for `idleFrames` frames or 12 idle seconds.
-  end(): void {
+  // Disposes the geometries no draw has used for `idleFrames` frames or 12 idle seconds (or at once on overview).
+  end(immediate = false): void {
     let hasIdle = false;
     for (const [shape, list] of this.entries) {
-      while (list.length && this.frame - list[list.length - 1]!.used > idleFrames) list.pop()!.geometry.dispose();
+      while (list.length && (immediate ? list[list.length - 1]!.used < this.frame : this.frame - list[list.length - 1]!.used > idleFrames)) list.pop()!.geometry.dispose();
       if (!list.length) this.entries.delete(shape);
       else if (list[list.length - 1]!.used < this.frame) hasIdle = true;
     }

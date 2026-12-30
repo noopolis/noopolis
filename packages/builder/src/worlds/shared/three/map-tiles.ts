@@ -85,7 +85,7 @@ export interface TileOptions {
 }
 
 // Keys pack the level over the tile's place in it.
-const LEVEL = 1 << 22, FINE_IDLE_MS = 12_000;
+const LEVEL = 1 << 22, FINE_IDLE_MS = 2_000;
 
 export class MapTiles {
   private current: TileSource;
@@ -336,7 +336,7 @@ export class MapTiles {
 
   // Drop idle fine tiles first, then LRU fine tiles; coarse coverage only evicts under budget pressure.
   private evict(frame: number, released: MapTile[], now: number, district = true): boolean {
-    if (this.total <= this.budget && frame % 30 && (!this.cover || now - this.lastSweep < 3000)) return false;
+    if (this.total <= this.budget && frame % 30 && (!this.cover || now - this.lastSweep < 1000)) return false;
     this.lastSweep = now;
     if (this.cover && !district) this.source.sweep?.call(this.source, FINE_IDLE_MS);
     const coarse = (k: number): boolean => { const l = Math.floor(k / LEVEL); return this.pinned.has(l) || (this.cover && l === 0 && this.source.levels[0]!.from === 0 && !this.source.levels[0]!.shadowTop); };

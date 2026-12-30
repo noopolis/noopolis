@@ -121,3 +121,20 @@ it("uses buildFastInSteps for uncovered tiles in automatic mode, refines after c
   tiles.frame(view, 1e9, undefined, false, 1e6, true);
   expect(swept).toBeGreaterThan(0);
 });
+
+it("evicts idle fine tiles within two seconds at overview instead of waiting twelve seconds", () => {
+  let clock = 0;
+  const built: string[] = [];
+  const source = square([
+    level("ground", 20, 0, built),
+    level("block", 20, 0, built, 10, { until: 4 }),
+    level("house", 10, 4, built, 10, { standIn: 1 }),
+  ]);
+  const tiles = new MapTiles(source, { slice: 1e9, idle: 300, now: () => clock });
+  const street = plan(10, 50, 50), city = plan(2, 50, 50);
+  for (let i = 0; i < 4; i++) { clock += 16; tiles.frame(street, 1e9, undefined, true, 1e6, true); }
+  clock += 2_100;
+  const after = tiles.frame(city, 1e9, undefined, false, 1e6, true);
+  expect(after.released.some(t => t.level === 2)).toBe(true);
+  expect(tiles.clear().some(t => t.level === 2)).toBe(false);
+});

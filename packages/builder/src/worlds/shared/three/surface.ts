@@ -101,7 +101,10 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
       for (const tex of internalTextures) gl.deleteTexture(tex);
       internalFramebuffers.length = 0;
       internalTextures.length = 0;
+      gl.flush?.();
       renderer.forceContextLoss();
+      canvas.width = 0;
+      canvas.height = 0;
     },
   };
 }

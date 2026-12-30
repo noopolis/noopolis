@@ -22,7 +22,7 @@ import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-underground.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Backdrop, BuildingPrism, HorizonDraw, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
-import { amsterdamStreetAssetMask, amsterdamStreetAssetsPending, preloadAmsterdamStreetAssets, terrainGroundFloats } from "../../../shared/three/index.ts";
+import { amsterdamStreetAssetMask, amsterdamStreetAssetsPending, phoneTier, preloadAmsterdamStreetAssets, terrainGroundFloats } from "../../../shared/three/index.ts";
 import { loadStreetIndex, streetDataEnabled, streetIndex, streetIndexPending } from "../layout/city-street-tiles.ts";
 import { chosenLook, finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
@@ -147,7 +147,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let horizon: HorizonDraw | null = null;
   const paintings = ancientPaintingSpec(map);
   const usesPhotoFacades = hasPhotoFacades(map.city), hasStreet = map.city === "amsterdam";
-  const hasRoofModels = map.buildings.some((b) => Boolean(b.roofModel));
+  const hasRoofModels = map.buildings.some((b) => Boolean(b.roofModel)), plainBlocks = !chosenLook() && phoneTier();
   const streetGen = (): number => streetDataEnabled(map.city) ? index.syncStreet() + amsterdamStreetAssetMask() * 4 : 0;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
@@ -178,12 +178,13 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         ...(hasStreet && { drawnFrom: () => streetDataEnabled(map.city) && Boolean(streetIndex(map.city)) }),
       },
       {
+        ...(plainBlocks && { keepOnRoofChange: true }),
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
         shadowTop: () => GROUND_Y + top,
         box: (column, row) => index.blockBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
-        build: (column, row) => finishSteps(blockTile(map, index, index.keyAt(GROUND_TILE, column, row))),
-        buildInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row)),
-        ...(hasRoofModels && { buildFastInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row), true) }),
+        build: (column, row) => finishSteps(blockTile(map, index, index.keyAt(GROUND_TILE, column, row), plainBlocks)),
+        buildInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row), plainBlocks),
+        ...(hasRoofModels && !plainBlocks && { buildFastInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row), true) }),
       },
       {
         size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),

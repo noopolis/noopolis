@@ -78,3 +78,29 @@ test("idle body geometries and model ranges release after 12 seconds even when n
     vi.useRealTimers();
   }
 });
+
+test("overview exit releases unused body geometries and model ranges on the same frame", () => {
+  const draws = new BodyDraws();
+  draws.begin();
+  const [geo] = draws.draw([body()]);
+  draws.end();
+  let bodyDisposed = false;
+  geo!.addEventListener("dispose", () => { bodyDisposed = true; });
+  draws.begin();
+  draws.draw([]);
+  draws.end(true);
+  assert.equal(bodyDisposed, true);
+
+  const models = new ModelRanges([["position", 3], ["color", 3]]);
+  const verts = new Float32Array(18);
+  models.begin();
+  const range = models.get(verts).range(0, 3);
+  models.end();
+  let modelDisposed = false;
+  range.addEventListener("dispose", () => { modelDisposed = true; });
+  models.begin();
+  models.end(true);
+  assert.equal(modelDisposed, true);
+  draws.dispose();
+  models.dispose();
+});

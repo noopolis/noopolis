@@ -122,6 +122,15 @@ export function provideStreetTile(city: string, col: number, row: number, file: 
   return decoded;
 }
 
+/** Drops cached street index and tiles for every city other than `keepCity`. */
+export function releaseStreetTiles(keepCity?: string): void {
+  for (const key of [...indexes.keys()]) if (key !== keepCity) indexes.delete(key);
+  for (const key of [...pendingIndex.keys()]) if (key !== keepCity) pendingIndex.delete(key);
+  const prefix = keepCity ? keepCity + ":" : "";
+  for (const key of [...tileCache.keys()]) if (!prefix || !key.startsWith(prefix)) tileCache.delete(key);
+  for (const key of [...pendingTiles.keys()]) if (!prefix || !key.startsWith(prefix)) pendingTiles.delete(key);
+}
+
 /** Clears cached street index and tiles (used by tests). */
 export function resetStreetTiles(): void {
   indexes.clear();

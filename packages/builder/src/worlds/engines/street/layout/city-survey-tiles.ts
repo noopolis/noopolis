@@ -138,6 +138,13 @@ export function sweepSurveyTiles(idleMs = 12_000, now = performance.now()): numb
   return dropped;
 }
 
+/** Drops cached survey index and tiles for every city other than `keepCity`. */
+export function releaseSurveyCity(keepCity?: string): void {
+  for (const key of [...indexes.keys()]) if (key !== keepCity) indexes.delete(key);
+  const prefix = keepCity ? keepCity + ":" : "";
+  for (const key of [...tiles.keys()]) if (!prefix || !key.startsWith(prefix)) tiles.delete(key);
+}
+
 /** Forgets every city's survey (tests). */
 export function resetSurvey(): void {
   indexes.clear();

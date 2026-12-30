@@ -86,14 +86,12 @@ export interface MapLayoutData {
 // What a worker hands the page: the layout, then each building's planned floors by place.
 export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string, FootprintPlan> };
 
-// One layout per design on each thread: the layout preview, the drawn view and anything else on the page share it,
-// and with it each building's floors, planned once. The data it was assembled from stays as it was worked out.
 let kept: { key: string; data: MapLayoutData; layout: MapLayout } | undefined;
+export const releaseMapLayout = (keepCity?: string): void => { if (kept && (!keepCity || kept.layout.map.city !== keepCity)) kept = undefined; };
 // Nothing in a layout reads how a design's people run, so the session's seating (every body on the browser runtime)
 // keeps the layout the page laid out.
 const keyOf = (project: Society): string => JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
-const keptFor = (project: Society): typeof kept =>
-  kept?.key === keyOf(project) && kept.layout.map === projectMap(project).map ? kept : undefined;
+const keptFor = (project: Society): typeof kept => kept?.key === keyOf(project) && kept.layout.map === projectMap(project).map ? kept : undefined;
 
 /** The city a design runs on and its decoded map; throws for a design that is not on a real map. */
 export function projectMap(project: Society): { city: City; map: CityMap } {

@@ -151,4 +151,23 @@ describe("Authored landmark GLB catalog", () => {
       vi.useRealTimers();
     }
   });
+
+  it("releases loaded landmarks and environment targets immediately when returning to overview", () => {
+    const layer = new LandmarkGlbLayer({ prepare: () => Promise.resolve(), renderer: {} as never });
+    const disposedGeo = vi.fn(), disposedMat = vi.fn(), disposedSky = vi.fn();
+    const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    mesh.geometry.dispose = disposedGeo;
+    (mesh.material as MeshStandardMaterial).dispose = disposedMat;
+    const root = new Group();
+    root.add(mesh);
+    const internal = layer as unknown as { loaded: Map<string, unknown>; skyEnvRt: { dispose(): void } | null };
+    internal.loaded.set("overview-landmark", { root, materials: [mesh.material], shadows: [], sync: () => {}, textures: [] });
+    internal.skyEnvRt = { dispose: disposedSky };
+    layer.emit([], [], { gain: [1, 1, 1], glow: 0 }, false, false, true);
+    assert.equal(disposedGeo.mock.calls.length, 1);
+    assert.equal(disposedMat.mock.calls.length, 1);
+    assert.equal(disposedSky.mock.calls.length, 1);
+    assert.equal(landmarkState("overview-landmark"), "loading");
+    layer.dispose();
+  });
 });

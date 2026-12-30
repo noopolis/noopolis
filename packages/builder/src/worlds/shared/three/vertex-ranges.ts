@@ -143,10 +143,10 @@ export class ModelRanges {
     return true;
   }
 
-  end(): void {
+  end(immediate = false): void {
     let hasIdle = false;
     for (const [vertices, entry] of this.models) {
-      if (this.frame - entry.last > 30) {
+      if (immediate ? entry.last < this.frame : this.frame - entry.last > 30) {
         entry.ranges.release();
         this.models.delete(vertices);
       } else if (entry.last < this.frame) hasIdle = true;

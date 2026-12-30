@@ -65,6 +65,7 @@ export function realRoofs(cityId: string): RealRoofs {
       const near = zoomDetail(canvas, view) > 0;
       if (!near && (phoneTier() || qualityProfile().tier === "low")) return;
       asked = true;
+      signal.addEventListener("abort", () => { plain = undefined; file = undefined; asked = false; }, { once: true });
       const start = () => {
         if (signal.aborted || chosenLook()) { asked = false; return; }
         void this.dress(scene).then(changed => { if (changed && !signal.aborted) draw(); });

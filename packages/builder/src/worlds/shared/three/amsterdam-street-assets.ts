@@ -159,6 +159,13 @@ export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): F
   return buf;
 }
 
+/** Releases unpacked Amsterdam street prop packs and vertex caches when leaving Amsterdam. */
+export function releaseAmsterdamStreetAssets(): void {
+  packs.clear();
+  pending.clear();
+  vertexCache.clear();
+}
+
 /** The shape a slim post takes beyond about 80 m, or undefined for what is wide enough: a pixel spans 10 to 25 cm there. */
 export function amsterdamDistantMesh(slug: string): Float32Array | undefined {
   if (slug === "quay-lantern") return quayPropMesh("quay-lantern-distant", "far");

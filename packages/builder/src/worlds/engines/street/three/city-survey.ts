@@ -68,6 +68,9 @@ export const isSurveyed = (city: string): boolean => SURVEYED.has(city);
 /** Releases survey tiles idle for `idleMs` when the camera rests at overview. */
 export const sweepSurvey = (idleMs = 12_000): number => tiles?.sweepSurveyTiles(idleMs) ?? 0;
 
+/** Releases cached survey data for departed cities when switching cities. */
+export const releaseSurvey = (keepCity?: string): void => { tiles?.releaseSurveyCity(keepCity); };
+
 /** What the ground's shader adds for surveyed paving, once a survey draws. */
 export const surveyGroundPatch = (city: string): ((source: string) => string) | undefined => wanted(city) ? drawing?.surveyGround : undefined;
 

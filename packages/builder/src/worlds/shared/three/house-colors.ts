@@ -137,8 +137,11 @@ export class HouseColorSurface {
     this.city = "";
     this.loading = false;
     this.failed = false;
-    this.wallTex?.dispose();
-    this.trimTex?.dispose();
+    for (const tex of [this.wallTex, this.trimTex]) {
+      const img = tex?.image as { width?: number; height?: number } | undefined;
+      if (img && "width" in img && "height" in img) { img.width = 0; img.height = 0; }
+      tex?.dispose();
+    }
     this.wallTex = null;
     this.trimTex = null;
     this.uniforms.houseWallMap.value = null;

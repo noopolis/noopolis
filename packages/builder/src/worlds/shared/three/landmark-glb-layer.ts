@@ -256,8 +256,8 @@ export class LandmarkGlbLayer {
    * Emits the ready landmark GLBs in the light of the hour. Closed halls (`hall`) come in a call of their own after the
    * vehicles and people. `litByPeople` tells that the lights of the people already stand among the frame's objects.
    */
-  emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false): void {
-    if (!halls) this.trackIdle(draws);
+  emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false, dropIdle = false): void {
+    if (!halls) this.trackIdle(draws, dropIdle);
     if (!draws?.length) return;
     let drewAny = false, underground = false;
     for (const draw of draws) {
@@ -298,7 +298,13 @@ export class LandmarkGlbLayer {
     this.sun.dispose();
   }
 
-  private trackIdle(draws: readonly LandmarkGlbDraw[] | undefined): void {
+  private trackIdle(draws: readonly LandmarkGlbDraw[] | undefined, dropIdle = false): void {
+    if (dropIdle && !draws?.length) {
+      clearTimeout(this.idleTimer); this.idleTimer = undefined;
+      for (const [id, entry] of this.loaded) if (entry) { disposeLandmark(entry); this.loaded.delete(id); this.seen.delete(id); noteLandmark(id, "loading"); }
+      if (!this.loaded.size) { this.skyEnvRt?.dispose(); this.skyEnvRt = null; this.interiorEnvRt?.dispose(); this.interiorEnvRt = null; }
+      return;
+    }
     const now = performance.now(), active = new Set<string>();
     for (const draw of draws ?? []) { this.seen.set(draw.id, now); active.add(draw.id); }
     let hasInactive = false;

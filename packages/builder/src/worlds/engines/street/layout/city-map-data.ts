@@ -1,7 +1,7 @@
 // A real city's baked map, decoded once into shapes in scene units. Browsers fetch each city's file as a lazy chunk:
 // await loadCityMap(id) before laying out a world on it; in Node it is there at once.
 import { decodeSteps } from "../../../core/index.ts";
-import { cityMapFiles, loadCityMapFiles } from "#city-maps";
+import { cityMapFiles, loadCityMapFiles, releaseCityMapFiles } from "#city-maps";
 import {
   CITY_UNIT, BARRIER_KINDS, BUILDING_STATUSES, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
   eachRingGroup, eachRun,
@@ -390,6 +390,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
   return map as CityMap;
 }
 
+export const releaseCityMaps = (keepId?: string): void => { for (const k of [...decoded.keys()]) if (k !== keepId) decoded.delete(k); releaseCityMapFiles(keepId); };
 /** A baked map's tree kinds by name (an unknown name is an unknown tree) and heights. */
 function treeColumns({ names, kind, height }: NonNullable<CityMapFile["treeSpecies"]>): PropertyDescriptorMap {
   const known = names.map((name): TreeKind => TREE_KINDS.find((k) => k === name) ?? "unknown");

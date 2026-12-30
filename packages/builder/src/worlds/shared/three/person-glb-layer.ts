@@ -161,7 +161,7 @@ export class PersonLayer {
   }
 
   /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
-  emit(target: Object3D[], lighting: SceneLighting, exposure = 1): void {
+  emit(target: Object3D[], lighting: SceneLighting, exposure = 1, dropIdle = false): void {
     this.prepare();
     this.shown = this.posed.length;
     const cinematic = cinematicLighting();
@@ -182,15 +182,23 @@ export class PersonLayer {
       clearTimeout(this.idleTimer); this.idleTimer = undefined;
       light(this.sky, this.sun, lighting, cinematic, exposure);
       target.push(this.sky, this.sun);
-    } else if ((this.worn.size || this.loaded.size) && this.idleTimer === undefined) {
-      this.idleTimer = setTimeout(() => {
-        this.idleTimer = undefined;
-        if (this.disposed || this.draws.size) return;
-        for (const [id, worn] of this.worn) this.forget(id, worn);
-        for (const [id, loaded] of this.loaded) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); this.loaded.delete(id); }
-      }, IDLE_MS);
+    } else if (this.worn.size || this.loaded.size) {
+      if (dropIdle) {
+        clearTimeout(this.idleTimer); this.idleTimer = undefined;
+        this.releaseIdle();
+      } else if (this.idleTimer === undefined) {
+        this.idleTimer = setTimeout(() => {
+          this.idleTimer = undefined;
+          if (!this.disposed && !this.draws.size) this.releaseIdle();
+        }, IDLE_MS);
+      }
     }
     for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.forget(id, worn);
+  }
+
+  private releaseIdle(): void {
+    for (const [id, worn] of this.worn) this.forget(id, worn);
+    for (const [id, loaded] of this.loaded) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); this.loaded.delete(id); }
   }
 
   /** How many people the last frame drew as their characters. */

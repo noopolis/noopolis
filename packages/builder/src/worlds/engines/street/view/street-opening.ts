@@ -1,8 +1,12 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
 import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
-import { loadStreetIndex } from "../layout/city-street-tiles.ts";
+import { releaseCityMaps } from "../layout/city-map-data.ts";
+import { releaseMapLayout } from "../layout/city-map-layout.ts";
+import { loadStreetIndex, releaseStreetTiles } from "../layout/city-street-tiles.ts";
+import { releasePhotoFacades } from "../three/city-photo-state.ts";
+import { releaseSurvey } from "../three/city-survey.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import { WATER_Y } from "../layout/city-map-levels.ts";
@@ -79,9 +83,20 @@ function warmHintsFor(project: Society): WarmHints | undefined {
   return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false, amsterdam: city.id === "amsterdam" };
 }
 
+/** Releases cached map, layout, survey, street, photo and prop data for departed cities. */
+export function releaseCityData(keepCity?: string): void {
+  releaseMapLayout(keepCity);
+  releaseCityMaps(keepCity);
+  releaseSurvey(keepCity);
+  releaseStreetTiles(keepCity);
+  releasePhotoFacades(keepCity);
+  if (keepCity !== "amsterdam") releaseAmsterdamStreetAssets();
+}
+
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
+  releaseCityData(sceneLayout(project));
   const painter = scenePainter(canvas);
   const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
