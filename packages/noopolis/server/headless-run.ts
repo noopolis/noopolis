@@ -23,6 +23,7 @@ import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
 import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { formatWorldFrameLine } from "./composed-staging.ts";
 import { comparisonInputs } from "./interaction-setting.ts";
+import { runLedgers } from "./headless-ledger.ts";
 import { recordRun } from "./headless-artifacts.ts";
 
 export const MEASURE_RECORD = "organization/raw/noopolis/measure.json";
@@ -256,7 +257,8 @@ async function execute(options: HeadlessOptions) {
     let waiting: { due: number; act: BodyAct }[] = [], tick = 0, busyUntil = 0;
     resetMemoryBanks();
     const base = societyModule({ ...await loadMindModule() });
-    const mind: SocietyModule = { ...base, openBrowserMemory: (opts) => base.openBrowserMemory({ ...opts, ledger: "memory" }) };
+    const ledgerFor = runLedgers();
+    const mind: SocietyModule = { ...base, openBrowserMemory: (opts) => base.openBrowserMemory({ ...opts, ledger: "memory", ledgerFor }) };
     const spec = headlessSocietyInput(project);
     const models = Object.fromEntries(spec.agents.filter((agent) => agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
     const society = await startSociety(mind, {
