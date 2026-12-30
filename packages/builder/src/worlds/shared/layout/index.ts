@@ -111,3 +111,4 @@ export * from "./shop-kinds.ts";
 export * from "./red-door.ts";
 export * from "./barista-motion.ts";
 export { croissant } from "./cafe-pastries.ts";
+export * from "./bed-linen.ts";

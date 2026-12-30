@@ -1,7 +1,7 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import { prepareStreetTexture } from "../three/index.ts";
+import { FlatLayer, prepareStreetTexture } from "../three/index.ts";
 import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
@@ -13,12 +13,11 @@ import {
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
-import { cullBaseSpans, intersectSpans, skylineReach } from "./base-cull.ts";
+import { cullBaseSpans, intersectSpans, skylineReach, subtractSpans } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
-
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
-
 export interface PaintInput {
+  again?: () => void;
   camera: SceneCamera;
   ratio: number;
   mesh: SceneMesh;
@@ -82,7 +81,6 @@ export interface ScenePainter {
   crown(id: string): Point | undefined;
   dispose(): void;
 }
-
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
 interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
   acts: Map<string, PosedBody> }
@@ -91,33 +89,12 @@ interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; t
 export interface PosedBody { act: string; pixels: number; at: readonly number[]; facing: readonly number[] }
 interface WeatherSlot extends AirSlot { extent: number }
 interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
-
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
   limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
 const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
 const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, first: number, end: number) => (readonly number[])[] = visibleSpans;
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
-
-
-// Subtracts excluded vertex ranges (holes) from a list of visible spans.
-function subtractSpans(ranges: readonly Span[], holes: readonly Span[]): Span[] {
-  if (!holes.length || !ranges.length) return [...ranges];
-  const sorted = [...holes].filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
-  if (!sorted.length) return [...ranges];
-  const out: Span[] = [];
-  for (const [start, end] of ranges) {
-    let at = start;
-    for (const [from, to] of sorted) {
-      if (to <= at) continue;
-      if (from >= end) break;
-      if (from > at) out.push([at, from]);
-      at = Math.max(at, to);
-    }
-    if (at < end) out.push([at, end]);
-  }
-  return out;
-}
 
 function isSunLight(value: unknown): value is SunLight {
   return !!value && typeof value === "object" && "direction" in value && "shadowDirection" in value && "color" in value && "ambient" in value;
@@ -165,7 +142,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     clear(): void } =
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
-  const backdrop = backdropPainter();
+  const backdrop = backdropPainter(), home = new FlatLayer();
   let posed: ReadonlyMap<string, PosedBody> = new Map(), crown: ScenePainter["crown"] = () => undefined;
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
@@ -212,7 +189,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
+    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -230,6 +207,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (rooms) split.figures.push(...rooms.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
+      const flat = home.prepare(overlay?.flat, fleet, bodies, idleTime(motion, motionTick(motion)) ?? 0);
       posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
@@ -262,6 +240,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       }
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
+      if (flat && home.outgoing.length) moving.push({
+        alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value });
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
@@ -270,8 +250,17 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
-        const detail = bodies.layers.get(part);
-        layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
+        const detail = bodies.layers.get(part), hidden = detail?.hidden ?? part.hidden ?? overlay?.hidden;
+        const kept = spans(model, home.visible(hidden, part.indoor), first, end);
+        if (flat && part.indoor && overlay?.flat && (flat.fade.near.value || overlay.flat.preload)) {
+          flat.dining.add(vertices(model), model.figures, overlay.flat);
+          if (flat.fade.active) {
+            const outgoing = subtractSpans(spans(model, home.visible(hidden, true, true), first, end), kept);
+            if (outgoing.length) layers.push({ vertices: vertices(model), alpha, spans: outgoing, indoor: true,
+              fade: flat.fade.far.value, bodies: [] });
+          }
+        }
+        layers.push({ vertices: vertices(model), alpha, spans: kept,
           bodies: instances(detail?.parts, c), ...(part.indoor && { indoor: true }) });
       }
       if (!overlay?.replaceAll && fadedSpans?.length) {
@@ -295,7 +284,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
           focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
-        traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
+        flat, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
@@ -309,6 +298,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         return f && worn.library.crown(f, worn.library.data, worn.seconds, c);
       };
       renderer.paint(frame);
+      if (home.pending) again?.();
       // A sealed hall can contain a whole delegation behind the entrance. Fetch bodies on approach.
       if (people && !loaded && (!frame.backdrop?.venue || opened || all?.some(item => {
         if (!item.body && !item.riders?.length) return false;
@@ -350,6 +340,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     crown: (id) => crown(id),
     dispose() {
       backdrop.clear();
+      home.dispose();
       order.clear();
       renderer.dispose();
     },

@@ -45,6 +45,8 @@ export interface Figure {
   profile?: ProfileLook | undefined;
   /** Who they are and what they wear, where the place settles it. */
   wears?: Choice | undefined;
+  /** How a scene has posed them (puppet.ts), instead of a motion for `act`; and what they bear, posed in the same way. */
+  pose?: Float32Array; bears?: { readonly wears: Choice; readonly pose: Float32Array } | undefined;
   /** At a formal table: in business clothes, or as the library person named here. */
   formal?: boolean | string;
   /** A venue may limit the available clothes or choose a particular person. */

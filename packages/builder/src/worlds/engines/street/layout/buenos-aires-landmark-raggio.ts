@@ -198,12 +198,14 @@ function balconyFloors(frame: PlaceFrame, outer: Point2[]): FloorFixtures[] {
           ironBalcony(m, e, at, BALCONY_W, y, depth, ROWS.slab);
         }
         const yaw = Math.atan2(e.u[1], e.u[0]);
+        if (balcony) m.figure("balcony/frame");
         for (const d of [-BAY_HALF - .02, BAY_HALF + .02]) {
           const [x, z] = onEdge(e, at + d);
           m.box(x, .08, z, .045, .95, .06, P.cornice, yaw);
         }
         const [x, z] = onEdge(e, at);
         m.box(x, 1.03, z, .7, .055, .06, P.cornice, yaw);
+        if (balcony) m.figure(null);
         m.box(x, .085, z, .64, y - .085 + (balcony ? 0 : SILL_LIFT), .12, P.stoneShade, yaw);
         if (!balcony) m.box(x, y + SILL_LIFT, z, .025, .61, .025, P.cornice, yaw);
       }

@@ -1,0 +1,145 @@
+import { DirectionalLight, HemisphereLight, Mesh, Scene, Vector4, type Camera, type Material, type Object3D, type WebGLRenderer } from "three";
+import { lodFadeChunk } from "./shader-chunks.ts";
+
+// A zero-area scissor can discard the draw before the driver creates its
+// pipeline. Use one covered pixel and keep the caller's viewport intact.
+export function primeRoom(renderer: WebGLRenderer, camera: Camera, probe: Scene, mesh: Mesh): void {
+  const scissor = renderer.getScissor(new Vector4()), enabled = renderer.getScissorTest();
+  const culled = mesh.frustumCulled, visible = mesh.visible;
+  mesh.frustumCulled = false;
+  mesh.visible = true;
+  try {
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.render(probe, camera);
+  } finally {
+    renderer.setScissor(scissor);
+    renderer.setScissorTest(enabled);
+    mesh.frustumCulled = culled;
+    mesh.visible = visible;
+  }
+}
+
+// Both sides draw through the current camera. Positive and negative shares
+// select complementary cells of the same screen-space matrix.
+export class RoomFade {
+  readonly near = { value: 0 };
+  readonly far = { value: -1 };
+  private updated = 0;
+  private toward = false;
+  private readonly originals = new Map<Mesh, Material | Material[]>();
+  private readonly copies = new Map<Material, Material>();
+  private readonly primed = new WeakSet<Mesh>();
+  private readonly watched = new Set<Mesh>();
+  private compiling: { mesh: Mesh; done: boolean } | null = null;
+  private readonly probe = new Scene();
+  private readonly lights = new Scene().add(new HemisphereLight(), new DirectionalLight());
+
+  get active(): boolean { return this.near.value !== Number(this.toward); }
+  get warming(): boolean { return this.watched.size > 0 || this.compiling !== null; }
+
+  request(close: boolean, now = performance.now()): number {
+    const delta = Math.max(0, now - this.updated) / 220;
+    this.updated = now;
+    if (this.active) this.near.value = Math.max(0, Math.min(1, this.near.value + (this.toward ? delta : -delta)));
+    this.toward = close;
+    this.far.value = this.near.value - 1;
+    if (!this.active) this.restore();
+    return this.near.value;
+  }
+
+  private copyOf(base: Material): Material {
+    const known = this.copies.get(base);
+    if (known) return known;
+    const copy = base.clone();
+    copy.customProgramCacheKey = () => base.customProgramCacheKey() + "/room";
+    copy.onBeforeCompile = (shader, renderer) => {
+      base.onBeforeCompile(shader, renderer);
+      shader.uniforms["lodFade"] = this.far;
+      shader.uniforms["lodOrigin"] = { value: [0, 0] };
+      shader.fragmentShader = shader.fragmentShader.replace(/void main\s*\(\s*\)\s*\{/,
+        lodFadeChunk + "\nvoid main(){ if(lodHidden()) discard;");
+    };
+    this.copies.set(base, copy);
+    return copy;
+  }
+
+  private maskedMaterial(material: Material | Material[]): Material | Material[] {
+    return Array.isArray(material) ? material.map(m => this.copyOf(m)) : this.copyOf(material);
+  }
+
+  // Record meshes on the far character so their /room fade materials compile and prime
+  // one mesh per frame ahead of the first crossing, then reuse them on every crossing.
+  watch(holder: Object3D): void {
+    holder.traverse(object => {
+      if (object instanceof Mesh && this.compiling?.mesh !== object && !this.primed.has(object)) this.watched.add(object);
+    });
+  }
+
+  // Authored characters can share materials with a second instance outside.
+  // Borrow the cached /room copy only for the frames in which both bodies draw.
+  mask(holder: Object3D): void {
+    holder.traverse(object => {
+      if (!(object instanceof Mesh) || this.originals.has(object)) return;
+      this.originals.set(object, object.material);
+      object.material = this.maskedMaterial(object.material);
+    });
+  }
+
+  warmStep(renderer: WebGLRenderer, camera: Camera): boolean {
+    if (typeof renderer.compileAsync !== "function") {
+      for (const mesh of this.watched) this.primed.add(mesh);
+      this.watched.clear();
+      return false;
+    }
+    if (this.compiling) {
+      if (!this.compiling.done) return true;
+      const { mesh } = this.compiling;
+      this.compiling = null;
+      const orig = this.originals.get(mesh) ?? mesh.material;
+      mesh.material = this.maskedMaterial(orig);
+      this.probe.children = [...this.lights.children, mesh];
+      try {
+        primeRoom(renderer, camera, this.probe, mesh);
+      } finally {
+        this.probe.children = [];
+        mesh.material = this.originals.has(mesh) ? this.maskedMaterial(orig) : orig;
+      }
+      this.primed.add(mesh);
+      return true;
+    }
+    const next = this.watched.values().next();
+    if (next.done) return false;
+    const mesh = next.value;
+    this.watched.delete(mesh);
+    if (this.primed.has(mesh)) return this.watched.size > 0;
+    const orig = this.originals.get(mesh) ?? mesh.material;
+    mesh.material = this.maskedMaterial(orig);
+    this.probe.children = [mesh];
+    let pending: Promise<unknown> | undefined;
+    try {
+      pending = renderer.compileAsync(this.probe, camera, this.lights);
+    } finally {
+      this.probe.children = [];
+      mesh.material = this.originals.has(mesh) ? this.maskedMaterial(orig) : orig;
+    }
+    const job = { mesh, done: false };
+    this.compiling = job;
+    void pending.then(() => { job.done = true; }, () => { job.done = true; });
+    return true;
+  }
+
+  restore(): void {
+    for (const [mesh, material] of this.originals) mesh.material = material;
+    this.originals.clear();
+  }
+
+  dispose(): void {
+    this.restore();
+    for (const copy of this.copies.values()) copy.dispose();
+    this.copies.clear();
+    this.watched.clear();
+    this.compiling = null;
+    for (const light of this.lights.children) (light as HemisphereLight | DirectionalLight).dispose();
+  }
+}

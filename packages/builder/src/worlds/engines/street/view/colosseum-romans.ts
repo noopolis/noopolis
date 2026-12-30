@@ -1,7 +1,7 @@
 // The house of the Colosseum in dressed bodies: who sits on which seat with which face, which blocks this eye sees, what
 // everybody does now and who is still on the way. The old figures stand in until the bodies are in.
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import { headsFor, romanOf, romansIn, seatRomans, TINTS, type House } from "../../../shared/three/index.ts";
+import { headsFor, romanOf, romansIn, seatRomans, TINTS, type Figure, type House } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
 import { colosseumArrivals, colosseumSeating, type ColosseumSeat, type Stir } from "../layout/colosseum-crowd.ts";
@@ -49,8 +49,8 @@ function inView({ perspective: eye, front, right, down, w, h, ...camera }: Scene
 }
 
 /** Hands the house of this minute to the picture. Whether it is drawn: if not, the old figures are. `hides`: a wall or the
- *  awning between the eye and a point; `again` draws once more. */
-export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, minute: number, stir: Stir | undefined, hides: (x: number, y: number, z: number) => boolean, again: () => void): boolean {
+ *  awning between the eye and a point; `again` draws once more; `crew`: who else is in the arena. */
+export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, minute: number, stir: Stir | undefined, hides: (x: number, y: number, z: number) => boolean, again: () => void, crew: readonly Figure[] = []): boolean {
   if (minute < ROME_SHOW.open || minute > ROME_SHOW.end + 1 || !romansIn(again)) return false;
   const seated = seatedOf(map, b), { house, blocks, there, calm, seats } = seated, full = showIsOn(minute);
   const seen = blocks.flatMap((block, i) => inView(camera, block) && !block.points.every(([x, y, z]) => hides(x, y, z)) ? [i] : []);
@@ -62,6 +62,6 @@ export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, min
     });
     seated.minute = minute; seated.walks = walks;
   }
-  const mood = moodOf(minute, performance.now() / 1000, stir), walkers = seated.walks.filter(({ x, y, z }) => !hides(x, y + HEAD / M, z));
+  const mood = moodOf(minute, performance.now() / 1000, stir), walkers = [...seated.walks, ...crew].filter(({ x, y, z }) => !hides(x, y + HEAD / M, z));
   return seatRomans({ house, seen, there, does: (i) => mood(i, calm[i] === 1), walkers, again });
 }
