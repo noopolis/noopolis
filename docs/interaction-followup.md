@@ -133,3 +133,28 @@ A different timing problem surfaced in the same evening recording. At 21:13:07 J
 Across the first 41 recordings, `audit.review.waitClocks` found 2,084 waits, 457 with a goal, 71 clock requests and 32 explicit durations. Elena made 17 duration requests. None of the 37 intervening prompts had a verified remaining-time reminder. Ten requests reached a prompt on or after the due time before a change of plan or cutoff. Of these ten only three were within five seconds. In those three cases a recorded activity ended at the same second. Four durations were repeated, nine replaced, seven cut off before due and two cut off after due with no intervening replacement. An interruption is a reason to check what happened, not evidence the timer failed.
 
 Test a duration reminder against V46 on `almagro-duration-25` from 09:29 to 10:09 and `almagro-duration-26` from 20:51 to 21:31, with Gemini and the V33 home export and the first sealed performance per cell. These are opportunities to observe a wait, without scripting one. Check all requested intervals, earlier signals, task boundaries, repeated waits, sleep and any change in the absolute clock behavior. Also replay the observed duration requests under a controlled clock. Give each window two full and two speech reviews in opposite orders.
+
+V47 (`865e59b9b`) remembered the 32 requested intervals in controlled replay. One-, five-, fifteen- and sixty-minute trials with a simultaneous task completion produced one choice each. Two additional failures appeared under adversarial testing. In one test, a reply at 20 seconds let a routine turn through by second 400 of a 900-second wait. In another, a clock crossed its deadline during live prompt preparation. The formatted observation reported that the time had arrived but the queue delivered it again. The tests now require the remaining time after a brief reply, and retire an alarm only if the observation actually consumed it. An alarm arriving later and an unrelated cue arriving during preparation still count.
+
+A separate transit check found a rider who explicitly waited for Stop 2 could see the stop in a forced prompt but was never selected to decide. Vehicle passengers count as moving even with the doors open. A named stop now gives a choice when it becomes available and expires on departure. Coverage here is via controlled rider tests. The couple scene provides no test of a transit stop.
+
+## What the counterexamples changed
+
+Three synthetic cases passed the earlier evaluator. They are regression fixtures, separate from faults found in recordings.
+
+- **Food.** Two people claimed the same prepared serving before another one was cooked. The ledger balanced at completion. `audit.portions.reservations` now checks known stock at each explicit start, including what other people already hold. Missing stock remains unknown.
+- **Equipment.** Two people used the same stove with individually correct body tracks. Compare overlapping lifetimes by place and equipment using the same five single-user items as the simulator. Task boundaries that touch, equipment in different homes and shared tables are allowed.
+- **Presence.** A person moved away before their partner's prompt in the same tick. The previous frame alone still counted an opportunity. Check earlier movements, sleep, and task changes within the tick. A decision followed by a departure can still count.
+
+Replaying the first 41 recordings found 19 prepared starts with known balances and 780 uses of exclusive equipment. In 239 uses a second actor used that equipment in that location at some point. Neither new test found a violation. The earlier counts of choices for Mara and Julián above did not change. This leaves the rate of rare faults uncertain.
+
+## Does knowing the intended listener help?
+
+On `almagro-company-16`, V39 had 28 clear bystander receipts, 20 presented, none naming the target. V40 had 34 clear, 23 presented and 23 identifying the target. Neither run had a bystander answer before the target within ten seconds. This pair tests delivery and has little power to establish a change in mistaken answers.
+
+Both full observers and both speech readers preferred V39, reversing order in each pair. They highlighted Martín's sketch of the pulley and Bruno's test of the van at 09:28:50 and 09:46:57, and the request, thanks and change between Rosa, Nico and Lucía. V40 had Diego's quiet acknowledgment of Alma's frustration at 09:32:51 followed by her idea for a mirror at 09:51:51. The two larger objections were independent of the intended listener.
+
+- At 09:34:16 Valeria paid and at 09:34:19 Nico addressed her by name. At 09:37:22 he said only Tomás and Lucía had come in. The payment appeared in the earlier observation. The reminder at the later decision mentioned Lucía alone.
+- Bruno moved from the kitchen to the bedroom at 09:43:47. Two seconds later Martín's prompt said “Just stepped out” and he repeated those words to Valeria. Bruno stayed home. Martín asked Elena, Mara and Nico about him outside the home. At 09:54:39 the reminder even included Mara's report from 09:48:06 about his reading. That report was indirect and did not give his precise location. Repetition is a concern, and the evidence rules out a simple absence of the earlier report.
+
+Replaying the [21 named-listener cases](interaction-validation.md#a-second-person-addressed-in-one-line) through V43 separately reproduced 13 calls and eight mentions without changing the recipients. The replay uses reconstructed clear deliveries. It cannot show how the listeners would have responded.
