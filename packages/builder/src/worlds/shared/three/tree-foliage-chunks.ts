@@ -54,12 +54,12 @@ vec4 foliageAt(vec2 at,vec4 mask){
   if(!grown){ if(mask.x<3.5) discard; return vec4(.5,.5,.5,1.); }
   vec4 picture=texture(foliage,vec3(at,mask.y));
   if(mask.x<3.5){
-    // Bare twigs are thinner than a point of the picture from a few metres on: they keep their cover there.
+    // Bare twigs are thinner than a point of the picture from a few metres on: they stay whole lines there, not dots.
     vec2 right=512.*dFdx(at), up=512.*dFdy(at);
     float most=max(dot(right,right),dot(up,up)), level=.5*log2(max(1.,most));
     // A twig seen along its flat side would draw its leaves out into strokes: it thins out instead.
     float turned=abs(right.x*up.y-right.y*up.x)/max(most,1.e-6);
-    if(picture.a<(mask.z<.5 ? max(.12,.5-.09*level) : .5+.5*smoothstep(.55,.2,turned))) discard;
+    if(picture.a<(mask.z<.5 ? max(.14,.36-.09*level) : .5+.5*smoothstep(.55,.2,turned))) discard;
   }
   return picture;
 }`;
