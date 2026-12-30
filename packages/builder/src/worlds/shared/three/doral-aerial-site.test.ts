@@ -1,13 +1,14 @@
 // The measured site of the Doral air view: no tree stands in a house or on a car, no two cars share ground.
 import { readFileSync } from "node:fs";
 import { DORAL_PLACEMENTS } from "./doral-entrance-placements.ts";
+import { buildAerialHouses } from "./doral-aerial-buildings.ts";
 import { bayLines } from "./doral-parked-cars.ts";
 import { expect, test } from "vitest";
 
 const METRES = 2.4;
 type Point = readonly [number, number];
 const site = JSON.parse(readFileSync(new URL("../../../../public/doral-scene/lidar-site.json", import.meta.url), "utf8")) as {
-  lamps: number[]; trees: number[]; treeStride: number; cars: number[]; carKinds: number[]; bays: number[]; roofPolys: { ring10: number[] }[];
+  lamps: number[]; trees: number[]; treeStride: number; cars: number[]; carKinds: number[]; bays: number[]; roofPolys: { idx: number; ring10: number[] }[];
 };
 const rows = (flat: readonly number[], stride: number): number[][] =>
   Array.from({ length: flat.length / stride }, (_, i) => flat.slice(i * stride, (i + 1) * stride));
@@ -73,4 +74,18 @@ test("every white stripe is inside its own paved bay", () => {
     expect(points.getY(i)).toBeGreaterThan(points.getY(0));
   }
   bay.dispose();
+});
+
+test("the clubhouse above the pool keeps the lighter plaster and continuous window courses", () => {
+  const ring10 = site.roofPolys.find(p => p.idx === 128)!.ring10;
+  const walls = (idx: number) => buildAerialHouses([{ idx, ring10, eave10: 78, ridge10: 126 }])!.walls;
+  const club = walls(128), wing = walls(121);
+  const at = club.getAttribute("wallAt"), paint = club.getAttribute("color");
+  for (let i = 0; i < at.count; i += 6) {
+    expect(at.getY(i + 2)).toBeCloseTo(10.2);
+    expect(at.getZ(i)).toBe(at.getZ(i + 2));
+    expect(paint.getZ(i)).toBeGreaterThan(wing.getAttribute("color").getZ(i));
+    expect(paint.getZ(i) / paint.getX(i)).toBeGreaterThan(.85);
+  }
+  club.dispose(); wing.dispose();
 });

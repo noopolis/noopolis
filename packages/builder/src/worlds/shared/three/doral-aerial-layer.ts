@@ -8,7 +8,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { AxisView } from "./axis-camera.ts";
 import { AX0, AX1, AZ0, AZ1, type AerialLod } from "./doral-aerial-geo.ts";
 import { asPicture, DoralAerialGround, type Rect } from "./doral-aerial-ground.ts";
-import { buildAerialHouses, withWindows, type RoofPolySpec } from "./doral-aerial-buildings.ts";
+import { buildAerialHouses, finishRoof, withWindows, type RoofPolySpec } from "./doral-aerial-buildings.ts";
 import { DoralAirLamps } from "./doral-air-lamps.ts";
 import { DoralAirTrees } from "./doral-air-trees.ts";
 import { DoralParkedCars } from "./doral-parked-cars.ts";
@@ -201,6 +201,7 @@ export class DoralAerialLayer {
     const built = buildAerialHouses(polys, rect);
     if (!built) return;
     const roofMat = asDisplayColor(new MeshBasicMaterial({ map: picture, side: DoubleSide, toneMapped: false }));
+    if (!rect) finishRoof(roofMat);
     this.roofMats.push(roofMat);
     for (const mesh of [new Mesh(built.roofs, roofMat), new Mesh(built.walls, this.wallMat)]) {
       mesh.frustumCulled = false;

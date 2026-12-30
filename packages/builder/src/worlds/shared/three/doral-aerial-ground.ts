@@ -84,6 +84,9 @@ function withWater(mat: MeshBasicMaterial, edge: number, span: number, clock?: {
           float asphalt = (waveNoise(m * vec2(9.0, 8.3) + 5.0) - 0.5) * 0.24 * seen4.x + (waveNoise(m * 3.4) - 0.5) * 0.16 * seen4.y
             + (worn - 0.5) * 0.14 * seen4.w - 0.22 * crack * smoothstep(0.55, 0.75, worn) * seen4.y;
           diffuseColor.rgb *= 1.0 + close * mix(asphalt, blades, grass);
+          // The light paving clips in the air picture. Roll off the highlights while keeping the joints.
+          float pale = smoothstep(.46, .88, min(own.r, min(own.g, own.b)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb, diffuse * vec3(.74,.705,.64)), pale);
         }
         // The pools are lit from below in the evening.
         vec3 pool = min(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv, 2.0).rgb * 1.15);
