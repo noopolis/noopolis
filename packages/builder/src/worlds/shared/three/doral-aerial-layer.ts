@@ -12,6 +12,7 @@ import { buildAerialHouses, withWindows, type RoofPolySpec } from "./doral-aeria
 import { DoralAirLamps } from "./doral-air-lamps.ts";
 import { DoralAirTrees } from "./doral-air-trees.ts";
 import { DoralParkedCars } from "./doral-parked-cars.ts";
+import { outdoorGain } from "./doral-night.ts";
 import { DORAL_FILM_GLSL, doralHorizon, doralNight } from "./doral-film-tone.ts";
 import { syncPbrCamera } from "./doral-entrance-lighting.ts";
 import { DORAL_DETAIL_ENTRANCE_ID } from "./doral-entrance-placements.ts";
@@ -38,7 +39,7 @@ interface LidarSiteData {
   readonly lamps?: readonly number[];
 }
 
-const DAY_GAIN = 0.93; // measured at 11:30
+
 /** The city is drawn into an off-screen picture, where three.js leaves colours linear: write display values here, ready for the film tone.
  * Humid air lies over all: a little on the resort, everything from about 9 km. */
 function asDisplayColor<M extends MeshBasicMaterial>(mat: M): M {
@@ -233,9 +234,9 @@ export class DoralAerialLayer {
     doralNight.value = lighting.glow;
     const [gr, gg, gb] = lighting.gain;
     // Full day shows the air picture as taken; the gain is a display value, so take it back to linear.
-    const gain = Math.min(1, Math.max(0.32, (gr + gg + gb) / 3 / DAY_GAIN));
+    const gain = outdoorGain((gr + gg + gb) / 3, lighting.glow);
     this.ground?.sync(drapeAlpha, gain, view.perspective, clock);
-    for (const mat of [this.treeMat, this.leafMat, this.carMat, this.wallMat, this.lineMat, ...this.roofMats]) mat.color.setRGB(gain, gain, gain, SRGBColorSpace);
+    for (const mat of [this.treeMat, this.leafMat, this.carMat, this.wallMat, this.lineMat, ...this.roofMats]) mat.color.setRGB(gain * (1 - .1 * lighting.glow), gain, gain * (1 + .26 * lighting.glow), SRGBColorSpace);
     syncPbrCamera(this.camera, view, reach, this.eyeBuf);
     const [ex = 0, ey = 60, ez = 0] = view.perspective?.eye ?? [];
     this.trees?.look(this.camera, wantLod, altM >= 60, view.perspective?.focal ?? 0, 0.62 - 0.40 * drapeAlpha, this.swap.standing);

@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
-from doral_photo_fit import AX0, AX1, AZ0, AZ1
+from doral_photo_fit import AX0, AX1, AZ0, AZ1, roof_membrane
 
 REPO = Path(__file__).resolve().parents[3]
 ASSETS = Path(os.environ.get("DORAL_ASSETS", ""))
@@ -126,7 +126,7 @@ def clean_roofs():
         smooth = nd.gaussian_filter(a * good[..., None], (3, 3, 0)) / weight
         fill = 0.55 * fill + 0.45 * np.where(weight > 0.02, smooth, fill)
         out[bad] = fill[bad]
-    Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(OUT / "doral-aerial-roofs.webp", quality=86, method=6)
+    Image.fromarray(roof_membrane(out).clip(0, 255).astype(np.uint8)).save(OUT / "doral-aerial-roofs.webp", quality=86, method=6)
 
 
 def leaf_branch():

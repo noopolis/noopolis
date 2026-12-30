@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from doral_photo_cars import photo_cars
-from doral_photo_fit import AX0, AX1, AZ0, AZ1, traced
+from doral_photo_fit import AX0, AX1, AZ0, AZ1, roof_membrane, traced
 
 CITY_UNIT = 2.4
 
@@ -42,7 +42,7 @@ def main():
 
     # Save crisp full-res orthophoto directly for 3D roof draping (exact tan tiles, grey flat parts & HVAC.)
     OUT_ROOFS.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(OUT_ROOFS), img, [cv2.IMWRITE_WEBP_QUALITY, 86])
+    cv2.imwrite(str(OUT_ROOFS), roof_membrane(img), [cv2.IMWRITE_WEBP_QUALITY, 86])
 
     lidar = json.loads(LIDAR_JSON.read_text(encoding="utf-8"))
     stride = int(lidar.get("treeStride", 8))

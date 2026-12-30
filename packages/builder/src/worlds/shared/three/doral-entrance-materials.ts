@@ -13,8 +13,8 @@ import {
 import { doralNight } from "./doral-film-tone.ts";
 import { ARRIVAL_CEILING, ARRIVAL_FLOOR, ARRIVAL_LAWN, ARRIVAL_LEAVES, ARRIVAL_PLANT, ARRIVAL_ROAD, FOUNTAIN_STONE } from "./doral-arrival-shaders.ts";
 import { applyDoralPhotoTone } from "./doral-photo-tones.ts";
+import { nightFinish } from "./doral-night.ts";
 import { ROOM_GLASS } from "./doral-room-glass.ts";
-
 export interface DoralMaterialContext {
   readonly sunDir: { value: Vector3 };
   readonly sunStrength: { value: number };
@@ -27,7 +27,6 @@ export interface DoralMaterialContext {
   readonly anisotropy: number;
   readonly emissives: { mat: MeshStandardMaterial; base: number }[];
 }
-
 const FOLIAGE_PART = /palm|hedge|flowerbed|tropical|broadleaf|wall-plants|welcome-ground/;
 const ARCH_PART = /venue-|fountain|urn|g20-letters/;
 const GROUND_PART = /paving|lawn|golf|welcome-ground|arrival-details/;
@@ -222,7 +221,7 @@ export function refineDoralPartMaterials(
         || (isWelcomeFront && /soffit|stucco|trim|door_white/.test(name))
         || (partId === "doral-arrival-houses" && /house_(dark|pane)/.test(name)); // deep rooms: no sun shine on the black
       // The house walls stand in the evening sky light: the lamps on them glow a little less yellow than on the porch.
-      injectDoralOutputShader(mat, ctx, mode, matteNoSpec, useLightmap ? giPair : null, useVertexGi, !partId.startsWith("doral-arrival-") || /house_(wood|soffit)/.test(name) ? 1 : isArrivalRoad ? 0.85 : partId === "doral-arrival-houses" ? 0.1 : 0.35);
+      injectDoralOutputShader(mat, ctx, mode, matteNoSpec, useLightmap ? giPair : null, useVertexGi, !partId.startsWith("doral-arrival-") || /house_(wood|soffit)/.test(name) ? 1 : isArrivalRoad ? 0.85 : partId === "doral-arrival-houses" ? 0.1 : 0.35, nightFinish(partId, name, mode));
       mat.needsUpdate = true;
     }
   });
@@ -240,7 +239,7 @@ export function injectDoralOutputShader(
   matteNoSpec = false,
   giPair: DoralGiPair | null = null,
   useVertexGi = false,
-  lampColour = 1,
+  lampColour = 1, finish = "",
 ): void {
   const useLm = Boolean(giPair);
   mat.onBeforeCompile = (shader) => {
@@ -258,7 +257,7 @@ export function injectDoralOutputShader(
       shader.uniforms["uDoralLmLamp"] = { value: giPair.lmLamp };
     }
 
-    const inPlace = !/base|foliage|vehicle/.test(mode); // needs its place in the world
+    const inPlace = !!finish || !/base|foliage|vehicle/.test(mode); // needs its place in the world
     if (inPlace) {
       shader.vertexShader = "varying vec3 vDoralWorld;\n" + shader.vertexShader.replace(
         "#include <worldpos_vertex>",
@@ -392,8 +391,8 @@ export function injectDoralOutputShader(
       DORAL_AGX_SRGB_GLSL +
       frag.replace(
         "#include <dithering_fragment>",
-        modeBlock + "\n" + (/carpet/i.test(mat.name) ? CARPET_AT_NIGHT : "") + encodeBlock + "\n#include <dithering_fragment>",
+        modeBlock + "\n" + finish + (/carpet/i.test(mat.name) ? CARPET_AT_NIGHT : "") + encodeBlock + "\n#include <dithering_fragment>",
       );
   };
-  mat.customProgramCacheKey = () => `doral-pbr-${mode}-${matteNoSpec ? "m" : "s"}-${useLm ? "lm" : useVertexGi ? "vgi" : "std"}-${lampColour}-${/carpet/i.test(mat.name)}-${/bermuda/i.test(mat.name)}-${LEAFY.test(mat.name)}-${/house_(soffit|floor)/i.exec(mat.name)?.[1]}-v21`;
+  mat.customProgramCacheKey = () => `doral-pbr-${mode}-${matteNoSpec ? "m" : "s"}-${useLm ? "lm" : useVertexGi ? "vgi" : "std"}-${lampColour}-${/carpet/i.test(mat.name)}-${/bermuda/i.test(mat.name)}-${LEAFY.test(mat.name)}-${/house_(soffit|floor)/i.exec(mat.name)?.[1]}-${finish.length}-v22`;
 }
