@@ -61,7 +61,7 @@ function compare(a: Dinner, b: Dinner, reference: readonly Dinner[]) {
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
-const comparisons = [];
+const comparisons: { development: boolean; dinner: Dinner; next: Dinner }[] = [];
 for (const additional of [false, true]) {
   const dinners: Dinner[] = [];
   chime(Boolean(values.reserved), additional, (id, lines) => dinners.push(index(id, lines)));
