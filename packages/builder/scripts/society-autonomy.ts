@@ -1,10 +1,11 @@
+import { roomPrompts } from "./society-room-prompts.ts";
 import { walkingSecondsLeft } from "./society-home-rooms.ts";
 import { decisionClock } from "./society-decision-clock.ts";
-import { remainingWait, withClockWait } from "./society-wait-clock.ts";
+import { remainingWait } from "./society-wait-clock.ts";
 import { applauseInRange, streetSound } from "./society-public-sound.ts";
 import { attentionQueue } from "./society-attention-queue.ts";
 import { visitPlan } from "./society-continuity.ts";
-import { audibleFor, conversationCue, REACTION, spokenCue, turnRecorder } from "./society-turn-evidence.ts";
+import { audibleFor, conversationCue, spokenCue, turnRecorder } from "./society-turn-evidence.ts";
 import { tableAttention } from "./society-shared-attention.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { breaksQuiet, reactionSeconds, speechAttention } from "./society-wake-policy.ts";
@@ -20,7 +21,6 @@ import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 export type { WakeSignal } from "./society-attention-queue.ts";
-interface WakeAnchor { place: string; day: number; people: string; holding: string; things: string; health: string; count: number }
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
 
@@ -54,7 +54,7 @@ export function createAutonomy(options: AutonomyOptions) {
   const lastPeers = new Map<string, { place?: string | undefined; ids: Set<string>; minute: number }>();
   const firedLegs = new Set<string>();
   const recentRecalls = new Map<string, string[]>();
-  const anchors = new Map<string, WakeAnchor>();
+  const { formatDeltaWake, forget, reset } = roomPrompts(world, view, mind);
   const networks = options.networks ?? [];
   const street = streetSound();
   let prevNowSec = -Infinity;
@@ -106,7 +106,7 @@ export function createAutonomy(options: AutonomyOptions) {
 
   const wake = (id: string, reason: string, atBeat = 0): void => {
     // Refresh available actions, exits and belongings when a physical attempt failed.
-    if (reason === "blocked action") anchors.delete(id);
+    if (reason === "blocked action") forget(id);
     const greeting = /\bwoke up\b/i.test(reason);
     const task = tasks.current(id);
     // A newcomer is visible during everyday work. Attention does not cancel the task or require a greeting.
@@ -152,6 +152,7 @@ export function createAutonomy(options: AutonomyOptions) {
     // Only a clock reset invalidates due times. Busy agents and rooms already limit outstanding work.
     if (now < prevNowSec - 5) {
       signals.clear();
+      reset();
       world.roomWalks.clear();
       for (const agent of world.state.values()) { agent.waitingFor = undefined; delete agent.clockWait; delete agent.stopWait; delete agent.stopSeen; }
       quietUntilSec.clear();
@@ -339,56 +340,6 @@ export function createAutonomy(options: AutonomyOptions) {
     return selected;
   };
 
-  /** Formats either a compact full-room anchor wake (on first wake, room change, new day, or every 6 wakes)
-   * or a tiny diff-only delta wake while staying in the exact same room. */
-  const formatPrompt = (spec: AgentMindSpec, parts: WakeParts, healthText: string, compact: boolean): string => {
-    if (!compact) return mind.formatWorldWake(parts);
-    const currentPlace = world.placeOf(spec.id);
-    const basePlace = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
-    const place = basePlace + "/" + (world.zoneOf(spec.id) ?? world.of(spec.id).spot ?? "");
-    const day = view.day ?? 0;
-    const staffHere = Boolean(currentPlace && world.isStaff(spec.id, currentPlace));
-    const people = parts.people.join(", ");
-    const holding = parts.holding
-      .map((item) => item.replace(/^phone \(check balance or transfer \{amount\} to \{person\} or pay off card \{amount\}\)$/, "phone (check balance / transfer {amount} to {person})"))
-      .join(", ");
-    const things = parts.things
-      .filter((item) => !(staffHere && /^checkout till:\s*buy /i.test(item)))
-      .map((item) => (/^wardrobe:\s*wear /i.test(item) ? "wardrobe: wear/take off coat, sweater, raincoat, hat, umbrella" : item))
-      .join(", ");
-    const prev = anchors.get(spec.id);
-    const full = !prev || prev.place !== place || prev.day !== day || prev.count >= 6;
-    anchors.set(spec.id, { place, day, people, holding, things, health: healthText, count: full ? 1 : prev.count + 1 });
-    // What the person just settled on closes the wake, so it is never lost inside a crowded "New:" line.
-    const isStance = (line: string): boolean => line.startsWith("Privately settled") || line.startsWith(REACTION);
-    const stanceLines = parts.news.filter(isStance), otherNews = parts.news.filter((line) => !isStance(line));
-    if (full) {
-      return [
-        parts.time + ". " + parts.where,
-        parts.rules.length ? "Rules: " + parts.rules.join(" ") : "",
-        people ? "People: " + people + "." : "",
-        things ? "Things: " + things + "." : "",
-        holding ? "Holding: " + holding + "." : "",
-        parts.reach.length ? "Reach: " + parts.reach.join(", ") + "." : "",
-        otherNews.length ? "New: " + otherNews.join(" ") : "",
-        parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
-        ...stanceLines,
-      ].filter(Boolean).join("\n");
-    }
-    const delta = [
-      view.time + ".",
-      people !== prev.people ? "People: " + (people || "none") + "." : "",
-      holding !== prev.holding ? "Holding: " + (holding || "none") + "." : "",
-      things !== prev.things ? "Things: " + (things || "none available") + "." : "",
-      healthText && healthText !== prev.health ? "Health: " + healthText : "",
-      ...otherNews,
-    ].filter(Boolean);
-    if (delta.length === 1 && !stanceLines.length) delta.push("Quiet here.");
-    return [...delta, ...stanceLines].join("\n");
-  };
-
-  const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) =>
-    withClockWait(world.of(params[0].id), formatPrompt(...params), world.seconds());
   const record = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
   const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
     signals.settled(id, own, nowSec(at), waitingFor);

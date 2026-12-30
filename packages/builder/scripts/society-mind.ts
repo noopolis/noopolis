@@ -6,7 +6,7 @@ import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem,
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
-import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
+import { modelSource, roomWindow, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { runRooms } from "./society-networks.ts";
@@ -266,7 +266,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         sleepText: sleepBridge.describe(spec.id), healthText, ...sensedSituation(parts, world, spec, view),
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
-      const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
+      const ask = autonomy.formatDeltaWake(spec, parts, healthText, roomWindow(options.models[spec.id]));
       news.present();
       logWake(world, spec.id, at, ask, presented, view, autonomy.wakeTiming(spec.id, at), sales);
       decided.delete(spec.id);

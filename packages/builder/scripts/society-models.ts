@@ -41,6 +41,20 @@ const headerRecord = (headers: Headers): Record<string, string> => {
   return record;
 };
 
+/** The shortest history immediately after a chunk is evicted. A full
+ * description of the current room has to fit inside that interval. */
+function retainedWakes(size = 1) {
+  return Math.max(1, Math.min(size, 6, Math.max(3, Math.floor(size / 2))));
+}
+
+function endpointHistory(model: string, configured?: number) {
+  return configured ?? (/(?:claude|gpt-|o[134](?:-|$)|codex|gemini)/i.test(model) ? 16 : 1);
+}
+
+export function roomWindow(run: RunModel | undefined) {
+  return run?.source === "endpoint" && { anchorEvery: retainedWakes(endpointHistory(run.model, run.historyWakes)) };
+}
+
 export interface EndpointOptions {
   structuredActions?: StructuredActions | undefined;
   /** Extra HTTP headers forwarded on every call (e.g. `X-Caller` for subproxy telemetry attribution). */
@@ -201,7 +215,7 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     }
     const rawTools = rounds < TOOL_ROUNDS ? request.tools : [];
     const tools = fastClose ? compactTools(rawTools) : rawTools;
-    const keep = options?.historyWakes ? Math.min(6, Math.max(3, Math.floor(options.historyWakes / 2))) : 3;
+    const keep = retainedWakes(options?.historyWakes);
     const rawMessages = options?.historyWakes && options.historyWakes > 1
       ? boundedHistory(request.messages, options.historyWakes, keep)
       : currentWake(request.messages);
@@ -279,7 +293,7 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
     case "hosted":
       return { model: await mind.resolveBrowserModel({ provider: run.provider, model: run.model }), key: run.key, stream: () => mind.streamSimple };
     case "endpoint": {
-      const historyWakes = run.historyWakes ?? (/(?:claude|gpt-|o[134](?:-|$)|codex|gemini)/i.test(run.model) ? 16 : undefined);
+      const historyWakes = endpointHistory(run.model, run.historyWakes);
       return {
         model: endpointModel(run), key: run.key,
         stream: (spec) => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
