@@ -1,3 +1,5 @@
+import { speechAfterRefusal, pickupHistory } from "./action-dialogue.ts";
+import { taskRepetition } from "./task-repetition.ts";
 import { taskMentions } from "./task-mentions.ts";
 import type { ActionEvent, BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 
@@ -8,11 +10,11 @@ const key = (place: string, item: string) => JSON.stringify([place, target(item)
 const order = (a: { t: number; seq?: number }, b: { t: number; seq?: number }) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0);
 
 /** Repeated attempts to pick up a named object in one place, possibly across people or rooms.
- * An observed offer, deposit or receipt ends the series. Other changes in availability might be unobserved. */
+ * An observed offer, deposit, receipt or successful use ends the series. Other changes in availability might be unobserved. */
 function pickupRetries(trace: BehaviorTrace) {
   const current = new Map<string, ActionEvent[]>(), groups: ActionEvent[][] = [];
   const rows = [
-    ...trace.action.filter(a => a.verb === "take" || a.verb === "pick"),
+    ...trace.action.filter(a => a.verb === "take" || a.verb === "pick" || (a.verb === "use" && a.ok)),
     ...trace.transfers ?? [],
   ].sort(order);
   for (const row of rows) {
@@ -148,6 +150,7 @@ function repeatedPreparation(trace: BehaviorTrace) {
 
 /** Screens to direct a reviewer, never thresholds for how quiet, sociable or successful a person ought to be. */
 export function reviewOpportunities(trace: BehaviorTrace) {
-  return { taskMentions: taskMentions(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
+  return { speechAfterRefusal: speechAfterRefusal(trace), pickupHistory: pickupHistory(trace), taskRepetition: taskRepetition(trace),
+    taskMentions: taskMentions(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
     textsAfterContact: textsAfterContact(trace), recurringQuestions: recurringQuestions(trace), repeatedPreparation: repeatedPreparation(trace) };
 }

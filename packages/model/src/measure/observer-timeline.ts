@@ -120,7 +120,13 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
     ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after clear in-person speech")),
     ...review.recurringQuestions.map(r => pair(r, r.agent + " asked about “" + r.shared.join(", ") + "” twice · hearing " + r.replyHeard)),
-    ...review.pickupRetries.map(r => pair(r, r.attempts + " failed pickups of " + r.item)),
+    ...review.pickupHistory.flatMap(r => [
+      pair(r, r.attempts + " failed pickups of " + r.item + " · " + r.durationSec + "s"),
+      ...(r.next ? [pair({ earlier: r.t, t: r.next.t }, r.next.agent + " · " + r.next.kind + " " + r.next.item + " after " + r.attempts + " failed pickups")] : []),
+    ]),
+    ...review.speechAfterRefusal.map(r => pair(r, r.agent + " spoke after unsuccessful " + r.verb + (r.repeatsTarget ? " · same target" : ""))),
+    ...review.taskRepetition.restarts.map(r => pair(r, r.agent + " restarted " + r.label + " after " + r.spentSec + "s of work and a " + r.breakSec + "s break")),
+    ...review.taskRepetition.series.map(r => pair(r, r.agent + " began " + r.label + " " + r.starts + " times · start gaps " + r.startIntervals.join(", ") + "s")),
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),
     ...review.whereabouts.map(r => pair(r, r.agent + " asked about " + r.other + " after clear speech")),
   ].filter(r => minutes[r.first.index] && minutes[r.last.index]).sort((a, b) => a.last.index - b.last.index);
