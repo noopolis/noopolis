@@ -2,6 +2,7 @@ import type { BodyTraffic } from "./body-parts.ts";
 import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
 import { loadResidentBody } from "./library/index.ts";
 import { clothes, Spectacles } from "./flat-apparel.ts";
+import { mattressTop } from "./flat-furniture.ts";
 import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
 import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -118,7 +119,7 @@ class Resident {
     if (this.held) {
       const { item, draw, floor } = this.held;
       const prop = draw.prop!, unit = item.scale * draw.metre!;
-      const seat = prop === "book" ? .304 : .409;
+      const seat = prop === "book" ? mattressTop : .42;
       const mesh = this.props.get(prop, material);
       placeProp(mesh, item, unit, floor, propFrame(prop, draw.time, seat));
       list.push(mesh);

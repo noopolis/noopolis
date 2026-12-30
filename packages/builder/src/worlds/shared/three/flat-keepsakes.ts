@@ -1,6 +1,7 @@
+import { roomMetre } from "./flat-furniture.ts";
 import type { Mesh, RawShaderMaterial } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
-import { linenFrame } from "../layout/index.ts";
+
 import { Pieces } from "./flat-utensils.ts";
 
 const pearl = 0xe9e4da, paper = 0xece1c3, steel = 0xb9c4cc, teal = 0x426b70, red = 0xb14f35;
@@ -84,7 +85,7 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Mesh[] {
   if (top) set(top, pantry(), .9, Math.min(top.scale[0]!, top.scale[2]!));
   const table = flat.fixtures.find(f => f.name === "dining-table");
   const bed = flat.beds[0]?.plan.keeper;
-  const tableTop = bed && table ? .75 * linenFrame(bed).unit / table.scale[1]! : .76;
+  const tableTop = bed && table ? .75 * roomMetre(flat) / table.scale[1]! : .76;
   if (table) set(table, breakfast(), tableTop, Math.min(table.scale[0]!, table.scale[2]! * .58), table.scale[2]! * .29);
   const low = flat.fixtures.find(f => f.name === "coffee-table");
   if (low) set(low, hallway(), .45, Math.min(low.scale[0]! * 1.8, low.scale[2]!));

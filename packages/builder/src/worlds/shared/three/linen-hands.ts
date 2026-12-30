@@ -1,12 +1,13 @@
 import { smooth } from "../../core/index.ts";
 import { linenFrame, restPose, type LinenState, type Triple } from "../layout/index.ts";
+import { mattressTop } from "./flat-furniture.ts";
 import { withHands } from "./flat-hands.ts";
 import { hamper } from "./linen-cover.ts";
 import { lerp } from "./linen-geometry.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 // The hands pull the hem towards the pillows, or carry the bundle over the rim of the basket.
-export function tendBed(item: TrafficItem, state: LinenState, seconds: number): TrafficItem {
+export function tendBed(item: TrafficItem, state: LinenState, seconds: number, metre?: number): TrafficItem {
   const { keeper } = state.plan, { width, point, unit } = linenFrame(keeper);
   const half = width / 2, edge = keeper.cover.edge, t = state.progress, take = state.stage === "stripping";
   const drop = take ? smooth(.7, .97, state.gather) : 0;
@@ -14,7 +15,15 @@ export function tendBed(item: TrafficItem, state: LinenState, seconds: number): 
   const fold = Math.sin(t * Math.PI), pat = take ? 0 : smooth(.79, .99, t);
   const facing = keeper.heading - edge * Math.PI / 2, yaw = facing + edge * drop * 1.12;
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const at = item.at, pose = restPose(item.character?.rest ?? item.mesh.skin!.rest);
+  const at: Triple = [item.at[0]!, item.at[1]!, item.at[2]!];
+  if (metre && edge) {
+    // Follow the moving fold along the bed instead of reaching across the footboard.
+    const along = take ? .72 : .85 - .35 * t - .2 * pat;
+    const foot = point(edge * (half + .26), -keeper.cover.height / unit, along);
+    at[0] = foot[0];
+    at[2] = foot[2];
+  }
+  const pose = restPose(item.character?.rest ?? item.mesh.skin!.rest);
   const lower = (take ? 1 - fold * .5 : 1 - fold * .35) * (1 - .25 * drop);
   pose.pelvis[0] = -.49 * lower;
   pose.chest[0] = -.62 * lower;
@@ -29,7 +38,8 @@ export function tendBed(item: TrafficItem, state: LinenState, seconds: number): 
     const y = state.gather ? lerp(.155 + .102 * Math.sin(Math.PI * state.gather), .018, drop)
       : .057 + .103 * fold + pat * (.056 + brush);
     const [wx, wy, wz] = point(x, y, z), dx = wx - at[0]!, dz = wz - at[2]!;
-    return [(dx * c + dz * s) / item.scale, (wy - at[1]!) / item.scale, (dz * c - dx * s) / item.scale];
+    const lift = metre ? mattressTop * metre - keeper.cover.height : 0;
+    return [(dx * c + dz * s) / item.scale, (wy + lift - at[1]!) / item.scale, (dz * c - dx * s) / item.scale];
   });
-  return withHands({ ...item, turn: [c, s] }, pose, goals);
+  return withHands({ ...item, at, turn: [c, s] }, pose, goals);
 }

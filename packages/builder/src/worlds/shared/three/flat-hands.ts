@@ -83,8 +83,11 @@ export function worktop(f: PlacedFixture) {
 
 export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hands): TrafficItem {
   const draw = item.character!, top = worktop(fixture), ratio = top.unit / item.scale;
-  const [offset, , front] = hands.at;
-  const pose = restPose(draw.rest), base = top.point(hands.at);
+  const [x] = hands.at;
+  const basin = fixture.name === "basin";
+  const offset = fixture.name === "cooker-60" ? x : (hands.left[0] + hands.right[0]) * .5;
+  const front = basin ? .287 : fixture.name === "sink-60" ? .442 : .498 + .06 * smooth(.14, .29, hands.right[1]);
+  const pose = restPose(draw.rest), base = top.point([offset, 0, front]);
   base[1] = fixture.at[1]!;
   pose.pelvis[0] = -.08;
   pose.chest[0] = -.06;

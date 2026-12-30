@@ -1,6 +1,7 @@
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
-import { linenFrame, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
+import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
+import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { handProp } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
@@ -33,9 +34,9 @@ export class FlatTasks {
       const id = item.character?.id ?? item.id, work = id && this.working.get(id);
       const state = (item.character || item.mesh.skin) && linen.find(b => b.plan.keeper.id === id);
       if (state && id && traffic.some(t => t.body?.id === id && t.body.rest?.act === "linen")) {
-        const first = this.tending.get(id) ?? tendBed(item, state, seconds);
+        const first = this.tending.get(id) ?? tendBed(item, state, seconds, flat.lockdown ? roomMetre(flat) : undefined);
         this.tending.set(id, first);
-        items.push({ ...item, turn: first.turn, pose: first.pose, character: first.character });
+        items.push({ ...item, at: first.at, turn: first.turn, pose: first.pose, character: first.character });
       } else if (!work) items.push(item);
       else if (item.character) {
         const { pose, character, at, turn } = work.wearing ??= atCounter(item, work.fixture, work.hands);
@@ -44,7 +45,7 @@ export class FlatTasks {
     }
     const keeper = flat.beds[0]?.plan.keeper;
     if (!flat.lockdown || !keeper) return items;
-    const { unit } = linenFrame(keeper);
+    const unit = roomMetre(flat);
     const floor = keeper.at[1] - keeper.cover.height;
     return items.map(item => {
       const draw = item.character;
@@ -52,6 +53,10 @@ export class FlatTasks {
       const body = traffic.find(t => t.body?.id === draw.id)?.body;
       const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, prop: handProp(body?.rest) };
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
+      if (body?.bed) {
+        const lift = (mattressTop * unit - keeper.cover.height) * (1 - body.bed.exit);
+        return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!], character: fitted };
+      }
       return { ...item, character: fitted };
     });
   }

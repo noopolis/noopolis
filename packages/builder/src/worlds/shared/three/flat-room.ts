@@ -8,7 +8,7 @@ import { FlatTasks } from "./flat-tasks.ts";
 import { FlatPeople } from "./flat-people.ts";
 import { flatMaterial } from "./flat-finish.ts";
 import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
-import { Fabric } from "./linen-geometry.ts";
+import { Fabric, type Vertex } from "./linen-geometry.ts";
 import { mattress, mattressPatches, pillowPatches, pillows, weights } from "./linen-pad.ts";
 
 class Bed {
@@ -18,25 +18,37 @@ class Bed {
   private rest = "";
   private readonly width: number;
 
-  constructor(state: LinenState, material: RawShaderMaterial) {
+  private readonly rise: number;
+
+  constructor(state: LinenState, material: RawShaderMaterial, flat: OpenFlat) {
     const { keeper, berths } = state.plan;
-    this.width = linenFrame(keeper).width;
+    const { width, unit } = linenFrame(keeper);
+    this.width = width;
+    this.rise = flat.lockdown ? (mattressTop * roomMetre(flat) - keeper.cover.height) / unit : 0;
     this.pad = new Fabric([...mattressPatches, ...pillowPatches(berths.length)], keeper, material);
     this.sheet = new Fabric(coverPatches, keeper, material);
     this.basket = new Fabric(basketPatches, keeper, material);
   }
+  // Thicken the mattress above the existing slats. The bottom seam stays on the frame.
+  private raised(write: Vertex): Vertex {
+    if (!this.rise) return write;
+    return (x, y, z, rgb, shade, breathing) =>
+      write(x, y + this.rise * Math.min(1, Math.max(0, (y + .154) / .12)), z, rgb, shade, breathing);
+  }
+
   emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
     const loads = weights(state, people), width = this.width;
     const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear])].join(",");
     const changed = rest !== this.rest;
     if (changed) {
       this.rest = rest;
-      this.pad.update(point => { mattress(point, width, loads, state.gather); pillows(point, loads, width, state.straight); });
+      this.pad.update(write => {
+        const point = this.raised(write); mattress(point, width, loads, state.gather); pillows(point, loads, width, state.straight); });
       if (state.plan.habit === "wash") this.basket.update(point => laundry(point, width, state));
     }
     const still = loads.every(p => p.fold === 1);
     const covered = state.stage !== "bare" && (state.stage !== "stripping" || state.gather < .96);
-    if (covered && changed) this.sheet.update(point => drape(point, width, state, loads, 0));
+    if (covered && changed) this.sheet.update(point => drape(this.raised(point), width, state, loads, 0));
     if (covered && !still) this.sheet.breathe(seconds);
     list.push(this.pad.mesh);
     if (covered) list.push(this.sheet.mesh);
@@ -46,7 +58,7 @@ class Bed {
 }
 
 import { RoomFade } from "./flat-fade.ts";
-import { DiningSet, dining } from "./flat-furniture.ts";
+import { DiningSet, dining, mattressTop, roomMetre } from "./flat-furniture.ts";
 
 interface WarmJob { mesh: Mesh; state: "queued" | "compiling" | "compiled" }
 
@@ -134,7 +146,7 @@ export class FlatRoom {
       for (const state of this.flat.beds) {
         const id = state.plan.keeper.cover.id;
         if (!this.beds.has(id)) {
-          const bed = new Bed(state, this.cotton!);
+          const bed = new Bed(state, this.cotton!, this.flat);
           this.beds.set(id, bed);
           if (this.live) {
             const warmList: Object3D[] = [];
@@ -171,7 +183,7 @@ export class FlatRoom {
     for (const state of this.flat.beds) {
       const id = state.plan.keeper.cover.id;
       let bed = this.beds.get(id);
-      if (!bed) this.beds.set(id, bed = new Bed(state, this.cotton!));
+      if (!bed) this.beds.set(id, bed = new Bed(state, this.cotton!, this.flat));
       const { plan, stage } = state;
       const waiting = (stage === "making" || stage === "fresh" || stage === "stripping") && !this.tasks.tending.has(plan.keeper.id);
       const still = waiting ? linenAt(plan, (stage === "fresh" ? plan.replace : plan.start) - .1) : state;

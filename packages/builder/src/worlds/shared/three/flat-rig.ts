@@ -4,6 +4,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { smooth } from "../../core/index.ts";
 import { rigTargets, type BedMotion, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
 
+import { mattressTop } from "./flat-furniture.ts";
 import { propFrame, type HandProp } from "./flat-props.ts";
 
 export interface ResidentDraw extends PersonCharacterDraw {
@@ -123,7 +124,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   const scale = metre * (taller ? 1.01 : 1);
   const cushion = targets.sofa !== undefined || targets.front !== undefined;
   const mattress = !cushion && (targets.floor ?? 0) > 0;
-  const seat = cushion ? .409 : mattress ? .304 : .45;
+  const seat = cushion ? .42 : mattress ? mattressTop : .45;
   const floor = (targets.floor ?? 0) / scale;
   const prop = draw.prop && propFrame(draw.prop, draw.time, seat);
   const point = (p: Triple) => toBody(p).divideScalar(scale);
@@ -155,40 +156,22 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     hips.y += bind.hip.y - .45 / scale;
   }
   const place = (p: Vector3, pivot: Vector3, turn: Quaternion, at: Vector3) => p.clone().sub(pivot).applyQuaternion(turn).add(at);
-  if (draw.held && targets.kind !== "seated" && !draw.sleep) {
-    // Move the torso and hips so both true-length arms reach standing chores with a natural bend.
-    const l1 = bind.shoulder.distanceTo(bind.elbow), l2 = bind.elbow.distanceTo(bind.wrist);
-    const maxReach = (l1 + l2) * .965;
-    const goalW = [point(targets.arms[0].end), point(targets.arms[1].end)] as const;
-    const midX = (goalW[0].x + goalW[1].x) * .5, midZ = Math.max(.15, (goalW[0].z + goalW[1].z) * .5);
-    const yawMax = Math.max(-.48, Math.min(.48, Math.atan2(midX, midZ) * .72));
-    const baseHips = hips.clone(), basePelvis = pelvis.clone(), baseChest = chest.clone(), baseHead = head.clone();
-    const applyLean = (bend: number): number => {
-      const dp = bend * .38, dc = bend * .20, dy = bend * .16, dz = bend * .18;
-      const yaw = yawMax * Math.min(1, .35 + bend * .85);
-      hips.copy(baseHips).add(joint(0, -dy, -dz));
-      pelvis.copy(basePelvis).premultiply(new Quaternion().setFromAxisAngle(xAxis, dp))
-        .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw * .3));
-      chest.copy(baseChest).premultiply(new Quaternion().setFromAxisAngle(xAxis, dp + dc))
-        .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw));
-      head.copy(baseHead).premultiply(new Quaternion().setFromAxisAngle(xAxis, .72 * (dp + dc)))
-        .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw * .75));
-      const w0 = place(bind.waist, root, pelvis, hips);
-      let worst = 0;
-      for (const i of [0, 1] as const) {
-        const s0 = place(joint((i ? -1 : 1) * bind.shoulder.x, bind.shoulder.y, bind.shoulder.z), bind.waist, chest, w0);
-        worst = Math.max(worst, s0.distanceTo(goalW[i]));
-      }
-      return worst;
-    };
-    if (applyLean(0) > maxReach) {
-      let lo = 0, hi = 1.4;
-      for (let step = 0; step < 12; step++) {
-        const mid = (lo + hi) * .5;
-        if (applyLean(mid) <= maxReach) hi = mid; else lo = mid;
-      }
-      applyLean(hi);
-    }
+  const working = draw.held && targets.kind !== "seated" && !draw.sleep;
+  const grip = (i: 0 | 1) => point(targets.arms[i].end).lerp(point(targets.arms[i].tip), 1 / 1.37);
+  const bending = working && draw.grip === undefined && Math.max(grip(0).y, grip(1).y) < .84;
+  if (working) {
+    const centre = grip(0).lerp(grip(1), .5);
+    const yaw = Math.atan2(centre.x, centre.z) * .5;
+    const pitch = bending ? 1.18 - .44 * (centre.y - .58) : .31 - .18 * smooth(.96, 1.18, centre.y);
+    // Rotate about the hips. The feet support the load without shortening either leg.
+    hips.set(0, bind.hip.y + (taller ? .001 : -.033), bending ? -.092 : .069);
+    const lean = (q: Quaternion, angle: number, turn: number) => q.setFromAxisAngle(xAxis, angle)
+      .premultiply(new Quaternion().setFromAxisAngle(yAxis, turn));
+    lean(pelvis, pitch * .91, yaw * .2);
+    lean(chest, pitch * 1.04, yaw);
+    const eye = place(bind.neck, bind.waist, chest, place(bind.waist, root, pelvis, hips));
+    const look = centre.sub(eye);
+    lean(head, Math.atan2(.08 - look.y, Math.hypot(look.x, look.z)) * .78, Math.atan2(look.x, look.z) * .65);
   }
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
   if (draw.sleep) neck.y += (taller ? -.036 : .028) * (1 - smooth(.08, .35, draw.sleep.exit));
@@ -252,9 +235,24 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const l1 = shoulder.distanceTo(elbow), l2 = elbow.distanceTo(wrist);
     const roll = draw.sleep ? Math.abs(draw.sleep.roll) : 0;
     const pole = draw.sleep ? joint(sign * (1 - .55 * roll), .18 * roll - .08 * (1 - roll), 0)
-      : draw.held && targets.kind !== "seated" ? joint(sign * .55, -.55, -.65)
+      : draw.held && targets.kind !== "seated" ? joint(sign * 1.15, -.4, -.62)
       : targets.kind === "seated" ? joint(sign * .45, -.70, -.55)
       : joint(sign * .35, -.60, -.70).applyQuaternion(chest);
+    if (working) {
+      const contact = grip(i), radius = (taller ? .136 : .131) * .77;
+      const axis = contact.clone().sub(s), distance = axis.length();
+      axis.normalize();
+      // Intersect the reach sphere with the palm radius at the handle. Select
+      // the forward solution, with the wrist above the grip and the elbow free.
+      const forward = joint(-sign * .25, -.58, 1).normalize();
+      const along = forward.dot(axis);
+      const projection = (reach: number) => (distance ** 2 + radius ** 2 - reach ** 2) / (2 * distance * radius);
+      const dot = Math.max(-1, Math.min(1, Math.min(projection(.351), Math.max(projection(.431), along))));
+      const tangent = forward.addScaledVector(axis, -along).normalize();
+      const palm = axis.multiplyScalar(dot).addScaledVector(tangent, Math.sqrt(1 - dot ** 2));
+      w.copy(contact).addScaledVector(palm, -radius);
+      tip.copy(contact);
+    }
     const wBefore = w.clone();
     e.copy(solveArm(s, w, l1, l2, pole));
     tip.add(w).sub(wBefore);
@@ -296,7 +294,10 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
         if (leaving) f.lerp(joint(sign * .047, 0, .023).applyQuaternion(turn).add(h), leaving);
       }
       // Shoes have a longer toe than the plain standing look.
-      if (targets.kind === "standing") f.z -= .04;
+      if (working) {
+        f.x = sign * (bind.hip.x + .028);
+        f.z = bending ? (i ? .07 : -.18) : (i ? -.033 : -.012);
+      } else if (targets.kind === "standing") f.z -= .04;
       f.y = (targets.kind === "seated" ? (targets.floor ?? leg.sole?.[0][1] ?? 0) / scale : 0)
         + heel.y + (taller ? .003 : 0);
       foot = new Quaternion().slerp(turn, leaving);

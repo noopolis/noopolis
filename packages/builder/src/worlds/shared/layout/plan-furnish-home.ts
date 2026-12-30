@@ -60,9 +60,11 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   }
   if (slot.balcony && room.type === "living" && w >= 6) {
     const x = -.5, z = -.16, aisleX = x + .8;
+    m.figure("lounge/sofa");
     const homePlaces = sofa(m, x, z, 1.95, .54, 0).map(p => ({
       ...p, aisleX, approach: [[aisleX, FLOOR, p.at[2]] as Point3],
     }));
+    m.figure(null);
     rug(m, x + 1, z, 1.85, 2.15, "#91aaa0");
     table(m, x + 1.65, z, .54, .98, .44, "#aa855f");
     books(m, x + 1.5, x + 1.72, .44, z - .18, .2, .05, 2);
