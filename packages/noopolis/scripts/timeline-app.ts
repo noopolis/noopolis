@@ -49,6 +49,11 @@ export function timelineApp() {
       const p = s.middleTurns[1]?.modeled.separate;
       return p ? [p.brief, p.n] : [0, 0];
     } });
+  if (runs.some(r => r.summary.roomEvidence.total)) metrics.push({
+    title: "Room checks for home speech",
+    note: "Spoken starts at home with a comparable room in the settled frame. A movement later in the same tick can leave only earlier evidence.",
+    values: (s: Summary) => [s.roomEvidence.current, s.roomEvidence.total],
+  });
   const occupants = get<HTMLSelectElement>("household");
   const pairKey = (r: Summary["householdPairs"][number]) => JSON.stringify([r.home, ...[r.first, r.second].sort()]);
   const residents = (s: Summary) => s.householdPairs.find(h => pairKey(h) === occupants.value);
@@ -115,7 +120,8 @@ export function timelineApp() {
   const inputs = get<HTMLInputElement>("inputs");
   let current = 0, priorRun: TimelineRun | undefined;
   const scrub = get<HTMLInputElement>("scrub"), query = get<HTMLInputElement>("query");
-  const show = (i: number, focus = false, mark = "") => {
+  type Event = TimelineRun["minutes"][number]["events"][number];
+  const show = (i: number, focus = false, mark: string | Event = "") => {
     const r = picked(), m = r.minutes[i];
     if (!m) return;
     if (current !== i) get("align").textContent = "";
@@ -148,10 +154,11 @@ export function timelineApp() {
     }
     const relevant = m.events.filter(e => !who || e.participants.includes(who));
     if (!relevant.length) transcript.append(el("p", "No matching event in this minute. Ongoing activity may continue.", "action"));
-    for (const { text: s, received } of relevant) {
+    for (const event of relevant) {
+      const { text: s, received } = event;
       const line = el("p", "", s.includes("(failed:") ? "fault" : s.includes("] *") ? "action" : "");
       line.append(el("time", s.slice(0, 8)), s.slice(9).replace(/\*$/u, "").replace("] *", "] "));
-      if (mark && s.startsWith(mark)) line.classList.add("marked");
+      if (mark && (typeof mark === "string" ? s.startsWith(mark) : mark === event)) line.classList.add("marked");
       transcript.append(line);
       if (inputs.checked && received) {
         const words = received.map(source => source.clock + " " + source.agent + (source.partial ? " (partial)" : "") + " “" + source.text + "”");
@@ -219,6 +226,44 @@ export function timelineApp() {
     const selector = get<HTMLSelectElement>("pair");
     get("pairs").hidden = !r.pairs.length;
     const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    // Search all public rows, including words outside any detected pair.
+    // Keep the opening list separate from the trajectory, and never count
+    // later recollections or a duplicate listener quote as a new event.
+    const search = get<HTMLInputElement>("events-query");
+    const back = get<HTMLButtonElement>("hit-back"), forward = get<HTMLButtonElement>("hit-next");
+    const all = r.minutes.flatMap((minute, i) => minute.events.map(event => ({ i, event, text: normalize(event.text) })));
+    const searchRows = () => {
+      const q = normalize(search.value).trim();
+      const terms = q.split(/\s+/u);
+      const matches = (text: string) => terms.every(word => text.includes(word));
+      const hits = q ? all.filter(row => matches(row.text)) : [];
+      const inventory = q ? m.openingTools?.filter(item => matches(normalize(
+        [item.item, item.owner, item.place, item.spot].join(" ")))) : [];
+      const start = get("at-start");
+      start.textContent = !q ? "" : inventory == null ? "Opening tool list unavailable."
+        : inventory.length ? "Opening tool list · " + inventory.map(t =>
+          [t.item, t.owner || t.place, t.spot].filter(Boolean).join(" · ")).join(" / ")
+        : "No match in the opening tool list. Items may enter later.";
+      const count = get("hits"), n = hits.length;
+      forward.disabled = back.disabled = !n;
+      const minutes = new Set(hits.map(h => h.i)).size;
+      count.textContent = !q ? "" : n + (n === 1 ? " event" : " events") + " in " + minutes + (minutes === 1 ? " minute" : " minutes");
+      let index = -1;
+      const advance = (offset: number) => {
+        if (!n) return;
+        index = index === -1 && offset < 0 ? n - 1 : (index + offset + n) % n;
+        const entry = hits[index];
+        if (!entry) return;
+        person.selectedIndex = 0;
+        show(entry.i, false, entry.event);
+        count.textContent = "Event " + (index + 1) + " of " + n + " · " + entry.event.text.slice(0, 8);
+      };
+      forward.onclick = () => advance(1);
+      back.onclick = () => advance(-1);
+      search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); advance(e.shiftKey ? -1 : 1); } };
+    };
+    search.oninput = () => { searchRows(); show(current); };
+    searchRows();
     const link = () => {
       const row = selector.value ? r.pairs[Number(selector.value)] : undefined;
       for (const key of ["first", "last"]) get(key).hidden = !row;

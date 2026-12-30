@@ -48,6 +48,8 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #input-control{cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--soft);padding:4px 0}
 #input-control[hidden],#input-note[hidden]{display:none}#input-control input{accent-color:var(--speech)}
 #events .heard{border-left:2px solid var(--speech);margin:2px 0 8px 4px;padding:2px 6px;font-size:12px;color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
+#searchbox{padding:6px 0}#searchbox .row{margin-top:6px}#events-query{flex:1;min-width:min(100%,144px);max-width:100%}
+#at-start,#hits{font-size:12px;color:var(--soft);overflow-wrap:anywhere}#at-start:not(:empty){margin-top:6px}
 #pairs{margin-top:11px;padding-block:9px;border-block:1px solid var(--line)}#pair{max-width:100%;flex:1;min-width:min(100%,250px)}
 #seek{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
 #partners[hidden],#seek[hidden],#pairs[hidden],#first[hidden],#last[hidden]{display:none}
@@ -73,6 +75,10 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <span id="found" aria-live="polite"></span><select id="pair" aria-label="Related moments" aria-describedby="lead"></select>
 <button id="first"></button><button id="last"></button></div><p id="lead" aria-live="polite"></p>
 <p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
+<details id="searchbox"><summary>Search all events and opening tools</summary>
+<div class="row"><input type="search" id="events-query" placeholder="Item, place, phrase or time" aria-label="Find any public event" aria-describedby="find-note">
+<button id="hit-back">Previous match</button><button id="hit-next">Next match</button><span id="hits" aria-live="polite"></span></div>
+<p id="at-start"></p><p id="find-note" class="guide">Press Enter or Shift + Enter to move between events. A mention alone cannot establish that an item was present.</p></details>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
 <button id="issue" hidden>Next body conflict</button><button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
 <p id="details" aria-live="polite"></p><div id="conflicts" aria-live="polite"></div>

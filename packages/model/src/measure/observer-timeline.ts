@@ -88,6 +88,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   const complete = minutes.filter(m => m.seconds > 0 && cast.length && m.actors.every(p => p.observed === m.seconds));
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
+    openingTools: trace.portableStock?.map(({ item, owner, place, spot }) => ({ item, owner, place, spot })) ?? null,
+    roomEvidence: audit.embodiment.locations.speech,
     households: audit.review.households, householdPairs: audit.review.householdPairs, roomChanges: audit.review.rooms,
     start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
     switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,

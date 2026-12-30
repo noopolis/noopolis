@@ -203,3 +203,53 @@ test("finds a pantry mismatch even when all recorded body positions agree", { sk
   expect(await page.locator("#lead").textContent()).toContain("half-dozen eggs 1/6");
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("finds a word outside detected pairs, separates initial tools and steps through same-second hits", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 360, height: 720 } });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const report = (list: boolean): TimelineRun => {
+    const opening = { tick: 0, kind: "portable-stock", items: [
+      { id: "box", item: "Álex's <i>cardboard</i> box", place: "flat", spot: "table" },
+    ] };
+    const trace = buildBehaviorTrace({ durationSec: 121, simSecondsPerTick: 1, worldEvents: [
+      { tick: 0, kind: "arrive", agent: "a", place: "flat", room: "kitchen" }, ...(list ? [opening] : []),
+      { tick: 6, agent: "a", kind: "say", place: "flat", room: "kitchen", text: "Álex, where is your box?" },
+      { tick: 6, agent: "b", kind: "say", place: "flat", room: "kitchen", text: "Which box?" },
+      { tick: 70, agent: "b", kind: "wake", text: "Private words not for search." },
+      { tick: 76, agent: "b", kind: "say", place: "flat", room: "kitchen", text: "The box is on the table." },
+    ] });
+    trace.households = [{ home: "flat", members: ["a", "b"], children: [] }];
+    return { name: list ? "With stock" : "Legacy", passed: true, packId: "check",
+      coverage: { noEvidence: [], checkedRules: 1, totalRules: 1, ratio: 1 }, failedGates: [], missingEvidence: [], ...observerTimeline(trace) };
+  };
+  await page.setContent(timelineHtml([report(false), report(true)]));
+  await page.locator("#searchbox summary").click();
+  const query = page.locator("#events-query"), mark = page.locator("#events .marked");
+  await query.fill("ALEX box");
+  expect(await page.locator("#hits").textContent()).toContain("1 event");
+  expect(await page.locator("#at-start").textContent()).toContain("flat · table");
+  expect(await page.locator("#at-start i").count()).toBe(0);
+  await query.fill("BOX");
+  expect(await page.locator("#hits").textContent()).toBe("3 events in 2 minutes");
+  await query.press("Enter");
+  expect(await mark.textContent()).toContain("where is your box");
+  await query.press("Enter");
+  expect(await mark.textContent()).toContain("Which box?");
+  await page.locator("#hit-next").click();
+  expect(await mark.textContent()).toContain("on the table");
+  await query.press("Shift+Enter");
+  expect(await mark.textContent()).toContain("Which box?");
+  await page.locator("#run").selectOption({ index: 0 });
+  expect(await page.locator("#at-start").textContent()).toContain("unavailable");
+  await page.locator("#hit-back").click();
+  expect(await mark.textContent()).toContain("on the table");
+  await query.fill("private words");
+  expect(await page.locator("#hit-next").isDisabled()).toBe(true);
+  expect(await mark.count()).toBe(0);
+  await page.locator("#metric").selectOption({ label: "Room checks for home speech" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
