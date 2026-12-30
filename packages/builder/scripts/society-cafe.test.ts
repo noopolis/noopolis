@@ -80,3 +80,24 @@ describe("a cafe scene on the scripted model", () => {
     expect(gusHeard.every((entry) => !(entry.text ?? "").includes("one flat white please"))).toBe(true);
   }, 30000);
 });
+
+it("records a failed turn if preparing the prompt throws, without putting exception details in the record", async () => {
+  const mind = inMemory(societyModule(await loadMindModule() as unknown as Record<string, unknown>));
+  const broken = { ...mind, formatWorldWake: () => { throw Error("internal fixture detail"); } };
+  const running = await startSociety(broken, { agents: agents.slice(0, 1), places, models: { max: test },
+    narrator: null, local: null, seed: "failure", beatMs: 0, post() {} });
+  try {
+    // A solo resident can take up to 224 seconds before the first spontaneous wake.
+    for (let tick = 0; tick < 46; tick++) {
+      const elapsed = tick * 5, minute = 960 + Math.floor(elapsed / 60);
+      running.observe({ tick, time: "16:0" + (minute - 960), minute, simTimeSec: 960 * 60 + elapsed, simSecondsPerTick: 5,
+        agents: [{ id: "max", place: "cafe", moving: false }] });
+      if (tick) running.step();
+      await running.idle();
+    }
+    const record = (await running.files()).find(file => file.path.endsWith("world.jsonl"))?.text ?? "";
+    expect(record).toContain('"outcome":"error"');
+    expect(record).not.toContain("internal fixture detail");
+    expect(record).not.toContain('"kind":"wake"');
+  } finally { running.stop(); }
+}, 30000);

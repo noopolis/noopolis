@@ -273,3 +273,16 @@ it("separates an initial pickup from an interpersonal receipt and catches duplic
   expect(transfers.openingPickups).toHaveLength(1);
   expect(transfers.inconsistent).toMatchObject([{ item: "bag", t: 2 }]);
 });
+
+it("counts errors before or after the recorded wake, and never counts two choices for one prompt as healthy", () => {
+  const errored = at(4, "decided", { beat: 8, outcome: "error" });
+  for (const events of [[spot, errored], [spot, at(3, "wake", { beat: 8 }), errored]]) {
+    const t = seen(events);
+    expect(evaluateBehaviorPack(policy, t).failedGates).toContain("awake");
+    expect(auditBehavior(t).decisions).toMatchObject({ total: 1, outcomes: { error: 1 }, unresolved: [{ outcome: "error" }] });
+  }
+  const done = at(4, "decided", { outcome: "wait" });
+  const duplicate = seen([spot, at(3, "wake"), at(3, "verb", { verb: "wait", ok: true }), done, done]);
+  expect(auditBehavior(duplicate).decisions.outcomes).toEqual({ wait: 1, inconsistent: 1 });
+  expect(evaluateBehaviorPack(policy, duplicate).failedGates).toContain("awake");
+});

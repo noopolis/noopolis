@@ -36,6 +36,12 @@ const edits: Edit[] = [
     d.outcome = "acted";
     return true;
   } },
+  { name: "abort before prompt", gate: "complete-turn", change(t) {
+    const d = t.mind.find(m => m.kind === "decision");
+    if (!d) return false;
+    t.mind.push({ ...d, outcome: "error", text: "", beat: -1, seq: Number.MAX_SAFE_INTEGER });
+    return true;
+  } },
   { name: "lose decision", gate: "complete-turn", change(t) {
     const d = t.mind.find(m => m.kind === "decision");
     if (!d) return false;

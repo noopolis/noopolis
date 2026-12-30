@@ -216,8 +216,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const talkModel = (spec: AgentMindSpec): RunModel | null =>
     spec.body === "llm" ? null : spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
   const records = lineRecords();
-  let beat = 0;
-  let stopped = false;
+  let beat = 0, stopped = false, paused = false;
   const last = new Map<string, string>();
   const state = (note: string, agent?: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note, ...(agent && { agent }) });
   const scrub = (error: unknown): string => {
@@ -306,7 +305,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (text && !stopped) post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the dress rule", beat: at, time: view.time });
   };
   const busy = new Set<string>();
-  let paused = false;
   const tick = (): void => {
     if (stopped || paused || !observed) return;
     const at = beat;
@@ -323,7 +321,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }
     for (const spec of autonomy.selectWakes(at, busy)) {
       busy.add(spec.id);
-      void flight.track(think(spec, at)).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));
+      void flight.track(think(spec, at)).catch((error: unknown) => {
+        if (!stopped) world.log("decided", { agent: spec.id, beat: at, outcome: "error" });
+        state(scrub(error), spec.id);
+      }).finally(() => busy.delete(spec.id));
     }
     bridge.step(at);
     holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn();

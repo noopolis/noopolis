@@ -71,7 +71,7 @@ export function decisionEvidence(trace: BehaviorTrace) {
   const actions = byAgent(trace.action);
   const used = new Set<At>();
   const wakes = byAgent(trace.sense);
-  return trace.sense.map(wake => {
+  const turns = trace.sense.map(wake => {
     const next = wakes.get(wake.agent)?.find(t => later(t, wake));
     const decision = decisions.get(wake.agent)?.find(d => !used.has(d) && later(d, wake) && (!next || later(next, d))
       && (wake.beat === undefined || d.beat === wake.beat));
@@ -82,9 +82,15 @@ export function decisionEvidence(trace: BehaviorTrace) {
       : verbs.some(a => a.ok && a.verb === "wait") ? "wait" : verbs.length ? "refused" : !decision.text ? "empty" : "unknown";
     const stated = decision?.outcome;
     const mismatch = stated && (verbs.length || !["empty", "no-action"].includes(stated)) && stated !== observed;
-    const outcome = mismatch ? "inconsistent" : stated || observed;
+    const outcome = stated === "error" ? "error" : mismatch ? "inconsistent" : stated || observed;
     return { agent: wake.agent, clock: wake.clock, place: wake.place, outcome, explicit: !!decision?.outcome, verbs: verbs.length };
   });
+  // Building the prompt itself can fail. An explicit outcome without a matching wake must remain visible.
+  for (const rows of decisions.values()) for (const d of rows) {
+    if (!used.has(d) && d.outcome) turns.push({ agent: d.agent, clock: d.clock, place: d.place,
+      outcome: d.outcome === "error" ? "error" : "inconsistent", explicit: true, verbs: 0 });
+  }
+  return turns;
 }
 
 export function conversationEvidence(trace: BehaviorTrace) {
@@ -208,7 +214,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     questions: tally(conversation.questions.map(q => q.status)),
     decisions: {
       total: turns.length, explicit: turns.filter(t => t.explicit).length, outcomes: tally(turns.map(t => t.outcome)),
-      unresolved: turns.filter(t => ["missing", "empty", "unknown", "no-action", "inconsistent"].includes(t.outcome)),
+      unresolved: turns.filter(t => ["missing", "error", "empty", "unknown", "no-action", "inconsistent"].includes(t.outcome)),
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
     },
     activity: {
