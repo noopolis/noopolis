@@ -5,8 +5,7 @@
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
 import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts"; import { pompeiiGroundChunk } from "./pompeii-chunks.ts";
-import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
-import { fallenLeavesChunk, lawnChunk, pitEarthChunk } from "./fallen-leaves.ts";
+import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts"; import { fallenLeavesChunk, lawnChunk, pitEarthChunk } from "./fallen-leaves.ts";
 import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -135,8 +134,7 @@ vec3 basoli(vec2 p,float s){
     else if(d<d2){d2=d;}
   }
   return vec3(id,(sqrt(d2)-sqrt(d1))*.5*s);
-}
-${detailed ? fallenLeavesChunk + pitEarthChunk + lawnChunk : ""}
+}${detailed ? fallenLeavesChunk + pitEarthChunk + lawnChunk : ""}
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
@@ -326,8 +324,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   ${detailed ? `DARK_BRICKS float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR
-  vec4 fallen=ancientMaterial>.5?vec4(0.):fallenLeaves(p,px,code);if(code!=1.)c=mix(c,fallen.rgb,fallen.a);` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR vec4 fallen=ancientMaterial>.5?vec4(0.):fallenLeaves(p,px,code);if(code!=1.)c=mix(c,fallen.rgb,fallen.a);` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
