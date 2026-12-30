@@ -112,7 +112,10 @@ vec3 sash(vec3 V,vec3 way,vec3 sky,vec3 n,float rim,out float lamp){
   float room=step(.73,hash(floor(centre*2.+.5)));
   lamp=room*(1.-frame)*(.36+.18*vCastUV.y);
   vec3 reflected=reflectedSquare(way,sky);
-  vec3 pane=reflected*(.75+.22*rim)*(.91+.14*hash(floor(p)))+lamp*vec3(.25,.193,.112);
+  // Dark rooms remain visible through the glass. At grazing angles more light returns from outside.
+  vec3 interior=vec3(.040,.049,.058)*daylightGain*(.7+.6*room);
+  float reflection=(.274+.53*rim)*(.90+.16*hash(floor(p)+floor(centre)));
+  vec3 pane=mix(interior,reflected*vec3(.86,.95,1.),reflection);
   vec3 wood=vec3(.14,.11,.086)*daylightGain;
   return mix(pane,wood,frame);
 }`;

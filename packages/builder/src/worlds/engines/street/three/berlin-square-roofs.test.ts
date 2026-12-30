@@ -158,3 +158,20 @@ it("meets the curved nave of the French church at one eave without dropping to t
   expect(roofHeight(roof, ...position(12, -86)) * CITY_UNIT).toBeGreaterThan(23);
   expect(roofHeight(roof, ...position(-5, -86)) * CITY_UNIT).toBeLessThan(5);
 });
+
+it("keeps the square's pitched clay roofs in a muted red brown range", () => {
+  for (const id of [3259, 3261, 3273, 3276, 3294, 3655, 3659]) {
+    const building = map.buildings[id]!;
+    const roof = shellOf(building, building, "berlin").model!;
+    const tiles = roof.pieces.filter(piece => piece.paint?.cover === 1);
+    expect(tiles.length, String(id)).toBeGreaterThan(0);
+    for (const tile of tiles) {
+      const [red, green, blue] = tile.paint!.color;
+      expect(red).toBeLessThan(.36);
+      expect(red - green).toBeGreaterThan(.035);
+      expect(red - green).toBeLessThan(.13);
+      expect(green - blue).toBeGreaterThan(0);
+      expect(green - blue).toBeLessThan(.05);
+    }
+  }
+});

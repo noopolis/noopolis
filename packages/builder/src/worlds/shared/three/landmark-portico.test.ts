@@ -24,10 +24,16 @@ beforeAll(async () => {
 });
 const corners = (kind: string) => parts.get(kind) ?? [];
 
-it("uses the light sandstone of the hall and restricts green to weathering", () => {
+it("keeps the light sandstone and a grey green patina even on vertical bronze", () => {
   expect(tint[0]).toBeGreaterThan(.8);
   expect(tint[0]).toBeGreaterThan(tint[2]!);
-  expect(stoneFragmentShader).toContain("max(runoff,cap)");
+  const [, r, g, b] = STONE_FINISHES.find(([name]) => name === "verdigris")!;
+  expect(r).toBeGreaterThan(.42);
+  expect(g - r).toBeGreaterThan(.01);
+  expect(g - r).toBeLessThan(.05);
+  expect(g - b).toBeLessThan(.04);
+  expect(stoneFragmentShader).toContain("smoothstep(-.86,-.12,n.y)");
+  expect(stoneFragmentShader).toContain("vKind.z==255&&vOwn.y<5.5");
 });
 
 it("cuts 24 flutes in each of the six shafts with a smooth change to mapped normals", () => {
@@ -72,4 +78,6 @@ it("gives each glazed bay four corners with a grid anchored to its own opening",
   expect(panes.length).toBe(174 * 4);
   expect(new Set(panes.map(p => p.seed % 4))).toEqual(new Set([0, 1, 2, 3]));
   expect(stoneFragmentShader).toContain("reflectedSquare");
+  expect(stoneFragmentShader).toContain("mix(interior,reflected");
+  expect(stoneFragmentShader).toContain(".274+.53*rim");
 });
