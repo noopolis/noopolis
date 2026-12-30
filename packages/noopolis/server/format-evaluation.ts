@@ -64,6 +64,9 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.shoppingRequests.slice(0, 6).map(r => `    ${r.clock} ${r.agent} bought ${r.item} for ${r.name} · ${r.latest?.stance ?? "unknown"} at purchase · ${r.outcome}${r.storedAt ? " at " + r.storedAt : ""}${r.later ? " · later " + r.later.clock + " " + r.later.stance : ""}`),
     ...review.outsidePlans.slice(0, 6).map(r => `    ${r.clock} ${r.agent} planned to wait outside · ${r.outsideSec}s there in ${r.observedSec}s to ${r.stop}`),
     ...review.conversationAfterMove.filter(r => r.stillSec >= 30).slice(0, 6).map(r => `    ${r.clock} ${r.agent} spoke soon after reaching ${r.spot} · ${r.stillSec}s idle · ${r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"}`),
+    ...review.checkoutWindows.map(r => "    " + r.clock + " " + r.agent + (r.phase === "paid" ? " paid" : " stepped away from checkout")
+      + " · " + r.atTillSec + "s at till · " + r.outsideSec + "s outside · " + r.waits + " waits · " + r.prompts + " prompts"
+      + " · longest gap between prompts or observation ends " + r.longestWithoutPromptSec + "s · " + r.stop),
     ...review.households.flatMap(h => h.intervals.map(p => "    " + p.clock + " · " + h.child + " at " + h.home
       + (p.state === "away" ? " · other residents away" : " · another resident at threshold") + " for " + p.seconds + "s"
       + (p.after === "cutoff" ? " · cut off" : "") + (p.visitorsSeenInside.length ? " · visitor recorded inside during interval" : ""))),

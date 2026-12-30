@@ -83,7 +83,7 @@ export function checkoutEvidence(trace: BehaviorTrace) {
     }
     if (issues.length) errors.push({ agent, clock, place, t, summary: issues.join(", ") });
     const picks = payment?.picks;
-    attempts.push({ agent, clock, place, cash, ok: row.ok, amount: payment?.bank.amount ?? null,
+    attempts.push({ agent, clock, place, cash, ...(row.seq !== undefined && { seq: row.seq }), ok: row.ok, amount: payment?.bank.amount ?? null,
       pickedTotal: picks?.length ? total(picks) : null, units: picks?.length ?? 0, firstPick: picks?.[0]?.t ?? null, t,
       marks: payment?.bank.checkout?.marks && !issues.length ? payment.picks.filter(p => p.reservation).length : null,
       status: issues.length ? "conflict" : !payment ? "refused" : payment.bank.checkout?.priced ? "verified"

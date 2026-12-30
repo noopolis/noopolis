@@ -130,6 +130,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
+    ...review.checkoutWindows.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
+      r.agent + (r.phase === "paid" ? " after paying" : " stepped back from checkout") + " · " + r.observedSec + "s observed · "
+        + r.atTillSec + "s at till · " + r.outsideSec + "s outside · " + r.waits + " waits · " + r.prompts + " prompts · " + r.stop)),
     ...audit.checkout.attempts.flatMap(r => r.firstPick === null ? [] : [pair({ earlier: r.firstPick, t: r.t },
       r.agent + " · basket $" + r.pickedTotal + ", charged $" + r.amount + " · " + r.status)]),
     ...audit.portions.displays.filter(d => d.excess).map(d => pair({ earlier: d.held[0]?.t ?? d.t, t: d.t },

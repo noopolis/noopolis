@@ -73,3 +73,43 @@ it("keeps transaction details out of the aggregate checkout and storage counts",
   expect(storage).toMatchObject({ statuses: { conflict: 1 }, errors: 1 });
   expect(JSON.stringify({ checkout, storage })).not.toMatch(/private|personal|flat|shop|lee/u);
 });
+
+const position = (begin: number, end: number, room: string, place = "shop") =>
+  ({ agent: "lee", begin, end, place, room, activity: place ? "" : "walking", taskId: "", sleeping: false });
+const spanTrace = (spans: ReturnType<typeof position>[], ...events: Record<string, unknown>[]) =>
+  ({ ...record(...events), body: { frames: 9, spans } });
+const wait = at(5, "verb", { ok: true, verb: "wait" });
+const ask = at(5, "wake", { room: "aisle 1" });
+
+it("links paid visits to actual counter time, a step outside, a route choice and the first frame leaving", () => {
+  const trace = spanTrace([position(0, 4, "checkout"), position(4, 8, "outside"), position(8, 9, "", "")],
+    bread, milk, at(3, "wake"), bill, pay, at(4, "spot", { spot: "outside" }), ask, wait, at(7, "go", { place: "flat" }));
+  const audit = auditBehavior(trace);
+  expect(audit.review.checkoutWindows).toMatchObject([{ phase: "paid", agent: "lee", t: 3, nextPromptSec: 2,
+    observedSec: 5, firstOutsideSec: 1, outsideSec: 4, atTillSec: 1, prompts: 1, waits: 1, routeAfterSec: 4, stop: "left-site" }]);
+  expect(observerTimeline(trace, audit).pairs.find(p => p.label.includes("after paying"))?.last.clock).toBe("00:00:07");
+});
+
+it("tracks an aisle detour with shopping evidence, including the decision to return and no later prompt", () => {
+  const places = [position(0, 3, "checkout"), position(3, 8, "aisle 1"), position(8, 9, "checkout")];
+  const actions = [at(3, "spot", { spot: "aisle 1" }), ask, wait, at(8, "wake"), at(8, "spot", { spot: "checkout" }), at(8, "wake")];
+  expect(auditBehavior(spanTrace(places, ...actions)).review.checkoutWindows).toEqual([]);
+  expect(auditBehavior(spanTrace(places, bread, ...actions)).review.checkoutWindows).toMatchObject([
+    { phase: "stepped-back", stop: "returned-to-till", waits: 1, prompts: 2, nextPromptSec: 2, observedSec: 5,
+      longestWithoutPromptSec: 3, goodsActions: 0, routeAfterSec: null }]);
+  expect(auditBehavior(spanTrace(places, bread, at(2, "arrive"), ...actions)).review.checkoutWindows).toEqual([]);
+});
+
+it("stops a paid visit at the first missing frame, cutoff or later payment, and excludes conflicting charges", () => {
+  const here = position(0, 9, "checkout");
+  const gap = spanTrace([position(0, 4, "checkout"), position(5, 9, "outside")], bread, milk, bill, pay, ask, wait);
+  expect(auditBehavior(gap).review.checkoutWindows).toMatchObject([
+    { observedSec: 1, stop: "missing-body", outsideSec: 0, prompts: 0, waits: 0 }]);
+  expect(auditBehavior(spanTrace([here], bread, milk, bill, pay)).review.checkoutWindows).toMatchObject([
+    { observedSec: 6, atTillSec: 6, stop: "recording-ended", nextPromptSec: null }]);
+  const second = spanTrace([here], bread, milk, bill, pay, { ...bread, tick: 4 }, { ...milk, tick: 5 },
+    { ...bill, tick: 6, payment: "pay-2" }, { ...pay, tick: 6 });
+  expect(auditBehavior(second).review.checkoutWindows).toMatchObject([
+    { observedSec: 3, stop: "next-payment" }, { observedSec: 3, stop: "recording-ended" }]);
+  expect(auditBehavior(spanTrace([here], bread, milk, { ...bill, sum: 5 }, pay)).review.checkoutWindows).toEqual([]);
+});
