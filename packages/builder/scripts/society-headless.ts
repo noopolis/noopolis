@@ -4,7 +4,7 @@
 // (`workbench/shared/society-minds.ts`); `society-phase0-bugs.test.ts` keeps the two in step.
 import {
   agentBody, CASH, clockTime, clothesOf, CREDIT_CARD, dailyMemory, DEBIT_CARD, defaultBundles, defaultDressRules, householdMeals, innerParts, installedPackages, isStationary, jobOf, livesAt,
-  mindPlaceTeams, openingBank, placeMembers, placeWindows, postOf, readBanking, readClothing, societyNetworks, supportedItems, teamSetup, tripsOf, worksAt,
+  mindPlaceTeams, openingBank, placeMembers, placeWindows, postOf, readBanking, readClothing, socialContacts, societyNetworks, supportedItems, teamSetup, tripsOf, worksAt,
   type AttachedBundle, type DressRules, type Meal, type Person, type Society, type Trip,
 } from "@noopolis/model";
 import type { AgentMindSpec } from "./society-bodies.ts";
@@ -65,12 +65,6 @@ function places(project: Society): HeadlessSocietyInput["places"] {
     hours: placeWindows(project, place.id) }))];
 }
 
-/** The people an agent knows by name: its ties and everyone in its groups. */
-const knownBy = (project: Society, person: Person): string[] => [...new Set([
-  ...project.relations.flatMap((tie) => (tie.from === person.id ? [tie.to] : tie.to === person.id ? [tie.from] : [])),
-  ...project.people.filter((other) => other.id !== person.id && other.teamIds.some((id) => person.teamIds.includes(id))).map((other) => other.id),
-])];
-
 /** The day its home and workplace give an agent, in plain words. */
 function dayBrief(project: Society, person: Person, day: readonly Trip[]): string {
   const home = livesAt(project, person), work = worksAt(project, person);
@@ -124,7 +118,7 @@ function runAgents(project: Society): AgentMindSpec[] {
       ...(person.senses && { senses: person.senses }),
       ...(fixed && { stationary: true }),
       ...(clothing && { clothes: clothesOf(project, person) }),
-      knows: knownBy(project, person),
+      ...socialContacts(project, person),
       ...(parts.length && { parts: parts.map((part) => ({ name: part.name, voice: part.voice })), ...(person.story.trim() && { story: person.story.trim() }) }),
     };
   });

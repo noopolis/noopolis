@@ -41,6 +41,7 @@ export function addressCue(line: Pick<HeardLine, "toward">) {
 export interface HeardDetail extends Pick<HeardLine, "toward"> { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 export interface Delivery {
   id: string; listener: AgentState; line: HeardLine; voiceOnly: boolean;
+  calledByWords?: (heard: string) => boolean;
   additional?: boolean; why?: string | undefined; ambient?: boolean; inRange: () => boolean;
 }
 const firstName = (name: string) => (name.trim().split(/\s/u)[0] ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
@@ -102,6 +103,7 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
     const { id, listener, voiceOnly, why, ambient, addressed, end } = item;
     const line = heardPrefix(item.line, now, end) ?? { ...item.line, band: "gist" as const,
       text: item.line.who + " talking", called: false, untilSec: now };
+    if (now < end && line.called && item.calledByWords) line.called = item.calledByWords(line.text);
     if (line.band !== "clear") delete line.toward;
     // An address at the end of a sentence may be lost on the way out.
     else if (item.additional) line.called = true;

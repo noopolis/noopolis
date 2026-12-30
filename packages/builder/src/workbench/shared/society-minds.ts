@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, socialContacts, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { calendarPlace, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
@@ -231,12 +231,6 @@ export function mindPlaces(project: Society) {
     hours: placeWindows(project, place.id) }))];
 }
 
-/** The people an agent knows by name: its ties and everyone in its groups. */
-const knownBy = (project: Society, person: Person): string[] => [...new Set([
-  ...project.relations.flatMap((tie) => (tie.from === person.id ? [tie.to] : tie.to === person.id ? [tie.from] : [])),
-  ...project.people.filter((other) => other.id !== person.id && other.teamIds.some((id) => person.teamIds.includes(id))).map((other) => other.id),
-])];
-
 /** The model an agent with a model body thinks on: its own, picked in its profile from Settings > Providers, or none. */
 export function ownRunModel(person: Person, state: ProvidersState = readProviders()): RunModel | null {
   const own = readAgentModel(person);
@@ -335,7 +329,7 @@ export function profileRunAgents(project: Society) {
       ...(person.senses && { senses: person.senses }),
       ...(fixed && { stationary: true }),
       ...(clothing && { clothes: clothesOf(project, person) }),
-      knows: knownBy(project, person),
+      ...socialContacts(project, person),
       ...(innerParts(person).length && { parts: innerParts(person).map((part) => ({ name: part.name, voice: part.voice })), ...(person.story.trim() && { story: person.story.trim() }) }),
     };
   });

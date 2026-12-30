@@ -53,6 +53,7 @@ export * from "./project/routes.ts";
 export * from "./project/routine-places.ts";
 export * from "./project/age.ts";
 export * from "./project/person-role.ts";
+export * from "./project/social-contacts.ts";
 export * from "./project/group-meeting-schema.ts";
 export * from "./project/home-day-schema.ts";
 export * from "./project/group-meetings.ts";

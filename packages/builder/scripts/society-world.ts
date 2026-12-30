@@ -12,6 +12,7 @@ import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
 import { digest, directedDeliveries, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
+import { callsByName } from "./society-spoken-address.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, resolvePassingMap, settleEncounters, speakPassing } from "./society-encounters.ts";
@@ -225,13 +226,10 @@ export function createWorld(options: WorldOptions) {
       if (listenerId === speaker || placeOf(listenerId) !== place) continue;
       const spec = specs.get(listenerId);
       const listenerAt = earshot(listenerId);
-      const first = (nameOf(listenerId).split(" ")[0] ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      const calls = (words: string) => callsByName(words, nameOf(listenerId), handles.get(listenerId), listenerId, specs.get(speaker)?.parents);
       if (isSleeping(listenerId)) {
         if (options.onArouse) {
-          const normRaw = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-          const addressedOther = Boolean(to && to !== listenerId);
-          const calledBed = to === listenerId || (!addressedOther && volume !== "whisper" && ((first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normRaw))
-            || (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normRaw))));
+          const calledBed = to ? to === listenerId : volume !== "whisper" && calls(text);
           const strength = sleepArousalStrength(volume, at.room === listenerAt.room, calledBed);
           if (strength > 0) options.onArouse(listenerId, nameOf(speaker) + (calledBed ? " called you" : volume === "shout" ? " shouted nearby" : " spoke in the room"), strength);
         }
@@ -246,11 +244,7 @@ export function createWorld(options: WorldOptions) {
       );
       if (!voice) continue;
       const { got, sameRoom: clear } = voice;
-      const handle = handles.get(listenerId) ?? "";
-      const normText = got.text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-      const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
-        || Boolean(first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normText));
-      const called = got.band !== "gist" && (to ? to === listenerId : new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
+      const called = got.band !== "gist" && (to ? to === listenerId : calls(got.text));
       heardBy.push(listenerId);
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
       const sameZone = (!at.room || !listenerAt.room || at.room === listenerAt.room) && (!at.xy || !listenerAt.xy || (at.spot ?? "") === (listenerAt.spot ?? ""));
@@ -260,7 +254,7 @@ export function createWorld(options: WorldOptions) {
       const why = called ? (got.text.includes("?") ? "called?" : "called") : awaited ? "heard " + listener.waitingFor : audible ? (got.text.includes("?") ? "heard?" : "heard") : undefined;
       const address = got.band === "clear" && to && state.has(to) && spec?.senses?.body !== "dog" && visibleAddress(speaker, listenerId, to, nextTo, nameOf);
       const line: HeardLine = { ...got, ...address, ...(!to && clear && { roomRemark: true }), startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
-      deliveries.push({ id: listenerId, listener, line, voiceOnly: spec?.senses?.body === "dog", why, ambient,
+      deliveries.push({ id: listenerId, listener, line, ...(!to && called && { calledByWords: calls }), voiceOnly: spec?.senses?.body === "dog", why, ambient,
         inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker)
           && voice.carries(earshot(speaker), earshot(listenerId)) });
     }

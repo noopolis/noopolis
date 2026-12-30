@@ -1,0 +1,66 @@
+import { expect, it } from "vitest";
+import { socialContacts, validateSociety } from "@noopolis/model";
+import { registryDocument } from "../src/simulation/catalog/index.ts";
+import { setup } from "./society-autonomy-fixture.ts";
+import { callsByName } from "./society-spoken-address.ts";
+
+it("accepts direct names, not possessives, email, quoted addresses or reports", () => {
+  const called = (text: string) => callsByName(text, "Ana Ruiz", "a-ruiz", "a");
+  for (const text of ["Ana, please help.", "Thanks Ana!", "¿Ana?", "Ana can you help?", "Here, Ana.", "@a-ruiz Can you help?"])
+    expect(called(text), text).toBe(true);
+  for (const text of ["Ana is there.", "Have you seen Ana?", "Ana's bag.", "Ana’s bag.", "I think Ana, Bea or Lee.",
+    "I said “Ana, hi!”", "email@a-ruiz", "@a-ruiz-2", "Ana... is here", "I'm going to help Ana with the bag."])
+    expect(called(text), text).toBe(false);
+});
+
+it("uses the explicit parent ties in both directions, without guessing from a name", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const child = project.people.find(p => p.id === "bruno");
+  if (!child) throw Error("Missing resident");
+  expect(socialContacts(project, child).parents).toEqual([{ id: "vale", title: "mother" }, { id: "martin", title: "father" }]);
+  const relations = project.relations.map(tie => tie.type !== "Is parent of" ? tie :
+    { ...tie, from: tie.to, to: tie.from, type: "Is child of" });
+  const reversed = { ...project, relations };
+  const family = (story: string) => socialContacts(reversed, { ...child, story }).parents;
+  expect(family("Su padre Valeria y su madre Martin.")).toEqual([{ id: "vale", title: "father" }, { id: "martin", title: "mother" }]);
+  expect(family("Valeria and Martín")).toEqual([{ id: "vale" }, { id: "martin" }]);
+  expect(family("Father Martín, mother Martín.")).toEqual([{ id: "vale" }, { id: "martin" }]);
+  expect(socialContacts({ ...project, relations: [] }, child).parents).toBeUndefined();
+  expect(callsByName("Dad!", "Sam", undefined, "s", [{ id: "s", title: "father" }, { id: "b", title: "father" }])).toBe(false);
+});
+
+it("gives bystanders the words without directing a parent's call at them", () => {
+  const { world, wakes } = setup();
+  world.speak("alma", "Thanks Dad!", "normal");
+  expect(wakes).toEqual(["diego:called"]);
+  expect(world.of("lucia").heard.at(-1)).toMatchObject({ called: false, text: "Thanks Dad!" });
+  wakes.length = 0;
+  world.speak("alma", "Where is the string, Mamá?", "normal");
+  expect(wakes).toEqual(["lucia:called?"]);
+  wakes.length = 0;
+  world.speak("alma", "Hey Mom, Dad! Look!", "normal");
+  expect(wakes.toSorted()).toEqual(["diego:called", "lucia:called"]);
+  wakes.length = 0;
+  world.speak("alma", "Dad said we could help Mom.", "normal");
+  expect(wakes.toSorted()).toEqual(["diego:heard", "lucia:heard"]);
+  wakes.length = 0;
+  world.speak("lucia", "Good morning Diego! We're looking at Alma's drawing.", "normal");
+  expect(wakes).toEqual(["diego:called"]);
+  expect(world.of("alma").heard.at(-1)?.called).toBe(false);
+});
+
+it("only reacts to an inferred call if the name was still audible before departure", () => {
+  const listen = (text: string, recipient?: string) => {
+    const { world, view, where, wakes } = setup();
+    view.simTimeSec = 300;
+    world.speak("lucia", text, "normal", recipient);
+    view.simTimeSec += 2;
+    where.diego = { moving: true, to: "shop" };
+    world.clock(2);
+    return { heard: world.of("diego").heard.at(-1), calls: wakes.filter(w => w.startsWith("diego:called")) };
+  };
+  const long = "Can you get the envelope and put the papers in the drawer before lunch";
+  expect(listen(long + ", Diego?")).toMatchObject({ heard: { band: "partial", called: false }, calls: [] });
+  expect(listen("Diego, " + long + "?")).toMatchObject({ heard: { band: "partial", called: true }, calls: ["diego:called"] });
+  expect(listen(long + "?", "diego")).toMatchObject({ heard: { band: "partial", called: true }, calls: ["diego:called"] });
+});

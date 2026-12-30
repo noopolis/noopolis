@@ -23,6 +23,8 @@ export function setup(items?: AgentMindSpec["items"], shelf?: import("./society-
     where: (id) => where[id] ?? { moving: false },
   };
   const agents = [agent("lucia", "Lucía Vega", "flat", 37), agent("diego", "Diego Ruiz", "flat", 39), agent("alma", "Alma Ruiz", "flat", 8), agent("nico", "Nico Costa", "studio", 28)];
+  const child = agents.find(a => a.id === "alma");
+  if (child) child.parents = [{ id: "lucia", title: "mother" }, { id: "diego", title: "father" }];
   if (items && agents[0]) agents[0].items = items;
   const places = [worldPlace({ id: "flat", name: "Vega Flat", kind: "home" }), worldPlace({ id: "shop", name: "Día", kind: "shop" })];
   const wakes: string[] = [];
