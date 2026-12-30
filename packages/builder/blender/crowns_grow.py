@@ -20,8 +20,8 @@ CHESTNUT = dict(height=15., reach=6.2, low=2.9, bare=3.3, top=7.4, clumps=112, b
 OAK = dict(height=15., reach=6.9, low=3.4, bare=3.9, top=6.4, clumps=74, bole=.31, card=(.58, .9), cards=1980, droop=.2, shape=(.2, .75, .5, 1.), forks=5, rise=(.45, .04), pipe=.475, seeds=(6, 15, 28), crook=.3,
            twig=dict(metres=.64, leaf=.095, gap=(.036, .025), full=1.), scan="LeafSet016", bark="Bark001")
 # A birch: a slim straight leader, fine boughs that rise and let their long twigs hang.
-BIRCH = dict(height=14., reach=2.5, low=3.2, bare=3.6, top=7., clumps=78, bole=.15, card=(.5, .8), cards=1500, droop=1.6, shape=(.2, .79, .8, .8), forks=7, rise=(1.4, .16), pipe=.42, seeds=(8, 17, 26),
-             twig=dict(metres=.6, leaf=.052, gap=(.024, .016), full=1.), scan="LeafSet014", bark="birch")
+BIRCH = dict(height=14., reach=2.5, low=3.2, bare=3.6, top=7., clumps=78, bole=.15, card=(.48, .65), cards=2700, droop=2.4, shape=(.2, .79, .8, .8), forks=7, rise=(1.4, .16), pipe=.42, seeds=(8, 17, 26),
+             twig=dict(metres=.6, leaf=.044, gap=(.02, .016), full=.3, tone=.84), scan="LeafSet014", bark="birch")
 # A cherry: short bole, wide low vase. It is measured at twice its size, so its clumps and twigs are half as large.
 # Its leaves are the elm's picture; in April it wears flowers instead (bloom: metres of a cluster).
 CHERRY = dict(height=14., reach=6.3, low=3., bare=3.4, top=5.6, clumps=80, bole=.38, thin=.028, card=(1., 1.5), cards=1050, droop=.25, shape=(.24, .7, .5, 1.05), forks=5, rise=(.5, .08), pipe=.54, seeds=(2, 13, 21),
