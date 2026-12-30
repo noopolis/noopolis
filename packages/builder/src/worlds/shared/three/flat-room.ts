@@ -24,11 +24,13 @@ class Bed {
   private readonly width: number;
 
   private readonly rise: number;
+  private readonly metre: number;
 
   constructor(state: LinenState, material: RawShaderMaterial, flat: OpenFlat) {
     const { keeper, berths } = state.plan;
     const { width, unit } = linenFrame(keeper);
     this.width = width;
+    this.metre = roomMetre(flat);
     this.rise = flat.lockdown ? (mattressTop * roomMetre(flat) - keeper.cover.height) / unit : 0;
     this.pad = new Fabric([...mattressPatches, ...pillowPatches(berths.length)], keeper, material);
     this.sheet = new Fabric(coverPatches, keeper, material);
@@ -42,7 +44,7 @@ class Bed {
   }
 
   emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
-    const loads = weights(state, people), width = this.width;
+    const loads = weights(state, people, this.metre), width = this.width;
     const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear])].join(",");
     const changed = rest !== this.rest;
     if (changed) {

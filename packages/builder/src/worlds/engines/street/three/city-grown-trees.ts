@@ -15,6 +15,9 @@ export const GROWN_KINDS: Readonly<Record<string, { leaves: number; twigs: numbe
   plane: { leaves: 7, twigs: 1, bark: 8, far: 9, repeat: .07, open: .18 },
   cherry: { leaves: 0, twigs: 1, bark: 5, far: 10, repeat: .08, flowers: 11, farFlowers: 12 },
   blossom: { leaves: 0, twigs: 1, bark: 5, far: 10, repeat: .08, flowers: 11, farFlowers: 12, of: "cherry" },
+  chestnut: { leaves: 13, twigs: 1, bark: 5, far: 14, repeat: .045 },
+  oak: { leaves: 15, twigs: 1, bark: 2, far: 16, repeat: .032 },
+  birch: { leaves: 17, twigs: 1, bark: 18, far: 19, repeat: .05 },
 };
 
 // Far twigs are fewer and larger; the crown keeps its cover.

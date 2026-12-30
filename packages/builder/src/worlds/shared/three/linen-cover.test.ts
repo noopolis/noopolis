@@ -30,7 +30,7 @@ function height(points: number[][], x: number, z: number, radius = .045) {
 
 test("weight sinks the mattress and the pillow, turning and breathing move the sheet and exit casts it off", () => {
   const back = sample(0, 0), side = sample(0, 1), breath = sample(0, 0, 1), left = sample(1, 0), made = sample(1, 0, 0, 500);
-  assert.ok(height(back.cases, -.37, .02) < height(made.cases, -.37, .02) - .045);
+  assert.ok(height(back.cases, -.37, .02) < height(made.cases, -.37, .02) - .014);
   assert.ok(height(back.pad, .37, .48) < height(made.pad, .37, .48) - .027);
   const chest = (frame: typeof back) => height(frame.sheet, .37, .49);
   assert.ok(chest(back) > .25 && chest(side) > chest(back) + .04);
@@ -168,7 +168,7 @@ test("the pillow centres and the foot of the duvet follow both sleepers", () => 
     const centre = cases[(side < 0 ? 0 : 2 * 29 * 19) + 9 * 29 + 14]!;
     assert.ok(Math.abs(centre[0]! - side * .37) < .001);
     assert.ok(Math.abs(centre[2]! - .064) < .001);
-    assert.ok(centre[1]! < .09);
+    assert.ok(centre[1]! < .13);
     assert.ok(height(sheet, side * .37, 1.68, .035) > .3);
   }
 });

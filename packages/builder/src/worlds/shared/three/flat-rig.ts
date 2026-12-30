@@ -174,7 +174,15 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     lean(head, Math.atan2(.08 - look.y, Math.hypot(look.x, look.z)) * .78, Math.atan2(look.x, look.z) * .65);
   }
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
-  if (draw.sleep) neck.y += (taller ? -.036 : .028) * (1 - smooth(.08, .35, draw.sleep.exit));
+  if (draw.sleep) {
+    const rest = 1 - smooth(.08, .35, draw.sleep.exit);
+    // Turning changes the direction of the neck. Support the skull on the compressed case.
+    const centre = taller ? joint(0, 1.658, .032) : joint(0, 1.567, .014);
+    const radius = taller ? .097 : .09;
+    const support = draw.metre ? (.12 * metre / scale + radius) - place(centre, bind.neck, head, neck).y
+      : taller ? -.036 : .028;
+    neck.y += support * rest;
+  }
   put(dst, 0, 0, pelvis, root, hips);
   put(dst, 1, 1, pelvis.clone().slerp(chest, .45), bind.waist, waist);
   put(dst, 2, 5, chest, bind.waist, waist);
@@ -203,6 +211,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       tip.z -= (.174 * rest + extend);
       const roll = Math.abs(draw.sleep.roll) * rest;
       k.y += .043 * roll + (taller ? .009 * rest : 0);
+      // Settle the knees into the bed without moving the ankles during the swing out.
+      if (draw.metre) k.y -= .028 * rest;
       const swing = smooth(.32, .405, draw.sleep.exit) - smooth(.46, .52, draw.sleep.exit);
       const heelLift = .021 * roll + (taller ? .02 : .008) * rest + .03 * swing;
       f.y += heelLift;

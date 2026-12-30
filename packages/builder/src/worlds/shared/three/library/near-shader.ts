@@ -6,13 +6,13 @@ in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; 
 flat out int vKind; out vec4 vStrand; out vec4 vWide;
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
 ivec4 bones(){ return ivec4(joints&uvec4(127u)); }
-// 0 a solid body, 1 lashes, 2 a card of hair, 3 a strand.
+// 0 a solid body, 1 lashes, 2 a card of hair, 3 a strand, 4 an eye.
 int kind(){ return int(joints.x>>7)+(joints.y>127u ? joints.x>127u ? 1 : 3 : 0); }
 // Metres of half a strand, with the side it is on.
 float halfWide(){ float v=(strand.x*255.-128.)/127.; return sign(v)*v*v*.006; }
 vec3 wayToEye(vec3 P){ return viewEye.w>.5 ? viewEye.xyz-P : vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)); }
 void nearBody(vec3 p,ivec4 j,inout vec3 P,vec3 N){
-  vKind=kind(); vStrand=vec4(0.); vWide=vec4(0.);
+  vKind=position.w>.5 ? 4 : kind(); vStrand=vec4(0.); vWide=vec4(0.);
   if(vKind!=3) return;
   vec3 Q,T,to=wayToEye(P); body(p,unfold(normal.zw),j,weights,Q,T);
   float w=halfWide(),half_=abs(w)*personAt.w*personTurn.w,pixel=strandPixel*(viewEye.w>.5 ? length(to) : 1.),ratio=half_/max(pixel,1e-9);
@@ -38,7 +38,7 @@ export const nearFragmentChunk = `uniform sampler2D folds; uniform vec3 toneRoot
 flat in int vKind; in vec4 vStrand; in vec4 vWide;
 vec3 folded(vec3 N,vec3 P,vec2 uv){
   vec2 e=vec2(texture(folds,vec2(uv.x*.5,uv.y)).r,texture(folds,vec2(uv.x*.5+.5,uv.y)).r)*2.-1.;
-  vec3 q0=dFdx(P),q1=dFdy(P),a=cross(q1,N),b=cross(N,q0); vec2 s0=dFdx(uv)*vec2(1856.,1024.),s1=dFdy(uv)*vec2(1856.,1024.);
+  vec3 q0=dFdx(P),q1=dFdy(P),a=cross(q1,N),b=cross(N,q0); vec2 size=vec2(textureSize(picture,0)),s0=dFdx(uv)*size,s1=dFdy(uv)*size;
   vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B));
   if(d==0.) return N;
   return normalize((T*e.x+B*e.y)*inversesqrt(d)+N*sqrt(max(0.,1.-dot(e,e))));

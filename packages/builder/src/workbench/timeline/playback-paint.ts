@@ -58,35 +58,64 @@ const markBlend = (target: HTMLElement, fraction: number | undefined): void => {
 
 /** The longest a tick waits for its frame to be painted; after that the clock goes on without the picture. */
 export const PAINT_WAIT_MS = 250;
+/** Upper bound when a slow renderer keeps painting frames slower than PAINT_WAIT_MS, so ticks pace with frames instead of piling up. */
+export const SLOW_PAINT_WAIT_MS = 2000;
 
-/** Holds the next tick until this one is painted, so a slow renderer keeps up with the clock, for PAINT_WAIT_MS at most. */
+/** Holds the next tick until this one is painted, so a slow renderer keeps up with the clock, for PAINT_WAIT_MS at most on fast or stalled views. */
 export interface PaintGate {
   markPainted(frame: Frame): void;
   whenPainted(frame: Frame, step: () => void): () => void;
   clear(): void;
 }
 
-export function createPaintGate(): PaintGate {
+export function createPaintGate(now: () => number = () => performance.now()): PaintGate {
   let painted: Frame | null = null;
   let waiting: { frame: Frame; step: () => void; limit: ReturnType<typeof setTimeout> } | null = null;
-  const clear = (): void => {
+  let waitStartedAt = 0;
+  let slowLimit = PAINT_WAIT_MS;
+  let slowFrame: Frame | null = null;
+  const clearWait = (): void => {
     if (waiting) clearTimeout(waiting.limit);
     waiting = null;
   };
+  const clear = (): void => {
+    clearWait();
+    waitStartedAt = 0;
+    slowFrame = null;
+  };
   const go = (): void => {
     const step = waiting?.step;
-    clear();
+    clearWait();
+    if (slowLimit > PAINT_WAIT_MS) slowLimit = Math.max(PAINT_WAIT_MS, Math.floor(slowLimit * 0.5));
     step?.();
   };
   return {
     markPainted(frame) {
       painted = frame;
-      if (waiting?.frame === frame) go();
+      if (waitStartedAt > 0) {
+        const elapsed = Math.max(0, now() - waitStartedAt);
+        waitStartedAt = 0;
+        const measured = Math.min(SLOW_PAINT_WAIT_MS, Math.max(PAINT_WAIT_MS, Math.ceil(elapsed * 1.25)));
+        slowLimit = slowLimit === PAINT_WAIT_MS ? measured : Math.min(SLOW_PAINT_WAIT_MS, Math.max(PAINT_WAIT_MS, Math.round(slowLimit * 0.5 + measured * 0.5)));
+        if (measured > PAINT_WAIT_MS) slowFrame = frame;
+      }
+      if (waiting?.frame === frame) {
+        const step = waiting.step;
+        clearWait();
+        step();
+      }
     },
     whenPainted(frame, step) {
-      if (painted === frame) { step(); return () => {}; }
-      clear();
-      const entry = { frame, step, limit: setTimeout(go, PAINT_WAIT_MS) };
+      if (painted === frame) {
+        waitStartedAt = 0;
+        if (slowFrame !== frame) slowLimit = PAINT_WAIT_MS;
+        slowFrame = null;
+        step();
+        return () => {};
+      }
+      clearWait();
+      if (waitStartedAt === 0) waitStartedAt = now();
+      const entry = { frame, step, limit: setTimeout(go, slowLimit) };
       waiting = entry;
       return () => { if (waiting === entry) clear(); };
     },

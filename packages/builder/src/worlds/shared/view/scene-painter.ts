@@ -8,16 +8,14 @@ import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, Figure, DotDraw, HorizonDraw, LandmarkGlbDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  guest, idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
 import { cullBaseSpans, intersectSpans, skylineReach, subtractSpans } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
-
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
-
 export interface PaintInput {
   again?: () => void;
   camera: SceneCamera;
@@ -83,7 +81,6 @@ export interface ScenePainter {
   crown(id: string): Point | undefined;
   dispose(): void;
 }
-
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
 interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
   acts: Map<string, PosedBody> }
@@ -92,7 +89,6 @@ interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; t
 export interface PosedBody { act: string; pixels: number; at: readonly number[]; facing: readonly number[] }
 interface WeatherSlot extends AirSlot { extent: number }
 interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
-
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
   limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
 const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
@@ -203,9 +199,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
+      const visitors = guest.now; guest.now = undefined;
       const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye;
       const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
-      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks);
+      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow);
       const rooms = split && roomFigures(opened, mesh.looks), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
@@ -292,6 +289,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
         ...(loaded && { people: { library: loaded, figures: split ? split.figures.concat(people!.far) : [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
+        ...(visitors && !loaded && { people: { ...visitors, seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       const worn = split && frame.people;

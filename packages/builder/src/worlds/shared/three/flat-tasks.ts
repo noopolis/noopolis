@@ -1,5 +1,5 @@
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
-import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
+import { linenFrame, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
@@ -55,7 +55,10 @@ export class FlatTasks {
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
         const lift = (mattressTop * unit - keeper.cover.height) * (1 - body.bed.exit);
-        return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!], character: fitted };
+        // Undo the sleeping pose's hip offset in actor units. The headboard belongs to
+        // the bed, but the distance from the hip to the resting head belongs to the body.
+        const up = (.45 * item.scale - .064 * linenFrame(keeper).unit - .483 * unit) * (1 - body.bed.exit);
+        return { ...item, at: [item.at[0]! + up * item.turn[0]!, item.at[1]! + lift, item.at[2]! + up * item.turn[1]!], character: fitted };
       }
       return { ...item, character: fitted };
     });
