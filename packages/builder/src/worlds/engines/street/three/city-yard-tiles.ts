@@ -72,7 +72,7 @@ export function withTileYards(
   };
   // Asked once a frame (pickTrees), so only this looks for new tiles: the look and the city's data behind it are slow to ask.
   return {
-    stride, cells, limitFromAbove: 112, phoneLimitFromAbove: 56,
+    stride, cells, limitFromAbove: 24, phoneLimitFromAbove: 6, screenPointsFromAbove: [155, 225, 240, 220, 300],
     get count() { return count; },
     places() { sync(); return count; },
     model(tree, lod, on) {

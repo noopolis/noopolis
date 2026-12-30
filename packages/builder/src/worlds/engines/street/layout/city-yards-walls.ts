@@ -1,11 +1,50 @@
 // How near a plant of a yard stands to walls, water, roads, rails and other trunks in the Detailed look.
 import { boxCells, inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import { renderLook } from "../../../core/index.ts";
 import { onWater } from "./city-bridge-arches.ts";
-import type { CityMap } from "./city-map-data.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL, type RailKind } from "./city-map-format.ts";
-import { projectOnSegment } from "./city-map-plane.ts";
+import { boxOf, projectOnSegment } from "./city-map-plane.ts";
+import type { HouseShape } from "./city-map-street.ts";
+import { decodeYards, type CityYards } from "./city-map-yards.ts";
+import { streetIndex } from "./city-street-tiles.ts";
 import { DRIVABLE_WAYS, wayHalfWidth } from "./city-map-way-width.ts";
 import { housesOf, yardsOf } from "./city-yards-detailed.ts";
+
+const joinedYards = new WeakMap<CityYards, CityYards>();
+const reshapedHouses = new WeakMap<readonly HouseShape[], readonly MapBuilding[]>();
+
+export function detailedYardsOf(map: CityMap): CityYards | undefined {
+  const own = map.yards, more = renderLook() === "detailed" ? streetIndex(map.city)?.yards?.more : undefined;
+  if (!own || !more) return own;
+  let all = joinedYards.get(own);
+  if (!all) {
+    const added = decodeYards(more), first = <T>(a: readonly T[], b: readonly T[]): T[] => [...a, ...b];
+    joinedYards.set(own, all = {
+      ...own,
+      patches: first(own.patches, added.patches), dividers: first(own.dividers, added.dividers), sheds: first(own.sheds, added.sheds),
+      trees: first(own.trees, added.trees), shrubs: first(own.shrubs, added.shrubs), props: first(own.props, added.props),
+      inPrivateYard: (x, z) => own.inPrivateYard(x, z) || added.inPrivateYard(x, z),
+    });
+  }
+  return all;
+}
+
+export function detailedHousesOf(map: CityMap): readonly MapBuilding[] {
+  const shapes = renderLook() === "detailed" ? streetIndex(map.city)?.yards?.houses : undefined;
+  if (!shapes?.length) return map.buildings;
+  const made = reshapedHouses.get(shapes);
+  if (made) return made;
+  const houses = [...map.buildings];
+  for (const { index, ring, top } of shapes) {
+    const b = houses[index];
+    if (!b) continue;
+    const box = boxOf(ring);
+    houses[index] = { ...b, rings: [[...ring]], top, box, centre: [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2] };
+  }
+  reshapedHouses.set(shapes, houses);
+  return houses;
+}
 
 const RAIL_HALF_M: Readonly<Record<RailKind, number>> = { rail: 1.6, metro: 1.4, tram: 1.2 };
 const SEGMENT_CELL = 16;

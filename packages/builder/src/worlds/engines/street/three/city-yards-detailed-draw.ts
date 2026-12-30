@@ -6,7 +6,7 @@ import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { YardDivider, YardPatch, YardRgb, YardShed, YardSurface } from "../layout/city-map-yards.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
-import { clearOfObstacles, clearOfWalls } from "../layout/city-yards-walls.ts";
+import { clearOfObstacles, clearOfWalls, TrunkGrid } from "../layout/city-yards-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
@@ -21,6 +21,50 @@ const FRAME = rgb("#d9d6cc"), DOOR = rgb("#33443a"), PANE = rgb("#2f3b42");
 
 // How far a crown may reach over a wall, and how far its trunk may step away from it, in units.
 const WALL_REACH = 0.35, WALL_STEP = 0.42, TRUNK = 0.05;
+const YARD_TREE_REPLACE_RADIUS = 2.2, SAME_TREE = 3.5 / CITY_UNIT, YARD_GRID_CELL = 4;
+
+/** Detailed look map-tree skip set: keeps yard trees clear of walls, roads, water, rails and overlapping trunks. */
+export function yardSkipMapTreesDetailed(map: CityMap): ReadonlySet<number> | undefined {
+  const yards = yardsOf(map);
+  if (!yards || !yards.trees.length || !map.trees.length) return undefined;
+  const grid = new Map<string, number[]>();
+  for (let i = 0; i < yards.trees.length; i++) {
+    const [x, z] = yards.trees[i]!.at;
+    const key = Math.floor(x / YARD_GRID_CELL) + "," + Math.floor(z / YARD_GRID_CELL);
+    const list = grid.get(key);
+    if (list) list.push(i);
+    else grid.set(key, [i]);
+  }
+  const skip = new Set<number>(), baseR2 = YARD_TREE_REPLACE_RADIUS ** 2, r2 = SAME_TREE ** 2;
+  const restored: number[] = [], trunks = new TrunkGrid();
+  for (let i = 0; i < map.trees.length; i++) {
+    const [x, z] = map.trees[i]!;
+    const inYard = yards.inPrivateYard(x, z), gx = Math.floor(x / YARD_GRID_CELL), gz = Math.floor(z / YARD_GRID_CELL);
+    let hit = false, hitBase = false;
+    for (let dx = -1; dx <= 1 && !hit; dx++) {
+      for (let dz = -1; dz <= 1 && !hit; dz++) {
+        const list = grid.get((gx + dx) + "," + (gz + dz));
+        if (!list) continue;
+        for (const yi of list) {
+          const [yx, yz] = yards.trees[yi]!.at;
+          const ox = x - yx, oz = z - yz, d2 = ox * ox + oz * oz;
+          if (d2 <= baseR2) hitBase = true;
+          if (d2 <= r2) { hit = true; break; }
+        }
+      }
+    }
+    const broughtBack = inYard || hitBase;
+    if (hit || !clearOfWalls(map, x, z) || (broughtBack && !clearOfObstacles(map, x, z))) skip.add(i);
+    else if (broughtBack) restored.push(i);
+    else trunks.add(x, z);
+  }
+  for (const i of restored) {
+    const [x, z] = map.trees[i]!;
+    if (trunks.near(x, z)) skip.add(i);
+    else trunks.add(x, z);
+  }
+  return skip.size ? skip : undefined;
+}
 // A crown spreads over a wall lower than this share of the tree.
 const LOW_WALL = 0.45;
 // A surface leans to the colour it has in the sun on the air pictures: the baked one keeps the shadow of the houses,
@@ -54,6 +98,21 @@ export function clearOfRoofs(
     if (there > clear && clearOfWalls(map, px, pz) >= TRUNK && clearOfObstacles(map, px, pz) && !nearTrunk?.(px, pz)) [x, z, clear] = [px, pz, there];
   }
   return [x, z, Math.min(width, Math.max(width * 0.42, 2 * (clear + WALL_REACH) / height))];
+}
+
+/** Places Detailed-look yard trees clear of roofs, obstacles, and already-occupied trunks. */
+export function yardTreePlacer(map: CityMap, trunks?: TrunkGrid): (x: number, z: number, height: number, width: number) => readonly [number, number, number] | null {
+  let occupied = trunks;
+  if (!occupied) {
+    occupied = new TrunkGrid();
+    const skipped = yardSkipMapTreesDetailed(map);
+    for (let i = 0; i < map.trees.length; i++) if (!skipped?.has(i)) occupied.add(map.trees[i]![0], map.trees[i]![1]);
+  }
+  return (x, z, height, width) => {
+    const place = clearOfRoofs(map, x, z, height, width, (px, pz) => occupied!.near(px, pz));
+    if (place) occupied!.add(place[0], place[1]);
+    return place;
+  };
 }
 
 /** The extensions among a tile's sheds, as houses the house tiles draw. */

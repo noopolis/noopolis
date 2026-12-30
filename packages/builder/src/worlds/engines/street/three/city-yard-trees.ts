@@ -16,14 +16,14 @@ import { yardLook } from "./city-yards-late.ts";
 const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
 const BROADLEAF_FALLBACK = ["elm", "maple", "linden", "plane"] as const;
 const YARD_TREE_REPLACE_RADIUS = 2.2;
-// The bake left out each yard tree within 3.5 m of a map tree, so nearer than this both are one tree, and farther two.
-const SAME_TREE = 3.5 / CITY_UNIT;
 const YARD_GRID_CELL = 4;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
 
 /** Map tree indices replaced by baked yard trees: inside a private yard, or directly under a new yard crown. The Detailed
  *  look keeps every tree of the map but those in a house or a shed. */
 export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined {
+  const keep = yardLook(map);
+  if (keep) return keep.yardSkipMapTreesDetailed(map);
   const yards = yardsOf(map);
   if (!yards || !yards.trees.length || !map.trees.length) return undefined;
   const grid = new Map<string, number[]>();
@@ -34,56 +34,34 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
     if (list) list.push(i);
     else grid.set(key, [i]);
   }
-  const skip = new Set<number>(), keep = yardLook(map), baseR2 = YARD_TREE_REPLACE_RADIUS ** 2, r2 = (keep ? SAME_TREE : YARD_TREE_REPLACE_RADIUS) ** 2;
-  const restored: number[] = [];
-  const trunks = keep ? new keep.TrunkGrid() : undefined;
+  const skip = new Set<number>(), r2 = YARD_TREE_REPLACE_RADIUS ** 2;
   for (let i = 0; i < map.trees.length; i++) {
     const [x, z] = map.trees[i]!;
-    const inYard = yards.inPrivateYard(x, z);
-    if (!keep && inYard) {
+    if (yards.inPrivateYard(x, z)) {
       skip.add(i);
       continue;
     }
     const gx = Math.floor(x / YARD_GRID_CELL), gz = Math.floor(z / YARD_GRID_CELL);
-    let hit = false, hitBase = false;
+    let hit = false;
     for (let dx = -1; dx <= 1 && !hit; dx++) {
       for (let dz = -1; dz <= 1 && !hit; dz++) {
         const list = grid.get((gx + dx) + "," + (gz + dz));
         if (!list) continue;
         for (const yi of list) {
           const [yx, yz] = yards.trees[yi]!.at;
-          const ox = x - yx, oz = z - yz, d2 = ox * ox + oz * oz;
-          if (d2 <= baseR2) hitBase = true;
-          if (d2 <= r2) { hit = true; break; }
+          const ox = x - yx, oz = z - yz;
+          if (ox * ox + oz * oz <= r2) { hit = true; break; }
         }
       }
     }
-    const broughtBack = inYard || hitBase;
     if (hit) skip.add(i);
-    else if (keep && (!keep.clearOfWalls(map, x, z) || (broughtBack && !keep.clearOfObstacles(map, x, z)))) skip.add(i);
-    else if (keep) {
-      if (broughtBack) restored.push(i);
-      else trunks!.add(x, z);
-    }
-  }
-  // Restored map trees also stay clear of any other kept tree trunk.
-  if (trunks) for (const i of restored) {
-    const [x, z] = map.trees[i]!;
-    if (trunks.near(x, z)) skip.add(i);
-    else trunks.add(x, z);
   }
   return skip.size ? skip : undefined;
 }
 
 function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: TrunkGrid): PlantedTree[] {
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
-  const look = yardLook(map);
-  let occupied = trunks;
-  if (look && !occupied) {
-    occupied = new look.TrunkGrid();
-    const skipped = yardSkipMapTrees(map);
-    for (let i = 0; i < map.trees.length; i++) if (!skipped?.has(i)) occupied.add(map.trees[i]![0], map.trees[i]![1]);
-  }
+  const placeTree = yardLook(map)?.yardTreePlacer(map, trunks);
   return trees.flatMap((entry) => {
     let [x, z] = entry.at;
     const id = treeId(x, z);
@@ -100,11 +78,10 @@ function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: Trunk
     const widthBase = entry.widthRatio > 0 ? Math.max(0.55, Math.min(1.85, entry.widthRatio)) : form.width;
     const variant = Math.floor(r() * TREE_VARIANTS);
     let width = widthBase * between(r, 0.9, 1.1);
-    if (look) {
-      const place = look.clearOfRoofs(map, x, z, metres / CITY_UNIT, width, (px, pz) => occupied!.near(px, pz));
+    if (placeTree) {
+      const place = placeTree(x, z, metres / CITY_UNIT, width);
       if (!place) return [];
       [x, z, width] = place;
-      occupied!.add(x, z);
     }
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
     return [{

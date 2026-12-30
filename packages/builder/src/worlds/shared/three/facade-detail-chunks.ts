@@ -9,10 +9,10 @@ uniform vec3 viewFront;
 #ifdef BLOCK_ROOFS
 #define DUTCH_WALL false
 #else
-uniform bool planarWater; // Amsterdam in the Detailed look (scene-frame.ts).
+uniform bool planarWater;
 #define DUTCH_WALL planarWater
 #endif
-bool houseWallKnown=false; // The colour of this wall is measured (house-color-chunks.ts).
+bool houseWallKnown=false;
 
 // Samples procedural masonry/stone/plaster relief near the camera; returns perturbed normal and cavity/roughness.
 vec3 sampleWallSurface(
@@ -52,8 +52,6 @@ vec3 sampleWallSurface(
     bool cut = (frontStone && !frontPalace) || (!brick && church);
     layer = cut ? 1.0 : (brick ? 2.0 : 3.0); tile = cut ? 1.9 : (brick ? 1.45 : 2.4); bump = 0.36;
   }
-  // A house of Amsterdam is brick of 18 x 6 cm on every side, and plaster where its colour is as pale as brick never is.
-  // Cut stone stays on churches and pale public buildings.
   if (DUTCH_WALL && (style < 3.5 || style > 4.5)) {
     bool pale = dot(baseAlbedo, vec3(.299, .587, .114)) > 0.45;
     if (!pale) { layer = 2.0; tile = 0.75; bump = 0.24; }

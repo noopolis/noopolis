@@ -84,6 +84,7 @@ test("only bushes deep under a much taller crown are marked underCrowns, not one
 
 test("tiled yards keep aerial tree mesh limits bounded on computers and phones", () => {
   const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField);
-  expect(field.limitFromAbove ?? 128).toBeLessThanOrEqual(128);
-  expect(field.phoneLimitFromAbove ?? 128).toBeLessThanOrEqual(64);
+  expect(field.limitFromAbove ?? 128).toBeLessThanOrEqual(32);
+  expect(field.phoneLimitFromAbove ?? 128).toBeLessThanOrEqual(8);
+  expect(field.screenPointsFromAbove).toBeDefined();
 });

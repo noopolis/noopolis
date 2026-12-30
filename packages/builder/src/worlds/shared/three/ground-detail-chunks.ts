@@ -63,7 +63,6 @@ vec3 sampleGroundSurface(
     layer = 0.0; tile = BRICK(0.65, 1.25); bump = BRICK(0.56, 0.62); albWeight = BRICK(0.46, 0.52);
 #ifdef SMALL_BRICK
   } else if (code > 9.5 && code < 10.5) {
-    // The slabs of 36 cm have their own joints (street-chunks.ts): a second pattern over them crosses every slab.
     layer = 3.0; tile = 1.10; bump = 0.20; albWeight = 0.30;
 #endif
   } else if ((code > 6.5 && code < 7.5) || (code > 9.5 && code < 10.5) || (code > 13.5 && code < 14.5)) {
