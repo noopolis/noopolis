@@ -11,17 +11,34 @@ def normal_png(pixels):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
     h, w, _ = pixels.shape
-    header = struct.pack(">2I5B", w, h, 8, 2, 0, 0, 0)
-    rows = b"".join(b"\0" + row.tobytes() for row in pixels)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+    # Sample the upper hemisphere in equal solid angles. One palette index per normal.
+    xy = np.arange(-8, 9) / 8.
+    u, v = np.meshgrid(xy, xy)
+    uv = np.column_stack((u.ravel(), v.ravel()))
+    uv = uv[(uv ** 2).sum(axis=1) <= 1.]
+    radius2 = (uv ** 2).sum(axis=1, keepdims=True)
+    table = np.column_stack((uv * np.sqrt(2. - radius2), 1. - radius2))
+    palette = np.rint(127.5 * (table + 1.)).astype("u1")
+    lookup = np.zeros((17, 17), "u1")
+    for j in range(17):
+        for i in range(17):
+            lookup[j, i] = np.argmin(((uv - [xy[i], xy[j]]) ** 2).sum(axis=1))
+    n = pixels.astype("f") / 127.5 - 1.
+    projected = n[:, :, :2] / np.sqrt(1. + np.maximum(0., n[:, :, 2:]))
+    x, y = np.rint(np.clip(projected, -1., 1.) * 8 + 8).astype(int).transpose(2, 0, 1)
+    indices = lookup[y, x]
+    header = struct.pack(">2I5B", w, h, 8, 3, 0, 0, 0)
+    rows = b"".join(b"\0" + row.tobytes() for row in indices)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"PLTE", palette.tobytes()) +
+            chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
-def write_library(root):
+def write_library(root, phone=False):
     root = Path(root)
     files = sorted(root.glob("*.npz"))
     columns = math.ceil(math.sqrt(len(files)))
     rows = math.ceil(len(files) / columns)
-    side = len(np.load(files[0])["rgb"])
+    side = 96 if phone else 288
     pixels = np.full((side * rows, side * columns, 3), [128, 128, 255], dtype=np.uint8)
     meshes, views, accessors, data = [], [], [], bytearray()
 
@@ -47,8 +64,17 @@ def write_library(root):
         tile = np.load(file)
         x, y = k % columns, k // columns
         # The first stored row is v=0, matching the unflipped texture coordinates.
-        pixels[y * side:(y + 1) * side, x * side:(x + 1) * side] = tile["rgb"]
-        uv = (tile["uv"] + [x, y]) / [columns, rows]
+        src = tile["rgb"].astype("f")
+        # Area filtering at the same sample centres for both tiers.
+        edges = np.linspace(0, len(src), side + 1)
+        cells = np.arange(len(src))
+        weight = np.maximum(0., np.minimum(edges[1:, None], cells + 1.) - np.maximum(edges[:-1, None], cells))
+        weight = (weight * side / len(src)).astype("f")
+        pixels[y * side:(y + 1) * side, x * side:(x + 1) * side] = np.stack(
+            [weight @ src[:, :, i] @ weight.T for i in range(3)], axis=2).round().astype("u1")
+        # Smart projection reaches both 0 and 1. Keep the border samples in this tile on both tiers.
+        inset = np.clip(tile["uv"], .55 / side, 1. - .55 / side)
+        uv = (inset + [x, y]) / [columns, rows]
         tangent = tile["tangent"]
         corners = tile["faces"].ravel()
         # UV and tangent seams split a corner without opening the silhouette.
@@ -58,8 +84,7 @@ def write_library(root):
         attributes = {"POSITION": attribute(tile["p"][verts], True), "NORMAL": attribute(tile["n"][verts]),
                       "TEXCOORD_0": attribute(uv[first]), "TANGENT": attribute(tangent[first])}
         meshes.append({"name": file.stem, "primitives": [{"attributes": attributes, "indices": attribute(indices.ravel()), "material": 0}]})
-    # Quantise the perturbation, keeping exact vertical normals over the margin.
-    image = put(normal_png(np.bitwise_and(pixels, np.uint8(248))))
+    image = put(normal_png(pixels))
     doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(files)))}],
            "nodes": [{"mesh": i, "name": f.stem} for i, f in enumerate(files)], "meshes": meshes,
            "materials": [{"name": "Stone", "normalTexture": {"index": 0}}],
@@ -67,7 +92,8 @@ def write_library(root):
            "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}]}
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
-    with (root / "stone-casts-raw.glb").open("wb") as out:
+    name = "stone-casts-mobile.glb" if phone else "stone-casts-raw.glb"
+    with (root / name).open("wb") as out:
         out.write(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(data)))
         out.write(struct.pack("<II", len(text), 0x4E4F534A) + text)
         out.write(struct.pack("<II", len(data), 0x004E4942) + data)

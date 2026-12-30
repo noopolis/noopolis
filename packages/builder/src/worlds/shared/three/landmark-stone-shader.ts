@@ -43,7 +43,7 @@ out vec3 vOwn;
 out vec3 vOwnNormal;
 out vec3 vNormal;
 out float vOpen;
-flat out ivec2 vKind;
+flat out ivec3 vKind;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
@@ -54,7 +54,7 @@ void main(){
   vOwnNormal=normal;
   vNormal=mat3(modelMatrix)*normal;
   vOpen=color.g;
-  vKind=ivec2(color.rb*255.+.5);
+  vKind=ivec3(color.rba*255.+.5);
   skyVertex(world4.xyz);
   // The shadow is looked up a hand before the wall, so that a wall the sun grazes does not shade itself in stripes.
   sunVertex(world4.xyz+vNormal*.06);
@@ -64,6 +64,7 @@ void main(){
 
 export const stoneFragmentShader = `precision highp float;
 uniform sampler2D castNormal;
+uniform vec3 castEye;
 uniform mat4 modelMatrix;
 in vec2 vCastUV;
 in vec4 vCastTangent;
@@ -71,7 +72,7 @@ in vec3 vOwn;
 in vec3 vOwnNormal;
 in vec3 vNormal;
 in float vOpen;
-flat in ivec2 vKind;
+flat in ivec3 vKind;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform vec4 viewEye;
@@ -149,8 +150,16 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=.97+.05*hash(block+11.);
     c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
     c=weathered(c,wall,n,.45);
-  }else if(kind==PLASTER||kind==RELIEF||kind==MARBLE){
-    c=weathered(c,wall,n,kind==MARBLE?.25:.4);
+  }else if(kind==MARBLE){
+    // Rain follows the stone in the vertical direction, even as the folds turn.
+    vec2 face=vec2(dot(vOwn.xz,vec2(.73,.68)),vOwn.y);
+    float runs=noise(face*vec2(16.,1.4)+noise(face*3.)*.63);
+    float dirt=smoothstep(.48,.84,runs)*(1.-max(n.y,0.));
+    float seam=vKind.z==255?max(joint((vOwn.y-2.05)/.63,.011),joint((vOwn.y-1.65)/1.26,.006)):0.;
+    c*=1.-.19*dirt-.29*seam-.20*(1.-vOpen);
+    c=mix(c,vec3(dot(c,vec3(.30,.57,.13))),dirt);
+  }else if(kind==PLASTER||kind==RELIEF){
+    c=weathered(c,wall,n,.4);
   }else if(kind==STATUE){
     float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
     c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
@@ -185,6 +194,11 @@ float floodAt(float h){
   return light;
 }
 void main(){
+  if(vKind.z<255){
+    float farPart=smoothstep(26.,30.,length(castEye-vOwn));
+    float sampleAt=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+    if((vKind.z==254)==(sampleAt<farPart))discard;
+  }
   int kind=vKind.x;
   float seed=float(vKind.y);
   vec3 N=normalize(vNormal),own=normalize(vOwnNormal),V=towardEye(skyWorld);
@@ -271,7 +285,7 @@ export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressi
   told.flood.forEach((band, i) => flood.set(band, i * 4));
   const make = (night: boolean): RawShaderMaterial => new RawShaderMaterial({
     name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,
-    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint }, castNormal: { value: null } }, side: FrontSide, blending: NoBlending,
+    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint }, castNormal: { value: null }, castEye: { value: [0, -1000, 0] } }, side: FrontSide, blending: NoBlending,
   });
   const day = make(false), night = make(true), meshes: Mesh[] = [];
   scene.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });

@@ -19,6 +19,7 @@ def drape(add, rows):
 
 def robe(add, kind, bones):
     seated = kind in ("seated", "rider")
+    arts = kind in ("lyre", "drama", "tablet", "scroll")
     way = -1 if kind in ("reader", "book", "reaching") else 1
     # Hem, calf, knee, belt, rib cage, shoulder and neck. The cloth lies outside the underlying skin.
     pattern = np.array([
@@ -48,6 +49,21 @@ def robe(add, kind, bones):
             x = row[:, 0] - .02
             row[:, 0] = np.interp(h, [.01, .18, .24, .45, .47], [.18, .20, .215, .02, .015]) + x * np.cos(angle)
             row[:, 1] = np.interp(h, [.01, .18, .24, .45, .47], [.038, .184, .27, .45, .47]) + x * np.sin(angle)
+        if arts and h < .52:
+            # From the ankles over the knees to the hollow at the waist. Gather one side of the hem.
+            x = row[:, 0] - centre
+            angle = np.interp(h, [.012, .21, .29, .41, .52], [0., .16, 1.28, 1.43, 0.])
+            row[:, 0] = np.interp(h, [.012, .22, .30, .45, .52], [.198, .199, .188, .04, .018]) + x * np.cos(angle)
+            row[:, 1] = np.interp(h, [.012, .15, .26, .38, .45, .52], [.184, .321, .432, .447, .458, .52]) + x * np.sin(angle)
+            row[:, 1] += .043 * np.clip(1 - h * 5, 0, 1) * (s + .45 * np.cos(3 * slope) + 1.)
+            row[:, 2] *= 1 + .22 * np.clip((.46 - h) * 6., 0, 1)
+        if kind == "poet" and h < .735:
+            # A fold of the cloak caught at the breast, across the left leg, exposing the right boot.
+            drop = np.clip((.66 - h) * 3.8, 0, 1)
+            row[:, 1] += drop * np.maximum(.0, .46 * s + .32 * c) * (.79 - h)
+            row[:, 0] -= drop * (.045 + .056 * s)
+            row[:, 2] -= drop * .033
+            row[:, 0] += .017 * np.cos(slope * 6 + h * 12) * np.clip(c, 0, 1)
         rows.append(row[::-1])
     drape(add, rows)
 

@@ -3,6 +3,7 @@ import math
 import numpy as np
 from mathutils import Vector, Matrix
 from people_mesh import JOINTS
+from stone_poet import ARTS, POET, attributes, bearing
 from stone_drapery import robe, sleeves, pages
 
 # Elbow, wrist and fingertips, left and right. The reader supports the open leaves with both hands.
@@ -14,7 +15,7 @@ LIFT = [((.02, .87, -.224), (.058, 1.01, -.193), (.06, 1.09, -.168)),
         ((.05, .61, .184), (.141, .574, .099), (.154, .614, .021))]
 REST = [((.055, .60, -.16), (.205, .564, -.095), (.262, .541, -.075)),
         ((.095, .617, .129), (.15, .742, .082), (.11, .802, .056))]
-ARMS = {"reader": READ, "book": READ, "mantle": OPEN, "raised": LIFT, "seated": REST,
+ARMS = {**POET, "reader": READ, "book": READ, "mantle": OPEN, "raised": LIFT, "seated": REST,
         "reaching": [OPEN[0], ((.087, .818, .208), (.139, .83, .351), (.156, .84, .419))],
         "resting": [REST[0], OPEN[1]], "rider": [REST[0], LIFT[1]]}
 
@@ -32,10 +33,15 @@ def joints(kind):
 
     reading = kind in ("reader", "book")
     slouch = .10 if reading else -.05
-    seated = kind in ("seated", "rider")
+    seated = kind in ("seated", "rider") or kind in ARTS
     chest = turn(-slouch if not seated else -.16, "Z") @ turn(.085 if reading else -.085, "X")
+    if kind in POET:
+        twist, look, bow = bearing(kind)
+        chest = turn(twist, "Y") @ turn(-.1 if seated else .025, "Z") @ turn(twist * .32, "X")
     set_joint(2, chest, rest[2])
     head = turn(-.41 if reading else -.08, "Z") @ turn(.18 if reading else -.3, "Y") @ turn(.06, "X")
+    if kind in POET:
+        head = turn(look, "Y") @ turn(-bow, "Z") @ turn(-twist * .42, "X")
     set_joint(3, head, chest @ rest[3] + poses[2][1])
     paths = []
     for side, base in enumerate((4, 7)):
@@ -50,6 +56,9 @@ def joints(kind):
     for way, j in ((-1, 10), (1, 13)):
         thigh = turn((1.44 if seated else .21 if way < 0 else -.10), "Z")
         shin = turn(-.285 if way < 0 else .03, "Z")
+        if kind in ARTS:
+            thigh = turn(way * .13 + twist * .45, "Y") @ turn(1.55 + way * .08, "Z")
+            shin = turn(-.32 if (way < 0) == (kind in ("lyre", "tablet")) else .11, "Z")
         set_joint(j, thigh, rest[j])
         knee = thigh @ rest[j + 1] + poses[j][1]
         set_joint(j + 1, shin, knee)
@@ -92,9 +101,9 @@ def pose(kind, kit):
         points.extend(vertices)
 
     reading = kind in ("reader", "book")
-    hair = "long" if kind in ("mantle", "raised", "resting") else "curly"
+    hair = "long" if kind in ARTS or kind in ("mantle", "raised", "resting") else "curly"
     for name in ("figure", "legs", "arms-bare", "head", hair, "beard"):
-        if name == "beard" and (hair == "long" or kind == "rider"):
+        if name == "beard" and (hair == "long" or kind in ("rider", "poet")):
             continue
         data = kit[name]
         if name in ("head", "curly", "long", "beard"):
@@ -122,12 +131,16 @@ def pose(kind, kit):
             data = {**data, "points": local}
             high = skin(data, bones)
             pivot = np.array([.005, .785, 0, 1]) @ bones[3].T
-            high = pivot + (high - pivot) * .86
+            factor = (.78 if kind == "poet" else .815) if kind in POET else .86
+            high = pivot + (high - pivot) * factor
         else:
             high = skin(data, bones)
         add(high, data["faces"])
     robe(add, kind, bones)
-    sleeves(add, paths)
+    if kind not in ARTS:
+        sleeves(add, paths)
+    if kind in POET:
+        attributes(add, kind, paths)
     if reading:
         pages(add, paths)
     vertices = np.array(points)

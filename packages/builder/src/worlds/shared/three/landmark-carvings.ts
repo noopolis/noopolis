@@ -1,17 +1,19 @@
 // A single set of poses and a single relief map serve the whole square. The building already has a reduced casting
 // at each site. Keep it as a shadow caster and while loading, then exchange just those triangles near the eye.
 import {
-  BufferAttribute, BufferGeometry, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3, type RawShaderMaterial, type Texture,
+  Box3, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3, type RawShaderMaterial, type Texture,
 } from "three";
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
+import { phoneTier } from "./quality.ts";
 
 type Placement = readonly [name: string, ...transform: number[]];
 interface Casts { poses: Map<string, BufferGeometry>; normal: Texture }
 let library: WeakRef<Casts> | undefined, loading: Promise<Casts | undefined> | undefined;
 
 async function readCasts(): Promise<Casts | undefined> {
-  const bytes = await loadLandmarkFile("stone-casts-near");
+  const phone = phoneTier();
+  const bytes = await loadLandmarkFile(phone ? "stone-casts-phone" : "stone-casts-near");
   if (!bytes) return;
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
@@ -50,12 +52,15 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   const samples = sites.map(() => new Float32Array(16)), weights = sites.map(() => new Uint16Array(16));
   const lo = sites.map(() => Infinity), hi = sites.map(() => -Infinity);
   const siteOf = (k: number) => Math.round(colours.getW(k) * 255);
-  let stop = 0, last = old.count, total = 0, corners = 0;
+  const parts = sites.map(() => ({ bounds: new Box3(), coarse: [] as number[], first: 0, end: 0, state: -1 }));
+  let stop = 0, total = 0, corners = 0;
   for (let i = 0; i < old.count; i += 3) {
-    const cut = siteOf(old.getX(i)) !== 255;
-    const at = cut ? last -= 3 : stop;
-    for (let j = 0; j < 3; j++) order[at + j] = old.getX(i + j);
-    if (!cut) stop += 3;
+    const id = siteOf(old.getX(i));
+    if (id === 255) {
+      for (let j = 0; j < 3; j++) order[stop++] = old.getX(i + j);
+    } else {
+      parts[id]!.coarse.push(old.getX(i), old.getX(i + 1), old.getX(i + 2));
+    }
   }
   for (let k = 0; k < points.count; k++) {
     const id = siteOf(k);
@@ -83,12 +88,15 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   const v = new Vector3(), n = new Vector3(), t = new Vector3();
   let first = 0, next = 0;
   for (const [id, [name, ...m]] of sites.entries()) {
+    const part = parts[id]!;
+    part.first = next;
     const pose = poses.get(name)!, a = pose.attributes, point = a["position"]!, tex = a["uv"]!, tan = a["tangent"]!;
     const place = frame(m), rotation = new Matrix3().getNormalMatrix(place);
     const src = start[id]!, finish = Math.round(colours.getX(src) * 255), seed = Math.round(colours.getZ(src) * 255);
     for (let i = 0; i < point.count; i++) {
       const k = first + i;
       v.fromBufferAttribute(point, i).applyMatrix4(place).toArray(pos, k * 3);
+      part.bounds.expandByPoint(v);
       n.fromBufferAttribute(a["normal"]!, i).applyNormalMatrix(rotation).toArray(norm, k * 3);
       t.fromBufferAttribute(tan, i).transformDirection(place).toArray(tangent, k * 4);
       tangent[k * 4 + 3] = tan.getW(i);
@@ -102,6 +110,12 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       tint[k * 4 + 3] = 254;
     }
     for (let i = 0; i < pose.index!.count; i++) index[next++] = first + pose.index!.getX(i);
+    part.end = next;
+    // A sub-millimetre rounding difference between the two packed meshes can leave a light slit.
+    const lift = lo[id]! - part.bounds.min.y;
+    for (let k = first; k < first + point.count; k++) pos[k * 3 + 1]! += lift;
+    part.bounds.min.y += lift;
+    part.bounds.max.y += lift;
     first += point.count;
   }
   const geometry = new BufferGeometry();
@@ -110,38 +124,88 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   geometry.setAttribute("tangent", new BufferAttribute(tangent, 4));
   geometry.setAttribute("uv", new BufferAttribute(uv, 2));
   geometry.setAttribute("color", new BufferAttribute(tint, 4, true));
-  geometry.setIndex(new BufferAttribute(index, 1));
-  base.setIndex(new BufferAttribute(order, 1));
-  return { geometry, stop };
+  const detail = new BufferAttribute(index.slice(), 1);
+  geometry.setIndex(detail);
+  let at = stop;
+  for (const part of parts) {
+    order.set(part.coarse, at);
+    at += part.coarse.length;
+  }
+  old.set(order);
+  old.needsUpdate = true;
+
+  // Only rewrite the two visible index ranges when an edge of the fade passes a figure.
+  // Both surfaces draw in the overlap. The shader chooses complementary samples.
+  const centre = new Vector3();
+  function select(eye: Vector3 | undefined) {
+    let changed = false;
+    for (const part of parts) {
+      const box = part.bounds;
+      const state = !eye || box.distanceToPoint(eye) >= 30 ? 0 :
+        box.getCenter(centre).distanceTo(eye) + centre.distanceTo(box.max) < 26 ? 2 : 1;
+      if (part.state !== state) changed = true;
+      part.state = state;
+    }
+    if (!changed) return;
+    let far = stop, near = 0;
+    for (const { state, coarse, first, end } of parts) {
+      if (state < 2) {
+        old.set(coarse, far);
+        far += coarse.length;
+      }
+      if (state) {
+        detail.set(index.subarray(first, end), near);
+        near += end - first;
+      }
+    }
+    base.setDrawRange(0, near ? far : Infinity);
+    geometry.setDrawRange(0, near);
+    if (far > stop) {
+      old.addUpdateRange(stop, far - stop);
+      old.needsUpdate = true;
+    }
+    if (near) {
+      detail.addUpdateRange(0, near);
+      detail.needsUpdate = true;
+    }
+  }
+  return { geometry, stop, select };
 }
 
 export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: RawShaderMaterial[], textures: Texture[], load = casts) {
   const sites = building.userData["casts"] as Placement[] | undefined;
   if (!sites?.length) return;
-  let close: Mesh | undefined, stop = 0, pending = false, disposed = false;
+  let close: Mesh | undefined, select: ReturnType<typeof fittedCarvings>["select"] | undefined;
+  let pending = false, disposed = false;
+  const inverse = new Matrix4(), local = new Vector3();
+  const centres = sites.map(([, ...m]) => new Vector3(0, 0, .5).applyMatrix4(frame(m)));
   const base = building.geometry;
   base.addEventListener("dispose", () => { disposed = true; });
   const put = async () => {
     const kit = await load();
     if (disposed || !kit) return;
     const fitted = fittedCarvings(base, sites, kit.poses);
-    stop = fitted.stop;
+    select = fitted.select;
     const normal = kit.normal.clone();
     normal.needsUpdate = true;
     textures.push(normal);
-    for (const mat of materials) mat.uniforms["castNormal"]!.value = normal;
+    for (const mat of materials) {
+      mat.uniforms["castNormal"]!.value = normal;
+      if (mat.uniforms["castEye"]) mat.uniforms["castEye"].value = local;
+    }
     close = new Mesh(fitted.geometry, building.material);
     close.visible = false;
     building.add(close);
   };
   return () => {
     const eye = city["viewEye"]?.value as number[] | undefined;
-    const m = building.matrixWorld.elements;
-    const near = !!eye?.[3] && (eye[0]! - m[12]) ** 2 + (eye[1]! - m[13]) ** 2 + (eye[2]! - m[14]) ** 2 < 38 ** 2;
-    if (close) {
-      close.visible = near;
+    if (eye?.[3]) local.fromArray(eye).applyMatrix4(inverse.copy(building.matrixWorld).invert());
+    else local.set(0, -1000, 0);
+    const near = !!eye?.[3] && centres.some((point) => point.distanceToSquared(local) < 32 ** 2);
+    if (close && select) {
+      select(near ? local : undefined);
+      close.visible = near && close.geometry.drawRange.count > 0;
       close.material = building.material;
-      base.setDrawRange(0, near ? stop : Infinity);
     } else if (near && !pending) {
       pending = true;
       // The packed silhouettes remain in place when the optional close library is unavailable.

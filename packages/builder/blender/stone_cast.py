@@ -10,10 +10,10 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from stone_pose import pose, ARMS
+from stone_pose import pose, ARMS, POET
 
 OUT = Path(os.environ.get("STONE_CASTS", "/tmp/stone-casts"))
-TARGET = {"reader": 2480, "mantle": 2450, "book": 1940, "raised": 1900, "seated": 1780,
+TARGET = {**dict.fromkeys(POET, 2496), "reader": 2480, "mantle": 2450, "book": 1940, "raised": 1900, "seated": 1780,
           "resting": 1610, "reaching": 1680, "rider": 1600}
 SIDE = 384
 
@@ -43,7 +43,7 @@ def apply(obj, kind, **settings):
 
 def cast(kind, kit):
     high = surface(kind, *pose(kind, kit))
-    apply(high, "REMESH", mode="VOXEL", voxel_size=.0035 if kind in ("reader", "mantle") else .0045)
+    apply(high, "REMESH", mode="VOXEL", voxel_size=.0034 if kind in POET else .0035 if kind in ("reader", "mantle") else .0045)
     apply(high, "SMOOTH", factor=.51, iterations=3)
     # Keep only the connected stone under the breast. Trim any whisker of cloth left outside the cut.
     bm = bmesh.new()
@@ -134,3 +134,4 @@ if __name__ == "__main__":
         save(name, reduced, bake(sculpt, reduced))
     from stone_library import write_library
     write_library(OUT)
+    write_library(OUT, phone=True)
