@@ -195,7 +195,7 @@ const float NIGHT_STREET=.36,NIGHT_ROOT=.22,NIGHT_PIVOT=.75;
 // The picture curve presses bright paint together by day and pulls it apart in the dark. This flatter power
 // keeps a lane or a stripe as far above the paving beside it at night as by day.
 // The eye loses colour in the dark: a red or green lane is a dull brown between two lamps and gets its colour back under one.
-const vec2 NIGHT_HUE=vec2(.3,.6);
+const vec2 NIGHT_HUE=vec2(.3,.42);
 vec3 nightPaint(vec3 c,float hue){return mix(vec3(nightLuma(c)),c,hue);}
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
