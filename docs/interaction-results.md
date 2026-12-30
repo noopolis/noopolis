@@ -53,3 +53,24 @@ Use the first sealed valid recording per setting and retain any failed attempts 
 | 09:20–11:05 | `almagro-heldout-01` | Unpaired test on the corrected schedule through the delivery deadline |
 
 Two previous attempts stopped at the provider's rate limit, the V21 errand at tick 1,052 of 1,080 and an earlier long run at 10:52:11. Neither produced a sealed recording. Subsequent runs can honor a provider-requested pause without advancing simulated time. A pause in real time must never count as behavior.
+
+## Frozen comparisons
+
+Two new 22-minute pairs completed with Sonnet. All four recordings have 1,320 body frames. The two legacy recordings lack prompt identifiers and explicit task endings, and most of their action outcomes are inferred. The older breakfast has evidence for four of eleven checks and the shopping run for five. Treat the additional coverage as improved instrumentation. A pass applies only to what was measured.
+
+| Run | Lines of speech | 1–3 words | Fast | Body conflicts | Confirmed takes / offers and deposits | Prompt quotes verified |
+|---|---:|---:|---:|---:|---:|---:|
+| Original breakfast | 48 | 6 | 1/9 | 0 | 0/2 | unknown |
+| V22 breakfast | 46 | 7 | 0/20 | 0 | 2/2 | 72/72 |
+| Original shopping | 90 | 2 | 18/42 | 6 | 1/2 | unknown |
+| V22 shopping | 93 | 12 | 0/42 | 0 | 6/6 | 140/140 |
+
+- **Breakfast.** Both full-view judges preferred V22. The three Vegas eat together for 98 seconds. Alma returns to the pencil promise after nine minutes. Both speech-only judges preferred the original and highlighted Diego changing his mind after Alma reminds him where Bruno lives. All four flagged V22's extended pencil search. The location was inconsistent by design accident. A sign put the pencils on the fridge, but drawing was a fixed living-room action and the pencils could not be picked up. All nine observed checks passed despite that defect.
+- **Shopping.** All four judges preferred V22. Bruno and Martín remembered where to find string and worked around missing tape. The original had four cases of speech from a different room than the body and two cross-room transfer records. All three V22 checkout bills matched the ledger and both unpacking operations matched inventory. The normal-volume check still failed. At 09:21:03 and 09:31:36 the customer could hear Nico's voice from aisle 1 without catching his words. Both full-view judges found another inconsistency. At 09:36:55 Alma announced her drawing was on the desk even though the attempted placement had failed.
+- **Interpretation.** Each panel had two new model judges with reversed A/B order. For breakfast the two orders chose B/A for full activity and A/B for dialogue. For shopping the orders chose B/A for full activity and A/B for dialogue, with the dialogue key reversed. Order agreement is a consistency check. The judges share a model and do not represent a human jury. The original and revised scenes were each sampled once. A quiet gap or an overlapping utterance alone cannot identify an error.
+
+The next two attempts, the long run at tick 734 and the repeat at tick 177, stopped with HTTP 429 and a retry interval over five days. Neither is included. The long delivery outcome remains unknown for this model. For a distinct model comparison we selected `gemini-4-hydrogen-low` on the same router. A separate two-minute run verified 16 decisions on 120 frames. Keep the first completed trials from seeds `almagro-hyd-01` and `almagro-hyd-02` at 07:19 and 09:18, using the corrected itinerary and entry items. Review separately from Sonnet. The original held-out windows have now informed development.
+
+## Further checks after the blind review
+
+A controlled emergency at second zero reached Diego's first decision eight seconds later in quiet or when two people talked elsewhere. Eight consecutive unrelated lines in the same room delayed the same decision to second 55. The wake scheduler withheld every decision until all speech finished. Holding back the words instead brought the noisy case back to eight seconds. Parallel checks reject early access through the read tool, listener prompts and both memory paths, distinguish a partial departure from a missing receipt and censor a line still in progress at cutoff. Word timing within a line is estimated.
