@@ -313,7 +313,7 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `gendarmenmarkt_theatre.py`, `gendarmenmarkt_monument.py` | The Konzerthaus with its porch and great stairs; the monument before it. |
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
-| `../scripts/stone-people.mjs`, `stone_hair.npz`, `stone_pose.py` | Read the people library and pose the hands, heads and bodies. The hair file holds the adult oval head’s long and curly waves and full beard, with split corners. |
+| `../scripts/stone-people.ts`, `stone_hair.npz`, `stone_pose.py` | Read the people library and pose the hands, heads and bodies. The hair file holds the adult oval head’s long and curly waves and full beard, with split corners. |
 | `stone_drapery.py`, `stone_cast.py`, `stone_library.py` | Fit the robes, bake the normals and pack the desktop and phone versions. Only the matching file loads near a figure. |
 | `stone_poet.py`, `stone_beasts.py` | Fit the poet, seated figures, riders and chariot to the square. |
 | `masonry_figures.py` | Fit the reduced shadows and record the scale and location of each full casting. |

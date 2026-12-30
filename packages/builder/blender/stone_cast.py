@@ -167,7 +167,7 @@ def save(kind, obj, rgb):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
-    people = json.loads(subprocess.check_output(["node", "--conditions=noopolis-source", str(HERE.parent / "scripts/stone-people.mjs")]))
+    people = json.loads(subprocess.check_output(["node", "--conditions=noopolis-source", str(HERE.parent / "scripts/stone-people.ts")]))
     # The three hair pieces are baked from the city people. Keep their face corners split for the inner return.
     with np.load(HERE / "stone_hair.npz") as hair:
         for style in ("curly", "long", "beard"):
