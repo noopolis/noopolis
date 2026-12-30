@@ -13,7 +13,7 @@ import { publicSound } from "./public-sound.ts";
 import { sharedReplies } from "./shared-replies.ts";
 import { speechRhythm } from "./speech-rhythm.ts";
 import { groceryMentions, receivedCosts } from "./errand-evidence.ts";
-import { mediaReferences } from "./media-references.ts";
+import { mediaReferences, outgoingMedia } from "./media-references.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
@@ -256,7 +256,8 @@ export function auditBehavior(trace: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
+    review: { ...reviewOpportunities(trace), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts),
+      outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace),

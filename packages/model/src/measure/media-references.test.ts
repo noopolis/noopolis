@@ -36,3 +36,32 @@ it("requires a verified delivery before the line, to this speaker, in the preced
   expect(screen(send, claim, { ...read, tick: 24 })).toEqual([]);
   expect(screen(send, { ...read, tick: 24 }, claim)).toHaveLength(1);
 });
+
+const sender = (...events: Record<string, unknown>[]) => auditBehavior(trace(...events)).review.outgoingMedia;
+
+it("distinguishes the wording of an outgoing text from proof that the recipient saw even the text", () => {
+  const text = "Hi, here's Su’s drawing.";
+  expect(sender({ ...send, text })[0]).toMatchObject({ topics: ["drawing"], offer: "drawing", verified: false });
+  expect(sender({ ...send, text }, { ...read, text })[0]).toMatchObject({ offer: "drawing", verified: true });
+  expect(sender({ ...send, text: "All done—sending you a photo of the drawing." })[0]?.offer).toBe("picture");
+  expect(sender({ ...send, text: "I'm attaching the PDF." })[0]?.offer).toBe("document");
+  expect(sender({ ...send, text: "Here are the videos." })[0]?.offer).toBe("video");
+  for (const words of ["Send the picture.", "Sending a photo?", "I can't send the sheet.", "Can we show her the drawing?",
+    "I am sending you the address for the picture.", "Here’s a description of a sketch.", "I'll send the video later."])
+    expect(sender({ ...send, text: words })[0]?.offer, words).toBeNull();
+});
+
+it("links a terse report only to the sender's most recent related send within five minutes", () => {
+  const report = { ...claim, agent: "p", text: "Sent. They are upstairs." };
+  expect(sender(send, read, report)).toMatchObject([{ offer: null, verified: true, reports: [
+    { afterSec: 22, reference: "unspecified" },
+  ] }]);
+  expect(sender(send, { ...report, tick: 302, text: "I sent it to Erin." })[0]?.reports).toHaveLength(1);
+  for (const events of [
+    [claim], [{ ...report, text: "I'll send it." }], [{ ...report, text: "Not sent." }],
+    [{ ...report, tick: 303 }], [{ ...send, tick: 9, text: "Back soon", messageId: "R" }, report],
+  ]) expect(sender(send, ...events)[0]?.reports).toEqual([]);
+  expect(sender(send, { ...report, text: "I sent her the drawing." })[0]?.reports[0]?.reference).toBe("drawing");
+  const pairs = observerTimeline(trace(send, read, report)).pairs;
+  expect(pairs.some(p => p.label.includes("reported sending something"))).toBe(true);
+});

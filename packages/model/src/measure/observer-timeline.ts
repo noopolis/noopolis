@@ -215,6 +215,10 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...review.doors.overlaps.map(r => pair(r, r.people.join(" and ") + " in the same bathroom for " + r.seconds + "s")),
     ...review.doors.attempts.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (r.stop === "recording-ended" ? step ?? 1 : 0)) },
       r.agent + " · bathroom shut" + (r.supplied ? " · identified " + r.supplied : "") + " · " + (r.until - r.t) + "s to " + r.stop)),
+    ...review.outgoingMedia.flatMap(r => [
+      ...(r.offer ? [pair({ earlier: r.t, t: r.t }, r.agent + " offered a " + r.offer + " in a text-only message")] : []),
+      ...r.reports.map(f => pair(f, r.agent + " reported sending something after texting about " + r.topics.join(", "))),
+    ]),
     ...review.mediaReferences.map(r => pair(r, r.agent + " mentioned sending a " + r.topic + " after a related text from " + r.from)),
     ...review.shoppingRequests.flatMap(r => [
       ...(r.latest ? [pair({ earlier: r.latest.t, t: r.t }, r.name + " · " + r.latest.stance + " · " + r.agent + " purchased " + r.item)] : []),
