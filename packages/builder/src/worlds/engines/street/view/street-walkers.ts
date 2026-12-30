@@ -24,7 +24,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { crowdRoom } from "./crowd-ground.ts";
+import { crowdRoom, terrainGroundAt } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
 import { cutawayArea, enamelOf, populationVisuals, wornColours } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
@@ -115,13 +115,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const wallBlocked = ancientWallBlock(city), walkRoom = crowdRoom(city);
-  let room: ReturnType<typeof pavementRoom> | undefined;
-  let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
+  const wallBlocked = ancientWallBlock(city), walkRoom = crowdRoom(city), groundAt = terrainGroundAt(city);
+  let room: ReturnType<typeof pavementRoom> | undefined, roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
-  let crowdIndex: CrowdWalkIndex | null = null;
-  let dotCapacity = INITIAL_DOT_CAPACITY;
-  let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
+  let crowdIndex: CrowdWalkIndex | null = null, dotCapacity = INITIAL_DOT_CAPACITY, dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
 
   const ensureDotCapacity = (needed: number): void => {
     if (needed <= dotCapacity) return;
@@ -215,7 +212,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           dotCount++;
         }
         if (robotAlpha > 0) {
-          if (dog) robots.push(parkDog(id, at, scale, robotAlpha));
+          if (dog) robots.push(parkDog(id, at, scale, robotAlpha, groundAt));
           if (existing) {
             const baseAlpha = typeof existing.alpha === "number" ? existing.alpha : 1;
             robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha, distant } : existing);
@@ -241,7 +238,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const corridorLookup = hasGrouped && city.streetPaths?.walk.edges.length
         ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
         : undefined;
-      const formedWalkers = applyGroupFormations(walkers, street, corridorLookup);
+      const formedWalkers = applyGroupFormations(walkers, street, corridorLookup, groundAt);
       const staying = new Map<string, StreetPose>();
       const reserved: { x: number; y?: number; z: number }[] = [], spots = new Set<number>();
       for (const pose of formedWalkers) {
@@ -364,7 +361,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const [dx, dz] = person.stride === undefined ? [0, 0] : surveyStep(city.mapCity ?? "", "walkShift", x, z);
           pushWalker(spot(x + dx, y, z + dz, heading, person.stride ?? 0), group, id, false, moving, undefined, 1, false, false, activity);
-        }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []), wallBlocked);
+        }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []), wallBlocked, groundAt);
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;

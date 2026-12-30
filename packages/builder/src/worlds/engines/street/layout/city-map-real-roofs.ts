@@ -6,7 +6,7 @@
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { orientedBox } from "../../../shared/layout/index.ts";
 import { TOWER_MADE, type MapBox, type MapBuilding, type TowerLevel } from "./city-map-buildings.ts";
-import { croppedMapInfo } from "./city-map-crop.ts";
+import { croppedMapInfo, keepCrop } from "./city-map-crop.ts";
 import type { CityMap, MapFurniture } from "./city-map-data.ts";
 import { heldRoof } from "./city-map-fitted-roof.ts";
 import { boxOf, pointInRing } from "./city-map-plane.ts";
@@ -204,6 +204,6 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
   const covered = ({ kind, at }: MapFurniture): boolean => kind === "bollard" && map.buildingsNear(...at).map((b) => buildings[b.index]!).some((b) =>
     !!b.roofModel && !b.base && !b.hidden && !!b.parts?.length && pointInRing(at, b.rings[0] ?? []));
   // Everything else of the map is read through to it.
-  return Object.create(map, { buildings: { value: buildings, enumerable: true }, buildingsNear: { value: buildingsNear, enumerable: true },
-    furniture: { value: map.furniture.filter((item) => !covered(item)), enumerable: true } }) as CityMap;
+  return keepCrop(map, Object.create(map, { buildings: { value: buildings, enumerable: true }, buildingsNear: { value: buildingsNear, enumerable: true },
+    furniture: { value: map.furniture.filter((item) => !covered(item)), enumerable: true } }) as CityMap);
 }

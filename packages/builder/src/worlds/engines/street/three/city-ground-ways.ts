@@ -7,6 +7,7 @@
 import { doralDrawing } from "./doral-parts.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";
+import { RAISED_KERB_EXTRA, RAISED_KERB_SCALE, RAISED_SIDEWALK_LIFT } from "../layout/city-ground-level.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/city-map-format.ts";
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";
 import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
@@ -312,9 +313,9 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
       const x = (a[0] + b[0]) / 2 - (dz / length) * reach, z = (a[1] + b[1]) / 2 + (dx / length) * reach;
       return !detail.nearQuay(x, z, 0.9);
     };
-    const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
-    const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
-    const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+    const walkY = palette.raisedSidewalks ? SIDEWALK_Y + RAISED_SIDEWALK_LIFT : SIDEWALK_Y;
+    const kerbW = palette.raisedSidewalks ? KERB_WIDTH * RAISED_KERB_SCALE : KERB_WIDTH;
+    const kerbY = walkY + (palette.raisedSidewalks ? RAISED_KERB_EXTRA : 0);
     // A raised crepido can cover the basalt even when the carriageway draws last.
     // End the walk only at kerbed returns and crossing carriageways, matching kerbFaces and ancientKerbs.
     const trim = !bridge && palette.raisedSidewalks && palette.clinker.cartGauge;
