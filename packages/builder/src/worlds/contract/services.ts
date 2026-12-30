@@ -1,7 +1,7 @@
 // The DOM-free services the live session, the world builder and the CLI use from the street engine.
 import type { Society } from "@noopolis/model";
 import {
-  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetDrawnProject as drawnProject, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, cityPersonalTransport, cityDefaultTransport, cityPersonalVehicles, cityVehicleDefaults, cityOfProject, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
+  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetDrawnProject as drawnProject, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, cityPersonalTransport, cityDefaultTransport, cityPersonalVehicles, cityVehicleDefaults, cityOfProject, cityFolder, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
 } from "../engines/street/layout/index.ts";
 import type {
   StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, SessionTrafficCycleMeta, TransitCapacity, OfflineStreetData,
@@ -54,6 +54,12 @@ export const personalTransportOf: typeof cityPersonalTransport = cityPersonalTra
 export const defaultTransportOf: typeof cityDefaultTransport = cityDefaultTransport;
 export const personalVehiclesOf: typeof cityPersonalVehicles = cityPersonalVehicles;
 export const vehicleDefaultsOf: typeof cityVehicleDefaults = cityVehicleDefaults;
+export { chooseCityData, detailedCityData } from "../engines/street/layout/index.ts";
+/** Names the second data set of a city a design is laid out from (the measured Doral of the detailed look), else "". */
+export const cityDataSet = (project: Society): string => {
+  const id = cityOfProject(project)?.id, folder = id && cityFolder(id);
+  return folder && folder !== id ? folder + "\n" : "";
+};
 export const onRealMap = (project: Society): boolean => !!cityOfProject(project);
 // A real-map city's public coordinates (latitude, longitude of its map's origin); null off the map.
 export const cityCoordinates = (project: Society): readonly [number, number] | null => cityOfProject(project)?.definition.map.origin ?? null;

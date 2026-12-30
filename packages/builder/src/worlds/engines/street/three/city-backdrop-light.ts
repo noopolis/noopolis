@@ -20,6 +20,7 @@ import { streetDataEnabled, streetTilesIn } from "../layout/city-street-tiles.ts
 import { isSurveyed, surveyedTiles } from "./city-survey.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { quayEdges } from "./city-quay-walls.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { ancientNight, ancientNightInSteps } from "./ancient-night.ts";
 import { hasAncientNight } from "./ancient-props.ts";
 
@@ -159,6 +160,10 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       }
     if (++quays % 200 === 0) yield;
   }
+  doralDrawing(map.city)?.nightGlows((x, z, reach, peak) => {
+    splat(x, z, reach, peak, 0);
+    splat(x, z, SOURCE_REACH * 1.4, LAMP_SOURCE, 2);
+  });
   const nightCfg = (() => {
     try { return cityById(map.city).definition.night; } catch { return undefined; }
   })();
@@ -211,7 +216,9 @@ function* lateLamps(city: string, seen: Set<string>): Generator<LateLamps> {
 
 /** A map's street lamps: those it holds, and those of its tiles as they load. */
 function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSource {
-  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []), seen = new Set<string>(), ground = fieldGround(map);
+  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []);
+  doralDrawing(map.city)?.nightGlows((x, z) => own.push([x, z]));
+  const seen = new Set<string>(), ground = fieldGround(map);
   let standing: readonly Point2[] = own, late: Point2[] = [], lit: readonly LitFront[] = [];
   return {
     all() {

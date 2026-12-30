@@ -5,10 +5,11 @@
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
+import { measuredCity } from "./city-data-choice.ts";
 import { areasOn } from "./city-map-area.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { partsOutline } from "./city-map-parts-outline.ts";
-import { cityById } from "./city-registry.ts";
+import { cityById, type City } from "./city-registry.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -22,17 +23,20 @@ export const cityLandmarkTop = (id: string): number =>
   Math.max(0, ...[...cityLandmarks(id).values()].map((landmark) => landmark.top ?? 0));
 
 // Each city's landmarks by the mapped name they are found by.
-const byCity = new Map<string, ReadonlyMap<string, MapLandmark>>();
+const byCity = new Map<City, ReadonlyMap<string, MapLandmark>>();
+const builderOf = (id: string, builder: string): MapLandmark | undefined =>
+  landmarkBuilders[builder] ?? measuredCity(id)?.landmarks[builder] as MapLandmark | undefined;
 function cityLandmarks(id: string): ReadonlyMap<string, MapLandmark> {
-  let found = byCity.get(id);
+  const city = cityById(id);
+  let found = byCity.get(city);
   if (found) return found;
-  const city = cityById(id), named = new Map<string, MapLandmark>();
+  const named = new Map<string, MapLandmark>();
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
-    const name = city.areas.find((a) => a.id === area && a.role === "landmark")?.name, landmark = landmarkBuilders[builder];
+    const name = city.areas.find((a) => a.id === area && a.role === "landmark")?.name, landmark = builderOf(id, builder);
     if (!name || !landmark) throw Error(id + " names landmark " + area + " (" + builder + "), which its areas or the builders lack.");
     named.set(name, landmark);
   }
-  byCity.set(id, found = named);
+  byCity.set(city, found = named);
   return found;
 }
 
@@ -46,7 +50,7 @@ function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
   // point into one of its landmarks.
   const city = cityById(map.city), areas = areasOn(city, map), byIndex = new Map<number, MapLandmark>(), names = new Set(map.buildings.map((b) => b.name));
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
-    const feature = areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
+    const feature = areas.find((a) => a.id === area && a.role === "landmark"), landmark = builderOf(map.city, builder);
     if (!feature || !landmark || names.has(feature.name)) continue;
     const match = (b: MapBuilding) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings);
     const b = map.buildingsNear(...feature.at).find(match) ?? map.buildings.find(match);

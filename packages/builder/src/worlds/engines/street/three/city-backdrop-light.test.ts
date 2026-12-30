@@ -4,6 +4,7 @@ import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
 import type { CitySurveyTile } from "../layout/city-map-survey.ts";
+import * as resort from "./doral-parts.ts";
 import { layPart, type LampField, type LightMap } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { unmappedLamps } from "./city-street-light.ts";
@@ -11,6 +12,8 @@ import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
 
 const survey = vi.hoisted(() => ({ tiles: [] as [string, unknown][] }));
 vi.mock("./city-survey.ts", async (original) => ({ ...await original<object>(), surveyedTiles: () => survey.tiles as [string, CitySurveyTile][] }));
+
+vi.mock("./doral-parts.ts", async (original) => { const parts = await original<typeof resort>(); return { ...parts, doralDrawing: vi.fn(parts.doralDrawing) }; });
 
 const real = cityMap("amsterdam");
 // A house whose outline runs counter-clockwise, its front edge (0) facing -z.
@@ -129,6 +132,17 @@ describe("the lamps of the street tiles", () => {
     for (const [x, z] of left) expect(Math.hypot(x - known[0], z - known[1])).toBeGreaterThan(12);
     const steps = unmappedLamps(map, []);
     expect(steps.next()).toEqual({ done: true, value: [] });
+  });
+
+  it("include the resort's own in Doral once its drawing is in", () => {
+    const doral: CityMap = Object.assign(Object.create(cityMap("doral")), { bounds: [-20, 20, -20, 20], buildings: [], buildingsNear: () => [], furniture: [], ways: [] });
+    const near = (): number => lightAt(run(bakeLight(doral, new Map()).lamps!.all()), 5, 5);
+    const drawing = vi.mocked(resort.doralDrawing);
+    drawing.mockReturnValue(undefined);
+    expect(near()).toBe(0);
+    drawing.mockReturnValue({ nightGlows: (glow: (x: number, z: number, reach: number, peak: number) => void) => glow(5, 6, 3, 90) } as never);
+    expect(near()).toBeGreaterThan(60);
+    drawing.mockRestore();
   });
 
   it("shine out of a gate on its own side only", () => {
