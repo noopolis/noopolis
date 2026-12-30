@@ -195,10 +195,11 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
   if (draw.sleep) {
     const rest = 1 - smooth(.08, .35, draw.sleep.exit);
+    if (metrics && rest > 0) head.multiply(new Quaternion().setFromAxisAngle(xAxis, .15 * rest));
     // Turning changes the direction of the neck. Support the skull on the compressed case.
     const centre = metrics ? joint(0, metrics.skullY, metrics.skullZ) : taller ? joint(0, 1.658, .032) : joint(0, 1.567, .014);
     const radius = metrics ? metrics.skullR : taller ? .097 : .09;
-    const support = draw.metre ? (.12 * metre / scale + radius) - place(centre, bind.neck, head, neck).y
+    const support = draw.metre ? (((metrics ? .150 : .12) * metre / scale) + radius) - place(centre, bind.neck, head, neck).y
       : taller ? -.036 : .028;
     neck.y += support * rest;
   }

@@ -4,7 +4,8 @@
 import { unitOf } from "../look-kit.ts";
 import type { ProfileLook } from "../../../core/index.ts";
 import { personOf, type Person } from "../look-person-traits.ts";
-import { CHILD } from "./child.ts";
+import { CHILD, fileOf } from "./child.ts";
+import type { LiveLooks } from "../../../core/index.ts";
 import type { Carry, Choice, Figure } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
 
@@ -101,6 +102,25 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
     inks: [hold(packInk(ratio(skin, person.skin, 1 / MOST_SKIN, MOST_SKIN)), 0), hat || (formal && old && !picks?.hairColor) ? AS_MADE : packInk(ratio(each((i) => tint[i] * dim), person.hair, dark ? .03 : .3, most)),
       hold(dye(uppers, person.upper, 84, picks?.top && hexes(p.shirt.slice(1))[0]), 1), hold(dye(lowers, person.lower, 85, picks?.bottom && colour(p.palette[2]!)), 2)],
   };
+}
+
+/** Household-aware deterministic choice: adults first, then children, so no two residents of one home share a base scan. */
+export function chooseHousehold(id: string, persons: readonly LibraryPerson[], looks?: LiveLooks, child = !!looks?.child?.(id)): Choice {
+  const members = looks?.household?.(id);
+  if (!members || members.length < 2) return choose(id, persons, looks?.profile?.(id), undefined, child);
+  const ordered = [
+    ...members.filter((m) => !looks.child?.(m)),
+    ...members.filter((m) => !!looks.child?.(m)),
+  ];
+  const taken = new Set<string>();
+  for (const m of ordered) {
+    const isChild = m === id ? child : !!looks.child?.(m);
+    const pool = taken.size ? persons.filter((p) => !taken.has(fileOf(p.id))) : persons;
+    const picked = choose(m, pool.length ? pool : persons, looks.profile?.(m), undefined, isChild);
+    if (m === id) return picked;
+    taken.add(fileOf(picked.person.id));
+  }
+  return choose(id, persons, looks.profile?.(id), undefined, child);
 }
 
 /** Remembers who everybody is, so the same id is worked out once. */

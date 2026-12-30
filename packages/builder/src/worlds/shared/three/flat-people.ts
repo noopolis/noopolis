@@ -63,7 +63,7 @@ class Resident {
     this.canCompile = typeof renderer.compileAsync === "function";
     this.motion.minFilter = this.motion.magFilter = NearestFilter;
     this.motion.internalFormat = "RGBA16I";
-    const own = { ...uniforms, motionMap: { value: this.motion }, strandPixel: { value: .001 } };
+    const own = { ...uniforms, ...(uniforms["viewEye"] ? {} : uniforms["skyEye"] ? { viewEye: uniforms["skyEye"] } : {}), motionMap: { value: this.motion }, strandPixel: { value: .001 } };
     const req = build.home
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);

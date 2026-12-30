@@ -192,9 +192,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
       const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans);
       const pilot = !!(opened?.flat?.residents && (opened.flat.near || opened.flat.preload));
-      const split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress, pilot && loaded ? loaded.data.persons : undefined, opened?.flat?.pyjamas);
+      const split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress, pilot && loaded ? loaded.data.persons : undefined, opened?.flat?.pyjamas, loaded?.data.persons);
       if (pilot && !loaded && opened?.flat) { opened.flat.pending = true; if (people) requestLibrary(people.romans); }
-      const rooms = split && roomFigures(opened, mesh.looks, loaded?.dress, pilot), overlay = rooms ? rooms.overlay : opened;
+      const rooms = split && roomFigures(opened, mesh.looks, loaded?.dress, pilot, loaded?.data.persons), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures, ...people!.far);
       if (visitors && split) visitors.figures.push(...split.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);

@@ -107,7 +107,7 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
       assert.ok(!material.fragmentShader.includes("stubble"), "no Almagro Julian stubble override");
     }
     assert.ok(hatted.material.vertexShader.includes("float domeZ="), "hatted resident retracts cap brim in bed");
-    assert.ok(hatted.material.fragmentShader.includes("vec3(0.160,0.120,0.100)*grain"), "hatted resident replaces cap with hair in bed");
+    assert.ok(hatted.material.fragmentShader.includes("vec3(0.160,0.120,0.100)*strand"), "hatted resident replaces cap with hair in bed");
     assert.ok(!child.material.vertexShader.includes("float domeZ="), "unhatted child needs no cap retraction");
   } finally {
     hatted.actor.geometry.dispose(); hatted.material.dispose();

@@ -72,6 +72,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
           p.z-=lapel*max(0.,p.z-${num(.045 * ratio)})*.62;
           float tie=1.-smoothstep(.015,.048,abs(p.x));
           p.z-=tie*max(0.,p.z-${num(.055 * ratio)})*.45;
+          float band=smoothstep(${num(neckY - .12)},${num(neckY - .08)},p.y)*(1.-smoothstep(${num(neckY - .045)},${num(neckY - .015)},p.y));
+          p.z-=band*max(0.,p.z-${num(.048 * ratio)})*.78;
         }`
     : tall ? "" : `if(inBed>.5 && j.x==3 && p.y>1.31 && p.y<1.47){
           // Fold down the two collar points where they rise beside the neck.
@@ -83,22 +85,23 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
           p.z-=band*max(0.,p.z-.049)*.82;
         }`;
   const hatVert = m?.hatted
-    ? `if(inBed>.5 && j.x==54 && p.y>${num(m.eyeY + .028)}){
-          float dy=clamp((p.y-${num(m.eyeY + .012)})/.104,0.,.98);
-          float brim=smoothstep(${num(m.eyeY + .028)},${num(m.eyeY + .05)},p.y);
-          float maxX=.082*sqrt(max(.06,1.-dy*dy*.88));
+    ? `if(inBed>.5 && j.x==54 && p.y>${num(m.eyeY + .026)}){
+          float dy=clamp((p.y-${num(m.eyeY + .018)})/.116,0.,.96);
+          float brim=smoothstep(${num(m.eyeY + .026)},${num(m.eyeY + .048)},p.y);
+          float maxX=.092*sqrt(max(.08,1.-dy*dy*.82));
           if(abs(p.x)>maxX) p.x=mix(p.x,sign(p.x)*maxX,brim);
-          float dx=clamp(p.x/.082,-.95,.95);
-          float domeZ=${num(m.eyeZ - .085)}+.093*sqrt(max(0.,1.-dy*dy-dx*dx*.75));
+          float dx=clamp(p.x/.092,-.95,.95);
+          float domeZ=${num(m.eyeZ - .074)}+.102*sqrt(max(0.,1.-dy*dy*.82-dx*dx*.68));
           if(p.z>domeZ) p.z=mix(p.z,domeZ,brim);
-          float crownY=${num(m.eyeY + .112)}-.018*dx*dx;
+          float crownY=${num(m.eyeY + .128)}-.014*dx*dx;
           if(p.y>crownY) p.y=mix(p.y,crownY,brim);
         }`
     : "";
   const hatFrag = m?.hatted && style
-    ? `  if(inBed>.5 && vKind==0 && skin<.35 && local.y>${num(m.eyeY - .02)} && (w.x>.15 || local.y>${num(m.eyeY + .035)})){
-    float grain=.88+.2*fract(sin(dot(floor(local.xz*420.),vec2(23.9,71.3)))*4573.);
-    c=${vec3(style.hair)}*grain;
+    ? `  if(inBed>.5 && vKind==0 && skin<.35 && local.y>${num(m.eyeY - .015)} && (w.x>.12 || local.y>${num(m.eyeY + .026)})){
+    float strand=.82+.28*sin(local.x*340.+local.z*190.)*.5+.14*fract(sin(dot(floor(local.xz*420.),vec2(23.9,71.3)))*4573.);
+    float crown=.84+.24*smoothstep(${num(m.eyeY + .026)},${num(m.eyeY + .095)},local.y);
+    c=${vec3(style.hair)}*strand*crown;
     N=normalize(vNormal);
   }`
     : "";
@@ -147,7 +150,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + (home ? homeLight : "") + "void main(){ if(lodHidden()) discard;")
       .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
-  if(eyelids>.5 && local.z>${eyeZMin} && vKind!=3){
+  if(eyelids>.5 && local.z>${eyeZMin} && ${style ? "(vKind==0 || vKind==4)" : "vKind!=3"}){
     vec2 eye=vec2(abs(local.x)-${eyeX},local.y-${eyeY});
     float cover=1.-smoothstep(.67,1.,length((eye-vec2(0.,.002))/vec2(${eyeRx},${eyeRy})));
     float crease=eye.y+.002-7.*eye.x*eye.x;
@@ -169,7 +172,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
   }
   // A cotton crew neck replaces the day clothes and jewellery below the throat.
-  if(inBed>.5 && vKind!=3 && local.y>${hipLow} && local.y<${neckMax}){
+  if(inBed>.5 && ${style ? "vKind==0" : "vKind!=3"} && local.y>${hipLow} && local.y<${neckMax}){
     float neck=length(vec2(local.x,local.y-${neckCtr}));
     float opening=mix(.052,.073,smoothstep(-.018,.054,local.z))*${neckScale};
     float seam=1.-smoothstep(.004,.008,abs(neck-opening-.005));

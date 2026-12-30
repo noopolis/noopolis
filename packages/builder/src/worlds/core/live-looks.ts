@@ -15,6 +15,8 @@ export type LiveLooks = BodyLookOf & {
   character?: (id: string) => string | undefined;
   // Whether an agent is a child, by their age or place in the household.
   child?: (id: string) => boolean;
+  // Ordered ids of everyone living in the same household as `id`, when the project defines households.
+  household?: (id: string) => readonly string[] | undefined;
   // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
   custom?: (id: string) => CustomLook | undefined;
   // When the project's skin sets `characters.period`, the Roman period outfit for any named or anonymous id.
@@ -31,6 +33,7 @@ const LOOKUPS_PER_CHECK = 64;
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), called = shown, children: ReadonlySet<string> = new Set(), checked = -Infinity;
   let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
+  let households: ReadonlyMap<string, readonly string[]> = new Map();
   let lookups = 0;
   const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
   const periodHumansOnly = Boolean(skinChars?.period);
@@ -54,6 +57,18 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
       children = new Set(project.people.flatMap((p) => ageGroup(p) === "child" ? [p.id] : []));
       worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
       custom = new Map(project.people.flatMap((p) => { const look = customLook(p); return look ? [[p.id, look] as const] : []; }));
+      const homes = new Map<string, string[]>();
+      const homeIds = new Set((project.teams ?? []).filter((t) => t.groupType === "Household" || t.id.startsWith("home-")).map((t) => t.id));
+      for (const p of project.people) {
+        const homeId = p.teamIds?.find((id) => homeIds.has(id));
+        if (!homeId) continue;
+        let list = homes.get(homeId);
+        if (!list) homes.set(homeId, list = []);
+        list.push(p.id);
+      }
+      const byPerson = new Map<string, readonly string[]>();
+      for (const list of homes.values()) if (list.length > 1) for (const id of list) byPerson.set(id, list);
+      households = byPerson;
     }
   };
   const looks: LiveLooks = (id) => {
@@ -72,6 +87,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   looks.child = (id) => {
     fresh();
     return children.has(id);
+  };
+  looks.household = (id) => {
+    fresh();
+    return households.get(id);
   };
   looks.custom = (id) => {
     fresh();

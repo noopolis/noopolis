@@ -8,11 +8,17 @@ import { FlatTasks } from "./flat-tasks.ts";
 import { coverPatches, drape } from "./linen-cover.ts";
 import { pillowCount, pillows, weights } from "./linen-pad.ts";
 import { CHILD, fileOf, nearChild, withChildren } from "./library/child.ts";
-import { choose, isCovered } from "./library/choice.ts";
+import { choose, chooseHousehold, isCovered } from "./library/choice.ts";
 import { measureResident } from "./library/near.ts";
 import { readNear, readPeople, type PeopleData } from "./library/pack.ts";
-import { roomFigures, splitFigures } from "./library/split.ts";
-import type { LiveLooks } from "../../core/index.ts";
+import { bedHairOf, roomFigures, splitFigures } from "./library/split.ts";
+import { berlinSociety } from "../../../simulation/cities/berlin-society.ts";
+import { amsterdamSociety } from "../../../simulation/cities/amsterdam-society.ts";
+import { liveBodyLooks, setRenderLook, type LiveLooks } from "../../core/index.ts";
+import { clothes } from "./flat-apparel.ts";
+import { personOf } from "./look-person-traits.ts";
+import { BufferGeometry, Mesh, RawShaderMaterial } from "three";
+import { crowdFragment, crowdVertex } from "./library/shader.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -123,7 +129,7 @@ test("all 9 Berlin pilot library bodies (adults, children, jackets, tie, hatted 
     { id: "jonas-becker", libId: "berlin-m10-child", child: true, solo: true, scale: .83, lookScale: .73, width: 1.35, unit: .587 },
     { id: "lukas-hoffmann", libId: "windbreaker", child: false, solo: false, scale: 1, lookScale: .99, width: 1.86, unit: .499 },
     { id: "hannah-hoffmann", libId: "blazer-jeans", child: false, solo: false, scale: 1, lookScale: 1.02, width: 1.86, unit: .499 },
-    { id: "mia-hoffmann", libId: "blazer-jeans-child", child: true, solo: true, scale: .83, lookScale: .72, width: 1.35, unit: .499 },
+    { id: "mia-hoffmann", libId: "berlin-f01-child", child: true, solo: true, scale: .83, lookScale: .72, width: 1.35, unit: .499 },
     { id: "kemal-yilmaz", libId: "elder-tie", child: false, solo: false, scale: 1, lookScale: 1.01, width: 1.86, unit: .499 },
     { id: "aylin-yilmaz", libId: "jumper-white", child: false, solo: false, scale: 1, lookScale: .99, width: 1.86, unit: .499 },
     { id: "emre-yilmaz", libId: "jacket-dark", child: false, solo: true, scale: 1, lookScale: 1.38, width: 1.35, unit: .499 },
@@ -187,4 +193,87 @@ test("all 9 Berlin pilot library bodies (adults, children, jackets, tie, hatted 
       assert.equal(pokes, 0, `${tc.id} at ${minute}: ${pokes} vertices poked through duvet`);
     }
   }
+}, 20000);
+
+test("every Berlin and Amsterdam home has unique base bodies, matching ages, identical 03/08/13/20 identity, and visible hair in bed", async () => {
+  setRenderLook("detailed");
+  try {
+    const rest = restSkeleton("standing", measures), legs = restLegLength(rest);
+    const bedCover = { id: "b", edge: 1, length: 1.81, width: 1.86, height: .31, offset: .32 };
+    const sleep = bedMotion(bedCover, "aylin-yilmaz", 180);
+    const pose = sleeperMatrices({ rest, measures } as never, sleep, 1, 0, 1);
+
+    // 1) Hair in bed across library bodies: crown clears pillow, head nods gently forward, hatted bodies keep dark/distinct hair, hair cards never painted into nightwear.
+    for (const id of ["windbreaker", "jumper-white", "blazer-jeans", "berlin-m10-child", "berlin-f01-child", "jacket-dark", "denim-shirt", "hoodie-grey", "beanie-check", "scarf-olive", "worker-yellow"]) {
+      const raw = await readNear((await loadPeopleFile(fileOf(id)))!);
+      const body = nearChild(id, raw, data.joints);
+      const person = data.persons.find(p => p.id === id)!;
+      const tall = person.sex === "m", m = measureResident(id, body, tall);
+      const draw = tuckedIn({ id, character: "library:" + id, measures, rest, legs, pose, time: 0, blink: true, talk: 0, metre: .709 }, sleep);
+      const bones = new Int16Array(67 * 8);
+      poseResident(bones, draw, tall, m, person.kind.includes("c") ? CHILD : 1);
+      const o = 54 * 8, qx = bones[o]! / 32767, qy = bones[o + 1]! / 32767, qz = bones[o + 2]! / 32767, qw = bones[o + 3]! / 32767;
+      const ql = Math.hypot(qx, qy, qz, qw) || 1;
+      const nx = qx / ql, ny = qy / ql, nz = qz / ql, nw = qw / ql;
+      // Crown (+Y in bind) lifts well above pillow (+Y in bed) and face (+Z in bind) pitches slightly toward feet (-Z).
+      const crownY = 1 - 2 * (nx * nx + nz * nz);
+      const faceY = 2 * (ny * nz - nw * nx), faceZ = 1 - 2 * (nx * nx + ny * ny);
+      assert.ok(crownY > .14 && faceY > .9 && faceZ < -.10, `${id}: crownY ${crownY.toFixed(3)}, face (${faceY.toFixed(3)}, ${faceZ.toFixed(3)})`);
+      if (m.hatted) {
+        const fakeChoice = { person, inks: [0, 0, 0, 0] as const, carry: "none" as const, size: 1, offset: 0 };
+        const bedHair = bedHairOf(fakeChoice, 0xa77d4a);
+        const lum = .2126 * bedHair[0] + .7152 * bedHair[1] + .0722 * bedHair[2];
+        assert.ok(lum <= .095, `${id}: hatted bed hair luminance ${lum.toFixed(3)} too bright (looks bald)`);
+      }
+      const mat = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true), uniforms: {} });
+      const mesh = new Mesh(new BufferGeometry(), mat);
+      clothes(mesh, { value: 1 }, tall, { value: 0 }, { value: 1 }, { metrics: m, skin: [.4, .25, .18], hair: [.02, .015, .01], shirt: [.14, .21, .27], pant: [.1, .14, .2] });
+      assert.ok(mat.fragmentShader.includes("inBed>.5 && vKind==0"), `${id}: night shirt must skip hair cards (vKind==2)`);
+      assert.ok(mat.fragmentShader.includes("(vKind==0 || vKind==4)"), `${id}: eyelids must skip hair cards (vKind==2)`);
+      mat.dispose(); mesh.geometry.dispose();
+    }
+
+    // 2 & 3) Every home in Berlin (20) and Amsterdam (20): no duplicate base bodies, right age, identical identity at 03/08/13/20.
+    for (const [city, raw] of [["berlin", berlinSociety()], ["amsterdam", amsterdamSociety()]] as const) {
+      const society = { ...raw, bodyLooks: { mix: [{ look: "person" as const, share: 1 }] } };
+      const looks = liveBodyLooks(society);
+      const homes = society.teams.filter(t => t.groupType === "Household" || t.id.startsWith("home-"));
+      assert.ok(homes.length >= 20, `${city} should have 20 households`);
+      for (const h of homes) {
+        const members = society.people.filter(p => p.teamIds?.includes(h.id));
+        const seenBases = new Set<string>();
+        for (const p of members) {
+          const isChild = !!looks.child?.(p.id);
+          assert.equal(isChild, p.householdRole === "child", `${city}/${h.id}/${p.id}: child flag must match householdRole`);
+          const c = chooseHousehold(p.id, data.persons, looks, isChild);
+          assert.equal(c.person.kind.includes("c"), isChild, `${city}/${h.id}/${p.id}: library body age must match child=${isChild}`);
+          const base = fileOf(c.person.id);
+          assert.ok(!seenBases.has(base), `${city}/${h.id}: duplicate base body ${base} for ${p.id}`);
+          seenBases.add(base);
+          if (p.id === "lukas-hoffmann") {
+            const hCol = bedHairOf(c, personOf(p.id, false, looks.profile?.(p.id)).palette[1]!);
+            assert.ok(hCol[0] < .05 && hCol[1] < .05 && hCol[2] < .05, `Lukas bed hair must stay dark brown-black, got ${hCol.join(",")}`);
+          }
+          // Check 03:00 (FlatPeople home), 08:00 (roomFigures), 13:00 (outdoor traffic), 20:00 (indoor seated traffic) all match 100%!
+          const at03 = splitFigures([{ at: [0, .3, 0], turn: [0, 1], scale: .8, indoors: true, roomLight: 4,
+            body: { id: p.id, posture: "sleeping", idle: true, bed: sleep, look: { look: "person", child: isChild, scale: isChild ? .77 : 1 } } } as unknown as BodyTraffic],
+            .42, looks, undefined, 0, undefined, data.persons, undefined, data.persons).home?.get(p.id)?.choice;
+          const at08 = roomFigures({ layers: [{ mesh: { robotBodies: [{ id: p.id, at: [0, 0, 0], heading: 0, scale: isChild ? .45 : .58, posture: "standing" }],
+            figures: new Map([[p.id, [[0, 1]]]]) }, alpha: 1 }] } as never, looks, undefined, true, data.persons).figures[0]?.wears;
+          const at13 = splitFigures([{ at: [0, 0, 0], turn: [1, 0], scale: .8, indoors: false, roomLight: 0,
+            body: { id: p.id, posture: "standing", idle: false, look: { look: "person", child: isChild, scale: isChild ? .77 : 1 } } } as unknown as BodyTraffic],
+            .42, looks, undefined, 0, undefined, undefined, undefined, data.persons).figures[0]?.wears;
+          const at20 = splitFigures([{ at: [0, .3, 0], turn: [0, 1], scale: .8, indoors: true, roomLight: 4,
+            body: { id: p.id, posture: "seated", idle: true, look: { look: "person", child: isChild, scale: isChild ? .77 : 1 } } } as unknown as BodyTraffic],
+            .42, looks, undefined, 0, undefined, data.persons, undefined, data.persons).figures[0]?.wears;
+          for (const [label, got] of [["03:00", at03], ["08:00", at08], ["13:00", at13], ["20:00", at20]] as const) {
+            assert.ok(got, `${city}/${p.id} missing choice at ${label}`);
+            assert.equal(got.person.id, c.person.id, `${city}/${p.id} body mismatch at ${label}`);
+            assert.deepEqual(got.inks, c.inks, `${city}/${p.id} skin/hair/clothes ink mismatch at ${label}`);
+            assert.equal(got.size, c.size, `${city}/${p.id} size mismatch at ${label}`);
+          }
+        }
+      }
+    }
+  } finally { setRenderLook("current"); }
 }, 20000);
