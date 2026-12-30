@@ -51,8 +51,8 @@ export interface SceneRenderer {
   upload(vertices: Vertices, terrain?: boolean): void;
   uploadFloor(vertices: Vertices): boolean;
   warmAncient(): void;
-  // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
-  uploading(): boolean;
+  // Whether backdrop uploads (night light, shadows, paintings, canal) are still pending; asyncOnly skips per-rAF redraws.
+  uploading(): boolean; uploadingAsyncOnly?(): boolean;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   // People the last paint drew as their authored characters (person-glb-layer.ts).
@@ -80,7 +80,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
-  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
+  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null, own: SceneFrame["own"];
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
@@ -92,8 +92,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const light = new NightLight(), visibility = new TileOcclusion(), instances = new InstanceOcclusion();
   bodies.visibility = props.visibility = trees.visibility = instances;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
-  const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
-  const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry(), pendingUse: Mesh[] = [];
+  const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh()), programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry(), pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false, waterLayer = -1;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
@@ -275,7 +274,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const draw of frame.backdrop?.tiles ?? []) collect(draw);
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
-      const reflecting = canal.begin(frame, look, { defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
+      const reflecting = canal.begin(frame, look, { renderer, defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
       materials.groundPatch = frame.backdrop?.groundPatch;
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
@@ -296,20 +295,21 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });
         }
+        for (const g of canal.roofPhotos.bodies()) { const rf = canal.roofPhotos.bodyFade(); emit(g, materials.faded(materials.model(false, "solid"), rf)); if (rf >= 0.5) casters.push({ geometry: g, instanced: false, still: true }); }
       }
       for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour); for (const hulls of canal.moored(props)) mirror(hulls, materials.model(true, "solid"));
       if (frame.base) layer(frame.base, true);
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
-      landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, false); if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
       if (frame.people) frame.people.moving = (library ??= new frame.people.library.Crowd(frame.people.library.data, materials.cityUniforms(), renderer, camera)).emit(frame.people.figures, frame.view, frame.people.seconds, list, castTraffic ? casters : null);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
-      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
+      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}:${canal.roofPhotos.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);
@@ -382,8 +382,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
-    // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
+    uploadingAsyncOnly: () => materials.paintingsPending() && !(light.pending() || sun.pending() || canal.pending() || (detailedLook && materials.photoFacadesPending())),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),
@@ -392,7 +392,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      streetCars?.dispose(); streetCars = null; library?.dispose(); library = null;
+      streetCars?.dispose(); streetCars = null; library?.dispose(); library = null; own?.dispose();
       programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };

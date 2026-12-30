@@ -154,6 +154,8 @@ vec3 nightWall(vec3 c,vec3 paint){
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
 vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*4.2*nightGlow);}
+// The lamps of an old city are weak: what is built there as a model shows a little brighter than a plain wall.
+float nightModelGain(){return lampRise>0.?1.5:1.;}
 // The glow of the city sky and of all the lamps together on the paving between them: one can still walk there.
 const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
@@ -218,7 +220,7 @@ export const nightModelChunk = `
 #endif`;
 export const nightModelLitChunk = `
 #if defined(NIGHT_LAMPS)&&defined(STATIC_EXTERIOR)
-  if(nightModel)c=nightKnee(c)*(lampRise>0.?1.5:1.);
+  if(nightModel)c=nightKnee(c)*nightModelGain();
 #endif`;
 
 /** What stands in the street as a body of its own (a parked car, a bicycle, a cabinet) loses the blue of the moon once

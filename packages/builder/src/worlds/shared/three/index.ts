@@ -33,6 +33,9 @@ export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampFie
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";
+export { CarvedStones, type CarvedModel, type CarvedPlace, type OwnDraw, type OwnStage } from "./carved-stone.ts";
+export { JOINT, StoneMesh, type P3, type StoneArrays, type StoneFinish, type StoneKind } from "./carved-stone-mesh.ts";
+export { openStonePack } from "./carved-stone-pack.ts";
 export * from "./library/index.ts";
 export * from "./quality.ts";
 export * from "./robot-body-geometry.ts";
@@ -65,7 +68,7 @@ export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
 export { paintWithBodyBudget } from "./body-build-budget.ts";
 export { prepareStreetTexture } from "./street-texture.ts";
-export { PaintingSurfaces } from "./painting-surfaces.ts";
+export { onPaintingAtlasLoaded, PaintingSurfaces } from "./painting-surfaces.ts";
 export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
 export type { InscriptionAtlasEntry, PaintingAtlasSpec, PaintingCreditEntry } from "./ancient-inscriptions-atlas.ts";
 export { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";

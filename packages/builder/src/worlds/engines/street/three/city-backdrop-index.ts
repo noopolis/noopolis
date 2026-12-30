@@ -8,6 +8,7 @@ import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts"
 import { boxOf as boundsOf } from "../layout/city-map-plane.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { hasAmsterdamStreetAssets, type LightMap, type TileBox } from "../../../shared/three/index.ts";
+import { housesOf, yardsOf } from "../layout/city-yards-detailed.ts";
 import { streetDataEnabled, streetIndex } from "../layout/city-street-tiles.ts";
 import { houseboatPrism } from "../layout/city-canal-level.ts";
 import { boxesOverlap } from "../layout/city-map-clip.ts";
@@ -185,8 +186,9 @@ export class BackdropIndex {
     }
     if (expanded.size > this.skip.size) this.skip = expanded;
     yield;
-    for (let at = 0; at < map.buildings.length; at += CHUNK) {
-      for (const building of map.buildings.slice(at, at + CHUNK)) {
+    const buildings = housesOf(map);
+    for (let at = 0; at < buildings.length; at += CHUNK) {
+      for (const building of buildings.slice(at, at + CHUNK)) {
         const house = this.drawsHouse(building), block = this.drawsBlock(building);
         if (!house && !block) continue;
         if (house) {
@@ -281,36 +283,37 @@ export class BackdropIndex {
       ground(boxOf([tree], 0.5)).trees.push(i);
       if (i % 2000 === 1999) yield;
     }
-    if (map.yards) {
-      for (let i = 0; i < map.yards.patches.length; i++) {
-        ground([...map.yards.patches[i]!.box] as Box).yardPatches.push(i);
+    const yards = yardsOf(map);
+    if (yards) {
+      for (let i = 0; i < yards.patches.length; i++) {
+        ground([...yards.patches[i]!.box] as Box).yardPatches.push(i);
         if (i % 400 === 399) yield;
       }
-      for (let i = 0; i < map.yards.sheds.length; i++) {
-        const s = map.yards.sheds[i]!;
+      for (let i = 0; i < yards.sheds.length; i++) {
+        const s = yards.sheds[i]!;
         const key = this.key(HOUSE_TILE, s.centre);
         push(this.yardSheds, key, i);
         grow(this.houseBoxes, key, [s.box[0] - 0.15, s.box[1] + 0.15, s.box[2] - 0.15, s.box[3] + 0.15]);
         this.houseTops.set(key, Math.max(this.houseTops.get(key) ?? 0, GROUND_Y + s.height));
         if (i % 400 === 399) yield;
       }
-      for (let i = 0; i < map.yards.dividers.length; i++) {
-        const d = map.yards.dividers[i]!;
+      for (let i = 0; i < yards.dividers.length; i++) {
+        const d = yards.dividers[i]!;
         const mid: Point2 = [(d.box[0] + d.box[1]) * 0.5, (d.box[2] + d.box[3]) * 0.5];
         const key = this.key(DETAIL_TILE, mid);
         push(this.yardDividers, key, i);
         grow(this.yardDetailBoxes, key, [d.box[0] - 0.25, d.box[1] + 0.25, d.box[2] - 0.25, d.box[3] + 0.25]);
         if (i % 400 === 399) yield;
       }
-      for (let i = 0; i < map.yards.shrubs.length; i++) {
-        const sh = map.yards.shrubs[i]!;
+      for (let i = 0; i < yards.shrubs.length; i++) {
+        const sh = yards.shrubs[i]!;
         const key = this.key(DETAIL_TILE, sh.at);
         push(this.yardShrubs, key, i);
         grow(this.yardDetailBoxes, key, boxOf([sh.at], sh.radius * 1.4));
         if (i % 400 === 399) yield;
       }
-      for (let i = 0; i < map.yards.props.length; i++) {
-        const pr = map.yards.props[i]!;
+      for (let i = 0; i < yards.props.length; i++) {
+        const pr = yards.props[i]!;
         const key = this.key(DETAIL_TILE, pr.at);
         push(this.yardProps, key, i);
         grow(this.yardDetailBoxes, key, boxOf([pr.at], 1.2));

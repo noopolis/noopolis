@@ -135,7 +135,7 @@ export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFli
         const raw = Math.max(0, (now - began) / plan.durationMs);
         if (raw >= 1 && swapped) return finish();
         // A slow frame still passes through the veil peak so the camera swaps behind the curtain instead of hard-cutting.
-        const progress = raw >= 1 ? CUT_SWAP_T : raw;
+        const progress = swapped ? raw : Math.min(raw, CUT_SWAP_T);
         const { opacity, swapped: shouldSwap } = cutVeil(progress);
         if (curtain) {
           curtain.hidden = false;

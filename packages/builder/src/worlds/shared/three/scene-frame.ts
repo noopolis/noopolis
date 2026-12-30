@@ -5,6 +5,7 @@
 import type { CityPlates } from "@noopolis/model";
 import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
+import type { OwnDraw } from "./carved-stone.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
@@ -185,6 +186,7 @@ export interface BackdropDraw {
   groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
   shopFronts?: ShopFrontSpec;
+  roofPhotos?: RoofPhotoSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
@@ -202,6 +204,11 @@ export interface HouseColorSpec {
 export interface ShopFrontSpec {
   readonly city: string;
   readonly bounds: readonly [number, number, number, number];
+}
+
+// Streamed aerial roof photos and 3D roof bodies loaded lazily in Detailed look (roof-photos.ts).
+export interface RoofPhotoSpec {
+  readonly city: string;
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.
@@ -276,4 +283,6 @@ export interface SceneFrame {
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
   landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
+  // Draws itself in the city's light, such as carved stones (carved-stone.ts).
+  own?: OwnDraw | undefined;
 }

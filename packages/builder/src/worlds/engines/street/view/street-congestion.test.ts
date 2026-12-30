@@ -9,6 +9,7 @@ import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulati
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";
 import { emptyWorkspace, parseWorldSource } from "@noopolis/model";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { installPacedClock, playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 type Pose = Parameters<typeof footprintsClear>[0];
@@ -111,6 +112,7 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, reducedMotion: "reduce" });
   await page.context().setOffline(true);
+  await installPacedClock(page);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
@@ -125,7 +127,8 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   await fleet.first().waitFor();
   assert.equal(await fleet.count(), 10);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.getByRole("button", { name: "Play live simulation" }).click();
+  // Step deterministically to tick 4 so slow software frames cannot skip past the two-tick waiting queue.
+  await playToTick(page, 4, 1500);
   await page.waitForFunction(() => {
     const listed = document.querySelectorAll(".live-fleet li[data-vehicle-state='waiting']").length;
     return listed > 0 && listed === Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveCarsWaiting"]);
@@ -138,6 +141,7 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   // The queue showed in animated playback. The rest of the morning plays without in-between frames: each one is
   // a full software GL draw on a runner without a GPU, and they delay every step behind them.
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Play live simulation" }).click();
   const input = sessionInput(projectFiles(project));
   const plan = found(input.privateVehicles);
   const firstStops = Object.fromEntries(plan.parked.map(owner => {

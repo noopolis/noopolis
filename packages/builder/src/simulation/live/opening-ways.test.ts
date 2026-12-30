@@ -31,3 +31,21 @@ test("a planner walks to the stop, rides and walks on, and a habit takes direct 
   assert.equal(ways("home", "shop", planner)?.mode, "walk");
   assert.equal(ways("home", "work", planner, "tram"), undefined);
 });
+
+test("a planner transfers across transit modes instead of walking past a rail hub", () => {
+  const transfer = JSON.parse(JSON.stringify({
+    places: { portal: { at: 0 }, hub: { at: 1 }, stop: { at: 2 }, work: { at: 3 } },
+    navigation: { nodes: [[0, 0, 0], [5000, 0, 0], [8000, 0, 0], [8050, 0, 0]], links: [[1, 2], [2, 3]] },
+    routes: {
+      rail: { from: "portal", to: "hub", travel_ticks: 20, ride: { line: "train-1", board: "p", alight: "h", access_ticks: 1, exit_ticks: 1 } },
+      tram: { from: "hub", to: "stop", travel_ticks: 15, ride: { line: "tram-1", board: "a", alight: "b", access_ticks: 1, exit_ticks: 1 } },
+    },
+    services: {
+      "train-1": { mode: "train", capacity: 400, stops: [{ id: "p", dwell_ticks: 2, travel_ticks: 20 }, { id: "h", dwell_ticks: 2, travel_ticks: 20 }] },
+      "tram-1": { mode: "tram", capacity: 120, stops: [{ id: "a", dwell_ticks: 2, travel_ticks: 15 }, { id: "b", dwell_ticks: 2, travel_ticks: 15 }] },
+    },
+    bodies: { t1: { service: { line: "train-1" } }, r1: { service: { line: "tram-1" } } },
+  })) as LiveWorld;
+  const way = openingWays(transfer, 10)("portal", "work", { walkSpeed: 1, modes: { train: 2, tram: 2, walk: 1 }, planner: true });
+  assert.deepEqual(way?.rides.map((r) => r.lines[0]?.line), ["train-1", "tram-1"]);
+});

@@ -104,7 +104,17 @@ test(
     await page.evaluate(() => ((window as Marked).firstCityCanvas = document.querySelector("#orbit")));
     await page.mouse.move(rect.x + at.x, rect.y + at.y + 6);
     const wheelAtHome = async (delta: number, steps: number) => {
-      for (let i = 0; i < steps; i++) await page.mouse.wheel(0, delta);
+      // Start with a real wheel event. Send the remaining notches in one burst so software
+      // rendering need not paint an intermediate view for every notch.
+      await page.mouse.wheel(0, delta);
+      await page.evaluate(({ x, y, delta, steps }) => {
+        for (let i = 1; i < steps; i++) {
+          const target = document.elementFromPoint(x, y);
+          if (!target || target.dispatchEvent(new WheelEvent("wheel", {
+            clientX: x, clientY: y, deltaY: delta, bubbles: true, cancelable: true,
+          }))) throw Error("City did not handle wheel input");
+        }
+      }, { x: rect.x + at.x, y: rect.y + at.y + 6, delta, steps });
       await settle(page);
     };
     await wheelAtHome(-125, 30);
@@ -216,6 +226,7 @@ test(
       assert.ok(toolbar && toolbar.x >= 0 && toolbar.x + toolbar.width <= width);
     }
 
+    await page.close();
     const offline = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
     const requests: string[] = [];
     offline.on("request", (r) => {

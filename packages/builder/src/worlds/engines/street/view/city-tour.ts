@@ -149,7 +149,8 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
       1350,
       () => {
         phase("pause");
-        timer = setTimeout(enter, 2200);
+        // Wait one animation frame after draw() so slow frames do not eat into the 2.2 s pause over the town.
+        nextFrame = requestAnimationFrame(() => { if (active) timer = setTimeout(enter, 2200); });
       },
     );
   }
