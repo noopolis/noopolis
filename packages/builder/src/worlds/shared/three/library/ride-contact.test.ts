@@ -54,6 +54,7 @@ function pose(data: PeopleData, person: LibraryPerson, act: Ride, step: number) 
 
 function contacts({ skin, shin }: ReturnType<typeof corners>, bones: ReturnType<typeof pose>) {
   const hands: Point[] = [[0, 0, 0], [0, 0, 0]], counts = [0, 0], feet: Point[] = [[0, Infinity, 0], [0, Infinity, 0]];
+  let hipCentre = 0, hipCount = 0;
   const hips: Point = [0, Infinity, 0], legs: Point[] = [], knees: Point[] = [];
   for (const { x, y, z, joints, weights } of skin) {
     let side = 0, up = 0, along = 0;
@@ -72,11 +73,12 @@ function contacts({ skin, shin }: ReturnType<typeof corners>, bones: ReturnType<
       sum[0] += along; sum[1] += up; sum[2] += side;
       counts[hand]!++;
     }
+    if (bone === 0 && Math.abs(x) < .08) { hipCentre += along; hipCount++; }
     const contact = bone === 0 && Math.abs(x) < .08 ? hips : bone === 61 ? feet[0] : bone === 64 ? feet[1] : undefined;
     if (contact && up < contact[1]) { contact[0] = along; contact[1] = up; contact[2] = side; }
   }
   hands.forEach((point, h) => { for (let k = 0; k < 3; k++) point[k]! /= counts[h]!; });
-  return { hands, hips, feet, legs, knees };
+  return { hands, hips, feet, legs, knees, hipCentre: hipCentre / hipCount };
 }
 
 async function vehicle(name: keyof typeof saddles) {
@@ -105,16 +107,22 @@ const outside = (p: number, [a, b]: readonly number[]) => Math.max(0, a! - p, p 
 it("puts hips, both hands and both soles on their supports, with both tyres clear of legs and cloth", async () => {
   const data = await readPeople((await loadPeopleFile("people"))!);
   const fleet = new Map(await Promise.all((Object.keys(models) as Ride[]).map(async act => [act, await Promise.all(models[act].map(vehicle))] as const)));
+  let leastBehind = Infinity, mostBehind = -Infinity;
   const worst = { seat: 0, grip: 0, sole: 0, radius: 0, centre: 0 };
   for (const person of data.persons) {
     const near = await readNear((await loadPeopleFile(person.id))!);
     for (const body of [near, undefined]) {
       const skin = corners(data, person, body);
       for (const [act, bikes] of fleet) for (let step = 0; step < 12; step++) {
-        const { hands, hips, feet, legs, knees } = contacts(skin, pose(data, person, act, step));
+        const { hands, hips, feet, legs, knees, hipCentre } = contacts(skin, pose(data, person, act, step));
         const angle = step * Math.PI / 6;
         for (const { name, x, y, bar, top, wheels } of bikes) for (const size of [.97, 1, 1.03]) {
           const floor = y - seat;
+          if (act !== "scooter") {
+            const behind = top[0]![1] - (x + size * hipCentre);
+            leastBehind = Math.min(leastBehind, behind);
+            mostBehind = Math.max(mostBehind, behind);
+          }
           worst.seat = Math.max(worst.seat, Math.hypot(outside(x + size * hips[0], top[0]!), floor + size * hips[1] - top[1]![1], Math.max(0, Math.abs(hips[2] * size) - top[2]![1])));
           for (const side of [0, 1]) {
             const hand = hands[side]!, sign = side ? -1 : 1;
@@ -139,6 +147,9 @@ it("puts hips, both hands and both soles on their supports, with both tyres clea
       }
     }
   }
+  // Sit bones on the broad rear of a 338 mm saddle. Merely touching its nose does not count.
+  expect(leastBehind).toBeGreaterThan(.19);
+  expect(mostBehind).toBeLessThan(.28);
   expect(worst.seat).toBeLessThan(.04);
   expect(worst.grip).toBeLessThan(.04);
   expect(worst.sole).toBeLessThan(.04);
