@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { unzipSync } from "fflate";
 import { householdPairs } from "../../src/measure/household-presence.ts";
+import { checkRoutines } from "./routines.ts";
 import { sharedMeals } from "../../src/measure/shared-meals.ts";
 import type { BodySpan } from "../../src/measure/behavior-types.ts";
 import { buildBehaviorTrace } from "../../src/measure/behavior-trace.ts";
@@ -109,6 +110,11 @@ function check(a: Uint8Array, b: Uint8Array, step: number) {
 
 function report(house: string) {
   const dir = `mdm-${version}/examples/aras/House_${house}/`;
+  const readme = dir + "README";
+  const dictionary = unzipSync(archive, { filter: f => f.name === readme })[readme];
+  assert(dictionary);
+  const codebook = Buffer.from(dictionary).toString("utf8");
+  assert(/^14\s+Having Shower\s*$/mu.test(codebook) && /^21\s+Brushing Teeth\s*$/mu.test(codebook));
   const files = unzipSync(archive, { filter: f => f.name.startsWith(dir) && /^DAY_\d+\.txt$/u.test(f.name.slice(dir.length))
     && f.originalSize < 5_000_000 });
   assert.equal(Object.keys(files).length, 30);
@@ -128,7 +134,7 @@ function report(house: string) {
       longestContinuousSec: Math.max(...observations.map(r => r.longest)),
       sameMealCodeSec: observations.reduce((s, d) => s + d.same, 0), maskedSec: observations.reduce((s, d) => s + d.lost, 0) };
   });
-  return { split: house === "A" ? "development" : "check", types, tests };
+  return { split: house === "A" ? "development" : "check", types, tests, routines: checkRoutines(days.flat()) };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

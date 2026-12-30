@@ -276,3 +276,27 @@ V43 (`56c01577b`) keeps the speaker's primary addressee while letting a clearly 
 `audit.review.renewedQuestions` compares directed questions over speech or text, across places, five minutes to three hours apart. Keep the latest earlier question to the same person with at least two shared content words of four or more letters. Use the time a text draft began when known. To link an intervening line, require that the original question reached its addressee, the addressee used at least one shared word afterwards, and the questioner was shown those words before choosing the new question. Report whether the wording appears in the new prompt. This does not establish the speaker's memory, that the question was answered or that repeating it was a mistake.
 
 Across the first 37 recordings through the V31 evening, 617 of 1,077 directed questions were eligible. There were 19 pairs with recurring terms. Sixteen had evidence of the first question reaching the addressee. Seven had related intervening lines, nine spoken and one by text. Two of those ten appeared verbatim in the new prompt. The text was the boxes case. Several spoken matches came from Inés and Tomás discussing personal circumstances. Following up can be entirely reasonable.
+
+## A street sound, a couple and returning to a routine
+
+In the 20:48–21:12 test on `almagro-evening-06`, V30 and V31 each passed nine observed checks. They had 47 and 48 spoken starts and 66 and 70 verified spoken receipts. The two readers of actions and two of dialogue all preferred V31. The environmental event itself gave V31 a shared topic and an opportunity for action. We cannot separate that advantage from the quality of the agents.
+
+- V30 had four mentions of clapping and no recorded street event or clapping activity. Diego invited Alma to clap at 21:00:15. Looking outside was the recorded action.
+- V31 recorded the event from 21:00 to 21:03. All 12 residents in range were shown the cue within 13 seconds. Nine joined, eight within the first 19 seconds. Six clapped for exactly 60 seconds and three for 120. One continued eight seconds after the street event. There were two spoken mentions. Alma mentioned adding clapping hands at 21:01:19 and Lucía commented on the hands at 21:04:21. Neither the cue nor this record proves anyone played a cello.
+- **Mara and Julián** were awake together for all 1,440 seconds in both samples. In V31, Julián opened the window at 20:48:21. Mara said to listen for the cello at 20:53:39. Their applause started at 21:00:06 and 21:00:10 respectively for Julián and Mara. They began eating 15 seconds apart, Julián first at 21:09:49. V31 had 914 seconds with no activity displayed for either person, versus 30 in V30. The longest such span in V31 lasted 352 seconds from 20:54:14. Each got a decision prompt inside that span. Julián chose to wait at 20:57:38 and Mara at 20:58:04. This is a case where maximizing displayed activity would reward the less preferred scene.
+- **Two different kinds of return.** Bruno found the bathroom occupied at 21:06:42 and entered at 21:10:09. Alma finished brushing at 20:51:27 and mentioned it at 20:51:45. She started brushing again at 21:04:41, 794 seconds after completion, with no recorded intake in between. Both bouts completed. During that second decision the available actions mentioned brushing, but there was no recent completion reminder.
+
+### Controls for completed routines
+
+The same [ARAS archive](interaction-trials.md#additional-control-for-eating-together) contains labels for showers (14) and brushing teeth (21). `pnpm --silent eval:meals --reserved` checks both dictionaries. Reconstruct tasks separately for each anonymous person-day. Ignore a first segment already under way at midnight. Only complete episodes with an entire following 20 minutes available enter the denominator of the return count. A right-censored second episode can still supply a start. Cross-check each complete window directly against the one-second labels.
+
+| Activity and house | Complete segments | Median label duration (s) | Full follow-ups | Another start within 20 min |
+|---|---:|---:|---:|---:|
+| Brushing A | 96 | 268 | 93 | 1 |
+| Brushing B | 31 | 155 | 30 | 0 |
+| Shower A | 43 | 1,194 | 41 | 0 |
+| Shower B | 14 | 688 | 14 | 0 |
+
+At each of the 184 recorded durations, insert second starts 60, 1,200 and 1,201 seconds after completion. Also substitute another actor, an interrupted first bout and a resumed task. All 1,104 classifications and 178 complete follow-ups agreed with the reference calculations. These labels can include time spent on related tasks. The homes differ. They do not prescribe a duration or a number of daily repetitions.
+
+In the first 37 simulations all 68 completed toothbrushing tasks lasted exactly 90 seconds. Only ten of those had a complete follow-up. One was Alma's repeat. There were also 14 repeat hand washes among 99 completions, 11 among the 57 with full follow-up. What preceded them matters. `audit.review.taskRepetition.routines` also reports intervening activity, food or drink commands, the second outcome and whether the new prompt mentioned completing that action. These are leads for review, never a penalty for how frequently someone washes.

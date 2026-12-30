@@ -1,3 +1,4 @@
+import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, TaskEvent } from "./behavior-types.ts";
 
 const sameWork = (a: TaskEvent, b: TaskEvent) => a.place === b.place && a.room === b.room && a.label === b.label;
@@ -55,5 +56,38 @@ export function taskRepetition(trace: BehaviorTrace) {
       room: first.room, label: first.label, starts: chain.length, budgets, gaps, sameBudget: budgets.includes(null) ? null : new Set(budgets).size === 1,
       startIntervals: chain.slice(1).map((e, i) => e.t - (chain[i]?.t ?? e.t)) }];
   });
-  return { restarts, series };
+  return { restarts, series, routines: recentRoutines(trace) };
+}
+
+const routine = /^(?:brush teeth|take shower|wash face|wash hands)\b/u;
+
+/** A review window, not a minimum healthy interval. Keep every opportunity,
+ * including those cut short by the end of a recording. Use the actor and
+ * action across all rooms. A fresh start need not mean a second completion. */
+export function recentRoutines(trace: BehaviorTrace) {
+  const end = traceStart(trace) + trace.durationSec;
+  const tasks = trace.tasks ?? [];
+  const starts = new Map<string, TaskEvent>(), rows = [];
+  for (const e of tasks) {
+    const activity = e.label.match(routine)?.[0];
+    if (!activity || !e.taskId) continue;
+    if (e.kind === "start") { starts.set(key(e), e); continue; }
+    const start = starts.get(key(e));
+    starts.delete(key(e));
+    if (!start || !sameWork(start, e) || e.kind !== "completed" || e.t <= start.t || start.seq >= e.seq) continue;
+    const observed = Math.max(0, Math.min(1200, end - e.t));
+    const next = tasks.find(t => t.agent === e.agent && t.kind === "start" && t.taskId && t.taskId !== e.taskId && !t.resumedFrom
+      && t.seq > e.seq && t.t >= e.t && t.t < end && t.t - e.t <= 1200 && t.label.match(routine)?.[0] === activity);
+    const terminal = next && tasks.find(t => t.agent === e.agent && t.taskId === next.taskId && t.kind !== "start"
+      && t.seq > next.seq && sameWork(next, t));
+    const intervening = next && tasks.filter(t => t.agent === e.agent && t.kind === "start" && t.seq > e.seq && t.seq < next.seq);
+    const consumed = next && trace.action.some(a => a.agent === e.agent && a.verb === "use" && a.outcomeSource && a.ok
+      && /^(?:drink|eat)\b/iu.test(a.requestedAction ?? "") && a.seq !== undefined && a.seq > e.seq && a.seq < next.seq);
+    const wake = next && trace.sense.findLast(w => w.agent === e.agent && w.t === next.t && (w.seq ?? 0) < next.seq);
+    rows.push({ agent: e.agent, activity, clock: e.clock, t: e.t, durationSec: e.t - start.t, observedSec: observed, completeWindow: e.t + 1200 < end,
+      next: next ? { earlier: e.t, t: next.t, clock: next.clock, afterSec: next.t - e.t, status: terminal?.kind ?? "unknown",
+        otherStarts: intervening?.map(x => x.label) ?? [], foodOrDrink: !!consumed || !!intervening?.some(t => /^(eat|drink)\b/u.test(t.label)),
+        completionInPrompt: wake?.promptRecorded ? wake.text.toLowerCase().replaceAll("finished: ", "finished ").includes("finished " + activity) : null } : null });
+  }
+  return rows;
 }

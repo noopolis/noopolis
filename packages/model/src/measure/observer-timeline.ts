@@ -261,6 +261,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       ...(r.next ? [pair({ earlier: r.t, t: r.next.t }, r.next.agent + " · " + r.next.kind + " " + r.next.item + " after " + r.attempts + " failed pickups")] : []),
     ]),
     ...review.speechAfterRefusal.map(r => pair(r, r.agent + " spoke after unsuccessful " + r.verb + (r.repeatsTarget ? " · same target" : ""))),
+    ...review.taskRepetition.routines.flatMap(r => r.next ? [pair(r.next,
+      r.agent + " restarted " + r.activity + " " + r.next.afterSec + "s after completion · " + r.next.status
+      + (r.next.foodOrDrink ? " · intervening food or drink command" : ""))] : []),
     ...review.taskRepetition.restarts.map(r => pair(r, r.agent + (r.linked ? " resumed " : " restarted ") + r.label + " after " + r.spentSec + "s of work and a " + r.breakSec + "s break")),
     ...review.taskRepetition.series.map(r => pair(r, r.agent + " began " + r.label + " " + r.starts + " times · start gaps " + r.startIntervals.join(", ") + "s")),
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),
