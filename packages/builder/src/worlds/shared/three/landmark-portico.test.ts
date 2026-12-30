@@ -80,5 +80,6 @@ it("gives each glazed bay four corners with a grid anchored to its own opening",
   expect(new Set(panes.map(p => p.seed % 4))).toEqual(new Set([0, 1, 2, 3]));
   expect(stoneFragmentShader).toContain("reflectedSquare");
   expect(stoneFragmentShader).toContain("mix(interior,reflected");
-  expect(stoneFragmentShader).toContain(".366+.44*rim");
+  expect(stoneFragmentShader).toContain(".334+.47*rim");
+  expect(stoneFragmentShader).toContain("lamp=mix(.041+.021*vCastUV.y");
 });

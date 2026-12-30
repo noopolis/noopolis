@@ -282,7 +282,8 @@ void main(){
   // At the foot of a recess the last light is warm bounce. On carved faces keep the local modelling.
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
   // The short recesses beside the east porch exchange light with the pale stone jambs.
-  if(floodBands[1].x<25.&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE))open=.24+.76*open;
+  if(floodBands[1].x<25.&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE||
+      (kind==RELIEF&&vOwn.x>29.5)))open=.24+.76*open;
   if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
