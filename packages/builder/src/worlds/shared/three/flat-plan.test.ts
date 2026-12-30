@@ -152,3 +152,14 @@ test("the fitted shelf clears the tap and the toilet has a continuous turned rim
   assert.ok(rim.size >= 48);
   sink.geometry.dispose(); bowl.geometry.dispose(); m.dispose();
 });
+
+test("turning off the lamps leaves the window field and textures intact", () => {
+  const light = new FlatLight(roomPlan(example())!);
+  const field = light.map.field;
+  light.update([0, 0], [0, -1, 0], true);
+  assert.equal(light.uniforms["homeLamps"]!.value, 0);
+  assert.equal(light.uniforms["homeField"]!.value, field);
+  light.update([0, 0], [0, -1, 0], false);
+  assert.equal(light.uniforms["homeLamps"]!.value, 1);
+  light.dispose();
+});

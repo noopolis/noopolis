@@ -1,6 +1,7 @@
 import { BufferAttribute, Matrix4, Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
 import { indoorChunk, lodFadeChunk } from "./shader-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
+import { homeLight } from "./flat-light.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -57,8 +58,9 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     }`);
     // These residents are inside the cutaway. Use the same light as the
     // adjacent plaster, even when the missing wall faces the rising sun.
+    const home = !!material.uniforms["homeField"];
     material.fragmentShader = material.fragmentShader
-      .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + "void main(){ if(lodHidden()) discard;")
+      .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + (home ? homeLight : "") + "void main(){ if(lodHidden()) discard;")
       .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
   if(eyelids>.5 && local.z>.034 && vKind!=3){
@@ -67,7 +69,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     float crease=eye.y+.002-7.*eye.x*eye.x;
     float blur=max(.00065,fwidth(crease));
     float lash=(1.-smoothstep(.00025,.00095+blur,abs(crease)))*(1.-smoothstep(.011,.018,abs(eye.x)));
-    vec3 lid=vec3(.45,.227,.157)*(.98+eye.y*3.);
+    vec3 lid=mix(vec3(.496,.251,.169),vec3(.616,.344,.227),smoothstep(-.012,.003,eye.y));
+    lid*=1.-.071*smoothstep(.011,.026,abs(eye.x));
     c=mix(c,lid*(1.-.62*lash),cover);
   }
   if(lather>.001 && palmArea>.01 && vKind==0){
@@ -79,6 +82,15 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     float broken=.095*sin(local.y*531.+local.z*363.)+.067*sin(local.x*339.+local.z*203.);
     float film=.54+.35*bubbles;
     c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
+  }
+  // A cotton crew neck replaces the day clothes and jewellery below the throat.
+  if(inBed>.5 && vKind!=3 && local.y>.823 && local.y<${tall ? "1.495" : "1.395"}){
+    float neck=length(vec2(local.x,local.y-${tall ? "1.485" : "1.391"}));
+    float edge=local.z>0.?.092:.057;
+    float seam=1.-smoothstep(.004,.008,abs(neck-edge-.005));
+    float knit=.017*cos(321.*local.x+local.y*13.)*(1.-smoothstep(.002,.009,fwidth(local.x)));
+    vec3 cloth=${tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)"};
+    if(abs(local.x)<.235 || skin<.15) c=mix(c,cloth*(1.+knit-.31*seam),smoothstep(edge-.002,edge+.002,neck));
   }
   if(garment.w>.5 && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
@@ -99,7 +111,9 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     c*=1.-throat*jaw*(.51+stubble*.27)*(1.-lip*(1.-smoothstep(.017,.029,abs(local.x))));
   }` : ""}
   fragColor=vec4(cityLight`)
-      .replace("cityLight(toScreen(c),N,vRoom)", "skyTint(toScreen(c)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
+      .replace("cityLight(toScreen(c),N,vRoom)", home
+        ? "skyTint(toScreen(c)*(homeLightAt(skyWorld,N)*.91+vec3(.091,.086,.084)))"
+        : "skyTint(toScreen(c)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
   }
 }
 

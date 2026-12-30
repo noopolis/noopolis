@@ -201,7 +201,9 @@ export class FlatRoom {
     if (this.interior) {
       const { plan, walls, light } = this.interior, eye = this.flat.eye;
       const at = eye && local(plan, eye);
-      light.update(at ?? [0, 0], base.uniforms["sunDir"]?.value);
+      const settled = this.asleep.size > 1 && this.flat.beds.every(b =>
+        b.plan.berths.every(person => (this.asleep.get(person.id)?.exit ?? 1) < .02));
+      light.update(at ?? [0, 0], base.uniforms["sunDir"]?.value, settled);
       if (walls) {
         walls.reveal(at, ((eye?.[1] ?? 0) - plan.floor) / plan.unit, []);
         list.push(walls.mesh);

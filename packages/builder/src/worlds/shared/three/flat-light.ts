@@ -71,6 +71,7 @@ export function lightField(plan: Plan) {
 
 export class FlatLight {
   readonly uniforms: Record<string, IUniform>;
+  readonly lamps = { value: 1 };
   readonly panes = [new Vector4(), new Vector4(), new Vector4()];
   readonly map: ReturnType<typeof lightField>;
   private readonly axis: Vector3;
@@ -81,14 +82,15 @@ export class FlatLight {
     this.map = lightField(plan);
     this.axis = new Vector3(Math.cos(frame.yaw), Math.sin(frame.yaw), 1 / unit);
     this.uniforms = {
-      homeShade: { value: this.map.shade }, homeField: { value: this.map.field }, homeBounds: { value: this.map.bounds },
+      homeLamps: this.lamps, homeShade: { value: this.map.shade }, homeField: { value: this.map.field }, homeBounds: { value: this.map.bounds },
       homeBase: { value: new Vector3(frame.x, floor, frame.z) }, homeAxis: { value: this.axis },
       homeGlass: { value: this.panes },
     };
   }
 
   // At grazing incidence only a few of the windows can put direct sun beside the viewer.
-  update(eye: Pair, sun?: readonly number[]): void {
+  update(eye: Pair, sun?: readonly number[], asleep = false): void {
+    this.lamps.value = asleep ? 0 : 1;
     const { x, y } = this.axis;
     const sx = sun ? x * sun[0]! + y * sun[2]! : 0, sz = sun ? x * sun[2]! - y * sun[0]! : 0;
     this.distance.fill(Infinity);
@@ -113,6 +115,7 @@ export class FlatLight {
 
 export const homeLight = `
 uniform vec3 homeBase,homeAxis;
+uniform float homeLamps;
 uniform vec4 homeGlass[3],homeBounds;
 uniform sampler2D homeField;
 vec2 homeXZ(vec2 v){ return vec2(dot(v,homeAxis.xy),dot(v,vec2(-homeAxis.y,homeAxis.x))); }
@@ -148,5 +151,7 @@ vec3 homeLightAt(vec3 point,vec3 N){
   vec3 lamp=vec3(1.,.686,.398)*pow(field.w,.81)*(.91+.14*N.y);
   float shade=smoothstep(2.1,2.28,p.y)*smoothstep(.87,.99,field.w);
   lamp+=vec3(.98,.62,.26)*shade;
-  return mix(vec3(.119,.124,.171)+lamp*1.24,bounce+sky+beam+.12*lamp,day);
+  // Street light still reaches the room through the glass after the lamps are off.
+  vec3 street=vec3(.113,.149,.207)+vec3(.285,.32,.382)*field.z*(.36+.64*key);
+  return mix(street+lamp*homeLamps*1.06,bounce+sky+beam,day);
 }`;

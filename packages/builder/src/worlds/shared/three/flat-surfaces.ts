@@ -79,6 +79,7 @@ void roomSurface(inout vec3 ink,vec3 N){
 
 export function finishRoom(material: RawShaderMaterial, plan: Plan, light: FlatLight, floor: boolean): void {
   Object.assign(material.uniforms, light.uniforms);
+  material.defines["HOME_INTERIOR"] = 1;
   const baths = plan.zones.filter(z => z.wet);
   const wet = [...baths, ...plan.zones.filter(z => z.kitchen && !z.wet)];
   material.uniforms["baths"] = { value: baths.length };
@@ -90,5 +91,5 @@ export function finishRoom(material: RawShaderMaterial, plan: Plan, light: FlatL
     .replace("  bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;",
       (floor ? "  roomSurface(ink,N);\n" : "") + "  bool room=indoorLit>0.5 && sunReceive>0.5;")
     .replace("ink*roomLight(lightPoint,N)", "ink*homeLightAt(lightPoint,N)")
-    .replace("roomLight(lightPoint,V)*.22", "vec3(.09,.084,.076)");
+    .replace("roomLight(lightPoint,V)*.22", "vec3(.064,.061,.058)*(.38+.62*homeLamps)");
 }

@@ -33,6 +33,7 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
   const draw = Math.sin(Math.PI * straight), tuck = state.stage === "fresh" ? 1 - straight : 0;
   const loaded = people.some(p => p.fold < 1);
   const breath = Math.sin(seconds * .92), metre = left.metre ?? 1;
+  const shared = left !== right && loaded;
   for (let i = 0, k = 0; i <= cols; i++) {
     const u = 2 * i / cols - 1, across = Math.abs(u), blend = smooth(-.35, .35, u);
     const fold = lerp(left.fold, right.fold, blend);
@@ -51,6 +52,10 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const support = (p: Weight, shift: number, flat: number, fall: number) =>
       bell(Math.max(0, Math.abs(x - p.x - p.roll * shift) / p.scale - flat) / fall) * (1 - p.fold);
     const turning = Math.abs(turn);
+    // Between two occupied berths the cloth drops to the mattress. Leave space for
+    // the inside arm while turning, then let the cloth settle again below the waist.
+    const centre = Math.abs(x - (left.x + right.x) * .5);
+    const slack = shared ? (1 - left.fold) * (1 - right.fold) : 0;
     const rib = Math.max(support(left, .012, .132, .144), support(right, .012, .132, .144));
     const hands = Math.max(support(left, .032, .195 - .107 * turning, .123), support(right, .032, .195 - .107 * turning, .123));
     const knees = Math.max(support(left, .12, .157, .139), support(right, .12, .157, .139));
@@ -68,12 +73,14 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
         elbows * (.334 + .132 * turning) * bell((along - .52) / .38),
         knees * (.376 + .107 * turning) * bell((along - 1.14) / .63),
         feet * (.326 + .086 * turning) * bell((along - 1.58 + .06 * turning) / .57));
+      const gap = .083 + .095 * smooth(.77, 1.16, along);
+      const dip = slack * (1 - smooth(0, gap, centre));
       const breathing = .005 * metre * rib * (1 - smooth(.48, .73, along));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
       const back = .119 * smooth(1.746, 1.865, z);
       const cuff = j === 0 ? -.013 : j < 6 ? .018 : j === 6 ? .008 : j === 7 ? -.005 : .002;
-      let y = .025 + envelope + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
+      let y = .025 + envelope * (1 - .966 * dip) + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
       y += clear * .062 * (1 - t);
       y += (draw * .11 * (1 - t) + .126 * Math.sin(fold * Math.PI)) * (.34 + .66 * reach);
       y *= metre;
