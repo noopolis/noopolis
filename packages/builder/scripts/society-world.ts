@@ -11,7 +11,7 @@ import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
-import { digest, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
+import { digest, directedDeliveries, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
@@ -267,7 +267,7 @@ export function createWorld(options: WorldOptions) {
         inRange: () => placeOf(listenerId) === place && placeOf(speaker) === place && !isSleeping(listenerId) && !isSleeping(speaker)
           && voice.carries(earshot(speaker), earshot(listenerId)) });
     }
-    for (const delivery of deliveries) heardDetails.push(speech.receive(delivery, someoneCalled));
+    for (const delivery of directedDeliveries(deliveries, to, nameOf)) heardDetails.push(speech.receive(delivery, someoneCalled));
     return { heardBy, heardDetails };
   }
 

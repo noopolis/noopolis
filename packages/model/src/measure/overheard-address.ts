@@ -13,7 +13,7 @@ export function overheardAddress(trace: BehaviorTrace, prompts: ReturnType<typeo
   for (const p of prompts.rows) {
     if (p.status !== "verified") continue;
     const source = sources.get(p.line);
-    if (source && source.to === p.agent) direct.add(JSON.stringify([source.agent, p.agent, p.t, p.seq]));
+    if (source && (source.to === p.agent || source.called?.includes(p.agent))) direct.add(JSON.stringify([source.agent, p.agent, p.t, p.seq]));
     const list = byLine.get(p.line) ?? [];
     list.push(p);
     byLine.set(p.line, list);
@@ -25,7 +25,7 @@ export function overheardAddress(trace: BehaviorTrace, prompts: ReturnType<typeo
   for (const [i, line] of speech.entries()) {
     if (!line.to || !line.line || line.to === line.agent) continue;
     for (const [person, band] of Object.entries(line.heardBy ?? {})) {
-      if (band !== "clear" || person === line.to || person === line.agent) continue;
+      if (band !== "clear" || person === line.to || person === line.agent || line.called?.includes(person)) continue;
       clear++;
       const shown = byLine.get(line.line)?.find(p => p.agent === person);
       if (!shown) continue;

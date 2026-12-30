@@ -41,8 +41,37 @@ export function addressCue(line: Pick<HeardLine, "toward">) {
 export interface HeardDetail extends Pick<HeardLine, "toward"> { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 export interface Delivery {
   id: string; listener: AgentState; line: HeardLine; voiceOnly: boolean;
-  why?: string | undefined; ambient?: boolean; inRange: () => boolean;
+  additional?: boolean; why?: string | undefined; ambient?: boolean; inRange: () => boolean;
 }
+const firstName = (name: string) => (name.trim().split(/\s/u)[0] ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** A single utterance can start with an answer to A and end with a
+ * question for B. Keep the primary to field. Use a punctuated first
+ * name and skip ambiguous matches among the listeners. */
+export function alsoAddressed(words: string, listener: string, names: readonly string[]) {
+  const target = firstName(listener);
+  if (!/^\p{L}{3,}$/u.test(target) || names.filter(n => firstName(n) === target).length !== 1) return false;
+  const text = words.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  for (const m of text.matchAll(/(?:^|[.!?,—]\s*)(\p{L}+)(?=\s*[,!?—.]|$)/gu)) {
+    if (m[1] !== target) continue;
+    const tail = text.slice(m.index + m[0].length);
+    if (/^\s*,\s*(and|or)\s+/u.test(tail)) continue;
+    return true;
+  }
+  return false;
+}
+
+export function directedDeliveries(deliveries: Delivery[], to: string | undefined, nameOf: (id: string) => string) {
+  if (!to || deliveries.length < 2) return deliveries;
+  const names = deliveries.map(d => nameOf(d.id));
+  for (const d of deliveries) {
+    if (d.id === to || d.voiceOnly || d.line.band !== "clear" || !alsoAddressed(d.line.text, nameOf(d.id), names)) continue;
+    d.additional = true;
+    delete d.line.toward;
+  }
+  return deliveries;
+}
+
 type Remember = (heard: HeardDetail) => void;
 type Waiting = Delivery & { memories: Remember[]; addressed: boolean; end: number };
 const detailOf = (agent: string, { band, text, speaker, who, toward }: HeardLine): HeardDetail => ({
@@ -74,6 +103,8 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
     const line = heardPrefix(item.line, now, end) ?? { ...item.line, band: "gist" as const,
       text: item.line.who + " talking", called: false, untilSec: now };
     if (line.band !== "clear") delete line.toward;
+    // An address at the end of a sentence may be lost on the way out.
+    else if (item.additional) line.called = true;
     listener.heard.push(line);
     if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
     log("heard", { agent: id, line: line.line, band: line.band, text: line.text, as: line.speaker ?? line.who,
@@ -81,7 +112,8 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
     for (const remember of item.memories) remember(detailOf(id, line));
     if (now < end) {
       if (line.called) wake(id, "called");
-    } else if (why && (!ambient || !addressed || listener.waitingFor)) wake(id, why);
+    } else if (item.additional && line.called) wake(id, line.text.includes("?") ? "called?" : "called");
+    else if (why && (!ambient || !addressed || listener.waitingFor)) wake(id, why);
   }
   function advance(reset = false) {
     const now = clockSec(view);

@@ -1,3 +1,4 @@
+import { alsoAddressed } from "./society-speech-delivery.ts";
 import { auditBehavior, buildBehaviorTrace, wakeParts } from "@noopolis/model";
 import { expect, it } from "vitest";
 import { setup } from "./society-autonomy-fixture.ts";
@@ -59,4 +60,54 @@ it("keeps the recipient private at a distance, behind a door or during a cut-off
     expect(world.digest(lines).join(" ")).not.toContain("(to ");
     expect(JSON.stringify(lines)).not.toMatch(/Alma Ruiz|Nico Costa/);
   }
+});
+
+it("alerts a second listener only after the sentence reaches them, without mislabelling them a bystander", () => {
+  const { view, world, wakes } = setup();
+  view.simTimeSec = 300;
+  world.clock(1);
+  const text = "Thanks, Diego. How are you doing, Alma?";
+  world.speak("lucia", text, "normal", "diego");
+  expect(wakes).toEqual([]);
+  view.simTimeSec = 310;
+  world.clock(2);
+  for (const id of ["alma", "diego"]) {
+    expect(wakes).toContain(id + ":called?");
+    expect(world.of(id).heard[0]).toMatchObject({ text, called: true, band: "clear" });
+    expect(world.of(id).heard[0]?.toward).toBeUndefined();
+  }
+  const trace = buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: 1, durationSec: 60 });
+  expect(trace.speech[0]?.to).toBe("diego");
+  expect(trace.speech[0]?.called?.sort()).toEqual(["alma", "diego"]);
+  expect(auditBehavior(trace).review.overheard.clear).toBe(0);
+});
+
+it("retains third-person references as overheard speech and never infers a name in lost words", () => {
+  for (const cut of [false, true]) {
+    const { view, world, wakes } = setup();
+    view.simTimeSec = 300;
+    world.clock(1);
+    world.speak("lucia", cut ? "Thanks, Diego. I will get all those things. What about you, Alma?" : "Thanks, Diego. How is Alma?", "normal", "diego");
+    if (cut) {
+      view.simTimeSec++;
+      world.of("alma").outside = true;
+      world.clock(2);
+    }
+    view.simTimeSec = 310;
+    world.clock(3);
+    const heard = world.of("alma").heard[0];
+    expect(heard?.called).toBe(false);
+    expect(heard?.toward?.id).toBe(cut ? undefined : "diego");
+    if (cut) expect(heard?.text).not.toContain("Alma");
+    expect(wakes.some(w => w.startsWith("alma:called"))).toBe(false);
+  }
+});
+
+it("recognizes accents, avoids ambiguous names and does not summon a listed participant", () => {
+  const target = "Julián Toledo", names = [target, "Sofía Vidal"];
+  for (const line of ["Julian, what time?", "Right. Julián, what time?", "What time, Julian?"])
+    expect(alsoAddressed(line, target, names)).toBe(true);
+  for (const line of ["Julian's asleep.", "Ask Julian.", "I asked Ana, Julián, and Sara.", "Julian knows.", "Take it to Julian later."])
+    expect(alsoAddressed(line, target, names)).toBe(false);
+  expect(alsoAddressed("How are you, Julian?", target, [...names, "Julian Ibarra"])).toBe(false);
 });
