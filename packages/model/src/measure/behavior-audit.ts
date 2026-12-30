@@ -5,7 +5,7 @@ import { reviewOpportunities } from "./interaction-review.ts";
 import { taskConversation } from "./task-conversation.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
 import { reciprocalTurns, speechContinuity, transferEvidence } from "./interaction-continuity.ts";
-import { compareOnsets } from "./onset-comparison.ts";
+import { compareOnsets, compareTurnLengths } from "./onset-comparison.ts";
 import { speakerSwitches, summarizeTiming, switchLoad } from "./conversation-timing.ts";
 
 function byAgent<T extends { agent: string }>(rows: T[]) {
@@ -108,11 +108,12 @@ export function conversationEvidence(trace: BehaviorTrace) {
     return [[s.line, wake] as const];
   }));
   const lines = new Map(timed.map(s => [s.line, s]));
-  const switches = speakerSwitches(timed.map(s => ({
+  const segments = timed.map(s => ({
     ...(s.line && { id: s.line }),
     room: [s.place, s.room || s.spot].join("/"), speaker: s.agent, start: s.t, words: s.words,
     ...(s.endSec !== undefined && { end: s.endSec }),
-  }))).map(s => {
+  }));
+  const switches = speakerSwitches(segments).map(s => {
     const both = [s.previous, s.speaker].map(agent => present(agent, s.room, s.start - s.onset, s.start));
     const wake = s.id && wakeByLine.get(s.id);
     const promptLinked = s.previousId && wake && wake.heardLines ? wake.heardLines.includes(s.previousId) : null;
@@ -125,6 +126,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
     duringTasks: taskConversation(trace),
+    lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
     words: summarizeTiming(spoken.map(s => s.words)), resolutionSec: trace.simSecondsPerTick ?? null, endsRecorded: timed.filter(s => s.endSec !== undefined).length,

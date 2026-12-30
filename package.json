@@ -27,6 +27,7 @@
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "eval:blind": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-review.ts",
     "eval:mutations": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-mutations.ts",
+    "eval:turns": "node packages/model/scripts/interaction-controls/turns.ts",
     "eval:controls": "node packages/model/scripts/interaction-controls.ts",
     "test:focus": "node scripts/test-focus.ts",
     "test:candidate": "node scripts/candidate.ts",

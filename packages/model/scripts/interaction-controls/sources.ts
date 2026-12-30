@@ -41,12 +41,15 @@ function millis(s: unknown): number {
   const [h, m, sec] = s.split(":");
   return Math.round((Number(h) * 3600 + Number(m) * 60 + Number(sec)) * 1000);
 }
-function chime(reserved: boolean): Session[] {
+const extraDev = ["S03", "S05", "S07", "S12", "S16", "S18", "S20", "S23"];
+const extraCheck = ["S04", "S06", "S08", "S13", "S17", "S19", "S22", "S24"];
+export function chime(reserved: boolean, lengthOnly = false): Session[] {
   const archive = load(
     "https://huggingface.co/datasets/chimechallenge/chime6/resolve/main/data/CHiME6_transcriptions.tar.gz",
   );
-  return ["S02", "S09", ...(reserved ? ["S01", "S21"] : [])].map((id) => {
-    const split = id === "S02" || id === "S09" ? "dev" : "eval";
+  const selected = lengthOnly ? [...extraDev, ...(reserved ? extraCheck : [])] : ["S02", "S09", ...(reserved ? ["S01", "S21"] : [])];
+  return selected.map((id) => {
+    const split = lengthOnly ? "train" : id === "S02" || id === "S09" ? "dev" : "eval";
     const name = "CHiME6_transcriptions/transcriptions/transcriptions/" + split + "/" + id + ".json";
     const data: unknown = JSON.parse(
       execFileSync("tar", ["-xOzf", "-", name], { input: archive, maxBuffer: 8_000_000, encoding: "utf8" }),
@@ -58,13 +61,13 @@ function chime(reserved: boolean): Session[] {
       const r = item as Record<string, unknown>;
       assert(
         r.session_id === id &&
-          typeof r.location === "string" &&
+          (lengthOnly || typeof r.location === "string") &&
           typeof r.words === "string" &&
           typeof r.speaker === "string",
       );
       const words = spokenWords(r.words.replace(/\[[^\]]*\]/g, ""));
       if (!words) continue;
-      intervals.push({ speaker: r.speaker, room: r.location, start: millis(r.start_time), end: millis(r.end_time), words });
+      intervals.push({ speaker: r.speaker, room: lengthOnly ? "unknown" : String(r.location), start: millis(r.start_time), end: millis(r.end_time), words });
     }
     return { id, source: "CHiME-6", intervals, excluded: data.length - intervals.length };
   });
