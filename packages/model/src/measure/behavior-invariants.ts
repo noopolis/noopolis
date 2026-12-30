@@ -158,8 +158,8 @@ function transferIntegrity(trace: BehaviorTrace): MetricReading {
 
 export const TRACE_METRICS = {
   "text-integrity": (trace: BehaviorTrace) => {
-    const { checked, errors } = textEvidence(trace);
-    return integrity(checked, errors, "matched messages and first presentations");
+    const { checked, errors, timing } = textEvidence(trace);
+    return integrity(Math.max(checked + timing.checked, errors.length), errors, "matched texts with drafts or first presentations");
   },
   "checkout-integrity": (trace: BehaviorTrace) => {
     const { attempts, errors } = checkoutEvidence(trace);

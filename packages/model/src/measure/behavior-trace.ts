@@ -7,10 +7,11 @@ import { spokenWords } from "./conversation-timing.ts";
 import { indexHearing } from "./hearing-evidence.ts";
 import { readPortableStock } from "./portable-evidence.ts";
 import { stockChange } from "./item-follow-through.ts";
+import { recordText } from "./text-timing.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
 import {
-  type GoodsChange, type TaskEvent, type TextPresentation,
+  type GoodsChange, type TaskEvent,
   type TransferEvent, type ActionEvent,
   type BehaviorTrace, type BehaviorTraceInput,
   type MindEvent, type ScreenplaySlice,
@@ -85,7 +86,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
   const reception = indexHearing(rawEvents, step);
-  const textPresentations: TextPresentation[] = [];
+  const texts = { textPresentations: [], drafts: [] };
   const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
   const publicSounds: NonNullable<BehaviorTrace["publicSounds"]> = [];
   const state: StateEvent[] = [];
@@ -153,10 +154,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       tasks.push(taskEvent(ev, { agent, place: evPlace, room: evRoom, clock, seq, t: seconds }));
     }
     if (agent && (kind === "bank" || kind === "unpacked")) stockChanges.push(...stockChange(ev, { agent, t: seconds, seq, clock, place: evPlace }));
-    if (agent && kind === "phone-presented" && (ev.via === "prompt" || ev.via === "read")) textPresentations.push({
-      agent, t: seconds, seq, clock, messageId: str(ev.messageId), from: str(ev.from), text: str(ev.text), via: ev.via,
-      ...(str(ev.sender) && { sender: str(ev.sender) }),
-    });
+    if (kind.startsWith("phone-")) recordText(texts, ev, { agent, t: seconds, seq, clock, place: evPlace });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
       transfers.push({ ...(str(ev.forAgent) && { forAgent: str(ev.forAgent) }), ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
         ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
@@ -355,6 +353,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         ...(str(ev.zone) && { zone: str(ev.zone) }),
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
         ...heard, to: str(ev.to),
+        ...(kind === "phone" && ev.composed === true && { composed: true }),
         ...(kind === "phone" && str(ev.messageId) && { messageId: str(ev.messageId) }),
         ...(finite(ev.estimatedSpeechSec) && ev.estimatedSpeechSec > 0 && { estimatedSpeechSec: ev.estimatedSpeechSec }),
         ...(finite(ev.endSec) && ev.endSec >= seconds && { endSec: ev.endSec }),
@@ -388,7 +387,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     ...(typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && { openingAccountIds: Object.keys(accounts).sort() }),
     ...(parcels.length && { openingDeliveries: readDeliveryStock(parcels) }),
     ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)) }),
-    publicSounds, tasks, transfers, stockChanges, textPresentations, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    publicSounds, tasks, transfers, stockChanges, ...texts, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

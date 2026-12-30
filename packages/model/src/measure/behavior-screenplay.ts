@@ -220,6 +220,12 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
       lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (belief revised: ${m.agent} [${m.winner}] = "${clipText(m.text, 140)}")` });
     }
   }
+  for (const draft of trace.drafts ?? []) {
+    if (!inWindow(draft.t, draft.place)) continue;
+    const what = draft.kind === "phone-draft" ? "starts writing a text" : "stops without sending a text";
+    lines.push({ participants: [draft.agent], t: draft.t, seq: draft.seq, place: draft.place,
+      text: `${draft.clock} [phone] *${draft.agent} ${what} to ${draft.to}*` });
+  }
   for (const row of trace.textPresentations ?? []) {
     if (!inWindow(row.t, "")) continue;
     lines.push({ participants: [row.agent], t: row.t, seq: row.seq, place: "", text: `${row.clock} [phone] *${row.agent} is shown a text from ${row.from}*` });

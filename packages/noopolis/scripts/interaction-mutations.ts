@@ -49,6 +49,25 @@ const edits: Edit[] = [
     m.sender = "Someone else (@unknown)";
     return true;
   } },
+  { name: "send on first keystroke", gate: "text-receipt", change(t) {
+    const send = t.speech.find(e => e.kind === "phone" && e.composed);
+    const draft = send && t.drafts?.find(d => d.kind === "phone-draft" && d.messageId === send.messageId);
+    if (!send || !draft) return false;
+    send.t = draft.t;
+    return true;
+  } },
+  { name: "lose a typed message", gate: "text-receipt", change(t) {
+    const send = t.speech.find(e => e.kind === "phone" && e.composed);
+    if (!send) return false;
+    t.speech = t.speech.filter(e => e !== send);
+    return true;
+  } },
+  { name: "orphan a typed message", gate: "text-receipt", change(t) {
+    const send = t.speech.find(e => e.kind === "phone" && e.composed);
+    if (!send || !t.drafts?.length) return false;
+    t.drafts = t.drafts.filter(e => e.messageId !== send.messageId);
+    return true;
+  } },
   { name: "early text", gate: "text-receipt", change(t) {
     const seen = t.textPresentations?.find(e => e.messageId && t.speech.some(s => s.messageId === e.messageId));
     const sent = seen && t.speech.find(s => s.messageId === seen.messageId);

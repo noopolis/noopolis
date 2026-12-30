@@ -117,6 +117,7 @@ export interface MindEvent {
 export interface SpeechEvent {
   zone?: string;
   messageId?: string;
+  composed?: boolean;
   line?: string;
   to?: string;
   hearingUnknown?: boolean;
@@ -157,6 +158,11 @@ export interface TransferEvent {
   item: string; from: string; to: string; transferId: string;
 }
 
+export interface TextDraft {
+  t: number; seq: number; clock: string; agent: string; place: string; to: string; messageId: string;
+  kind: "phone-draft" | "phone-cancel"; characters: number; typingWpm: number; durationSec: number;
+}
+
 export interface TextPresentation {
   sender?: string;
   t: number; seq: number; clock: string; agent: string; from: string; text: string; messageId: string; via: "read" | "prompt";
@@ -170,6 +176,7 @@ export interface BehaviorTrace {
   /** Optional matched roles supplied alongside a recording for review. */
   households?: { home: string; members: string[]; children: string[] }[];
   publicSounds?: PublicSound[];
+  drafts?: TextDraft[];
   textPresentations?: TextPresentation[];
   openingAccountIds?: string[];
   openingDeliveries?: { owner: string; item: string; count: number; forAgent: string }[];

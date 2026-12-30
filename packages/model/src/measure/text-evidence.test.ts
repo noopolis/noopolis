@@ -50,3 +50,57 @@ it("cannot count the same line in one wake twice for identical messages", () => 
   expect(textEvidence(trace(...first, cue)).errors).toHaveLength(1);
   expect(textEvidence(trace(...first, { ...cue, text: cue.text + " " + cue.text })).errors).toEqual([]);
 });
+
+const reply = { ...send, agent: "q", to: "p", tick: 10, text: "I’m here.", messageId: "reply", composed: true };
+const draft = { ...reply, tick: 7, kind: "phone-draft", durationSec: 3, characters: 9, typingWpm: 36 };
+const cancel = { ...draft, tick: 9, kind: "phone-cancel" };
+
+it("distinguishes first display, a same-tick choice and the later outgoing message", () => {
+  const actual = trace(send, seen, cue, draft, reply);
+  expect(textEvidence(actual)).toMatchObject({ checked: 1, errors: [], timing: {
+    checked: 1, drafts: [{ status: "sent", characters: 9, afterSec: 3 }],
+    returns: [{ earlier: 7, t: 10, seconds: 3, inSameTick: false, startsAfterSec: 0, beganBeforeDisplay: false, impliedWpm: 36 }],
+  } });
+  const text = renderScreenplay(actual, { observableOnly: true });
+  expect(text).toContain("00:00:07 [phone] *q starts writing a text to p*");
+  expect(text.indexOf("I’m here.")).toBeGreaterThan(text.indexOf("00:00:10"));
+  expect(textEvidence(trace(send, draft, seen, cue, reply)).timing.returns[0]?.beganBeforeDisplay).toBe(true);
+  expect(textEvidence(trace(send, seen, cue, { ...reply, tick: 7, composed: false })).timing.returns).toMatchObject([
+    { seconds: 0, inSameTick: true, startsAfterSec: null, impliedWpm: null, beganBeforeDisplay: null },
+  ]);
+});
+
+it("does not count one message as multiple turns back or invent an opportunity for an invalid presentation", () => {
+  const newer = [{ ...send, messageId: "two" }, seen, { ...seen, messageId: "two" }, { ...cue, text: cue.text + " " + cue.text }];
+  const later = { ...reply, composed: false, messageId: "three", tick: 11 };
+  expect(textEvidence(trace(send, ...newer, draft, reply, later)).timing.returns).toHaveLength(1);
+  expect(textEvidence(trace(send, seen, draft, reply)).timing.returns).toEqual([]);
+  expect(textEvidence(trace(send, { ...reply, tick: 7, composed: false }, seen, cue)).timing.returns).toEqual([]);
+});
+
+it("censors work at the edge of a recording and distinguishes a cancelled draft from a send", () => {
+  const cancelled = trace(send, seen, cue, draft, cancel);
+  expect(textEvidence(cancelled)).toMatchObject({ errors: [], timing: { drafts: [{ status: "cancelled" }], returns: [] } });
+  expect(renderScreenplay(cancelled, { observableOnly: true })).not.toContain(reply.text);
+  expect(textEvidence(trace(send, { ...draft, tick: 9 }))).toMatchObject({ errors: [], timing: { drafts: [{ status: "cutoff" }] } });
+  const coarse = buildBehaviorTrace({ worldEvents: [{ ...draft, tick: 0, durationSec: 7, characters: 20 }], simSecondsPerTick: 5, durationSec: 10 });
+  expect(textEvidence(coarse)).toMatchObject({ errors: [], timing: { drafts: [{ status: "cutoff" }] } });
+});
+
+it.each([
+  [[draft, { ...reply, tick: 8 }], "before composition"],
+  [[draft, { ...reply, text: "Longer answer." }], "length changed"],
+  [[draft, { ...reply, to: "elsewhere" }], "participants"],
+  [[draft, cancel, reply], "cancelled text was sent"],
+  [[draft, draft, reply], "duplicate draft event"],
+  [[draft, { ...draft, tick: 8, messageId: "other" }, reply], "overlapping drafts"],
+  [[{ ...draft, characters: 4 }, reply], "inconsistent typing duration"],
+  [[draft], "no outcome"],
+  [[reply], "send without a draft"],
+  [[cancel], "cancellation without a draft"],
+  [[draft, cancel, { ...seen, tick: 11, messageId: draft.messageId }], "unsent draft presented"],
+] as const)("detects a broken composition record without requiring a later read %#", (events, problem) => {
+  const metric = TRACE_METRICS["text-integrity"](trace(send, ...events));
+  expect(metric.ok).toBe(false);
+  expect(metric.evidence.some(e => e.summary.includes(problem))).toBe(true);
+});

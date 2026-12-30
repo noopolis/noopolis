@@ -92,7 +92,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
       distance: p.distance, reference: p.reference?.counts ?? null })),
     references: c.referenceOnsets, fast: c.reciprocal.wouldExceed240.length, reciprocal: c.reciprocal.samples,
-    texts: { sent: audit.texts.records.length, checked: audit.texts.checked, errors: audit.texts.errors.length,
+    texts: { timing: audit.texts.timing, sent: audit.texts.records.length, checked: audit.texts.checked, errors: audit.texts.errors.length,
       unlinked: audit.texts.unlinked, presented: audit.texts.records.filter(r => r.status === "presented").length },
     normalHearing: c.normalHearing, addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
@@ -117,6 +117,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...audit.texts.timing.returns.map(r => pair(r, r.agent + " saw a text from " + r.to + " and sent " + r.characters
+      + " characters back " + (r.inSameTick ? "on the same tick" : r.seconds + "s later")
+      + (r.beganBeforeDisplay ? " · already writing" : ""))),
     ...audit.decisions.unresolved.map(r => pair({ earlier: r.t, t: r.t }, r.agent + " · decision " + r.outcome)),
     ...audit.activity.longestUnobserved.filter(r => r.seconds >= 120).map(r => pair({ earlier: r.fromSec,
       t: r.fromSec + Math.max(0, r.seconds - (step ?? 1)) }, r.agent + " · longest gap in observed activity · " + r.seconds + "s · "
