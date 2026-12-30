@@ -1,3 +1,4 @@
+import { handoffRecall } from "./society-handoff-recall.ts";
 import { purchaseRecall } from "./society-purchase-recall.ts";
 import { recentCustomers } from "./society-counter-memory.ts";
 import { earlierText } from "./society-earlier-text.ts";
@@ -155,7 +156,7 @@ export function recentExperience(world: World, id: string, minute: number, prese
     if (!messages.includes(quote) && !physical.includes(quote)) messages.push(quote);
   }
   const past = [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting), ...messages.reverse()].join(" | ");
-  const remembered = errand && purchaseRecall(world, id, past, minute);
+  const remembered = (errand && purchaseRecall(world, id, past, minute)) || handoffRecall(world, id, minute, past);
   return remembered ? past + (past ? " | " : "") + remembered : past;
 }
 

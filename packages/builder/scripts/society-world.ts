@@ -345,7 +345,7 @@ export function createWorld(options: WorldOptions) {
   }));
 
   return {
-    currentTick: () => view.tick,
+    currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
     workProgress: createWorkProgress(id => mealSeconds(seed, id, view.minute + clockSec(view) % 60 / 60, specs.get(id)), seed), activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, zoneOf, inSight, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
