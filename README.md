@@ -50,14 +50,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 Use **Build** to change the world. Open **Measure** to add an instrument
 and inspect a run. Project settings include the population, rules and clock.
 
-To check a recorded run for missed speech, interrupted tasks, stalled trips and
-unreconciled purchases, see [interaction evaluation](docs/interaction-calibration.md).
-Use `noopolis eval <run-dir>` for those checks. The older `noopolis grade`
-command reports a dialogue heuristic. Neither score measures a percentage
-of human realism. The [Almagro study](docs/interaction-results.md) and
-[follow-up trials](docs/interaction-trials.md) compare the minute-by-minute
-evidence with independent observations. The [repeated comparisons](docs/interaction-repeats.md)
-keep both the frozen scores and later findings.
+Use `noopolis eval <run-dir>` to check a recording for missed speech,
+interrupted tasks, stalled trips and unreconciled purchases.
+[Run an interaction study](docs/interaction-study.md) to inspect a recording
+minute by minute, test the evaluator and compare two versions with blind
+readers. The [calibration guide](docs/interaction-calibration.md) covers
+human reference data and controls. Neither a passing check nor the older
+`noopolis grade` dialogue score estimates a percentage of human realism.
 
 The editable design is in `noopolis.json`. Group memberships connect residents
 to their homes and daytime places. Agent trips store their destinations, times

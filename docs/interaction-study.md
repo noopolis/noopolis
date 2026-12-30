@@ -1,0 +1,85 @@
+# Run an interaction study
+
+Start with one observable question. For instance, after a parent comes back from a shop, does the child respond to something they heard? Check the recording, what was available to the child and what a reader saw. Keep these three answers separate. A person can mishear something, ignore a question or change their mind.
+
+## Inspect one recording
+
+Use Node 26 in the installed Noopolis workspace. Set `RUN` to a sealed run directory, `DESIGN` to the original project JSON and `OUT` to a new private directory. Omit `--scene "$DESIGN"` when the design is unavailable. Household comparisons then have no roster.
+
+```sh
+umask 077
+mkdir -p "$OUT"
+pnpm --silent eval:timeline "$RUN" --scene "$DESIGN" --summary \
+  --out "$OUT/minutes.html" > "$OUT/summary.jsonl"
+node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts eval "$RUN" \
+  --scene "$DESIGN" --pack packages/registry/evals/cognitive-realism.eval.yaml \
+  --out "$OUT/audit.json"
+```
+
+Open `minutes.html`. Follow one pair from the first minute to the last, including the quiet minutes. Search for an item, look at both ends of a transfer and read past an interruption. Compare what was attempted, who heard it, what changed and what is still open when recording stops. Repeat for somebody outside the main pair. Read the audit for the exact rule, time, numerator and missing evidence. A failed check returns exit status 1. A failure to read a file can also return 1, so confirm a fresh report was written. Keep audit files private.
+
+| Observation | First thing to check |
+| --- | --- |
+| A long silence | Body coverage, an ongoing task, sleep, travel, a chosen wait or a missing decision |
+| A very fast reply | Start and estimated end, hearing range, words actually delivered, next decision and the older conversation |
+| A promise or apology | What the person knew at the time, changed plans, an attempted action, a receipt and later follow-through |
+| Repeating a question | Did both people receive the exchange? Was the earlier answer recalled with the right question? |
+| Matching actions in two homes | Shared events, start time, default durations and comparisons after shifting one household's clock |
+| A clean score | Whether the relevant situation occurred and the required evidence exists |
+
+## Check the evaluator first
+
+```sh
+pnpm --silent eval:mutations "$RUN" > "$OUT/controls.jsonl"
+```
+
+This changes copies in memory. Inspect detected faults, misses and unchanged neutral edits. The command exits with status 1 if no fault could be tried, an injected fault escaped detection or a neutral edit changed the checks. A failure that was already present and a situation that never arose are both excluded from the detection count. Use [the calibration guide](interaction-calibration.md#reproduce-the-controls) for optional public-data checks. The ordinary audit works offline.
+
+[Corpus Ameresco and CHiME-6](interaction-calibration.md#calibration-design) supply conversation timing. [CASAS and ARAS](interaction-calibration.md#calibration-design) help check activity intervals. [EPIC-KITCHENS](interaction-validation.md#several-pickups-in-one-second) helps test handling measurements. None measures how this particular family should sound or how much they ought to talk. The previously inspected recordings are development evidence for any new method.
+
+## Compare a change
+
+Write down the intended change, what would count against it, the scenes, sample count, times, seeds, model, comparison rules and review order **before** reading a candidate. Keep the first complete runs, failures and unavailable opportunities. See the [scene export](interaction-validation.md#recreating-the-inputs) and [live command](interaction-calibration.md#running-a-live-comparison). Use the same exported folder for both revisions. A seed cannot fix the model's words.
+
+With `BASE` and `NEXT` set to two sealed recordings, keep the original assessment alongside a new assessment of **both** recordings. Store the source versions and retain the recorded manifests. Inspect the integrity results. The matched check compares the recorded scene, settings, clock, model and seed. Legacy recordings without those fields cannot verify a match.
+
+```sh
+pnpm --silent eval:timeline "$BASE" "$NEXT" --scene "$DESIGN" \
+  --out "$OUT/comparison.html" --summary > "$OUT/pair.jsonl"
+pnpm --silent eval:blind "$BASE" "$NEXT" --scene "$DESIGN" \
+  --matched --counterbalance --out "$OUT/activity"
+pnpm --silent eval:blind "$BASE" "$NEXT" --scene "$DESIGN" \
+  --matched --counterbalance --speech-only --out "$OUT/speech"
+```
+
+Give one new reader each of `activity/first`, `activity/second`, `speech/first` and `speech/second`. Keep the adjacent keys, prior findings and source paths away from the readers. Use the same question in both orders. A suggested brief follows.
+
+> Read A then B as observations only. Which feels more like everyday interaction? Track quiet stretches, the work in progress, who could know what, and whether later behavior makes sense. In a speech-only record, starts establish neither hearing nor completed actions. Cite a short exact excerpt at a precise time in each file. Give the strongest objection to your preference and one thing the measurement might miss. Separate a contradiction from missing evidence. Choose A, B, tie or unclear.
+
+For each view, put the two independent responses into a JSON object with `first` and `second` keys. An illustrative response for **one** reader follows. Replace excerpts with actual words inside speech quotes or action text. Include a reason. Use `unclear` with empty arrays when evidence is insufficient.
+
+```json
+{
+  "choice": "B",
+  "confidence": "moderate",
+  "A": [["09:25:13", "Where are the keys?"]],
+  "B": [["09:25:18", "They're by the door."]],
+  "why": "The second exchange resolves an earlier question. I cannot see anyone picking up the keys."
+}
+```
+
+```sh
+pnpm --silent eval:blind "$OUT/activity" --votes "$OUT/activity.json" > "$OUT/activity-result.json"
+pnpm --silent eval:blind "$OUT/speech" --votes "$OUT/speech.json" > "$OUT/speech-result.json"
+```
+
+The [ballot reader](../packages/noopolis/scripts/panel-ballots.ts) checks the two-file reversal, key consistency, timestamps and exact excerpts. It handles full activity and speech panels generated above. `samePosition: "B"` means both chose the file they saw second. With reversed files they chose different runs. Ties and insufficient evidence stay separate. An exact citation does not prove the explanation. Check each allegation against the full recording and report disagreements. Different reviews of one run still describe one run.
+
+## What to keep from these trials
+
+- [Original comparisons](interaction-results.md) and [early trials](interaction-trials.md) show what the old score missed.
+- [Validation](interaction-validation.md) and [follow-up](interaction-followup.md) describe tests of observers, hearing, speech pace and physical actions.
+- [Repeated scenes](interaction-repeats.md#what-repeated) compare the same breakfast and grocery settings twice. The grocery preference repeated. The breakfast preference reversed.
+- [Later audits](interaction-audit.md) cover device custody, text drafts, handoffs, memory and parallel household activity. A preferred performance can still contain impossible actions.
+
+Keep hard contradictions visible. Keep plausible oddities in the review queue. Add a failing example and an innocent counterexample for every new instrument, then test it on an unseen recording before making a broader claim.
