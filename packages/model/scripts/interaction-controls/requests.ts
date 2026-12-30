@@ -2,6 +2,7 @@
 // or whether a physical item was available, offered, received, or wanted.
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
+import { handoffPhrase } from "../../src/measure/handoff-context.ts";
 import { requestLanguage } from "../../src/measure/request-language.ts";
 
 // Frozen legacy rule for a paired sensitivity control on the same transcript.
@@ -12,7 +13,7 @@ function baseline(text: string) {
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
-const counts = () => ({ segments: 0, prefix: 0, prefixWithoutQuestionMark: 0, legacy: 0, revised: 0,
+const counts = () => ({ segments: 0, here: 0, presentation: 0, request: 0, cueWithoutPunctuation: 0, prefix: 0, prefixWithoutQuestionMark: 0, legacy: 0, revised: 0,
   both: 0, legacyOnly: 0, revisedOnly: 0, changedOnReplacingQuestionMarks: 0,
   question: 0, imperative: 0, "first-person": 0, fragment: 0 });
 const reports: { id: string; split: string; counts: ReturnType<typeof counts> }[] = [];
@@ -23,6 +24,9 @@ for (const pooled of [false, true]) {
     const c = counts();
     for (const { text } of lines) {
       c.segments++;
+      const cue = handoffPhrase(text);
+      if (cue) c[cue]++;
+      if (handoffPhrase(text.replace(/[.,!?;:]/gu, " "))) c.cueWithoutPunctuation++;
       if (/\b(?:can|could|will|would) you (?:please )?(?:pass|hand|bring|fetch|get|give|grab|reach)\b/iu.test(text)) {
         c.prefix++;
         if (!text.includes("?")) c.prefixWithoutQuestionMark++;

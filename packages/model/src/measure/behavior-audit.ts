@@ -32,6 +32,8 @@ import { textEvidence } from "./text-evidence.ts";
 import { portionEvidence } from "./portion-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
 import { presentedGroceries, shoppingRequests } from "./shopping-requests.ts";
+import { fixtureOverlap } from "./fixture-overlap.ts";
+import { handoffContext } from "./handoff-context.ts";
 import { itemRequests } from "./item-requests.ts";
 import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
@@ -279,6 +281,7 @@ export function auditBehavior(input: BehaviorTrace) {
       counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       doorstepAccounts: doorstepAccounts(trace, transfers), receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
+      handoffContext: handoffContext(trace, transfers), fixtures: fixtureOverlap(trace, tasks),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,
     transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,

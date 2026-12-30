@@ -1,0 +1,58 @@
+import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
+import { handoffPhrase } from "./handoff-context.ts";
+
+const row = (tick: number, kind: string, data: Record<string, unknown> = {}) =>
+  ({ tick, kind, agent: "a", place: "home", room: "kitchen", ...data });
+const say = row(8, "say", { text: "Here. First one's hot.", line: "one", to: "b" });
+const offer = row(8, "hand", { item: "cup of tea", transferId: "first", to: "b" });
+const pickup = row(10, "take", { agent: "b", item: "cup of tea", transferId: "first", from: "a" });
+const trace = (...events: Record<string, unknown>[]) => buildBehaviorTrace({
+  durationSec: 60, simSecondsPerTick: 1, worldEvents: [row(0, "arrive"), ...events] });
+const context = (...events: Record<string, unknown>[]) => auditBehavior(trace(...events)).review.handoffContext;
+
+it("treats pointing or asking as a review cue even without a named object", () => {
+  expect(handoffPhrase("  Here you go, Mum.")).toBe("presentation");
+  expect(handoffPhrase("Here?")).toBe("here");
+  expect(handoffPhrase("Could you hand me that please?")).toBe("request");
+  for (const text of ["Here we go", "Hand it in.", "Pass one exam.", "I said, 'Here.'", "There you go again."])
+    expect(handoffPhrase(text)).toBeUndefined();
+  const seen = context(say);
+  expect(seen.offers).toEqual([]);
+  expect(seen.mentions).toMatchObject([{ cue: "here", to: "b", adjacent: [], request: null }]);
+});
+
+it("starts from all direct handoffs, including silent and still-open ones", () => {
+  expect(context(offer, pickup)).toMatchObject({ mentions: [], offers: [
+    { status: "received", words: [], pickup: { delaySec: 2 }, fullWindow: true }] });
+  expect(context({ ...offer, tick: 57 }).offers).toMatchObject([
+    { status: "unconfirmed", observedSec: 3, fullWindow: false, pickup: null }]);
+  const matches = context(offer, say, row(9, "heard", { agent: "b", line: "one", band: "clear" }), pickup);
+  expect(matches.offers[0]?.words).toMatchObject([{ cue: "here", offsetSec: 0, hearing: "clear" }]);
+  expect(matches.mentions[0]?.adjacent).toEqual([matches.offers[0]?.seq]);
+  expect(observerTimeline(trace(offer, say, pickup)).pairs.some(p => p.label.includes("taken in 2s"))).toBe(true);
+});
+
+it("never attaches a direct receipt to the wrong item, person, time or place", () => {
+  for (const changed of [{ item: "cup of mate" }, { agent: "c" }, { place: "elsewhere" }])
+    expect(context(offer, { ...pickup, ...changed }).offers[0]).toMatchObject({ status: "inconsistent", pickup: null });
+  expect(context(offer, { ...pickup, tick: 60 }).offers[0]?.pickup).toBeNull();
+  expect(context({ ...offer, kind: "leave-item" }, { ...pickup, from: "" }).offers).toEqual([]);
+  for (const changed of [{ to: "c" }, { agent: "c" }, { place: "elsewhere" }, { tick: 14 }]) {
+    const mismatched = context(offer, { ...say, ...changed });
+    expect(mismatched.offers[0]?.words).toEqual([]);
+    expect(mismatched.mentions[0]?.adjacent).toEqual([]);
+  }
+});
+
+it("keeps prompt, return phrase, offer and receipt separate without resolving the pronoun", () => {
+  const ask = row(1, "say", { agent: "b", to: "a", text: "Pass one over. Milk too.", line: "ask" });
+  const waking = row(4, "wake");
+  const result = context(ask, waking, say, { ...offer, tick: 9 }, pickup);
+  expect(result.mentions[0]).toMatchObject({ cue: "request", to: "a", hearing: null,
+    request: { observedSec: 59, firstPromptSec: 3, firstReturnSec: 7, firstOfferSec: 8, pickupSec: 9 } });
+  expect(context(ask, say).mentions[0]?.request).toMatchObject({ firstReturnSec: 7, firstOfferSec: null, pickupSec: null });
+  expect(context({ ...ask, to: "" }, offer, pickup).mentions[0]).toMatchObject({ other: null, request: { pickupSec: null } });
+  expect(context({ ...ask, to: "" }, row(2, "heard", { agent: "a", line: "ask", band: "clear" }), offer, pickup)
+    .mentions[0]).toMatchObject({ to: null, other: "a", request: { pickupSec: 9 } });
+});
