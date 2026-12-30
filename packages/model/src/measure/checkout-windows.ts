@@ -1,6 +1,7 @@
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan } from "./behavior-types.ts";
 import type { checkoutEvidence } from "./checkout-evidence.ts";
+import type { decisionPauses } from "./decision-pauses.ts";
 import { formatClock } from "./trace-clock.ts";
 
 type At = { t: number; seq?: number };
@@ -11,7 +12,7 @@ const outside = (s: BodySpan) => s.room === "outside" || s.zone === "outside";
 /** Follow a payment, or a move back into the store from checkout. Staff
  * also move between counters and aisles. A move alone is not a queue. Time at the site, time outside the door, choices and an actual
  * departure are separate. The evidence cannot establish why anyone waited. */
-export function checkoutWindows(trace: BehaviorTrace, sales: ReturnType<typeof checkoutEvidence>) {
+export function checkoutWindows(trace: BehaviorTrace, sales: ReturnType<typeof checkoutEvidence>, pauses: ReturnType<typeof decisionPauses>) {
   const step = trace.simSecondsPerTick, start = traceStart(trace), end = start + trace.durationSec;
   const paid = sales.attempts.filter(p => p.ok && p.amount !== null && p.status !== "conflict");
   const shops = new Set([...sales.attempts, ...trace.action.filter(a => a.verb === "pick")].map(r => r.place));
@@ -20,6 +21,30 @@ export function checkoutWindows(trace: BehaviorTrace, sales: ReturnType<typeof c
     const list = spans.get(s.agent) ?? [];
     list.push(s);
     spans.set(s.agent, list);
+  }
+  // Count only proven visits by other shoppers. A cashier in the frame,
+  // a previous trip, or a future purchase cannot establish a waiting line.
+  function shoppersAtTill(wait: At & { agent: string; place: string }) {
+    if (!step) return 0;
+    let count = 0;
+    const tick = (wait.t - start) / step;
+    for (const [peer, list] of spans) {
+      if (peer === wait.agent) continue;
+      let i = list.findIndex(b => b.begin <= tick && tick < b.end);
+      const b = list[i];
+      if (!b || b.sleeping || b.room !== "checkout" || b.place !== wait.place || outside(b)) continue;
+      let begin = b.begin;
+      while (i > 0) {
+        const prev = list[--i];
+        if (!prev || prev.place !== wait.place || prev.end !== begin) break;
+        begin = prev.begin;
+      }
+      const since = start + begin * step;
+      const arrival = trace.state.findLast(s => s.agent === peer && (s.kind === "arrive" || s.kind === "go") && after(wait, s));
+      if (trace.action.some(a => a.verb === "pick" && a.ok && a.agent === peer && a.place === wait.place
+        && a.t >= since && after(wait, a) && (!arrival || after(a, arrival)))) count++;
+    }
+    return count;
   }
   const from = (row: At & { agent: string; place: string }, phase: "paid" | "stepped-back") => {
     const { t, agent, place } = row;
@@ -53,6 +78,22 @@ export function checkoutWindows(trace: BehaviorTrace, sales: ReturnType<typeof c
       e.t === until && boundary?.seq !== undefined && e.seq !== undefined && boundary.seq > e.seq);
     const prompts = trace.sense.filter(during);
     const actions = trace.action.filter(a => during(a) && a.ok);
+    // A choice to wait does not establish its duration. Join a recorded
+    // wait to the next input only across a complete inactive body interval.
+    // Do not infer a scheduler delay from an incomplete end of the visit.
+    const waits = actions.filter(a => a.verb === "wait");
+    const afterWait = phase === "paid" ? pauses.intervals.flatMap(g => {
+      if (g.agent !== agent || g.place !== place || g.room !== "checkout" || !g.waited || g.earlier < t || g.t > until) return [];
+      const prompt = trace.sense.findLast(w => w.agent === agent && w.t === g.earlier);
+      const next = prompts.find(w => w.t === g.t);
+      const choices = waits.filter(a => a.t === g.earlier && prompt && after(a, prompt));
+      const wait = choices[0];
+      if (!wait || !next || !prompt || choices.length !== 1 || wait.outcomeSource !== "explicit") return [];
+      const salesDuring = paid.filter(p => p.status === "verified" && p.agent !== agent && p.place === place
+        && after(p, wait) && after(next, p)).length;
+      return [{ earlier: g.earlier, t: g.t, clock: g.clock, seconds: g.seconds, source: g.source, delaySec: g.delaySec,
+        lateSec: g.lateSec, specified: !!wait.reason?.trim(), priorClock: !!prompt.waitClock, otherShoppers: shoppersAtTill(wait), salesDuring }];
+    }) : [];
     let longest = 0, last = t;
     for (const point of [...prompts, { t: until }]) {
       longest = Math.max(longest, point.t - last);
@@ -60,7 +101,7 @@ export function checkoutWindows(trace: BehaviorTrace, sales: ReturnType<typeof c
     }
     return { agent, place, t, clock: formatClock(t), phase, stop, until, observedSec: until - t, atTillSec, firstOutsideSec, outsideSec,
       prompts: prompts.length, nextPromptSec: prompts[0] ? prompts[0].t - t : null, longestWithoutPromptSec: longest,
-      routeAfterSec: route ? route.t - t : null, waits: actions.filter(a => a.verb === "wait").length,
+      routeAfterSec: route ? route.t - t : null, waits: waits.length, afterWait,
       goodsActions: actions.filter(a => ["pick", "return-item"].includes(a.verb)).length,
       lines: trace.speech.filter(s => s.kind === "say" && during(s)).length };
   };

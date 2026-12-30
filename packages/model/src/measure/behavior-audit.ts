@@ -276,7 +276,7 @@ export function auditBehavior(input: BehaviorTrace) {
   const storage = storageEvidence(trace), retrieved = pantryPickups(storage);
   const transfers = transferEvidence(trace, retrieved), texts = textEvidence(trace);
   const itemHistory = followItems(trace, transfers.records, retrieved), checkout = checkoutEvidence(trace);
-  const context = handoffContext(trace, transfers);
+  const context = handoffContext(trace, transfers), pauses = decisionPauses(trace);
   const available = presentedGroceries(trace, conversation.directed, texts);
   return {
     durationSec: trace.durationSec,
@@ -284,13 +284,13 @@ export function auditBehavior(input: BehaviorTrace) {
     conversation,
     review: { ...reviewOpportunities(trace), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
       ...indoorWalks(trace, conversation.directed), approaches, offers: offersDuringApproach(approaches, context) },
-      lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
+      lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: pauses, visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       beforeCheckout: beforeCheckout(available, checkout), shoppingFollowup: shoppingFollowup(trace, conversation.answerContext.verifiedReplies, available, checkout),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), equipmentWaits: equipmentWaits(trace), drinks: afterDrinks(trace),
-      counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
+      counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout, pauses), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       householdTiming: householdTiming(trace, conversation.prompts), homeArrivals: homeArrivals(trace), households: householdPresence(trace), householdPairs: householdPairs(trace, approaches), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       doorstepAccounts: doorstepAccounts(trace, transfers), receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       handoffContext: context, returnedItems: returnedItems(trace, transfers, conversation.prompts), fixtures: fixtureOverlap(trace, tasks),

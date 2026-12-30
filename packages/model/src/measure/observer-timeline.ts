@@ -256,6 +256,10 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + (r.answerPresented ? " · earlier reply shown at " + r.answerPresented : " · prior exposure unverified"))),
     ...review.repeatedDetails.links.map(r => pair(r, "“" + r.detail + "” · " + r.from + " to " + r.via
       + " · verified at " + r.presented + " · " + r.via + " later said it to " + r.to)),
+    ...review.checkoutWindows.flatMap(r => r.afterWait.map(g => pair(g,
+      r.agent + " waited at checkout after payment · " + (g.specified ? "specified wait" : "unspecified wait")
+        + " · " + g.seconds + "s to " + g.source + " input · other shoppers observed at start " + g.otherShoppers
+        + " · verified sales to others during wait " + g.salesDuring))),
     ...review.checkoutWindows.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
       r.agent + (r.phase === "paid" ? " after paying" : " stepped back from checkout") + " · " + r.observedSec + "s observed · "
         + r.atTillSec + "s at till · " + r.outsideSec + "s outside · " + r.waits + " waits · " + r.prompts + " prompts · " + r.stop)),

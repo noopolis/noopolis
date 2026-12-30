@@ -98,6 +98,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.shoppingRequests.slice(0, 6).map(r => `    ${r.clock} ${r.agent} bought ${r.item} for ${r.name} · ${r.latest?.stance ?? "unknown"} at purchase · ${r.outcome}${r.storedAt ? " at " + r.storedAt : ""}${r.later ? " · later " + r.later.clock + " " + r.later.stance : ""}`),
     ...review.outsidePlans.slice(0, 6).map(r => `    ${r.clock} ${r.agent} planned to wait outside · ${r.outsideSec}s there in ${r.observedSec}s to ${r.stop}`),
     ...review.conversationAfterMove.filter(r => r.stillSec >= 30).slice(0, 6).map(r => `    ${r.clock} ${r.agent} spoke after choosing ${r.spot} · ${r.stillSec}s without activity shown outside known travel · ${r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"}`),
+    ...review.checkoutWindows.flatMap(r => r.afterWait.map(g => "    " + g.clock + " " + r.agent + " waited at checkout after payment"
+      + (g.specified ? " with a stated goal" : " without a stated goal") + " · " + g.seconds + "s to next prompt · " + g.source
+      + (g.delaySec === null ? "" : " scheduled " + g.delaySec + "s") + (g.lateSec === null ? "" : " · " + g.lateSec + "s past due")
+      + " · " + g.otherShoppers + " other shoppers observed at start · " + g.salesDuring + " verified sales to others during wait")),
     ...review.checkoutWindows.map(r => "    " + r.clock + " " + r.agent + (r.phase === "paid" ? " paid" : " stepped away from checkout")
       + " · " + r.atTillSec + "s at till · " + r.outsideSec + "s outside · " + r.waits + " waits · " + r.prompts + " prompts"
       + " · longest gap between prompts or observation ends " + r.longestWithoutPromptSec + "s · " + r.stop),

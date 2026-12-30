@@ -114,3 +114,43 @@ it("stops a paid visit at the first missing frame, cutoff or later payment, and 
     { observedSec: 3, stop: "next-payment" }, { observedSec: 3, stop: "recording-ended" }]);
   expect(auditBehavior(spanTrace([here], bread, milk, { ...bill, sum: 5 }, pay)).review.checkoutWindows).toEqual([]);
 });
+
+const till = position(0, 9, "checkout"), other = { ...till, agent: "mia" };
+const atTill = at(5, "wake", { room: "checkout" });
+const delayed = at(8, "wake", { room: "checkout", timing: { source: "routine", delaySec: 2, lateSec: 1 } });
+const peerPicks = [bread, milk].map(p => ({ ...p, agent: "mia" }));
+const peerSale = [{ ...bill, agent: "mia", tick: 7, payment: "pay-2" }, { ...pay, agent: "mia", tick: 7 }] as const;
+const observed = (trace: ReturnType<typeof spanTrace>) => auditBehavior(trace).review.checkoutWindows[0]?.afterWait;
+
+it("separates another shopper at the till from a sale during the pause, and a wait from the scheduled delay", () => {
+  const before = [bread, milk, ...peerPicks].sort((a, b) => a.tick - b.tick);
+  const start = [...before, bill, pay, atTill, wait];
+  const trace = spanTrace([till, other], ...start, ...peerSale, delayed);
+  expect(observed(trace)).toEqual([{ earlier: 5, t: 8, clock: "00:00:05", seconds: 3, source: "routine",
+    delaySec: 2, lateSec: 1, specified: false, priorClock: false, otherShoppers: 1, salesDuring: 1 }]);
+  expect(observerTimeline(trace).pairs.find(p => p.label.includes("waited at checkout"))?.last.clock).toBe("00:00:08");
+  for (const away of [{ ...other, sleeping: true }, { ...other, room: "aisle 1" }, { ...other, begin: 6 },
+    { ...other, begin: 3 }, { ...other, place: "bakery" }]) {
+    expect(observed(spanTrace([till, away], ...start, ...peerSale, delayed))).toMatchObject([{ otherShoppers: 0, salesDuring: 1 }]);
+  }
+  const otherTrip = at(4, "arrive", { agent: "mia" });
+  expect(observed(spanTrace([till, other], ...before, bill, pay, otherTrip, atTill, wait, delayed))).toMatchObject([{ otherShoppers: 0, salesDuring: 0 }]);
+  const corrupted = [{ ...peerSale[0], sum: 3 }, peerSale[1]];
+  expect(observed(spanTrace([till, other], ...start, ...corrupted, delayed))).toMatchObject([{ otherShoppers: 1, salesDuring: 0 }]);
+});
+
+it("retains specified waits without revealing their words, and distinguishes incomplete or ambiguous observations", () => {
+  const paid = [bread, milk, bill, pay];
+  const privateWait = { ...wait, params: { for: "private name" } };
+  const trace = spanTrace([till, other], ...paid, { ...atTill, waitClock: "09:00" }, privateWait, at(8, "wake"));
+  expect(observed(trace)).toMatchObject([{ source: "unknown", specified: true, priorClock: true, otherShoppers: 0, delaySec: null, lateSec: null }]);
+  expect(JSON.stringify(observerTimeline(trace))).not.toContain("private name");
+  for (const rest of [[atTill, wait], [wait, atTill, delayed], [atTill, wait, wait, delayed], [atTill, { ...wait, ok: false }, delayed],
+    [atTill, at(5, "verb", { verb: "wait" }), delayed], [atTill, wait, at(6, "go"), delayed]]) {
+    expect(observed(spanTrace([till], ...paid, ...rest))).toEqual([]);
+  }
+  const gap = [position(0, 6, "checkout"), position(7, 9, "checkout")];
+  for (const spans of [gap, [{ ...till, activity: "reading" }], [{ ...till, room: "aisle 1" }]]) {
+    expect(observed(spanTrace(spans, ...paid, atTill, wait, delayed))).toEqual([]);
+  }
+});
