@@ -23,7 +23,9 @@ import {
 const u = (m: number): number => m / CITY_UNIT;
 const TAU = Math.PI * 2;
 export const CHECKPOINTS = [
-  [-84, 97, -2.36, true], [-79, 118, 1.57, false], [-80.5, -18, 1.57, false], [-128, 146, 0, true],
+  // The first checkpoint shares its west side with the open frontage road.
+  [-84, 97, -2.36, true, [1]], [-79, 118, 1.57, false, [-1, 1]],
+  [-80.5, -18, 1.57, false, [-1, 1]], [-128, 146, 0, true, [-1, 1]],
 ] as const;
 export const NETS = [[-221.8, 58.5], [-213.4, 58.2], [-220.8, 74.7], [-212.4, 74.2]] as const;
 export const PINS = [[-216, -24], [-222, -32], [-234, -44], [-255, 22], [-282, 42]] as const;
@@ -183,19 +185,19 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
 }
 
 /** G20 NSSE security checkpoint: concrete Jersey barriers, perimeter fencing, screening tent, and police unit. */
-function drawSecurityCheckpoint(sink: BackdropSink, cx: number, cz: number, yaw: number, withTent = true): void {
+function drawSecurityCheckpoint(sink: BackdropSink, cx: number, cz: number, yaw: number, withTent: boolean, sides: readonly number[]): void {
   const m = citySolids();
   const y0 = GROUND_Y + 0.02;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   // Row of heavy concrete Jersey barriers across the closed lanes.
-  for (let i = -3; i <= 3; i++) {
-    if (i === 0) continue; // Single screened motorcade lane opening
+  for (const side of sides) for (let n = 1; n <= 3; n++) {
+    const i = side * n;
     const bx = cx - s * i * u(3.2), bz = cz + c * i * u(3.2);
     m.box(bx, y0, bz, u(0.68), u(0.92), u(2.9), CONCRETE, yaw);
     m.box(bx, y0 + u(0.92), bz, u(0.32), u(0.18), u(2.9), "#e87822", yaw);
   }
   // Security perimeter fence wings + Miami green road-name & closure signage.
-  for (const side of [-1, 1]) {
+  for (const side of sides) {
     const fx = cx - s * side * u(13.5), fz = cz + c * side * u(13.5);
     m.box(fx, y0, fz, u(0.12), u(2.4), u(7.5), FENCE_METAL, yaw);
     const sgx = cx - s * side * u(9.5), sgz = cz + c * side * u(9.5);
@@ -310,8 +312,8 @@ export function drawDoralDetail(
   }
 
   // 3. G20 NSSE Security Checkpoints & Road Closures (NW 87th Ave at x=-80 & NW 36th St per Dec 14-15 record).
-  for (const [x, z, turn, tent] of CHECKPOINTS) {
-    if (inTile(sq, x, z)) drawSecurityCheckpoint(sink, x, z, turn, tent);
+  for (const [x, z, turn, tent, sides] of CHECKPOINTS) {
+    if (inTile(sq, x, z)) drawSecurityCheckpoint(sink, x, z, turn, tent, sides);
   }
   if (inTile(sq, -79, 118)) drawCharterBus(sink, -78.8, yRoad, 108.0, -1.57);
 

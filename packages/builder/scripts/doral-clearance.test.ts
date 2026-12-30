@@ -110,12 +110,14 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   POOL_SHADES.forEach((p, i) => add(shape(`shade ${i}`, "outside", [disc(metres(p), 1.45)])));
   NETS.forEach((p, i) => add(shape(`net ${i}`, "outside", [rect(metres(p), 0, 10.8, .08)])));
   PINS.forEach((p, i) => add(shape(`pin ${i}`, "outside", [disc(metres(p), .06)])));
-  for (const [u, v, angle, tent] of CHECKPOINTS) {
+  for (const [u, v, angle, tent, sides] of CHECKPOINTS) {
     const [x, z] = metres([u, v]), c = Math.cos(angle), s = Math.sin(angle);
     const at = (a: number, b: number): Point2 => [x + a * c - b * s, z + a * s + b * c];
-    for (const side of [-1, 1]) {
+    for (const side of sides) {
       add(shape(`barrier ${u}/${side}`, "outside", [rect(at(0, 9.5 * side), angle, .68, 15.5)]));
-      if (tent) for (const along of [1.4, 6.6]) add(shape(`tent ${u}/${side}/${along}`, "outside", [disc(at(along, side * 2.6), .08)]));
+    }
+    if (tent) for (const side of [-1, 1]) {
+      for (const along of [1.4, 6.6]) add(shape(`tent ${u}/${side}/${along}`, "outside", [disc(at(along, side * 2.6), .08)]));
     }
   }
   const [gx, gz] = metres([-94, 86]), turn = -2.36;
@@ -156,6 +158,13 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
       if (a.kind === "arrival" && b.kind === "stand-in") continue; // mutually exclusive
       if (overlaps(a, b)) hits.push(`${a.id} on ${b.id}`);
     }
+  }
+  // Adjacent positions on the two open road links. Both ends can clear a fence that crosses the link.
+  const bend: Point2 = [157.139, 271.547];
+  for (const [x, z] of [[151.404, 268.717], [158.478, 266.163]] as const) {
+    const turn = Math.atan2(z - bend[1], x - bend[0]), length = Math.hypot(z - bend[1], x - bend[0]);
+    const lane = shape("frontage road", "outside", [rect([(x + bend[0]) / 2, (z + bend[1]) / 2], turn, length, .75)]);
+    for (const item of items) if (overlaps(item, lane)) hits.push(`${item.id} in frontage road`);
   }
   expect(hits).toEqual([]);
 });
