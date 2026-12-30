@@ -13,7 +13,7 @@ const glsl = (n: number): string => n.toFixed(5);
 export const FIELD_REACH = 7, FIELD_HEIGHT = 1.5;
 // The oil lamps and torches of an old city on hills.
 export const OLD_REACH = 4.6;
-const SPREAD = 2.4;
+export const SPREAD = 2.4;
 // The grid, and how far past the reach the way to a lamp is still kept, so the grid never blends into spots without one.
 export const FIELD_TEXEL = 1.4;
 export const SPAN = FIELD_REACH + 2 * FIELD_TEXEL;
@@ -22,7 +22,7 @@ const OLD_SPAN = OLD_REACH + 2 * FIELD_TEXEL;
 // the grid blends them into the street. No house is as thin.
 const SKIN = 1.7, SKIN_FADE = 0.8;
 // A wall reads the field this far in front of itself.
-const FRONT = 0.7;
+export const FRONT = 0.7;
 const SHARE = 2; // The most lamps' worth of light a spot can hold.
 
 export type { LampField, LampSource };
