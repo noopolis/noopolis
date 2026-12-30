@@ -9,7 +9,7 @@ import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
 import { personOf } from "../look-person-traits.ts";
 import { CHILD, fileOf } from "./child.ts";
-import { chooseHousehold, isCovered, skinOf } from "./choice.ts";
+import { chooseHousehold, isCovered } from "./choice.ts";
 import { loadedPeople } from "./gate.ts";
 import type { Act, Choice, Figure, Library, Ride } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
@@ -115,7 +115,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
       const child = !!(body!.look!.child || looks?.child?.(body!.id!)), profile = looks?.profile?.(body!.id!);
       const choice = chooseHousehold(body!.id!, homePersons!, looks, child);
       const born = personOf(body!.id!, child, profile);
-      home!.set(body!.id!, { id: body!.id!, choice, child, skin: skinOf(born.palette[0]!), hair: bedHairOf(choice, born.palette[1]!) });
+      home!.set(body!.id!, { id: body!.id!, choice, child, skin: choice.person.skin, hair: bedHairOf(choice, born.palette[1]!) });
       rest.push(item);
       continue;
     }

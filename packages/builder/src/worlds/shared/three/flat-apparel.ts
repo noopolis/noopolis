@@ -52,28 +52,45 @@ function paintHands(mesh: Mesh, tall: boolean, material: RawShaderMaterial): voi
 export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }, style?: ApparelStyle): void {
   const m = style?.metrics, ratio = m?.ratio ?? 1;
   const hipY = num((tall ? .94 : .87) * ratio), ankleX = num(m?.ankleX ?? (tall ? .195 : .168));
-  const eyeX = num(m?.eyeX ?? .032), eyeY = num(m ? m.eyeY - .007 : (tall ? 1.638 : 1.548));
+  const eyeX = num(m?.eyeX ?? .032), eyeY = num(m ? m.eyeY - .0015 * ratio : (tall ? 1.638 : 1.548));
   const eyeZMin = num(m ? m.eyeZ - .048 : .034);
-  const eyeRx = num(m?.eyeRx ?? .027), eyeRy = num(m?.eyeRy ?? .018);
-  const lashW = num(.011 * (m ? m.eyeRx / .027 : 1)), lashOut = num(.018 * (m ? m.eyeRx / .027 : 1));
-  const lidDark = style ? vec3(style.skin, .78) : "vec3(.496,.251,.169)";
-  const lidLight = style ? vec3(style.skin, .96) : "vec3(.616,.344,.227)";
+  const eyeRx = num(m ? m.eyeRx * 1.02 : .027), eyeRy = num(m ? m.eyeRy * .92 : .018);
+  const lashW = num(.012 * (m ? m.eyeRx / .027 : 1)), lashOut = num(.020 * (m ? m.eyeRx / .027 : 1));
+  const lidBase = style ? `(${vec3(style.skin)}*vInk[0])` : "";
+  const lidDark = style ? `(${lidBase}*.98)` : "vec3(.496,.251,.169)";
+  const lidLight = style ? `(${lidBase}*1.18)` : "vec3(.616,.344,.227)";
   const neckY = m?.neckY ?? (tall ? 1.495 : 1.429);
-  const neckCtr = num(m ? neckY - (m.child ? .026 : .008) : (tall ? 1.485 : 1.421));
-  const neckMax = num(m ? Math.min(m.eyeY - (m.child ? .115 : .075), neckY + (m.child ? .018 : .055)) : (tall ? 1.495 : 1.469));
+  const chinSafe = m ? m.eyeY - (tall ? .138 : .122) * ratio : neckY;
+  const colCap = m ? Math.min(neckY, chinSafe) - .016 * ratio : neckY - .016;
+  const neckZ = m ? m.eyeZ - .065 * ratio : .02;
+  const neckCtr = num(m ? colCap - .004 * ratio : (tall ? 1.485 : 1.421));
+  const neckMax = num(m ? Math.min(m.eyeY - (m.child ? .115 : .075), chinSafe + .018 * ratio) : (tall ? 1.495 : 1.469));
   const hipLow = num(m ? .81 * ratio : .823);
   const neckScale = m?.child ? ".88" : "1.";
   const shirtCloth = style ? vec3(style.shirt) : (tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)");
   const pantCloth = style ? vec3(style.pant) : (tall ? "vec3(.113,.148,.22)" : "vec3(.29,.215,.287)");
-  const neckSkinRgb = style ? vec3(style.skin, .92) : "vec3(.48,.231,.151)";
+  const neckSkinRgb = style ? `(${lidBase}*.96)` : "vec3(.48,.231,.151)";
   const collarVert = style
-    ? `if(inBed>.5 && j.x>=2 && j.x<=5 && p.y>${num(neckY - .15)} && p.y<${num(neckY + .035)}){
-          float lapel=smoothstep(.02,.055,abs(p.x))*(1.-smoothstep(.095,.155,abs(p.x)));
-          p.z-=lapel*max(0.,p.z-${num(.045 * ratio)})*.62;
-          float tie=1.-smoothstep(.015,.048,abs(p.x));
-          p.z-=tie*max(0.,p.z-${num(.055 * ratio)})*.45;
-          float band=smoothstep(${num(neckY - .12)},${num(neckY - .08)},p.y)*(1.-smoothstep(${num(neckY - .045)},${num(neckY - .015)},p.y));
-          p.z-=band*max(0.,p.z-${num(.048 * ratio)})*.78;
+    ? `if(inBed>.5 && ((j.x>=1 && j.x<=5) || ((j.x==6 || j.x==30) && abs(p.x)<${num(.16 * ratio)})) && p.y>${hipLow}){
+          float origY=p.y;
+          // Lay standing collars, lapels, hood rims and scarves down below the neckline, keeping the bare central neck connected.
+          float colCap=${num(colCap)};
+          float nr=length(vec2(p.x,p.z-${num(neckZ)}));
+          float collarOut=smoothstep(${num(.046 * ratio)},${num(.062 * ratio)},nr);
+          if(p.y>colCap) p.y=mix(min(p.y,${num(neckY + .004 * ratio)}),colCap,collarOut);
+          // Flatten lapels, ties, necklaces, zip collars and chest straps against the torso.
+          float upper=smoothstep(${num(colCap - .18 * ratio)},${num(colCap - .04 * ratio)},origY);
+          float maxZ=mix(${num(.085 * ratio)},${num(.026 * ratio)},upper);
+          if(p.z>maxZ) p.z=mix(p.z,maxZ,smoothstep(${num(colCap - .22 * ratio)},${num(colCap - .08 * ratio)},origY));
+          // Flatten backpacks and rear hoods cleanly into the back.
+          float minZ=${num(-.095 * ratio)};
+          if(p.z<minZ) p.z=minZ;
+        } else if(inBed>.5 && j.x==54 && j.y>=2 && j.y<=5 && weights.y>.10 && p.y<${num(chinSafe)}){
+          float pull=smoothstep(${num(chinSafe)},${num(colCap)},p.y);
+          vec2 off=vec2(p.x,p.z-${num(neckZ)});
+          float r=length(off), maxR=${num(.050 * ratio)};
+          if(r>maxR){ off*=mix(1.,maxR/r,pull); p.x=off.x; p.z=${num(neckZ)}+off.y; }
+          if(p.y>${num(colCap)}) p.y=mix(p.y,${num(colCap)},pull*weights.y*smoothstep(${num(.046 * ratio)},${num(.060 * ratio)},r));
         }`
     : tall ? "" : `if(inBed>.5 && j.x==3 && p.y>1.31 && p.y<1.47){
           // Fold down the two collar points where they rise beside the neck.
@@ -150,15 +167,16 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + (home ? homeLight : "") + "void main(){ if(lodHidden()) discard;")
       .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
-  if(eyelids>.5 && local.z>${eyeZMin} && ${style ? "(vKind==0 || vKind==4)" : "vKind!=3"}){
+  if(eyelids>.5 && ${style ? `(vKind==4 || (vKind==0 && local.z>${eyeZMin}))` : `local.z>${eyeZMin} && vKind!=3`}){
     vec2 eye=vec2(abs(local.x)-${eyeX},local.y-${eyeY});
-    float cover=1.-smoothstep(.67,1.,length((eye-vec2(0.,.002))/vec2(${eyeRx},${eyeRy})));
-    float crease=eye.y+.002-7.*eye.x*eye.x;
+    float cover=${style ? `vKind==4 ? 1. : 1.-smoothstep(.48,1.,length(eye/vec2(${eyeRx},${eyeRy})))` : `1.-smoothstep(.67,1.,length((eye-vec2(0.,.002))/vec2(${eyeRx},${eyeRy})))`};
+    float crease=eye.y+${num(style ? .0035 * ratio : .002)}-${num(style ? 6.2 / ratio : 7)}*eye.x*eye.x;
     float blur=max(.00065,fwidth(crease));
     float lash=(1.-smoothstep(.00025,.00095+blur,abs(crease)))*(1.-smoothstep(${lashW},${lashOut},abs(eye.x)));
-    vec3 lid=mix(${lidDark},${lidLight},smoothstep(-.012,.003,eye.y));
-    lid*=1.-.071*smoothstep(${lashW},${num(.026 * (m ? m.eyeRx / .027 : 1))},abs(eye.x));
-    c=mix(c,lid*(1.-.62*lash),cover);
+    vec3 lid=mix(${lidDark},${lidLight},smoothstep(${num(style ? -.010 * ratio : -.012)},${num(style ? .008 * ratio : .003)},eye.y));
+    lid*=1.-.06*smoothstep(${lashW},${num(.026 * (m ? m.eyeRx / .027 : 1))},abs(eye.x));
+    ${style ? "N=normalize(mix(N,normalize(vNormal),cover));" : ""}
+    c=mix(c,lid*(1.-${style ? ".68" : ".62"}*lash),cover);
   }
   ${hatFrag}
   if(lather>.001 && palmArea>.01 && vKind==0){
@@ -181,7 +199,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     if(abs(local.x)<.235 || skin<.15){
       float flesh=smoothstep(.015,.102,c.r-c.b)*smoothstep(.18,.58,skin);
       vec3 neckSkin=mix(${neckSkinRgb},c,flesh);
-      float shirt=smoothstep(opening-.002,opening+.002,neck);
+      float shirt=smoothstep(opening-.002,opening+.002,neck)${style ? `*(1.-smoothstep(${num(colCap + .002 * ratio)},${num(colCap + .018 * ratio)},local.y))` : ""};
       N=mix(normalize(vNormal),N,${style ? "mix(.22,flesh,1.-shirt)" : "flesh*(1.-shirt)"});
       c=mix(neckSkin,cloth*(1.+knit-.31*seam),shirt);
     }

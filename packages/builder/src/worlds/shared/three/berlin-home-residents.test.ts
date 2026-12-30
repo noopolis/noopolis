@@ -229,7 +229,9 @@ test("every Berlin and Amsterdam home has unique base bodies, matching ages, ide
       const mesh = new Mesh(new BufferGeometry(), mat);
       clothes(mesh, { value: 1 }, tall, { value: 0 }, { value: 1 }, { metrics: m, skin: [.4, .25, .18], hair: [.02, .015, .01], shirt: [.14, .21, .27], pant: [.1, .14, .2] });
       assert.ok(mat.fragmentShader.includes("inBed>.5 && vKind==0"), `${id}: night shirt must skip hair cards (vKind==2)`);
-      assert.ok(mat.fragmentShader.includes("(vKind==0 || vKind==4)"), `${id}: eyelids must skip hair cards (vKind==2)`);
+      assert.ok(mat.fragmentShader.includes("vKind==4 ? 1."), `${id}: closed eyelids must cover 100% of eyeballs (vKind==4)`);
+      assert.ok(mat.fragmentShader.includes("*vInk[0]"), `${id}: closed eyelids must match post-tint face skin`);
+      assert.ok(mat.vertexShader.includes("float colCap=") && mat.vertexShader.includes("float minZ="), `${id}: collar/tie/strap/backpack flattened in bed`);
       mat.dispose(); mesh.geometry.dispose();
     }
 

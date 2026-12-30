@@ -101,7 +101,9 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
   try {
     for (const { material } of [hatted, child]) {
       assert.ok(material.vertexShader.includes("if(inBed>.5 && (j.x==61 || j.x==64)){"), "awake shoes untouched");
-      assert.ok(material.vertexShader.includes("float lapel=") && material.vertexShader.includes("float tie="), "in-bed collar/tie smoothing");
+      assert.ok(material.vertexShader.includes("float colCap=") && material.vertexShader.includes("float minZ="), "in-bed collar/tie/backpack flattening");
+      assert.ok(material.fragmentShader.includes("vKind==4 ? 1."), "closed eyeballs 100% covered with no dots");
+      assert.ok(material.fragmentShader.includes("*vInk[0]"), "closed lids use face skin tint");
       assert.ok(material.fragmentShader.includes("if(inBed>.5){"), "awake trousers/skirt untouched");
       assert.ok(!material.fragmentShader.includes("c.b>c.r*1.12"), "no Almagro Mara jeans override");
       assert.ok(!material.fragmentShader.includes("stubble"), "no Almagro Julian stubble override");

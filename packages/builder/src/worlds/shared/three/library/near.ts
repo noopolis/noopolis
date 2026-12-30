@@ -137,11 +137,12 @@ export function measureResident(id: string, body: NearBody, tall: boolean): Resi
       if (y < eyeMinY) eyeMinY = y; if (y > eyeMaxY) eyeMaxY = y;
     }
     if (j1 > 127 && j0 <= 127) continue;
-    if (bone === 54 && y < neckY) neckY = y;
+    if (bone === 54 && Math.abs(x) < .07 && z > -.06 && y < neckY) neckY = y;
     if (bone === 61) { footX += Math.abs(x); footN++; }
   }
   const ex = eyeN ? eyeX / eyeN : .032, ey = eyeN ? eyeY / eyeN : (tall ? 1.645 : 1.556), ez = eyeN ? eyeZ / eyeN : (tall ? .1 : .079);
-  const ny = neckY < 8 ? neckY : (tall ? 1.499 : 1.429);
+  const estNeck = ey - (tall ? .150 : .132);
+  const ny = neckY < 8 ? Math.max(estNeck - .025, Math.min(estNeck + .025, neckY)) : estNeck;
   const ratio = Math.max(.9, Math.min(1.08, ny / (tall ? 1.499 : 1.429)));
   return {
     eyeX: ex, eyeY: ey, eyeZ: ez,
