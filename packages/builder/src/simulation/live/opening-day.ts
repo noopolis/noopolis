@@ -129,6 +129,9 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
   const packets = followDay(world, all, nowTick, secondsPerTick);
   const byCohort = groupBy(packets.filter((packet) => !packet.cohort.outing), (packet) => packet.cohort.id);
   const counted = world.navigation?.["flow_demand"] !== undefined;
+  const latency = Math.max(0, ...Object.values(world.instruments ?? {})
+    .filter((item) => item?.["kind"] === "route_planner")
+    .map((item) => minutes(item["latency"] ?? "0m")));
   let walked = 0;
   const walks: UnderWay["walks"] = {}, rides = new Map<string, UnderWay["rides"][number]>();
   for (const [id, packets] of byCohort) {
@@ -144,7 +147,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
       const name = n ? partName(id, n) : id, count = n ? Math.min(left - group, Math.round(people(part) / cohort.count! * cohort.count!)) : left;
       if (count < group) continue;
       left -= count;
-      cohorts[name] = partOf(cohort, part, count, n, now, perTick);
+      cohorts[name] = partOf(cohort, part, count, n, now, perTick, kept.length === 1 && !folded.length, latency);
       from.set(name, id);
       for (const packet of part) carry(packet, name);
     }
@@ -200,7 +203,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
 }
 
 /** The part of a cohort that `packets` stand for, with the goals it has left and tomorrow's. */
-function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n: number, now: number, perTick: number): SimCohort {
+function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n: number, now: number, perTick: number, whole = false, latency = 0): SimCohort {
   const { at, done } = packets[0]!, places: Record<string, number> = {}, first = packets.find((packet) => packet.next)?.next?.goal;
   const span = (read: (packet: Packet) => number | undefined): Window => {
     const values = packets.map(read).filter((value) => value !== undefined).map((value) => value * perTick - now);
@@ -208,19 +211,45 @@ function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n:
   };
   for (const { place } of packets) places[place] = (places[place] ?? 0) + 1;
   const known = typeof at === "string" && cohort.anchors?.[at] !== undefined, going = packets[0]!.next;
-  const goals = cohort.goals!.map((goal, i): Goal => {
-    if (done[i]) return goalFrom(goal, DAY - now);
-    if (i !== first) return goalFrom(goal, -now);
-    // The next goal is written as the minutes people set off for it: that is what the day so far has settled.
-    const rest: Goal = { ...goal }, leaves = span((packet) => packet.next?.leaves), ends = span((packet) => packet.next?.ends);
-    delete rest["by"];
+  const start = known ? at : "opening";
+  const hadWakeGate = !!done[0] && isWakeGate(cohort.goals![0]!, cohort.start as string);
+  let firstLeave: number | undefined;
+  const goals = cohort.goals!.map((goal, i): { goal: Goal; late: number } => {
+    if (done[i]) return { goal: goalFrom(goal, DAY - now), late: 1 };
+    if (i !== first) return { goal: goalFrom(goal, -now), late: 0 };
     const pinned = going!.leaves * perTick <= now || packets[0]!.until !== undefined;
-    return { ...rest, ...(pinned && { at: { [going!.to]: 1 } }), not_before: writtenWindow(leaves), give_up: Math.max(10, minutes(goal["late"] ?? "0m"), Math.round(middle(ends) - middle(leaves))) + "m" };
+    // An unsplit cohort whose departure is still in the future keeps its exact `by` window instead of a finite-packet
+    // sample, and restores its opening wake-up stagger below so planner queries do not fire in lockstep on tick 0.
+    if (!pinned && whole && goal["by"] !== undefined) {
+      firstLeave = span((packet) => packet.next?.leaves)[0];
+      return { goal: goalFrom(goal, -now), late: 0 };
+    }
+    // The next goal is written as the minutes people set off for it: that is what the day so far has settled.
+    // A planner cohort cannot query its route planner until `not_before`, so open it `latency` earlier.
+    const rest: Goal = { ...goal }, leaves = span((packet) => packet.next?.leaves), ends = span((packet) => packet.next?.ends);
+    const lead = packets[0]!.cohort.planner ? latency : 0;
+    const opens: Window = [Math.max(0, leaves[0] - lead), Math.max(0, leaves[1] - lead)];
+    delete rest["by"];
+    return { goal: { ...rest, ...(pinned && { at: { [going!.to]: 1 } }), not_before: writtenWindow(opens), give_up: Math.max(10, minutes(goal["late"] ?? "0m"), Math.round(middle(ends) - middle(opens))) + "m" }, late: 0 };
   });
-  const order = goals.map((goal, i) => ({ goal, late: done[i] ? 1 : 0 })).sort((a, b) => a.late - b.late).map(({ goal }) => goal);
+  const order = goals.sort((a, b) => a.late - b.late).map(({ goal }) => goal);
+  // Restore the opening wake-up stagger only when the first departure is far enough ahead that staggering does not
+  // delay anyone leaving soon, preventing lockstep tick-0 route-planner queries.
+  const wake = hadWakeGate && order[0] ? wakeGate(start, order[0], firstLeave) : undefined;
+  if (wake) order.unshift(wake);
   // A copy: parts that share their lists would fill the session file with references.
-  return structuredClone({ ...cohort, count, ...(n && { seed: partName(cohort.seed ?? "", n) }), start: known ? at : "opening",
+  return structuredClone({ ...cohort, count, ...(n && { seed: partName(cohort.seed ?? "", n) }), start,
     ...(!known && { anchors: { ...cohort.anchors, opening: typeof at === "string" ? { [at]: 1 } : shares(places) } }), goals: order }) as SimCohort;
+}
+
+const isWakeGate = (goal: Goal, start: string): boolean =>
+  goal["at"] === start && goal["not_before"] !== undefined && goal["by"] === undefined && goal["stay"] === undefined && goal["give_up"] === undefined;
+
+function wakeGate(start: string, first: Goal, firstLeave: number | undefined): Goal | undefined {
+  if (first["at"] === start || first["not_before"] !== undefined || first["by"] === undefined) return undefined;
+  if (firstLeave === undefined || firstLeave < 15) return undefined;
+  const end = Math.max(2, Math.min(20, Math.floor(firstLeave - 10)));
+  return { at: start, not_before: writtenWindow([1, end]) };
 }
 
 /** Opens the compiled crowd (`crowd`: its cohort ids) at the session's minute, and names its parts wherever the session names the cohort. */

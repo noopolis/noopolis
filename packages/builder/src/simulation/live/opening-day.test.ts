@@ -72,3 +72,23 @@ test("once most people are at work, a lunch from work leaves from where they sta
   assert.deepEqual(from(6 * 60), ["away", undefined]);
   assert.deepEqual(from(14 * 60 + 30), [undefined, "away"]);
 });
+
+test("opening ahead of departure keeps an unsplit cohort's exact deadline and staggered wake gate", () => {
+  const base = city();
+  base.cohorts!.commuters!.goals![0] = { at: "home", not_before: { uniform: ["00:01", "00:20"] } };
+  const { world } = open(6 * 60, base);
+  const goals = world.cohorts!.commuters!.goals!;
+  assert.equal(goals[0]!["at"], "home");
+  assert.deepEqual(goals[0]!["not_before"], { uniform: ["00:01", "00:20"] });
+  assert.deepEqual(goals[1]!["by"], { uniform: ["02:00", "03:00"] });
+});
+
+test("split planner cohorts open not_before earlier by the route planner's latency", () => {
+  const plain = city(), delayed = city();
+  delayed.instruments = { planner: { kind: "route_planner", latency: "5m" } };
+  const atHome = (world: LiveWorld) => Object.values(open(8 * 60 + 25, world).world.cohorts!).find((c) => c.start === "home")!;
+  const before = (atHome(plain).goals![0]!["not_before"] as { uniform: [string, string] }).uniform;
+  const after = (atHome(delayed).goals![0]!["not_before"] as { uniform: [string, string] }).uniform;
+  const mins = (s: string) => { const [h = 0, m = 0] = s.split(":").map(Number); return h * 60 + m; };
+  assert.ok(mins(after[1]) === mins(before[1]) - 5, `${before} -> ${after}`);
+});
