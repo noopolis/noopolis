@@ -6,7 +6,7 @@ import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { fourfold, NICHES, RAMPS } from "./colosseum-below.ts";
 import { drawBoxes } from "./colosseum-box.ts";
-import { across, ringOf, type Ring } from "./colosseum-place.ts";
+import { across, CLEAR, laid, ringOf, straightBefore, type Ring } from "./colosseum-place.ts";
 import { drawArenaWall } from "./colosseum-podium.ts";
 import {
   AISLES, ARENA_DOORS, axes, BAYS, COLONNADE, CUT_HALF, CUT_ROWS, cuttingAt, cuttingBay, depthOf, GATE, HIGH_WALL, PODIUM, RANKS, rowAt, SAND, SEAT_DOORS, TOP, WALKWAY,
@@ -35,7 +35,6 @@ export function drawColosseumCavea(m: CitySolids, site: ColosseumSite): void {
     drawArenaWall(m, site, i);
     drawWalks(ring);
     DOOR_WALLS.forEach((wall, k) => { drawDoorWall(m, site, i, wall, k < 2 ? MARBLE : CREAM, k < 3 ? [.75, .75, 1, 1] : [.7, .7, .55, .55]); });
-    drawWindow(m, site, i);
     drawColonnade(ring);
   }
   for (const rank of RANKS) for (const bay of AISLES[rank.id]) drawAisle(m, site, rank, bay);
@@ -57,11 +56,13 @@ function drawRows(m: CitySolids, site: ColosseumSite, i: number, ring: Ring, ran
 function edgeIn(door: SeatDoor, bay: number, radius: number, side: number): number {
   return cuttingBay(door, radius, side * (CUT_HALF + .02)) + Math.round((bay - door.bay) / BAYS) * BAYS - bay;
 }
+/** The seats and their fronts in a bay, planks along the row. */
+function seatsAt(site: ColosseumSite, bay: number, { id }: Rank): readonly [Material, Material] { const [nx, nz] = site.outward(bay), [seat, front] = SEATS[id]; return [laid(seat, -nz, nx), laid(front, -nz, nx)]; }
 const reaches = (door: SeatDoor, bay: number, radius: number): boolean => edgeIn(door, bay, radius, -1) < .5 && edgeIn(door, bay, radius, 1) > -.5;
 
 // One row beside a cutting: the seat stops on both sides, under the balustrade.
 function drawCutRow(m: CitySolids, site: ColosseumSite, bay: number, door: SeatDoor, rank: Rank, row: number): void {
-  const [seat, front] = SEATS[rank.id], { radius: r0, height, depth } = rowAt(rank, row), r1 = r0 + depth, high = (rank.height[1] - rank.height[0]) / rank.rows;
+  const [seat, front] = seatsAt(site, bay, rank), { radius: r0, height, depth } = rowAt(rank, row), r1 = r0 + depth, high = (rank.height[1] - rank.height[0]) / rank.rows;
   const light = facing([-site.outward(bay)[0], -site.outward(bay)[1]]);
   for (const side of [-1, 1]) {
     // How much of the row is left at a radius, in bays; the edge of the bay may cross the edge of the cutting between two radii.
@@ -82,9 +83,11 @@ export const DOOR_WALLS = [[WALKWAY.to, WALKWAY.floor, WALKWAY.top], [HIGH_WALL.
 function drawDoorWall(m: CitySolids, site: ColosseumSite, bay: number, [radius, foot, top]: (typeof DOOR_WALLS)[number], paint: Material, shade: readonly number[]): void {
   const [nx, nz] = site.outward(bay), light = facing([-nx, -nz]), d = depthOf(radius), [x0, , z0] = site.at(bay - .5, d, 0), [x1, , z1] = site.at(bay + .5, d, 0);
   // Straight from one end of the bay to the other, as the floor before it: on the arc a slit would open between them.
-  const p = (t: number, h: number): Point3 => [x0 + (x1 - x0) * (t + .5), site.y0 + h / CITY_UNIT, z0 + (z1 - z0) * (t + .5)];
-  const piece = (from: number, to: number, h0: number): void => { if (to - from > 1e-4) m.face([p(from, h0), p(to, h0), p(to, top), p(from, top)], paint, light, shade); };
-  const wide = GATE_HOLE.half / (Math.hypot(x1 - x0, z1 - z0) * CITY_UNIT);
+  const p = (t: number, h: number, deep = 0): Point3 => [x0 + (x1 - x0) * (t + .5) + nx * deep / CITY_UNIT, site.y0 + h / CITY_UNIT, z0 + (z1 - z0) * (t + .5) + nz * deep / CITY_UNIT];
+  // Darker toward its foot, at each height the same in every piece.
+  const dim = (h: number, k: number): number => shade[k]! + (shade[k + 2]! - shade[k]!) * (h - foot) / (top - foot);
+  const piece = (from: number, to: number, h0: number, h1 = top, own = paint): void => { if (to - from > 1e-4) m.face([p(from, h0), p(to, h0), p(to, h1), p(from, h1)], own, light, [dim(h0, 0), dim(h0, 1), dim(h1, 0), dim(h1, 1)]); };
+  const long = Math.hypot(x1 - x0, z1 - z0) * CITY_UNIT, wide = GATE_HOLE.half / long;
   let from = -.5;
   for (const door of SEAT_DOORS) {
     const off = ((door.bay - bay + BAYS * 1.5) % BAYS) - BAYS / 2;
@@ -92,27 +95,30 @@ function drawDoorWall(m: CitySolids, site: ColosseumSite, bay: number, [radius, 
     const [a, b] = [Math.max(-.5, off - wide), Math.min(.5, off + wide)];
     piece(from, a, foot); piece(a, b, foot + GATE_HOLE.high); from = b;
   }
-  piece(from, .5, foot);
+  if (radius !== HIGH_WALL.radius || SEAT_DOORS.some((door) => door.radius === radius && door.bay === bay)) { piece(from, .5, foot); return; }
+  // Windows light the passage behind the high wall, between its doors: one in a bay, let into the wall in a frame of marble.
+  const { half, low, high, frame, deep } = WINDOW, w = half / long, f = (half + frame) / long;
+  piece(from, -f, foot); piece(f, .5, foot); piece(-f, f, foot, low - frame); piece(-f, f, high + frame);
+  /** The four sides of a hole `out` metres wider than the window: from one depth to another, or as wide as to another hole. */
+  const round = (out0: number, deep0: number, out1: number, deep1: number, shade: number): void => {
+    const at = (k: number, out: number, back: number): Point3 => p((k === 1 || k === 2 ? 1 : -1) * (half + out) / long, k > 1 ? high + out : low - out, back);
+    for (let k = 0; k < 4; k++) m.face([at(k, out0, deep0), at((k + 1) % 4, out0, deep0), at((k + 1) % 4, out1, deep1), at(k, out1, deep1)], MARBLE, light * shade * (out0 === out1 ? [.8, .75, .45, .75][k]! : 1));
+  };
+  // Its outer side, a broad band, a step back, a narrow band, and the sides of the hole.
+  round(frame, 0, frame, -CLEAR, 1.1); round(frame, -CLEAR, .1, -CLEAR, 1.12); round(.1, -CLEAR, .1, -.04, 1); round(.1, -.04, 0, -.04, 1.04); round(0, -.04, 0, deep, .95);
+  m.face([p(-w, low, deep), p(w, low, deep), p(w, high, deep), p(-w, high, deep)], DARK, 1);
 }
+/** A window of the high wall: half its width, its heights, how wide its frame is and how far back it is dark, metres. */
+export const WINDOW = { half: .62, low: 27.6, high: 29.4, frame: .32, deep: .4 } as const;
 
 function drawWalks(ring: Ring): void {
   const second = RANKS[2]!, third = RANKS[3]!;
   ring(WALKWAY.to, WALKWAY.top, second.radius[0], WALKWAY.top, MARBLE);
   ring(HIGH_WALL.radius - .35, HIGH_WALL.top - .7, HIGH_WALL.radius - .35, HIGH_WALL.top, MARBLE);
-  ring(HIGH_WALL.radius, HIGH_WALL.top - .7, HIGH_WALL.radius - .35, HIGH_WALL.top - .7, MARBLE_SHADE, .6);
+  // The ledge rests on a sloping moulding: a level underside flickers for an eye at its height.
+  ring(HIGH_WALL.radius, HIGH_WALL.top - .95, HIGH_WALL.radius - .35, HIGH_WALL.top - .7, MARBLE_SHADE, .75);
   ring(HIGH_WALL.radius - .35, HIGH_WALL.top, third.radius[0], HIGH_WALL.top, MARBLE);
   ring(COLONNADE.wall, COLONNADE.floor, RANKS[4]!.radius[0], COLONNADE.floor, STONE);
-}
-
-// Windows light the passage behind the high wall, between its doors: one in a bay, in a frame of marble.
-function drawWindow(m: CitySolids, site: ColosseumSite, bay: number): void {
-  if (SEAT_DOORS.some((door) => door.radius === HIGH_WALL.radius && door.bay === bay)) return;
-  const plate = (half: number, h0: number, h1: number, out: number, paint: Material, light: number): void => {
-    const p = (side: number, h: number): Point3 => across(site, bay, side * half, HIGH_WALL.radius - out, h);
-    m.face([p(-1, h0), p(1, h0), p(1, h1), p(-1, h1)], paint, light);
-  };
-  plate(.95, 27.3, 29.7, .04, MARBLE_SHADE, 1);
-  plate(.62, 27.6, 29.35, .07, DARK, 1);
 }
 
 // What the columns carry (colosseum-plain.ts, colosseum-stones.ts), the planks they stand before, and the roof.
@@ -139,30 +145,40 @@ export function aisleSteps(rank: Rank, bay: number): readonly { readonly r0: num
 }
 /** Steps half as high as a seat, in the rows of one bay. */
 function drawAisle(m: CitySolids, site: ColosseumSite, rank: Rank, bay: number): void {
-  const [paint, front] = SEATS[rank.id], high = (rank.height[1] - rank.height[0]) / rank.rows;
+  const [paint, front] = seatsAt(site, bay, rank);
   for (const { r0, r1: radius, h0, h1 } of aisleSteps(rank, bay)) {
-    const height = h0 + high, depth = (radius - r0) * 2, p = (side: number, r: number, h: number): Point3 => across(site, bay, side * AISLE_HALF, r, h);
+    const p = (side: number, r: number, h: number): Point3 => across(site, bay, side * AISLE_HALF, r, h);
     m.face([p(-1, r0, h0), p(1, r0, h0), p(1, r0, h1), p(-1, r0, h1)], front, .8);
     m.face([p(-1, r0, h1), p(1, r0, h1), p(1, radius, h1), p(-1, radius, h1)], paint, .9);
-    m.face([p(-1, radius, height + .012), p(1, radius, height + .012), p(1, radius + depth * .5, height + .012), p(-1, radius + depth * .5, height + .012)], paint, .86);
   }
 }
 
 // The sand over its boards, the trapdoors of the lifts in it, and the doors in the wall round it.
 /** The sand and its trapdoors are the first corners of the model: a show with ships leaves them out. */
-export const SAND_CORNERS = 3 * BAYS + 6 * (fourfold(NICHES).length + fourfold(RAMPS).length);
+export const SAND_CORNERS = 3 * BAYS + 30 * (fourfold(NICHES).length + fourfold(RAMPS).length);
 function drawArena(m: CitySolids, site: ColosseumSite): void {
   const rim = Array.from({ length: BAYS }, (_, i): Point3 => site.at(i, depthOf(PODIUM.front), SAND)), middle = site.put(0, 0, SAND);
   for (let i = 0; i < BAYS; i++) m.face([middle, rim[i]!, rim[(i + 1) % BAYS]!], SAND_PAINT, .98, [1, .93, .93]);
-  const hatch = (u: number, v: number, w: number, d: number): void =>
-    m.face([site.put(u - w, v - d, SAND + .02), site.put(u + w, v - d, SAND + .02), site.put(u + w, v + d, SAND + .02), site.put(u - w, v + d, SAND + .02)], BOARD, .93);
+  // A trapdoor stands a hand over the sand, which is swept up against it.
+  const hatch = (u: number, v: number, w: number, d: number): void => {
+    const corner = (k: number, out: number, h: number): Point3 => site.put(u + (k === 1 || k === 2 ? 1 : -1) * (w + out), v + (k > 1 ? 1 : -1) * (d + out), SAND + h);
+    m.face([0, 1, 2, 3].map((k) => corner(k, 0, CLEAR)), BOARD, .93);
+    for (let k = 0; k < 4; k++) m.face([corner(k, .3, 0), corner((k + 1) % 4, .3, 0), corner((k + 1) % 4, 0, CLEAR), corner(k, 0, CLEAR)], SAND_PAINT, .92);
+  };
   for (const [u, v] of fourfold(NICHES)) hatch(u, v, .55, .55);
   for (const [u, v] of fourfold(RAMPS)) hatch(u, v, 1.55, 1);
-  for (const bay of [...ARENA_DOORS, GATE.dead, GATE.parade]) {
-    const gate = bay === GATE.dead || bay === GATE.parade, half = gate ? 1.5 : .55, high = gate ? 3.4 : 2, face = PODIUM.front - (gate ? .18 : bay % 20 === 0 ? .53 : .12);
-    const p = (s: number, h: number, out = 0): Point3 => across(site, bay, s, face - out, SAND + h);
-    m.face([p(-half - .25, 0), p(half + .25, 0), p(half + .25, high + .3), p(-half - .25, high + .3)], MARBLE_SHADE, 1);
-    m.face([p(-half, 0, .04), p(half, 0, .04), p(half, high, .04), p(-half, high, .04)], gate ? DARK : WOOD_SHADE, .8);
+  // The two doors under the boxes are let into those (colosseum-box.ts).
+  for (const bay of [...ARENA_DOORS.filter((door) => door !== GATE.emperor && door !== GATE.giver), GATE.dead, GATE.parade]) {
+    const gate = bay === GATE.dead || bay === GATE.parade, half = gate ? 1.5 : .55, high = gate ? 3.4 : 2, wide = half + .25;
+    // Clear of the wall, which runs straight from bay to bay, and of the stones at its foot, a tenth of a metre before it.
+    const face = PODIUM.front - straightBefore(site, bay, PODIUM.front, wide) - .1 - CLEAR, p = (s: number, h: number, out = 0): Point3 => across(site, bay, s, face - out, SAND + h);
+    m.face([p(-wide, 0), p(wide, 0), p(wide, high + .3), p(-wide, high + .3)], MARBLE_SHADE, 1);
+    m.face([p(-half, 0, CLEAR), p(half, 0, CLEAR), p(half, high, CLEAR), p(-half, high, CLEAR)], gate ? DARK : WOOD_SHADE, .8);
+    for (const s of [-half, half]) m.face([p(s, 0), p(s, 0, CLEAR), p(s, high, CLEAR), p(s, high)], MARBLE_SHADE, .7);
+    m.face([p(-half, high), p(half, high), p(half, high, CLEAR), p(-half, high, CLEAR)], MARBLE_SHADE, .9);
+    // Its own sides, back to the wall.
+    for (const s of [-wide, wide]) m.face([p(s, 0), p(s, 0, -.3), p(s, high + .3, -.3), p(s, high + .3)], MARBLE_SHADE, .8);
+    m.face([p(-wide, high + .3), p(wide, high + .3), p(wide, high + .3, -.3), p(-wide, high + .3, -.3)], MARBLE_SHADE, 1);
   }
 }
 

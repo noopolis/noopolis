@@ -8,7 +8,11 @@ export const ancientFinishId = {
 export type GardenFinish = `garden${string}` & keyof typeof ancientFinishId;
 export type AncientFinish = Exclude<keyof typeof ancientFinishId, GardenFinish>;
 export type AncientPalette = Readonly<Record<string, AncientFinish | AncientPaint>>;
-export interface AncientPaint { hex: string; emissive: false; finish: AncientFinish }
+/** `way`: the grain runs that way over the ground, in steps of `WAYS` round; without it along the axes of the city. */
+export interface AncientPaint { hex: string; emissive: false; finish: AncientFinish; way?: number }
+export const WAYS = 256;
+/** A paint whose grain runs along `x`, `z`. */
+export const grained = (paint: AncientPaint, x: number, z: number): AncientPaint => ({ ...paint, way: Math.round((Math.atan2(z, x) / (2 * Math.PI) + 1) * WAYS) % WAYS });
 export const ancientPaint = (finish: AncientFinish, hex: string): AncientPaint => ({ finish, hex, emissive: false });
 export type AncientPart = "wall" | "facing" | "column" | "floor" | "roof" | "dado" | "trim" | "door" | "fitting";
 export interface BuildingFinishes {
