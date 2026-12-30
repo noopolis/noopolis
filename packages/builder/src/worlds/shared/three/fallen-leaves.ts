@@ -1,6 +1,7 @@
 // The leaves that lie under the trees of the Detailed look in autumn: on the paving, in the tree pits and on the edge of
 // the water. A small map around the eye says how many lie at a place and in what colour; the ground shader
-// (ground-shader.ts) draws them one by one near the eye and as their mean colour farther away.
+// (ground-shader.ts) draws them one by one near the eye and as their mean colour farther away. In the other months the map
+// tells where the grass is thin: in the shade beside the trunks.
 import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three";
 import type { TreeFrame } from "./tree-field.ts";
 
@@ -16,17 +17,16 @@ export function fallenShare(day: number): number {
   return d1 === d0 ? s1 : s0 + (s1 - s0) * (day - d0) / (d1 - d0);
 }
 
-/** What lies around `eye`: red, green, blue and how much, a byte each, `SIDE` cells a side; null when nothing does. */
-export function fallenMap({ source, instances, day }: Pick<TreeFrame, "source" | "instances" | "day">, west: number, north: number): Uint8Array | null {
-  const share = fallenShare(day);
-  if (!share) return null;
+/** What lies around the eye: red, green, blue and how much, a byte each, `SIDE` cells a side. Without leaves: the shade. */
+export function fallenMap({ source, instances, day }: Pick<TreeFrame, "source" | "instances" | "day">, west: number, north: number): Uint8Array {
+  const leaves = fallenShare(day), share = leaves || 1;
   const sum = new Float32Array(SIDE * SIDE * 4);
   for (const { box: [l, r, n, f], own, trees } of source.cells) {
     if (own || r < west || l > west + WIDE || f < north || n > north + WIDE) continue;
     for (const tree of trees) {
       const at = tree * source.stride, red = instances[at + LEAF]!, green = instances[at + LEAF + 1]!, bare = instances[at + STAGE] === 0;
       // An evergreen and a tree that is still green have dropped nothing.
-      if (!bare && red < green * .9) continue;
+      if (leaves && !bare && red < green * .9) continue;
       const x = (instances[at]! - west) / CELL, z = (instances[at + 2]! - north) / CELL, reach = Math.max(2, .68 * instances[at + HEIGHT]! * instances[at + WIDTH]! / CELL);
       for (let j = Math.max(0, Math.ceil(z - reach)); j <= Math.min(SIDE - 1, z + reach); j++) for (let i = Math.max(0, Math.ceil(x - reach)); i <= Math.min(SIDE - 1, x + reach); i++) {
         const away = Math.hypot(i - x, j - z) / reach;
@@ -54,13 +54,12 @@ export class FallenLeaves {
   /** `eye` stands on x and z; without one, or without trees, nothing lies there. */
   update(frame: TreeFrame | null | undefined, eye: readonly number[] | undefined): void {
     const at = this.uniforms.fallenAt;
-    if (!frame || !eye || !fallenShare(frame.day)) { at.value = [0, 0, 1 / WIDE, 0]; this.drawn = null; return; }
+    if (!frame || !eye) { at.value = [0, 0, 1 / WIDE, 0]; this.drawn = null; return; }
     const snap = (v: number): number => Math.round(v / MOVE) * MOVE - WIDE / 2, west = snap(eye[0]!), north = snap(eye[2]!);
     if (this.drawn === frame.instances && at.value[0] === west && at.value[1] === north) return;
     this.drawn = frame.instances;
     const map = fallenMap(frame, west, north);
-    at.value = [west, north, 1 / WIDE, map ? 1 : 0];
-    if (!map) return;
+    at.value = [west, north, 1 / WIDE, fallenShare(frame.day) ? 1 : 2];
     const texture = this.uniforms.fallenMap.value ??= Object.assign(new DataTexture(null, SIDE, SIDE, RGBAFormat, UnsignedByteType), { minFilter: LinearFilter, magFilter: LinearFilter });
     texture.image = { data: map, width: SIDE, height: SIDE };
     texture.needsUpdate = true;
@@ -74,7 +73,7 @@ uniform vec4 fallenAt;
 // The fallen leaves at p: their colour and their cover.
 vec4 fallenLeaves(vec2 p,float px,float code){
   vec2 at=(p-fallenAt.xy)*fallenAt.z;
-  if(fallenAt.w<.5||max(abs(at.x-.5),abs(at.y-.5))>.499) return vec4(0.);
+  if(abs(fallenAt.w-1.)>.5||max(abs(at.x-.5),abs(at.y-.5))>.499) return vec4(0.);
   vec4 lies=textureLod(fallenMap,at,0.);
   if(lies.a<.01) return vec4(0.);
   vec2 g=p*2.4;
@@ -122,6 +121,33 @@ export const pitEarthChunk = `vec3 pitEarth(vec3 c,vec2 p,float px){
     vec3 green=mix(vec3(.10,.13,.06),vec3(.27,.31,.15),smoothstep(.3,.75,blade));
     green=mix(dot(green,vec3(.3,.59,.11))*vec3(1.15,1.02,.72),green,.45+.55*seasonGreen);
     c=mix(c,green,grows*mix(.5,smoothstep(.3,.5,blade+.3*grows-.12),near));
+  }
+  return c;
+}
+`;
+
+/** The lawns of parks and yards: blades and tufts near the eye, moss, daisies, and bare earth in the shade of the trees. */
+export const lawnChunk = `vec3 lawnGround(vec3 c,vec2 p,float px){
+  vec2 g=p*2.4,at=(p-fallenAt.xy)*fallenAt.z;
+  float w=px*2.4,near=1.-smoothstep(.012,.06,w),broad=noise(g*.33)*.6+noise(g*1.3+7.)*.4,tuft=noise(g*5.3)*.55+noise(g*14.)*.45;
+  c=mix(dot(c,vec3(.3,.59,.11))*vec3(1.03,1.03,.62),c,.6);
+  c*=mix(vec3(.82,.88,.74),vec3(1.2,1.12,1.),smoothstep(.2,.8,broad))*mix(1.,.62+.76*tuft,1.-smoothstep(.05,.25,w));
+  float way=noise(g*1.1)*9.;
+  vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
+  float blade=noise(q*vec2(24.,130.))*.55+noise(q.yx*vec2(28.,110.)+7.)*.45;
+  c*=mix(vec3(1.),mix(vec3(.5,.56,.46),vec3(1.5,1.44,1.3),smoothstep(.25,.78,blade)),near);
+  // Moss where it is damp, straw where it is dry.
+  c=mix(c,c*vec3(1.12,1.,.6),.7*smoothstep(.62,.74,noise(g*.8+41.)));
+  c=mix(c,dot(c,vec3(.33))*vec3(1.5,1.3,.78),.55*smoothstep(.6,.8,noise(g*2.3+17.)*.6+blade*.4*near));
+  // The shade of a tree and its roots leave little of the grass beside the trunk.
+  float shade=fallenAt.w>1.5&&max(abs(at.x-.5),abs(at.y-.5))<.499 ? textureLod(fallenMap,at,0.).a : 0.;
+  float worn=smoothstep(.62,.86,.62*shade+.3*noise(g*1.7+3.)+.2*tuft)+.7*smoothstep(.76,.84,noise(g*.55+23.)*.8+.2*tuft);
+  vec3 earth=vec3(.31,.255,.18)*(.66+.42*tuft+.3*near*(noise(g*55.)-.5));
+  c=mix(c,earth,clamp(worn,0.,1.)*mix(.7,1.-.6*smoothstep(.55,.7,blade),near));
+  if(near>0.&&seasonGreen>.8&&noise(g*.45+61.)>.5){
+    vec2 cell=floor(g/.13),off=fract(g/.13)-.5-.6*(vec2(hash(cell+2.),hash(cell+4.))-.5);
+    float far=length(off)*.13;
+    if(hash(cell+8.)>.9&&worn<.3) c=mix(c,far<.0035 ? vec3(.75,.58,.12) : vec3(.86,.86,.82),near*(1.-smoothstep(.009,.009+w,far)));
   }
   return c;
 }

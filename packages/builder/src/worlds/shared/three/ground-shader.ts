@@ -6,7 +6,7 @@
 
 import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts"; import { pompeiiGroundChunk } from "./pompeii-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
-import { fallenLeavesChunk, pitEarthChunk } from "./fallen-leaves.ts";
+import { fallenLeavesChunk, lawnChunk, pitEarthChunk } from "./fallen-leaves.ts";
 import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -136,7 +136,7 @@ vec3 basoli(vec2 p,float s){
   }
   return vec3(id,(sqrt(d2)-sqrt(d1))*.5*s);
 }
-${detailed ? fallenLeavesChunk + pitEarthChunk : ""}
+${detailed ? fallenLeavesChunk + pitEarthChunk + lawnChunk : ""}
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
@@ -228,7 +228,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   }
 #ifndef ANCIENT_ONLY
   else if(code<2.5){
-    float blades=noise(vec2(u.x*40.,u.y*6.));c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
+    ${detailed ? "c=lawnGround(c,p,px);" : "float blades=noise(vec2(u.x*40.,u.y*6.));c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);"}
     if(seasonGreen<.999){float gl=dot(c,vec3(.299,.587,.114));c=mix(vec3(gl*.92+.014,gl*.87+.008,gl*.74),c,seasonGreen);}
   }else if(code<3.5){
     float plants=smoothstep(.45,.62,noise(p*5.)+.25*fine);
