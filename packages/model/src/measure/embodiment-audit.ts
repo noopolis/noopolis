@@ -6,6 +6,7 @@ import type { BehaviorTrace, BodySpan, SpeechEvent, StateEvent } from "./behavio
 
 type Issue = { clock: string; agent: string; place: string; summary: string };
 type Point = Pick<Issue, "clock" | "agent" | "place"> & { t: number; seq?: number };
+const homeAreas = new Set(["living room", "bathroom", "bedroom", "kitchen"]);
 const same = (a: Point, b: Point) => a.agent === b.agent && a.t === b.t;
 
 /** Frames settle after the tools for a tick. A departure or falling asleep *after* speaking is legitimate. */
@@ -85,10 +86,12 @@ export function embodimentAudit(trace: BehaviorTrace) {
     const other = transfer.kind === "hand" ? transfer.to : transfer.kind === "take" ? transfer.from : "";
     if (check(transfer, transfer.place, "", "transfer")) checked++;
     if (!other) {
-      const area = householdSurfaceArea(transfer.spot ?? "");
+      const area = homeAreas.has(transfer.spot) ? transfer.spot : householdSurfaceArea(transfer.spot ?? "");
       const actor = frame(transfer.agent, transfer.t), where = actor?.zone ?? actor?.room;
+      // Surface names such as "counter" also exist in shops. Home rooms or a
+      // household item ID give this check its context. Include ordinary groceries.
       if (area && where && where !== "open room" && area !== where && !settledLater(transfer)
-          && /^(?:placed|entry)\//.test(transfer.itemId ?? "")) {
+          && (homeAreas.has(where) || /^(?:placed|entry)\//.test(transfer.itemId ?? ""))) {
         errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
           summary: "transfer at " + transfer.spot + " while body was in " + where });
       }

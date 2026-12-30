@@ -65,8 +65,11 @@ export function receivedCosts(trace: BehaviorTrace, history: History, transfers:
   type Group = { t: number; clock: string; place: string; agent: string; recipient: string; items: Line[] };
   const groups = new Map<string, Group>();
   for (const b of history) {
-    const start = b.steps[0], r = b.steps.find(s => s.kind === "received");
-    if (!r || !start || start.kind !== "purchased" || start.agent === r.agent || invalid(transfers, r.transferId ?? "")) continue;
+    const start = b.steps[0];
+    if (!start || start.kind !== "purchased") continue;
+    // A buyer may put the bag down and collect it again before handing it over.
+    const r = b.steps.find(s => s.kind === "received" && s.agent !== start.agent);
+    if (!r || invalid(transfers, r.transferId ?? "")) continue;
     const offer = transfers.records.find(d => d.receiptSeq === r.seq && d.agent === start.agent && d.receivedBy === r.agent);
     if (!offer) continue;
     const { t, clock, agent, place } = offer, recipient = r.agent;

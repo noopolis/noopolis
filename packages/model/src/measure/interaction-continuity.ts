@@ -4,6 +4,18 @@ import type { BehaviorTrace, SpeechEvent, TransferEvent } from "./behavior-types
 import { portableEvidence } from "./portable-evidence.ts";
 import { traceStart } from "./activity-evidence.ts";
 
+/** Direct offers are held by the giver. Both participants must stay put.
+ * The simulation expires these on clock-minute changes, not elapsed seconds.
+ * A deposited object has neither restriction. */
+function staleOffer(trace: BehaviorTrace, source: TransferEvent, take: TransferEvent) {
+  if (source.kind !== "hand") return false;
+  if (source.agent === take.agent || take.t < source.t || Math.floor(take.t / 60) - Math.floor(source.t / 60) > 2) return true;
+  return trace.state.some(move => (move.agent === source.agent || move.agent === take.agent)
+    && (move.kind === "spot" || move.kind === "arrive")
+    && (move.t > source.t || move.t === source.t && move.seq !== undefined && move.seq > source.seq)
+    && (move.t < take.t || move.t === take.t && move.seq !== undefined && move.seq < take.seq));
+}
+
 /** An item leaving someone's hands is not proof another person received it.
  * Earlier recordings have no transfer ids. Pair those only when there is a unique compatible source. */
 export function transferEvidence(trace: BehaviorTrace) {
@@ -27,7 +39,7 @@ export function transferEvidence(trace: BehaviorTrace) {
     const possible = sources.filter(s => !receipts.has(s) && (row.transferId ? row.transferId === s.transferId : !s.transferId)
       && s.forAgent === row.forAgent && s.itemId === row.itemId && (s.count ?? 1) === (row.count ?? 1) && s.item === row.item && (!row.place || !s.place || row.place === s.place)
       && (row.from ? s.kind === "hand" && s.agent === row.from && s.to === row.agent
-        : s.kind === "leave-item" && s.spot === row.spot));
+        : s.kind === "leave-item" && s.spot === row.spot) && !staleOffer(trace, s, row));
     const match = possible.length === 1 ? possible[0] : undefined;
     if (match) receipts.set(match, row);
     else if (row.transferId) inconsistent.push(row);

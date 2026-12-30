@@ -87,3 +87,15 @@ rules:
   expect(missing).toMatchObject({ records: [], errors: [], unknown: 1 });
   expect(auditBehavior(record([{ ...money, count: 10 }])).transfers.cash.errors).toHaveLength(1);
 });
+
+it("keeps a verified expense when the buyer retrieves the deposit before a direct handoff", () => {
+  const back = { ...take, agent: "shopper" };
+  const offer = { ...drop, tick: 20, kind: "hand", to: "pat", transferId: "coffee-handoff" };
+  const pickup = { ...offer, tick: 23, kind: "take", agent: "pat", from: "shopper", to: "" };
+  const history = [...sale, drop, back, offer];
+  expect(audit(...history).receivedCosts).toEqual([]);
+  expect(audit(...history, pickup).receivedCosts).toMatchObject([
+    { agent: "shopper", recipient: "pat", clock: "00:00:20", sum: 9, items: [{ item: "coffee", receivedAt: "00:00:23" }] },
+  ]);
+  expect(audit(...history, { ...pickup, transferId: "other" }).receivedCosts).toEqual([]);
+});

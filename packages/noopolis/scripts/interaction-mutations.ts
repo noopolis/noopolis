@@ -127,6 +127,44 @@ const edits: Edit[] = [
     }
     return false;
   } },
+  { name: "expose the next line before receipt without listing its ID", gate: "prompt-delivery", change(t) {
+    for (const line of t.speech) {
+      if (!line.line || !line.to || !line.seq || (line.estimatedSpeechSec ?? 0) <= 1 || line.heardBy?.[line.to] !== "clear") continue;
+      const as = line.receipts?.[line.to]?.as;
+      const prompt = t.sense.find(w => w.agent === line.to && w.heardLines?.includes(line.line ?? ""));
+      if (!as || !prompt || !line.text || t.speech.some(s => s !== line && s.agent === line.agent && s.text === line.text)) continue;
+      t.sense.push({ ...prompt, heardLines: [], t: line.t, seq: line.seq + 0.5, clock: line.clock, text: as + " said: “" + line.text + "”" });
+      t.sense.sort((a, b) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0));
+      return true;
+    }
+    return false;
+  } },
+  { name: "move away between an offer and its receipt", gate: "physical-transfer", change(t) {
+    for (const offer of t.transfers ?? []) {
+      if (offer.kind !== "hand" || !offer.transferId) continue;
+      const take = t.transfers?.find(e => e.transferId === offer.transferId && e.kind === "take" && e.t > offer.t);
+      if (!take) continue;
+      t.state.push({ kind: "spot", t: offer.t, clock: offer.clock, seq: offer.seq + 0.5, agent: take.agent,
+        place: offer.place, room: "hall", spot: "hall", dwellSec: 0, activity: "" });
+      t.state.sort((a, b) => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0));
+      return true;
+    }
+    return false;
+  } },
+  { name: "relocate a deposit and receipt to a different home room", gate: "body-consistency", change(t) {
+    for (const drop of t.transfers ?? []) {
+      if (drop.kind !== "leave-item" || !drop.transferId || !drop.spot || drop.itemId?.startsWith("placed/")) continue;
+      const take = t.transfers?.find(e => e.transferId === drop.transferId && e.kind === "take" && !e.from);
+      if (!take || t.state.some(s => s.agent === take.agent && s.t === take.t && (s.seq ?? 0) > take.seq)) continue;
+      const tick = (take.t - (t.startSec ?? 0)) / (t.simSecondsPerTick ?? 1);
+      const span = t.body?.spans.find(s => s.agent === take.agent && s.begin <= tick && tick < s.end);
+      const area = span?.zone ?? span?.room;
+      if (area !== "kitchen" && area !== "living room") continue;
+      drop.spot = take.spot = area === "kitchen" ? "doorway" : "table";
+      return true;
+    }
+    return false;
+  } },
   { name: "remove giver at direct receipt", gate: "body-consistency", change(t) {
     const take = t.transfers?.find(e => e.kind === "take" && e.from && e.place && !t.state.some(s =>
       s.agent === e.from && s.t === e.t && ["go", "arrive", "spot", "sleep"].includes(s.kind)));

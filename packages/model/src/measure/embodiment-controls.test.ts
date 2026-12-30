@@ -82,3 +82,17 @@ describe("controls from observer review", () => {
     expect(auditBehavior(travel([{ ...span, end: 2 }], 2)).embodiment.unseenTravel).toEqual([]);
   });
 });
+
+it("checks reach for groceries on home surfaces while keeping a shop counter distinct", () => {
+  const put = at(3, "leave-item", { item: "lentils", spot: "table", transferId: "a" });
+  const take = at(6, "take", { item: "lentils", spot: "table", transferId: "a", agent: "q" });
+  const b = body({ agent: "q", room: "living room" });
+  const wrong = auditBehavior(record([put, take], [body(), b]));
+  expect(wrong.embodiment.errors).toMatchObject([{ agent: "q", summary: "transfer at table while body was in living room" }]);
+  const late = at(6, "spot", { agent: "q", spot: "living room", room: "living room" });
+  expect(auditBehavior(record([put, take, late], [body(), b])).embodiment.errors).toEqual([]);
+  const shop = at(3, "leave-item", { item: "lentils", spot: "counter", place: "shop", room: "checkout" });
+  const visit = record([at(1, "arrive", { place: "shop", room: "checkout" }), shop],
+    [body({ end: 1 }), body({ begin: 1, place: "shop", room: "checkout" })]);
+  expect(auditBehavior(visit).embodiment.errors).toEqual([]);
+});
