@@ -5,10 +5,11 @@
 import { cityById } from "../layout/city-registry.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
-import { Front, frontOf, hasPart, SHADER_GRID, Stucco, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import { Front, frontOf, hasPart, Pane, paneOf, SHADER_GRID, Stucco, type FrontGrid } from "../layout/surveyed-fronts.ts";
 import { drawPassageArches } from "./city-backdrop-arch.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { at, columns, frameOf, ledge, type Frame } from "./city-backdrop-front-frame.ts";
+import { drawHungBalconies } from "./city-backdrop-hung-balconies.ts";
 import { drawOpenFront, isOpenFront } from "./city-backdrop-open-front.ts";
 import { drawPalaceFront } from "./city-backdrop-palace.ts";
 import type { Point2 } from "../layout/street-path-types.ts";
@@ -83,13 +84,14 @@ export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: Dress
   if (facades && isOpenFront(shell)) return drawOpenFront(sink, facades, shell as WallShell, exposed, under);
   // A front a photo has shown has the parts of the photo, any other what its kind of house mostly has.
   if (frontOf(shell.front ?? 0) === Front.palace) return drawPalaceFront(sink, shell, exposed, under);
-  const seen = shell.front ?? 0, { stucco } = shell, slab = frontOf(seen) === Front.slab, known = !!seen || stucco !== undefined || shell.building.front === Front.none;
-  const old = stucco === undefined ? !known || frontOf(seen) === Front.old : hasPart(stucco, Stucco.cornice);
+  const seen = shell.front ?? 0, { stucco } = shell, hung = shell.building.balconies, slab = frontOf(seen) === Front.slab, known = !!seen || stucco !== undefined || shell.building.front === Front.none;
+  const old = stucco === undefined ? !known || frontOf(seen) === Front.old || hasPart(paneOf(seen), Pane.cornice) : hasPart(stucco, Stucco.cornice);
   const kind = known ? (slab ? "platte" : "altbau") : frontKind(cityId, shell.building);
+  const rows: Rows = shell.grid ?? SHADER_GRID;
+  if (hung) drawHungBalconies(sink, shell, exposed, hung, rows, under);
   const front = [...exposed].filter((e) => e.length >= 2.4).sort((x, y) => y.length - x.length)[0];
   if (!kind || !front) return;
   const eave = typeof under === "number" ? under : under(front);
-  const rows: Rows = shell.grid ?? SHADER_GRID;
   if (eave - shell.floor < rows.ground + 2 * rows.storey) return;
   if (known && !slab && !old && !hasPart(seen, Front.balconies | Front.bays)) return;
   const f = frameOf(front), { bay, count } = columns(shell, front), h = hashOf(shell.seed + 5);
@@ -99,7 +101,7 @@ export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: Dress
     if (count < 3) return;
     const cols = count >= 6 && (h & 1) ? [1, count - 2] : [Math.floor(count / 2)];
     if (facades && hasPart(seen, Front.bays)) bayWindows(sink, facades, f, rows, shell as WallShell, eave, bay, count >= 6 ? [1, count - 2] : [Math.floor(count / 2)]);
-    if (!known || hasPart(seen, Front.balconies)) balconies(sink, f, rows, shell.floor, eave, bay, cols);
+    if (!hung && (!known || hasPart(seen, Front.balconies))) balconies(sink, f, rows, shell.floor, eave, bay, cols);
     return;
   }
   if (count < 4 || (known && !hasPart(seen, Front.balconies))) return;

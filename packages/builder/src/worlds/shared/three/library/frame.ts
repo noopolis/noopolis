@@ -20,7 +20,7 @@ export interface Choice {
 }
 
 /** On a bike whose saddle is high or low, behind the box of a cargo bike, or on a scooter. */
-export type Ride = "ride" | "ridelow" | "ridebox" | "scooter";
+export type Ride = "ride" | "ridelow" | "upright" | "uprightlow" | "ridebox" | "scooter";
 /** What a spectator does on a row of the Colosseum. */
 export type Watch = "clap" | "lean" | "raise" | "up" | "upclap" | "rise";
 export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit" | "type" | Ride | Watch;

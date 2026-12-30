@@ -111,6 +111,9 @@ export class TileOcclusion {
     });
   }
 
+  /** The same vertical facade edges for reflections, without retaining any more of the tile. */
+  walls(tile: MapTile): Float32Array | undefined { return this.held.get(tile)?.quads; }
+
   begin(frame: SceneFrame, disabled: boolean): void {
     this.active = null;
     this.enabled = !disabled;
