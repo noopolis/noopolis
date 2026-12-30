@@ -1,7 +1,7 @@
 // The show with ships of the year 80, in a chunk of its own that is fetched when a visitor first starts it: what stands in
 // the arena at this second, the water in it, and everybody of the show. It runs on real seconds and ends by itself.
 import { citySolids, type SceneCamera } from "../../../shared/layout/index.ts";
-import { asMesh, type CityMesh, type OwnDraw, type TrafficItem } from "../../../shared/three/index.ts";
+import { asMesh, type CityMesh, type Figure, type OwnDraw, type TrafficItem } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { depthOf, PODIUM, SAND, type ColosseumSite } from "../layout/colosseum-plan.ts";
 import { basinWater, drawBasin, drawBoards } from "../layout/colosseum-ships-basin.ts";
@@ -20,8 +20,8 @@ export interface ShipsScene {
 }
 export interface ShipsShow {
   at(t: number): ShipsScene;
-  /** Its people, and its boats where `own` cannot draw them yet; `covered`: the awning is out. */
-  people(camera: SceneCamera, t: number, covered: boolean): readonly TrafficItem[];
+  /** Its people in the bodies of the house, `dressed` while those are drawn, else as plain items, and its boats where `own` cannot draw them yet; `covered`: the awning is out. */
+  people(camera: SceneCamera, t: number, covered: boolean, dressed: boolean): { readonly items: readonly TrafficItem[]; readonly crew: readonly Figure[] };
   /** The boats and the water for near eyes. */
   readonly own: OwnDraw;
   /** How loudly the house takes part, 0 to 1. */
@@ -49,7 +49,7 @@ export function shipsShow(site: ColosseumSite): ShipsShow {
       if (boards?.step !== step) boards = { step, mesh: made((m) => { drawBoards(m, site, step / STEPS); }) };
       return { meshes: step < STEPS ? [basin, boards.mesh] : [basin], groundCut: { cavity, ...(level !== undefined && !fleet.ready && { pool: { vertices: water, lift: level / CITY_UNIT, clear: clearAt(level - BASIN) } }) } };
     },
-    people: (camera, t, covered) => drawFleets(site, camera, t, fleet, covered ? 1 : 0),
+    people: (camera, t, covered, dressed) => drawFleets(site, camera, t, fleet, covered ? 1 : 0, dressed),
     own: fleet,
     thrill: (t) => thrill(t, STRIKES),
   };
