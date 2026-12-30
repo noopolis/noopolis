@@ -63,7 +63,7 @@ export function realRoofs(cityId: string): RealRoofs {
         ...roofed,
         refines: plain.tiles,
         onRefined: () => {
-          delete (refined as { refines?: typeof plain.tiles }).refines;
+          delete (refined as { refines?: Backdrop["tiles"] }).refines;
           delete (refined as { onRefined?: () => void }).onRefined;
           if (scene.plainBackdrop) plain = undefined;
           if (dressed && renderLook() === "detailed") leaveOut(scene, true);
