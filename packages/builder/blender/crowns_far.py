@@ -17,8 +17,8 @@ def limbs(n, p, r, thin, M, scale, D, N):
                 g = np.ix_(yy, xx); win = D[g] > z; tone = (.62 + .34 * np.clip((xx - x) / w, -1, 1))[None].repeat(len(yy), 0)
                 D[g] = np.where(win, z, D[g]); G[g] = np.where(win, tone, G[g])
     return G
-def sheet(form, seeds, leaves, cell=128, K=4):
-    N = cell * K; tex, twig = mips(spray.sheet_of(leaves, 5, **form["twig"])), mips(spray.sheet_of(leaves, 5, bare=True, **ELM["twig"])); out = np.zeros((cell * 4, cell * 4, 4)); k = 0
+def sheet(form, seeds, leaves, dress="twig", cell=128, K=4):
+    N = cell * K; tex, twig = mips(spray.sheet_of(leaves, 5, **form[dress])), mips(spray.sheet_of(leaves, 5, bare=True, **ELM["twig"])); out = np.zeros((cell * 4, cell * 4, 4)); k = 0
     # bare twigs are thinner than a point: lower their cut
     twig = [np.dstack([t[..., :3], np.where(t[..., 3] > max(.1, .5 - .09 * i), 1, 0)]) for i, t in enumerate(twig)]
     for seed in seeds:
@@ -29,9 +29,9 @@ def sheet(form, seeds, leaves, cell=128, K=4):
             right = np.array([e[2], 0, -e[0]]) if view < 4 else np.array([1., 0, 0]); up = np.array([0, 1., 0]) if view < 4 else np.array([0, 0, -1.]); s = N / top
             def M(q): q = np.atleast_2d(q); return np.stack([N / 2 + q @ right * s / WIDE, (N - q @ up * s) if view < 4 else (N / 2 - q @ up * s / WIDE), 60 - q @ e, np.ones(len(q))], 1)
             D = np.full((N, N), 1e9); G = np.full((N, N, 4), -1.); raster(Q, uv, None, M, N, N, tex, D, G); L = G[..., 3] >= 0
-            Dw = D.copy(); wood = limbs(n, p, r, .0165, M, s, Dw, N); seen = (wood > 0) & (Dw < D) ; leaf = L & ~seen
+            Dw = D.copy(); wood = limbs(n, p, r, form.get("thin", .0165), M, s, Dw, N); seen = (wood > 0) & (Dw < D) ; leaf = L & ~seen
             tone = np.where(leaf, G[..., 2] * 2 * np.clip(o[np.maximum(G[..., 3], 0).astype(int)] * 1.75, 0, 1.4), 0)
-            Db = np.full((N, N), 1e9); Gb = np.full((N, N, 4), -1.); raster(Q, uv, None, M, N, N, twig, Db, Gb); bare = np.where(Gb[..., 3] >= 0, .55, 0); w2 = limbs(n, p, r, .0165, M, s, np.full((N, N), 1e9), N); bare = np.maximum(bare, w2)
+            Db = np.full((N, N), 1e9); Gb = np.full((N, N, 4), -1.); raster(Q, uv, None, M, N, N, twig, Db, Gb); bare = np.where(Gb[..., 3] >= 0, .55, 0); w2 = limbs(n, p, r, form.get("thin", .0165), M, s, np.full((N, N), 1e9), N); bare = np.maximum(bare, w2)
             box = lambda v: v.reshape(cell, K, cell, K).mean((1, 3)); al = box(leaf.astype(float)); y0, x0 = k // 4 * cell, k % 4 * cell
             out[y0:y0 + cell, x0:x0 + cell] = np.dstack([box(bare), box(np.where(seen, wood, 0)), np.where(al > .01, box(tone) / np.maximum(al, .01), .5) * .5, al]); k += 1
     return np.clip(out, 0, 1)
