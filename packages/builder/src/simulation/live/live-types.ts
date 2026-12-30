@@ -6,10 +6,10 @@ import type { CivicDecision, Civics, CompiledCrowdGroup, CouncilHearing, Resolve
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
   LiveFidelity, LiveSeekState, SessionTrafficCycleMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
-  SessionTransitHubMeta, SessionTransitLineMeta,
+  SessionTransitHubMeta, SessionTransitLineMeta, ThroughFlow,
 } from "../../worlds/contract/index.ts";
 import type { FootObservation, FrameAgent, FrameVehicle, UnderWay } from "./live-motion-types.ts";
-export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState };
+export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState, ThroughFlow };
 export type { FootObservation, FootSegment, FrameAgent, FrameVehicle, Journey, Pose } from "./live-motion-types.ts";
 
 // The six levels every forecast writes, and the climate generator's fog, gusts, deck, front and shower cells.
@@ -265,13 +265,18 @@ export interface SessionSettings {
   crowdGroups?: CompiledCrowdGroup[];
   /** The homes (places marked as homes) the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
   crowdHomes?: string[];
-  /** The crowd's trips that were under way when the session opens (opening-riders.ts). */
+  /** The tick the crowd came in at, on a session that began to play without it: the crowd's day stands open at that
+   *  minute, and the frames before it have no crowd. Absent, the crowd is there from the first tick. */
+  crowdFrom?: number;
+  /** The crowd's trips that were under way when the crowd comes in (opening-riders.ts). */
   underWay?: UnderWay;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
   trafficRoad?: SessionTrafficRoadMeta;
   trafficCycle?: SessionTrafficCycleMeta;
   trafficDriveSide?: "left" | "right";
+  /** The vehicles of each profile that drive in each hour of the day, residents and through traffic together. */
+  vehiclesByHour?: Record<string, number[]>;
   [key: string]: unknown;
 }
 
@@ -310,6 +315,9 @@ export interface SessionInput {
   transmissionsBefore?: string[];
   groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
+  /** With `settings.crowdFrom` on an open-ended session: what differs on the days after the first, whose crowd is there
+   *  from their start (inputForPass). */
+  laterDays?: Partial<Omit<SessionInput, "laterDays" | "settings">> & { settings?: Partial<SessionSettings> };
 }
 
 // One step of a live session: the frame the scene draws and what the engines reported for it.

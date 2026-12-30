@@ -77,6 +77,14 @@ describe("who somebody is", () => {
     expect(seen).toBeGreaterThan(300);
     expect(fair.reduce((all, v) => all + v, 0) / fair.length).toBeGreaterThan(.2);
   });
+  it("keeps the light ginger hair brown in daylight", () => {
+    const id = "cycle.12355.13", c = choose(id, data.persons);
+    expect(personOf(id, false).palette[1]).toBe(0xb4572a);
+    const [r, g, b] = c.person.hair.map((v, i) => v * 4 * ((c.inks[1] >> 8 * i & 255) / 255) ** 2) as [number, number, number];
+    expect(r).toBeLessThan(.10);
+    expect(r).toBeGreaterThan(g * 2);
+    expect(b).toBeLessThan(g * .5);
+  });
   it("gives the old grey or white hair, not brown", () => {
     const old = ids.filter((id) => personOf(id, false).age === "elder").map((id) => choose(id, data.persons)).filter((c) => c.inks[1] !== packInk([1, 1, 1]));
     const hair = old.map((c) => c.person.hair.map((v, i) => v * 4 * ((c.inks[1] >> 8 * i & 255) / 255) ** 2) as [number, number, number]);

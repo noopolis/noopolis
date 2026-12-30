@@ -53,7 +53,9 @@ export interface CrowdPlaceArea {
   readonly benches?: readonly { x: number; y: number; z: number; heading: number }[];
   /** Seats people of the place may take; with a `shell` the seat stands in the house of a closed bowl (`BleacherSeat`). */
   readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number; readonly shell?: unknown }[];
-  // Optional walkable polygon for tilted ancient squares so spots cover the full plaza instead of an axis box.
+  /** Solid objects, water and planting at a person's actual position, after leaving the group centre. */
+  readonly obstructed?: (x: number, z: number) => boolean;
+  // Walkable polygon of a square or courtyard.
   readonly ring?: readonly Point2[];
   /** How much higher than `y` the ground lies at a spot of a square on a slope. */
   readonly rise?: (x: number, z: number) => number;

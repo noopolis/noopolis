@@ -9,6 +9,7 @@ import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CitySurveyTile, SurveyObjectKind, SurveyUse } from "../layout/city-map-survey.ts";
 import type { CrowdWalkIndex, WalkPolyline } from "../layout/street-crowd-index.ts";
 import { CrowdRoom, type CrowdGround } from "../layout/street-crowd-room.ts";
+import { findCityById } from "../layout/city-registry.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { underStone } from "../three/berlin-stone-models.ts";
 import { berlinBridgeSites } from "../three/berlin-viaduct-runs.ts";
@@ -71,7 +72,23 @@ function brickOf(map: CityMap): (x: number, z: number) => boolean {
 const stone = thingCells(STONE);
 const step: [number, number] = [0, 0], HEADROOM = metres(2.4);
 
-function groundOf(city: string, map: CityMap): CrowdGround {
+type Ground = CrowdGround & { onSquare(x: number, z: number): boolean };
+const grounds = new WeakMap<object, Ground>();
+function groundFor(scene: object, city: string): Ground {
+  let ground = grounds.get(scene);
+  if (!ground) grounds.set(scene, ground = groundOf(city, cityMap(city)));
+  return ground;
+}
+
+/** Squares share the walks' obstacles, but grass and garden paths are open to visitors. */
+export function squareObstacles(scene: { readonly mapCity?: string | undefined }): ((x: number, z: number) => boolean) | undefined {
+  const city = scene.mapCity;
+  if (!city || findCityById(city)?.definition.era === "ancient") return undefined;
+  let ground: Ground | undefined;
+  return (x, z) => (ground ??= groundFor(scene, city)).onSquare(x, z);
+}
+
+function groundOf(city: string, map: CityMap): Ground {
   const obstacles = new SidewalkObstacles([], Object.create(map, { rails: { value: map.rails.filter((rail) => !(rail.flags & WAY_BRIDGE)) } }) as CityMap);
   const closed = boxCells(map.cover.filter((cover) => CLOSED.has(cover.kind)), (cover) => cover.box, 24);
   const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind] ? [[f.at[0], f.at[1], metres(FURNITURE[f.kind] + BODY)]] : []);
@@ -95,6 +112,10 @@ function groundOf(city: string, map: CityMap): CrowdGround {
   const wall = (x: number, z: number): boolean => house(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
   return {
     wall,
+    onSquare(x, z) {
+      return obstacles.inBuilding(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z) || brick(x, z) || underStone(city, [x, z], BODY)
+        || this.thing(x, z) || closed(x, z).some((c) => c.kind === "flowerbed" && ringsHold(c.rings, x, z));
+    },
     house: (x, z) => house(x, z) || (city === "berlin" && hits(stone(x, z), x, z)),
     blocked(x, z, strip) {
       const tile = surveyGround(city, x, z);
@@ -136,7 +157,7 @@ export function crowdRoom(city: { readonly mapCity?: string | undefined }): (ind
   let room: CrowdRoom | undefined, of: CrowdWalkIndex | undefined;
   return (index) => {
     if (!city.mapCity) return undefined;
-    if (of !== index) [room, of] = [new CrowdRoom(index, groundOf(city.mapCity, cityMap(city.mapCity))), index];
+    if (of !== index) [room, of] = [new CrowdRoom(index, groundFor(city, city.mapCity)), index];
     return room;
   };
 }

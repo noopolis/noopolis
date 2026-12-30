@@ -7,7 +7,8 @@ The finished people of the Detailed look: 39 scanned adults, each with its own w
 - `pack.ts` reads a file. `choice.ts` picks the person, clothes colours and things for an id; it only reads traits the simulation already gives, and changes a skin by 1.6 times at most.
 - `cast.ts` keeps who is whom. Who comes near enough to be told apart beside their double (6 m) takes the next best person, and keeps it.
 - `figure.ts` turns a walker, a waiting person or a rider into a pose. `crowd.ts` draws everybody, one draw call per body size.
-- `split.ts` takes the figures out of a frame. A named agent wears the library in the street, on a ride and in the open floors for what it has a motion for; on a bike, at the wheel and with a character of their own they keep their figure. Their sex follows their profile, else their name (`core/given-names.ts`). `crown.ts` tells where their name stands.
+- `split.ts` takes the figures out of a frame. A named agent wears the library in the street, on a ride, on a bike or scooter and in the open floors for what it has a motion for; at the wheel and with a character of their own they keep their figure. Riders have the hands on the grips and the feet on the pedals, and whoever sits at a desk with a keyboard types. Their sex follows their profile, else their name (`core/given-names.ts`). `crown.ts` tells where their name stands.
+- `child.ts` makes the children who walk with their families in the crowd out of seven of the adults when the file is in: smaller, with a larger head and a rounder face, in the same clothes and motions. Nothing is loaded for them. Children at rest, on seats and in rooms keep their figure.
 - `frame.ts` holds what a frame hands over; it imports nothing that draws.
 - `gate.ts` says in which cities and looks they are worn. Until the file is in, all people stay as they were.
 
