@@ -37,3 +37,10 @@ it("stops before a repetition and refuses to infer which of two identical answer
   expect(inspect(...rows, reminder, repetition, pair)).toMatchObject({ reminders: 1, withQuestion: 0 });
   expect(inspect({ ...repetition, tick: 1 }, ...rows, reminder)).toMatchObject({ ambiguous: 1, reminders: 0 });
 });
+
+it("a subsequent directed statement blocks a question even if the statement has no usable receipt", () => {
+  const extra = { ...q, line: "other", tick: 3, text: "I can check later." };
+  const sample = (to: string) => inspect(q, heard, { ...extra, to }, got, reply, back, now, reminder);
+  expect(sample("b").reminders).toBe(0);
+  expect(sample("c").reminders).toBe(1);
+});

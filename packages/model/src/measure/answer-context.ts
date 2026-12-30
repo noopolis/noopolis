@@ -1,4 +1,4 @@
-import type { BehaviorTrace } from "./behavior-types.ts";
+import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 
 /** Inspect literal answer reminders, leaving the person's other memory
@@ -9,12 +9,15 @@ export function answerContext(trace: BehaviorTrace, prompts: ReturnType<typeof p
   const shown = new Map(prompts.rows.filter(r => r.status === "verified").map(r => [JSON.stringify([r.line, r.agent]), r]));
   const rows = [];
   let eligible = 0, ambiguous = 0;
-  for (const [i, a] of lines.entries()) {
+  const lastDirected = new Map<string, SpeechEvent>();
+  for (const a of lines) {
     const agent = a.to, to = a.agent, name = agent && a.receipts?.[agent]?.as;
-    if (!agent || !to || agent === to || !name || !a.line || !a.place || !a.text || a.text.length > 145
+    if (!agent || !to || agent === to || !a.place) continue;
+    lastDirected.set(JSON.stringify([to, agent, a.place]), a);
+    if (!name || !a.line || !a.text || a.text.length > 145
       || a.heardBy?.[agent] !== "clear" || a.receipts?.[agent]?.invalid) continue;
     const seen = shown.get(JSON.stringify([a.line, agent]));
-    const q = lines.slice(0, i).findLast(s => s.agent === agent && s.to === to && s.place === a.place);
+    const q = lastDirected.get(JSON.stringify([agent, to, a.place]));
     if (!seen || !q?.line || !/[?？]/u.test(q.text) || q.text.length > 160 || !links.get(a.line)?.includes(q.line)
       || q.heardBy?.[to] !== "clear" || a.t - q.t > 30 || a.t < q.t) continue;
     eligible++;
