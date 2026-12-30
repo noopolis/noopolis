@@ -102,6 +102,13 @@ describe("stops beside the buses and trams", () => {
     assert.deepEqual(hidden, []);
   });
 
+  test("berlin: the surveyed streets were baked with the stops as they stand now", () => {
+    const survey = JSON.parse(readFileSync(new URL("../../../../../../registry/cities/berlin/street.json", import.meta.url), "utf8")) as { stops: string[] };
+    const now = new Set(resolveRealTransitStops(cityMap("berlin"), resolveCityTransit(berlinSociety())!, RESIDENT_SCALE).stops.map(({ key }) => key));
+    assert.ok(survey.stops.length > 60);
+    assert.deepEqual(survey.stops.filter((key) => !now.has(key)), [], "a stop drawn twice: bake the survey again (city-map-bake-survey.ts)");
+  });
+
   test("baked stop placements reproduce fresh solving identically for every real-transit city", () => {
     for (const city of BAKED_CITIES) {
       const map = cityMap(city), network = resolveCityTransit(registryDocument("society/" + city));
