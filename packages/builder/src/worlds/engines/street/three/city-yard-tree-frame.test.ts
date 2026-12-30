@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { TreeSource } from "../../../shared/three/tree-field.ts";
+import type { TreeSource } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 
 const asked = vi.hoisted(() => vi.fn(() => undefined));
