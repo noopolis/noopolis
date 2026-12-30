@@ -12,8 +12,8 @@ const columns = `import csv,io,sys
 reader=csv.DictReader(io.TextIOWrapper(sys.stdin.buffer, encoding='utf-8-sig', newline=''),strict=True)
 for r in reader:
     assert None not in r and r["all_noun_classes"] is not None
-    if r["verb_class"] in ("0","1"):
-        print(*[r[k] for k in ["participant_id","video_id","start_timestamp","stop_timestamp","verb_class","noun_class"]],sep="\\t")
+    if r["verb_class"] in ("0","1","60"):
+        print(*[r[k] for k in ["participant_id","video_id","start_timestamp","stop_timestamp","verb_class","noun_class"]],int(r["noun"]=="water"),int(r["noun"] in ("coffee","tea","mate")),sep="\\t")
 `;
 
 function millis(value: string) {
@@ -27,16 +27,29 @@ function read(split: "train" | "validation") {
   const source = load(root + "EPIC_100_" + split + ".csv", 20_000_000);
   const output = execFileSync("python3", ["-c", columns], { input: source, encoding: "utf8", maxBuffer: 8_000_000 });
   return output.trim().split("\n").map(row => {
-    const [person, agent, begin, finish, verb, item] = row.split("\t");
+    const [person, agent, begin, finish, verb, item, water, named] = row.split("\t");
     assert(person && /^P\d+$/.test(person) && agent && agent.startsWith(person + "_") && begin && finish);
-    assert((verb === "0" || verb === "1") && item && /^\d+$/.test(item));
+    assert((verb === "0" || verb === "1" || verb === "60") && item && /^\d+$/.test(item));
     const start = millis(begin), end = millis(finish);
-    return { person, agent, start, end, kind: verb === "0" ? "take" as const : "put" as const, item };
+    const base = { person, agent, start, end, item };
+    if (verb === "60") return { ...base, kind: "drink" as const, water: water === "1", named: named === "1" };
+    return { ...base, kind: verb === "0" ? "take" as const : "put" as const };
   });
 }
 type Move = ReturnType<typeof read>[number];
 
-function stats(input: readonly Move[]) {
+// Class 60 spans a labelled action. It need not cover an entire serving.
+function drinking(input: readonly Move[]) {
+  const episodes = input.filter(x => x.kind === "drink").filter(x => x.end > x.start);
+  const ms = episodes.map(e => e.end - e.start).sort((a, b) => a - b);
+  const bins = [1, 2, 5, 10].map(seconds => ms.filter(x => x <= seconds * 1000).length);
+  return { n: episodes.length, people: new Set(episodes.map(x => x.person)).size, videos: new Set(episodes.map(x => x.agent)).size,
+    water: episodes.filter(x => x.water).length, teaCoffeeMate: episodes.filter(x => x.named).length,
+    atMost1_2_5_10Seconds: bins, percentilesMs: [10, 50, 90].map(p => ms[Math.floor(p * ms.length / 100)] ?? null) };
+}
+
+function stats(entries: readonly Move[]) {
+  const input = entries.filter(e => e.kind !== "drink");
   const lines = input.filter(x => x.end > x.start);
   assert(lines.length > 1000);
   function at(which: "start" | "end", offsetMs: number) {
@@ -49,11 +62,11 @@ function stats(input: readonly Move[]) {
       sameNounClass: groups.filter(x => x.sameLabel).length,
       highMixed: high.filter(x => x.mixed).length, highSameNounClass: high.filter(x => x.sameLabel).length };
   }
-  const durations = (kind: Move["kind"]) => {
+  const durations = (kind: "take" | "put") => {
     const ms = lines.filter(x => x.kind === kind).map(x => x.end - x.start).sort((a, b) => a - b);
     return { n: ms.length, percentilesMs: [10, 50, 90].map(p => ms[Math.floor(p * ms.length / 100)]) };
   };
-  return { people: new Set(lines.map(x => x.person)).size, videos: new Set(lines.map(x => x.agent)).size,
+  return { drink: drinking(entries), people: new Set(lines.map(x => x.person)).size, videos: new Set(lines.map(x => x.agent)).size,
     excluded: input.length - lines.length, moves: lines.length, take: durations("take"), put: durations("put"),
     boundaries: [at("start", 0), at("end", 0), at("start", 500), at("end", 500)] };
 }
