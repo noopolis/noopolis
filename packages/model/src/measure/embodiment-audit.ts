@@ -122,6 +122,19 @@ export function embodimentAudit(trace: BehaviorTrace) {
         summary: "direct transfer across areas " + actor.zone + " and " + giver.zone + " with " + other });
     }
   }
+  // Only completed voluntary commands. A queued text that *arrives* during
+  // sleep has no command here. The sleep command itself logs after its effect.
+  for (const row of trace.action) {
+    if (!row.ok || !row.outcomeSource || (row.outcomeSource === "inferred" && row.result === "You are asleep.")) continue;
+    const body = frame(row.agent, row.t);
+    if (!body) continue;
+    const transitions = atTick.get(row.t)?.filter(e => same(e, row) && e.kind === "sleep") ?? [];
+    if (transitions.some(s => (s.seq ?? -1) > (row.seq ?? 0))) continue;
+    if (row.verb === "use" && transitions.length && /\b(?:fall asleep|lie down for a nap)\b/i.test(row.result)) continue;
+    checked++;
+    if (!body.sleeping || errors.some(e => same(e, row) && /asleep/.test(e.summary))) continue;
+    errors.push({ t: row.t, agent: row.agent, clock: row.clock, place: row.place, summary: "completed " + row.verb + " while asleep" });
+  }
   const open = new Map<string, StateEvent>();
   const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "unexpected-arrival" | "censored") => {
     let observedSec = 0, walkingSec = 0, advancingSec = 0, staticSec = 0, longestStaticSec = 0, measuredSec = 0;

@@ -85,6 +85,14 @@ const edits: Edit[] = [
     }
     return false;
   } },
+  { name: "complete a read while asleep", gate: "body-consistency", change(t) {
+    const span = t.body?.spans.find(s => s.sleeping && s.end - s.begin > 2);
+    const example = t.action.find(a => a.outcomeSource);
+    if (!span || !example || t.startSec === undefined || !t.simSecondsPerTick) return false;
+    t.action.push({ ...example, verb: "read", agent: span.agent, t: t.startSec + (span.begin + 1) * t.simSecondsPerTick,
+      place: span.place, room: span.room, result: "Read the room.", ok: true, outcomeSource: "explicit" });
+    return true;
+  } },
   { name: "listener asleep inside a complete sentence", gate: "body-consistency", change(t) {
     if (!t.body || t.startSec === undefined || !t.simSecondsPerTick) return false;
     for (const line of t.speech) {

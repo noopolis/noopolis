@@ -124,7 +124,6 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     };
 
   const say: Handler = async (params) => {
-      if (world.sleeping(agentId)) return "You are asleep.";
       const on = str(params, "on").toLowerCase();
       if (!on) { const stale = options.staleSay?.(agentId); if (stale) return stale; }
       const said = str(params, "text");
@@ -343,13 +342,20 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const act = async (call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> => {
       const { verb, ...params } = call;
       const round = options.modelRound?.();
+      const place = world.placeOf(agentId)?.id, room = world.roomOf(agentId), spot = me().spot;
+      // The previous command in this batch can have put the actor to bed.
+      // Reject the attempt without a new wake or a false successful read.
+      if (world.sleeping(agentId)) {
+        const result = "You are asleep.";
+        world.log("verb", { agent: agentId, verb, params, result, ok: false, place, room, spot, ...(round !== undefined && { round }) });
+        return { text: result };
+      }
       // Only defer precomposed speech in the very same response. A later response has seen the
       // outcome and can acknowledge it, joke about it, change plans or say exactly the same thing.
       if (verb === "say" && round !== undefined && round === failedRound) {
         world.log("reconsider", { agent: agentId, round });
         return { text: REVIEW_SPEECH };
       }
-      const place = world.placeOf(agentId)?.id, room = world.roomOf(agentId), spot = me().spot;
       const start = world.record.length;
       const result = await handlers[verb](params);
       const effects = world.record.slice(start).filter(e => e.agent === agentId);

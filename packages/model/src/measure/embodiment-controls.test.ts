@@ -132,3 +132,16 @@ it("does not invent a missing actor when the household itself owns a pantry entr
   expect(trace.mind.some(e => e.agent === "flat")).toBe(true);
   expect(auditBehavior(trace).activity.incompleteActors).toEqual([]);
 });
+
+it("catches successful tools while sleeping, preserving rejected calls and the transition into sleep", () => {
+  const verb = (verb: string, ok = true) => at(2, "verb", { verb, ok, result: ok ? "Done." : "You are asleep." });
+  const sleeps = [body({ end: 2 }), body({ begin: 2, sleeping: true })];
+  const fall = [verb("read"), at(2, "sleep"), at(2, "verb", {
+    verb: "use", ok: true, params: { thing: "bed", action: "nap" }, result: "You lie down for a nap.",
+  })];
+  const check = (...events: ReturnType<typeof at>[]) => auditBehavior(record([...fall, ...events], sleeps)).embodiment.errors;
+  expect(check(verb("go", false), verb("read", false), at(4, "phone", { text: "Auto-send", to: "q" }))).toEqual([]);
+  for (const name of ["say", "take", "leave", "read", "go", "hand", "wait", "use"]) {
+    expect(check(verb(name))).toMatchObject([{ agent: "p", t: 2, summary: expect.stringContaining(name + " while asleep") }]);
+  }
+});
