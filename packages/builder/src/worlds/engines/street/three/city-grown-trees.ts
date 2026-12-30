@@ -46,6 +46,9 @@ const HEIGHTS = [5.2, 8.6, 13.5, 21, 29] as const;
 /** The height in metres for which a tree of `metres` is built: no leaf is then a third larger or smaller than its kind's. */
 export const grownHeight = (metres: number): number => HEIGHTS.find((h, i) => metres < Math.sqrt(h * (HEIGHTS[i + 1] ?? Infinity))) ?? HEIGHTS[4];
 
+// How much more leaf a crown wears than the file's twigs cover: photos show a dense crown with small gaps.
+// Only as far as it has twigs for it, for a leaf does not grow.
+const DENSE = 1.35;
 export interface Step { share: number; bough: boolean; thinnest: number; sides: readonly [number, number, number] }
 // The share of the twigs of its file that a tree wears at most in this step. Past it they grow, and the crown keeps its cover.
 const CLOSE: Step = { share: 1, bough: false, thinnest: 0, sides: [14, 6, 3] };
@@ -72,6 +75,7 @@ export function grownModel(tree: GrownTree, kind: string, stage: GrownStage, clo
     lowest = Math.min(lowest, t[i + 1]!, t[i + 1]! + t[i + 4]! * t[i + 9]!);
   }
   const usual = Math.sqrt(area / all), own = blooming || stage === "bare";
+  if (!own && stage !== "young") area *= Math.min(DENSE, Math.max(1, all / (area * (metres / (look.bough ?? look.leaves)[1]) ** 2)));
   // Flowers and bare twigs are drawn at the size the file gives them.
   const dress = own ? { picture: blooming ? look.flowers! : BARE, count: Math.floor(all * (close ? .9 : .33)), long: usual * (close ? 1 : 1.55) } : twigsOf(look, step, stage, metres, area, all);
   const count = stage === "sparse" && !blooming ? Math.floor(dress.count * .45) : dress.count, grow = dress.long / usual;

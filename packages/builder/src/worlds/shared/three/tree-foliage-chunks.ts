@@ -30,6 +30,7 @@ void foliageLight(vec2 turn){
   float r=length(q);
   if(r>1.) q/=r;
   float a=dot(sun,sun), b=dot(q,sun), c=min(0.,dot(q,q)-1.);
+  farAt=vec4(crownPlace+vec3(0.,.35,0.),0.);
   crown=vec3(exp(-.11*(-b+sqrt(max(0.,b*b-a*c)))/a*crownSpan.z),-color.r,fract(-color.r*913.7+dot(itemAtScale.xz,vec2(3.7,9.1))));
 }
 // A far tree is a picture of itself: a sheet of 4 by 4 holds four sides and the view from above of each variant. The
@@ -62,7 +63,17 @@ vec4 foliageAt(vec2 at,vec4 mask){
     float most=max(dot(right,right),dot(up,up)), level=.5*log2(max(1.,most));
     // A twig seen along its flat side would draw its leaves out into strokes: it thins out instead.
     float turned=abs(right.x*up.y-right.y*up.x)/max(most,1.e-6);
-    if(picture.a<(mask.z<.5 ? max(.14,.36-.09*level) : .5+.5*smoothstep(.55,.2,turned))) discard;
+    float cut=.5+.5*smoothstep(.55,.2,turned);
+#ifndef TREE_DEPTH
+    // Farther away the leaves of the picture melt into one patch: there each point or two is a leaf again, or a gap.
+    float small=.5*log2(max(1.,min(dot(right,right),dot(up,up)))), far=smoothstep(1.,2.6,small), fine=exp2(floor(small)+1.);
+    if(mask.z>.5 && far>0.){
+      float a=crownHash(floor(at*512./fine)+mask.y), b=crownHash(floor(at*256./fine)+mask.y+7.), leaf_=mix(a,b,fract(small));
+      cut+=far*.62*(leaf_-.5);
+      picture.b*=1.+far*.8*(fract(leaf_*7.31)-.5);
+    }
+#endif
+    if(picture.a<(mask.z<.5 ? max(.14,.36-.09*level) : cut)) discard;
   }
   return picture;
 }`;
@@ -74,14 +85,16 @@ float leafGreen(vec3 paint){ return clamp(1.5+(paint.g-paint.r)*14.,0.,1.); }
 vec3 leafInk(vec3 paint){
   vec3 ink=crownInk(paint);
   float own=crown.z, turning=(1.-leafGreen(paint))*(1.-petal(paint));
-  ink=mix(ink,dot(ink,vec3(.3,.59,.11))*mix(vec3(.8,1.12,.5),vec3(1.14,.92,.55),step(.5,own)),turning*smoothstep(.28,.5,abs(own-.5)));
+  ink=mix(ink,dot(ink,vec3(.3,.59,.11))*mix(vec3(.93,1.05,.46),vec3(1.14,.92,.55),step(.5,own)),turning*smoothstep(.28,.5,abs(own-.5)));
   // Petals are thin: a cluster is brighter than leaves, and the blue sky does not turn it lilac.
   return ink*mix(vec3(1.02,1.,1.15),vec3(1.22,1.15,1.1),petal(paint))*(1.+vec3(.07,.07,.05)*(own-.5));
 }
 // One look at the shadow picture is enough for a leaf: nobody sees the edge of a shadow on it.
-float leafShadow(){
+float leafShadow(vec2 lean){
   if(sunShadowParams.x<.5) return 1.;
   highp vec3 at=sunShadowCoord.xyz*.5+.5;
+  // Each leaf looks beside its place: the points of the picture would show as strips across a whole twig.
+  at.xy+=sunShadowParams.y*(2.6*lean+1.3*(vec2(crownHash(floor(world.xy*17.)),crownHash(floor(world.zy*17.)+5.))*2.-1.));
   if(min(min(at.x,at.y),min(1.-at.x,1.-at.y))<=.002 || at.z<=0. || at.z>=1.) return 1.;
   return step(at.z-sunShadowParams.w*sunBiasScale*.87,texture(sunShadowMap,at.xy).r);
 }
@@ -93,11 +106,12 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   bool wood=mask.x>3.5;
   if(wood) paint=mix(fresh,paint,picture.a);
   // Light reaches the bottom of a furrow from its sides: it is dark, never black.
-  if(wood) tone=.24+.76*tone;
-  vec3 n=wood ? normalize(crown) : flat_;
+  if(wood) tone=.5+.5*tone;
+  // A crown takes the light as one round body, and its leaves roughen it. A flat twig of one tone would show as a patch.
+  vec3 n=wood ? normalize(crown) : normalize(.55*flat_+normalize(farAt.xyz)+.001);
   vec3 side=normalize(cross(wood ? vec3(.02,1.,.01) : vec3(.31,.9,.2),n)), up=cross(n,side);
   n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
-  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.43+1.55*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
+  float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.6+1.4*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
   // A tree with white bark still has dark twigs.
   vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5-.3*paleBark(paint))*(wood ? .95*tone : .75-.52*paleBark(paint)) : leafInk(paint)*tone;
@@ -107,9 +121,9 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   vec3 c=sunShadeWithN(ink*sky*(wood || twig || petal(paint)>.5 ? vec3(1.) : mix(vec3(.98,1.,.76),vec3(.97,1.03,.83),leafGreen(paint))),0.,1.,n);
   if(sunShadowParams.x<-.5) return c;
   sunShadowSoft=0.;
-  float lit=mix(1.,(wood ? sunShadowAt(max(d,0.)) : leafShadow()),sunGrade.x)*left;
+  float lit=mix(1.,(wood ? sunShadowAt(max(d,0.)) : leafShadow(lean)),sunGrade.x)*left;
   // A leaf lit from behind glows yellow-green: the light has passed through it.
-  vec3 through=wood || twig ? vec3(0.) : ink*(petal(paint)>.5 ? vec3(1.35) : mix(vec3(2.05,1.75,.85),vec3(1.92,2.,1.2),leafGreen(paint)))*max(-d,0.);
+  vec3 through=wood || twig ? vec3(0.) : ink*(petal(paint)>.5 ? vec3(1.35) : mix(vec3(1.62,1.3,.8),vec3(1.4,1.5,1.),leafGreen(paint)))*max(-d,0.);
   return c+sunToneGrade(sunColor*sunGrade.w*lit*(ink*max(d,0.)+through));
 }
 // The light on the picture of a far tree: the mean of what its near leaves send on.

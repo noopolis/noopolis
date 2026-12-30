@@ -110,18 +110,18 @@ vec4 fallenLeaves(vec2 p,float px,float code){
 /** The earth of a tree pit: crumbs and small stones, moss, and tufts of grass and weeds that nobody pulls. */
 export const pitEarthChunk = `vec3 pitEarth(vec3 c,vec2 p,float px){
   vec2 g=p*2.4;
-  float w=px*2.4,near=1.-smoothstep(.01,.04,w),clod=noise(g*9.)*.6+noise(g*27.)*.4;
+  float w=px*2.4,near=1.-smoothstep(.025,.1,w),clod=noise(g*9.)*.6+noise(g*27.)*.4;
   c*=.62+.7*clod+(.5*hash(floor(g*110.))-.25)*near;
   float stone=hash(floor(g*34.)+5.);
   c=mix(c,vec3(.42,.40,.36)*(.7+.5*hash(floor(g*34.)+9.)),step(.93,stone)*near*.8);
-  float grows=smoothstep(.50,.66,noise(g*1.35+31.)*.65+noise(g*4.1)*.35);
+  float grows=smoothstep(.56,.74,noise(g*1.35+31.)*.5+noise(g*5.3)*.5);
   if(grows>.01){
     float way=noise(g*2.2)*6.3;
     vec2 q=vec2(cos(way)*g.x-sin(way)*g.y,sin(way)*g.x+cos(way)*g.y);
     float blade=mix(.5,noise(q*vec2(26.,120.))*.6+noise(q.yx*vec2(31.,105.)+7.)*.4,near);
-    vec3 green=mix(vec3(.15,.20,.07),vec3(.36,.42,.17),smoothstep(.3,.75,blade));
+    vec3 green=mix(vec3(.10,.13,.06),vec3(.27,.31,.15),smoothstep(.3,.75,blade));
     green=mix(dot(green,vec3(.3,.59,.11))*vec3(1.15,1.02,.72),green,.45+.55*seasonGreen);
-    c=mix(c,green,grows*mix(.75,smoothstep(.22,.42,blade+.35*grows-.12),near));
+    c=mix(c,green,grows*mix(.5,smoothstep(.3,.5,blade+.3*grows-.12),near));
   }
   return c;
 }
