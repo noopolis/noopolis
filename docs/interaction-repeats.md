@@ -258,3 +258,24 @@ Using the common household roster, 14,842 of 454,725 seconds with an awake pair 
 | Neither shown active or approaching | 866 | 55 | 977 | 456 |
 
 The original two versions may have unrecorded movement. Keep long gaps in measured activity visible even when part of a gap is planned travel. Twelve of the 591 longest gaps of at least two minutes per actor and recording contained such travel. In all 217 instances of a speech-only decision soon after a change of spot, none was identified as starting during a declared crossing. A new test separates the remaining timer from observed inactivity if a reply occurs mid-walk.
+
+### Using identical speech clocks
+
+Run `pnpm --silent eval:middle --reserved` and `pnpm --silent eval:timeline RUN ... --timing --pair mara,julian`. The [common calculation](../packages/model/src/measure/middle-sensitivity.ts) keeps all voices in the room, including a third person who began talking much earlier. It selects consecutive A–B–A starts at most 30 seconds apart **before** flooring any times. There are no joins or prompt filters. A brief B contribution has one to three words. We check that B begins after or at the last end and finishes by the next start. Earlier [joined results](interaction-followup.md#when-b-has-time-to-speak-alone) answer a different question.
+
+Each cell gives **brief / longer** contributions meeting the non-overlap condition. The first column uses measured ends for CHiME-6 and the simulation's own duration estimates where available. The second floors human starts and ends to seconds. The final three replace endings in both sources with one shared rule, duration rounded from words divided by the indicated pace, minimum one second. This estimates duration only.
+
+| Recordings | Source | Seconds | 2.65 words/s | 3.30 words/s | 3.94 words/s |
+|---|---:|---:|---:|---:|---:|
+| Development, two with rooms | 34 / 23 | 87 / 83 | 96 / 35 | 147 / 111 | 186 / 216 |
+| Check, two with rooms | 188 / 197 | 349 / 485 | 318 / 143 | 425 / 356 | 512 / 511 |
+| Development, eight pooled | 1,037 / 1,250 | 1,396 / 2,500 | 1,100 / 698 | 1,576 / 1,579 | 1,876 / 2,375 |
+| Check, eight pooled | 1,248 / 1,256 | 1,382 / 2,400 | 1,135 / 630 | 1,630 / 1,407 | 1,940 / 2,082 |
+| First 55 simulations | 211 / 955 | 211 / 955 | 144 / 366 | 203 / 963 | 220 / 1,143 |
+| Of these, Mara and Julián | 11 / 22 | 11 / 22 | 7 / 22 | 11 / 41 | 12 / 48 |
+
+**Who changed groups.** In order of increasing speed, the two room-labelled check dinners lost 63, 40 and 24 brief turns from the measured subset and gained 193, 277 and 348. Longer turns lost 119, 72 and 37 and gained 65, 231 and 351. Flooring alone left 208 brief and six longer middle annotations with no resolvable duration. The two development dinners lost 9, 3 and 2 brief and 15, 6 and 3 longer turns. They gained 71, 116 and 154 brief and 27, 94 and 196 longer turns. No additional triples crossed the 30-second threshold in these recordings.
+
+**How stable was the simulation?** Of 5,560 spoken starts, none had measured ends. There were 4,691 estimated ends. Across the three speeds, among triples with estimates the simulations lost 73, 14 and 0 brief and 704, 132 and 0 longer turns. They gained 0, 0 and 2 brief and 0, 2 and 10 longer turns. In ten older recordings timing was initially unknown for seven brief and 284 longer triples. Imputing durations admitted another 6, 6 and 7 brief and 115, 138 and 178 longer contributions. They stay separate from gains among known cases.
+
+**Finding.** Brief turns are less common in the combined simulations at all three speeds. At 3.30 words/s the two room-labelled check dinners give 425 brief in 781, compared with 203 in 1,166 for the simulations. The latter includes 6 in 144 with no original estimate, 10 in 281 from the 12 Sonnet recordings with estimates and 187 in 741 from the 33 Gemini recordings with estimates. Mara and Julián alone give 10 in 21 in that last group. Speakers, scenes, tasks, versions, date and model all differ. Two noisy dinners and this small couple sample cannot justify a target percentage for a particular couple.

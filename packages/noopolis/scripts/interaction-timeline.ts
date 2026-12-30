@@ -2,21 +2,38 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
-import { evaluateBehaviorPack, observerTimeline, parseBehaviorPack } from "@noopolis/model";
+import { evaluateBehaviorPack, observerTimeline, parseBehaviorPack, simulationTiming } from "@noopolis/model";
 import { reviewerContext } from "../server/interaction-setting.ts";
 import { readBehaviorRun } from "../server/headless-eval.ts";
 import { timelineHtml, type TimelineRun } from "./timeline-page.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+  timing: { type: "boolean" }, pair: { type: "string" },
   out: { type: "string" }, scene: { type: "string" }, summary: { type: "boolean" },
 } });
-if (!positionals.length || !(values.out || values.summary)) {
-  throw Error("Usage: pnpm eval:timeline RUN [RUN ...] [--out FILE.html] [--summary] [--scene project.json]");
+const pair = values.pair?.split(",").map(id => id.trim());
+function members(): [string, string] | undefined {
+  if (!pair) return;
+  if (!values.timing || !pair[0] || !pair[1] || pair[0] === pair[1] || pair.length !== 2)
+    throw Error("Use --timing --pair FIRST,SECOND with two distinct IDs");
+  return [pair[0], pair[1]];
+}
+const focus = members();
+if (!positionals.length || !(values.out || values.summary || values.timing)) {
+  throw Error("Usage: pnpm eval:timeline RUN [RUN ...] [--out FILE.html] [--summary] [--timing [--pair FIRST,SECOND]] [--scene project.json]");
 }
 const pack = parseBehaviorPack(await readFile(new URL("../../registry/evals/cognitive-realism.eval.yaml", import.meta.url), "utf8"));
 const runs: TimelineRun[] = [];
 for (const path of positionals) {
   const { trace, manifest, run: recording } = await readBehaviorRun(path);
+  if (values.timing) {
+    const timing = simulationTiming(trace.speech, focus);
+    const m = manifest.model;
+    const model = m && typeof m === "object" && "model" in m && typeof m.model === "string" ? m.model : null;
+    process.stdout.write(JSON.stringify({ name: basename(path), integrity: recording.integrity, seed: manifest.seed,
+      model, resolution: trace.simSecondsPerTick ?? null, timing }) + "\n");
+    if (!values.summary && !values.out) continue;
+  }
   const { coverage, failedGates, missingEvidence, passed, packId } = evaluateBehaviorPack(pack, trace);
   const { households } = await reviewerContext(values.scene, recording.projectId, manifest.comparison);
   const { summary, cast, minutes, pairs } = observerTimeline({ ...trace, households });

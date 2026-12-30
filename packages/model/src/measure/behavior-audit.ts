@@ -1,3 +1,4 @@
+import { speechSegments } from "./middle-sensitivity.ts";
 import { indoorApproaches, offersDuringApproach } from "./indoor-approaches.ts";
 import { afterMeals } from "./after-meals.ts";
 import { visitorPauses } from "./visitor-pauses.ts";
@@ -168,12 +169,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
     return [[s.line, wake] as const];
   }));
   const lines = new Map(timed.map(s => [s.line, s]));
-  const segments = timed.map(s => ({
-    ...(s.line && { id: s.line }),
-    room: [s.place, s.room || s.spot].join("/"), speaker: s.agent, start: s.t, words: s.words,
-    ...(s.estimatedSpeechSec !== undefined && { estimatedSpeechSec: s.estimatedSpeechSec }),
-    ...(s.endSec !== undefined && { end: s.endSec }),
-  }));
+  const segments = speechSegments(timed);
   const prompts = promptEvidence(trace);
   const verified = new Set(prompts.rows.filter(r => r.status === "verified").map(r => JSON.stringify([r.agent, r.seq, r.t, r.line])));
   // Each decision may be acting on an earlier line, including one followed by

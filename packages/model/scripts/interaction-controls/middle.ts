@@ -1,6 +1,7 @@
 // Aggregate counts only. Sensor annotations do not establish who was listening.
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
+import { middleSensitivity } from "../../src/measure/middle-sensitivity.ts";
 import { middleTurns } from "../../src/measure/middle-turns.ts";
 import { chime, type Session } from "./sources.ts";
 
@@ -33,7 +34,7 @@ function measure(s: Session, join: number | null, round: boolean) {
   }
   if (!round && join === null) for (const n of Object.values(probes)) assert.equal(n, recorded.separate.n);
   return { id: s.id, join, resolution: round ? "seconds" : "original", all, ...recorded,
-    ...(!round && join === null && { probes }) };
+    ...(!round && join === null && { probes, sensitivity: middleSensitivity(lines, "recorded") }) };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
