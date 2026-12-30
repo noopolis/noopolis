@@ -56,6 +56,9 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ] : []),
     `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
     ...(checkout.attempts.length ? [`  Checkout payments ${checkout.attempts.filter(a => a.amount !== null).length}/${checkout.attempts.length} attempts | shelf totals observed ${checkout.attempts.filter(a => a.pickedTotal !== null).length} | item prices verified ${checkout.attempts.filter(a => a.status === "verified").length} | opening accounts ${checkout.openingAccounts ?? "unknown"} | contradictions ${checkout.errors.length}`] : []),
+    ...([["speech", embodiment.locations.speech], ["item placement or pickup", embodiment.locations.transfers],
+      ["direct handoff", embodiment.locations.handoffs]] as const).flatMap(([label, r]) =>
+      r.total ? [`  Home ${label} · room comparable in ${r.current}/${r.total} settled frames (${r.currentDifferent} differ), ${r.earlier} prior frames only (${r.earlierDifferent} differ), ${r.unknown} unknown`] : []),
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress, ${embodiment.unseenTravel.length} without visible travel) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
     ...(transfers.deliveries.recorded ? [`  Reservation marks checked at checkout ${checkout.attempts.reduce((n, a) => n + (a.marks ?? 0), 0)} | named goods handled ${transfers.deliveries.checked}`] : []),
     ...(transfers.portable.recorded ? [`  Portable items ${transfers.portable.tools.length} | custody and use checks ${transfers.portable.checked} | conflicts ${transfers.portable.errors.length}`] : []),

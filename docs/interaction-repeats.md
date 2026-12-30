@@ -112,3 +112,28 @@ Using the six households shared by the first 53 recordings, 175 spoken starts at
 V59 (`0fcf12cbb`) gives an idle visitor one decision 12–20 seconds after the expected end of speech. This is a trial setting. A stimulus can arrive sooner. Movement, an ongoing task or a chosen wait take priority. It does not choose an action or repeat the timer on its own. Replaying the nine actual line IDs, durations and times in the isolated [clock](../packages/builder/scripts/society-decision-clock.ts) schedules a decision 14–23 seconds after onset, 174 seconds combined against 2,165 recorded. All nine controls with an explicit wait kept the original times. This replay tests availability only.
 
 **Follow-up specified before sampling.** With the same household fixture, 13 people, one-second beats and model as the other household comparisons, take the first sealed V58 and V59 recording from 09:20 to 09:59, seed `almagro-visitors-35`. Check every doorway conversation including immediate movement, explicit waits, truncation, other voices, decisions after a visitor timer, departures before exchanges finish and extra lines. Use two blind activity readers and two speech readers, reversing order. A scene with no relevant visit leaves the new behavior untested.
+
+## When to look for a return
+
+The [meal follow-up check](../packages/model/src/measure/after-meals.ts) searches narrow spoken cues including “after breakfast” and “finish eating first”. For the speaker and any explicit addressee, link the first subsequent recorded eating completion, allowing for interrupted attempts. A named listener can miss the words. The report shows delivery evidence, later decisions, speech and fresh work separately. It does not classify lines as commitments or presume that a person's next activity fulfills one.
+
+Through the second original grocery recording, 19 of 54 recordings contained 23 cues. Seventeen had an explicit addressee, 16 with verified prompt wording. Among 40 participant references, 19 linked to a completion, three hit cutoff, six lacked reliable task boundaries and 12 had no observed meal. Two pairs of references linked to the same person finishing the same meal. For the 17 distinct completions across ten recordings, all had another prompt, 11 had later speech (nine on the completion tick) and 12 had another recorded task.
+
+In V22, Alma asks about the pencils at 07:31:53 just as she finishes. In the two long recordings, Martín's “Finish eating first” at 09:25:41 and 09:26:06 is followed by Bruno returning to the lift at 09:32:28 and 09:32:44. The second V33 breakfast ends during both relevant meals. It cannot tell us whether either person returned to the pencils.
+
+## Which rooms can be verified?
+
+At 09:37:21 in the second original grocery run, Lucía sets down the milk and bread at Rosa's door. The frames locate Lucía in Rosa's flat but give no room. At 09:38:45, she deposits three items at her own doorway, says something and moves to the bathroom in the same tick. The settled frame shows her in the bathroom. The previous frame shows the kitchen. Neither frame establishes where her hand was when she put down the bags.
+
+With `--scene`, [compare the recorded rooms](../packages/model/src/measure/household-locations.ts) for speech, placement or pickup and direct handoffs at known homes. For handoffs compare both actors. Keep previous frames separate, with mismatches as context for review only. No interpolation across missing frames. Frames with an unidentified area in a studio do not settle a claim about a particular part of that room.
+
+| First 54 recordings by evidence type | Events | Current frame comparable (different) | Prior frame only (different) | Unknown |
+|---|---:|---:|---:|---:|
+| 8 with inferred decisions, speech | 568 | 500 (4) | 57 (5) | 11 |
+| Inferred, placement or pickup | 13 | 8 (4) | 3 (3) | 2 |
+| Inferred, direct handoff | 2 | 2 (2) | 0 | 0 |
+| 46 with explicit decisions, speech | 3,846 | 3,462 (0) | 380 (0) | 4 |
+| Explicit, placement or pickup | 355 | 240 (0) | 114 (0) | 1 |
+| Explicit, direct handoff | 359 | 352 (0) | 5 (0) | 2 |
+
+These are event counts across different versions and settings. A handoff can produce an offer and an acceptance. Some disagreements also occur in the body checks. Do not add them or interpret the difference as a treatment effect.

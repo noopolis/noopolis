@@ -175,6 +175,10 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...c.rhythm.estimated.aligned.map(r => pair(r, r.speakers.join(" and ") + " · four starts exactly at estimated speech ends"
       + (r.linked === null ? "" : " · previous words verified in " + r.linked + "/4 prompts"))),
     ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
+    ...audit.embodiment.locations.review.map(r => pair(r,
+      r.agent + " · " + r.kind + " at " + r.place + " · " + r.reason
+      + (r.expected && r.source !== "unknown" ? " · " + (r.partner || "event") + " " + r.expected : "")
+      + (r.observed && r.source !== "unknown" ? " · frame " + r.observed : ""))),
     ...review.visitorPauses.rows.filter(r => r.status === "observed" || r.status === "cutoff").map(r => pair(r,
       r.agent + " spoke at the door in " + r.place + " · " + r.seconds + "s to "
       + (r.next ? "next prompt (" + r.source + ")" : "recording end")

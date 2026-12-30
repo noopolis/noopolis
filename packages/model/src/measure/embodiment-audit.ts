@@ -1,3 +1,4 @@
+import { householdLocations } from "./household-locations.ts";
 import { indoorWalks } from "./indoor-walks.ts";
 import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import { availableTo } from "./hearing-evidence.ts";
@@ -233,5 +234,5 @@ export function embodimentAudit(trace: BehaviorTrace) {
   // No inference for reroutes, uncompleted journeys or cases whose entire motion can fit between samples.
   const unseenTravel = trips.filter(t => t.status === "arrived" && t.from && t.destination && t.from !== t.destination
     && t.seconds > step && t.observedSec === t.seconds && t.walkingSec === 0);
-  return { checked, errors, separatedHearing, trips, noProgress, unseenTravel, stalls: trips.filter(t => t.hold) };
+  return { checked, errors, locations: householdLocations(trace, frame, atTick), separatedHearing, trips, noProgress, unseenTravel, stalls: trips.filter(t => t.hold) };
 }
