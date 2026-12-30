@@ -7,6 +7,7 @@ import {
   STOP_ROAD_CLEARANCE, STOP_TRAM_CLEARANCE, STOP_TREE_CLEARANCE, STOP_WATER_CLEARANCE,
   type LocalObstacles, type PlacedStopBox,
 } from "./city-stop-clearance.ts";
+import { inTheWay } from "./city-stop-vehicle.ts";
 import type { MapRings } from "./city-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -26,8 +27,8 @@ function distToRing(x: number, z: number, ring: readonly Point2[]): number {
   return best;
 }
 
-/** True if `(x, z)` violates any road, rail, building, water, crossing or tree clearance in `local`. */
-export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0): boolean {
+/** True if `(x, z)` violates any clearance in `local`; `beside` is the extra margin to buildings and passing vehicles. */
+export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0, beside = extraMargin): boolean {
   const rClear = STOP_ROAD_CLEARANCE + extraMargin;
   for (const seg of local.roads) {
     const lim = seg.half + rClear;
@@ -41,7 +42,8 @@ export function localPointBlocked(local: LocalObstacles, x: number, z: number, e
     if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
     if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
   }
-  const bClear = STOP_BUILDING_CLEARANCE + extraMargin;
+  if (local.vehicles.some((v) => inTheWay(v, x, z, beside))) return true;
+  const bClear = STOP_BUILDING_CLEARANCE + beside;
   for (const b of local.buildings) {
     const [l, r, n, f] = b.box;
     if (x < l - bClear || x > r + bClear || z < n - bClear || z > f + bClear) continue;
@@ -79,10 +81,10 @@ export function touchesPlacedStop(x: number, z: number, placed: readonly PlacedS
 }
 
 /** Fast local OBB clearance check (allocation-free center and 4 corners first for immediate rejection). */
-export function localFootprintClear(local: LocalObstacles, box: PlacedStopBox, placed: readonly PlacedStopBox[], extraMargin = 0.02): boolean {
+export function localFootprintClear(local: LocalObstacles, box: PlacedStopBox, placed: readonly PlacedStopBox[], extraMargin = 0.02, beside = extraMargin): boolean {
   const [cx, cz] = box.center, [nx, nz] = box.facing;
   const blocked = (x: number, z: number): boolean =>
-    touchesPlacedStop(x, z, placed, STOP_MUTUAL_CLEARANCE) || localPointBlocked(local, x, z, extraMargin);
+    touchesPlacedStop(x, z, placed, STOP_MUTUAL_CLEARANCE) || localPointBlocked(local, x, z, extraMargin, beside);
   if (blocked(cx, cz)) return false;
   const fx = nx * box.frontV, fz = nz * box.frontV, bx = -nx * box.backV, bz = -nz * box.backV;
   const ux = nz * box.halfU, uz = -nx * box.halfU;

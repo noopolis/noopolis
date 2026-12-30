@@ -2,6 +2,7 @@
 // Used by unit tests and `pnpm city:verify`. Pure layout geometry (no three.js, no DOM).
 import type { CityMap } from "./city-map-data.ts";
 import { stopClearanceIndex, STOP_MAX_BOARDING_REACH, type ClearanceKind } from "./city-stop-clearance.ts";
+import { AT_WALL, PERSON_AT_WALL } from "./city-stop-placement.ts";
 import type { StreetScene } from "./street-scene.ts";
 
 export interface StopAuditViolation {
@@ -29,6 +30,8 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
     const minX = owner.min[0] ?? 0, maxX = owner.max[0] ?? 0;
     const minZ = owner.min[2] ?? 0, maxZ = owner.max[2] ?? 0;
     const reasons = new Set<ClearanceKind>();
+    // A sign may stand flat at the wall of a narrow street, and its people beside it; a shelter or a platform may not.
+    const sign = id.startsWith("@stop/"), atWall = sign ? AT_WALL - .005 : 0;
 
     for (const face of owner.faces) {
       const pts = face.points;
@@ -38,7 +41,7 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
         const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
-          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0)) reasons.add(kind);
+          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0, atWall)) reasons.add(kind);
         }
       }
     }
@@ -54,7 +57,7 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
     const station = scene.transit?.stations.get(id);
     const reach = station ? Math.hypot(cx - station.ride[0], cz - station.ride[2]) : undefined;
     const reachFail = reach !== undefined && reach > STOP_MAX_BOARDING_REACH;
-    const walkReasons = station ? index.pointViolations(station.walk[0], station.walk[2], 0) : [];
+    const walkReasons = station ? index.pointViolations(station.walk[0], station.walk[2], 0, sign ? PERSON_AT_WALL - .005 : 0) : [];
 
     if (reasons.size || reachFail || walkReasons.length) {
       violations.push({

@@ -5,6 +5,7 @@ import type { CityMap, MapBox, MapBuilding, MapRings } from "./city-map-data.ts"
 import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import { DRIVABLE_WAYS, RAIL_BALLAST_HALF, TRAM_BED_HALF, wayHalfWidth } from "./city-map-way-width.ts";
+import { inTheWay, unpackVehicles, type PassingVehicle } from "./city-stop-vehicle.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 /** Minimum clearances in scene units (1 unit = 2.4 m). */
@@ -24,7 +25,7 @@ export type StopForm = "shelter" | "platform" | "pole" | "entrance";
 
 export interface StopFootprint { halfU: number; backV: number; frontV: number }
 export interface PlacedStopBox extends StopFootprint { id?: string; center: Point2; facing: Point2 }
-export type ClearanceKind = "road" | "tram" | "rail" | "building" | "water" | "crossing" | "tree" | "stop" | "connector";
+export type ClearanceKind = "road" | "tram" | "rail" | "building" | "water" | "crossing" | "tree" | "stop" | "connector" | "vehicle";
 
 export interface RoadSegment { a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; half: number; kind: string }
 export interface RailSegment { a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; kind: "tram" | "rail" }
@@ -39,6 +40,7 @@ export interface LocalObstacles {
   crossings: Point2[];
   trees: Point2[];
   platforms: WaterEntry[];
+  vehicles: PassingVehicle[];
 }
 
 const CELL = 8;
@@ -102,11 +104,11 @@ export class StopClearanceIndex {
   private readonly rails = new Map<number, RailSegment[]>();
   private readonly crossings = new Map<number, Point2[]>();
   private readonly trees = new Map<number, Point2[]>();
+  private readonly vehicles = new Map<number, PassingVehicle[]>();
   private readonly waters: WaterEntry[] = [];
   private readonly waterCells = new Map<number, number>();
   private readonly heavyRailCells = new Set<number>();
-  private waterCellsReady = false;
-  private heavyRailReady = false;
+  private waterCellsReady = false; private heavyRailReady = false;
   private readonly platforms: WaterEntry[] = [];
 
   constructor(map: CityMap, defer = false) {
@@ -171,10 +173,16 @@ export class StopClearanceIndex {
     }
   }
 
+  /** Notes the buses and trams that pass the stops (`vehiclesPassingStops`). */
+  noteVehicles(passing: readonly number[]): void {
+    this.vehicles.clear();
+    for (const v of unpackVehicles(passing)) fileSegment(this.vehicles, [v.x, v.z], [v.x, v.z], v.long + v.wide + 0.5, v);
+  }
+
   localObstacles(at: Point2, radius: number): LocalObstacles {
     const minCx = Math.floor((at[0] - radius) / CELL), maxCx = Math.floor((at[0] + radius) / CELL);
     const minCz = Math.floor((at[1] - radius) / CELL), maxCz = Math.floor((at[1] + radius) / CELL);
-    const roadSet = new Set<RoadSegment>(), cycleSet = new Set<RoadSegment>(), railSet = new Set<RailSegment>();
+    const roadSet = new Set<RoadSegment>(), cycleSet = new Set<RoadSegment>(), railSet = new Set<RailSegment>(), vehicles = new Set<PassingVehicle>();
     const crossings: Point2[] = [], trees: Point2[] = [];
     for (let cx = minCx; cx <= maxCx; cx++) {
       for (let cz = minCz; cz <= maxCz; cz++) {
@@ -182,6 +190,7 @@ export class StopClearanceIndex {
         for (const s of this.roads.get(key) ?? []) roadSet.add(s);
         for (const s of this.cycleways.get(key) ?? []) cycleSet.add(s);
         for (const s of this.rails.get(key) ?? []) railSet.add(s);
+        for (const v of this.vehicles.get(key) ?? []) vehicles.add(v);
         for (const c of this.crossings.get(key) ?? []) crossings.push(c);
         for (const t of this.trees.get(key) ?? []) trees.push(t);
       }
@@ -205,7 +214,7 @@ export class StopClearanceIndex {
     }
     const platforms = this.platforms.filter(({ box: [l, r, n, f] }) =>
       at[0] + radius >= l && at[0] - radius <= r && at[1] + radius >= n && at[1] - radius <= f);
-    return { roads: [...roadSet], cycleways: [...cycleSet], rails: [...railSet], buildings, waters, crossings, trees, platforms };
+    return { roads: [...roadSet], cycleways: [...cycleSet], rails: [...railSet], buildings, waters, crossings, trees, platforms, vehicles: [...vehicles] };
   }
 
   nearestRoad(x: number, z: number): { dist: number; half: number; tangent: Point2; foot: Point2 } | undefined {
@@ -244,7 +253,7 @@ export class StopClearanceIndex {
   }
 
   /** Checks whether a single 2D point violates road, tram, rail, building, water, crossing or tree clearances. */
-  pointViolations(x: number, z: number, extraMargin = 0): ClearanceKind[] {
+  pointViolations(x: number, z: number, extraMargin = 0, beside = extraMargin): ClearanceKind[] {
     const found: ClearanceKind[] = [];
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), key = cellKey(cx, cz);
     for (const seg of this.roads.get(key) ?? []) {
@@ -252,6 +261,7 @@ export class StopClearanceIndex {
         found.push("road"); break;
       }
     }
+    if (this.vehicles.get(key)?.some((v) => inTheWay(v, x, z, beside))) found.push("vehicle");
     let hitTram = false, hitRail = false;
     for (const seg of this.rails.get(key) ?? []) {
       if (seg.kind === "tram" && !hitTram && projectOnSegment([x, z], seg.a, seg.b).distance < TRAM_BED_HALF + STOP_TRAM_CLEARANCE + extraMargin) {
@@ -265,7 +275,7 @@ export class StopClearanceIndex {
       if (b.outline || b.hidden || this.groundBase(b) >= ELEVATED_CANOPY_BASE) continue;
       const ring = b.rings[0];
       if (!ring || ring.length < 3) continue;
-      if (inRings(b.rings, x, z) || distToRing(x, z, ring) < STOP_BUILDING_CLEARANCE + extraMargin) {
+      if (inRings(b.rings, x, z) || distToRing(x, z, ring) < STOP_BUILDING_CLEARANCE + beside) {
         found.push("building"); break;
       }
     }
@@ -279,16 +289,8 @@ export class StopClearanceIndex {
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         const k = cellKey(cx + dx, cz + dz);
-        if (!found.includes("crossing")) {
-          for (const c of this.crossings.get(k) ?? []) {
-            if (Math.hypot(x - c[0], z - c[1]) < cClear) { found.push("crossing"); break; }
-          }
-        }
-        if (!found.includes("tree")) {
-          for (const t of this.trees.get(k) ?? []) {
-            if (Math.hypot(x - t[0], z - t[1]) < tClear) { found.push("tree"); break; }
-          }
-        }
+        if (!found.includes("crossing") && this.crossings.get(k)?.some((c) => Math.hypot(x - c[0], z - c[1]) < cClear)) found.push("crossing");
+        if (!found.includes("tree") && this.trees.get(k)?.some((t) => Math.hypot(x - t[0], z - t[1]) < tClear)) found.push("tree");
       }
     }
     return found;
