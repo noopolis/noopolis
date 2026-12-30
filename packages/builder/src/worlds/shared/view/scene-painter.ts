@@ -213,7 +213,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 
   return {
     paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
-      if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
+      const detailed = renderLook() === "detailed";
+      if (c.perspective) c.perspective.skyline = detailed ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -222,7 +223,6 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const detailed = renderLook() === "detailed";
       const crash = incidentGraphics && standing?.some(item => item.damage || item.tow)
         ? incidentGraphics(standing, detailed ? c.perspective?.eye : undefined, detailed ? c.h / c.scale : undefined) : undefined;
       const all = vehicleFrame(crash?.rest ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks);
@@ -358,17 +358,9 @@ export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | v
   while (!painter.use()) yield;
   yield;
   painter.load(mesh);
-  if (mesh.backdrop?.ancientMaterial) {
-    yield;
-    painter.warmAncient?.();
-  }
-  if (mesh.backdrop?.horizon) {
-    const horizon = mesh.backdrop.horizon();
-    if (horizon) {
-      yield;
-      painter.uploadHorizon?.(horizon);
-    }
-  }
+  if (mesh.backdrop?.ancientMaterial) { yield; painter.warmAncient?.(); }
+  const horizon = mesh.backdrop?.horizon?.();
+  if (horizon) { yield; painter.uploadHorizon?.(horizon); }
   if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
   yield Promise.resolve();
 }
