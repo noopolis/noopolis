@@ -18,7 +18,7 @@ const files = new Map<string, readonly GrownTree[]>();
 const requests = new Map<string, Promise<void>>();
 
 function unfold(x: number, z: number, out: Float32Array, at: number): void {
-  let y = 1 - Math.abs(x) - Math.abs(z);
+  const y = 1 - Math.abs(x) - Math.abs(z);
   if (y < 0) [x, z] = [(1 - Math.abs(z)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (z < 0 ? -1 : 1)];
   const long = Math.hypot(x, y, z);
   out[at] = x / long; out[at + 1] = y / long; out[at + 2] = z / long;

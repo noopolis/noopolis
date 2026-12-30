@@ -29,7 +29,7 @@ export function grownModel(tree: GrownTree, kind: string, stage: LeafStage, clos
   const out2 = (i: number): number => Math.hypot(t[i]! + t[i + 3]! * .03, t[i + 1]! - .62, t[i + 2]! + t[i + 5]! * .03);
   order.sort((a, b) => out2(b) - out2(a));
   for (const i of order) {
-    const [px, py, pz, dx, dy, dz, nx, ny, nz] = t.subarray(i, i + 9) as unknown as number[], long = t[i + 9]! * step.grow, sky = -t[i + 10]!;
+    const [px, py, pz, dx, dy, dz, nx, ny, nz] = t.subarray(i, i + 9), long = t[i + 9]! * step.grow, sky = -t[i + 10]!;
     const sx = (dy! * nz! - dz! * ny!) * long / 2, sy = (dz! * nx! - dx! * nz!) * long / 2, sz = (dx! * ny! - dy! * nx!) * long / 2;
     const cell = i / TWIG_FLOATS % 4, u0 = (cell % 2) / 2 + INSET, v0 = (cell >> 1) / 2 + INSET, wide = .5 - 2 * INSET;
     const corner = (side: number, up: number): void => {
