@@ -44,8 +44,8 @@ export function* citySurfaceIndexInSteps<F extends SurfaceFace>(bounds: Bounds, 
   for (let f = 0; f < faces.length; f++) {
     if (f > 0 && f % FACES_PER_STEP === 0) yield;
     const face = faces[f]!;
-    // Galley tags select a furniture detail level. Both levels are fixed supports.
-    if (face.figure && !face.figure.startsWith("galley/")) continue;
+    // Detail tags change how these fixed surfaces are drawn, never whether they support a body.
+    if (face.figure && !face.figure.startsWith("galley/") && face.figure !== "lounge/sofa" && face.figure !== "balcony/frame") continue;
     const pts = face.points, n = pts.length;
     if (n < 3) continue;
     const a = pts[0]!;
