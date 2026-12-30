@@ -1,7 +1,8 @@
 import { loadModelFile } from "#body-models";
 import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
-import { br481Destination, mountDestination, nsSngDestination, type DisplayMount } from "./br481-display.ts";
+import { mountDestination, type DisplayMount } from "./br481-display.ts";
+import { shortTransitSign, transitDestination } from "./transit-display.ts";
 import type { CityPlates } from "@noopolis/model";
 import type { FleetState } from "./traffic-models.ts";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
@@ -125,8 +126,8 @@ class Shell {
     }
   }
 
-  sign(text: string, mounts: DisplayMount[], unit: number): void {
-    mountDestination(text,mounts,unit,this.mesh.vertices,this.uv,this.triangles);
+  sign(text: string, mounts: DisplayMount[], unit: number, shortText?: string): void {
+    mountDestination(text,mounts,unit,this.mesh.vertices,this.uv,this.triangles,shortText);
   }
 
   finish(near: boolean, plates?: CityPlates): CityMesh {
@@ -160,7 +161,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
       }
     }
   }
-  if (sign && sheet.displays) shell.sign(sign, coupled ? sheet.displays.filter(m => m.right[2] === 0) : sheet.displays, unit);
+  if (sign && sheet.displays) shell.sign(sign, coupled ? sheet.displays.filter(m => m.right[2] === 0) : sheet.displays, unit, shortTransitSign(sign));
   const body = shell.finish(near, plates);
   const glass = windows ?? (glazing?.mesh.vertices.length ? glazing.finish(true) : undefined);
   const wheels = sheet.wheels?.[section] ?? [];
@@ -192,8 +193,8 @@ export function vehicleAsset(requested: FleetPart, near: boolean, fleet?: FleetS
   if (!file) return near && files.has(part.name + "-far") ? vehicleAsset(part, false, undefined, plates) : undefined;
   let cache = built.get(file);
   if (!cache) built.set(file, cache = { parts: new Map(), windows: new Map() });
-  const cab = near && (part.name === "sbahn-br481" || part.name === SPRINTER) && part.section === "cab";
-  const sign = cab && fleet ? (part.name === SPRINTER ? nsSngDestination(fleet.pose) : br481Destination(fleet.pose)) : undefined;
+  const cab = near && part.section === "cab" && Boolean((file.extras as Partial<Sheet>).displays?.length);
+  const sign = cab && fleet ? transitDestination(part.name, fleet.pose) : undefined;
   const index = fleet?.index ?? 0;
   const coupled = cab && index > 0 && index < (fleet?.count ?? 1)-1;
   // Only the opaque shell carries route lettering and lamps. Both coupled cabs

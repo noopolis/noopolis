@@ -51,31 +51,31 @@ export const NEW_YORK_TIMETABLES: readonly CityLineTimetable[] = [
     osmRoutes: ["bus"], ref: "M42", id: "bus-m42", name: "M42 42nd St Crosstown", mode: "bus",
     colour: "#0039A6", operator: "MTA",
     headway: { peak: 5, offPeak: 8, night: 20 }, dwellSeconds: 20, hours: { from: "00:00", to: "23:59" },
-    speedKmh: 14, capacity: 80, vehicleModel: "bus",
+    speedKmh: 14, capacity: 80, vehicleModel: "nyc-bus",
   },
   {
     osmRoutes: ["bus"], ref: "M5", id: "bus-m5", name: "M5 Fifth & Sixth Ave", mode: "bus",
     colour: "#0039A6", operator: "MTA",
     headway: { peak: 8, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:30", to: "00:30" },
-    speedKmh: 15, capacity: 80, vehicleModel: "bus",
+    speedKmh: 15, capacity: 80, vehicleModel: "nyc-bus",
   },
   {
     osmRoutes: ["bus"], ref: "M7", id: "bus-m7", name: "M7 Sixth & Seventh Ave", mode: "bus",
     colour: "#0039A6", operator: "MTA",
     headway: { peak: 8, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:00", to: "00:30" },
-    speedKmh: 15, capacity: 80, vehicleModel: "bus",
+    speedKmh: 15, capacity: 80, vehicleModel: "nyc-bus",
   },
   {
     osmRoutes: ["bus"], ref: "M104", id: "bus-m104", name: "M104 Broadway & 42nd St", mode: "bus",
     colour: "#0039A6", operator: "MTA",
     headway: { peak: 7, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:00", to: "01:00" },
-    speedKmh: 15, capacity: 80, vehicleModel: "bus",
+    speedKmh: 15, capacity: 80, vehicleModel: "nyc-bus",
   },
   {
     osmRoutes: ["bus"], ref: "M15", id: "bus-m15", name: "M15 First & Second Ave", mode: "bus",
     colour: "#0039A6", operator: "MTA",
     headway: { peak: 6, offPeak: 8, night: 20 }, dwellSeconds: 20, hours: { from: "00:00", to: "23:59" },
-    speedKmh: 16, capacity: 85, vehicleModel: "bus",
+    speedKmh: 16, capacity: 85, vehicleModel: "nyc-bus",
   },
 ];
 

@@ -29,32 +29,46 @@ export function nsSngDestination(pose: TrafficPose): string | undefined {
 }
 
 // The car supplies the board centres, reading directions, windscreen rake and lamp colour.
-export interface DisplayMount { at: Vec3; right: Vec3; width: number; rake?: number; ink?: Vec3 }
+export interface DisplayMount { at: Vec3; right: Vec3; width: number; height?: number; rake?: number; ink?: Vec3; short?: boolean }
 
 const AMBER: Vec3 = [1.72,1.33,-3.18]; // Warm, self-lit amber in the body colour encoding.
 
 // Add only the front caps of the city's existing type to the indexed car body.
 // No extra draw, canvas, texture request or per-frame layout.
 export function mountDestination(text: string, mounts: readonly DisplayMount[], unit: number,
-  vertices: number[], uv: number[], indices: number[]): void {
-  const ink = cityMesh();
-  const width = drawSignLine(ink,text,{ height: .209, depth: 0 });
-  for (const { at, right, width: aperture, rake = 0, ink: [r, g, b] = AMBER } of mounts) {
-    const fit = Math.min(.95,aperture/width);
-    const drawn = new Map<Point,number>();
+  vertices: number[], uv: number[], indices: number[], shortText?: string): void {
+  const layoutCache = new Map<string, { ink: ReturnType<typeof cityMesh>; width: number }>();
+  const glyphSet = (line: string, height: number) => {
+    const key = `${height}|${line}`;
+    let cached = layoutCache.get(key);
+    if (!cached) {
+      const ink = cityMesh();
+      cached = { ink, width: drawSignLine(ink, line, { height, depth: 0 }) };
+      layoutCache.set(key, cached);
+    }
+    return cached;
+  };
+  for (const { at, right, width: aperture, height, rake = 0, ink: [r, g, b] = AMBER, short } of mounts) {
+    const line = short && shortText ? shortText : text;
+    const h = height ?? .209;
+    const { ink, width } = glyphSet(line, h);
+    if (!(width > 0)) continue;
+    const fit = Math.min(.95, aperture / width);
+    const midY = height === undefined ? .1 : h * .48;
+    const drawn = new Map<Point, number>();
     function vertex(point: Point): number {
       const known = drawn.get(point);
       if (known !== undefined) return known;
-      const i = vertices.length/6;
-      const x = point[0]!*fit, y = point[1]!-.1;
-      vertices.push((at[0]+right[0]*x-rake*y)*unit,(at[1]+y)*unit,(at[2]+right[2]*x)*unit,r,g,b);
-      uv.push(.0625,.125,.79,0);
-      drawn.set(point,i);
+      const i = vertices.length / 6;
+      const x = point[0]! * fit, y = point[1]! - midY;
+      vertices.push((at[0] + right[0] * x - rake * y) * unit, (at[1] + y) * unit, (at[2] + right[2] * x) * unit, r, g, b);
+      uv.push(.0625, .125, .79, 0);
+      drawn.set(point, i);
       return i;
     }
     for (const { points } of ink.faces) {
       const a = vertex(points[0]!);
-      for (let i=2; i<points.length; i++) indices.push(a,vertex(points[i-1]!),vertex(points[i]!));
+      for (let i = 2; i < points.length; i++) indices.push(a, vertex(points[i - 1]!), vertex(points[i]!));
     }
   }
 }

@@ -366,7 +366,7 @@
           "to": "23:59"
         },
         "speedKmh": 14,
-        "vehicleModel": "bus",
+        "vehicleModel": "nyc-bus",
         "capacity": 80
       },
       {
@@ -387,7 +387,7 @@
           "to": "23:59"
         },
         "speedKmh": 16,
-        "vehicleModel": "bus",
+        "vehicleModel": "nyc-bus",
         "capacity": 85
       }
     ]
@@ -442,7 +442,8 @@
       "carForm": "sedan",
       "carPalette": ["#2d333b", "#59636e", "#8f98a2", "#1f242b", "#b6bdc4", "#465564", "#6e534a", "#3a4540"],
       "van": { "main": "#f0f2f4", "stripe": "#2a5d9e", "trim": "#2c3138" },
-      "taxi": { "body": "#f5bd1f", "sign": "#fff2a8", "stripe": "#1e2124" }
+      "taxi": { "body": "#f5bd1f", "sign": "#fff2a8", "stripe": "#1e2124" },
+      "bus": { "form": "low-floor", "palette": ["#13347c"], "band": "#151d23", "skirt": "#20252a" }
     }
   }
 }

@@ -145,7 +145,9 @@ or waterline. The renderer converts to model units once. A train's car origin is
 - `fleet_mesh.py` triangulates Blender meshes. Each part name pairs its paint role with an atlas cell. The four
   normalized COLOR_0 fields carry local UV, roughness and metalness. Paint comes from the part or live palette.
 - `fleet_street.py` builds cars, bikes and boats. `fleet_transit.py` builds cabs, intermediate cars, sliding leaves
-  and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
+  and pantographs, and `fleet_nyc_bus.py` builds the New York low-floor bus livery, two right-side doors, blank plates
+  and three dynamic amber route displays. Every bus and street tram exports dynamic `displays` instead of static sign
+  tiles. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
 - `fleet_fronts.py` builds the rounded cabs and the stepped doorways of the `-rounded` sets that the detailed Berlin
   Hauptbahnhof draws. A regional pair holds cab and door only; its middle cars come from the plain pair.
 - `fleet_line6.py` builds the Paris line 6 train of the Detailed look. A paint that starts with `!` keeps its own colour

@@ -14,12 +14,13 @@ import {
   largeProfileMetroCanopy, METRO_SEAT_XS, openLargeProfileMetro, openSmallProfileMetro, smallProfileMetroCanopy,
 } from "./metro-vehicles.ts";
 import { openRatpBus, openRatpMetro, ratpBusCanopy, ratpMetroCanopy } from "./paris-vehicles.ts";
+import { nycBusCanopy, openNycBus } from "./nyc-vehicles.ts";
 import { jrCommuterCanopy, openJrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
 import { busSeatPlaces, cityBus, cityBusCanopy } from "./city-buses.ts";
 import type { RoadVehicleStyle } from "@noopolis/model";
 
 export type EnclosedVehicleModel =
-  | "car" | "bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
+  | "car" | "bus" | "nyc-bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
   | "double-decker-bus" | "yellow-tram" | "sbahn-br481" | "metro-small" | "metro-large"
   | "ratp-bus" | "ratp-metro" | TokyoTrainModel;
 
@@ -62,6 +63,7 @@ const metroLargeSeats = seatRows(METRO_SEAT_XS, .64, [-.40, .40], .64);
 const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]>> = {
   car: carSeats,
   bus: busSeats,
+  "nyc-bus": busSeats,
   tram: tramSeats,
   train: trainSeats,
   "at-bus": busSeats,
@@ -246,6 +248,7 @@ export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode:
   else if (model === "metro-large") openLargeProfileMetro(m);
   else if (model === "ratp-bus") openRatpBus(m);
   else if (model === "ratp-metro") openRatpMetro(m);
+  else if (model === "nyc-bus") openNycBus(m);
   else if (model === "jr-e235" || model === "jr-e233" || model === "jr-e233-kt" || model === "jr-e231-sobu") openJrCommuterCar(m, model);
   else openRailcar(m, model === "train" && (mode === "train" || mode === "rail" || mode === "subway"));
 }
@@ -269,6 +272,7 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string, roa
     else if (model === "metro-large") largeProfileMetroCanopy(sink);
     else if (model === "ratp-bus") ratpBusCanopy(sink);
     else if (model === "ratp-metro") ratpMetroCanopy(sink);
+    else if (model === "nyc-bus") nycBusCanopy(sink);
     else if (model === "jr-e235" || model === "jr-e233" || model === "jr-e233-kt" || model === "jr-e231-sobu") jrCommuterCanopy(sink);
     else railcarCanopy(sink, train);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);

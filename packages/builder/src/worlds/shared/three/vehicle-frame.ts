@@ -19,7 +19,7 @@ const aliases: Record<string, string> = {
   "yellow-tram": "bvg-flexity", tram: "gvb-15g", train: "ns-sng", "metro-small": "bvg-hk", "metro-large": "bvg-ik",
   boat: "sloep",
 };
-const coaches = new Set(["bus", "colectivo", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
+const coaches = new Set(["bus", "nyc-bus", "colectivo", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
   "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "gvb-15g", "bvg-flexity", "ns-sng", "bvg-hk", "bvg-ik"]);
 const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(personalSaddles)]);
 const SURFACE_TRAINS = new Set(["sbahn-br481", "ns-sng", "ns-icng", "ns-virm", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "ice-3", "eurostar-e320"]);

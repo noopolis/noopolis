@@ -34,17 +34,20 @@ console.log(JSON.stringify([{...TRAIN_SETS,...TRANSIT_SETS}, VEHICLE_SIZES, MODE
 
 def bus_spec(name, size, colour, trim, skirt, display):
     high, double = name=="colectivo", name=="double-decker-bus"
-    mini = name=="at-minibus"
+    mini, nyc = name=="at-minibus", name=="nyc-bus"
     half = size["length"]/2
     floor = .98 if high else .34
     roof = size["height"]
-    return dict(model=name,bus=True,display=display,cab=half*2,width=size["width"],height=roof,
+    axles = [3.25,-2.72] if nyc else [half-(1.4 if mini else 2.53),-half+(1.6 if mini else 3.28)]+([-half+1.79] if double else [])
+    doorways = [-.35,4.72] if nyc else [half-1.11] if mini else [-1.1,4.87] if high else [-half+1.75,.1,half-1.19]
+    livery = dict(body=colour,nose="#1944a2",door="#183982",roof=colour,band=trim,brow=colour,foot=skirt,stripe=None) if nyc else dict(
+        body=colour,door="#323638",roof="#dadde0",band=trim,brow=trim,foot=skirt,
+        stripe=dict(color=trim,y=1.16 if high else .69,h=.16 if high else .083))
+    return dict(model=name,bus=True,nyc=nyc,dynamicDisplay=True,display=display,cab=half*2,width=size["width"],height=roof,
                 underside=.29,floor=floor,pitch=1.44,pillar=.112,doorHeight=1.91 if high else 1.94,
-                doorWidth=1.08 if mini else 1.23,nose=.43,axles=[half-(1.4 if mini else 2.53),-half+(1.6 if mini else 3.28)]+([-half+1.79] if double else []),
+                doorWidth=1.08 if mini else 1.18 if nyc else 1.23,nose=.43,axles=axles,
                 rows=[[.91,1.98],[2.68,3.71]] if double else [[1.55 if high else .99,roof-.46]],
-                doorways=[half-1.11] if mini else [-1.1,4.87] if high else [-half+1.75,.1,half-1.19],
-                livery=dict(body=colour,door="#323638",roof="#dadde0",band=trim,brow=trim,foot=skirt,
-                            stripe=dict(color=trim,y=1.16 if high else .69,h=.16 if high else .083)))
+                doorways=doorways,livery=livery)
 
 
 def build():
@@ -61,17 +64,20 @@ def build():
     if not only or "houseboat" in only:
         houseboat(output/"houseboat.json")
     for name, config in {
-        "bus": ("ink","#202c3c","#18539d",8),
-        "colectivo": ("ink","#f6edce","#303942",9),
-        "double-decker-bus": ("#f0bc1b","#202226","#838990",10),
+        "bus": ("ink","#202c3c","#18539d",12),
+        "nyc-bus": ("#13347c","#151d23","#20252a",12),
+        "colectivo": ("ink","#f6edce","#303942",12),
+        "double-decker-bus": ("#f0bc1b","#202226","#838990",12),
         "at-bus": ("#e6e9e9","#264778","#365384",12),
         "at-minibus": ("#f4ebdf","#b33526","#864236",12),
-        "ratp-bus": ("#f0f3f1","#00a28e","#00a28e",14)
+        "ratp-bus": ("#f0f3f1","#00a28e","#00a28e",12)
     }.items():
         size = sizes.get(name,sizes["bus"]) if name!="at-minibus" else dict(length=7.6,width=2.15,height=2.87)
         trains[name] = bus_spec(name,size,*config)
     trains["sirio-tram"] = dict(trains["gvb-15g"],model="sirio-tram",cab=7.6,middle=5.56,
         livery=dict(trains["gvb-15g"]["livery"],foot="#b44430",body="#e7e5dd"))
+    for tram_name in ("gvb-15g","bvg-flexity","sirio-tram"):
+        trains[tram_name] = dict(trains[tram_name],dynamicDisplay=True)
     trains["ratp-line6"] = trains["ratp-metro"]
     trains["ratp-metro"] = dict(trains["bvg-ik"],model="ratp-metro",cab=15.1,middle=15.1,
         livery=dict(trains["bvg-ik"]["livery"],body="#dde2e4",door="#20a997",foot="#15a790",nose="#f0f1f0"))
@@ -102,8 +108,9 @@ def build():
             for part in pieces.values():
                 for axle in part.wheels:
                     axle.append(wheels[tuple(axle[3:])])
-        if name in ("sbahn-br481","ns-sng-detailed") and near:
-            extras["displays"] = pieces["cab"].displays
+        displays = getattr(pieces.get("cab"), "displays", None)
+        if displays and near:
+            extras["displays"] = displays
         extras["seats"] = {key:part.seats for key,part in pieces.items() if part.seats}
         extras["wheels"] = {key:part.wheels for key,part in pieces.items() if part.wheels and near}
         meshes = [piece.export(key) for key,piece in pieces.items()]

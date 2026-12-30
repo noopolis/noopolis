@@ -24,6 +24,7 @@ import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
 import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import { largeProfileMetro, smallProfileMetro } from "./metro-vehicles.ts";
 import { ratpBus, ratpMetro } from "./paris-vehicles.ts";
+import { nycBus } from "./nyc-vehicles.ts";
 import { jrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
 import { cityCar, cityCarColor, cityTaxi, cityVan, isBrakingState, roadVehicleStyleKey, trafficSignalPost } from "./city-road-vehicles.ts";
 import {
@@ -163,7 +164,6 @@ export function drawnModel(mode: TrafficMode, architecture: string, vehicles: Ve
   if (mode === "van" || mode === "taxi" || mode === "signal") return native[mode];
   return vehicles[kinds[mode]] ?? (mode === "boat" && architecture === "roman" ? "sailboat" : native[mode]);
 }
-
 function car(m: MeshSink, style: Pick<Style, "body" | "roadVehicles" | "braking" | "signal">): void {
   cityCar(m, style.body, style.roadVehicles, style.braking, style.signal);
 }
@@ -255,7 +255,7 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
   "double-decker-bus": (m) => { doubleDeckerBus(m); }, "yellow-tram": (m) => { yellowTram(m); },
   "sbahn-br481": (m) => { sbahnCar(m); }, "metro-small": (m) => { smallProfileMetro(m); }, "metro-large": (m) => { largeProfileMetro(m); },
-  "ratp-bus": (m) => { ratpBus(m); }, "ratp-metro": (m) => { ratpMetro(m); },
+  "ratp-bus": (m) => { ratpBus(m); }, "ratp-metro": (m) => { ratpMetro(m); }, "nyc-bus": (m) => { nycBus(m); },
   "jr-e235": (m) => { jrCommuterCar(m, "jr-e235"); }, "jr-e233": (m) => { jrCommuterCar(m, "jr-e233"); },
   "jr-e233-kt": (m) => { jrCommuterCar(m, "jr-e233-kt"); }, "jr-e231-sobu": (m) => { jrCommuterCar(m, "jr-e231-sobu"); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };

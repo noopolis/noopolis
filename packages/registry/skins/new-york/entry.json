@@ -41,7 +41,8 @@
       "name": "Ferry"
     },
     "bus": {
-      "name": "MTA bus"
+      "name": "MTA bus",
+      "model": "nyc-bus"
     },
     "train": {
       "name": "Commuter rail"

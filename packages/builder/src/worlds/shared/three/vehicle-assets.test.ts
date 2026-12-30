@@ -136,7 +136,7 @@ it("keeps the authored tram open when separate moving leaves are in use", async 
   expect(closed.body.vertices.length-open.body.vertices.length).toBe(4*leaf.body.vertices.length);
   expect(closed.glass!.vertices.length-open.glass!.vertices.length).toBe(4*leaf.glass!.vertices.length);
   const pantograph = vehicleAsset({ ...part, section: "middle", pantograph: "up" },true)!;
-  expect(Math.max(...pantograph.body.vertices.filter((_,index) => index%6 === 1))).toBeCloseTo(4.69945,2);
+  expect(Math.max(...pantograph.body.vertices.filter((_,index) => index%6 === 1))).toBeCloseTo(5.6,2);
 });
 
 it("uses the distant model at low quality and keeps open doors clear of the aisle", async () => {
@@ -289,7 +289,7 @@ it("keeps the mounted cart axle inside both stepping-stone wheel slots", async (
 });
 
 it("encloses low-floor bus wheels in cabin boxes and seats axle seats on top", async () => {
-  for (const name of ["bus", "double-decker-bus", "at-bus", "at-minibus", "ratp-bus"] as const) {
+  for (const name of ["bus", "nyc-bus", "double-decker-bus", "at-bus", "at-minibus", "ratp-bus"] as const) {
     await loadVehicleFile(name + "-near");
     const asset = vehicleAsset({ name, section: "cab", unit: 1 }, true)!;
     const wheels = vehicleParts(asset.body)!.wheels;

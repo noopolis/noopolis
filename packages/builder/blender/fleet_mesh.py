@@ -18,6 +18,7 @@ class Model:
         self.faces = defaultdict(list)
         self.seats = []
         self.wheels = []
+        self.displays = []
 
     def face(self, paint, points, tile=0):
         self.faces[(paint, tile)].append(points)

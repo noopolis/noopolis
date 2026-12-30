@@ -967,7 +967,7 @@
       },
       "speedKmh": 14,
       "capacity": 80,
-      "vehicleModel": "bus"
+      "vehicleModel": "nyc-bus"
     },
     {
       "id": "bus-m15",
@@ -1059,7 +1059,7 @@
       },
       "speedKmh": 16,
       "capacity": 85,
-      "vehicleModel": "bus"
+      "vehicleModel": "nyc-bus"
     }
   ]
 }

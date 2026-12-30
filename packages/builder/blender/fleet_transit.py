@@ -1,5 +1,6 @@
 from fleet_fronts import front, stepped_floor
 from fleet_mesh import Model, black, glass, rim, rubber, steel, white
+from fleet_nyc_bus import nyc_cab, nyc_rear, nyc_roof_and_sides
 
 
 def pantograph(spec, up, near):
@@ -85,7 +86,16 @@ def cab(body, spec, start, end, lower, upper):
         level = belt+(cap-belt)*fraction
         return [(along, level, half*width*hand) for hand in (1,-1)]
     body.face("#365163",wind(.06,.68,.012)+wind(.79,.62,.012)[::-1],2)
-    body.face("#ffca66",wind(.82,.53,.014)+wind(.965,.53,.014)[::-1],spec["display"])
+    if spec.get("dynamicDisplay"):
+        body.face(black,wind(.82,.56,.014)+wind(.965,.56,.014)[::-1],0)
+        mid_f = .8925
+        along_m = end-.025+(crown-end+.025)*mid_f+.026
+        level_m = belt+(cap-belt)*mid_f
+        rake = ((end-.025)-crown)/(cap-belt)
+        body.displays.append(dict(at=(round(along_m,4),round(level_m,4),0.0),right=[0,0,-1],
+                                  width=round(half*1.04,4),height=round(min(.19,(cap-belt)*.115),4),rake=round(rake,4)))
+    else:
+        body.face("#ffca66",wind(.82,.53,.014)+wind(.965,.53,.014)[::-1],spec["display"])
     if spec.get("bus") and len(spec["rows"])>1:
         # The upper deck looks out above the destination blind.
         lower, upper = spec["rows"][1]
@@ -168,7 +178,9 @@ def coach(spec, driving, near):
         offset = half-spec["doorInset"]
         doorways = [0] if spec.get("centreDoors") else [-offset,offset] if spec["doors"]>1 else [-offset]
     if driving:
-        if spec.get("rounded"):
+        if spec.get("nyc"):
+            nyc_cab(body,spec,end,half,spec["rows"][0][0],spec["rows"][0][1])
+        elif spec.get("rounded"):
             front(body,spec,end,half)
         else:
             cab(body,spec,end,half,spec["rows"][0][0],spec["rows"][0][1])
@@ -183,11 +195,14 @@ def coach(spec, driving, near):
     if len(spec["rows"])>1:
         body.box("#575c5a",(middle,spec["rows"][1][0]-.56,0),(length,.09,width-.08))
     if bus:
-        body.end(paint["body"],-half-.002,(height+depth)/2,0,width-.05,height-depth)
-        body.end(black,-half-.004,height-.8,0,width-.22,1.18,2)
-        for hand in (-1,1):
-            body.end("brake",-half-.012,.88,hand*width*.42,.18,.27)
-            body.end("left" if hand<0 else "right",-half-.012,1.075,hand*width*.42,.18,.07)
+        if spec.get("nyc"):
+            nyc_rear(body,spec,half,depth,height,width)
+        else:
+            body.end(paint["body"],-half-.002,(height+depth)/2,0,width-.05,height-depth)
+            body.end(black,-half-.004,height-.8,0,width-.22,1.18,2)
+            for hand in (-1,1):
+                body.end("brake",-half-.012,.88,hand*width*.42,.18,.27)
+                body.end("left" if hand<0 else "right",-half-.012,1.075,hand*width*.42,.18,.07)
     for hand in (-1,1):
         cursor = start
         for doorway in ([] if bus and hand<0 else doorways):
@@ -211,19 +226,25 @@ def coach(spec, driving, near):
                     for step in range(3):
                         body.box("#dea542",(doorway,depth+.135+step*.22,hand*(width/2+.011)),
                                  (spec["doorWidth"]-.06,.032,.034))
-            if near and driving and doorway==doorways[-1] and head+.39<height:
+            if near and driving and doorway==doorways[-1] and head+.39<height and not spec.get("nyc"):
                 body.side(black,doorway,head+.185,hand*(width/2+.011),spec["doorWidth"],.34)
-                body.side("#ffca66",doorway,head+.185,hand*(width/2+.019),spec["doorWidth"]-.04,.25,spec["display"])
+                if spec.get("dynamicDisplay"):
+                    body.displays.append(dict(at=(round(doorway,4),round(head+.185,4),round(hand*(width/2+.026),4)),
+                                              right=[hand,0,0],width=round(spec["doorWidth"]-.12,4),height=.14))
+                else:
+                    body.side("#ffca66",doorway,head+.185,hand*(width/2+.019),spec["doorWidth"]-.04,.25,spec["display"])
             cursor = right
         windows(body,spec,cursor,end,hand,spec["rows"])
         if near:
-            if driving:
+            if driving and not spec.get("nyc"):
                 mark = start+.61
                 body.side(white,mark,spec["rows"][0][0]-.21,hand*(width/2+.018),.52,.146,6)
             for index in range(5):
                 body.box("#393d42" if index%2 else black,(start+.03*index,(height+depth)/2,hand*(width/2+.011)),
                          (.031,height-depth-.13,.055))
-    if near:
+    if spec.get("nyc"):
+        nyc_roof_and_sides(body,spec,start,end,doorways)
+    elif near:
         for index in (-1,1):
             centre = middle+index*length*.27
             unit = min(length*.31,2.1)
