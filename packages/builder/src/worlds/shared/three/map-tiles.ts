@@ -270,7 +270,7 @@ export class MapTiles {
       if (old && !this.stale.has(key)) continue;
       const limit = coverSet.has(key) ? coverSlice : slice;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > limit)) {
-        if (!full || (cover && standIns.has(key))) this.waiting++;
+        if (!full || standIns.has(key)) this.waiting++;
         continue;
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
