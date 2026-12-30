@@ -63,7 +63,11 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   const { id, place, agent, go, agents, handles, isStaff, heldThings, nextTo, offers, left, homeProps } = input;
   const things = agent.outside && agent.spot === "outside" ? [] : place?.setup.things ?? [];
   const byThing: Record<string, string[]> = {};
-  const everyone = agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
+  const contacts = agents.flatMap(other => {
+    const handle = handles.get(other.id);
+    return handle && other.id !== id ? ["@" + handle] : [];
+  });
+  const everyone = contacts.slice(0, 8);
   const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));
   for (const thing of things) {
     const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as TargetPlace)));
@@ -83,7 +87,9 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {
-    fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
+    // Contacts are the same address book already in the agent's prompt.
+    // A single optional recipient does not imply anyone can hear the line.
+    fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
     dependent: { "use.action": { on: "thing", options: byThing } },
   };
 }

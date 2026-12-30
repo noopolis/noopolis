@@ -156,7 +156,9 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { laptops?: readonly { id: string; label: string }[]; laptopBusy?: boolean; cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext {
+  active?: { prop: string; action: string } | undefined;
+  laptops?: readonly { id: string; label: string }[]; laptopBusy?: boolean; cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
@@ -208,9 +210,12 @@ export function homeRoomPropTargets(room: string | undefined, opts?: PropContext
   return Object.fromEntries(roomProps(room as HomeRoom, opts).filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
     // Suggest joining only during the event. A spontaneous clap is still a valid action.
     const actions = prop.actions.filter(action => (action !== "applaud" || opts?.applause) && !unavailable(action, opts));
-    if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
-    return [prop.label, actions];
-  }));
+    const open = prop.label === "kettle" && opts?.kettleNote
+      ? ["pour cup", ...actions.filter(a => a !== "pour cup" && a !== "boil water")] : actions;
+    // The ongoing activity is already shown. Starting it again at this
+    // station would be refused. A different use of the same object is possible.
+    return [prop.label, open.filter(a => opts?.active?.prop !== prop.label || opts.active.action !== a)] as const;
+  }).filter(([, actions]) => actions.length));
 }
 
 const surfaces: readonly string[] = HOME_SURFACES;

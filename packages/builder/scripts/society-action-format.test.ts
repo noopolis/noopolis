@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { ChatMessage, ChatTool } from "./chat-adapter.ts";
 import { actionFormat } from "./society-action-format.ts";
+import { setup } from "./society-autonomy-fixture.ts";
 import { endpointComplete } from "./society-models.ts";
 
 const tool = (name: string, required: string[], extra: string[] = []): ChatTool => ({
@@ -71,4 +72,34 @@ it("emits a single validated tool call and preserves provider usage, retry hooks
   await normal({ tools, messages });
   expect(requests[2]).toHaveProperty("tools");
   expect(requests[2]).not.toHaveProperty("response_format");
+});
+
+it("offers one contact or the whole room, without confusing the address book with presence", () => {
+  const { world } = setup();
+  const targets = () => world.targets("alma");
+  expect(targets().fields["say.to"]).toEqual(["@lucia", "@diego", "@nico"]);
+  const packet = actionFormat({ seed: "test/child", actor: "Alma Ruiz", targets }, tools, messages, 2);
+  if (!packet) throw Error("No schema.");
+  expect(packet.request.messages.at(-1)?.content).toContain("You are Alma Ruiz");
+  expect(messages.at(-1)?.content).toBe("Now.");
+  for (const args of [{ text: "Hi." }, { text: "Hi.", to: "@lucia" }, { text: "Hi.", to: "@nico", on: "phone" }])
+    expect(packet.parse(call("say", args)).calls[0]?.arguments).toEqual(args);
+  for (const to of ["@alma", "@lucia and @diego", "@nobody"])
+    expect(packet.parse(call("say", { text: "Hi.", to })).calls).toEqual([]);
+});
+
+it("shows other uses of an occupied object but never invites restarting an ongoing action", () => {
+  const { world, autonomy } = setup();
+  world.of("lucia").spot = "kitchen";
+  const menu = () => world.targets("lucia").dependent?.["use.action"]?.options["kettle"];
+  const visible = () => world.wakeInput("lucia", { reach: [], posts: [], messages: 0 }).things.join(" ");
+  expect(menu()).toContain("boil water");
+  expect(visible()).toContain("boil water");
+  autonomy.startTask("lucia", "boil water", 90, 0, { taskId: "water", room: "kitchen", place: "flat", prop: "kettle" });
+  expect(menu()).not.toContain("boil water");
+  expect(menu()).toContain("make coffee");
+  expect(visible()).not.toContain("boil water");
+  expect(visible()).toContain("make coffee");
+  autonomy.tasks.interrupt("lucia", "changed plans");
+  expect(menu()).toContain("boil water");
 });
