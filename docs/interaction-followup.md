@@ -251,3 +251,24 @@ Use the V33 home design, all 13 people, the Gemini endpoint and the [same compar
 | `almagro-basket-33` | 09:20–09:58 | Original, V52 | Body contradictions, payment, location, timing and later grocery handling |
 
 Report a missing opportunity as such. Check collateral effects on repetition, silence, explicit waits, failed and empty decisions and action timing. A new purchase or a different family conversation need not reproduce the same errand. The original comparisons combine several changes and cannot isolate the effect of any one.
+
+## What a receipt establishes
+
+Across the 45 recordings through the two V41/V42 shop scenes there were 253 outgoing texts and 199 recorded first displays. All 199 came through prompts. The remaining sends have no recorded first display in that window. The explicit inbox path has **zero natural first-display examples** here.
+
+A controlled lookup found a defect. Lucía's message could be marked read while Diego was still waiting for a different mailbox. When the second request failed he lost the unread message. V53 (`f9f35744f`) commits the displays together when the command returns. The evaluator checks both the command identifier and the sender and words in the returned inbox section. A repeated quotation needs a separate line. Unverified legacy reads without a command cannot count as opportunities to respond. The [controlled browser driver tests](../packages/builder/scripts/society-phone.test.ts) cover an abandoned lookup and two people sending the same text.
+
+The 12,717 recorded prompts included 11 on a tick that ended with the recipient asleep. In all 11, the person fell asleep **after** the prompt. No initial display or draft start met a sleeping frame in this sample. Check order within a tick. An unfinished, cancelled draft can end during sleep and a finished text may still be in transit.
+
+Of 2,295 possible injected faults on those recordings, 505 lacked a clean starting check and 419 lacked the necessary event. All 1,371 others triggered the intended check. This included 20 false inbox attributions, 23 empty results labelled as informative, 19 displays while asleep, 45 extra readers without a body and 36 attempts to type while both hands were occupied. The six established neutral changes left all 192 applicable results unchanged. A seventh test renames the identifiers in the controlled inbox result. The natural recordings provide no such opportunity.
+
+The raw reader rejects two entries for one person on one tick. In a separate test of an already parsed trace, an extra sample that cancelled out a missing one failed the coverage rule but could still yield a full minute in the chart. The [interval check](../packages/model/src/measure/body-intervals.ts) excludes all disputed seconds, keeps unambiguous positions on either side and counts actors observed only receiving information. All 1,414 minutes in the 45 recordings had full coverage. Duplicating one sample and dropping another in each recording removed those two samples in 45/45 replays, preserving the other actors' times. Tests also compare all 441 pairs of nonempty intervals on six ticks against per-tick counting.
+
+## Does short speech disappear when people take turns?
+
+Revisit the [CHiME-6 dinner recordings](interaction-calibration.md#calibration-design) as an exploratory check. A reply of one to three words could be a fragment or a sound made while the other person talks. Before deciding whether the simulation needs a change, look for short contributions where a person has room to speak alone.
+
+- **Comparison.** Take three successive contributions by A, B and A, in the same channel with no more than 30 seconds between adjacent starts. Count B's words. Repeat after joining successive fragments by the same person within six seconds. Keep the four dinners with room labels separate from the other 16.
+- **Timing.** Count cases in which B starts after or at the end of all preceding contributions in the channel and finishes by A's next start. Also check a one-second margin at each edge. Distinguish original annotation times from rounding to seconds. In the simulation report estimated and recorded durations separately. Identify the subset where each preceding line reached the next speaker's prompt.
+- **Test.** Keep all words and starts, extending the middle turn across the next onset in isolated probes. It must leave the non-overlap count. Also force one word and eight words in isolated copies without changing times to test that brevity and overlap are independent observations.
+- **Limits.** Speaker changes imply neither a particular listener nor comprehension. A small interjection can be fitting or perfunctory. No target fraction, sentence cap or mandatory reply follows from this comparison.
