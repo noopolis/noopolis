@@ -40,6 +40,12 @@ export function timelineApp() {
       values: (s: Summary) => [s.bodyMinutes.affected, s.bodyMinutes.complete] },
   ];
   const conflictIndex = metrics.length - 1;
+  metrics.push({ title: "Brief turns between two lines",
+    note: "A speaks, B speaks, A speaks again. Share of B’s turns with 1–3 words after joining fragments, without modeled overlap. At most 30s between adjacent starts. Ends are estimates.",
+    values: (s: Summary) => {
+      const p = s.middleTurns[1]?.modeled.separate;
+      return p ? [p.brief, p.n] : [0, 0];
+    } });
   const occupants = get<HTMLSelectElement>("household");
   const pairKey = (r: Summary["householdPairs"][number]) => JSON.stringify([r.home, ...[r.first, r.second].sort()]);
   const residents = (s: Summary) => s.householdPairs.find(h => pairKey(h) === occupants.value);

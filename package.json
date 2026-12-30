@@ -41,6 +41,7 @@
     "eval:exchanges": "node packages/model/scripts/interaction-controls/exchanges.ts",
     "eval:handling": "node packages/model/scripts/interaction-controls/handling.ts",
     "eval:wording": "node packages/model/scripts/interaction-controls/wording.ts",
+    "eval:middle": "node packages/model/scripts/interaction-controls/middle.ts",
     "eval:turns": "node packages/model/scripts/interaction-controls/turns.ts",
     "eval:controls": "node packages/model/scripts/interaction-controls.ts",
     "test:focus": "node scripts/test-focus.ts",

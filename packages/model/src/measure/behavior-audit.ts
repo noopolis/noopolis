@@ -1,3 +1,4 @@
+import { middleTurns } from "./middle-turns.ts";
 import { bodyCoverage } from "./body-intervals.ts";
 import { actionResolution } from "./lookup-evidence.ts";
 import { afterDrinks } from "./after-drinks.ts";
@@ -192,6 +193,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
     prompts, promptLinks, sharedReplies: sharedReplies(trace, timed, wakeByLine), rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null, linkedInputs), duringTasks: taskConversation(trace, prompts),
+    middleTurns: [null, 6].map(join => middleTurns(segments, join, linkedInputs)),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,

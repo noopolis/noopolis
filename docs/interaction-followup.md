@@ -272,3 +272,26 @@ Revisit the [CHiME-6 dinner recordings](interaction-calibration.md#calibration-d
 - **Timing.** Count cases in which B starts after or at the end of all preceding contributions in the channel and finishes by A's next start. Also check a one-second margin at each edge. Distinguish original annotation times from rounding to seconds. In the simulation report estimated and recorded durations separately. Identify the subset where each preceding line reached the next speaker's prompt.
 - **Test.** Keep all words and starts, extending the middle turn across the next onset in isolated probes. It must leave the non-overlap count. Also force one word and eight words in isolated copies without changing times to test that brevity and overlap are independent observations.
 - **Limits.** Speaker changes imply neither a particular listener nor comprehension. A small interjection can be fitting or perfunctory. No target fraction, sentence cap or mandatory reply follows from this comparison.
+
+### When B has time to speak alone
+
+Use `pnpm --silent eval:middle --reserved`. Counts below are one to three words in B's contribution out of all eligible A–B–A triples after joining adjacent fragments. The four [room-labelled recordings](https://huggingface.co/datasets/chimechallenge/chime6) and the 16 without comparable room labels are separate comparisons. One second of margin on **both** sides is stricter than having no overlap. An earlier voice still speaking when B starts also disqualifies that turn. Keep unknown ends and zero-length intervals separate.
+
+| Material | All | Separate | One second or more both sides |
+|---|---:|---:|---:|
+| CHiME-6, two development recordings with rooms | 688/1,884 | 34/64 | 5/8 |
+| CHiME-6, two check recordings with rooms | 1,196/3,193 | 190/459 | 22/44 |
+| CHiME-6, eight development parties pooled within recording | 4,106/12,009 | 1,054/2,632 | 91/239 |
+| CHiME-6, eight check parties pooled within recording | 4,489/12,534 | 1,267/2,959 | 97/231 |
+| Sonnet development and comparison runs, estimated ends | 13/425 | 10/315 | 1/25 |
+| Gemini development and comparison runs, estimated ends | 161/780 | 155/627 | 23/58 |
+
+These 45 simulations cover different scenes and versions. None provides measured audio endings. In 195 cases estimates were also unavailable. Requiring the last contribution of A to have reached B's prompt and vice versa left 9/293 short middle turns for Sonnet and 140/579 for Gemini. Of the Gemini cases without estimated overlap, the specific pair Mara and Julián had 8/18. Either speaker was shown eating at the start of B's turn in just 16 cases across that model's recordings. Six of those turns were short.
+
+In the two check dinners with rooms, rounding both ends down to seconds changed 190/459 to 357/996, excluding a further 214 zero-length middle turns. Before joining, all 5,233 isolated non-overlap cases across the 20 dinners changed classification when extended into the next turn. One-word and eight-word substitutions at fixed times kept that separation, with all 5,233 classified correctly in each direction. Do not match percentages mechanically across segmentation, setting and model differences.
+
+### Does the rest of the reply help?
+
+Across the simulations there were 869 unjoined middle turns with two prompt links and no estimated overlap. Of 503 with seven words or more, 263 began with up to three words ending in a period, question or exclamation mark or ellipsis followed by a space. Restrict the judge comparison to sentence boundaries without ellipses, clear hearing in both directions, and speech to one another or the room. Sample one per eligible recording. Keep the exact words up to and including the first stop as an alternative. No paraphrasing.
+
+Use two new readers per view. Reverse the alternatives between readers. One view stops at the choice and another includes the next recorded line from A. The latter can reward wording that the next speaker used. Keep those votes separate. Agreement or disagreement on these short excerpts cannot tell us how the rest of an edited conversation would actually unfold.

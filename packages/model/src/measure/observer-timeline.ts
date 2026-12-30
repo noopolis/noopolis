@@ -87,6 +87,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     households: audit.review.households, householdPairs: audit.review.householdPairs, roomChanges: audit.review.rooms,
     start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
     switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,
+    middleTurns: c.middleTurns.map(p => ({ joinWithinSec: p.joinWithinSec, all: p.all, linked: p.linked, recorded: p.recorded, modeled: p.modeled })),
     lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
       distance: p.distance, reference: p.reference?.counts ?? null })),
     references: c.referenceOnsets, fast: c.reciprocal.wouldExceed240.length, reciprocal: c.reciprocal.samples,

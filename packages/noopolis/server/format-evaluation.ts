@@ -18,6 +18,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...(conversation.rhythm.available ? [
       `  Five consecutive starts in ≤6s ${conversation.rhythm.dense.length}/${conversation.rhythm.windows} | evenly spaced ${conversation.rhythm.regular.length} | multi-speaker windows, gaps ≤30s, windows can overlap`,
     ] : []),
+    ...conversation.middleTurns.map(p => {
+      const { separate, linkedSeparate } = p.modeled;
+      return `  A–B–A ${p.joinWithinSec ? "joined" : "segments"} · brief B ${p.all.brief}/${p.all.n} · no modeled overlap ${separate.brief}/${separate.n} · of these with both prompt links ${linkedSeparate.brief}/${linkedSeparate.n} · no measured overlap ${p.recorded.separate.brief}/${p.recorded.separate.n}`;
+    }),
     ...conversation.lengthProfiles.map(p => `  One to three words ${p.all.counts[0]}/${p.all.samples} ${p.joinWithinSec === null ? "segments" : "after joining same-speaker fragments within " + p.joinWithinSec + "s"} | CHiME-6 length distribution distance ${p.distance?.toFixed(3) ?? "unavailable"}`),
     `  First speech to the other person after ≥30s, near task completion ${conversation.duringTasks.delayedAtCompletion.length}/${conversation.duringTasks.delayed} cues | ${conversation.duringTasks.groups.atCompletion.distinctUtterances}/${conversation.duringTasks.groups.delayed.distinctUtterances} distinct utterances`,
     `  Normal speech, strongest hearing per line ${JSON.stringify(conversation.normalHearing)}`,
