@@ -92,8 +92,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const light = new NightLight(), visibility = new TileOcclusion(), instances = new InstanceOcclusion();
   bodies.visibility = props.visibility = trees.visibility = instances;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
-  const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
-  const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry(), pendingUse: Mesh[] = [];
+  const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh()), programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry(), pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false, waterLayer = -1;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
@@ -275,7 +274,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const draw of frame.backdrop?.tiles ?? []) collect(draw);
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
-      const reflecting = canal.begin(frame, look, { defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
+      const reflecting = canal.begin(frame, look, { renderer, defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
       materials.groundPatch = frame.backdrop?.groundPatch;
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
@@ -296,6 +295,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });
         }
+        for (const g of canal.roofPhotos.bodies()) { const rf = canal.roofPhotos.bodyFade(); emit(g, materials.faded(materials.model(false, "solid"), rf)); if (rf >= 0.5) casters.push({ geometry: g, instanced: false, still: true }); }
       }
       for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour); for (const hulls of canal.moored(props)) mirror(hulls, materials.model(true, "solid"));
       if (frame.base) layer(frame.base, true);
@@ -309,7 +309,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
-      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
+      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}:${canal.roofPhotos.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);

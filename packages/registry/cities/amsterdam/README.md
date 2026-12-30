@@ -10,6 +10,7 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 | `map.json` | Buildings, water, land cover, ways, rails, stops, furniture and trees | `city-map-bake.ts` |
 | `settled.json` | What settling the overlapping buildings changes | `city-map-settle.ts` |
 | `roofs.json` | Each building's real roof | `city-map-bake-roofs.ts` |
+| `roof-photos.json`, `roof-photos/` | Whole-house orthorectified, de-lit roof photo tiles (2048 near, 512 far) and 3D roof bodies (Detailed look) | Roof photo tile bake |
 | `facades/` | Restored real-photo canal house facade atlases and manifest (Detailed look) | `city-facades-pilot.ts` |
 | `street.json` | Houseboats, moored canal boats, parked cars, parked bicycles and street furniture | `city-map-bake-street.ts` |
 | `transit.json` | The real public transport lines and stops | `city-transit-bake.ts` |
@@ -31,6 +32,9 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 - Roofs: © 3DBAG by tudelft3d and 3DGI, under
   [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). See the
   [3DBAG copyright page](https://docs.3dbag.nl/en/copyright/).
+- Roof photos and heights: Beeldmateriaal Nederland / PDOK Luchtfoto (`2026_orthoHR`, `2025_orthoHR`, `2025_ortho25`,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and Actueel Hoogtebestand Nederland (AHN,
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - Facades: Panorama, Gemeente Amsterdam (open data, `https://api.data.amsterdam.nl/panorama/panoramas/`).
 - Houseboats, parked cars and street furniture: Gemeente Amsterdam BAG `ligplaatsen` (`api.data.amsterdam.nl`),
   and PDOK BGT `wegdeel` (`parkeervlak`), `paal` and `straatmeubilair`.
