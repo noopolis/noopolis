@@ -1,4 +1,4 @@
-// ARAS. The 14 and 21 are from the two data dictionaries in the pinned archive.
+// ARAS. The meal (4, 6, 8), shower (14) and brushing (21) labels use the pinned dictionaries.
 // Test one anonymous resident-day at a time. The labels are self-reports. They
 // give boundaries of recorded episodes, not the reason for a return.
 import assert from "node:assert/strict";
@@ -25,10 +25,11 @@ function controls(activity: string, duration: number) {
 }
 
 export function checkRoutines(days: readonly Uint8Array[]) {
-  return ([["brush teeth", 21], ["take shower", 14]] as const).map(([activity, code]) => {
+  return ([["brush teeth", 21], ["take shower", 14], ["eat", 4]] as const).map(([activity, code]) => {
     const durations: number[] = [], gaps: number[] = [];
     let windows = 0, boundary = 0;
-    for (const data of days) {
+    for (const source of days) {
+      const data = activity === "eat" ? source.map(x => x === 6 || x === 8 ? 4 : x) : source;
       const intervals = [];
       for (let t = 0; t < data.length; t++) {
         if (data[t] !== code) continue;

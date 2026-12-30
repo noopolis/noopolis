@@ -295,6 +295,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       ...(r.next ? [pair({ earlier: r.t, t: r.next.t }, r.next.agent + " · " + r.next.kind + " " + r.next.item + " after " + r.attempts + " failed pickups")] : []),
     ]),
     ...review.speechAfterRefusal.map(r => pair(r, r.agent + " spoke after unsuccessful " + r.verb + (r.repeatsTarget ? " · same target" : ""))),
+    ...audit.activity.meals.starts.filter(r => r.gapSec !== null).map(r => pair(r,
+      r.first + " and " + r.second + " started eating " + r.gapSec + "s apart · " + r.overlapSec + "s shared · "
+      + r.prompts + " prompts, " + r.speech + " spoken starts by these two during overlap")),
     ...review.taskRepetition.routines.flatMap(r => r.next ? [pair(r.next,
       r.agent + " restarted " + r.activity + " " + r.next.afterSec + "s after completion · " + r.next.status
       + (r.next.foodOrDrink ? " · intervening food or drink command" : ""))] : []),

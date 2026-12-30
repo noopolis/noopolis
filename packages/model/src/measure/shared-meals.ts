@@ -1,3 +1,4 @@
+import { pairedMealStarts } from "./meal-starts.ts";
 import { eating, mealOpportunities } from "./meal-opportunities.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan } from "./behavior-types.ts";
@@ -43,7 +44,7 @@ export function sharedMeals(trace: BehaviorTrace) {
       overlaps.set(key, pair);
     }
   }
-  return { intervals, company: company(trace, intervals), pairs: [...overlaps.values()], opportunities: mealOpportunities(trace), sharedSec: shared.reduce((n, i) => n + i.seconds, 0),
+  return { intervals, starts: pairedMealStarts(trace), company: company(trace, intervals), pairs: [...overlaps.values()], opportunities: mealOpportunities(trace), sharedSec: shared.reduce((n, i) => n + i.seconds, 0),
     allPresentEatingSec: shared.filter(i => i.present.length === i.eaters.length).reduce((n, i) => n + i.seconds, 0) };
 }
 

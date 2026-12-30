@@ -25,3 +25,11 @@ it("excludes interruptions, unmatched completions, resumption, another person an
   for (const changes of [{ agent: "b" }, { tick: 1291 }, { action: "wash hands" }, { resumedFrom: "t" }])
     expect(review(one, done, { ...two, ...changes })[0]?.next).toBeNull();
 });
+
+it("observes another meal without treating a resumed serving as another start", () => {
+  const meal = { ...one, action: "eat", thing: "table", room: "kitchen" };
+  const end = { ...meal, kind: "task_end", tick: 90, status: "completed" };
+  const next = { ...meal, tick: 311, taskId: "second" };
+  expect(review(meal, end, next)).toMatchObject([{ activity: "eat", next: { afterSec: 221 } }]);
+  expect(review(meal, end, { ...next, resumedFrom: "t" })[0]?.next).toBeNull();
+});

@@ -59,7 +59,7 @@ export function taskRepetition(trace: BehaviorTrace) {
   return { restarts, series, routines: recentRoutines(trace) };
 }
 
-const routine = /^(?:brush teeth|take shower|wash face|wash hands)\b/u;
+const routine = /^(?:brush teeth|take shower|wash face|wash hands|eat)\b/u;
 
 /** A review window, not a minimum healthy interval. Keep every opportunity,
  * including those cut short by the end of a recording. Use the actor and

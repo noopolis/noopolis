@@ -88,3 +88,27 @@ it("separates company from joint eating, and an opportunity to speak from speech
   ]);
   expect(meal([span("guest", 0, 20), span("a", 0, 4, "eat"), span("a", 6, 8, "eat")]).company.map(v => v.seconds)).toEqual([20, 10]);
 });
+
+it("measures both starts once despite changes of company, task id or activity detail", () => {
+  const span = (agent: string, begin: number, end: number, activity = "eat table", room = "kitchen"): BodySpan =>
+    ({ agent, begin, end, place: "flat", room, activity, sleeping: false, taskId: agent + begin });
+  const trace = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 5, worldEvents: [],
+    body: { frames: 12, spans: [span("a", 0, 2, "idle"), span("a", 2, 5), span("a", 5, 9, "eating"), span("a", 10, 12),
+      span("b", 0, 3, "read"), span("b", 3, 12), span("c", 4, 7, "read")] } });
+  expect(sharedMeals(trace).starts).toMatchObject([
+    { first: "a", second: "b", gapSec: 5, earlier: 10, t: 15, overlapSec: 30 },
+    { first: "b", second: "a", gapSec: null, t: 50, overlapSec: 10 },
+  ]);
+  expect(trace.body?.spans[1]?.end).toBe(5);
+});
+
+it("does not infer starts at a cutoff, on room entry or during a gap, and keeps simultaneous starts", () => {
+  const span = (agent: string, begin: number, end: number, activity: string, room = "kitchen"): BodySpan =>
+    ({ agent, begin, end, activity, room, sleeping: false, place: "flat", taskId: "" });
+  const starts = (earlier: BodySpan[]) => sharedMeals(buildBehaviorTrace({ worldEvents: [], durationSec: 10, simSecondsPerTick: 1,
+    body: { frames: 10, spans: [...earlier, span("a", 2, 5, "eat"), span("b", 0, 2, "read"), span("b", 2, 8, "eat")] } })).starts;
+  expect(starts([])[0]?.gapSec).toBeNull();
+  expect(starts([span("a", 0, 1, "read")])[0]?.gapSec).toBeNull();
+  expect(starts([span("a", 0, 2, "eat", "patio")])[0]?.gapSec).toBeNull();
+  expect(starts([span("a", 0, 2, "read")])[0]).toMatchObject({ gapSec: 0, overlapSec: 3 });
+});

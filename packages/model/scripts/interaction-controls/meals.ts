@@ -66,6 +66,34 @@ function spans(values: Uint8Array, agent: string, step: number, room: string) {
   return result;
 }
 
+// A separate control supplies observed non-eating boundaries. Recover the
+// original onset differences directly from the two label channels.
+function mealGaps(a: Uint8Array, b: Uint8Array, step: number) {
+  const complete = (data: Uint8Array, agent: string) => {
+    const meals = spans(data, agent, step, "test"), result: BodySpan[] = [];
+    let after = 0;
+    for (const m of meals) {
+      if (m.begin > after) result.push({ ...m, begin: after, end: m.begin, activity: "other" });
+      result.push(m);
+      after = m.end;
+    }
+    return result;
+  };
+  const trace = buildBehaviorTrace({ worldEvents: [], simSecondsPerTick: step, durationSec: day,
+    body: { frames: day / step, spans: [...complete(a, "p"), ...complete(b, "q")] } });
+  const rows = sharedMeals(trace).starts;
+  const gaps = [];
+  let first = -1, second = -1;
+  for (let i = 0; i < day; i += step) {
+    const bothBefore = first >= 0 && second >= 0;
+    first = meal(a[i] ?? 0) ? first < 0 ? i : first : -1;
+    second = meal(b[i] ?? 0) ? second < 0 ? i : second : -1;
+    if (!bothBefore && first >= 0 && second >= 0) gaps.push(first && second ? Math.abs(first - second) : null);
+  }
+  assert.deepEqual(rows.map(r => r.gapSec), gaps);
+  return gaps;
+}
+
 function check(a: Uint8Array, b: Uint8Array, step: number) {
   let overlap = 0, union = 0, same = 0, omit = -1, lost = 0, run = 0, longest = 0;
   for (let i = 0; i < day; i += step) {
@@ -129,7 +157,11 @@ function report(house: string) {
   });
   const tests = [1, 5].map(step => {
     const observations = days.map(([a, b]) => check(a, b, step));
-    return { step, days: observations.length, daysWithOverlap: observations.filter(d => d.overlap > 0).length,
+    const gaps = days.flatMap(([a, b]) => mealGaps(a, b, step));
+    const known = gaps.filter(x => x !== null);
+    const startGaps = { known: known.length, missing: gaps.length - known.length, simultaneous: known.filter(x => x === 0).length,
+      within3: known.filter(x => x <= 3).length, within15: known.filter(x => x <= 15).length, over60: known.filter(x => x > 60).length };
+    return { step, startGaps, days: observations.length, daysWithOverlap: observations.filter(d => d.overlap > 0).length,
       observedUnionSec: observations.reduce((s, d) => s + d.union, 0), simultaneousSec: observations.reduce((s, d) => s + d.overlap, 0),
       longestContinuousSec: Math.max(...observations.map(r => r.longest)),
       sameMealCodeSec: observations.reduce((s, d) => s + d.same, 0), maskedSec: observations.reduce((s, d) => s + d.lost, 0) };
