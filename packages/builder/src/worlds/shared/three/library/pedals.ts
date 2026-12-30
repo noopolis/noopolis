@@ -4,6 +4,8 @@ import type { BodyTraffic } from "../body-parts.ts";
 import { cityMesh, materialRgb, type CityMesh } from "../city-mesh.ts";
 import { finishTintedMesh } from "../robot-body-geometry.ts";
 import { attachVehicleWheels, vehicleParts } from "../traffic-rig.ts";
+import { unitOf } from "../look-kit.ts";
+import type { Roadster } from "./roadster.ts";
 import type { Figure } from "./frame.ts";
 
 const HEIGHT = .32, LENGTH = .17, FORWARD = .159;
@@ -60,21 +62,64 @@ function pedal(): CityMesh {
   return finishTintedMesh(mesh, .09);
 }
 
+const paint = ["#191d1f", "#1a1b1b", "#212325", "#25282b", "#162d49", "#223959", "#1c4339", "#596060", "#a3a6a4", "#98392d"].map(hex => materialRgb(hex));
+let asked: Promise<void> | undefined, fitted: ((height: number) => Roadster) | undefined, waiting = false;
+export const waitingForBike = () => waiting;
+
+export function requestRoadster(): Promise<void> {
+  if (!asked) {
+    waiting = true;
+    asked = import("./roadster.ts").then(module => module.loadRoadster()).then(make => { fitted = make; })
+      .catch(() => {}).finally(() => { waiting = false; });
+  }
+  return asked;
+}
+
+// Nested discs in one translucent batch. No light, shadow map or per-rider material.
+function spill(): CityMesh {
+  const mesh = cityMesh(), v = mesh.vertices;
+  for (const k of [1, .84, .68, .52, .36]) for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8, b = (i + 1) * Math.PI / 8;
+    const ground = .018 - .008 * k, reach = 2.45 + .24 * k;
+    v.push(reach, ground, 0, 1, .91, -3.64);
+    for (const t of [b, a]) v.push(reach + 1.48 * k * Math.cos(t), ground, .72 * k * Math.sin(t), 1, .91, -3.64);
+    for (const [x, y, r, g, blue] of [[.368, .954, .108, .9, .65], [-.964, .56, .075, .06, .02]] as const) {
+      for (const side of [-1, 1]) {
+        v.push(x, y, 0, 1, g, -3 - blue);
+        for (const t of [a, b]) v.push(x + Math.sign(x) * k * r * .38, y + k * r * Math.cos(t), side * k * r * Math.sin(t), 1, g, -3 - blue);
+      }
+    }
+  }
+  mesh.radius = 4.3;
+  return mesh;
+}
+
+let light: CityMesh | undefined;
 let arms: CityMesh | undefined, platform: CityMesh | undefined;
-export function pedals(item: BodyTraffic, rider: Figure, out: BodyTraffic[]): void {
+export function pedals(item: BodyTraffic, rider: Figure, out: BodyTraffic[], eye?: readonly number[], glow = 0): void {
   const phase = pedalAngle(rider);
   if (phase === undefined || !item.mesh?.triangleIndices) return;
   const { ahead: c, across: s, unit, lean = 0 } = rider;
   const [x = 0, y = 0, z = 0] = item.at;
   const axle = (rider.x - x) * c + (rider.z - z) * s + unit * FORWARD;
+  item.ink = paint[Math.floor(unitOf(rider.id, 94) * paint.length)]!;
+  let near: Roadster | undefined;
+  if (eye && rider.act !== "ridebox" && (eye[0]! - x) ** 2 + (eye[1]! - y) ** 2 + (eye[2]! - z) ** 2 < 64 * unit * unit) {
+    if (!asked) void requestRoadster();
+    near = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45);
+  }
   const common = { step: 0, scale: unit, turn: item.turn, ink: item.ink, alpha: item.alpha, roomLight: item.roomLight };
-  item.mesh = withoutArms(item.mesh);
-  out.push({ ...common, mesh: arms ??= cranks(), at: [x + c * axle, y + HEIGHT * unit, z + s * axle],
+  item.mesh = near?.frame ?? withoutArms(item.mesh);
+  if (near) {
+    if (unitOf(rider.id, 95) < .24) out.push({ ...common, at: item.at, scale: item.scale, mesh: near.crate, rig: item.rig });
+    if (glow > 0) out.push({ ...common, at: item.at, mesh: light ??= spill(), alpha: .065 * glow * (item.alpha ?? 1) });
+  }
+  out.push({ ...common, mesh: near?.cranks ?? (arms ??= cranks()), at: [x + c * axle, y + HEIGHT * unit, z + s * axle],
     rig: [0, lean, RigKind.wheel, phase, -HEIGHT] });
   for (const sign of [1, -1]) {
     const along = axle + unit * sign * LENGTH * Math.sin(phase), height = HEIGHT + sign * LENGTH * Math.cos(phase);
     const side = -sign * .15 * unit;
-    out.push({ ...common, mesh: platform ??= pedal(), at: [x + c * along - s * side * Math.cos(lean), y + height * unit - side * Math.sin(lean), z + s * along + c * side * Math.cos(lean)],
+    out.push({ ...common, mesh: near?.pedals[sign > 0 ? 0 : 1] ?? (platform ??= pedal()), at: [x + c * along - s * side * Math.cos(lean), y + height * unit - side * Math.sin(lean), z + s * along + c * side * Math.cos(lean)],
       rig: [0, lean, RigKind.body, 0, -height] });
   }
 }

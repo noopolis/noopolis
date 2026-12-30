@@ -72,7 +72,7 @@ function named(f: Figure, looks: LiveLooks | undefined): Figure {
 }
 
 /** The figures of a frame's traffic, and the traffic without them. */
-export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?: string })[] | undefined, unit: number, looks?: LiveLooks): { rest: BodyTraffic[]; figures: Figure[] } {
+export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?: string })[] | undefined, unit: number, looks?: LiveLooks, eye?: readonly number[], glow = 0): { rest: BodyTraffic[]; figures: Figure[] } {
   const rest: BodyTraffic[] = [], figures: Figure[] = [];
   for (const item of traffic ?? []) {
     const { body, riders } = item;
@@ -101,7 +101,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     });
     const vehicle = { ...item, riders: kept };
     rest.push(vehicle);
-    if (cyclist) loadedPeople()?.pedals(vehicle, cyclist, rest);
+    if (cyclist) loadedPeople()?.pedals(vehicle, cyclist, rest, eye, glow);
   }
   return { rest, figures };
 }

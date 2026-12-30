@@ -9,6 +9,7 @@ import { loadPeopleFile } from "./files-node.ts";
 import type { Figure, Ride } from "./frame.ts";
 import { BONES, FRAMES_ACROSS, MOTION_WIDTH, readNear, readPeople, type NearBody, type LibraryPerson, type PeopleData } from "./pack.ts";
 import { pedals } from "./pedals.ts";
+import { loadRoadster } from "./roadster.ts";
 
 const saddles = { ...personalSaddles, bicycle: [-.13, .658], motorcycle: personalSaddles.moped,
   "bakfiets-family": personalSaddles["cargo-bike"], "bakfiets-freight": personalSaddles["cargo-bike"] } as const;
@@ -55,6 +56,7 @@ function pose(data: PeopleData, person: LibraryPerson, act: Ride, step: number) 
 function contacts({ skin, shin }: ReturnType<typeof corners>, bones: ReturnType<typeof pose>) {
   const hands: Point[] = [[0, 0, 0], [0, 0, 0]], counts = [0, 0], feet: Point[] = [[0, Infinity, 0], [0, Infinity, 0]];
   let hipCentre = 0, hipCount = 0;
+  const seatPoints: Point[] = [];
   const hips: Point = [0, Infinity, 0], legs: Point[] = [], knees: Point[] = [];
   for (const { x, y, z, joints, weights } of skin) {
     let side = 0, up = 0, along = 0;
@@ -73,12 +75,12 @@ function contacts({ skin, shin }: ReturnType<typeof corners>, bones: ReturnType<
       sum[0] += along; sum[1] += up; sum[2] += side;
       counts[hand]!++;
     }
-    if (bone === 0 && Math.abs(x) < .08) { hipCentre += along; hipCount++; }
+    if (bone === 0 && Math.abs(x) < .08) { hipCentre += along; hipCount++; seatPoints.push([along, up, side]); }
     const contact = bone === 0 && Math.abs(x) < .08 ? hips : bone === 61 ? feet[0] : bone === 64 ? feet[1] : undefined;
     if (contact && up < contact[1]) { contact[0] = along; contact[1] = up; contact[2] = side; }
   }
   hands.forEach((point, h) => { for (let k = 0; k < 3; k++) point[k]! /= counts[h]!; });
-  return { hands, hips, feet, legs, knees, hipCentre: hipCentre / hipCount };
+  return { hands, hips, feet, legs, knees, seatPoints, hipCentre: hipCentre / hipCount };
 }
 
 async function vehicle(name: keyof typeof saddles) {
@@ -181,3 +183,50 @@ it("replaces both fixed arms with opposite turning arms and two level pedals", a
     }
   }
 });
+
+it("keeps every build over the flared leather, clear of the wheels and holding the swept grips", async () => {
+  const [make, data] = await Promise.all([loadRoadster(), readPeople((await loadPeopleFile("people"))!)]);
+  for (const name of ["omafiets", "bicycle", "e-bike"] as const) {
+    const [x, y] = saddles[name].map(v => v / unit) as [number, number];
+    const { frame } = make(y), v = frame.vertices, lip: Point[] = [], bar: Point[] = [];
+    for (let i = 0; i < v.length; i += 6) {
+      const along = v[i]! / unit, up = v[i + 1]! / unit, side = Math.abs(v[i + 2]! / unit);
+      if (along < 0 && Math.abs(y - up) < .024 && side <= .105 && v[i + 3]! > .12 && v[i + 3]! < .15) lip.push([along, up, side]);
+      if (along > .2 && up > 1.06 && side > .2 && v[i + 3]! > 0 && v[i + 3]! < .15) bar.push([along, up, side]);
+    }
+    const bounds = (points: Point[]) => [0, 1, 2].map(j => {
+      const values = points.map(p => p[j]!);
+      return [Math.min(...values), Math.max(...values)];
+    });
+    const grip = bounds(bar), nose = Math.max(...lip.map(p => p[0])), wide = bounds(lip.filter(p => p[2] > .07))[0]!;
+    expect(Math.max(...lip.map(p => p[1]))).toBeCloseTo(y, 2);
+    expect(bar.length).toBeGreaterThan(0);
+    const worst = { hand: 0, hip: 0, seat: 0, behind: 1, wheel: 0 };
+    for (const person of data.persons) for (const body of [undefined, await readNear((await loadPeopleFile(person.id))!)]) {
+      const skin = corners(data, person, body);
+      for (let step = 0; step < 12; step++) {
+        const { hands, legs, hipCentre, seatPoints } = contacts(skin, pose(data, person, name === "omafiets" ? "ride" : "ridelow", step));
+        for (const size of [.97, 1, 1.03]) {
+          const floor = y - seat;
+          worst.behind = Math.min(worst.behind, nose - x - size * hipCentre);
+          worst.hip = Math.max(worst.hip, outside(x + size * hipCentre, wide));
+          let gap = Infinity;
+          for (const [along, up, side] of seatPoints) gap = Math.min(gap, Math.hypot(outside(x + size * along, wide),
+            floor + size * up - y, Math.max(0, Math.abs(side * size) - .09)));
+          worst.seat = Math.max(worst.seat, gap);
+          for (const [along, up, side] of hands) worst.hand = Math.max(worst.hand, Math.hypot(
+            outside(x + size * along, grip[0]!), outside(floor + size * up, grip[1]!), outside(Math.abs(side * size), grip[2]!)));
+          for (const wheel of vehicleParts(frame)!.wheels) for (const [along, up, side] of legs) {
+            if (Math.abs(side * size) >= wheel.spec.depth / unit / 2) continue;
+            if ((along * size + x - wheel.spec.x / unit) ** 2 + (up * size + floor - wheel.spec.y / unit) ** 2 < (wheel.spec.radius / unit) ** 2) worst.wheel++;
+          }
+        }
+      }
+    }
+    expect(worst.behind).toBeGreaterThan(.19);
+    expect(worst.hip).toBeLessThan(.04);
+    expect(worst.hand).toBeLessThan(.04);
+    expect(worst.seat).toBeLessThan(.04);
+    expect(worst.wheel).toBe(0);
+  }
+}, 30_000);
