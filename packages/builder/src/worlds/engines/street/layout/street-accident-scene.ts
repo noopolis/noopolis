@@ -198,7 +198,7 @@ export function accidentScene(
         });
         if (owned) continue;
       }
-      if (i === 0 && owned) continue;
+      if (owned) continue;
       const roll = drivers ? 0 : run(t - leave, i ? 7 : 5.5);
       const distance = t < 0 ? approach(car) : stop(car, i) + roll / U;
       if (distance < 0 || distance > view.routes[car.route]!.length || (!drivers && t > RELEASE)) continue;
@@ -372,7 +372,8 @@ export function prepareAccidents(
       if (road && map?.hasTerrain) for (const f of flows) f.at[1] = terrainRoadY(map, f.at[0], f.at[2]);
       const live = hasAcc ? accidentScene(view, road!, drive!.tick, dtSec, scale, map, drivers, renderTick) : undefined;
       const departed = emitAccidentDepart(drivers, bounds, map, drive ? (drive.tick - (road?.start ?? 0)) * dtSec : renderTick * tickSeconds);
-      const all = live ? [...live.poses, ...departed] : departed;
+      const depIds = departed.length ? new Set(departed.map(p => p.id)) : undefined;
+      const all = live ? [...(depIds ? live.poses.filter(p => !p.id || !depIds.has(p.id)) : live.poses), ...departed] : departed;
       return { all, active: all.length > 0 || Boolean(live?.reserved.size) };
     },
   };

@@ -261,8 +261,11 @@ test("police and tow drive forward with seated officers, tow reverses at most 10
     const rt = hit.tick + s / 15;
     const moment = clock({ renderTick: rt, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: { ...flow, road } } });
     const poses = appendRoadTrafficPoses(view, [], { seed: "town", ...moment }, bounds, moment.tick, PEOPLE_SCALE, "city");
+    const frameIds = new Set<string>();
     for (const p of poses) {
       if (!p.at || !p.id) continue;
+      assert.ok(!frameIds.has(p.id), `duplicate pose ${p.id} at t=${s.toFixed(1)}`);
+      frameIds.add(p.id);
       if (p.id.startsWith("response/police/")) {
         if (p.riderCount === 2 && p.railSeats?.[0] && p.railSeats?.[2]) sawOfficers = true;
         const before = prev.get(p.id);
