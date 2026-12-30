@@ -3,6 +3,7 @@ import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 import { br481Destination, mountDestination, nsSngDestination, type DisplayMount } from "./br481-display.ts";
 import type { CityPlates } from "@noopolis/model";
+import type { CarLod } from "./street-car-models.ts";
 import type { FleetState } from "./traffic-models.ts";
 import { cabinFaces, cabinInk, cabinRoom, farPane, LIT_CABINS, type CabinFace, type CabinFaces, type CabinRoom } from "./cabin-light.ts";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
@@ -18,6 +19,8 @@ export interface FleetPart {
   doors?: readonly number[];
   open?: boolean;
   tail?: boolean;
+  level?: CarLod;
+  amber?: boolean;
 }
 
 type Seat = readonly [along: number, level: number, cross: number, ceiling?: number, floor?: number];
@@ -61,13 +64,18 @@ export const fleetPart = (mesh: CityMesh): FleetPart | undefined => sources.get(
 export function loadVehicleFile(key: string): Promise<void> {
   const request = loading.get(key);
   if (request) return request;
-  const load = (): Promise<Uint8Array> => loadModelFile("vehicles/" + key), job = load().catch(load).then(async bytes => { files.set(key, await readGlbSliced(bytes)); });
+  const load = (): Promise<Uint8Array> => loadModelFile("vehicles/" + key);
+  const job = load().catch(load).then(async bytes => {
+    const decoder = key.startsWith("service/") ? (await import("three/examples/jsm/libs/meshopt_decoder.module.js")).MeshoptDecoder : undefined;
+    if (decoder) await decoder.ready;
+    files.set(key, await readGlbSliced(bytes, decoder?.decodeGltfBuffer));
+  });
   loading.set(key, job);
   return job;
 }
 
-function source(name: string, near: boolean): GlbModels | undefined {
-  const key = name + (near ? "-near" : "-far");
+function source({ name, level }: FleetPart, near: boolean): GlbModels | undefined {
+  const key = level ? "service/" + name + "-" + level : name + (near ? "-near" : "-far");
   if (!loading.has(key)) void loadVehicleFile(key).catch((error: unknown) => console.error("Vehicle model failed:", key, error));
   return files.get(key);
 }
@@ -153,7 +161,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
   const shell = new Shell(), glazing = near && !windows ? new Shell() : undefined;
   const model = file.meshes.get(section)!;
   // An open leaf is a piece of its own: it hangs in the light of the car and has no room to light the road with.
-  const leaf = section === "door", room = lit && !leaf ? cabinRoom(model, sheet.width, sheet.floor) : undefined;
+  const leaf = section === "door", room = lit && !part.level && !leaf ? cabinRoom(model, sheet.width, sheet.floor) : undefined;
   shell.append(model, unit, false, coupled ? "coupled" : !!tail, undefined, undefined, lit && (room || leaf) ? cabinFaces(model, room) : undefined, lit);
   const lamplit = lit && (room || leaf) ? ((): CabinFace => 4) : undefined;
   glazing?.append(model, unit, true, false, undefined, undefined, lamplit);
@@ -176,7 +184,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
   const glass = windows ?? (glazing?.mesh.vertices.length ? glazing.finish(true) : undefined);
   const wheels = sheet.wheels?.[section] ?? [];
   attachVehicleWheels(body, wheels.map(([along, level, cross, radius, depth, open, number]) => {
-    const key = [radius,depth,open,unit,part.name === "sbahn-br481" || part.name === SPRINTER].join("/");
+    const key = [radius,depth,open,unit,part.level,part.name === "sbahn-br481" || part.name === SPRINTER].join("/");
     let mesh = wheelsByShape.get(key);
     if (!mesh) {
       const tyre = new Shell();
@@ -199,8 +207,8 @@ const inLook = (part: FleetPart): FleetPart => part.name === "ns-sng" && renderL
 
 export function vehicleAsset(requested: FleetPart, near: boolean, fleet?: FleetState, plates?: CityPlates, dark = false): VehicleAsset | undefined {
   const part = inLook(requested);
-  const file = source(part.name, near);
-  if (!file) return near && files.has(part.name + "-far") ? vehicleAsset(part, false, undefined, plates, dark) : undefined;
+  const file = source(part, near);
+  if (!file) return !part.level && near && files.has(part.name + "-far") ? vehicleAsset(part, false, undefined, plates, dark) : undefined;
   let cache = built.get(file);
   if (!cache) built.set(file, cache = { parts: new Map(), windows: new Map() });
   const cab = near && (part.name === "sbahn-br481" || part.name === SPRINTER) && part.section === "cab";
@@ -211,7 +219,7 @@ export function vehicleAsset(requested: FleetPart, near: boolean, fleet?: FleetS
   // have their front boards off, and all variants share the same glazing.
   const plated = renderLook() === "detailed" ? plates : undefined;
   const shape = [part.section, part.unit, part.pantograph, part.open, part.doors?.join(",") ?? "default"].join("/");
-  const lit = dark && LIT_CABINS.has(part.name) && renderLook() === "detailed";
+  const lit = dark && (part.level || LIT_CABINS.has(part.name)) && renderLook() === "detailed";
   const key = [shape, coupled ? "coupled" : part.tail, sign, plated?.color, plated?.strip, lit].join("/");
   let asset = cache.parts.get(key);
   if (!asset) {

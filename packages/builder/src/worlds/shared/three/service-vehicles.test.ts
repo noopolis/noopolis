@@ -1,0 +1,102 @@
+import { stat } from "node:fs/promises";
+import { afterEach, expect, it } from "vitest";
+import { pinLook, pinQuality } from "../../core/index.ts";
+import { eyeCamera, MODEL_PER_METRE } from "../layout/index.ts";
+import { cityMesh } from "./city-mesh.ts";
+import { trafficInstances } from "./traffic-models.ts";
+import { vehicleParts } from "./traffic-rig.ts";
+import { bindFleetPart, loadVehicleFile, vehicleAsset } from "./vehicle-assets.ts";
+import { vehicleFrame } from "./vehicle-frame.ts";
+
+afterEach(() => {
+  pinQuality(null);
+  pinLook(null);
+});
+
+const models = ["berlin-police", "new-york-ambulance", "flatbed"] as const;
+const levels = ["close", "near", "mid", "far"] as const;
+const plates = { color: "#ffffff" } as const;
+
+it.each(models)("keeps %s on its rig, with separate windows and rolling wheels only at street distance", async name => {
+  pinLook("detailed");
+  const part = { name, section: "body", unit: 1 } as const;
+  const lengths = { "berlin-police": 4.65, "new-york-ambulance": 6.05, flatbed: 9 };
+  const costs: number[] = [];
+  for (const level of levels) {
+    const near = level === "near" || level === "close";
+    const key = "service/" + name + "-" + level;
+    const { size } = await stat(new URL("./vehicles/" + key + ".glb", import.meta.url));
+    expect(size).toBeLessThanOrEqual((level === "close" ? 700 : 300) * 1024);
+    await loadVehicleFile(key);
+    const asset = vehicleAsset({ ...part, level }, near, undefined, plates)!;
+    const wheels = vehicleParts(asset.body)?.wheels ?? [];
+    expect(wheels).toHaveLength(near ? name === "flatbed" ? 6 : 4 : 0);
+    expect(Boolean(asset.glass)).toBe(near);
+    expect(asset.seats).toHaveLength(near ? name === "berlin-police" ? 4 : 2 : 0);
+    const xs = asset.body.vertices.filter((_,i) => i % 6 === 0);
+    expect(Math.abs(Math.max(...xs) - Math.min(...xs) - lengths[name])).toBeLessThan(.12);
+    expect(asset.body.vertices.every(Number.isFinite)).toBe(true);
+    for (const { spec } of wheels) expect(spec.y).toBeCloseTo(spec.radius);
+    for (const [, y, z, roof, floor] of asset.seats) {
+      expect(roof! - y).toBeGreaterThan(.8);
+      expect(y - floor!).toBeGreaterThan(.34);
+      expect(Math.abs(z)).toBeLessThan(.6);
+    }
+    const front = wheels.at(-1)?.mesh;
+    costs.push((asset.body.triangleIndices!.length + (front?.triangleIndices?.length ?? 0) * wheels.length) / 3);
+  }
+  expect(costs).toEqual([...costs].sort((a,b) => b-a));
+});
+
+it.each(models.slice(0, 2))("retains the two responders and switches %s at the street car distances", async name => {
+  pinQuality("high");
+  pinLook("detailed");
+  const draw = trafficInstances([{ id: "unit", mode: name === "berlin-police" ? "drive" : "van", at: [0,0,0],
+    driver: "driver", riderCount: 2, response: { model: name, siren: true, flash: "port" } }]);
+  for (const [i,level] of levels.entries()) {
+    await loadVehicleFile("service/" + name + "-" + level);
+    const camera = eyeCamera([0,.7,[2,7,13,31][i]!],0,0,45,1280,800);
+    const night = { gain: [1,1,1] as [number,number,number], glow: 1 };
+    const [item] = vehicleFrame(draw, camera, night, plates)!;
+    const asset = vehicleAsset({ name, section: "body", unit: MODEL_PER_METRE, level }, i < 2, undefined, plates, true)!;
+    expect(item!.mesh === asset.body,level).toBe(true);
+    expect(item!.palette![5]).toBe(name === "berlin-police" ? 0x419aff : 0xff3828);
+    expect(item!.riders?.length ?? 0).toBe(i < 2 ? 2 : 0);
+  }
+});
+
+it("keeps the recovery driver's seat and amber control on the rolling platform", async () => {
+  pinQuality("high");
+  pinLook("detailed");
+  await loadVehicleFile("service/flatbed-close");
+  const camera = eyeCamera([0,.7,2],0,0,45,1280,800);
+  for (const amber of [false,true]) {
+    const mesh = bindFleetPart(cityMesh(), { name: "flatbed", section: "body", unit: 1, amber });
+    mesh.radius = 5;
+    const item = { mesh, at: [0,0,0], turn: [1,0], scale: 1, ink: [1,1,1], step: 0, riders: [] };
+    const [truck] = vehicleFrame([item], camera, undefined, plates)!;
+    expect(truck!.mesh === mesh).toBe(false);
+    expect(truck!.riders === item.riders).toBe(true);
+    expect(truck!.palette![5]).toBe(amber ? 0xffae19 : 0x8c5621);
+    expect(vehicleParts(truck!.mesh)!.wheels.map(w => w.spec.x)).toEqual([-3.45,-3.45,-2.43,-2.43,3.27,3.27]);
+    for (const look of ["current", "pixel"] as const) {
+      pinLook(look);
+      expect(vehicleFrame([item], camera)![0] === item).toBe(true);
+    }
+    pinLook("detailed");
+  }
+});
+
+it("grounds the response without substituting a civilian car, and clears contacts between frames", async () => {
+  const { StreetDrivers } = await import("./street-car-drive.ts");
+  pinQuality("high");
+  pinLook("detailed");
+  const cars = new StreetDrivers();
+  const camera = eyeCamera([0,.7,2],0,0,45,1280,800);
+  const items = trafficInstances([{ id: "unit", mode: "van", at: [0,0,0],
+    response: { model: "new-york-ambulance", siren: true, flash: "port" } }]);
+  expect(cars.take(items, "new-york", camera, () => true) === items).toBe(true);
+  expect(cars.contacts).toEqual([expect.objectContaining({ length: 6.05, width: 2.28 })]);
+  cars.take([], "new-york", camera, () => true);
+  expect(cars.contacts).toHaveLength(0);
+});

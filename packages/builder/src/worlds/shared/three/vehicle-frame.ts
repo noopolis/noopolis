@@ -7,6 +7,7 @@ import { fitTransitStandIn, riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import { LIT_CABINS } from "./cabin-light.ts";
 import type { RoadGlow, SceneLighting } from "./scene-frame.ts";
+import { CLOSE_REACH } from "./street-car-catalog.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
 import type { FleetState, TrafficPose } from "./traffic-models.ts";
@@ -133,6 +134,10 @@ function lens(model: string) {
 }
 
 function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<BodyTraffic, "ink" | "palette"> {
+  if (part.amber !== undefined) {
+    const beacon = part.amber ? 0xffae19 : 0x8c5621;
+    return { ink: item.ink, palette: [0x932321, 0x8c5621, 0x8c5621, 0, 0, beacon, beacon, 0] };
+  }
   if (!state || state.index !== undefined) return { ink: item.ink };
   const road = state?.road ?? DEFAULT_ROAD_VEHICLE_STYLE, van = part.name === "van" || part.name === "cab-over";
   const response = state.pose.response, bar = response && lens(response.model);
@@ -222,7 +227,7 @@ function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates
   const state = item.fleet;
   const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
     canopy: asset.glass ? { mesh: asset.glass, alpha: asset.room ? .39 - .07 * lighting!.glow : .39 } : undefined,
-    riders: state && asset.seats.length ? passengers(item, state, part, asset) : undefined };
+    riders: state && asset.seats.length ? passengers(item, state, part, asset) : part.amber !== undefined && near ? item.riders : undefined };
   if (asset.wheels) {
     drawn.travel ??= 0;
     drawn.rig ??= [0,0,0,0,0];
@@ -288,7 +293,16 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
         lights.set(lens(part.name).spill,slot+4);
       }
     }
-    const drawn = replace(item, part, tier !== "low" && pixels >= threshold, plates, detailed);
+    let selected = part, near = tier !== "low" && pixels >= threshold;
+    if ((part.name === "berlin-police" || part.name === "new-york-ambulance" || part.name === "flatbed") && renderLook() === "detailed") {
+      // As for the parked cars, depth along the view axis would open distant cabins at the edge of the screen.
+      const distance = eye ? Math.hypot(eye.eye[0]! - item.at[0]!, eye.eye[1]! - item.at[1]!, eye.eye[2]! - item.at[2]!) : Infinity;
+      const level = tier !== "low" && distance < CLOSE_REACH ? "close" : (eye ? distance < (tier === "low" ? 3.5 : 9) : near) ? "near"
+        : (eye ? distance < (tier === "low" ? 12 : 26) : pixels >= 10) ? "mid" : "far";
+      selected = { ...part, level };
+      near = level === "close" || level === "near";
+    } else if (part.amber !== undefined) continue;
+    const drawn = replace(item, selected, near, plates, detailed);
     if (drawn === item) continue;
     if (dusk && (LIT_ROOMS.has(part.name) || detailed && LIT_CABINS.has(part.name))) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));
     changed ??= traffic.slice();

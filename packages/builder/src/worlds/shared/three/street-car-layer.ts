@@ -1,3 +1,4 @@
+import { CITY_UNIT } from "@noopolis/model";
 // Draws the street vehicles (near <= 22k triangles, mid <= 4k, far <= 2k): all cars of one model and level in one instanced
 // draw, clear glass apart where a car is near, and every contact shadow in one more. Only cars in view are drawn. The few
 // beside the eye show their close file with its cabin, once it is in. On a low-tier phone the levels change earlier, no
@@ -119,7 +120,7 @@ export class StreetCarLayer {
   }
 
   /** Adds one instance to the batch of `source`, which grows by doubling. */
-  private add(batches: Map<string, CarBatch>, key: string, source: BufferGeometry, material: Material, car: StreetCarPlacement, order: number): void {
+  private add(batches: Map<string, CarBatch>, key: string, source: BufferGeometry, material: Material, car: Pick<StreetCarPlacement, "signal" | "taxi" | "moving" | "braking">, order: number): void {
     let batch = batches.get(key);
     if (!batch || batch.count === batch.mesh.instanceMatrix.count) {
       const room = Math.max(8, (batch?.count ?? 0) * 2), geometry = new BufferGeometry(), painted = material !== this.shadowMat;
@@ -219,9 +220,16 @@ export class StreetCarLayer {
       if (car.moving && lighting.glow > 0) this.lamps(car, widthM, lengthM, lighting);
       drawn++;
     }
+    for (const { at, yaw, width, length } of this.drivers.contacts) {
+      this.place.makeRotationY(-yaw).scale(new Vector3(width * 1.18 / CITY_UNIT, 1, length * 1.1 / CITY_UNIT))
+        .setPosition(at[0]!, at[1]! + .006, at[2]!);
+      this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, {}, 1);
+    }
+    const contacts = this.drivers.contacts.length;
+    this.drivers.contacts.length = 0;
     this.drivers.vehicles.clear();
     this.keep(plain);
-    if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls, trees); this.finish(this.batches, lighting, target); }
+    if (drawn || contacts) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls, trees); this.finish(this.batches, lighting, target); }
     if (lighting.glows?.length) this.glows.emit(lighting.glows, this.uniforms.eye.value, lighting, target);
     return drawn;
   }
