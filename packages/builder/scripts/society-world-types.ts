@@ -28,7 +28,9 @@ export interface AgentState {
   notes: string[];
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
-  clockWait?: { time: string; due: number; signaled: boolean };
+  clockWait?: { time: string; signaled: boolean } & (
+    { minute: number } | { seconds: number; dueSec: number; requested: string }
+  );
   place?: string | undefined;
   /** The stop its vehicle last stood at. */
   stopSeen?: string | undefined;

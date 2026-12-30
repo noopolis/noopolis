@@ -9,7 +9,7 @@ import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.t
 import { breaksQuiet, reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
-import { networkName, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
+import { networkName, reachableNetworks, waitDurationSec, type NetworkSpec, type WakeParts } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { activityPhrase, dayStamp, nowDoing } from "./society-focus.ts";
 import { listMemories } from "./society-memory.ts";
@@ -115,7 +115,7 @@ export function createAutonomy(options: AutonomyOptions) {
         && (task.action === "eat" || peersIn(view.where(id).place, id).length === 1)));
     const noticed = task && reason === "heard" && task.room !== "bathroom" && task.action !== "call"
       && breaksQuiet(world.of(id), task.startedSec);
-    const interrupt = conversation || noticed || (task && reason === "schedule") || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
+    const interrupt = conversation || noticed || (task && reason === "schedule") || /^(?:it is |chosen wait elapsed$)/i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;
     const now = nowSec(atBeat);
@@ -245,10 +245,9 @@ export function createAutonomy(options: AutonomyOptions) {
       clock.schedule(id, now, organicIntervalSec(id));
       return;
     }
-    const baseSec = waitingFor ? 4 * 60 : organicIntervalSec(id);
-    const jitterSec = waitingFor ? hash(seed + "/rest/" + id + "/" + at) % 121 : 0;
-    quietUntilSec.set(id, now + baseSec + jitterSec);
-    clock.schedule(id, now, baseSec + jitterSec, waitingFor ? "waiting" : "routine");
+    const delay = waitingFor ? waitDurationSec(waitingFor) ?? (4 * 60 + hash(seed + "/rest/" + id + "/" + at) % 121) : organicIntervalSec(id);
+    quietUntilSec.set(id, now + delay);
+    clock.schedule(id, now, delay, waitingFor ? "waiting" : "routine");
   };
 
   const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = [], phoneLines: readonly string[] = []) => {
@@ -389,7 +388,7 @@ export function createAutonomy(options: AutonomyOptions) {
   };
 
   const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) =>
-    withClockWait(world.of(params[0].id), formatPrompt(...params));
+    withClockWait(world.of(params[0].id), formatPrompt(...params), world.seconds());
   const record = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
   const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
     signals.settled(id, own, nowSec(at), waitingFor);

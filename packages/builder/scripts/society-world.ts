@@ -200,7 +200,7 @@ export function createWorld(options: WorldOptions) {
     }
     for (const [id, agent] of state) if (agent.clockWait) {
       const due = settleWait(agent, view, isSleeping(id));
-      if (due) options.wake(id, "it is " + due);
+      if (due) options.wake(id, due);
     }
     bathroom.settle();
     passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);

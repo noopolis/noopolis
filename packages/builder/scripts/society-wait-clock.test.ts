@@ -151,3 +151,118 @@ it.each([
   };
   expect(await replay(turns)).toBe(await replay([]));
 });
+
+// All 32 explicit durations in the first 41 recordings, independent of
+// whatever else ended or changed in the original. Never prescribe the next act.
+const durations = [
+  1800, 1800, 900, 900, 60, 40, 20, 900, 900, 153, 15, 126, 102, 91, 17, 28,
+  600, 900, 900, 1200, 1200, 1500, 1800, 1800, 900, 120, 300, 60, 1500, 600, 60, 300,
+];
+it.each(durations.map((seconds, i) => ({ seconds, start: 7 + i })))(
+  "honors $seconds seconds from $start instead of a generic return", async ({ seconds, start }) => {
+    const { advance, choose, wakes, selected, ask, world } = scenario();
+    advance(start);
+    ask();
+    await choose("wait", { for: seconds % 60 ? seconds + "s" : (seconds / 60) + " min" });
+    if (seconds > 360) {
+      advance(start + 360);
+      expect(selected()).toBe(false);
+    }
+    advance(start + seconds - 1);
+    expect(selected()).toBe(false);
+    advance(start + seconds);
+    expect(selected()).toBe(true);
+    expect(ask()).toContain("Earlier you chose to wait for " + seconds + "s. Time is up.");
+    expect(ask()).not.toContain("Time is up.");
+    expect(wakes.filter(w => w === "nico:chosen wait elapsed")).toHaveLength(1);
+    const t = buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: 1, durationSec: start + seconds + 1 });
+    expect(auditBehavior(t).review.waitClocks.durations).toMatchObject([{ seconds, atDue: "shown", afterSec: 0 }]);
+    expect(t.speech).toHaveLength(0);
+  });
+
+it("allows interruption, retains the remaining seconds and defers a busy turn", async () => {
+  const { advance, choose, selected, ask, world, autonomy } = scenario();
+  advance(7);
+  ask();
+  await choose("wait", { for: "1 minute" });
+  autonomy.wake("nico", "called?", 7);
+  advance(19);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Earlier you chose to wait for 60s. 48s left.");
+  await choose("say", { text: "Coming." });
+  advance(66);
+  expect(selected()).toBe(false);
+  advance(67);
+  expect(autonomy.selectWakes(67, new Set(["nico"])).some(a => a.id === "nico")).toBe(false);
+  advance(68);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Time is up.");
+  const t = buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: 1, durationSec: 70 });
+  expect(auditBehavior(t).review.waitClocks.durations).toMatchObject([{ early: 1, shownEarly: 1, afterSec: 1, atDue: "shown" }]);
+});
+
+it("can reach the duration while working and never wakes a sleeping person for it", async () => {
+  const { world, choose, advance, selected, ask, where, autonomy, wakes } = scenario();
+  advance(5);
+  autonomy.startTask("nico", "rest", 35, 5);
+  await choose("wait", { for: "10s" });
+  advance(15);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Time is up.");
+  expect(world.activeTasks.has("nico")).toBe(true);
+  await choose("wait", { for: "20s" });
+  where["nico"] = { place: "shop", moving: false, sleeping: true };
+  advance(25);
+  advance(35);
+  expect(world.of("nico").clockWait).toBeUndefined();
+  expect(wakes.filter(w => w === "nico:chosen wait elapsed")).toHaveLength(1);
+});
+
+it("keeps elapsed time across midnight and clears a superseded request", async () => {
+  const { choose, advance, ask, wakes } = scenario();
+  const midnight = 16 * 3600;
+  advance(midnight - 3);
+  await choose("wait", { for: "5 seconds" });
+  advance(midnight + 1);
+  expect(ask()).toContain("1s left.");
+  advance(midnight + 2);
+  expect(ask()).toContain("Time is up.");
+  await choose("wait", { for: "20 seconds" });
+  await choose("wait", { for: "Someone at the door" });
+  advance(midnight + 30);
+  expect(ask()).not.toContain("Time is up.");
+  expect(wakes.filter(w => w === "nico:chosen wait elapsed")).toHaveLength(1);
+});
+
+it.each([1, 5, 15, 60])("coalesces a task ending and a relative reminder on a %is clock", async step => {
+  const { choose, advance, selected, ask, world, autonomy, wakes } = scenario();
+  advance(120);
+  autonomy.startTask("nico", "rest", 61, 120);
+  await choose("wait", { for: "61s" });
+  for (let elapsed = step; elapsed < 61; elapsed += step) {
+    advance(120 + elapsed);
+    expect(selected()).toBe(false);
+  }
+  const due = 120 + Math.ceil(61 / step) * step;
+  advance(due);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Earlier you chose to wait for 61s. Time is up.");
+  expect(world.activeTasks.has("nico")).toBe(false);
+  await choose("wait", {});
+  advance(due + step);
+  expect(selected()).toBe(false);
+  expect(wakes.filter(w => w === "nico:chosen wait elapsed")).toHaveLength(1);
+});
+
+it("cancels a pending elapsed wait on clock reset", async () => {
+  const { choose, advance, selected, ask, world, wakes } = scenario();
+  advance(20);
+  await choose("wait", { for: "8 seconds" });
+  selected();
+  advance(0);
+  selected();
+  advance(28);
+  expect(ask()).not.toContain("Time is up.");
+  expect(wakes).not.toContain("nico:chosen wait elapsed");
+  expect(world.of("nico").clockWait).toBeUndefined();
+});

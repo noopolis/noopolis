@@ -1,7 +1,9 @@
+import { waitDurationSec } from "@noopolis/model";
+import { clockSec } from "./society-walking-party.ts";
 import type { WorldView } from "./society-bodies.ts";
 import type { AgentState } from "./society-world-types.ts";
 
-type Clock = Pick<WorldView, "day" | "minute">;
+type Clock = Pick<WorldView, "day" | "minute" | "simTimeSec" | "simSecondsPerTick" | "tick">;
 const minuteOf = (view: Clock) => (view.day ?? 0) * 1440 + view.minute;
 
 /** A quiet pause and a time the person chose are separate. Explicitly waiting
@@ -10,11 +12,16 @@ export function chooseWait(person: AgentState, view: Clock, goal: string) {
   person.waitingFor = goal || undefined;
   if (!goal) return;
   delete person.clockWait;
+  const seconds = waitDurationSec(goal);
+  if (seconds !== undefined) {
+    person.clockWait = { time: "+" + seconds + "s", seconds, requested: goal, dueSec: clockSec(view) + seconds, signaled: false };
+    return;
+  }
   if (!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(goal)) return;
   const time = goal.padStart(5, "0");
   const minute = Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   const due = minuteOf(view) + (minute < view.minute ? 1440 : 0) + minute - view.minute;
-  person.clockWait = { time, due, signaled: false };
+  person.clockWait = { time, minute: due, signaled: false };
 }
 
 /** Makes the time an opportunity for a decision. No prescribed words, movement
@@ -22,20 +29,24 @@ export function chooseWait(person: AgentState, view: Clock, goal: string) {
 export function settleWait(person: AgentState, view: Clock, sleeping: boolean) {
   const goal = person.clockWait;
   if (!goal) return;
+  const waiting = "requested" in goal ? person.waitingFor === goal.requested : person.waitingFor?.padStart(5, "0") === goal.time;
   if (sleeping) {
-    if (person.waitingFor?.padStart(5, "0") === goal.time) person.waitingFor = undefined;
+    if (waiting) person.waitingFor = undefined;
     delete person.clockWait;
     return;
   }
-  if (goal.signaled || minuteOf(view) < goal.due) return;
+  if (goal.signaled || ("minute" in goal ? minuteOf(view) < goal.minute : clockSec(view) < goal.dueSec)) return;
   goal.signaled = true;
-  if (person.waitingFor?.padStart(5, "0") === goal.time) person.waitingFor = undefined;
-  return goal.time;
+  if (waiting) person.waitingFor = undefined;
+  return "minute" in goal ? "it is " + goal.time : "chosen wait elapsed";
 }
 
-export function withClockWait(person: AgentState, prompt: string) {
+export function withClockWait(person: AgentState, prompt: string, now: number) {
   const goal = person.clockWait;
-  return goal ? prompt + "\nEarlier you chose to wait until " + goal.time + "." : prompt;
+  if (!goal) return prompt;
+  if ("minute" in goal) return prompt + "\nEarlier you chose to wait until " + goal.time + ".";
+  const remaining = Math.ceil(goal.dueSec - now);
+  return prompt + "\nEarlier you chose to wait for " + goal.seconds + "s. " + (remaining > 0 ? remaining + "s left." : "Time is up.");
 }
 
 /** Capture the intended cue separately so replay can check the rendered prompt.
