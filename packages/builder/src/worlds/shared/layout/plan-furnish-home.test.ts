@@ -60,7 +60,7 @@ test("a solo sleeper in a modern double bed lies on the open side with two pillo
   assert.equal(bed.cover.edge, Math.sign(bed.cover.offset));
   // Unkitted double bed also draws both pillows on opposite sides of the bed center.
   const plain = citySolids();
-  bedPillows(plain, room, 0, 0, 1.35, modernBedding, false);
+  bedPillows(plain, room, 0, 0, 1.35, modernBedding, false, true);
   const pillowFaces = plain.faces.filter(f => f.points.every(p => p[2]! < -.4));
   assert.ok(pillowFaces.some(f => f.points.every(p => p[0]! < 0)), "left pillow present");
   assert.ok(pillowFaces.some(f => f.points.every(p => p[0]! > 0)), "right pillow present");

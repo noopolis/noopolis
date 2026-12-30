@@ -14,7 +14,8 @@ const foldThickness = .014;
 const sleeper = { width: .74, pillowToAntenna: .32, pillowToToes: .96 };
 
 // A berth belongs to its bedroom's original resident, even if they work in a different room by day.
-export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, width: number, bedding: Bedding, kitted = false): Bed[] {
+// `aside`: someone alone in a double bed keeps to its open side, beside a second pillow.
+export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, width: number, bedding: Bedding, kitted = false, aside = false): Bed[] {
   const { depth, mattress, quilt, pillowInset, pillowDepth, pillowColor, foldColor } = bedding, pillowZ = z - pillowInset;
   // The foot of the duvet stays on the bed when the last person gets up. The moving
   // cloth covers this fold as the sheet is drawn up over the sleepers.
@@ -25,7 +26,7 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
   }
   const people = room.sleepers ?? room.people;
   const count = Math.max(1, people.length);
-  const doubleSolo = count === 1 && bedding === modernBedding && width >= 1.2;
+  const doubleSolo = aside && count === 1 && width >= 1.2;
   const lane = count === 2 ? Math.min(.74, width / count) : doubleSolo ? Math.max(.74, width / 2) : width / count;
   const beds: Bed[] = [];
   if (!kitted && doubleSolo) {
