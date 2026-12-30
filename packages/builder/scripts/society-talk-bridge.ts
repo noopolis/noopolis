@@ -57,8 +57,10 @@ export async function unreadNews(transport: MoltnetTransport, world: World, id: 
   };
   const posts = [];
   for (const net of reach) posts.push({ network: networkName(net), count: await count(networkRoom(net.id)) });
-  const phoneLines = await receiveTexts(world, transport, id, { via: "prompt", onNew });
-  return { posts, messages: phoneLines.length, phoneLines };
+  // A wake may take several ticks to prepare, or fail before it is issued.
+  const staged: (() => void)[] = [];
+  const phoneLines = await receiveTexts(world, transport, id, { via: "prompt", onNew, stage: show => staged.push(show) });
+  return { posts, messages: phoneLines.length, phoneLines, present() { for (const show of staged.splice(0)) show(); } };
 }
 
 export interface TalkBridgeOptions {

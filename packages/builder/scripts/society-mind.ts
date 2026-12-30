@@ -62,7 +62,6 @@ export interface SocietyOptions {
 }
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export type { AgentHistory, BodyGo, Decision, HistoryMessage, WorldObservation };
-
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
   const sources = new Map<string, Promise<ModelSource>>();
@@ -268,6 +267,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
+      news.present();
       logWake(world, spec.id, at, ask, presented, view, autonomy.wakeTiming(spec.id, at), sales);
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });

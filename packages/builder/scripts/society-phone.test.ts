@@ -3,9 +3,9 @@ import { auditBehavior, buildBehaviorTrace, phoneRoom, renderScreenplay } from "
 import { startSociety, WORLD_RECORD } from "./society-mind.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
 import { receiveTexts, sendText, textComposer } from "./society-phone.ts";
-import { outcomeOf } from "./society-turn-evidence.ts";
+import { logWake, outcomeOf } from "./society-turn-evidence.ts";
 import { verbTools } from "./society-verbs.ts";
-import { inFlight } from "./society-talk-bridge.ts";
+import { inFlight, unreadNews } from "./society-talk-bridge.ts";
 import type { MoltnetMessage } from "./society-payload.ts";
 
 const words = "I’ll be there at noon 🕛";
@@ -119,6 +119,62 @@ it("opposite concurrent sends in a shared mailbox must both settle before reads"
   await pending;
   m.tick(1);
   expect((await m.read()).join(" ")).toContain(words);
+});
+
+it("rechecks the send tick when a mailbox request resolves after the last keystroke", async () => {
+  const m = messaging();
+  await m.text();
+  const due = Number(m.draft()?.durationSec);
+  m.tick(due - 1);
+  const request = m.transport.roomMessages;
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  m.transport.roomMessages = async id => { await gate; return request(id); };
+  const waiting = m.read();
+  m.tick(due);
+  await m.flight.idle();
+  release?.();
+  expect(await waiting).toEqual([]);
+  m.tick(due + 1);
+  expect((await m.read()).join(" ")).toContain(words);
+  expect(await m.read()).toEqual([]);
+  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 1, errors: [], unlinked: 0 });
+});
+
+it("issues the receipt with the prompt even if preparation crosses ticks and an earlier prompt was abandoned", async () => {
+  const m = messaging(), seen = vi.fn();
+  await sendText(m.world, "lucia", "diego", words, m.transport.send);
+  m.tick(1);
+  const draft = () => unreadNews(m.transport, m.world, "diego", [], seen);
+  expect((await draft()).phoneLines.join(" ")).toContain(words);
+  m.tick(2);
+  expect(m.trace().textPresentations).toEqual([]);
+  expect(seen).not.toHaveBeenCalled();
+  const news = await draft();
+  expect(news.phoneLines.join(" ")).toContain(words);
+  m.tick(4);
+  news.present();
+  logWake(m.world, "diego", 2, news.phoneLines.join(" "), []);
+  news.present();
+  expect(seen).toHaveBeenCalledTimes(1);
+  expect((await draft()).phoneLines).toEqual([]);
+  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 1, errors: [], unlinked: 0,
+    records: [{ status: "presented", afterSec: 4 }] });
+});
+
+it("links a second sender whose message arrived during another mailbox lookup", async () => {
+  const m = messaging();
+  await sendText(m.world, "lucia", "diego", words, m.transport.send);
+  m.tick(1);
+  const request = m.transport.roomMessages;
+  m.transport.roomMessages = async id => {
+    if (id !== phoneRoom("alma", "diego")) return request(id);
+    await sendText(m.world, "alma", "diego", words, async () => {});
+    m.tick(2);
+    return { messages: [{ from: { id: "alma" }, parts: [{ text: words }] }] };
+  };
+  expect(await m.read()).toHaveLength(2);
+  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 2, errors: [], unlinked: 0 });
 });
 
 it("runs a full exchange in the common live driver, including a turn while the other phone is still typing", async () => {
