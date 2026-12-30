@@ -8,7 +8,7 @@ import { useMeasuredDoral } from "../layout/doral-venue-test-support.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { drawGroundWays } from "./city-ground-ways.ts";
 import { loadDoralDrawing } from "./doral-parts.ts";
-import { groundPalette, LAYERS } from "./city-ground-layers.ts";
+import { groundPalette, Layer, LAYERS } from "./city-ground-layers.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "./city-doral-detail.ts";
 import { sandTrap } from "./doral-course.ts";
@@ -219,6 +219,9 @@ test("every survey lamp and palm clears both marked lanes by half a metre", asyn
   const lanes = quads.mock.calls.filter(([, , , , , , surface]) => Math.floor(surface) === 8)
     .map(([, a, b, c, d], i) => shape(`paving ${i}`, "bridge", [[a, b, c, d].map(([x, , z]) => metres([x, z]))]));
   expect(lanes.length).toBeGreaterThan(20);
+  const headings = quads.mock.calls.filter(([layer, , , , , , surface]) => layer === Layer.main && Math.floor(surface) === 8)
+    .map(([, a, b, c, d]) => Math.atan2(b[2] + c[2] - a[2] - d[2], b[0] + c[0] - a[0] - d[0]));
+  for (let i = 1; i < headings.length; i++) expect(Math.abs(headings[i]! - headings[i - 1]!)).toBeLessThan(.08);
   const fixed = [...rows(survey.lamps, 2), ...rows([...survey.trees, ...survey.townTrees], survey.treeStride).filter(t => t[4]! < 4)];
   expect(fixed.length).toBeGreaterThan(300);
   const hits: number[][] = [];
