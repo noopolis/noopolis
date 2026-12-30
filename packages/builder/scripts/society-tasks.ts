@@ -13,7 +13,7 @@ function stillHasTools(world: World, task: HomeTask) {
     : [...ctx.drawing, ...ctx.books].some(item => item.id === task.toolId);
 }
 
-export function createTasks(world: World, notify?: TaskObserver) {
+export function createTasks(world: World, notify?: TaskObserver, onFinished?: (task: HomeTask) => void) {
   const active = world.activeTasks;
   let last = -Infinity;
   const end = (agent: string, status: TaskStatus, reason: string, now = world.seconds()) => {
@@ -23,6 +23,7 @@ export function createTasks(world: World, notify?: TaskObserver) {
     if (status === "interrupted") world.workProgress.pause(task, now);
     const expectsUnpack = !!notify && task.action === "unpack groceries" && status === "completed";
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
+    if (status === "completed") onFinished?.(task);
     notify?.(task, status, reason);
     if (!task.prop || !EXCLUSIVE.has(task.prop)) return;
     for (const [id, other] of world.state) {

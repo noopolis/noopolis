@@ -1,5 +1,6 @@
 import { visitPlan } from "./society-continuity.ts";
 import { audibleFor, conversationCue, REACTION, turnRecorder } from "./society-turn-evidence.ts";
+import { tableAttention } from "./society-shared-attention.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
 import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
@@ -19,7 +20,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
 
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
-const MED_WAKE = /^(?:blocked action|arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
+const MED_WAKE = /^(?:blocked action|shared table|arrived|neighbor arrived|.+ is (?:ready|free)|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
 
@@ -37,7 +38,10 @@ export interface AutonomyOptions {
 
 export function createAutonomy(options: AutonomyOptions) {
   const { mind, world, view, transport, agents, seed } = options;
-  const tasks = createTasks(world, options.onTaskEnd);
+  const table = tableAttention(world, view);
+  const tasks = createTasks(world, options.onTaskEnd, task => {
+    if (task.action === "eat") table.finished(task, organicIntervalSec(task.agent));
+  });
   const signals = new Map<string, WakeSignal>();
   const quietUntilSec = new Map<string, number>();
   const nextOrganicSec = new Map<string, number>();
@@ -85,7 +89,9 @@ export function createAutonomy(options: AutonomyOptions) {
   const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId" | "toolId">) => {
     const info = data ?? { taskId: "task-" + world.record.length, place: world.placeOf(id)?.id ?? "", room: world.roomOf(id) ?? "", prop: "" };
     const station = world.roomOf(id) === "open room" ? { zone: info.room, room: "open room" } : {};
-    tasks.start({ ...info, ...station, agent: id, action, durationSec, startedSec: nowSec(at) });
+    const task = { ...info, ...station, agent: id, action, durationSec, startedSec: nowSec(at) };
+    tasks.start(task);
+    table.start(task, other => wake(other, "shared table", at));
     if ((signals.get(id)?.priority ?? 0) < 3) signals.delete(id);
   };
   const advanceTasks = (at = 0) => {
@@ -148,6 +154,7 @@ export function createAutonomy(options: AutonomyOptions) {
       quietUntilSec.clear();
       nextOrganicSec.clear();
       firedLegs.clear();
+      table.reset();
     }
     prevNowSec = now;
 
@@ -168,6 +175,7 @@ export function createAutonomy(options: AutonomyOptions) {
       const walked = world.seconds() - (world.roomWalks.get(spec.id) ?? -Infinity);
       if (walked >= 0 && walked <= 10) continue;
       checkScheduleLegs(spec, at);
+      if (signals.get(spec.id)?.reason === "shared table" && !table.stillVisible(spec.id, now)) signals.delete(spec.id);
       const signal = signals.get(spec.id);
       // Do not interrupt an agent mid-walk unless an urgent signal (text, emergency, health) arrived.
       if (here.moving && (!signal || signal.priority < 3)) continue;

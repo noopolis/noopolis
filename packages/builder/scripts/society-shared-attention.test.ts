@@ -1,0 +1,86 @@
+import { expect, it } from "vitest";
+import { wakeParts } from "@noopolis/model";
+import { setup } from "./society-autonomy-fixture.ts";
+import { groundedSituation, logWake } from "./society-turn-evidence.ts";
+
+function kitchen() {
+  const { agents, world, view, autonomy, where } = setup();
+  const advance = (s: number) => { view.simTimeSec = 28800 + s; view.tick = s; };
+  advance(0);
+  for (const spec of agents) {
+    if (spec.home === "flat") world.of(spec.id).spot = "kitchen";
+    autonomy.noteOutcome(spec.id, 0, false, false);
+  }
+  const eat = (id: string, s = 1, durationSec = 180) => {
+    advance(s);
+    autonomy.startTask(id, "eat", durationSec, s, { taskId: id + "-meal", prop: "table", place: "flat", room: "kitchen" });
+  };
+  const select = (s: number, busy: string[] = []) => {
+    advance(s);
+    return autonomy.selectWakes(s, new Set(busy)).map(a => a.id);
+  };
+  return { agents, world, where, view, autonomy, select, eat, advance };
+}
+
+it("makes a meal visible during a quiet wait even if the announcement addressed someone else", async () => {
+  const { agents, world, view, autonomy, select, eat } = kitchen();
+  const observer = agents.find(s => s.id === "diego");
+  if (!observer) throw Error("missing observer");
+  world.speak("lucia", "Alma, breakfast's ready.", "normal");
+  eat("alma", 3);
+  expect(select(3)).not.toContain("diego");
+  expect(select(20, ["lucia"])).toEqual([]);
+  expect(select(21)).toContain("diego");
+  expect(autonomy.tasks.current("diego")).toBeUndefined();
+  expect(autonomy.tasks.current("alma")?.taskId).toBe("alma-meal");
+  const parts = wakeParts(world.wakeInput("diego", { posts: [], messages: 0, reach: [] }));
+  groundedSituation(parts, world, observer, view);
+  const presented = await autonomy.enrichWake(observer, parts, "", "");
+  const text = autonomy.formatDeltaWake(observer, parts, "", true);
+  logWake(world, observer.id, 21, text, presented);
+  expect(text).toContain("Alma Ruiz is using the table to eat.");
+  expect(text).toContain("Alma, breakfast's ready.");
+  expect(world.record.at(-1)).toMatchObject({ heardLines: [expect.any(String)], visibleTasks: ["alma-meal"] });
+  autonomy.noteOutcome("diego", 21, false, false);
+  eat("lucia", 22);
+  expect(select(50)).not.toContain("diego");
+});
+
+it("lets someone explicitly waiting for food notice it, without interrupting another purpose", () => {
+  for (const goal of ["07:55", "a call", "breakfast at 08:30", "breakfast", "la comida"]) {
+    const { autonomy, select, eat } = kitchen();
+    autonomy.noteOutcome("diego", 0, false, false, goal);
+    autonomy.noteOutcome("lucia", 0, false, false, "the kettle");
+    eat("alma");
+    expect(select(17).includes("diego")).toBe(goal === "breakfast" || goal === "la comida");
+    expect(select(18)).not.toContain("lucia");
+  }
+});
+
+it("skips people elsewhere, asleep, walking, already busy or no longer in sight at the next turn", () => {
+  for (const mode of ["away", "leaves", "asleep", "busy", "reading", "walking", "finished"]) {
+    const { world, where, eat, select, autonomy } = kitchen();
+    if (mode === "away") world.of("diego").spot = "living room";
+    if (mode === "asleep") where["diego"] = { place: "flat", moving: false, sleeping: true };
+    if (mode === "walking") where["diego"] = { place: "flat", moving: true };
+    if (mode === "reading") where["diego"] = { place: "flat", moving: false, activity: "read" };
+    if (mode === "busy") autonomy.startTask("diego", "write list", 90, 0);
+    eat("alma", 1, mode === "finished" ? 4 : 180);
+    if (mode === "leaves") world.of("diego").spot = "bedroom";
+    expect(select(17), mode).not.toContain("diego");
+    expect(select(18), mode).not.toContain("diego");
+    if (mode === "busy") expect(autonomy.tasks.current("diego")?.action).toBe("write list");
+  }
+});
+
+it("does not draw someone back to a meal they just finished or suppress a direct question", () => {
+  const { eat, select, autonomy, world } = kitchen();
+  eat("diego", 0, 60);
+  select(30);
+  expect(select(60)).toContain("diego");
+  autonomy.noteOutcome("diego", 60, false, false);
+  eat("alma", 62);
+  expect(select(82)).not.toContain("diego");
+  world.speak("lucia", "Diego, where's the key?", "normal");
+  expect(select(90)).toContain("diego");
+});
