@@ -7,6 +7,7 @@ import type { MapBuilding } from "../layout/city-map-data.ts";
 import { cityById, type City } from "../layout/city-registry.ts";
 import { cityRoofStyle, mansardProfile } from "../layout/city-roof-style.ts";
 import { BERLIN_ROOF_SKIN, type CityRoofSkin } from "../layout/skin-berlin.ts";
+import { RoofCover } from "../../../shared/three/index.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 
 /** A steep perimeter slope rising from `eave` to a flat top deck (`top`) behind it: Berliner Dach or hipped roof. */
@@ -342,8 +343,10 @@ export function drawPlatformRoof<S extends { building: MapBuilding; top: number;
       const b1 = [qb[0], platform.top, qb[1]] as const, a1 = [qa[0], platform.top, qa[1]] as const;
       if (e.inset > 0) {
         const light = 0.92 * wallLight(e.nx, e.nz);
-        sink.triangle(a0, b0, b1, shell.roof, light);
-        sink.triangle(a0, b1, a1, shell.roof, light);
+        const tilt = (platform.top - platform.eave) / Math.max(e.inset * chosenScale, 1e-4);
+        const lay = platform.coping ? { cover: RoofCover.pantile, gx: -e.nx * tilt, gz: -e.nz * tilt } : undefined;
+        sink.triangle(a0, b0, b1, shell.roof, light, lay);
+        sink.triangle(a0, b1, a1, shell.roof, light, lay);
         platform.coping?.(sink, e.a, e.b, platform.eave, false);
         platform.coping?.(sink, qa, qb, platform.top, true);
         if (allowDormers && ri === 0 && e.length >= 3.6) {

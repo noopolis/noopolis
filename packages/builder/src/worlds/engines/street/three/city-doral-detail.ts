@@ -7,13 +7,13 @@
 import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y, WALK_Y, WATER_Y } from "../layout/city-map-levels.ts";
-import { Surface, surfaceOf, type TileSpan } from "../../../shared/three/index.ts";
+import { RoofCover, Surface, surfaceOf, type TileSpan } from "../../../shared/three/index.ts";
 import { appendFaces } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
 import { bridgeCentre, bridgeYaw } from "./doral-lagoon.ts";
-import { VILLAS, villaPoint, villaPorch } from "./doral-villas.ts";
+import { VILLAS, coping, villaPoint, villaPorch } from "./doral-villas.ts";
 import { POOL_SHADES, poolShade } from "./doral-umbrellas.ts";
 import { COURT_CENTER, COURT_Y, courtSurround, sandTrap } from "./doral-course.ts";
 import { drawDoralCarParks } from "./city-doral-parking.ts";
@@ -166,11 +166,14 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
     [cx + u(x * c - z * s), y0 + u(y), cz + u(x * s + z * c)];
   const a = at(-3.16, 3.7, -2.27), b = at(3.16, 3.7, -2.27), d = at(-3.16, 3.7, 2.27), e = at(3.16, 3.7, 2.27);
   const l = at(-1.04, 4.93, 0), r = at(1.04, 4.93, 0);
-  m.face([a, b, r, l], "#b46744", .72);
-  m.face([d, e, r, l], "#a85c40");
-  m.face([a, d, l], "#b96141", .84);
-  m.face([b, e, r], "#b2613e", .93);
-  m.box(cx, y0 + u(4.87), cz, u(2.26), u(.12), u(.16), "#bc7354", yaw);
+  const longSlope = 1.23 / 2.27, endSlope = 1.23 / 2.12;
+  sink.quad(a, l, r, b, rgb("#b46744"), .72, { cover: RoofCover.pantile, gx: -s * longSlope, gz: c * longSlope });
+  sink.quad(d, e, r, l, rgb("#a85c40"), 1, { cover: RoofCover.pantile, gx: s * longSlope, gz: -c * longSlope });
+  sink.triangle(a, d, l, rgb("#b96141"), .84, { cover: RoofCover.pantile, gx: c * endSlope, gz: s * endSlope });
+  sink.triangle(b, r, e, rgb("#b2613e"), .93, { cover: RoofCover.pantile, gx: -c * endSlope, gz: -s * endSlope });
+  const pt = (p: readonly [number, number, number]): readonly [number, number] => [p[0], p[2]];
+  for (const [p, q] of [[a, b], [e, d], [d, a], [b, e]] as const) coping(sink, pt(p), pt(q), a[1], false);
+  coping(sink, pt(l), pt(r), l[1], true);
   for (const side of [-1, 1]) for (const end of [true, false]) {
     const span = end ? 2.62 : 4.17, wall = end ? 2.6 : 1.8;
     const frame = (across: number, h: number, depth: number, w: number, height: number, thick: number, colour: string) => {

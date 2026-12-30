@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
 import { buildBroadleafProto } from "./doral-aerial-geo.ts";
+import { clayRows } from "./doral-clay.ts";
 import { refineDoralPartMaterials } from "./doral-entrance-materials.ts";
+import { sceneFragmentShader } from "./shader-chunks.ts";
 
 function surface(part: string, name: string): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ name, map: new Texture(), normalMap: new Texture() });
@@ -69,7 +71,14 @@ test("the cream finish has little relief and the tile courses follow each pitch"
   expect(roof.customProgramCacheKey()).not.toBe(plaster.customProgramCacheKey());
   const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <dithering_fragment>" };
   roof.onBeforeCompile(shader as Parameters<typeof roof.onBeforeCompile>[0], {} as Parameters<typeof roof.onBeforeCompile>[1]);
-  expect(shader.fragmentShader).toContain("downTile");
+  expect(shader.fragmentShader).toContain("dot(roofAt.xz, across) / .25");
+  expect(shader.fragmentShader).toContain("* slopeSec / .38");
+  expect(shader.fragmentShader).toContain("colVis = 1. - smoothstep(.18, .55, fw.x)");
+  expect(shader.fragmentShader).toContain("stepShadow");
+  const flatSlope = clayRows("p", "N", "ink", "sunDir", "roofLay");
+  expect(flatSlope).toContain("float tilt = length(roofLay)");
+  expect(flatSlope).not.toContain("dFdx(lightPoint)");
+  expect(sceneFragmentShader).toContain("vec3(1.10,.99,.81)*dot(shaded,vec3(.3,.6,.1)),sunGrade.y*(1.-nightGlow)");
   plaster.dispose();
   roof.dispose();
 });

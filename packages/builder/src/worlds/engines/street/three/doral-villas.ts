@@ -25,7 +25,7 @@ const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"
 const gardenGlass = rgb("#534f48"), brass = rgb("#c59852"), reveal = rgb("#443b31"), moulding = rgb("#937961");
 
 // Curved cap tiles with a dark return under the eave, in the same batch as the pitch.
-function coping(sink: BackdropSink, a: Point2, b: Point2, y: number, ridge: boolean): void {
+export function coping(sink: BackdropSink, a: Point2, b: Point2, y: number, ridge: boolean): void {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   if (length < .03) return;
   const radius = (ridge ? .145 : .096) / CITY_UNIT;

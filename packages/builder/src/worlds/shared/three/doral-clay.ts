@@ -1,25 +1,36 @@
-// Metres on the slope, so the courses stay level on each pitch of a hip roof.
-export function clayRows(point: string, normal: string, paint: string): string {
-  return `{
+// Straight columns of round barrel tiles (25 cm wide, 38 cm row step) laid down each roof pitch.
+// Uses flat per-triangle roofLay where present so screen-space normal noise cannot scramble the courses.
+export function clayRows(point: string, normal: string, paint: string, sun: string, lay?: string): string {
+  const slope = lay
+    ? `float tilt = length(${lay});
     vec3 nTile = ${normal};
-    vec2 downTile = length(nTile.xz) > 0.02 ? normalize(nTile.xz) : vec2(0., 1.);
+    vec2 upSlope = tilt > .01 ? ${lay} / tilt : (length(nTile.xz) > .02 ? -normalize(nTile.xz) : vec2(0., 1.));
+    float slopeSec = tilt > .01 ? sqrt(1. + tilt * tilt) : 1. / max(abs(nTile.y), .25);`
+    : `vec3 nTile = ${normal};
+    vec2 upSlope = length(nTile.xz) > .02 ? -normalize(nTile.xz) : vec2(0., 1.);
+    float slopeSec = 1. / max(abs(nTile.y), .25);`;
+  return `{
+    ${slope}
+    vec2 across = vec2(-upSlope.y, upSlope.x);
     vec3 roofAt = ${point};
-    vec2 course = vec2(dot(roofAt.xz, vec2(downTile.y, -downTile.x)) / .22,
-      (dot(roofAt.xz, downTile) * abs(nTile.y) - roofAt.y * length(nTile.xz)) / .37);
-    vec2 blur = fwidth(course);
-    float rowFade = 1. - smoothstep(.18, .55, blur.x);
-    float courseFade = 1. - smoothstep(.18, .55, blur.y);
-    float readable = 1. - smoothstep(.22, .68, max(blur.x, blur.y));
-    vec2 cell = fract(course);
-    float roll = cell.x * 6.283185;
-    float barrel = .5 + .5 * cos(roll);
-    float throat = (1. - smoothstep(.04, .18 + blur.x * .9, barrel)) * rowFade;
-    float lap = smoothstep(.012, .12 + min(blur.y, .23), cell.y);
-    float lip = smoothstep(.82 - blur.y * .4, .98, cell.y) * courseFade;
-    float variation = fract(sin(dot(mod(floor(course), 181.), vec2(12.98, 79.16))) * 4601.1) - .5;
-    float relief = .88 + (.30 * barrel + .16 * sin(roll)) * rowFade - .16 * throat + .14 * variation * readable;
-    relief *= mix(1., .70 + .30 * lap + .11 * lip, courseFade);
-    ${paint} *= 1. + vec3(.06, -.035, -.09) * variation * readable * readable;
-    ${paint} *= mix(1., relief, readable);
+    float colU = dot(roofAt.xz, across) / .25;
+    float rowS = dot(roofAt.xz, upSlope) * slopeSec / .38;
+    vec2 fw = fwidth(vec2(colU, rowS));
+    float colVis = 1. - smoothstep(.18, .55, fw.x);
+    float rowVis = 1. - smoothstep(.18, .55, fw.y);
+    float u = fract(colU), f = fract(rowS);
+    float phi = u * 6.2831853;
+    float arch = .5 - .5 * cos(phi);
+    float sunSide = clamp(dot(across, (${sun}).xz), -1., 1.);
+    float roundness = -sin(phi) * (.15 * sunSide + .06);
+    float valley = 1. - smoothstep(0., .32, arch);
+    float colTone = 1. + (.18 * (arch - .5) + roundness - .23 * (valley - .15)) * colVis;
+    float stepShadow = smoothstep(.80, .98, f);
+    float lip = (1. - smoothstep(.03, .16, f)) * smoothstep(.15, .65, arch);
+    float rowTone = 1. + (-.25 * (stepShadow - .09) + .08 * (lip - .035)) * rowVis;
+    float id = fract(sin(dot(mod(floor(vec2(colU, rowS)), 197.), vec2(12.9898, 78.233))) * 43758.5453) - .5;
+    float bothVis = colVis * rowVis;
+    ${paint} *= colTone * rowTone * (1. + .06 * id * bothVis);
+    ${paint} *= 1. + vec3(.03, -.01, -.035) * id * bothVis;
   }`;
 }

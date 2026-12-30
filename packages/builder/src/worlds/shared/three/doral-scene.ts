@@ -17,7 +17,7 @@ const BARE_UNDER = 18;
 
 export class DoralScene implements VenueScene {
   readonly villaWindow = VILLA_WINDOW;
-  readonly roofTiles = clayRows("lightPoint * 2.4", "N", "ink").replace(/\s+/g, " ");
+  readonly roofTiles = clayRows("(lightPoint - vec3(-151.5, .334, -13.5)) * 2.4", "N", "ink", "sunDir", "roofLay").replace(/\s+/g, " ");
   private readonly host: DoralSceneHost;
   private readonly venues: VenueGlbLayer;
 

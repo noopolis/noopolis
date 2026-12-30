@@ -58,7 +58,7 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   // Grass keeps its green in the gold of the evening and in the blue of the shade, pale paving does not turn pink and the asphalt of a clear noon stays grey.
   ["vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);",
     "vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);\n"
-    + "  if(code<.5||code>1.5){vec3 light=lit/max(c,vec3(.002));lit=c*mix(vec3(dot(light,vec3(.3,.6,.1))),light,turf?.3:.55);if(code>7.5&&code<8.5)lit*=mix(.62,1.,evening());}"],
+    + "  if(code<.5||code>1.5){vec3 light=lit/max(c,vec3(.002));lit=c*mix(vec3(dot(light,vec3(.3,.6,.1))),light,turf?.3:.55);if(code>7.5&&code<8.5)lit*=mix(.62,1.,evening());if((code>5.5&&code<6.5)||(code>9.5&&code<14.5&&abs(code-13.)>.5))lit=mix(lit,vec3(1.10,.99,.81)*dot(lit,vec3(.3,.6,.1)),sunGrade.y*(1.-nightGlow));}"],
 ];
 
 /** The detailed ground shader with Doral's lawns in it. */

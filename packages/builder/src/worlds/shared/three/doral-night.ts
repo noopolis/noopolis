@@ -101,7 +101,7 @@ export function nightFinish(part: string, name: string, mode: string): string {
   if (part === "date-palm" && /trunk|wood/.test(name)) return FIBRE + PALM_LIGHT;
   if (part.includes("palm") || /palm_?bark/.test(name)) return (name === "crownskirt" ? PINNAE : "") + (mode === "foliage" ? FRONDS : "") + PALM_LIGHT;
   if (/house_tile|proshop_terra/.test(name)) {
-    return clayRows("vDoralWorld * 2.4", "normalize(cross(dFdx(vDoralWorld), dFdy(vDoralWorld)))", "gl_FragColor.rgb") + PLASTER;
+    return clayRows("(vDoralWorld - vec3(-151.5, .334, -13.5)) * 2.4", "inverseTransformDirection(normal, viewMatrix)", "gl_FragColor.rgb", "uDoralSunDir") + PLASTER;
   }
   if (mode === "fountain_stone") return PLASTER + BASIN;
   if (part === "golf-cart") return PLASTER;

@@ -19,4 +19,6 @@ it("filters the grain on the court and keeps both line paint and broad reflectio
   expect(surface).toContain("if(paint.r>.47)return paint");
   expect(surface).not.toContain("scuff");
   expect(patched).toContain("if(!courtPaint&&obs>.001");
+  expect(patched).toContain("(code>5.5&&code<6.5)||(code>9.5&&code<14.5&&abs(code-13.)>.5)");
+  expect(patched).toContain("vec3(1.10,.99,.81)*dot(lit,vec3(.3,.6,.1)),sunGrade.y*(1.-nightGlow)");
 });
