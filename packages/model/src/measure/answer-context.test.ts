@@ -61,3 +61,38 @@ it("separates quotation, attributed questions, adjacency and retention of a seco
     expect(inspectWith(bad).reminders).toBe(0);
   expect(inspect(...rows, { ...reminder, text: quote }).reminders).toBe(0);
 });
+
+function retained(entries: string[], offset = 80, repeated = false) {
+  const remark = (tick: number, line: string, text: string) => [
+    { tick, agent: "b", to: "a", kind: "say", line, text },
+    { tick, agent: "a", kind: "listening", line },
+    { tick: tick + 3, agent: "a", kind: "heard", as: "Bea", band: "clear", line, called: true },
+    { tick: tick + 4, agent: "a", kind: "wake", heardLines: [line], text: "Bea said: “" + text + "”" },
+  ];
+  return [
+    ...remark(1, "1", answer), ...remark(8, "2", repeated ? answer : "Please wait."),
+    { tick: offset, agent: "a", kind: "wake", heardLines: [], text: heading + entries.join(" | ") },
+  ];
+}
+
+it("checks both independently selected answers even if a later context drops one, both or changes order", () => {
+  const next = "00:00 Bea said to you “Please wait.”";
+  const self = "00:00 you asked Bea “Any news?”";
+  const good = retained([self, quote, next]);
+  expect(inspect(...good, { ...good.at(-1), tick: 120 }).retention)
+    .toMatchObject({ checked: 2, retained: 2, distinctPairs: 1, withQuestion: 2, review: [] });
+  for (const list of [[quote], [next], [], [next, quote]]) {
+    const events = retained(list);
+    expect(inspect(...events).retention).toMatchObject({ checked: 1, retained: 0, review: [{ first: "1", second: "2" }] });
+    expect(observerTimeline(trace(events)).pairs.some(r => r.label.includes("reordered answer reminders"))).toBe(true);
+  }
+});
+
+it("excludes identical, unverified, partial, premature and stale reminders", () => {
+  expect(inspect(...retained([], 80, true)).retention).toMatchObject({ checked: 0, identical: 1 });
+  const events = retained([]);
+  expect(inspect(...events.filter(e => e.tick !== 5)).retention).toMatchObject({ checked: 0, unverified: 1 });
+  const partial = events.map(e => e.kind === "heard" && e.tick === 4 ? { ...e, band: "partial", text: "Still ..." } : e);
+  for (const list of [partial, retained([], 45), retained([], 3720), events.filter(e => e.kind !== "listening")])
+    expect(inspect(...list).retention.checked).toBe(0);
+});

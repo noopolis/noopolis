@@ -1,21 +1,72 @@
-import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
+import type { BehaviorTrace, SenseEvent, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 
 const heading = "Recent actions and words. Check these against older plans. ";
 
+function entriesOf(text: string) {
+  const at = text.indexOf(heading);
+  return at < 0 ? [] : text.slice(at + heading.length).split("\n", 1)[0]?.split(" | ") ?? [];
+}
+
+// A compact wake can append further context to its final entry.
+const exact = (s: string, entry: string) => s === entry || s.startsWith(entry + " ");
+
 /** Compare actual dated entries. A quotation can also be present in a message,
  * another person's words or the answer itself. None attributes it to the asker. */
 function reminder(text: string, expected: string, asked: string, said: string) {
-  const at = text.indexOf(heading);
-  if (at < 0) return;
-  const entries = text.slice(at + heading.length).split("\n", 1)[0]?.split(" | ") ?? [];
-  // A compact wake can append further context to its final entry.
-  const exact = (s: string, entry: string) => s === entry || s.startsWith(entry + " ");
+  const entries = entriesOf(text);
   const answer = entries.findIndex(s => exact(s, expected));
   if (answer < 0) return;
   const self = entries.findIndex(s => exact(s, asked) || exact(s, said));
   return { attributed: self >= 0, adjacent: self >= 0 && self === answer - 1,
     another: entries.some((s, i) => i !== answer && /^\d\d:\d\d [^“]+ said to you “/u.test(s)) };
+}
+
+// Independent reading of the simulation's two-reply rule. Keep this list
+// fixed across versions when testing whether a change displaces an answer.
+const cue = /\b(?:I['’]ll|we['’]ll|I(?: am|['’]m) going to|agreed|promise|deal|I won['’]t|we won['’]t|let['’]s|no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/iu;
+type Read = { s: SpeechEvent; seq: number; as: string | undefined };
+
+/** Require independent evidence about the earlier prompt before inspecting
+ * the current one. A prompt with neither of the selected answers still counts. */
+function twoAnswers(lines: SpeechEvent[], wakes: SenseEvent[], shown: ReadonlyMap<string, { seq: number | undefined }>) {
+  const receipts = new Map<string, Read[]>();
+  for (const s of lines) for (const [id, r] of Object.entries(s.receipts ?? {})) {
+    if (r.receivedSeq === undefined) continue;
+    const list = receipts.get(id) ?? [];
+    list.push({ s, seq: r.receivedSeq, as: r.as });
+    receipts.set(id, list);
+  }
+  for (const list of receipts.values()) list.sort((a, b) => a.seq - b.seq);
+  const pairs = new Set<string>(), review = [];
+  let checked = 0, unverified = 0, identical = 0, withQuestion = 0;
+  for (const w of wakes) {
+    if (!w.promptRecorded || w.seq === undefined) continue;
+    const history = receipts.get(w.agent);
+    if (!history) continue;
+    const seq = w.seq;
+    const n = history.findLastIndex(r => r.seq < seq) + 1;
+    const selected = history.slice(Math.max(0, n - 120), n).filter(({ s, as }) => {
+      const age = Math.floor(w.t / 60) - Math.floor(s.t / 60);
+      return as && age > 0 && age <= 60 && s.called?.includes(w.agent) && s.heardBy?.[w.agent] === "clear" && cue.test(s.text);
+    }).slice(-2);
+    const [a, b] = selected;
+    if (!a || !b) continue;
+    if (selected.some(({ s }) => (shown.get(JSON.stringify([s.line, w.agent]))?.seq ?? Infinity) >= seq)) {
+      unverified++;
+      continue;
+    }
+    const quote = ({ s, as }: Read) => s.clock.slice(0, 5) + " " + as + " said to you “" + s.text.slice(0, 145) + "”";
+    if (quote(a) === quote(b)) { identical++; continue; }
+    const entries = entriesOf(w.text);
+    const pos = selected.map(r => entries.findIndex(e => exact(e, quote(r))));
+    checked++;
+    pairs.add(JSON.stringify([w.agent, a.s.line, b.s.line]));
+    if (pos.some((p, i) => p > 0 && entries[p - 1]?.slice(6).startsWith("you asked " + selected[i]?.as + " “"))) withQuestion++;
+    if ((pos[0] ?? -1) < 0 || (pos[1] ?? -1) <= (pos[0] ?? -1))
+      review.push({ agent: w.agent, clock: w.clock, t: w.t, earlier: a.s.t, first: a.s.line, second: b.s.line, positions: pos });
+  }
+  return { checked, retained: checked - review.length, distinctPairs: pairs.size, unverified, identical, withQuestion, review };
 }
 
 /** Inspect literal answer reminders, leaving the person's other memory
@@ -61,7 +112,7 @@ export function answerContext(trace: BehaviorTrace, prompts: ReturnType<typeof p
       adjacent: instances.filter(w => w.adjacent).length, withSecondAnswer: instances.filter(w => w.another).length,
       afterFiveMinutes: instances.filter(w => w.t - a.t >= 300).length });
   }
-  return { eligible, ambiguous, reminders: rows.reduce((n, r) => n + r.reminders, 0),
+  return { eligible, ambiguous, retention: twoAnswers(lines, trace.sense, shown), reminders: rows.reduce((n, r) => n + r.reminders, 0),
     withQuestion: rows.reduce((n, r) => n + r.withQuestion, 0), literalQuestion: rows.reduce((n, r) => n + r.literalQuestion, 0),
     adjacent: rows.reduce((n, r) => n + r.adjacent, 0), withSecondAnswer: rows.reduce((n, r) => n + r.withSecondAnswer, 0), rows };
 }

@@ -140,6 +140,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   });
   const review = audit.review;
   const pairs = [
+    ...audit.conversation.answerContext.retention.review.map(r =>
+      pair(r, r.agent + " · missing or reordered answer reminders " + r.first + " and " + r.second)),
     ...review.householdTiming?.episodes.matches.map(({ first: a, second: b }) =>
       pair({ earlier: Math.min(a.t, b.t), t: Math.max(a.task.t, b.task.t) }, a.agent + " and " + b.agent
         + " · parallel exchanges in separate homes then " + a.task.label + " for " + a.task.duration + "s")) ?? [],
