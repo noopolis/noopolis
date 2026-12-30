@@ -107,12 +107,20 @@ export class NearPeople {
   dispose(): void { this.gone = true; for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
 }
 
+const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();
+
 // A named person at home already has a skeleton pose. Only their individual file is needed.
 export async function residentBody(id: string, uniforms: Record<string, IUniform>, renderer: import("three").WebGLRenderer) {
   const bytes = await loadPeopleFile(id);
   if (!bytes) return;
-  const data = await readNear(bytes), reader = pictureReader(renderer);
-  const body = new Body(data, uniforms, reader);
+  const data = await readNear(bytes);
+  let shared = readers.get(renderer);
+  if (!shared) readers.set(renderer, shared = { reader: pictureReader(renderer), refs: 0 });
+  shared.refs++;
+  const body = new Body(data, uniforms, shared.reader);
   return { rows: body.rows, ready: () => body.ready(), bytes: () => body.bytes(),
-    dispose() { body.dispose(); reader.dispose(); } };
+    dispose() {
+      body.dispose();
+      if (!--shared.refs) { shared.reader.dispose(); readers.delete(renderer); }
+    } };
 }

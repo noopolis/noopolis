@@ -3,7 +3,7 @@ import { parse } from "yaml";
 import type { NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
-import { modernHome, nearHome } from "./street-home-range.ts";
+import { modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -66,6 +66,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
     if (!plans.length) { delete cut.flat; return; }
     const fixtures = cut.inside?.fixtures ?? [];
     near = nearHome(cut, camera, lockdown, near);
+    const preload = near || preloadHome(cut, camera, lockdown);
     const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);
     const states = plans.map(plan => {
       const state = linenAt(plan, minute);
@@ -79,7 +80,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (keeper !== plan.keeper) state.plan = { ...plan, keeper };
       return state;
     });
-    cut.flat = { beds: states, fixtures, near, lockdown };
+    cut.flat = { beds: states, fixtures, near, preload, lockdown };
     if (lockdown && near) {
       const night = new Set<string>();
       for (const [id, home] of homes) if (minute < wake(schedule, home, id) + 6) night.add(id);

@@ -1,7 +1,7 @@
 import type { Society } from "@noopolis/model";
 import { renderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SceneCamera, streetLocator } from "../../../shared/layout/index.ts";
-import { modernHome, nearHome } from "./street-home-range.ts";
+import { modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -17,7 +17,9 @@ export function linenView(project: Society, schedule: ReturnType<typeof streetLo
           if (cut) delete cut.flat;
           return;
         }
-        if (!nearHome(cut, camera, project.id === "society-scene-covid-couple", false)) {
+        const lockdown = project.id === "society-scene-covid-couple";
+        const near = nearHome(cut, camera, lockdown, false), preload = near || preloadHome(cut, camera, lockdown);
+        if (!preload) {
           cut.flat = { beds: [], fixtures: [], near: false };
           return;
         }
@@ -25,7 +27,7 @@ export function linenView(project: Society, schedule: ReturnType<typeof streetLo
           requested = true;
           void import("./street-linen.ts").then(m => { linen = m.streetLinen(project, schedule); }, () => { failed = true; });
         }
-        cut.flat = { beds: [], fixtures: [], near: true, pending: true };
+        cut.flat = { beds: [], fixtures: [], near, preload, pending: true };
         return;
       }
       linen.open(cut, camera, frame, interior);

@@ -2,7 +2,7 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
-import type { Object3D, RawShaderMaterial, WebGLRenderer } from "three";
+import type { Camera, Object3D, RawShaderMaterial, WebGLRenderer } from "three";
 import type { CityPlates } from "@noopolis/model";
 import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
@@ -262,6 +262,7 @@ export interface SceneFrame {
   flat?: {
     mask(id: string, holder: Object3D): void;
     emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;
+    prime?(renderer: WebGLRenderer, camera: Camera): void;
   } | undefined;
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.

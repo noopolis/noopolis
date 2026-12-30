@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { RawShaderMaterial, type Mesh, type Object3D } from "three";
 import { setRenderLook } from "../../core/index.ts";
 import { bedMotion, linenAt, linenFrame, type LinenPlan, type PlacedBed } from "../layout/index.ts";
-import { flatDetail, FlatLayer } from "./flat-detail.ts";
+import { flatDetail, flatPreload, FlatLayer } from "./flat-detail.ts";
 import { FlatRoom } from "./flat-room.ts";
 import { Fabric } from "./linen-geometry.ts";
 import { coverPatches, drape, hamper } from "./linen-cover.ts";
@@ -49,6 +49,8 @@ test("only the open near Detailed room loads the close surfaces", () => {
       assert.equal(flatDetail(9.5, true), look === "detailed");
       assert.equal(flatDetail(10.5, true), false);
       assert.equal(flatDetail(50), false);
+      assert.equal(flatPreload(13.5), look === "detailed");
+      assert.equal(flatPreload(25), false);
     }
   } finally { setRenderLook("current"); }
 });

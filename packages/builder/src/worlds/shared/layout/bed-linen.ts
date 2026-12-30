@@ -68,6 +68,7 @@ export function linenFrame({ at, cover, heading, scale }: PlacedBed) {
 
 export interface OpenFlat {
   pending?: boolean;
+  preload?: boolean;
   beds: LinenState[];
   fixtures: readonly import("./city-solids.ts").PlacedFixture[];
   near: boolean;

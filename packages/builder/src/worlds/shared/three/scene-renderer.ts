@@ -334,7 +334,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
         renderer.render(scene, camera); renderer.clearDepth(); camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      renderList(renderer, camera, scene, list); canal.water.count(renderer, camera);
+      renderList(renderer, camera, scene, list); canal.water.count(renderer, camera); frame.flat?.prime?.(renderer, camera);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
       models.end(); bodies.end();

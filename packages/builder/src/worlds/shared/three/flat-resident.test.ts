@@ -55,10 +55,30 @@ test("both residents are ready together, even off camera, and survive rebuilding
     flat.near = false;
     step();
     assert.ok(layer.pending);
-    clock.mockReturnValue(performance.now() + 251);
-    assert.equal(step(), undefined);
+    const leftAt = performance.now() + 251;
+    clock.mockReturnValue(leftAt);
+    assert.equal(step(), room);
     assert.ok(!layer.pending && !oldPad());
+    assert.equal(released.size, 0);
+    // Re-entering soon reuses both loaded bodies without reloading.
+    flat.near = true;
+    assert.equal(step(), room);
+    assert.equal(load.mock.calls.length, 2);
+    // Staying far away past the keep window releases the room in small steps.
+    flat.near = false;
+    clock.mockReturnValue(leftAt + 100);
+    step();
+    clock.mockReturnValue(leftAt + 400);
+    step();
+    assert.equal(step(), undefined);
+    assert.equal(released.size, 0);
+    clock.mockReturnValue(leftAt + 20_000);
+    let steps = 0;
+    while (steps++ < 10 && released.size < 2) step();
+    assert.ok(steps > 1 && steps <= 10);
+    while (layer.pending && steps++ < 15) step();
     assert.equal(released.size, 2);
+    assert.ok(!layer.pending);
   } finally { layer.dispose(); base.dispose(); vi.restoreAllMocks(); setRenderLook("current"); }
 });
 

@@ -9,6 +9,16 @@ import type { TrafficItem } from "./scene-input.ts";
 export const flatDetail = (distanceMetres: number, open = false): boolean =>
   renderLook() === "detailed" && distanceMetres < (open ? 10.5 : 9);
 
+/** Approach band where the room loads and compiles ahead of the crossing, without showing yet. */
+export const flatPreload = (distanceMetres: number): boolean =>
+  renderLook() === "detailed" && distanceMetres < 18;
+
+const KEEP_MS = 18_000;
+const memoryTight = (): boolean => {
+  const mem = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+  return !!mem && mem.jsHeapSizeLimit > 0 && mem.usedJSHeapSize / mem.jsHeapSizeLimit > .8;
+};
+
 interface Parts { traffic?: TrafficItem[]; pending: boolean }
 
 /** Held by one painter. Loading a module never holds a floor, a person or a graphics resource. */
@@ -19,6 +29,9 @@ export class FlatLayer {
   private failed = false;
   private hidden = new Set<string>();
   private home?: string;
+  private awaySince?: number;
+  private releasing = false;
+  private active = false;
   outgoing: TrafficItem[] = [];
   pending = false;
 
@@ -26,8 +39,10 @@ export class FlatLayer {
     this.hidden.clear();
     this.outgoing = [];
     this.pending = false;
+    this.active = false;
     if (!flat || !flat.near && renderLook() !== "detailed") { this.dispose(); return; }
-    if (flat.near && !this.Room && !this.failed) {
+    const want = flat.near || !!flat.preload;
+    if (want && !this.Room && !this.failed) {
       if (!this.waiting) {
         this.waiting = true;
         void import("./flat-room.ts").then(({ FlatRoom }) => { this.Room = FlatRoom; }, () => { this.failed = true; });
@@ -36,17 +51,34 @@ export class FlatLayer {
     }
     if (flat.pending) { this.pending = bodies.pending = true; return; }
     const key = flat.beds[0]?.plan.berths[0]?.id;
-    if (this.home !== key) this.dispose();
+    if (this.home && key && this.home !== key) this.dispose();
     if (key) this.home = key;
-    if (flat.near && this.Room) this.room ??= new this.Room();
+    if (want) {
+      if (this.releasing) this.dispose();
+      delete this.awaySince;
+      if (this.Room) this.room ??= new this.Room();
+    }
     const room = this.room;
-    room?.prepare(flat);
-    const ready = room?.ready ?? false;
-    if (room && !ready && !room.people.failed) this.pending = true;
-    const share = room?.fade.request(flat.near && ready) ?? 0;
-    if (room?.fade.active) this.pending = true;
-    if (this.pending) bodies.pending = true;
-    if (!flat.near && !share) this.dispose();
+    const now = performance.now();
+    const live = !!room && (want || room.fade.near.value > 0 || room.fade.active);
+    let share = 0;
+    if (live) {
+      room.prepare(flat);
+      const ready = room.ready;
+      if (!ready && !room.people.failed) this.pending = true;
+      share = room.fade.request(flat.near && ready, now);
+      if (room.fade.active) this.pending = true;
+      if (this.pending) bodies.pending = true;
+      this.active = flat.near || share > 0;
+    } else if (room) {
+      this.awaySince ??= now;
+      if (memoryTight()) this.dispose();
+      else if (this.releasing || now - this.awaySince >= KEEP_MS) {
+        this.releasing = true;
+        if (room.releaseStep()) { this.room = undefined; delete this.home; delete this.awaySince; this.releasing = false; }
+        else this.pending = bodies.pending = true;
+      }
+    }
 
     const covers = new Set<string>();
     for (const state of flat.beds) {
@@ -57,18 +89,18 @@ export class FlatLayer {
         if (share < 1 && state.gather < .6) bodies.traffic = [...bodies.traffic ?? [], leftCover(bed, state.straight)];
       }
     }
-    if (room && (share || !flat.beds.length)) {
+    if (room && live && (share || (flat.near && !flat.beds.length))) {
       const original = bodies.traffic as BodyTraffic[] | undefined;
       const kept = original?.filter(item => !item.id || !covers.has(item.id));
       bodies.traffic = [...room.update(flat, traffic ?? [], kept ?? [], seconds)];
       if (share < 1) this.outgoing = original?.filter(item => item.id && (covers.has(item.id) || room.people.showing(item.id))) ?? [];
     }
-    return this.room;
+    return live ? this.room : undefined;
   }
 
   visible(hidden: ReadonlySet<string> | null | undefined, indoor?: boolean, far = false): ReadonlySet<string> | null | undefined {
     if (!indoor) return hidden;
-    const changed = !far && this.room && (this.room.fade.near.value || !this.home) ? this.room.replaced : undefined;
+    const changed = !far && this.room && (this.room.fade.near.value || (this.active && !this.home)) ? this.room.replaced : undefined;
     return changed || this.hidden.size ? new Set([...hidden ?? [], ...this.hidden, ...changed ?? []]) : hidden;
   }
 
@@ -76,5 +108,8 @@ export class FlatLayer {
     this.room?.dispose();
     this.room = undefined;
     delete this.home;
+    delete this.awaySince;
+    this.releasing = false;
+    this.active = false;
   }
 }

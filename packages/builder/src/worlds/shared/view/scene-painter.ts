@@ -245,7 +245,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         if (alpha <= 0 || end <= first) continue;
         const detail = bodies.layers.get(part), hidden = detail?.hidden ?? part.hidden ?? overlay?.hidden;
         const kept = spans(model, home.visible(hidden, part.indoor), first, end);
-        if (flat && part.indoor && overlay?.flat && flat.fade.near.value) {
+        if (flat && part.indoor && overlay?.flat && (flat.fade.near.value || overlay.flat.preload)) {
           flat.dining.add(vertices(model), model.figures, overlay.flat);
           if (flat.fade.active) {
             const outgoing = subtractSpans(spans(model, home.visible(hidden, true, true), first, end), kept);
