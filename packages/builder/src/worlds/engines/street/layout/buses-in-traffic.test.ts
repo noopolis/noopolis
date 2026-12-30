@@ -197,7 +197,7 @@ it("two buses sharing a lane and a bus passing parked vans keep clear without ov
 });
 
 it("real-city open road routes link into connecting streets with zero in-view fades at busy crossings", () => {
-  for (const city of ["paris", "berlin", "new-york"] as const) {
+  for (const city of ["paris", "berlin", "new-york", "amsterdam"] as const) {
     const prep = prepareSession(validateSociety(registryDocument(`society/${city}`)));
     const s = prep.input!.settings;
     const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })!;

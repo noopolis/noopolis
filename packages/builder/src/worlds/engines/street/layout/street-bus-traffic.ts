@@ -191,15 +191,16 @@ export function prepareRoadTransit(
     // First try lateral clearance (into road center for buses, onto drive-side rail for opposite-direction trams).
     const maxLat = (tr.isTram ? MAX_TRAM_SHIFT_M : MAX_BUS_SWERVE_M) * dm;
     const latStep = .35 * dm;
-    const latOrder: number[] = [];
     const room = tr.isTram ? undefined : roomAt?.(tr.x, tr.z, tr.h, tr.long, tr.wide), left = room?.[2] ?? -Infinity, right = room?.[3] ?? Infinity;
-    for (let m = latStep; m <= maxLat + 1e-6; m += latStep) for (const sw of [-side * m, side * m]) if (sw >= left && sw <= right) latOrder.push(sw);
-    for (const sw of latOrder) {
-      const p = poseOf([tr.x, tr.z, tr.h], sw);
-      if (!hitsBodies(bodies, atRoad, p[0], p[1], p[2], p[3], tr.long, tr.wide, pad)) {
-        tr.swerve = sw; tr.x = p[0]; tr.z = p[1]; tr.prevX = p[0]; tr.prevZ = p[1]; return;
+    const besides = (low: number, high: number): boolean => {
+      for (let m = latStep; m <= maxLat + 1e-6; m += latStep) for (const sw of [-side * m, side * m]) if (sw >= low && sw <= high) {
+        const p = poseOf([tr.x, tr.z, tr.h], sw);
+        if (hitsBodies(bodies, atRoad, p[0], p[1], p[2], p[3], tr.long, tr.wide, pad)) continue;
+        tr.swerve = sw; tr.x = p[0]; tr.z = p[1]; tr.prevX = p[0]; tr.prevZ = p[1]; return true;
       }
-    }
+      return false;
+    };
+    if (besides(left, right)) return;
     // Otherwise hold back along -heading so trailing buses/trams queue cleanly behind leaders or junctions.
     const backTo = (x: number, z: number, h: number, back: number): boolean => {
       const c = Math.cos(h), sn = Math.sin(h);
@@ -215,6 +216,7 @@ export function prepareRoadTransit(
       back += Math.hypot(x - px, z - pz); px = x; pz = z;
       if (back > .5 * dm && backTo(x, z, h, back)) return;
     }
+    if (room && besides(-Infinity, Infinity)) return; // two buses at one terminus: beside each other, not in the houses behind
     for (let back = 1 * dm; back <= 160 * dm; back += (back < 40 * dm ? 1 : 2) * dm) if (backTo(tr.x - tr.cos * back, tr.z - tr.sin * back, tr.h, back)) return;
   };
 

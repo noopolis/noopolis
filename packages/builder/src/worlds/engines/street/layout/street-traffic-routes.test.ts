@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes.ts";
+import { buildLegacyRoadRoutes, buildRoadRoutes, visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes.ts";
 
 const route: ViewRoadRoute = {
   index: 0, points: new Float32Array([0, 0, 400, 0]), cumLen: new Float32Array([0, 400]), length: 400,
@@ -28,4 +28,13 @@ test("an ambient car wrapping from an open route's end to its start fades out an
       assert.ok(previous.alpha < 0.5 && now.alpha < 0.5, `jumped while drawn at ${previous.alpha} and ${now.alpha}`);
     previous = now;
   }
+});
+
+test("a street with a short hole in its mapping stays one route, and an old recording keeps its two", () => {
+  const road = { nodes: "0,0,100,0,108,0,150,0,220,0", links: "0,1,2,3,3,4" };
+  const { routes, totalLength } = buildRoadRoutes(road, "right");
+  assert.equal(routes.length, 1);
+  assert.ok(Math.abs(totalLength - 220) < 2, `${totalLength} long`);
+  assert.equal(buildLegacyRoadRoutes(road, "right").routes.length, 2);
+  assert.equal(buildRoadRoutes({ ...road, nodes: "0,0,100,0,130,0,150,0,220,0" }, "right").routes.length, 2, "a wide hole stays");
 });
