@@ -118,6 +118,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"
+      + (r.surfaces.length > 1 ? " · " + r.surfaces.length + " named surfaces" : "")
+      + (r.sameObject ? " · same object picked up and put down" : ""))),
     ...audit.transfers.portable.choices.map(r => pair(r, r.agent + " at " + r.at + " took " + r.item + " from "
       + r.selected + " · also available on " + r.alternatives.join(", "))),
     ...audit.texts.timing.returns.map(r => pair(r, r.agent + " saw a text from " + r.to + " and sent " + r.characters

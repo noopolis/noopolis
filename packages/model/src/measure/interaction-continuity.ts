@@ -1,3 +1,4 @@
+import { handlingEvidence } from "./handling-time.ts";
 import { cashEvidence } from "./cash-evidence.ts";
 import { deliveryEvidence } from "./delivery-evidence.ts";
 import type { BehaviorTrace, SpeechEvent, TransferEvent } from "./behavior-types.ts";
@@ -64,7 +65,7 @@ export function transferEvidence(trace: BehaviorTrace) {
   const failedAttempts = trace.action.filter(a => !a.ok && (a.verb === "hand" || a.verb === "take")).map(a => ({
     agent: a.agent, clock: a.clock, place: a.place, item: a.item, verb: a.verb, result: a.result,
   }));
-  return { records, deliveries, cash: cashEvidence(trace), portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
+  return { records, deliveries, handling: handlingEvidence(trace), cash: cashEvidence(trace), portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */

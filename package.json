@@ -35,6 +35,7 @@
     "eval:rhythm": "node packages/model/scripts/interaction-controls/rhythm.ts",
     "eval:details": "node packages/model/scripts/interaction-controls/details.ts",
     "eval:exchanges": "node packages/model/scripts/interaction-controls/exchanges.ts",
+    "eval:handling": "node packages/model/scripts/interaction-controls/handling.ts",
     "eval:wording": "node packages/model/scripts/interaction-controls/wording.ts",
     "eval:turns": "node packages/model/scripts/interaction-controls/turns.ts",
     "eval:controls": "node packages/model/scripts/interaction-controls.ts",

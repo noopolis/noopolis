@@ -134,3 +134,21 @@ In the 07:20–07:45 validation pair with `almagro-validation-03`, both V25 and 
 V25 and V30 both had a greeting at 07:41:19. In V25 Bruno said good morning to the room. Both parents heard him clearly while reading. Neither received another decision prompt before the cutoff 221 seconds later. In V30 he addressed Vale, who answered in three seconds. The direct and ambient cases have different opportunities to respond. The recordings do not isolate a version effect.
 
 At 07:36:32 in V30 Elena asked about masks as she passed Nico. His five-word greeting began at 07:36:33 and his answer one second later. The greeting had a one-second model estimate. The end of her question became available just in time for his answer. Both speech judges flagged the pace. A later exchange near the till resolved the earlier handoff difficulty. During both recordings Julián was asleep the entire time. Neither scene tells us how he and Mara converse over breakfast.
+
+## Several pickups in one second
+
+`pnpm --silent eval:handling --reserved` is an optional local research control. It uses Python 3's CSV reader, Node and curl to read the published training and validation [EPIC-KITCHENS-100 annotations](https://github.com/epic-kitchens/epic-kitchens-100-annotations/tree/ea8b40457a400c3fffa1c7f406ef3dc169cc2522) by [Damen et al.](https://doi.org/10.1007/s11263-021-01531-2) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Only numerical summaries are emitted. The simulator does not depend on the dataset. No videos or transcripts are redistributed.
+
+Take classes 0 and 1 (take and put), the noun category and the endpoints of each positive-length segment. Group separately per recording. We first looked at the official validation recordings and the remainder of training with no shared participants. That left only two people in the latter group. The two official sets share thirty people. For the following exploratory check keep all videos of each participant together and split by odd and even participant ID. Those sets have 18 and 16 participants and 257 and 363 recordings respectively. These are descriptive results after looking at the data.
+
+| Group | Segments | Median take / put duration | Seconds with 1 end | 2 | 3 | 4 | 5+ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Odd | 11,840 | 1.30 / 1.27 s | 11,035 | 386 | 11 | 0 | 0 |
+| Even | 18,879 | 1.24 / 1.27 s | 17,323 | 744 | 20 | 2 | 0 |
+
+Floor each segment end to a second. Overlapping actions are allowed. Counting starts instead leaves three seconds with four starts. Moving the grid by half a second gives three bins with four ends and two with four starts. None of the four readings shows five. The same noun category can refer to different objects. A video annotation, a whole grocery bag and an individual inventory transfer have different units. This does not justify a limit of one tool per turn.
+
+`audit.transfers.handling` groups actual takes and deposits by actor and second, recording the simulation's observation interval separately. A pile of bills counts once. Offers, rejected attempts, tool results and shop picks are excluded. Two named surfaces in the same room need not be far apart. Same-labelled items are distinguished from the same tracked object. The timeline links each group.
+
+- At 09:40:54 in the V23 long clip Lucía put five purchases on one table together. In the V26 short shop clip she deposited four at the door at 09:36:16. Both could describe setting down a bag.
+- At 09:27:04 in the V25 shop clip Lucía put a laptop and a book on a desk and took spray and a tote from the doorway. At 10:36:38 in the V25 long clip Rosa collected bread, milk and $53, picked up her mask and returned it to the sewing table. The change of surface and tracked object make the second example worth closer review. The simulation records commands within a turn without measuring each hand motion.
