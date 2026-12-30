@@ -1,3 +1,4 @@
+import { withInboxResult } from "./inbox-test-support.ts";
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace } from "./index.ts";
 import { observerTimeline } from "./observer-timeline.ts";
@@ -7,7 +8,7 @@ const send = { tick: 2, kind: "phone", agent: "p", to: "q", ...message };
 const read = { tick: 8, kind: "phone-presented", agent: "q", from: "p", via: "read", ...message };
 const claim = { tick: 24, kind: "say", agent: "q", to: "r", text: "Hey. Look. Dad sent Erin’s drawing." };
 const trace = (...worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents: [
-  { tick: 0, kind: "arrive", place: "kitchen", agent: "q" }, ...worldEvents], simSecondsPerTick: 1, durationSec: 900 });
+  { tick: 0, kind: "arrive", place: "kitchen", agent: "q" }, ...worldEvents.flatMap(withInboxResult)], simSecondsPerTick: 1, durationSec: 900 });
 const screen = (...events: Record<string, unknown>[]) => auditBehavior(trace(...events)).review.mediaReferences;
 
 it("pairs a spoken media claim with the earlier text the speaker was actually shown", () => {

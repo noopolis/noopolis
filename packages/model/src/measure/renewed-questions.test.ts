@@ -1,3 +1,4 @@
+import { withInboxResult } from "./inbox-test-support.ts";
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
 
@@ -8,7 +9,7 @@ const answer = { kind: "phone", tick: 100, agent: "kit", to: "jay", messageId: "
 const read = { kind: "phone-presented", tick: 210, agent: "jay", from: "kit", messageId: "k", text: answer.text, via: "read" };
 const wake = { kind: "wake", tick: 2000, agent: "jay", text: "PRIVATE" };
 const again = { ...first, line: "B", tick: 2000, place: "home", text: "Have you got spare boxes or tape?" };
-const trace = (...worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents, durationSec: 3600, simSecondsPerTick: 1 });
+const trace = (...worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents: worldEvents.flatMap(withInboxResult), durationSec: 3600, simSecondsPerTick: 1 });
 const question = (...events: Record<string, unknown>[]) => auditBehavior(trace(first, received, prompt, ...events)).review.renewedQuestions.rows;
 
 it("links words in a question with an intervening verified text across place and time", () => {

@@ -1,3 +1,4 @@
+import { withInboxResult } from "./inbox-test-support.ts";
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace } from "./index.ts";
 import { observerTimeline } from "./observer-timeline.ts";
@@ -16,7 +17,7 @@ const milk = { label: "whole milk", count: 1, note: "for Pat Lee", reserved: tru
 const buy = at(10, "bank", { place: "market", action: "pay basket by debit card", goods: [milk] });
 const unpack = at(18, "unpacked", { goods: [{ label: "whole milk", count: 1 }] });
 const decline = talk("I'm fine for milk and bread. Just coffee and eggs.");
-const trace = (worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents: [at(0, "arrive", {}), ...worldEvents],
+const trace = (worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents: [at(0, "arrive", {}), ...worldEvents.flatMap(withInboxResult)],
   simSecondsPerTick: 1, durationSec: 100 });
 const audit = (...events: Record<string, unknown>[]) => auditBehavior(trace(events)).review.shoppingRequests[0];
 

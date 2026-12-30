@@ -27,12 +27,13 @@ function messaging(step = 1) {
   const flight = inFlight();
   const composer = textComposer(world, "test", flight.track, e => errors.push(e), autonomy.tasks);
   const tick = (n: number) => { advance(n); composer.advance(); };
-  const tools = verbTools({
+  const toolsFor = (id: string) => verbTools({
     mind, world, transport, networks: [], phoneRoom, compose: composer.start,
     goPlace() {}, board() {}, leave() {}, acted: (_, action) => notices.push(action), said() {},
     wake: (who, why) => notices.push(who + " " + why), phoned: (_, to) => notices.push(to + " sent"),
     onPhoneArouse: (_, to) => notices.push(to + " buzz"),
-  }, "lucia");
+  }, id);
+  const tools = toolsFor("lucia");
   const text = async () => {
     const tool = tools.find(t => t.name === "say");
     if (!tool) throw Error("Missing text tool");
@@ -41,7 +42,7 @@ function messaging(step = 1) {
   const read = () => receiveTexts(world, transport, "diego", { via: "read" });
   const trace = () => buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: step, durationSec: world.seconds() + step });
   const draft = () => world.record.find(e => e.kind === "phone-draft");
-  return { advance, tick, text, world, where, notices, trace, read, errors, messages, composer, flight, draft, transport };
+  return { advance, tick, text, world, toolsFor, where, notices, trace, read, errors, messages, composer, flight, draft, transport };
 }
 
 it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leaking draft content or delaying other work", async step => {
@@ -76,7 +77,7 @@ it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leakin
   m.tick(last + 1);
   expect((await m.read()).join(" ")).toContain(words);
   expect(await m.read()).toEqual([]);
-  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 1, errors: [],
+  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 0, errors: [], records: [{ status: "unverified-read" }],
     timing: { drafts: [{ status: "sent", afterSec: last * step }] } });
 });
 
@@ -138,7 +139,7 @@ it("rechecks the send tick when a mailbox request resolves after the last keystr
   m.tick(due + 1);
   expect((await m.read()).join(" ")).toContain(words);
   expect(await m.read()).toEqual([]);
-  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 1, errors: [], unlinked: 0 });
+  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 0, errors: [], unlinked: 0, records: [{ status: "unverified-read" }] });
 });
 
 it("issues the receipt with the prompt even if preparation crosses ticks and an earlier prompt was abandoned", async () => {
@@ -173,7 +174,11 @@ it("links a second sender whose message arrived during another mailbox lookup", 
     m.tick(2);
     return { messages: [{ from: { id: "alma" }, parts: [{ text: words }] }] };
   };
-  expect(await m.read()).toHaveLength(2);
+  const inbox = m.toolsFor("diego").find(t => t.name === "read");
+  if (!inbox) throw Error("Missing read tool");
+  const output = (await inbox.execute("call", { from: "phone" })).content.map(c => c.text).join("");
+  expect(output).toContain("Alma Ruiz: “" + words + "”");
+  expect(output).toContain("Lucía Vega: “" + words + "”");
   expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 2, errors: [], unlinked: 0 });
 });
 
@@ -228,3 +233,35 @@ it("runs a full exchange in the common live driver, including a turn while the o
     } finally { run.stop(); }
   } finally { vi.unstubAllGlobals(); }
 }, 30000);
+
+it.each(["phone", ""])("commits an explicit %s read only with the successful result, even across ticks", async from => {
+  const m = messaging();
+  await sendText(m.world, "lucia", "diego", words, m.transport.send);
+  m.tick(1);
+  const tool = m.toolsFor("diego").find(t => t.name === "read");
+  if (!tool) throw Error("Missing read tool");
+  const read = () => tool.execute("look", from ? { from } : {});
+  const request = m.transport.roomMessages;
+  let fail = true;
+  m.transport.roomMessages = async id => {
+    if (id === phoneRoom("diego", "nico")) {
+      expect(m.trace().textPresentations).toHaveLength(0);
+      if (fail) throw Error("Offline");
+      m.tick(4);
+    }
+    return request(id);
+  };
+  await expect(read()).rejects.toThrow("Offline");
+  expect(m.trace().textPresentations).toHaveLength(0);
+  expect(m.world.cursor("diego", phoneRoom("diego", "lucia"))).toBe(0);
+  fail = false;
+  const content = await read();
+  expect(content.content.map(p => p.text).join("")).toContain("Lucía Vega: “" + words + "”");
+  const trace = m.trace(), readId = trace.action.at(-1)?.read?.id;
+  expect(readId).toBeTruthy();
+  expect(trace.textPresentations).toMatchObject([{ clock: "08:00:04", via: "read", sender: "Lucía Vega", readId }]);
+  expect(auditBehavior(trace).texts).toMatchObject({ checked: 1, errors: [], records: [{ status: "presented", afterSec: 4 }] });
+  m.transport.roomMessages = request;
+  await read();
+  expect(m.trace().textPresentations).toHaveLength(1);
+});

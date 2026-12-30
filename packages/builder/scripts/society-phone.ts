@@ -33,6 +33,7 @@ interface ReadOptions {
   room?: (a: string, b: string) => string;
   onNew?: TextObserver | undefined;
   history?: number;
+  readId?: string;
   via: "prompt" | "read";
   stage?: (present: () => void) => void;
 }
@@ -78,7 +79,7 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
       const messageId = match >= 0 ? pending.splice(match, 1)[0]?.messageId : undefined;
       receipts.push({ index, show() {
         world.log("phone-presented", { agent: id, presentedSec: world.seconds(), from, sender: options.via === "read" ? name : sender,
-          via: options.via, text, ...(messageId ? { messageId } : {}) });
+          via: options.via, text, ...(options.readId && { readId: options.readId }), ...(messageId ? { messageId } : {}) });
         options.onNew?.(from, id, text);
       } });
     }

@@ -7,7 +7,10 @@ const seen = { tick: 1, kind: "phone-presented", agent: "bo", from: "vic", text:
 const said = { tick: 305, kind: "say", agent: "bo", text: "Asking about spare boxes." };
 const prompt = { tick: 315, kind: "wake", agent: "bo", text: "PRIVATE" };
 const sample = (...worldEvents: Record<string, unknown>[]) => {
-  const trace = buildBehaviorTrace({ worldEvents, simSecondsPerTick: 1, durationSec: 600 });
+  const trace = buildBehaviorTrace({ worldEvents: worldEvents.flatMap(e => e.kind !== "phone-presented" ? [e] : [
+    { ...e, sender: "Vic" }, { tick: e.tick, kind: "verb", agent: e.agent, verb: "read", params: { from: "phone" }, ok: true,
+      result: "To your phone, on Moltnet:\n- Vic: “" + String(e.text) + "”", readStatus: "content" },
+  ]), simSecondsPerTick: 1, durationSec: 600 });
   return textClips(trace, auditBehavior(trace), "internal", () => 0);
 };
 

@@ -104,3 +104,36 @@ it.each([
   expect(metric.ok).toBe(false);
   expect(metric.evidence.some(e => e.summary.includes(problem))).toBe(true);
 });
+
+const opened = { ...seen, sender: "Pat", via: "read", readId: "open-once" };
+const returned = { agent: "q", tick: 7, kind: "verb", verb: "read", params: { from: "Phone" }, ok: true,
+  readId: opened.readId, readStatus: "content", result: "To your phone, on Moltnet:\n- Pat: “Outside” (text only, no attachments)" };
+
+it("requires an inbox result to use a read as a verified display or a reply opportunity", () => {
+  const partial = trace(send, { ...seen, via: "read" }, { ...reply, composed: false });
+  expect(textEvidence(partial)).toMatchObject({ checked: 0, records: [{ status: "unverified-read" }, { status: "no-presentation-recorded" }], errors: [], timing: { returns: [] } });
+  expect(TRACE_METRICS["text-integrity"](partial).noEvidence).toContain("no matched");
+  for (const e of [returned, { ...returned, params: {}, result: "Heard:\n- Pat: “Outside”\n" + returned.result }]) {
+    expect(textEvidence(trace(send, opened, e))).toMatchObject({ checked: 1, records: [{ status: "presented" }], errors: [] });
+  }
+  for (const events of [
+    [opened], [returned, opened], [{ ...seen, via: "read" }, cue],
+    [opened, { ...returned, readId: "other" }, returned], [opened, { ...returned, agent: "sam" }],
+    [opened, { ...returned, ok: false }], [opened, { ...returned, tick: 8 }],
+    [opened, { ...returned, readStatus: "empty" }], [opened, { ...returned, params: { from: "here" } }],
+    [opened, { ...returned, result: "Heard:\n- Pat: “Outside”" }],
+    [opened, { ...returned, result: returned.result.replace("Pat", "Sam") }],
+    [opened, { ...returned, result: returned.result.replace("Outside", "Outside now") }],
+  ]) {
+    const evidence = textEvidence(trace(send, ...events, { ...reply, composed: false }));
+    expect(evidence.errors[0]?.summary, JSON.stringify(events)).toContain("inbox");
+    expect(evidence.timing.returns).toEqual([]);
+  }
+});
+
+it("does not reuse one line in the inbox for two reports of the same words", () => {
+  const twice = [send, { ...send, messageId: "too" }, opened, { ...opened, messageId: "too" }];
+  expect(textEvidence(trace(...twice, returned)).errors).toHaveLength(1);
+  const result = returned.result + "\n- Pat: “Outside”";
+  expect(textEvidence(trace(...twice, { ...returned, result }))).toMatchObject({ checked: 2, errors: [] });
+});

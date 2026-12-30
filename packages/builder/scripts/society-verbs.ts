@@ -92,7 +92,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     const lines = page.messages.map((m) => (m.from?.id ? world.nameOf(m.from.id) : "Someone") + ": “" + m.parts.map((part) => part.text ?? "").join("") + "”");
     return { lines: lines.slice(from), total: lines.length };
   };
-  const read = async (params: Record<string, string>) => {
+  const read = async (params: Record<string, string>, readId: string, stage: (present: () => void) => void) => {
       const from = str(params, "from").toLowerCase(), networks = reach();
       const matches = (net: NetworkReach) => [net.name, networkName(net), net.id].some(n => n.toLowerCase() === from);
       if (from === "phone" && !hasPhone(world, agentId)) return { readStatus: "unavailable", result: "You have no phone." };
@@ -122,7 +122,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       if (!from || from === "phone") {
         const theirs = await receiveTexts(world, transport, agentId, {
-          room: options.phoneRoom, via: "read", onNew: options.sawText, history: from ? READ : 0,
+          room: options.phoneRoom, via: "read", readId, stage, onNew: options.sawText, history: from ? READ : 0,
         });
         if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
       }
@@ -363,7 +363,11 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return { text: REVIEW_SPEECH };
       }
       const start = world.record.length;
-      const { result, readStatus } = verb === "read" ? await read(params) : { result: await handlers[verb](params), readStatus: undefined };
+      const staged: (() => void)[] = [], readId = "inbox-" + agentId + "-" + start;
+      const { result, readStatus } = verb === "read"
+        ? await read(params, readId, show => staged.push(show)) : { result: await handlers[verb](params), readStatus: undefined };
+      // A later mailbox can fail or answer on another tick. Commit first displays with the result.
+      for (const show of staged) show();
       const effects = world.record.slice(start).filter(e => e.agent === agentId);
       const ok = outcomeOf(verb, effects, readStatus);
       if (!ok && ["hand", "take", "use", "go", "leave"].includes(verb)) failedRound = round;
@@ -372,7 +376,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.onMoved?.(agentId, "moved or went to sleep");
       }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
-      world.log("verb", { agent: agentId, verb, params, result, ok, ...(readStatus && { readStatus }), place, room, spot, ...(round !== undefined && { round }) });
+      world.log("verb", { agent: agentId, verb, params, result, ok, ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
   };
   let tail = Promise.resolve();

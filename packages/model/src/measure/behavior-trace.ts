@@ -304,7 +304,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         t: seconds, seq, clock, agent, verb, place: evPlace, room: evRoom, spot: sec,
         outcomeSource: typeof ev.ok === "boolean" ? "explicit" : "inferred",
         ok: typeof ev.ok === "boolean" ? ev.ok : verb === "wait" || !failedResult(result), result, item, section: sec, to, amount: 0, inspectedBeforePick,
-        ...(reason && { reason }), ...(verb === "read" && { read: { from: str(params.from), status: str(ev.readStatus) } }),
+        ...(reason && { reason }), ...(verb === "read" && { read: { from: str(params.from), status: str(ev.readStatus), ...(str(ev.readId) && { id: str(ev.readId) }) } }),
         ...(verb === "take" && str(ev.spot) && { pickupPosition: str(ev.spot) }),
         ...(verb === "use" && str(params.action) && { requestedAction: str(params.action) }),
       });

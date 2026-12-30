@@ -10,7 +10,7 @@ export function recordText(events: { textPresentations: TextPresentation[]; draf
   if (at.agent && kind === "phone-presented" && (e.via === "prompt" || e.via === "read")) {
     events.textPresentations.push({
       agent: at.agent, t: at.t, seq: at.seq, clock: at.clock, messageId, from: clean(e.from), text: clean(e.text), via: e.via,
-      ...(clean(e.sender) && { sender: clean(e.sender) }),
+      ...(clean(e.readId) && { readId: clean(e.readId) }), ...(clean(e.sender) && { sender: clean(e.sender) }),
     });
   } else if (kind === "phone-draft" || kind === "phone-cancel") {
     events.drafts.push({ ...at, kind, messageId, to: clean(e.to), durationSec: number(e.durationSec),
