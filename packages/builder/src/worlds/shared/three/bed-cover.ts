@@ -94,3 +94,18 @@ export function addCovers(parts: (BodyTraffic | BodyPart)[], traffic: readonly B
     pose.copyWithin(36, start, start + 12);
   }
 }
+
+// A vacant bed in the simple looks reuses the same folded cover as a person getting out of it.
+export function leftCover(bed: import("../layout/index.ts").PlacedBed, straight: number): BodyPart {
+  const { cover, heading, at: [x, y, z], scale } = bed;
+  const c = Math.cos(heading), s = Math.sin(heading), dx = robotPillowOffset * scale;
+  const pose = new Float32Array(poseFloats), size = cover.length / foot, part = cloth(!!cover.offset);
+  for (const side of [-1, 1]) {
+    const fold = (1 - straight) * (side < 0 ? .93 : .68);
+    drape(pose, side, { cover, fold, exit: 1, roll: 0, stretch: 0, side }, size, 0);
+    pose[side < 0 ? 17 : 29] = .24 * fold;
+  }
+  pose.copyWithin(36, 24, 36);
+  return { id: "duvet/" + cover.id, mesh: part, at: [x + c * dx + s * cover.offset, y - .035 * scale, z + s * dx - c * cover.offset],
+    scale: size, turn: [c, s], step: 0, ink: [], roomLight: 4, pose };
+}

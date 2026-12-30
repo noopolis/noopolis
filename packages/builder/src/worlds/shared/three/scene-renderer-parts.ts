@@ -1,4 +1,4 @@
-import type { BackdropDraw, LayerDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
+import type { DistrictDraw, Vertices, BackdropDraw, LayerDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
@@ -9,7 +9,7 @@ export { paintingLayout } from "./painting-shader.ts";
 export { photoFacadeLayout } from "./photo-facade-shader.ts";
 import { photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
 import type { LightTexture } from "./lamp-field.ts";
@@ -348,4 +348,22 @@ export function renderList(renderer: WebGLRenderer, camera: Camera, scene: Scene
   const children = scene.children;
   scene.children = objects;
   try { renderer.render(scene, camera); } finally { scene.children = children; }
+}
+
+export function districtPainter(materials: SceneMaterials, whole: (v: Vertices) => BufferGeometry,
+  emit: (g: BufferGeometry, m: Material, line?: boolean) => void,
+  emitTo: (list: Object3D[], g: BufferGeometry, m: Material, line: boolean, place: Matrix4) => void) {
+  // The hovered district's wash blends over the ground, its line and every title draw solid.
+  const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
+  return function districts({ highlight, titles }: DistrictDraw, titlesTarget: Object3D[]): void {
+    if (highlight) { emit(whole(highlight.wash), materials.wash(highlight.alpha)); emit(whole(highlight.line), materials.model(false, "solid")); }
+    titles.forEach((title, i) => {
+      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
+      for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
+        const material = materials.model(false, pass, alpha);
+        emitTo(titlesTarget, whole(title.letters), material, false, place);
+        if (title.accent) emitTo(titlesTarget, whole(title.accent), material, false, place);
+      }
+    });
+  };
 }
