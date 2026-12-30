@@ -123,12 +123,38 @@ describe("city transit destination signs and liveries", () => {
     await loadVehicleFile("nyc-bus-near");
     const bytes = readFileSync(resolve(VEHICLES_DIR, "nyc-bus-near.glb"));
     const glb = await readGlbSliced(bytes);
-    const extras = glb.extras as { doors?: number[]; displays?: { at: number[]; right: number[]; short?: boolean }[] };
+    const extras = glb.extras as {
+      floor?: number;
+      doorWidth?: number;
+      doors?: number[];
+      seats?: { cab?: number[][] };
+      wheels?: { cab?: number[][] };
+      displays?: { at: number[]; right: number[]; short?: boolean }[];
+    };
     expect(extras.doors).toHaveLength(2);
     expect(extras.displays).toHaveLength(3);
     expect(extras.displays!.some((d) => d.at[0]! > 5.5)).toBe(true);
     expect(extras.displays!.some((d) => d.at[2]! > 1.2)).toBe(true);
     expect(extras.displays!.some((d) => d.at[0]! < -5.8 && d.short === true)).toBe(true);
+
+    const floorY = extras.floor!;
+    const doorHalf = extras.doorWidth! / 2;
+    const axles = [...new Set((extras.wheels?.cab ?? []).map((w) => w[0]!))];
+    const seats = extras.seats?.cab ?? [];
+    expect(seats.length).toBeGreaterThanOrEqual(14);
+    for (const [sx, sy, sz] of seats) {
+      expect(sy! - floorY, `seat at ${sx} height above floor`).toBeLessThanOrEqual(.95);
+      if (sz! > 0) {
+        for (const door of extras.doors!) {
+          const behindDoor = sx! + .55 <= door - doorHalf;
+          const aheadOfDoor = sx! - .22 >= door + doorHalf;
+          expect(behindDoor || aheadOfDoor, `kerb seat ${sx} clear of open door ${door}`).toBe(true);
+        }
+      }
+      if (sy! > floorY + .6) {
+        expect(axles.some((a) => Math.abs(sx! - a) < .56), `raised seat ${sx} rests on wheel box`).toBe(true);
+      }
+    }
 
     const cab = glb.meshes.get("cab")!;
     expect(cab.parts.some((p) => p.endsWith("|6"))).toBe(false);

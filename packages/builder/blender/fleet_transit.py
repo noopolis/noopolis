@@ -146,6 +146,11 @@ def windows(body, spec, start, end, hand, levels):
             seat = min(floor+.46,ceiling-.93)
             if step>.63 and seat>.27:
                 for seat_along in ((centre, centre+.61) if step>1.64 else (centre,)):
+                    if spec.get("nyc"):
+                        if hand > 0 and any(door - spec["doorWidth"]/2 - .60 < seat_along < door + spec["doorWidth"]/2 + .24 for door in spec.get("doorways", ())):
+                            continue
+                        if any(.56 <= axle - seat_along < .90 for axle in spec["axles"]):
+                            continue
                     over_wheel = spec.get("bus") and not index and floor < .98 and any(abs(seat_along - axle) < .76 for axle in spec["axles"])
                     seat_y = min(1.13, ceiling-.93) if over_wheel else seat
                     body.seat(seat_along,seat_y,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
