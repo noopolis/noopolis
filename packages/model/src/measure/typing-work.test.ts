@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace } from "./index.ts";
+import { observerTimeline } from "./observer-timeline.ts";
 import { TRACE_METRICS } from "./behavior-invariants.ts";
 
 const home = { agent: "a", place: "flat", room: "living room" };
@@ -42,4 +43,14 @@ it("keeps ambiguous activity overlap available for review without treating it as
     expect(auditBehavior(trace).activity.typing).toMatchObject([{ seconds: 10, exclusive: false }]);
     expect(TRACE_METRICS["task-integrity"](trace).ok).toBe(true);
   }
+});
+
+it("locates a conflict when the second activity starts, keeping the earlier context", () => {
+  const trace = pair({ ...work, durationSec: 600 }, { ...draft, tick: 570 }, 610);
+  const audit = auditBehavior(trace);
+  expect(audit.activity.errors).toMatchObject([{ clock: "00:09:30", t: 570, issue: "two-handed work overlaps text composition" }]);
+  expect(TRACE_METRICS["task-integrity"](trace).evidence).toMatchObject([{ clock: "00:09:30" }]);
+  const link = observerTimeline(trace).pairs.find(p => p.label.includes("typing while"));
+  expect(link).toMatchObject({ first: { index: 0, clock: "00:00:04" }, last: { index: 9, clock: "00:09:30" } });
+  expect(link?.label).toContain("10s");
 });

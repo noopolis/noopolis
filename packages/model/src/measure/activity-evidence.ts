@@ -1,3 +1,4 @@
+import { formatClock } from "./trace-clock.ts";
 import { EXCLUSIVE_HOME_PROPS, requiresBothHands } from "../bundles/home-equipment.ts";
 import type { BehaviorTrace, BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 
@@ -178,9 +179,10 @@ export function activityEvidence(trace: BehaviorTrace) {
       const to = Math.min(until, task.t + task.durationSec, finishes.get(task.taskId)?.t ?? Infinity);
       if (to <= from) continue;
       const exclusive = requiresBothHands(task.prop ?? "", task.action ?? "");
-      typing.push({ agent: task.agent, taskId: task.taskId, label: task.label, messageId: draft.messageId,
+      typing.push({ earlier: Math.min(task.t, draft.t), agent: task.agent, taskId: task.taskId, label: task.label, messageId: draft.messageId,
         from, to, seconds: to - from, exclusive });
-      if (exclusive) error(task, "two-handed work overlaps text composition");
+      if (exclusive) error({ ...task, t: from, clock: formatClock(from), seq: Math.max(task.seq, draft.seq) },
+        "two-handed work overlaps text composition");
     }
   }
   const orphanTaskIds = new Set<string>();

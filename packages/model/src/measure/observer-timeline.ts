@@ -118,6 +118,10 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...audit.activity.typing.map(r => pair({ earlier: r.earlier, t: r.from },
+      r.agent + " typing while another task runs · " + r.label + " · " + r.seconds + "s" + (r.exclusive ? " · conflicting work" : " · review"))),
+    ...review.rooms.visibility.flatMap(r => r.question ? [pair({ earlier: r.t, t: r.question.t },
+      r.agent + " asked " + r.question.to + " about " + r.peer + " after a change of view · " + r.location)] : []),
     ...c.sameSpeakerIntervals.filter(r => step === 1 && r.words >= 5 && r.untilNextSec <= 1 && r.untilNextSec >= 0)
       .map(r => pair(r, r.agent + " began speaking again " + r.untilNextSec + "s after starting " + r.words + " words")),
     ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"
