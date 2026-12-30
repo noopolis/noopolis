@@ -10,6 +10,7 @@ import type { StreetScene } from "../layout/street-scene.ts";
 import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { PoseFields, StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+import { realDoral } from "../three/doral-look.ts";
 
 /** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
 export const countRecordedCohortWalkers = (
@@ -39,7 +40,9 @@ export function insideOf(pose: PoseFields): { id?: string; floor?: number } {
 export function streetSunContext(project: Society, mapCity?: string): SunContext {
   const city = (mapCity ? cityById(mapCity) : undefined) ?? cityOfProject(project);
   const rawDay = project.liveWeather?.day;
-  const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
+  // The summit at the real Doral stands in the sun of 14 December.
+  const defaultDay = realDoral(city?.definition.id) ? 347 : DEFAULT_CLIMATE_DAY;
+  const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : defaultDay) + 1;
   if (city) {
     const [lat, lon] = city.definition.map.origin;
     const { timeZone, air } = city.definition;

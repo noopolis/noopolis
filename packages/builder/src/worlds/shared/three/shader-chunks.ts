@@ -39,12 +39,10 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   p.xy += vec2(lift * .28 + .35 * stroke, lift + stroke);
   return p;
 }`;
-
 // Model-space motion of any body (idle look signals or robot breath/gestures) before its walk.
 export const bodyMotionShader = `${robotMotionShader}
 ${bodyIdleShader}
 vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){ return d.x<-.5 ? bodyIdlePoint(p,d,g,f) : robotMotionPoint(p,d); }`;
-
 // A tree (itemRoom 8): unit-tall model widened by d.x, trunk stretched by d.y from fork d.z, leaning by gait.
 export const treePointShader = `uniform float treeClock;
 vec3 treePoint(vec3 p,vec3 d,vec2 lean){
@@ -59,7 +57,6 @@ vec3 treePoint(vec3 p,vec3 d,vec2 lean){
   p.xz+=vec2(turn.x+.38*turn.y,.38*turn.x-turn.y)*wave*p.y*p.y;
   return p;
 }`;
-
 // Transform from an item's model space to world space, shared by scene and sun shadow passes.
 export const trafficWorldPointShader = `${bodyMotionShader}
 #ifndef UNSKINNED
@@ -273,6 +270,9 @@ void main(){
 #ifndef STATIC_EXTERIOR
   bool oldStreet=lightRise>0.&&nightGlow>0.&&abs(lampFlag)<.5&&abs(indoorLit)<.5;
   if(oldStreet)c=oldNight(c,ink,nightGlow);
+#endif
+#ifdef RESORT_GROUNDS
+  if(lampFlag<0.5 || lampFlag>3.5) c*=mix(vec3(1.),vec3(.24,.21,.17),smoothstep(.2,1.,nightGlow));
 #endif
   if((lampFlag<0.5 || lampFlag>3.5) && indoorLit<0.5 && nightGlow>0.)
     c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;${nightModelLitChunk}${streetNightLitChunk}

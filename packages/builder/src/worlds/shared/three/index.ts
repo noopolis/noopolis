@@ -60,6 +60,7 @@ export { castsIntoView, eyeTileDistance, parallelDistance, type TileProp } from 
 export { trafficInstanceFloats } from "./shader-chunks.ts";
 export { WAKES } from "./water-chunks.ts";
 export { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
+export { carBody, headLamps, topAt, type CarShape } from "./car-bodies.ts";
 export * from "./vehicle-interiors.ts";
 export * from "./vehicle-parts.ts";
 // Two files name a Surface; other folders use the ground shader's.
@@ -75,6 +76,8 @@ export { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
 export { photoFacadeFloats, photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
 export type { PhotoFacadeAtlasEntry, PhotoFacadeAtlasSpec, PhotoFacadeChunk, PhotoFacadeEdge, PhotoFacadesManifest } from "./photo-facade-types.ts";
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
+export { loadDoralScene } from "./doral-scene-load.ts";
+export type { VenueScene } from "./scene-frame.ts";
 export { LandmarkGlbLayer, landmarkState, noteLandmark, type LandmarkSource } from "./landmark-glb-layer.ts";
 export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms, type GiUniforms } from "./landmark-gi-lightmap.ts";
 export { COLOSSEUM_AXIS, COLOSSEUM_ROUND, FORA, TRAJAN_SQUARE } from "./rome-ground-chunks.ts";

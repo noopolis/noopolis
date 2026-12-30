@@ -4,6 +4,7 @@
 // miss changes to the files it imports. A few designs are kept (a design with a crowd keeps two inputs, with and
 // without it); the oldest go first.
 import type { Society } from "@noopolis/model";
+import { cityDataSet } from "../../worlds/contract/index.ts";
 import type { PreparedInput } from "./session-compile.ts";
 
 const database = "noopolis-session-cache", store = "inputs", keep = 12;
@@ -44,7 +45,7 @@ const hex = (buffer: ArrayBuffer): string => Array.from(new Uint8Array(buffer), 
 export async function sessionCacheKey(project: Society): Promise<string | null> {
   const version = await compilerVersion();
   if (!version) return null;
-  const design = new TextEncoder().encode(version + "\n" + JSON.stringify(project));
+  const design = new TextEncoder().encode(version + "\n" + cityDataSet(project) + JSON.stringify(project));
   return hex(await crypto.subtle.digest("SHA-256", design));
 }
 
