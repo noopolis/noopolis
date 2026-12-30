@@ -26,20 +26,25 @@ export const isRenderLook = (value: unknown): value is RenderLook =>
 
 let pinned: RenderLook | null = null;
 let replayDefault: RenderLook | null = null;
-let lastSearch = "", addressLook: RenderLook | null = null, addressLegacy = false;
+let lastSearch = "", addressLook: RenderLook | null = null, addressRumor = false;
+let legacyLocation: Location | undefined, initialCapture = false;
 let lastCelSearch = "", addressCel: boolean | null = null;
 let memoryFallback: RenderLook | null = null;
 let pinnedCel: boolean | null = null;
 let celFallback: boolean | null = null;
 
 function readSearch(): void {
-  const search = globalThis.location?.search ?? "";
+  const loc = globalThis.location, search = loc?.search ?? "";
+  if (loc !== legacyLocation) {
+    legacyLocation = loc;
+    initialCapture = new URLSearchParams(search).get("capture") === "landing";
+  }
   if (search === lastSearch) return;
   lastSearch = search;
   const params = new URLSearchParams(search);
   const value = params.get("look");
   addressLook = isRenderLook(value) ? value : null;
-  addressLegacy = params.get("capture") === "landing" || params.has("rumor");
+  addressRumor = params.has("rumor");
 }
 
 /** Pins a look for this page whatever the address or saved setting says (tests and harnesses). */
@@ -72,7 +77,7 @@ export function chosenLook(): RenderLook | null {
   } catch { /* ignore storage errors */ }
   readSearch();
   if (replayDefault) return replayDefault;
-  return addressLegacy ? "current" : null;
+  return initialCapture || addressRumor ? "current" : null;
 }
 
 export function renderLook(): RenderLook {

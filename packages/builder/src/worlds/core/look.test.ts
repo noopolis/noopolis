@@ -118,4 +118,10 @@ test("captures and replays without a look keep Current while normal visitor page
   setReplayDefaultLook(null);
   assert.equal(chosenLook(), null);
   assert.equal(renderLook(), "detailed");
+  const liveLoc = { search: "?project=berlin" };
+  vi.stubGlobal("location", liveLoc);
+  assert.equal(chosenLook(), null);
+  liveLoc.search = "?project=berlin&capture=landing&lighting=standard";
+  assert.equal(chosenLook(), null);
+  assert.equal(renderLook(), "detailed");
 });

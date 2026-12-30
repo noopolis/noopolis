@@ -38,4 +38,4 @@ export function setCityMapFiles(id: string, joined: CityMapFiles): void {
 }
 
 /** Node keeps statically imported maps resident; browser release is a no-op here. */
-export function releaseCityMapFiles(_keepId?: string): void {}
+export const releaseCityMapFiles: (keepId?: string) => void = () => {};

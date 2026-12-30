@@ -288,3 +288,22 @@ test("cached static depth is always sampled with the same projection that wrote 
   assert.ok(drawn.equals(pass.uniforms.sunLightMatrix.value), "no depth drift within a cache cell");
   pass.dispose();
 });
+
+test("reuses static shadow map across small yaw sway inside the covered frustum and re-renders on zoom-in", () => {
+  pinQuality("medium");
+  const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+  const sun = clearDawnSun(), casters = [makeCaster()];
+  const yawed = (yaw: number, scale = 0.25): AxisView => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(0.72), st = Math.sin(0.72);
+    return { w: 390, h: 844, scale, ox: 195, oy: 422, right: [c, 0, -s], down: [s * st, -ct, c * st], front: [s * ct, st, c * ct] };
+  };
+  pass.render(sun, yawed(0), 2000, casters, "city");
+  assert.equal(stub.renders, 1);
+  const drawn = pass.uniforms.sunLightMatrix.value.clone();
+  for (let i = 1; i <= 10; i++) pass.render(sun, yawed(0.03 * Math.sin(i / 3)), 2000, casters, "city");
+  assert.equal(stub.renders, 1, "gentle yaw sway within the shadow margin reuses the static shadow map");
+  assert.ok(drawn.equals(pass.uniforms.sunLightMatrix.value));
+  pass.render(sun, yawed(0, 1.5), 2000, casters, "city");
+  assert.equal(stub.renders, 2, "zooming in tightens and re-renders the shadow map");
+  pass.dispose();
+});
