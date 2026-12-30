@@ -65,12 +65,13 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
       if (!inWindow(t, place)) return;
       const at = [place, span.room].filter(Boolean).join("/");
       const state = span.sleeping ? "asleep" : span.activity || "no activity shown";
-      lines.push({ participants: [span.agent], t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}*` });
+      const status = span.activity === "walking" && span.stationary ? ", no measured movement" + (span.navigation ? " (" + span.navigation + ")" : "") : "";
+      lines.push({ participants: [span.agent], t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}${status}*` });
     };
     for (const span of trace.body.spans) {
       const prev = last.get(span.agent);
       if (!prev || prev.end !== span.begin || prev.place !== span.place || prev.room !== span.room
-          || prev.activity !== span.activity || prev.sleeping !== span.sleeping) {
+          || prev.activity !== span.activity || prev.stationary !== span.stationary || prev.navigation !== span.navigation || prev.sleeping !== span.sleeping) {
         show(span, start + span.begin * step, prev && prev.end !== span.begin ? "seen after gap" : "seen");
       }
       last.set(span.agent, span);

@@ -30,7 +30,7 @@ export function timelineApp() {
     { title: "Purchases paid", note: "Payment attempts matched to the ledger. A dash means this recording supplied no opportunities.",
       values: (s: Summary) => [s.paid, s.attempts] },
   ];
-  const keys = [["refused", "Refusal"], ["gap", "Missing"], ["spoken", "Speech"], ["away", "Walking"],
+  const keys = [["refused", "Refusal"], ["gap", "Missing"], ["spoken", "Speech"], ["away", "Walking"], ["stopped", "Stopped en route"],
     ["active", "Activity"], ["asleep", "Sleep"], ["quiet", "Quiet"]];
   for (const [key, name] of keys) {
     const entry = el("span");
@@ -43,10 +43,10 @@ export function timelineApp() {
     return run;
   };
   const paint = (p: Person, seconds: number) => p.refusals ? "refused" : p.observed < seconds ? "gap" :
-    p.lines ? "spoken" : p.walking ? "away" : p.busy ? "active" : p.asleep ? "asleep" : "quiet";
+    p.lines ? "spoken" : p.stationary && p.stationary >= p.walking ? "stopped" : p.walking ? "away" : p.busy ? "active" : p.asleep ? "asleep" : "quiet";
   const describe = (p: Person, seconds: number) => [p.places.join(" → "), p.activities.join(", "),
     p.observed < seconds ? (seconds - p.observed) + "s missing" : "", p.asleep ? p.asleep + "s sleeping" : "",
-    p.busy ? p.busy + "s activity" : "", p.walking ? p.walking + "s walking" : "",
+    p.busy ? p.busy + "s activity" : "", p.walking ? p.walking + "s walking" : "", p.stationary ? p.stationary + "s stopped en route" : "",
     p.lines + " lines (" + p.words + " words)", p.wakes + " prompts", p.waits + " waits", p.refusals + " refusals"].filter(Boolean).join(" · ");
   const chart = () => {
     const host = get("compare"), choice = metrics[metric.selectedIndex];

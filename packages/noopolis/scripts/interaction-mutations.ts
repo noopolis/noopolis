@@ -54,6 +54,20 @@ const edits: Edit[] = [
     t.tasks = t.tasks.filter(e => e.taskId !== id);
     return true;
   } },
+  { name: "freeze after progress", gate: "missing:progress after prolonged stop", change(t) {
+    if (!t.body || !t.simSecondsPerTick) return false;
+    const step = t.simSecondsPerTick, start = t.startSec ?? 0;
+    const end = t.durationSec / step;
+    const walking = t.body.spans.find(s => s.advancing && s.end - s.begin > 1 &&
+      end - s.begin > Math.ceil(120 / step) + 3 && t.state.some(e => e.agent === s.agent && e.kind === "go" && e.t <= start + s.begin * step));
+    if (!walking) return false;
+    const tick = walking.begin + 1, who = walking.agent;
+    t.state = t.state.filter(e => e.agent !== who || e.t < start + tick * step);
+    t.body.spans = t.body.spans.filter(s => s.agent !== who || s.begin < tick);
+    walking.end = tick;
+    t.body.spans.push({ ...walking, begin: tick, end, advancing: false, stationary: true, navigation: "crowded" });
+    return true;
+  } },
   { name: "move without any travel frames", gate: "missing:travel depiction", change(t) {
     for (const go of t.state) {
       if (go.kind !== "go" || !go.from || !go.place || go.from === go.place) continue;

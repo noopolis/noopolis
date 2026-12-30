@@ -40,6 +40,7 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 .column:hover,.column[aria-pressed=true]{outline:1px solid var(--ink);outline-offset:0}
 .column small{height:17px;font-size:10px;text-align:center}.column i{height:17px;width:100%;border-radius:2px;display:block}
 .spoken{background:var(--speech)}.active{background:var(--sea)}.away{background:var(--walk)}
+.stopped{background:repeating-linear-gradient(135deg,var(--walk),var(--walk) 2px,var(--quiet) 2px,var(--quiet) 5px)}
 .asleep{background:var(--sleep)}.quiet{background:var(--quiet)}.refused{background:var(--fault)}
 .gap{background:repeating-linear-gradient(135deg,var(--quiet),var(--quiet) 2px,var(--soft) 2px,var(--soft) 3px)}
 #clock{font-weight:650;min-width:94px}#details{font-size:13px;margin:6px 0}#events{height:183px;overflow:auto;border-block:1px solid var(--line);padding:5px 0}

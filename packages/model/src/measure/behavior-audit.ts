@@ -243,6 +243,7 @@ export function interactionEvidence(trace: BehaviorTrace, audit: BehaviorAudit) 
     ...(conversation.directed.some(d => d.status === "unknown" && !d.question) ? ["other addressed speech"] : []),
     ...(conversation.directed.some(d => d.status === "no-later-wake" && !d.censored) ? ["listener attention after address"] : []),
     ...(audit.embodiment.noProgress.length ? ["travel progress"] : []),
+    ...(audit.embodiment.stalls.some(t => t.unresolved) ? ["progress after prolonged stop"] : []),
     ...(audit.embodiment.unseenTravel.length ? ["travel depiction"] : []),
     ...(!observedExchange ? ["audible interaction"] : []),
     ...(conversation.missingLocation ? ["speech locations"] : []),

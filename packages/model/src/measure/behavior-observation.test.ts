@@ -239,3 +239,28 @@ it("distinguishes an interrupted preparation from doing the same preparation twi
     at(5, "bank", { action: "pay basket in cash", goods: [{ label: "coffee", count: 1 }] }), finish(12, "completed")]));
   expect(review.repeatedPreparation).toMatchObject([{ agent: "a", afterSec: 11, interveningPurchaseOrReceipt: true }]);
 });
+
+it("catches a stop near the end of a trip while allowing short yields, queues, steps aside and missing observations", () => {
+  const run = (options: { gap?: boolean; aside?: boolean; resume?: boolean; navigation?: string; cutoff?: number } = {}) => {
+    const end = options.cutoff ?? 155;
+    const log = bodyRecorder();
+    for (let tick = 0; tick < end; tick++) {
+      if (options.gap && tick === 85) continue;
+      log.ingest({ tick, agents: [{ id: "a", activity: "walking", progress: tick < 30 ? tick / 30 : options.resume && tick > 151 ? 1 : .99,
+        navigation: tick < 30 ? "" : options.navigation ?? "crowded", at: [0, 0, options.aside ? tick : 0] }] });
+    }
+    const t = seen([spot, at(2, "go", { place: "shop" })], end, log.record), audit = auditBehavior(t);
+    return { audit, incomplete: evaluateBehaviorPack(policy, t).missingEvidence.includes("progress after prolonged stop"),
+      script: renderScreenplay(t, { observableOnly: true }) };
+  };
+  const blocked = run();
+  expect(blocked.incomplete).toBe(true);
+  expect(blocked.audit.embodiment.noProgress).toHaveLength(0);
+  expect(blocked.audit.embodiment.stalls).toMatchObject([{ hold: { seconds: 124, reason: "crowded" }, unresolved: true }]);
+  expect(blocked.script).toContain("no measured movement (crowded)");
+  for (const options of [{ gap: true }, { aside: true }, { navigation: "waiting" }, { navigation: "full" }, { cutoff: 150 }]) {
+    expect(run(options).audit.embodiment.stalls).toHaveLength(0);
+  }
+  expect(run({ resume: true }).incomplete).toBe(false);
+  expect(run({ resume: true }).audit.embodiment.stalls).toMatchObject([{ unresolved: false }]);
+});

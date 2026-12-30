@@ -25,6 +25,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,
     ...(checkout.attempts.length ? [`  Checkout payments ${checkout.attempts.filter(a => a.amount !== null).length}/${checkout.attempts.length} attempts | opening accounts ${checkout.openingAccounts ?? "unknown"} | contradictions ${checkout.errors.length}`] : []),
     `  Body contradictions ${embodiment.errors.length} | journeys ${embodiment.trips.length} (${embodiment.noProgress.length} without measured progress, ${embodiment.unseenTravel.length} without visible travel) | receipts ${transfers.records.filter(x => x.status === "received").length}/${transfers.records.length} | repeated open offers ${transfers.repeatedOffers.length}`,
+    ...embodiment.stalls.slice(0, 5).map(r => `    ${r.hold?.clock} ${r.agent} stopped for ${r.hold?.seconds}s toward ${r.destination} (${r.hold?.reason || "reason unrecorded"}, ${r.unresolved ? "still stopped at cutoff" : r.status})`),
     ...(itemHistory.length ? [`  Last matched event for bought goods and accepted cups ${JSON.stringify(inventory)} (by label)`] : []),
     ...itemHistory.filter(b => b.note || (b.source === "cup" && b.last === "received")).slice(0, 5).map(b => {
       const last = b.steps.at(-1);

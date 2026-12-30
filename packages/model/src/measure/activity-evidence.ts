@@ -7,7 +7,7 @@ const str = (v: unknown) => typeof v === "string" ? v : "";
 export function bodyRecorder() {
   const record: BodyRecord = { frames: 0, spans: [] };
   const last = new Map<string, BodySpan>();
-  const progress = new Map<string, number>();
+  const progress = new Map<string, number>(), positions = new Map<string, number[]>();
   let previousTick = -1;
   return {
     record,
@@ -25,17 +25,24 @@ export function bodyRecorder() {
         const prev = last.get(a.id);
         if (prev && prev.end > tick) throw Error("Duplicate body in frame");
         const place = str(a.place), room = str(a.room), activity = str(a.activity), sleeping = a.sleeping === true, taskId = str(a.taskId);
-        const fraction = typeof a.progress === "number" ? a.progress : undefined;
+        const fraction = typeof a.progress === "number" && Number.isFinite(a.progress) ? a.progress : undefined;
         const progressObserved = activity === "walking" && prev?.end === tick && fraction !== undefined && progress.has(a.id);
+        const before = positions.get(a.id);
+        const point = Array.isArray(a.at) ? (a.at as unknown[]).slice(0, 3).filter((v): v is number => typeof v === "number" && Number.isFinite(v)) : [];
+        const samePoint = !before || point.length !== 3 || point.every((v, i) => v === before[i]);
+        const stationary = progressObserved && progress.get(a.id) === fraction && samePoint;
         const advancing = progressObserved && fraction !== undefined && fraction > (progress.get(a.id) ?? fraction);
+        const navigation = str(a.navigation);
+        if (point.length === 3) positions.set(a.id, point);
+        else positions.delete(a.id);
         if (fraction !== undefined) progress.set(a.id, fraction);
         else progress.delete(a.id);
-        if (prev && prev.end === tick && prev.progressObserved === progressObserved && prev.advancing === advancing && prev.place === place && prev.room === room && prev.activity === activity
+        if (prev && prev.end === tick && prev.navigation === navigation && prev.stationary === stationary && prev.progressObserved === progressObserved && prev.advancing === advancing && prev.place === place && prev.room === room && prev.activity === activity
             && prev.sleeping === sleeping && prev.taskId === taskId) {
           prev.end++;
           continue;
         }
-        const span = { agent: a.id, place, room, activity, sleeping, taskId, advancing, progressObserved, begin: tick, end: tick + 1 };
+        const span = { agent: a.id, place, room, activity, sleeping, taskId, advancing, progressObserved, stationary, navigation, begin: tick, end: tick + 1 };
         record.spans.push(span);
         last.set(a.id, span);
       }

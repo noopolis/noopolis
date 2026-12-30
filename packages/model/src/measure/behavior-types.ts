@@ -7,6 +7,8 @@ export interface BodySpan {
   activity: string;
   advancing?: boolean;
   progressObserved?: boolean;
+  stationary?: boolean;
+  navigation?: string;
   sleeping: boolean;
   taskId: string;
   /** Half-open tick interval. A frame missing from the recording always breaks a span. */

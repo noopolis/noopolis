@@ -1,3 +1,4 @@
+import { formatClock } from "./trace-clock.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, SpeechEvent, StateEvent } from "./behavior-types.ts";
 
@@ -84,22 +85,33 @@ export function embodimentAudit(trace: BehaviorTrace) {
   const open = new Map<string, StateEvent>();
   const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "unexpected-arrival" | "censored") => {
     let observedSec = 0, walkingSec = 0, advancingSec = 0, staticSec = 0, longestStaticSec = 0, measuredSec = 0;
-    let previousEnd = -1;
+    let previousEnd = -1, longestAt = 0, holdReason = "", expectedWaitSec = 0;
+    const reviewSec = Math.max(120, step * 3);
     for (const span of spans.get(departure.agent) ?? []) {
       const seconds = Math.min(until, start + step * span.end) - Math.max(departure.t, start + step * span.begin);
       if (seconds <= 0) continue;
       observedSec += seconds;
-      if (span.begin !== previousEnd || !span.progressObserved || span.advancing || span.activity !== "walking") staticSec = 0;
+      const waiting = span.navigation === "waiting" || span.navigation === "full";
+      if (span.begin !== previousEnd || !span.progressObserved || span.advancing || span.stationary === false || span.activity !== "walking" || waiting) staticSec = 0;
       previousEnd = span.end;
       if (span.activity !== "walking") continue;
       walkingSec += seconds;
       if (!span.progressObserved) continue;
       measuredSec += seconds;
       if (span.advancing) advancingSec += seconds;
-      else staticSec += seconds;
-      longestStaticSec = Math.max(longestStaticSec, staticSec);
+      else if (waiting) expectedWaitSec += seconds;
+      else if (span.stationary !== false) staticSec += seconds;
+      if (staticSec > longestStaticSec) {
+        longestStaticSec = staticSec;
+        longestAt = Math.min(until, start + step * span.end) - staticSec;
+        holdReason = span.navigation ?? "";
+      }
     }
-    return { agent: departure.agent, clock: departure.clock, from: departure.from ?? "", destination: departure.place, status,
+    // A brief yield, transit wait, full venue or missing sample cannot establish a stalled trip.
+    const stoppedAtEnd = start + previousEnd * step >= until ? staticSec : 0;
+    const unresolved = status === "censored" && stoppedAtEnd >= reviewSec;
+    const hold = longestStaticSec >= reviewSec ? { clock: formatClock(longestAt), from: longestAt, seconds: longestStaticSec, reason: holdReason } : null;
+    return { agent: departure.agent, clock: departure.clock, hold, unresolved, expectedWaitSec, stoppedAtEnd, from: departure.from ?? "", destination: departure.place, status,
       seconds: until - departure.t, observedSec, walkingSec, measuredSec, advancingSec, longestStaticSec };
   };
   const trips = [];
@@ -119,9 +131,9 @@ export function embodimentAudit(trace: BehaviorTrace) {
     else open.delete(row.agent);
   }
   for (const pending of open.values()) trips.push(trip(pending, end, "censored"));
-  const noProgress = trips.filter(t => t.measuredSec > 0 && t.advancingSec === 0);
+  const noProgress = trips.filter(t => t.longestStaticSec > 0 && t.advancingSec === 0);
   // No inference for reroutes, uncompleted journeys or cases whose entire motion can fit between samples.
   const unseenTravel = trips.filter(t => t.status === "arrived" && t.from && t.destination && t.from !== t.destination
     && t.seconds > step && t.observedSec === t.seconds && t.walkingSec === 0);
-  return { checked, errors, trips, noProgress, unseenTravel };
+  return { checked, errors, trips, noProgress, unseenTravel, stalls: trips.filter(t => t.hold) };
 }

@@ -5,7 +5,7 @@ import type { BehaviorTrace } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
 
 function actorMinute() {
-  return { observed: 0, asleep: 0, walking: 0, busy: 0, places: [] as string[], activities: [] as string[],
+  return { observed: 0, asleep: 0, walking: 0, stationary: 0, busy: 0, places: [] as string[], activities: [] as string[],
     lines: 0, words: 0, wakes: 0, refusals: 0, waits: 0 };
 }
 
@@ -36,7 +36,10 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       const place = [span.place, span.room].filter(Boolean).join("/");
       row.observed += time;
       if (span.sleeping) row.asleep += time;
-      else if (span.activity === "walking") row.walking += time;
+      else if (span.activity === "walking") {
+        if (span.stationary) row.stationary += time;
+        else row.walking += time;
+      }
       else if (span.activity && !/^(?:idle|wait|waiting|standing|none)$/iu.test(span.activity)) row.busy += time;
       if (place && !row.places.includes(place)) row.places.push(place);
       if (span.activity && !row.activities.includes(span.activity)) row.activities.push(span.activity);
@@ -68,6 +71,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       unlinked: audit.texts.unlinked, presented: audit.texts.records.filter(r => r.status === "presented").length },
     addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
+    travelHolds: audit.embodiment.stalls.length, unresolvedHolds: audit.embodiment.stalls.filter(t => t.unresolved).length,
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
@@ -80,6 +84,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
+      r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
     ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after clear in-person speech")),
     ...review.recurringQuestions.map(r => pair(r, r.agent + " asked about “" + r.shared.join(", ") + "” twice · hearing " + r.replyHeard)),
