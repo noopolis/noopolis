@@ -33,6 +33,28 @@ describe("direct sun on skin and hair", () => {
   });
 });
 
+it("keeps cloth detail while taking its colour from a broader patch before dyeing", () => {
+  const shader = crowdFragment(true);
+  expect(shader).toContain("textureLod(picture,vUv,3.)");
+  expect(shader).toContain("dot(fine-soft,luma)");
+  expect(shader.indexOf("clothColour(s.rgb")).toBeGreaterThan(0);
+  expect(shader.indexOf("clothColour(s.rgb")).toBeLessThan(shader.indexOf("c*=mix(vec3(1.),vInk"));
+});
+
+it("shades both eye surfaces separately from the skin and lashes on every near body", async () => {
+  for (const { id } of data.persons) {
+    const { places, index, solid, span } = await readNear((await loadPeopleFile(id))!);
+    const count = [0, 0];
+    for (let i = 0; i < places.length; i += 4) if (places[i + 3]) count[places[i]! * span[1] / 65535 + span[0] < 0 ? 0 : 1]!++;
+    expect(count, id).toEqual([73, 73]);
+    for (let i = 0; i < solid; i += 3) {
+      const flags = [0, 1, 2].map(j => places[index[i + j]! * 4 + 3]);
+      if (flags.some(Boolean) && !flags.every(Boolean)) throw new Error(id + " has an eye colour on the eyelid");
+    }
+  }
+  expect(crowdFragment(true)).toContain("vKind==4");
+});
+
 describe("the people files", () => {
   const folder = join(import.meta.dirname, "files");
   it("hold everybody, small for the street and one file for each near body", () => {
