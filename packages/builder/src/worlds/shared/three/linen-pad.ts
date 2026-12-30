@@ -57,13 +57,14 @@ export function pillowPatches(count: number): [number, number][] {
 
 export function pillows(point: Vertex, people: Weight[], width: number, straight: number): void {
   for (const p of people) {
-    const side = p.side, half = Math.min(.38, width / people.length * .46);
+    const side = p.side, half = Math.min(.38 - .018 * p.head, width / people.length * .46);
     const messy = (1 - straight) * (1 - p.head);
-    const cx = people.length === 2 ? side * Math.min(.402, width * .238) : p.x;
+    const made = people.length === 2 ? side * Math.min(.402, width * .238) : p.x;
+    const cx = lerp(made, p.x, p.head), cz = .014 + .05 * p.head + .064 * messy;
     const yaw = side * (.015 + .157 * messy - .035 * p.roll), c = Math.cos(yaw), s = Math.sin(yaw);
     for (const top of [1, -1]) for (const q of pattern) {
-      const dx = q.dx * half, x = cx + c * dx - s * q.dz, z = .014 + s * dx + c * q.dz + .064 * messy;
-      const dimple = p.head * .087 * bell((x - p.x + p.roll * .014) / .133) * bell((z - .02) / .128);
+      const dx = q.dx * half, x = cx + c * dx - s * q.dz, z = cz + s * dx + c * q.dz;
+      const dimple = p.head * .087 * bell((x - p.x + p.roll * .014) / .133) * bell((z - cz) / .145);
       const caseFold = side < 0 ? q.left : q.right, ruffle = q.edge + q.wrinkle * messy;
       const y = top > 0 ? q.top - dimple + caseFold : -.005;
       point(x, lerp(.059 + ruffle, y, q.fullness) + top * .002 + ruffle * .33,

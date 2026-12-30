@@ -131,6 +131,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   }
   const place = (p: Vector3, pivot: Vector3, turn: Quaternion, at: Vector3) => p.clone().sub(pivot).applyQuaternion(turn).add(at);
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
+  if (draw.sleep) neck.y += (taller ? -.036 : .028) * (1 - smooth(.08, .35, draw.sleep.exit));
   put(dst, 0, 0, pelvis, root, hips);
   put(dst, 1, 1, pelvis.clone().slerp(chest, .45), bind.waist, waist);
   put(dst, 2, 5, chest, bind.waist, waist);
@@ -157,15 +158,15 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       w.z -= .174 * rest;
       tip.z -= .174 * rest;
       const roll = Math.abs(draw.sleep.roll) * rest;
-      k.y += .043 * roll;
+      k.y += .043 * roll + (taller ? .009 * rest : 0);
       const swing = smooth(.32, .405, draw.sleep.exit) - smooth(.46, .52, draw.sleep.exit);
-      const heelLift = .021 * roll + .008 * rest + .03 * swing;
+      const heelLift = .021 * roll + (taller ? .02 : .008) * rest + .03 * swing;
       f.y += heelLift;
       toe.y += heelLift;
       k.y += .02 * swing;
-      k.z -= (taller ? .436 : .385) * rest;
-      f.z -= (taller ? .615 : .551) * rest;
-      toe.z -= (taller ? .615 : .551) * rest;
+      k.z -= (taller ? .408 : .369) * rest;
+      f.z -= (taller ? .54 : .513) * rest;
+      toe.z -= (taller ? .54 : .513) * rest;
     } else if (prop && (draw.prop !== "fork" || i) && !leaving) {
       const { x, y, z, lift, reach, width, tilt } = prop;
       const tap = draw.prop === "laptop" ? .004 * Math.sin(draw.time * 8 + sign) : 0;

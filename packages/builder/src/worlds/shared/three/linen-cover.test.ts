@@ -159,3 +159,14 @@ test("the hem spans both elbows as they move outwards halfway through a turn", (
     }
   }
 });
+
+test("the pillow centres and the foot of the duvet follow both sleepers", () => {
+  const { cases, sheet } = sample(0, 0);
+  for (const side of [-1, 1]) {
+    const centre = cases[(side < 0 ? 0 : 2 * 29 * 19) + 9 * 29 + 14]!;
+    assert.ok(Math.abs(centre[0]! - side * .37) < .001);
+    assert.ok(Math.abs(centre[2]! - .064) < .001);
+    assert.ok(centre[1]! < .09);
+    assert.ok(height(sheet, side * .37, 1.68, .035) > .3);
+  }
+});

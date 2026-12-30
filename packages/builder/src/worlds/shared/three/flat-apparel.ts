@@ -47,7 +47,14 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       .replace("ivec4 j=bones();", `ivec4 j=bones();
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
-        if(inBed>.5 && (j.x==61 || j.x==64)) p.z*=.84;`);
+        if(inBed>.5 && (j.x==61 || j.x==64)){
+      // The soft sock follows the ankle and rounds off at the toes.
+      float toe=smoothstep(.04,.19,p.z);
+      float ankle=sign(p.x)*${tall ? ".195" : ".168"};
+      p.x=mix(ankle,p.x,.86-.19*toe);
+      p.z*=.67;
+      p.y=p.y*(1.-.28*toe)+.011*toe;
+    }`);
     // These residents are inside the cutaway. Use the same light as the
     // adjacent plaster, even when the missing wall faces the rising sun.
     material.fragmentShader = material.fragmentShader
@@ -75,7 +82,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     if(inBed>.5){
       float stripe=sin(local.x*410.)*sin(local.z*380.);
       vec3 cotton=${tall ? "vec3(.113,.148,.22)" : "vec3(.29,.215,.287)"};
-      c=mix(cotton*(1.+stripe*.085),vec3(.35,.34,.31)*knit,1.-smoothstep(.119,.125,local.y));
+      c=mix(cotton*(1.+stripe*.085),vec3(.54,.51,.46)*knit,1.-smoothstep(.119,.125,local.y));
     }else if(local.y>.126){
       vec3 thread=${tall ? "vec3(.045,.058,.094)" : "vec3(.135,.124,.116)"};
       c=mix(thread*(.7+dot(c,vec3(.36))*.65),c,.18);
