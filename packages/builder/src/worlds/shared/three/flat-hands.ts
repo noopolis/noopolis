@@ -62,7 +62,8 @@ export function washing(seconds: number, dishes: boolean): Hands {
   const washRight = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [0, .122, -.133], tap);
   const right = move(washRight, [.196, .081, .09], dry);
   const tools: Placement[] = [{ name: "soap", at: [-.163, .004, -.048] },
-    { name: "towel", at: [.188, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
+    // Swing the free end away from the porcelain before lifting the fold to the palms.
+    { name: "towel", at: [.263 - .067 * smooth(.49, 1, dry), -.053 + .122 * dry, .079], roll: .92 * smooth(.05, .69, dry) + .043 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
   return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .41], left, right, tools };
 }

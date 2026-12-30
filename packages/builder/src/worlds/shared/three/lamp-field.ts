@@ -13,7 +13,7 @@ const glsl = (n: number): string => n.toFixed(5);
 export const FIELD_REACH = 7, FIELD_HEIGHT = 1.5;
 // The oil lamps and torches of an old city on hills.
 export const OLD_REACH = 4.6;
-const SPREAD = 2.4;
+export const SPREAD = 2.4;
 // The grid, and how far past the reach the way to a lamp is still kept, so the grid never blends into spots without one.
 export const FIELD_TEXEL = 1.4;
 export const SPAN = FIELD_REACH + 2 * FIELD_TEXEL;
@@ -22,7 +22,7 @@ const OLD_SPAN = OLD_REACH + 2 * FIELD_TEXEL;
 // the grid blends them into the street. No house is as thin.
 const SKIN = 1.7, SKIN_FADE = 0.8;
 // A wall reads the field this far in front of itself.
-const FRONT = 0.7;
+export const FRONT = 0.7;
 const SHARE = 2; // The most lamps' worth of light a spot can hold.
 
 export type { LampField, LampSource };
@@ -220,7 +220,7 @@ const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
 // Pale grit in dark asphalt answers a lamp nearly as well as a light slab: at night the root of a paving's colour counts,
 // which keeps its joints and its white lines. All the lamps of a lit street together keep the ground between two of them
 // out of the black: in photos it has a half to an eighth of the light under one.
-const float NIGHT_STREET=.36,NIGHT_ROOT=.22,NIGHT_PIVOT=.75;
+const float NIGHT_STREET=.31,NIGHT_ROOT=.22,NIGHT_PIVOT=.75;
 // The picture curve presses bright paint together by day and pulls it apart in the dark. This flatter power
 // keeps a lane or a stripe as far above the paving beside it at night as by day.
 // The eye loses colour in the dark: a red or green lane is a dull brown between two lamps and gets its colour back under one.
@@ -293,10 +293,10 @@ export const groundGlowChunk = `
   else if(code!=1.){
     vec3 hall=lit+mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND*nightGlow;
     float shop=groundShop(world.xz),hue=mix(1.,mix(NIGHT_HUE.x,NIGHT_HUE.y,min(1.,lamp.x*1.6+shop)),nightGlow);
-    vec3 worn=nightPaint(c,hue)*(NIGHT_PIVOT*pow(max(nightLuma(c),.01),NIGHT_ROOT-1.)),pool=worn*(nightLamp*lamp.x*1.05+SHOP_SPILL*shop*.42);
+    vec3 worn=nightPaint(c,hue)*(NIGHT_PIVOT*pow(max(nightLuma(c),.01),NIGHT_ROOT-1.)),pool=worn*(nightLamp*lamp.x*1.18+SHOP_SPILL*shop*.42);
     lit=nightPaint(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow,hue)*mix(1.,.25,nightGlow);
     lit+=(pool+mix(vec3(nightLuma(nightLamp)),nightLamp,.5)*worn*NIGHT_STREET)*nightGlow;
-    lit/=1.+max(0.,nightLuma(lit)-.35)*1.2*nightGlow;
+    lit/=1.+max(0.,nightLuma(lit)-.42)*1.1*nightGlow;
     // The land between all mapped ground is soil where it is brown, and concrete where it is grey.
     if(softGround(code))lit*=mix(1.,NIGHT_SOFT,nightGlow*(code<1.?smoothstep(.02,.06,c.r-c.b):1.));
     else lit+=nightSheen(world,normalize(groundN+surfN-vec3(0.,1.,0.)),1.-surfRough)*nightGlow;
@@ -328,10 +328,12 @@ uniform float streetNight;
 const float streetNight=0.;
 #endif`;
 /** Every leaf by night (crowns, grown twigs, pictures of far trees, bushes): the eye sees no green in it. Under the moon it is
- * blue, over a lamp-lit street (`streetNight`) grey, and so is the wood between the leaves. */
+ * blue, over a lamp-lit street (`streetNight`) grey, and so is the wood between the leaves. The glow of the
+ * city (LEAF_GLOW) keeps the shape of a crown readable before the sky where no lamp reaches it. */
 export const leafNightChunk = `
-vec3 leafNight(vec3 c){return dot(c,vec3(.299,.587,.114))*mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight);}
-vec3 woodNight(vec3 c){return mix(c,vec3(dot(c,vec3(.299,.587,.114))),.85*streetNight)*.6;}`;
+const float LEAF_GLOW=.045;
+vec3 leafNight(vec3 c){return dot(c,vec3(.299,.587,.114))*mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight)+LEAF_GLOW*streetNight;}
+vec3 woodNight(vec3 c){return mix(c,vec3(dot(c,vec3(.299,.587,.114))),.85*streetNight)*.6+LEAF_GLOW*streetNight;}`;
 export const streetNightChunk = `
 #ifndef STATIC_EXTERIOR
   bool streetBody=streetNight>0. && nightGlow>0. && isTraffic<1.5 && smoothLit<.5 && abs(indoorLit)<.5 && roomLampDir.y<.1 && (abs(lampFlag)<.5 || lampFlag>3.5);

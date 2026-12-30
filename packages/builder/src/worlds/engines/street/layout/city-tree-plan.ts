@@ -83,7 +83,7 @@ export function plantTree(map: CityMap, index: number): PlantedTree {
 export const plantTrees = (map: CityMap): PlantedTree[] => map.trees.map((_, i) => plantTree(map, i));
 
 export type LeafStage = "bare" | "sparse" | "full";
-export interface LeafState { stage: LeafStage; leaf: readonly [number, number, number]; blossom: boolean }
+export interface LeafState { stage: LeafStage; leaf: readonly [number, number, number]; blossom: boolean; /** Its leaves are out, but not long yet. */ young?: boolean }
 
 // The species register uses a small fixed palette across thousands of trees.
 type PaletteColor = readonly [number, number, number];
@@ -100,20 +100,30 @@ const mixRgb = (a: readonly number[], b: readonly number[], t: number): [number,
   [a[0]! + (b[0]! - a[0]!) * t, a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t];
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
+// The share of spring in which the leaves are half as long as in summer.
+const YOUNG = .6;
+
+/** The Detailed look's year where it is finer than the register's: the first leaves' colour, and how many days before the
+ *  register's day they open. */
+export interface FineYear { fresh: string; early: number }
+// A leaf gets old before it turns: over six weeks its green goes some way to olive.
+const OLD_LEAF = treeColor("#5f5b2a"), OLD_DAYS = 42;
+
 /** A tree's leaves on a day of the year (1 to 366): how full its crown is and their colour (its tint applied). */
-export function leafState(tree: PlantedTree, day: number): LeafState {
-  const { leaves } = TREE_FORMS[tree.kind], d = (day + (tree.south ? 182 : 0) - tree.phase + 364) % 365 + 1, summer = treeColor(leaves.summer[tree.tone % leaves.summer.length]!);
+export function leafState(tree: PlantedTree, day: number, fine?: FineYear): LeafState {
+  const { leaves } = TREE_FORMS[tree.kind], out = leaves.out - (fine?.early ?? 0), d = (day + (tree.south ? 182 : 0) - tree.phase + 364) % 365 + 1, summer = treeColor(leaves.summer[tree.tone % leaves.summer.length]!);
   const tinted = (c: readonly number[]): [number, number, number] => [c[0]! * tree.tint[0], c[1]! * tree.tint[1], c[2]! * tree.tint[2]];
   if (leaves.evergreen) return { stage: "full", leaf: tinted(d < 80 || d > 330 ? mixRgb(summer, [.16, .22, .17], .25) : summer), blossom: false };
-  if (d < leaves.out || d >= leaves.fall) return { stage: "bare", leaf: tinted(summer), blossom: false };
+  if (d < out || d >= leaves.fall) return { stage: "bare", leaf: tinted(summer), blossom: false };
   const blossom = leaves.bloom ? d >= leaves.bloom[0] && d < leaves.bloom[1] : !!leaves.blossom && d < leaves.out + .7 * (leaves.full - leaves.out);
   if (d < leaves.full) {
-    const t = clamp01((d - leaves.out) / (leaves.full - leaves.out));
-    return { stage: t < .35 ? "sparse" : "full", leaf: tinted(mixRgb(treeColor(leaves.spring), summer, t * t)),
-      blossom };
+    const t = clamp01((d - out) / (leaves.full - out));
+    return { stage: t < .35 ? "sparse" : "full", leaf: tinted(mixRgb(treeColor(fine?.fresh ?? leaves.spring), summer, t * t)),
+      blossom, young: t < YOUNG };
   }
-  if (d < leaves.turn) return { stage: "full", leaf: tinted(summer), blossom };
+  const green = fine ? mixRgb(summer, OLD_LEAF, .85 * clamp01(1 - (leaves.turn - d) / OLD_DAYS)) : summer;
+  if (d < leaves.turn) return { stage: "full", leaf: tinted(green), blossom };
   const autumn = treeColor(leaves.autumn[tree.tone % leaves.autumn.length]!);
   const t = clamp01((d - leaves.turn) / (leaves.fall - leaves.turn));
-  return { stage: t > .7 ? "sparse" : "full", leaf: tinted(mixRgb(summer, autumn, clamp01(t * 1.6))), blossom };
+  return { stage: t > .7 ? "sparse" : "full", leaf: tinted(mixRgb(green, autumn, clamp01(t * 1.6))), blossom };
 }
