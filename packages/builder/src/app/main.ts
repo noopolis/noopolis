@@ -1,7 +1,7 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
 import { applyTheme, installTooltips, readTheme } from "@noopolis/ui";
-import { installLoadRetry, setPreferenceStorage } from "../worlds/contract/index.ts";
+import { clearRetryPause, installLoadRetry, nextRetryAt, nowMs, setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
@@ -215,6 +215,9 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   drop: (type, parent, position) => void action(type, parent, { position }).catch(report),
 };
 
+let workbenchRetry: ReturnType<typeof setTimeout> | undefined;
+let workbenchWaiting = false;
+
 function render(keepWorld = false): void {
   const s = society(), page = session.page;
   if (s) noteKnownPeople(s);
@@ -237,10 +240,25 @@ function render(keepWorld = false): void {
     if (s && page === "map" && ui.view !== "map") {
       void import("../simulation/live/index.ts").then(({ prepareWorldMap }) => prepareWorldMap(s)).catch(() => {});
     }
-    // Let the browser finish evaluating the workbench before laying out its first view.
-    void loadWorkbench().then(() => setTimeout(() => render(keepWorld)), report);
+    if (!workbenchWaiting && workbenchRetry === undefined) {
+      workbenchWaiting = true;
+      // Let the browser finish evaluating the workbench before laying out its first view.
+      void loadWorkbench().then(() => {
+        workbenchWaiting = false;
+        clearRetryPause("workbench");
+        setTimeout(() => render(keepWorld));
+      }, () => {
+        workbenchWaiting = false;
+        if (staleRelease || loadedWorkbench() || !needsWorkbench(ui)) return;
+        workbenchRetry = setTimeout(() => {
+          workbenchRetry = undefined;
+          if (!loadedWorkbench() && needsWorkbench(ui)) render(keepWorld);
+        }, Math.max(0, nextRetryAt("workbench") - nowMs()) + 50);
+      });
+    }
     return;
   }
+  if (workbenchRetry !== undefined) { clearTimeout(workbenchRetry); workbenchRetry = undefined; }
   const workbench = loadedWorkbench();
   if (workbench) handlers(workbench);
   ui.folder = page === "home" || session.folderId === s?.id ? session.folderState : null;

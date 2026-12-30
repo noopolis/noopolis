@@ -13,7 +13,7 @@ import type { SessionInput } from "./live-types.ts";
 
 // A design's session input, keyed by its content, or why it cannot run; nothing when there is nothing to run.
 // `crowdLater` marks the design's session without its crowd, which plays while the whole one compiles.
-export interface PreparedInput { key?: string; input?: SessionInput; error?: string; crowdLater?: boolean }
+export interface PreparedInput { key?: string; input?: SessionInput; error?: string; transient?: boolean; crowdLater?: boolean }
 
 // Whether a design has a session to play at all: a cheap check the dock makes before compiling it.
 export const hasSession = (project: Society): boolean =>
@@ -86,7 +86,7 @@ function* preparing(project: Society, crowd: boolean, start?: CrowdStart, legacy
 // The same, once the layout's map data (a lazy chunk for a real-map city) is here; `clock` tells where the clock is when
 // the crowd's day is about to open.
 export async function prepareLoadedSession(project: Society, crowd = true, start?: CrowdStart, clock?: () => Promise<CrowdStart | undefined>, legacyOpening = false): Promise<PreparedInput> {
-  try { await loadStreetData(project); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
+  try { await loadStreetData(project); } catch (error) { return { error: error instanceof Error ? error.message : String(error), transient: true }; }
   const steps = preparing(project, crowd, start, legacyOpening);
   for (let step = steps.next(); ; step = steps.next(await clock?.())) if (step.done) return step.value;
 }
