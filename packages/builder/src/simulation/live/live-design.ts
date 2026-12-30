@@ -206,7 +206,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets, legacyOpening);
   const crowdIds = gatewayAliases && Object.keys(world.cohorts ?? {});
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
-    project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
+    project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases, legacyOpening,
   );
   const comesLate = late && crowdIds;
   if (comesLate) {

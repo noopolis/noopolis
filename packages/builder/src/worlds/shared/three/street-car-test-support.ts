@@ -2,7 +2,7 @@
 import { loadCarModel } from "./street-car-models.ts";
 import type { StreetCarId } from "./street-car-catalog.ts";
 
-export { drivingType } from "./street-car-drive.ts";
+export { drivingLook } from "./street-car-drive.ts";
 
 export async function vehicleBounds(id: StreetCarId) {
   const { body, glass } = await loadCarModel(id, "close", true);
