@@ -262,7 +262,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(sunken && { sunken }),
-    ...(city && city.definition.era !== "ancient" && { streetSurface: {
+    ...(city && city.definition.era !== "ancient" && { trafficCity: map.city, streetSurface: {
       waterY: map.hasTerrain ? WATER_Y : water, waterLayer: Layer.water,
       quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND || palette === AMSTERDAM_CANAL_GROUND,
       ...(map.city === "amsterdam" && { planarWater: true }),

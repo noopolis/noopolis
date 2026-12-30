@@ -8,7 +8,7 @@ interface Raw { readonly p: number[]; readonly n: number[]; readonly l: number[]
 type Group = Readonly<Record<string, Raw>>;
 
 // How far a thinned part may leave its shape (m). The measured body and flat print stay as they are.
-const LOOSE: Readonly<Record<string, number>> = { car_cloth: .0009, car_fabric: .0010, car_plastic: .0006, car_dash: .0007, car_steel: .0006, car_lining: .0008, car_carpet: .0012, car_tyre: .0007, car_rim: .0006, car_webbing: .0008, car_piping: .0008, car_rubber: .0006, car_disc: .0008, car_bowl: .0008, car_trim: .0004 };
+const LOOSE: Readonly<Record<string, number>> = { car_cloth: .0011, car_fabric: .0013, car_plastic: .0009, car_dash: .0007, car_steel: .0006, car_lining: .0012, car_carpet: .0018, car_tyre: .0007, car_rim: .0006, car_webbing: .0008, car_piping: .0008, car_rubber: .0006, car_disc: .0008, car_bowl: .0008, car_trim: .0004 };
 // The step in which corners are placed (m): finer ones show nowhere and pack worse.
 const STEP = .0002;
 const EXTENSION = "EXT_meshopt_compression";
@@ -64,16 +64,17 @@ function thinned({ p, n, i }: Raw, name: string): Uint32Array {
   return kept;
 }
 
-async function close(from: string, to: string): Promise<void> {
+async function pack(from: string, to: string, cabin: boolean): Promise<void> {
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const { wheelX, hubs, groups } = JSON.parse(readFileSync(from, "utf8")) as { wheelX: number; hubs: [number, number, number, number][]; groups: Record<"whole" | "pair" | "wheel", Group> };
   const parts = Object.values(groups).flatMap((group, mesh) => Object.entries(group).map(([name, raw]) => ({ name, raw, mesh })));
+  const stride = cabin ? 16 : 12;
   const reach = STEP * 32767, round = (x: number, most: number): number => Math.max(-most, Math.min(most, Math.round(x)));
-  const corners: Uint8Array[] = [], order: Uint8Array[] = [], accessors: object[] = [], primitives: object[][] = [[], [], []], materials: object[] = [];
+  const corners: Uint8Array[] = [], order: Uint8Array[] = [], accessors: object[] = [], primitives: object[][] = cabin ? [[], [], []] : [[]], materials: object[] = [];
   let first = 0, start = 0;
   for (const { name, raw, mesh } of parts) {
     const index = thinned(raw, name.replace(/@.*/, "")), [remap, count] = MeshoptEncoder.reorderMesh(index, true, true);
-    const data = new DataView(new ArrayBuffer(count * 16));
+    const data = new DataView(new ArrayBuffer(count * stride));
     if (count > 65535) throw new Error(`${name} has ${count} corners, more than 16 bits can name`);
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     remap.forEach((at, k) => {
@@ -81,27 +82,27 @@ async function close(from: string, to: string): Promise<void> {
       for (let a = 0; a < 3; a++) {
         const q = round(raw.p[k * 3 + a]! / reach * 32767, 32767);
         low[a] = Math.min(low[a]!, q); high[a] = Math.max(high[a]!, q);
-        data.setInt16(at * 16 + a * 2, q, true);
-        data.setInt8(at * 16 + 8 + a, round(raw.n[k * 3 + a]! * 127, 127));
-        data.setUint8(at * 16 + 12 + a, Math.round(raw.l[k * 4 + a]! * 127 + 128));
+        data.setInt16(at * stride + a * 2, q, true);
+        data.setInt8(at * stride + 8 + a, round(raw.n[k * 3 + a]! * 127, 127));
+        if (cabin) data.setUint8(at * stride + 12 + a, Math.round(raw.l[k * 4 + a]! * 127 + 128));
       }
-      data.setUint8(at * 16 + 15, Math.round(Math.sqrt(raw.l[k * 4 + 3]!) * 255));
+      if (cabin) data.setUint8(at * stride + 15, Math.round(Math.sqrt(raw.l[k * 4 + 3]!) * 255));
     });
     corners.push(new Uint8Array(data.buffer)); order.push(new Uint8Array(Uint16Array.from(index).buffer));
-    const at = accessors.length, byteOffset = first * 16;
+    const at = accessors.length, byteOffset = first * stride;
     accessors.push(
       { bufferView: 0, byteOffset, componentType: 5122, normalized: true, count, type: "VEC3", min: low, max: high },
       { bufferView: 0, byteOffset: byteOffset + 8, componentType: 5120, normalized: true, count, type: "VEC3" },
-      { bufferView: 0, byteOffset: byteOffset + 12, componentType: 5121, normalized: true, count, type: "VEC4" },
+      ...(cabin ? [{ bufferView: 0, byteOffset: byteOffset + 12, componentType: 5121, normalized: true, count, type: "VEC4" }] : []),
       { bufferView: 1, byteOffset: start * 2, componentType: 5123, count: index.length, type: "SCALAR" });
-    primitives[mesh]!.push({ attributes: { POSITION: at, NORMAL: at + 1, COLOR_0: at + 2 }, indices: at + 3, material: materials.length });
+    primitives[mesh]!.push({ attributes: { POSITION: at, NORMAL: at + 1, ...(cabin && { COLOR_0: at + 2 }) }, indices: accessors.length - 1, material: materials.length });
     materials.push({ name });
     first += count; start += index.length;
   }
   // All corners are one stream and all triangles another: a view for each part would cost more than its smallest parts.
   const packed: Uint8Array[] = [];
   let length = 0, plain = 0;
-  const views = ([[corners, first, 16, "ATTRIBUTES", 34962], [order, start, 2, "TRIANGLES", 34963]] as const).map(([source, count, byteStride, mode, target]) => {
+  const views = ([[corners, first, stride, "ATTRIBUTES", 34962], [order, start, 2, "TRIANGLES", 34963]] as const).map(([source, count, byteStride, mode, target]) => {
     const data = MeshoptEncoder.encodeGltfBuffer(Buffer.concat(source), count, byteStride, mode, 0), gap = (4 - data.length % 4) % 4, byteLength = count * byteStride;
     const out = { buffer: 1, byteOffset: plain, byteLength, ...(mode === "ATTRIBUTES" && { byteStride }), target, extensions: { [EXTENSION]: { buffer: 0, byteOffset: length, byteLength: data.length, byteStride, count, mode } } };
     packed.push(data, new Uint8Array(gap));
@@ -110,7 +111,7 @@ async function close(from: string, to: string): Promise<void> {
   });
   // The right side shows the left one's parts mirrored, and all four wheels are one: a node each.
   const node = (mesh: number, side = 1, translation?: number[]): object => ({ name: "street_car", mesh, scale: [reach * side, reach, reach], ...(translation && { translation }) });
-  const [hub = [0, 0, 0, 1]] = hubs, nodes = [node(0), node(1), node(1, -1), ...hubs.map(([x, y, z, side]) => node(2, side, [x - hub[0] * side, y - hub[1], z - hub[2]]))];
+  const [hub = [0, 0, 0, 1]] = hubs, nodes = !cabin ? [node(0)] : [node(0), node(1), node(1, -1), ...hubs.map(([x, y, z, side]) => node(2, side, [x - hub[0] * side, y - hub[1], z - hub[2]]))];
   const document = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i), extras: { wheelX } }], nodes, meshes: primitives.map((own) => ({ name: "car_mesh", primitives: own })), materials, accessors, bufferViews: views,
     buffers: [{ byteLength: length }, { byteLength: plain, extensions: { [EXTENSION]: { fallback: true } } }], extensionsUsed: ["KHR_mesh_quantization", EXTENSION], extensionsRequired: ["KHR_mesh_quantization", EXTENSION] };
   const json = Buffer.from(JSON.stringify(document)), text = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)]);
@@ -120,5 +121,6 @@ async function close(from: string, to: string): Promise<void> {
 }
 
 const [what, from, to] = process.argv.slice(2);
-if (!from || !to || what !== "open" && what !== "close") throw new Error("Expected: open <near.glb> <open.json>, or close <raw.json> <close.glb>");
-await (what === "open" ? open : close)(from, to);
+if (!from || !to || what !== "open" && what !== "close" && what !== "distance") throw new Error("Expected: open <near.glb> <open.json>, or close|distance <raw.json> <out.glb>");
+if (what === "open") await open(from, to);
+else await pack(from, to, what === "close");

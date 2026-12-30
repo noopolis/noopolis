@@ -168,6 +168,7 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.sunken && { sunken: backdrop.sunken }),
         ...(backdrop.streetSurface && { streetSurface: backdrop.streetSurface }),
+        ...(backdrop.trafficCity && { trafficCity: backdrop.trafficCity }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.ancientMaterial && { ancientMaterial: backdrop.ancientMaterial }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),

@@ -83,7 +83,9 @@ function hedge(s: Leaves, near: boolean): void {
   const [across, rows, wide, high] = near ? [3, 4, 0.33, 0.36] : [1, 2, 0.78, 0.6];
   for (const m of [1, -1]) for (let j = 0; j < rows; j++) for (let i = 0; i < across; i++)
     s.plane([((i + 0.5) / across - 0.5) * HEDGE_LONG, 0.02 + high / 2 + j / Math.max(1, rows - 1) * (0.95 - high), deep * m * (near && (i + j) % 2 ? 0.86 : 1)], [0, 0.12, m], wide, high, near ? 0.45 : 0);
-  for (let i = 0; i < across; i++) s.plane([((i + 0.5) / across - 0.5) * HEDGE_LONG, 0.955, 0], [0, 1, 0], near ? 0.34 : 0.78, HEDGE_DEEP * 1.12, near ? 0.3 : 0);
+  // The top is a low ridge of leaves: a flat sheet would draw its leaves out into stripes for an eye beside the hedge.
+  for (const m of [1, -1]) for (let i = 0; i < across; i++)
+    s.plane([((i + 0.5) / across - 0.5) * HEDGE_LONG, 0.94, deep * m * 0.42], [0, 1, m * 1.1], near ? 0.34 : 0.78, HEDGE_DEEP * 0.78, near ? 0.3 : 0);
   if (near) for (const m of [1, -1]) for (const y of [0.25, 0.7]) s.plane([x * m, y, 0], [m, 0, 0], HEDGE_DEEP, 0.55, 0.3);
 }
 
