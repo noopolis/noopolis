@@ -261,7 +261,9 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const addition = ev.action === "pantry-restocked" && finite(ev.added) && Number.isSafeInteger(ev.added) && ev.added > 0
         ? { staple: item, count: ev.added, taskId: str(ev.taskId), sourceLabel: str(ev.sourceLabel) } : undefined;
       mind.push({ t: seconds, seq, clock, agent: agent || home, kind: "pantry", place: home, winner: str(ev.action),
-        pushesCount: 0, text: str(ev.text) || (item + rem).trim(), ...(addition && { addition }) });
+        ...(ev.action === "pantry-consumed" || ev.action === "pantry-prepared" ? {
+          portion: { taskId: str(ev.taskId), item, remaining: finite(ev.remaining) ? ev.remaining : null },
+        } : {}), pushesCount: 0, text: str(ev.text) || (item + rem).trim(), ...(addition && { addition }) });
     } else if (kind === "wake" && agent) {
       if (!agentFirstWake.has(agent)) agentFirstWake.set(agent, seconds);
       const text = str(ev.text);

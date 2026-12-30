@@ -54,6 +54,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
   const duration = ev.durationSec;
   return {
     ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
+    ...(str(ev.ingredient) && { ingredient: str(ev.ingredient) }),
     ...(str(ev.toolId) && { toolId: str(ev.toolId) }),
     ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),

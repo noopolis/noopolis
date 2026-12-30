@@ -2,7 +2,7 @@ import type { HeadlessEvalReport } from "./headless-eval.ts";
 
 export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const ev = report.evaluation;
-  const { embodiment, transfers, review, checkout, conversation, actions, activity, decisions, questions } = report.audit;
+  const { embodiment, transfers, review, portions, checkout, conversation, actions, activity, decisions, questions } = report.audit;
   const onset = conversation.onsetSec;
   const { itemHistory, texts, storage } = report.audit;
   const inventory: Record<string, number> = {};
@@ -39,6 +39,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...(transfers.deliveries.recorded ? [`  Reservation marks checked at checkout ${checkout.attempts.reduce((n, a) => n + (a.marks ?? 0), 0)} | named goods handled ${transfers.deliveries.checked}`] : []),
     ...(transfers.portable.recorded ? [`  Portable items ${transfers.portable.tools.length} | custody and use checks ${transfers.portable.checked} | conflicts ${transfers.portable.errors.length}`] : []),
     ...embodiment.stalls.slice(0, 5).map(r => `    ${r.hold?.clock} ${r.agent} stopped for ${r.hold?.seconds}s toward ${r.destination} (${r.hold?.reason || "reason unrecorded"}, ${r.unresolved ? "still stopped at cutoff" : r.status})`),
+    ...(portions.claims.length || portions.displays.length ? [
+      `  Kitchen portions · ${portions.claims.filter(c => c.explicit).length}/${portions.claims.length} reservations recorded at start · ${portions.errors.length} conflicts · ${portions.displays.filter(d => d.excess).length}/${portions.displays.length} displays above available stock`,
+      ...portions.displays.filter(d => d.excess).slice(0, 4).map(d => `    ${d.clock} ${d.agent} saw ${d.listed} ready · at most ${d.available} available · ${d.confirmed ? "confirmed" : "inferred from later consumption"}`),
+    ] : []),
     ...(storage.rows.length ? [`  Unpacking — ${storage.verified}/${storage.required} identified pantry transfers verified, ${storage.rows.length} completed tasks`] : []),
     ...storage.rows.slice(0, 6).map(r => `    ${r.clock} ${r.agent} — ${r.status}, itemized ${r.unpackedUnits}, inventory added ${r.pantryUnits}`),
     ...(itemHistory.length ? [`  Last matched event for bought goods and accepted cups ${JSON.stringify(inventory)} (by label)`] : []),

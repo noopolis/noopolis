@@ -203,6 +203,26 @@ const edits: Edit[] = [
     source.forAgent = take.forAgent = "another person";
     return true;
   } },
+  { name: "charge a meal twice", gate: "task-boundaries", change(t) {
+    const row = t.mind.find(m => m.winner === "pantry-consumed" && m.portion?.taskId
+      && t.tasks?.some(s => s.taskId === m.portion?.taskId && s.kind === "start" && /^eat\b/.test(s.label)));
+    if (!row) return false;
+    t.mind.splice(t.mind.indexOf(row), 0, { ...row });
+    return true;
+  } },
+  { name: "negative prepared balance", gate: "task-boundaries", change(t) {
+    const row = t.mind.find(m => m.winner === "pantry-prepared" && m.portion?.taskId);
+    if (!row?.portion) return false;
+    row.portion.remaining = -1;
+    return true;
+  } },
+  { name: "lose reserved ingredient", gate: "task-boundaries", change(t) {
+    const row = t.mind.find(m => m.winner === "pantry-consumed" && m.portion?.taskId
+      && t.tasks?.some(s => s.taskId === m.portion?.taskId && s.kind === "start" && s.ingredient));
+    if (!row) return false;
+    t.mind.splice(t.mind.indexOf(row), 1);
+    return true;
+  } },
   { name: "remove a tool used later", gate: "physical-transfer", change(t) {
     const id = t.tasks?.find(e => e.toolId)?.toolId;
     if (!id || !t.portableStock?.some(item => item.id === id)) return false;

@@ -4,6 +4,7 @@ import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
 import { availableTo, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
+import { portionEvidence } from "./portion-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
 import { shoppingRequests } from "./shopping-requests.ts";
 import { itemRequests } from "./item-requests.ts";
@@ -224,7 +225,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, conversation.directed, texts),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout: checkoutEvidence(trace),
-    transfers, storage: storageEvidence(trace), itemHistory,
+    transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),

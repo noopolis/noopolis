@@ -6,6 +6,7 @@ import { textEvidence } from "./text-evidence.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
 import { activityEvidence, ATTEMPT_VERBS, awakeIdleGaps } from "./activity-evidence.ts";
 
+import { portionEvidence } from "./portion-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
 import { embodimentAudit } from "./embodiment-audit.ts";
 import { transferEvidence } from "./interaction-continuity.ts";
@@ -123,7 +124,7 @@ function taskIntegrity(trace: BehaviorTrace): MetricReading {
   const { records, errors } = activityEvidence(trace);
   const samples = records.filter(t => t.taskId && (t.status === "completed" || t.status === "interrupted")).length;
   const issues = errors.map(t => ({ clock: t.clock, agent: t.agent, place: t.place, summary: `${t.taskId} ${t.kind} ${t.label} — ${t.issue}` }));
-  issues.push(...storageEvidence(trace).errors);
+  issues.push(...storageEvidence(trace).errors, ...portionEvidence(trace).errors);
   return integrity(Math.max(samples, issues.length), issues, "tracked tasks");
 }
 

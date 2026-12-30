@@ -23,6 +23,7 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  ingredient?: string;
   toolId?: string;
   zone?: string;
   timing?: "choice" | "remaining" | "default";
@@ -84,6 +85,7 @@ export interface ActionEvent {
 }
 
 export interface MindEvent {
+  portion?: { taskId: string; item: string; remaining: number | null };
   /** A physical attempt failed before a simultaneous say. Counts decisions, not retries or corrections. */
   reconsidered?: boolean;
   addition?: { staple: string; count: number; taskId: string; sourceLabel: string };
