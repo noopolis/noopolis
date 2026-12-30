@@ -188,7 +188,11 @@ export async function openWorldForCapture(
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const url = captureWorldUrl(origin, project.id, { look, capture, params: extra });
+  const url = captureWorldUrl(origin, project.id, {
+    ...(look !== undefined ? { look } : {}),
+    ...(capture !== undefined ? { capture } : {}),
+    params: extra,
+  });
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const paneSelector = waitLiveTick
     ? '.orbit-pane[data-world-layer="meshes"][data-live-tick]'

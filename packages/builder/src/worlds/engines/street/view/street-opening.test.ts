@@ -19,10 +19,13 @@ afterEach(() => {
 
 test("releaseCityData drops street tiles, photo facades, and survey data for departed cities", () => {
   pinLook("detailed");
-  provideStreetIndex("amsterdam", { version: 1, unit: 2.4, tileSize: 48, origin: [0, 0], tiles: ["0_0"] });
-  provideStreetTile("amsterdam", 0, 0, { version: 1 });
-  setPhotoFacadesManifest("amsterdam", { version: 1, atlases: [], edges: [{ b: 1, e: 0, a: "z", u0: 0, u1: 1, v0: 0, v1: 1 }] });
-  provideSurvey("berlin", { version: 1, unit: 2.4, tileSize: 48, origin: [0, 0], tiles: ["0_0"] }, { "0_0": { areas: [] } });
+  provideStreetIndex("amsterdam", { version: 2, unit: 2.4, tileSize: 48, origin: [0, 0], tiles: ["0_0"], sources: [] });
+  provideStreetTile("amsterdam", 0, 0, {});
+  setPhotoFacadesManifest("amsterdam", {
+    version: 1, city: "amsterdam", attribution: "", atlases: [], colors: {},
+    edges: [{ b: 1, e: 0, z: "z", uv: [0, 0, 1, 1], h: 10, flip: false, rgb: [128, 128, 128], trim: [200, 200, 200], gable: [], wins: [] }],
+  });
+  provideSurvey("berlin", { version: 1, unit: 2.4, tileSize: 48, origin: [0, 0], tiles: ["0_0"], sources: [] }, { "0_0": {} });
 
   assert.ok(streetIndex("amsterdam"));
   assert.ok(streetTile("amsterdam", 0, 0));
