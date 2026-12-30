@@ -1,0 +1,30 @@
+import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
+import { planWording } from "./plan-starts.ts";
+
+const say = { kind: "say", tick: 50, agent: "ann", place: "flat", text: "Okay, I’ll start boiling some water right away." };
+const work = { kind: "used", tick: 55, agent: "ann", place: "flat", room: "study", action: "read", thing: "book", taskId: "a", durationSec: 180 };
+const boil = { ...work, room: "kitchen", thing: "kettle", action: "boil water", taskId: "b", tick: 246, durationSec: 90 };
+const trace = (...worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents, durationSec: 400, simSecondsPerTick: 1 });
+const observe = (...events: Record<string, unknown>[]) => auditBehavior(trace(...events)).review.planStarts[0];
+
+it("shows competing work and a later start without giving someone else credit for a promise", () => {
+  const events = [say, { kind: "wake", agent: "ann", tick: 54 }, work, { ...boil, tick: 80, agent: "bea", taskId: "c" }, boil];
+  expect(observe(...events)).toMatchObject({ when: "immediate", activity: "boil water", nextWakeSec: 4, first: { matches: false, afterSec: 5 },
+    related: { matches: true, afterSec: 196 }, other: { agent: "bea", afterSec: 30 } });
+  expect(observe(say, { ...boil, agent: "bea", place: "elsewhere" })).toMatchObject({ other: null, related: null, first: null });
+  expect(observerTimeline(trace(...events)).pairs.some(r => r.label.includes("next task read book after 5s"))).toBe(true);
+});
+
+it("keeps unmapped work, deferral and a cut-off observation distinct", () => {
+  expect(observe({ ...say, text: "I'll start mixing some dough right away!" }, work)).toMatchObject({
+    when: "immediate", activity: null, first: { matches: null }, related: null });
+  expect(observe({ ...say, text: "After breakfast, I'll make tea." }, { ...work, tick: 351 })).toMatchObject({ when: "deferred", activity: "make tea", first: null });
+  expect(planWording("When? I’ll make tea right now.")?.when).toBe("immediate");
+  for (const s of ["I'll use that for now.", "I'll go for milk, I know which one now.", "I'll go now that you asked."])
+    expect(planWording(s)?.when).toBe("unspecified");
+  expect(observe({ ...say, tick: 397 }, { ...boil, tick: 400 })).toMatchObject({ observedAfterSec: 3, first: null, nextWakeSec: null });
+  expect(observe(work, { ...say, tick: 55 }, { ...boil, tick: 55 })).toMatchObject({ current: { matches: false }, first: { afterSec: 0, matches: true } });
+  expect(observe(work, { ...work, kind: "task_end", status: "interrupted", tick: 59 }, { ...say, tick: 60 })?.current).toBeNull();
+  for (const s of ["I'll be ready.", "He said I'll make tea.", "I'll never boil water.", "I'll make tea?", "Can I help?"]) expect(planWording(s)).toBeUndefined();
+});

@@ -1,3 +1,4 @@
+import { addressTimeline } from "./address-timeline.ts";
 import { shoppingTimeline } from "./shopping-timeline.ts";
 import { bodyCoverage, showsActivity } from "./body-intervals.ts";
 import { traceStart } from "./activity-evidence.ts";
@@ -333,12 +334,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
           ? " in " + (r.receipt.t - r.t) + "s" + (r.receipt.from ? " via " + r.receipt.from : "")
           : " · " + r.observedAfterSec + "s to " + r.stop)),
     ]),
-    ...review.namedListeners.forms.map(r => pair(r, r.agent + (r.self ? " addressed own name" : "") + (r.handle ? " used spoken @handle" : "") + " · review")),
-    ...review.namedListeners.review.map(r => pair(r, r.agent + " named " + r.listener
-      + " · " + r.band + " · " + r.position + (r.others.length ? " · others heard words" : ""))),
-    ...review.namedListeners.rows.filter(r => r.role === "additional").map(r => pair(r,
-      r.agent + " named " + r.listener + " while addressing " + r.to + (r.called ? " · called" : " · no recorded call")
-      + (r.afterSec === null ? " · no verified prompt in " + r.observedSec + "s" : " · shown after " + r.afterSec + "s"))),
+    ...addressTimeline(audit, pair),
     ...review.textRevisits.rows.map(r => pair(r, r.agent + " used words from an earlier text from " + r.from
       + " · " + r.shared.join(", ") + (r.next ? " · next prompt " + r.next : " · no next prompt within 5 min"))),
     ...review.renewedQuestions.rows.map(r => pair(r, r.agent + " asked " + r.to + " again about " + r.shared.join(", ")

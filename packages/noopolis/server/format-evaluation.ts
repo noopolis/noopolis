@@ -152,6 +152,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       + r.drops.map(d => ` · ${d.clock} ${d.agent} at ${d.place} (${d.receivedBy ? "pickup by " + d.receivedBy : "pickup unseen"})`).join("")),
     ...review.afterMeals.map(r => `    ${r.clock} ${r.agent} said “${r.phrase}” · ${r.participants.map(p =>
       p.agent + " " + (p.finished ? "finished " + p.finished + ", next prompt " + (p.prompt ?? "unseen") + ", next speech " + (p.spoken ?? "unseen") : p.status)).join(" · ")}`),
+    ...review.planStarts.filter(r => r.when === "immediate" || r.other).slice(0, 5).map(r => `    ${r.clock} ${r.agent} · ${r.when} wording · ${r.activity ?? "task mapping unknown"} · ${r.first ? "next " + r.first.label + " after " + r.first.afterSec + "s" : "no new task in " + r.observedAfterSec + "s"}${r.other ? " · also " + r.other.agent + " " + r.other.clock : ""}`),
     ...review.taskMentions.slice(0, 5).map(r => `    ${r.clock} ${r.agent} mentioned ${r.activity} — ${r.attempts.map(a => a.start + " " + a.status + " " + (a.terminal ?? "")).join(", ") || "no related task in " + r.observedAfterSec + "s"}`),
     ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
     ...review.returnedItems.pairs.flatMap(r => r.later.filter(l => l.start).map(l =>
