@@ -1,39 +1,14 @@
-"""Stone figures for roofs, niches and gables: a few bodies in robes, melted together from simple solids and thinned out.
-
-A figure is one metre tall, stands at the origin and looks along +u.
-"""
+"""Place the posed library figures. The lower detail casting also supplies the shadow silhouette."""
+from functools import lru_cache
+import os
+from pathlib import Path
 import math
 import bpy
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 from masonry_mesh import Masonry
-from masonry_carving import likeness, reclining, robed
 
-# Each limb: from, to, the radius at both ends; (u, v, h) with +v the figure's left.
-STANDING = {
-    "legs": [((0.00, 0.0, 0.03), (0.0, 0.0, 0.50), 0.125, 0.090), ((0.05, -0.05, 0.02), (0.04, -0.04, 0.46), 0.06, 0.07), ((0, 0, 0), (0, 0, 0.03), 0.13, 0.13)],
-    "trunk": [((0.0, 0.0, 0.50), (0.0, 0.0, 0.72), 0.085, 0.092), ((0.0, -0.085, 0.77), (0.0, 0.085, 0.77), 0.045, 0.045), ((0.0, 0.0, 0.78), (0.01, 0.0, 0.87), 0.035, 0.032)],
-    "head": [((0.012, 0.0, 0.90), (0.0, 0.0, 0.945), 0.046, 0.052)],
-    "cloak": [((-0.05, 0.05, 0.10), (-0.05, 0.05, 0.74), 0.07, 0.05), ((-0.03, -0.09, 0.30), (-0.02, -0.07, 0.72), 0.03, 0.05)],
-}
-ARMS = {
-    "book": [((0.0, 0.105, 0.76), (0.03, 0.14, 0.60), 0.034, 0.030), ((0.03, 0.14, 0.60), (0.12, 0.04, 0.63), 0.030, 0.024), ((0.12, 0.02, 0.60), (0.12, 0.06, 0.70), 0.035, 0.035),
-             ((0.0, -0.105, 0.76), (0.0, -0.15, 0.58), 0.034, 0.028), ((0.0, -0.15, 0.58), (0.06, -0.14, 0.44), 0.028, 0.024)],
-    "raised": [((0.0, -0.10, 0.77), (0.03, -0.17, 0.88), 0.032, 0.028), ((0.03, -0.17, 0.88), (0.05, -0.15, 1.03), 0.028, 0.022), ((0.05, -0.15, 1.03), (0.02, -0.10, 1.24), 0.018, 0.012),
-               ((0.0, 0.105, 0.76), (0.0, 0.15, 0.60), 0.034, 0.028), ((0.0, 0.15, 0.60), (0.08, 0.10, 0.50), 0.028, 0.03)],
-}
-SEATED = [
-    ((-0.12, 0.0, 0.12), (0.06, 0.0, 0.12), 0.24, 0.22), ((0.0, 0.0, 0.0), (0.0, 0.0, 0.05), 0.34, 0.32),
-    ((-0.10, 0.0, 0.36), (-0.06, 0.0, 0.66), 0.13, 0.12), ((-0.06, -0.12, 0.72), (-0.06, 0.12, 0.72), 0.065, 0.065), ((-0.05, 0.0, 0.74), (-0.03, 0.0, 0.84), 0.05, 0.05),
-    ((-0.02, 0.0, 0.88), (-0.03, 0.0, 0.94), 0.066, 0.072),
-    ((-0.08, 0.09, 0.38), (0.20, 0.13, 0.42), 0.095, 0.08), ((0.20, 0.13, 0.42), (0.20, 0.13, 0.05), 0.08, 0.10),
-    ((-0.08, -0.09, 0.38), (0.17, -0.14, 0.38), 0.095, 0.08), ((0.17, -0.14, 0.38), (0.24, -0.16, 0.05), 0.08, 0.10),
-    ((-0.06, 0.15, 0.71), (0.02, 0.25, 0.55), 0.05, 0.042), ((0.02, 0.25, 0.55), (0.17, 0.22, 0.52), 0.042, 0.035),
-    ((-0.06, -0.15, 0.71), (0.04, -0.27, 0.74), 0.05, 0.042), ((0.04, -0.27, 0.74), (0.16, -0.32, 0.82), 0.040, 0.03),
-    # A child beside the knee.
-    ((0.06, 0.33, 0.03), (0.06, 0.32, 0.34), 0.085, 0.065), ((0.07, 0.31, 0.42), (0.07, 0.31, 0.44), 0.055, 0.055),
-]
 
 # Beasts of bronze; one unit is their height with what they carry. The rider sits on a great cat that paces along +u.
 def beast(tall: float, back: float) -> list:
@@ -43,10 +18,7 @@ def beast(tall: float, back: float) -> list:
         ((0.26, 0, tall), (-0.02, 0, tall * back), 0.125, 0.10), ((-0.02, 0, tall * back), (-0.30, 0, tall * 0.98), 0.10, 0.11),
         ((0.30, 0, tall * 1.05), (0.46, 0, tall * 1.38), 0.12, 0.10), ((0.48, 0, tall * 1.42), (0.62, 0, tall * 1.36), 0.10, 0.055),
         ((-0.38, 0, tall * 0.95), (-0.52, 0, tall * 0.45), 0.03, 0.025), ((-0.52, 0, tall * 0.45), (-0.60, 0, tall * 0.55), 0.025, 0.03)]
-RIDER = beast(0.46, 0.92) + [((-0.04, 0, 0.52), (-0.02, 0, 0.76), 0.075, 0.07), ((-0.02, 0, 0.80), (0.0, 0, 0.86), 0.03, 0.03), ((0.01, 0, 0.92), (0.0, 0, 0.94), 0.05, 0.052),
-    ((-0.02, 0.09, 0.52), (0.14, 0.15, 0.42), 0.05, 0.04), ((0.14, 0.15, 0.42), (0.10, 0.15, 0.24), 0.04, 0.03), ((-0.02, -0.09, 0.52), (0.14, -0.15, 0.42), 0.05, 0.04), ((0.14, -0.15, 0.42), (0.10, -0.15, 0.24), 0.04, 0.03),
-    ((-0.02, 0.09, 0.75), (0.10, 0.17, 0.66), 0.03, 0.025), ((0.10, 0.17, 0.66), (0.22, 0.10, 0.70), 0.025, 0.02), ((-0.02, -0.09, 0.75), (0.10, -0.16, 0.66), 0.03, 0.025), ((0.10, -0.16, 0.66), (0.22, -0.05, 0.70), 0.025, 0.02)]
-CARVINGS = {"reader": robed(-1), "mantle": robed(1), "reaching": reclining(1), "resting": reclining(-1)}
+RIDER = beast(0.46, 0.92)
 GRIFFIN = beast(0.58, 0.94) + [((0.10, way * 0.10, 0.62), (-0.18, way * 0.22, 1.0 - k * 0.12), 0.05, 0.022) for way in (-1, 1) for k in range(3)]
 
 
@@ -59,7 +31,7 @@ def limb(bm: bmesh.types.BMesh, a, b, ra: float, rb: float) -> None:
         bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=9, radius=r, matrix=Matrix.Translation(p))
 
 
-def melted(limbs, triangles: int, folds: float, mantle: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def melted(limbs, triangles: int, folds: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """One smooth skin round the limbs with folds in its cloth, thinned to a number of triangles."""
     bm = bmesh.new()
     for a, b, ra, rb in limbs:
@@ -78,16 +50,10 @@ def melted(limbs, triangles: int, folds: float, mantle: int = 0) -> tuple[np.nda
         obj.modifiers.clear()
         obj.data = shaped
 
-    apply("REMESH", mode="VOXEL", voxel_size=0.007 if mantle else 0.012)
+    apply("REMESH", mode="VOXEL", voxel_size=0.012)
     apply("SMOOTH", factor=0.5, iterations=6)
     for v in obj.data.vertices:
         u, w, h = v.co
-        if mantle and 0.1 < h < 0.78 and u > 0:
-            # Folds hang clear of the legs, then gather diagonally to the high shoulder.
-            fold = math.sin(104 * w - 12 * h + 1.5 * math.sin(h * 6))
-            sash = math.sin(105 * (h + 0.56 * w * mantle + 2.4 * w * w))
-            across = max(0.0, min(1.0, (h - 0.38) * 8))
-            v.co.x += 0.013 * (fold * (1 - across) + sash * across) * min(1.0, u * 14)
         if h < 0.72:
             q, r = math.atan2(w, u), math.hypot(u, w)
             if r > 1e-4:
@@ -109,30 +75,75 @@ def melted(limbs, triangles: int, folds: float, mantle: int = 0) -> tuple[np.nda
     return points, normals, tris
 
 
+@lru_cache(maxsize=None)
+def casting(kind, budget):
+    """Use the same pose for the shadow and the nearby cut. Keep an exact foot even after reduction."""
+    source = Path(os.environ.get("STONE_CASTS", "/tmp/stone-casts")) / (kind + ".npz")
+    with np.load(source) as item:
+        points, triangles = item["p"], item["faces"]
+    low = bpy.data.meshes.new("cast")
+    low.from_pydata(points.tolist(), [], triangles.tolist())
+    obj = bpy.data.objects.new("cast", low)
+    bpy.context.scene.collection.objects.link(obj)
+    if budget < len(triangles):
+        reduce = obj.modifiers.new("cast", "DECIMATE")
+        reduce.ratio = budget / len(triangles)
+        reduce.use_collapse_triangulate = True
+    cut = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    vertices = np.array([v.co[:] for v in cut.vertices])
+    normals = np.array([v.normal[:] for v in cut.vertices])
+    faces = np.array([p.vertices[:] for p in cut.polygons])
+    bpy.data.objects.remove(obj)
+    bpy.data.meshes.remove(low)
+    # A raised arm crosses the head. All other heights refer to the top of the hair.
+    height = 1.24 if kind == "raised" else 1.
+    scale = height / np.ptp(points[:, 2])
+    if kind in ("reader", "mantle"):
+        origin = np.array((points[:, 0].min(), 0, points[:, 2].min()))
+    else:
+        origin = np.array((0, 0, points[:, 2].min()))
+    vertices = (vertices - origin) * scale
+    vertices[:, 2] -= vertices[:, 2].min()
+    if kind in ("reader", "mantle"):
+        vertices[:, 0] -= vertices[:, 0].min()
+    return vertices, normals, faces, scale, origin
+
+
 class Figures:
-    """Puts figures up; each body is made once."""
+    """The cut in each room uses that room's placement and finish, even if the body is shared."""
 
     def __init__(self, mesh: Masonry) -> None:
-        self.mesh, self.made = mesh, {}
-
-    def body(self, kind: str, triangles: int):
-        if (kind, triangles) not in self.made:
-            limbs = CARVINGS.get(kind) or {"seated": SEATED, "rider": RIDER, "griffin": GRIFFIN}.get(kind) or [limb for part in STANDING.values() for limb in part] + ARMS[kind]
-            self.made[kind, triangles] = melted(limbs, triangles, {"seated": 0.010, "rider": 0.003, "griffin": 0.003}.get(kind, 0.007), {"reader": -1, "mantle": 1}.get(kind, 0))
-        return self.made[kind, triangles]
+        self.mesh = mesh
+        self.beasts = {}
 
     def put(self, kind: str, u: float, v: float, h: float, turn: float, tall: float, finish: str = "statue", triangles: int = 340, wide: float = 1.12, deep: float | None = None) -> None:
-        """Stands a figure `tall` metres high, looking along `turn`, stouter by `wide` and as deep as `deep`."""
-        points, normals, tris = self.body(kind, triangles)
-        self.mesh.fresh()
-        with self.mesh.at(u, v, h, turn, (tall * (deep or wide), tall * wide, tall)):
-            self.mesh.add(points, tris, normals, finish)
-            if kind in ("reader", "mantle"):
-                likeness(self.mesh, kind == "reader", finish)
-            if kind == "reader":
-                for s in (-1, 1):
-                    with self.mesh.at(0.152, -0.034, 0.67, -s * 0.28):
-                        self.mesh.box(0, 0.03, min(0, s * 0.088), max(0, s * 0.088), -0.044, 0.056, finish, bottom=True)
+        m = self.mesh
+        m.fresh()
+        if kind in ("rider", "griffin"):
+            if (kind, triangles) not in self.beasts:
+                self.beasts[kind, triangles] = melted(RIDER if kind == "rider" else GRIFFIN, triangles if kind == "griffin" else 590, .003)
+            p, n, f = self.beasts[kind, triangles]
+            with m.at(u, v, h, turn, (tall * wide, tall * wide, tall)):
+                m.add(p, f, n, finish)
+                if kind == "rider":
+                    self.put("mounted", -.055, 0, .185, 0., .81, finish, 280, 1.15)
+            return
+        niche = kind in ("reader", "mantle") and deep is None
+        shape = {"mounted": "rider"}.get(kind, kind)
+        budget = 2410 if niche else triangles
+        points, normals, faces, scale, origin = casting(shape, budget)
+        if shape == "mantle" and not niche:
+            points = points.copy()
+            points[:, 0] += origin[0] * scale
+            origin = origin.copy()
+            origin[0] = 0
+        if niche:
+            deep = .93
+        with m.at(u, v, h, turn, (tall * (deep or wide), tall * wide, tall)):
+            first = m.count
+            m.add(points, faces, normals, finish)
+            placement = np.column_stack((m.turn * scale, m.move - m.turn @ (origin * scale)))
+            m.casts.append((first, m.count, shape, placement.round(6).ravel().tolist()))
 
     def relief(self, side, s0: float, s1: float, h0: float, apex: float) -> None:
         """A scene in a gable: flat figures as tall as the slope lets them."""

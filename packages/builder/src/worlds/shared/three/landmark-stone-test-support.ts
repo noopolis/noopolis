@@ -5,11 +5,11 @@ export function stoneLightProbe(spill: string) {
   const vertex = `
         uniform float openness; uniform int finish; uniform vec3 at;
         out vec3 vOwn,vOwnNormal,vNormal,skyWorld;
-        out vec4 skyCoord,sunShadowCoord;
+        out vec4 skyCoord,sunShadowCoord,vCastTangent; out vec2 vCastUV;
         flat out ivec2 vKind; out float vOpen;
         void main(){
           gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);
-          vOwn=at; skyWorld=vec3(0.); vNormal=vOwnNormal=vec3(1.,0.,0.);
+          vCastTangent=vec4(0.); vCastUV=vec2(0.); vOwn=at; skyWorld=vec3(0.); vNormal=vOwnNormal=vec3(1.,0.,0.);
           vOpen=openness; vKind=ivec2(finish,7); skyCoord=sunShadowCoord=vec4(0.);
         }`;
   // Compare the beam itself on plaster, without confusing rain streaks on the wall for a light stripe.

@@ -2,6 +2,12 @@
 // its finish, the open sky it sees and a seed; the shader lays the blocks, drums, joints and rain marks by the building's
 // own metres. It takes the city's own light (sun-chunks.ts, light-chunks.ts, lamp-field.ts), so that it stands in the
 // street as every other house does. Floodlights light its porches after dusk.
+import { BufferGeometry, FrontSide, GLSL3, Mesh, NoBlending, RawShaderMaterial, type Object3D, type Texture } from "three";
+import type { LandmarkDressing } from "./landmark-hbf.ts";
+import { landmarkShadow } from "./landmark-shadow.ts";
+import type { CityUniforms } from "./person-glb-light.ts";
+import { nearbyCarvings } from "./landmark-carvings.ts";
+import type { FloodBands } from "./landmark-stone.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -10,7 +16,7 @@ import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 /** The paint of each finish as the screen shows it in plain light, in the order of masonry_mesh.py. */
 export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: number, b: number])[] = [
-  ["stone", 0.80, 0.735, 0.62], ["column", 0.775, 0.68, 0.53], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
+  ["stone", 0.80, 0.735, 0.62], ["column", 0.785, 0.727, 0.625], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
   ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
   ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.30, 0.47, 0.42],
@@ -26,6 +32,10 @@ export const stoneVertexShader = `precision highp float;
 in vec3 position;
 in vec3 normal;
 in vec4 color;
+in vec2 uv;
+in vec4 tangent;
+out vec2 vCastUV;
+out vec4 vCastTangent;
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 ${eyeDepthUniform}
@@ -38,6 +48,8 @@ ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
   vec4 world4=modelMatrix*vec4(position,1.);
+  vCastUV=uv;
+  vCastTangent=abs(color.a*255.-254.)<.5?tangent:vec4(0.);
   vOwn=position;
   vOwnNormal=normal;
   vNormal=mat3(modelMatrix)*normal;
@@ -51,6 +63,10 @@ void main(){
 }`;
 
 export const stoneFragmentShader = `precision highp float;
+uniform sampler2D castNormal;
+uniform mat4 modelMatrix;
+in vec2 vCastUV;
+in vec4 vCastTangent;
 in vec3 vOwn;
 in vec3 vOwnNormal;
 in vec3 vNormal;
@@ -172,6 +188,13 @@ void main(){
   int kind=vKind.x;
   float seed=float(vKind.y);
   vec3 N=normalize(vNormal),own=normalize(vOwnNormal),V=towardEye(skyWorld);
+  if(abs(vCastTangent.w)>.5){
+    vec3 T=normalize(vCastTangent.xyz-own*dot(own,vCastTangent.xyz));
+    vec3 B=cross(own,T)*sign(vCastTangent.w);
+    vec3 relief=texture(castNormal,vCastUV).rgb*2.-1.;
+    own=normalize(mat3(T,B,own)*relief);
+    N=normalize(mat3(modelMatrix)*own);
+  }
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine);
@@ -235,3 +258,40 @@ void main(){
   }
   fragColor=vec4(skyTint(c),1.);
 }`;
+
+const STONE = "Stone_";
+/** What a file says of itself in the extras of its first group: its floodlights and the tone of its stone. */
+function toldBy(scene: Object3D, limit: number): { flood: FloodBands; tint: readonly number[] } {
+  const told = scene.children.find(({ name }) => name.startsWith(STONE))?.userData ?? {}, bands: unknown = told["flood"], tint: unknown = told["tint"];
+  return { flood: Array.isArray(bands) ? (bands as FloodBands).slice(0, limit) : [], tint: Array.isArray(tint) ? (tint as number[]) : [1, 1, 1] };
+}
+
+export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressing {
+  const flood = new Float32Array(FLOOD_BANDS * 4), told = toldBy(scene, FLOOD_BANDS);
+  told.flood.forEach((band, i) => flood.set(band, i * 4));
+  const make = (night: boolean): RawShaderMaterial => new RawShaderMaterial({
+    name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,
+    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint }, castNormal: { value: null } }, side: FrontSide, blending: NoBlending,
+  });
+  const day = make(false), night = make(true), meshes: Mesh[] = [];
+  scene.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });
+  for (const mesh of meshes) {
+    for (const material of [mesh.material].flat()) material.dispose();
+    mesh.material = day;
+    mesh.frustumCulled = false;
+  }
+  // Both programs link before the model first stands, so dusk does not stop the picture.
+  const probe = new Mesh(new BufferGeometry(), night);
+  probe.visible = false;
+  scene.add(probe);
+  const shadow = landmarkShadow(scene, meshes);
+  const textures: Texture[] = [];
+  const near = meshes[0] && nearbyCarvings(meshes[0], city, [day, night], textures);
+  return {
+    textures, materials: [day, night], shadows: shadow ? [shadow] : [], ownLight: true,
+    sync: () => {
+      for (const mesh of meshes) mesh.material = city["lampField"]?.value ? night : day;
+      near?.();
+    },
+  };
+}

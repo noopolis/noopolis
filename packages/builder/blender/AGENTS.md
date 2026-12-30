@@ -290,11 +290,13 @@ node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_alexa
 ## Stone landmarks
 
 Buildings of cut stone in the Detailed look: one mesh each and no picture. A corner holds a finish number, the open sky it
-sees and a seed. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
+sees, a seed and an optional index into a list of posed figures. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
 light. Run from `packages/builder`, then pack. Names after `--` build only those.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 --python blender/build_gendarmenmarkt.py
+blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/stone_cast.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-raw.glb src/worlds/shared/three/landmarks/stone-casts-near.glb
+blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/build_gendarmenmarkt.py
 for name in franzoesischer-dom deutscher-dom konzerthaus; do
   node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/gendarmenmarkt/$name-raw.glb src/worlds/shared/three/landmarks/$name-near.glb
 done
@@ -310,7 +312,9 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `gendarmenmarkt_theatre.py`, `gendarmenmarkt_monument.py` | The Konzerthaus with its porch and great stairs; the monument before it. |
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
-| `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |
+| `stone_people.mjs`, `stone_pose.py` | Read the people library and pose the hands, heads, hair and bodies. |
+| `stone_drapery.py`, `stone_cast.py`, `stone_library.py` | Fit the robes, bake normals from the high surface and pack all poses into one optional file. |
+| `masonry_figures.py` | Fit the reduced shadows and record the scale and location of each full casting. |
 | `masonry_carving.py` | Carved faces, robes and reclining figures in the east porch of the French tower. |
 
 ## Carved stones of the Colosseum

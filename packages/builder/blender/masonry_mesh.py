@@ -18,6 +18,7 @@ class Masonry:
     def __init__(self) -> None:
         self.points, self.normals, self.finish, self.seed, self.triangles = [], [], [], [], []
         self.count, self.next_seed = 0, 0
+        self.casts = []
         self.turn, self.move = np.eye(3), np.zeros(3)
 
     @contextmanager

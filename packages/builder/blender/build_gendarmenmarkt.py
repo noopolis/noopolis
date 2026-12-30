@@ -92,7 +92,12 @@ def write(path: str, name: str, mesh: Masonry, light: dict) -> None:
     triangles = triangles[np.linalg.norm(np.cross(q - p, r - p), axis=1) > 1e-6]
     share = open_sky(points, normals, triangles)
     share = np.maximum(share, 0.72 * thin_faces(points, triangles, share))
-    colour = np.column_stack((finish, np.round(share * 255), seed, np.full(len(seed), 255))).astype(np.uint8)
+    # Alpha holds the index into the list of poses. A plain block is never replaced.
+    pose = np.full(len(seed), 255, np.uint8)
+    for k, (start, stop, _, _) in enumerate(mesh.casts):
+        pose[start:stop] = k
+    light = {**light, "casts": [[name, *matrix] for _, _, name, matrix in mesh.casts]}
+    colour = np.column_stack((finish, np.round(share * 255), seed, pose)).astype(np.uint8)
     # Corners that are the same in all they hold are one.
     data = np.column_stack((np.round(points * 2048), np.round(normals * 127), colour)).astype(np.int64)
     _, first, back = np.unique(data, axis=0, return_index=True, return_inverse=True)

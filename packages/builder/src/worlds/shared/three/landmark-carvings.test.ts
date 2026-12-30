@@ -1,0 +1,142 @@
+import { PNG } from "pngjs";
+import { Mesh, MeshStandardMaterial, RawShaderMaterial, Texture, type BufferGeometry } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { describe, expect, it, vi } from "vitest";
+import { loadLandmarkFile } from "#landmark-models";
+import { fittedCarvings, nearbyCarvings } from "./landmark-carvings.ts";
+import { STONE_FINISHES, stoneFragmentShader, stoneVertexShader } from "./landmark-stone-shader.ts";
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// The packed image is decoded below, independently of any browser image loader.
+loader.register(() => ({ name: "cast", loadMaterial: async () => new MeshStandardMaterial() }));
+async function read(id: string) {
+  const bytes = (await loadLandmarkFile(id + "-near"))!;
+  const { scene, parser } = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
+  return { bytes, scene, parser };
+}
+async function library() {
+  const { scene } = await read("stone-casts");
+  const poses = new Map<string, BufferGeometry>();
+  for (const mesh of scene.children) if (mesh instanceof Mesh) poses.set(mesh.name, mesh.geometry);
+  return { poses, normal: new Texture() };
+}
+
+describe("carved people", () => {
+  it("keeps eight independent poses and an embossed normal map in one optional file", async () => {
+    const { bytes, parser } = await read("stone-casts");
+    expect(bytes.byteLength).toBeLessThan(2_000_000);
+    const { images, materials } = parser.json;
+    expect(images).toHaveLength(1);
+    expect(materials[0].normalTexture.index).toBe(0);
+    const pixels = PNG.sync.read(Buffer.from(await parser.getDependency("bufferView", images[0].bufferView)));
+    const { poses } = await library();
+    expect([...poses.keys()].sort()).toEqual(["book", "mantle", "raised", "reaching", "reader", "resting", "rider", "seated"]);
+    const tiles = new Set<number>();
+    for (const [name, shape] of poses) {
+      expect(shape.index!.count / 3, name).toBeWithin(1200, 2501);
+      const uv = shape.getAttribute("uv"), t = shape.getAttribute("tangent");
+      expect(t.itemSize).toBe(4);
+      const faces = new Set<number>();
+      let cuts = 0, good = 0;
+      for (let k = 0; k < uv.count; k++) {
+        const x = Math.floor(pixels.width * uv.getX(k)), y = Math.floor(pixels.height * uv.getY(k));
+        faces.add(Math.floor(x / 384) + 3 * Math.floor(y / 384));
+        const first = 4 * (y * pixels.width + x);
+        if (Math.abs(t.getW(k)) > .99) good++;
+        if (Math.abs(pixels.data[first]! - 128) + Math.abs(pixels.data[first + 1]! - 128) > 24) cuts++;
+      }
+      expect(good, name).toBe(uv.count);
+      expect(cuts / uv.count, name).toBeGreaterThan(.1);
+      expect(faces.size).toBe(1);
+      for (const tile of faces) tiles.add(tile);
+    }
+    expect(tiles.size).toBe(poses.size);
+    expect(stoneVertexShader).toContain("tangent:vec4(0.)");
+    expect(stoneFragmentShader).toContain("texture(castNormal,vCastUV)");
+    expect(stoneFragmentShader).toContain("mat3(T,B,own)*relief");
+  });
+
+  it("replaces whole silhouettes with closed figures on the same ledges and preserves their stone and sky light", async () => {
+    const { poses } = await library();
+    for (const name of ["franzoesischer-dom", "deutscher-dom", "konzerthaus"]) {
+      const mesh = (await read(name)).scene.children[0] as Mesh;
+      const sites = mesh.userData["casts"] as Parameters<typeof fittedCarvings>[1];
+      expect(sites.length).toBeGreaterThan(50);
+      const base = mesh.geometry, proxy = base.getAttribute("color");
+      const { geometry, stop } = fittedCarvings(base, sites, poses);
+      const p = geometry.getAttribute("position"), color = geometry.getAttribute("color");
+      const old = base.index!, src = base.getAttribute("position"), low = sites.map(() => Infinity), kind = sites.map(() => -1);
+      let failures = 0;
+      for (let i = 0; i < old.count; i++) {
+        const j = old.getX(i), id = Math.round(proxy.getW(j) * 255);
+        if ((id === 255) !== (i < stop)) failures++;
+        if (id === 255) continue;
+        low[id] = Math.min(low[id]!, src.getY(j));
+        kind[id] = proxy.getX(j);
+      }
+      let start = 0, niches = 0;
+      for (const [id, [pose]] of sites.entries()) {
+        const end = start + poses.get(pose)!.getAttribute("position").count;
+        let foot = Infinity, depth = Infinity, sky = 0;
+        for (let i = start; i < end; i++) {
+          foot = Math.min(foot, p.getY(i));
+          depth = Math.min(depth, p.getX(i));
+          sky += color.getY(i);
+          if (color.getX(i) !== kind[id] || Math.round(color.getW(i) * 255) !== 254) failures++;
+        }
+        expect(foot, name + pose).toBeCloseTo(low[id]!, 3);
+        expect(sky).toBeGreaterThan(0);
+        if (name === "franzoesischer-dom" && Math.abs(foot - 2.75) < .001) {
+          expect(depth).toBeGreaterThanOrEqual(16.54);
+          niches++;
+        }
+        start = end;
+      }
+      expect(niches).toBe(name === "franzoesischer-dom" ? 2 : 0);
+      expect(start).toBe(p.count);
+      expect(failures).toBe(0);
+    }
+  });
+
+  it("leaves shadows and distant silhouettes in place while loading, when leaving and after disposal", async () => {
+    const kit = await library();
+    const load = vi.fn(async () => kit);
+    const mesh = (await read("franzoesischer-dom")).scene.children[0] as Mesh;
+    const eye = [0, 0, 0, 1], textures: Texture[] = [];
+    const mat = new RawShaderMaterial({ uniforms: { castNormal: { value: null } } });
+    mesh.matrixWorld.makeTranslation(50, 0, 0);
+    const sync = nearbyCarvings(mesh, { viewEye: { value: eye } }, [mat], textures, load)!;
+    sync();
+    eye[3] = 0;
+    eye[0] = 50;
+    sync();
+    expect(load).not.toHaveBeenCalled();
+    eye[3] = 1;
+    sync();
+    sync();
+    expect(mesh.geometry.drawRange.count).toBe(Infinity);
+    expect(load).toHaveBeenCalledOnce();
+    await load.mock.results[0]!.value;
+    sync();
+    expect(mesh.children[0]!.visible).toBe(true);
+    expect(mesh.geometry.drawRange.count).toBeLessThan(mesh.geometry.index!.count);
+    expect(textures).toHaveLength(1);
+    expect(mat.uniforms["castNormal"]!.value.source).toBe(kit.normal.source);
+    eye[0] = 0;
+    sync();
+    expect(mesh.children[0]!.visible).toBe(false);
+    expect(mesh.geometry.drawRange.count).toBe(Infinity);
+    const other = (await read("deutscher-dom")).scene.children[0] as Mesh;
+    nearbyCarvings(other, { viewEye: { value: eye } }, [mat], textures, load)!();
+    other.geometry.dispose();
+    await load.mock.results[1]!.value;
+    expect(other.children).toHaveLength(0);
+    expect(textures).toHaveLength(1);
+  });
+
+  it("cuts the free columns from the same grey stone as the facade", () => {
+    const [, red, , blue] = STONE_FINISHES.find(([name]) => name === "column")!;
+    expect(red - blue).toBeLessThan(.18);
+  });
+});
