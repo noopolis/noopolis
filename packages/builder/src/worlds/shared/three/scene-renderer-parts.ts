@@ -22,7 +22,7 @@ export const modelLayout: VertexLayout = [["position", 3], ["color", 3]];
 const LATE_LAMPS = 4;
 // Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s.
 // After a jump into the night the light changes at once, and a held frame shows less than walls without their lamps.
-const WARM_GAP = 20, JUMP_GAP = 1, JUMP_GLOW = 0.5;
+const WARM_GAP = 20, JUMP_GAP = 0, JUMP_GLOW = 0.5;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 

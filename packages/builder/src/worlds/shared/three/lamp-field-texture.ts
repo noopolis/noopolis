@@ -5,7 +5,7 @@ import { layPart, type LampField, type LightTexture } from "./lamp-field.ts";
 import type { LightMap } from "./map-tiles.ts";
 
 // Milliseconds a frame for the field: at dusk nobody may notice it, after a jump into the night the street waits for it.
-const STEP_MS = 1, HURRY_MS = 8;
+const STEP_MS = 1, HURRY_MS = 12;
 const NONE = new Uint8Array(0);
 
 export class LampFieldTexture {

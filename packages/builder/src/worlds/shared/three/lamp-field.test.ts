@@ -199,7 +199,7 @@ describe("lamp field", () => {
     }
     // The plain walls, the house walls, the merged blocks and the flat ground: this city has no sunken water, hills or photos.
     expect(new Set(drawn).size).toBe(4);
-    for (const [i, n] of at.slice(1).entries()) expect(jump ? at[i]! + 3 - n : n - at[i]! - 10).toBeGreaterThan(0);
+    for (const [i, n] of at.slice(1).entries()) expect(jump ? at[i]! + 2 - n : n - at[i]! - 10).toBeGreaterThan(0);
     expect(frame()).toBeDefined();
     expect(asked).toBe(1);
     expect(night.pending()).toBe(false);
