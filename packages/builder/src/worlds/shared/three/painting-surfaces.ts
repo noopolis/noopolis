@@ -10,6 +10,12 @@ import { paintingFragmentShader, paintingVertexShader } from "./painting-shader.
 
 export type { PaintingAtlasSpec };
 
+const paintingAtlasListeners = new Set<() => void>();
+export function onPaintingAtlasLoaded(listener: () => void): () => void {
+  paintingAtlasListeners.add(listener);
+  return () => { paintingAtlasListeners.delete(listener); };
+}
+
 /** Builds an opaque (fresco/mosaic) or alpha-blended (notice/graffito) GLSL3 painting material. */
 export function paintingMaterial(
   decal: boolean,
@@ -84,6 +90,7 @@ export class PaintingSurfaces {
         })
         .finally(() => {
           this.loadingArt = false;
+          for (const listener of paintingAtlasListeners) listener();
         });
     }
     if (this.textKey !== spec.key) {

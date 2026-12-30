@@ -3,6 +3,7 @@
 import { screenToPlane, type AxisView } from "../layout/index.ts";
 import { renderLook } from "../../core/index.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
+import { isSoftwareWebGl } from "./quality.ts";
 import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 
 type Vertices = Float32Array;
@@ -124,7 +125,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     const model = source.model(tree, TREE_NEAR, day);
     if (model === TREE_CARD) continue;
     if (!firstSeen.has(model)) firstSeen.set(model, now);
-    const age = (now - firstSeen.get(model)!) / 220;
+    const age = isSoftwareWebGl() ? 1 : (now - firstSeen.get(model)!) / 220;
     const edge = Math.max(0, 4 * distance / radius - 3);
     const target = Math.min((scale - FADE_START) / (FADE_END - FADE_START), 1 - crowd * edge);
     if (target > 0 && age < 1) fading = true;

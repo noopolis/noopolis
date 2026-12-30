@@ -166,7 +166,14 @@ export function backdropPainter(): BackdropPainter {
     },
     // A frame that hid the backdrop leaves nothing to build.
     hidden: () => left,
-    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
+    stats: () => {
+      if (!tiles) return null;
+      const base = tiles.stats();
+      if (!shown) return { ...base, pending: 0 };
+      const sync = base.pending + (plant || picked?.fading ? 1 : 0);
+      const asyncTrees = !!(picked && treeAssetsPending());
+      return { ...base, pending: sync + (asyncTrees ? 1 : 0), ...(sync === 0 && asyncTrees && { asyncOnly: true }) };
+    },
     clear() {
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();

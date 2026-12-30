@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AxisView } from "../layout/index.ts";
-import { loadTreeAsset, treeAssetsPending, treeAssetVersion } from "./tree-assets.ts";
+import { loadTreeAsset, onTreeAssetLoaded, trackTreeLoad, treeAssetsPending, treeAssetVersion } from "./tree-assets.ts";
 import { TreeDraws } from "./tree-draws.ts";
 import { pickTrees, TREE_CARD, TREE_LIMIT, type TreeSource } from "./tree-field.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
@@ -130,4 +130,14 @@ test("the visibility cache preserves past picks and responds to a changing far p
   assert.equal(second.groups.length, 0);
   assert.equal(pickTrees(source, at(55), new Set(), 100, first), first);
   assert.equal(pickTrees(source, at(10), new Set(), 100, second), second);
+});
+
+test("onTreeAssetLoaded notifies once a tracked tree load finishes and stops after unsubscribe", async () => {
+  let calls = 0;
+  const stop = onTreeAssetLoaded(() => { calls++; });
+  await trackTreeLoad(Promise.resolve());
+  assert.equal(calls, 1);
+  stop();
+  await trackTreeLoad(Promise.resolve());
+  assert.equal(calls, 1);
 });

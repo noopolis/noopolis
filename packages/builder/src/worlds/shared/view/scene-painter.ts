@@ -321,10 +321,12 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (horizon.vertices.length >= terrainGroundFloats * 3) renderer.upload(horizon.vertices, true);
       if (horizon.structures && horizon.structures.length >= 18) renderer.upload(horizon.structures);
     },
-    // A night light still going up counts as backdrop work in view.
+    // A night light, shadow pass, or async atlas still going up counts as backdrop work in view.
     tiles: () => {
       const stats = backdrop.stats();
-      return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
+      if (!stats || !renderer.uploading()) return stats;
+      const asyncOnly = (stats.pending === 0 || !!stats.asyncOnly) && !!(renderer.uploadingAsyncOnly?.());
+      return { ...stats, pending: stats.pending + 1, ...(asyncOnly && { asyncOnly: true }) };
     },
     memory: renderer.memory,
     characters: renderer.characters,
