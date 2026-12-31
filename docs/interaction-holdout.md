@@ -348,3 +348,34 @@ On seed 01 the first changed choice came after Lucía checked her balance, comma
 Withdraw the lookup restriction. V86 (`6fb88303f`) leaves the read-only choice available and keeps the exact duplicate transfer guard. Offline, the seed 06 prefix with the new code matches the original V82 request at that decision. On seed 01 V82 also made a second refused bathroom attempt in the same second at 09:22:39. That option is no longer available. The new code could not reconstruct the full old prefix on that seed. Do not fill in a substitute response.
 
 For a direct check on Llama, run V85 then V86 on 01 for six minutes and reverse the order on 06 for ten. Use the [local observer](interaction-replay.md#observe-choices-during-a-local-run) for these and the previously specified V84 and V85 controls. Locate the first changed choice and check repeat lookups, delays, transfers, different recipients or amounts, refusals and unrelated effects. A transfer in another decision can be appropriate. Do not trade a read-only choice for an unexplained transfer to improve a count. Use the earlier V82 and V83 pair on 07 only for the original test.
+
+## Action choices on Llama, seed 07
+
+All six readers preferred V83 at moderate confidence. The two readers in each of three conditions saw opposite orders. The activity and speech panels reproduced the planned test. The extra activity panel marked the first known receipt in a decision. All 41 excerpts matched. The judges share a model family and the recordings cover one morning.
+
+| Observation over ten minutes | V82 | V83 |
+| --- | ---: | ---: |
+| Recorded body commands / completed reflections | 235 / 3 | 209 / 2 |
+| Empty speech attempts / blank model responses | 1 / 0 | 1 / 0 |
+| Decisions / empty / wait | 182 / 0 / 10 | 167 / 0 / 7 |
+| Refusals / identical repeat refusals | 11 / 5 | 3 / 1 |
+| Open offers repeated / unchanged balance checks | 3 / 4 | 0 / 0 |
+| Activity completions / interruptions / cutoffs | 47 / 9 / 6 | 44 / 8 / 6 |
+| Local lines / up to three words | 26 / 1 | 23 / 1 |
+| Personal transfers posted / exact same-decision repeats | 3 / 2 | 0 / 0 |
+
+The 451 calls include 444 recorded commands, five completed reflections and two additional body responses. Each run has a one-round gap and one empty speech attempt in aggregate. Neither has an empty decision. Check the [separate reproduction](interaction-replay.md#empty-speech-on-llama) before inferring the source. The listener check fails in both runs.
+
+- **09:20** Inés and Tomás ask each other the identical question three seconds apart. She answers three seconds later.
+- **09:21** Inés repeats the same rest line after 22 seconds. Tomás asks about breakfast, she suggests pancakes. Nico's greeting addressed to Tomás has no recorded listener.
+- **09:22** V82 Inés says money is tight and offers her phone. In V83 she suggests eating together, talks about resting, then offers mate two seconds after Tomás starts cooking.
+- **09:23** V82 Tomás posts 50 to Inés three times at 09:23:05. Each has a command and a posting. Her words were available to him. V83 Inés starts boiling water. Both have Nico greet Lucía by name.
+- **09:24** Both have Alma ask Diego about lunch, hear about bread and offer to help. Diego gets the words. No reply is recorded. V83 Lucía mentions Rosa waiting.
+- **09:25** In V82 Lucía asks for milk and bread. Only gist reaches Nico. No one begins speaking in V83. Inés starts mate and Tomás finishes cooking.
+- **09:26** Both have Julián briefly acknowledge Mara. V82 Inés repeats the rest line a third time. In V83 she continues preparing mate.
+- **09:27** V83 Inés finishes mate. No shared meal is recorded. Both have Martín offer his book and Vale take it two seconds later. She addresses Lucía, who does not hear it. Neither recording shows Vale getting another decision in the remaining 141 seconds after her line ends.
+- **09:27 at the shop** In V82 Lucía orders noodles and yerba. Three seconds later Nico offers his phone, makes a refused repeat attempt and announces yerba. No pickup follows. V83 Nico appears to exclude Lucía from her own milk reservation. Only gist reaches her.
+- **09:28** No spoken start in V82. In V83 Lucía returns yerba to the shelf and asks for milk. Nico receives only gist. Treating this as a reply to his earlier words would be speculative.
+- **09:29** V82 Inés repeats the rest line a fourth time. In V83 people read, boil water and pour in silence.
+
+The activity preference repeats on both reserved seeds. A preference on speech alone holds on only one. The unexplained transfers on 06 are sufficient to reject the combined menu change as a general fix. Keep the duplicate protection and test the restored balance option separately. Both versions here predate that protection.
