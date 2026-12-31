@@ -11,19 +11,31 @@ export const textureBytes = (t: Texture | null): number => {
   return Math.round(width * height * (t.internalFormat === "RGBA32UI" ? 16 : t.internalFormat === "RGBA16I" ? 8 : 1) * (t.generateMipmaps ? 4 / 3 : 1));
 };
 
-/** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. */
-export interface PictureReader { open(bytes: Uint8Array): Promise<Texture>; dispose(): void }
-export function pictureReader(renderer: WebGLRenderer): PictureReader {
+/** Leaves out the largest size of a picture: a quarter of the memory. */
+export function halved(texture: CompressedTexture): CompressedTexture {
+  const { mipmaps } = texture;
+  if (mipmaps.length > 1) { mipmaps.shift(); texture.image = { width: mipmaps[0]!.width, height: mipmaps[0]!.height }; }
+  return texture;
+}
+
+/** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. `small`: the near
+ *  bodies take theirs at half size. */
+export interface PictureReader { readonly small?: boolean; open(bytes: Uint8Array, half?: boolean): Promise<Texture>; dispose(): void }
+export function pictureReader(renderer: WebGLRenderer, small = false): PictureReader {
   let loader: KTX2Loader | undefined;
   return {
-    open: (bytes) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, done, failed); }),
+    small,
+    open: (bytes, half) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, (texture) => done(half ? halved(texture) : texture), failed); }),
     dispose() { loader?.dispose(); loader = undefined; },
   };
 }
 
 /** The folds of the cloth, two gray pictures side by side. */
-export async function openFolds(bytes: Uint8Array): Promise<Texture> {
-  const texture = new Texture(await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+export async function openFolds(bytes: Uint8Array, small = false): Promise<Texture> {
+  const as = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
+  let image = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }), as);
+  if (small) { const full = image; image = await createImageBitmap(full, { ...as, resizeWidth: full.width >> 1, resizeHeight: full.height >> 1, resizeQuality: "high" }); full.close(); }
+  const texture = new Texture(image);
   texture.format = RedFormat; texture.flipY = false; texture.generateMipmaps = true;
   texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
   texture.needsUpdate = true;

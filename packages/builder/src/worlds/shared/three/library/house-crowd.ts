@@ -3,6 +3,7 @@
 // Everybody keeps one state, so nobody changes what they do when their body does.
 import type { Camera, IUniform, Material, Object3D, WebGLRenderer } from "three";
 import type { AxisView } from "../axis-camera.ts";
+import { phoneTier } from "../quality.ts";
 import type { ShadowCaster } from "../sun-shadow-pass.ts";
 import { LibraryCrowd, sharedCorners } from "./crowd.ts";
 import { sitsIn, sizeOf, type Shown } from "./figure.ts";
@@ -10,7 +11,7 @@ import { holding, type Figure, type Library, type PeopleDraws, type Choice } fro
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import type { Clip, PeopleData } from "./pack.ts";
 import { Rows } from "./rows.ts";
-import type { PictureReader } from "./textures.ts";
+import { pictureReader, type PictureReader } from "./textures.ts";
 
 /** The first act on one's feet, and the one that leads there and back. */
 const UP = 4, RISE = 6;
@@ -21,8 +22,9 @@ const TALL = 1.75;
 const AGAIN = 60;
 /** The most drawn as single figures, from how many pixels on; the most after them in the light body; and from how many pixels the larger of the two smallest. */
 export const MOST_CLOSE = 420, CLOSE_PX = 16, MOST_NEXT = 1800, SMALL_PX = 8.5;
-/** So many files and people right at the eye: everybody beside it sits still, shoulder to shoulder. */
-const CLOSE_BY = [12, 20] as const;
+/** So many files and people right at the eye: everybody beside it sits still, shoulder to shoulder. Only for those
+ *  in the picture, not for who sits beside the eye. A phone has their pictures at half size too. */
+const CLOSE_BY = [12, 20, true] as const, CLOSE_BY_PHONE = [6, 12, true] as const;
 const STEPS = 160;
 /** The size of whoever is drawn as a single figure; the others have the number of their body. */
 const SINGLE = 4;
@@ -36,10 +38,10 @@ class HouseCrowd implements PeopleDraws {
   private readonly now: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined }; private readonly before: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
   private readonly at: Figure = { id: "", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: 1, act: "sit", stride: 0, room: 0 };
 
-  constructor(told: (holds: boolean) => void, data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader?: PictureReader) {
+  constructor(told: (holds: boolean) => void, data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer, phoneTier())) {
     this.told = told; this.data = data; this.canvas = renderer.domElement;
-    // A crowd that claps and raises its arms changes motion far: along a screw nothing swells on the way (shader.ts).
-    this.crowd = new LibraryCrowd(data, { ...city, screw: { value: 1 } }, renderer, camera, reader, CLOSE_BY);
+    // A crowd that claps and raises its arms changes motion far: along a screw nothing swells on the way (shader.ts). No street here has the light of a modern one.
+    this.crowd = new LibraryCrowd(data, { ...city, screw: { value: 1 }, fewLamps: { value: 1 } }, renderer, camera, reader, reader.small ? CLOSE_BY_PHONE : CLOSE_BY);
     const solid = this.crowd.sizes[2]!.mesh.material as Material, rows = (level: 1 | 2 | 3): Rows => { const most = Math.max(...data.persons.map((p) => p.levels[level][1])); return new Rows(most, solid, sharedCorners(data, level, most)); };
     this.rows = [rows(1), rows(2), rows(3)];
   }
@@ -58,7 +60,7 @@ class HouseCrowd implements PeopleDraws {
 
   private seats({ house, seen, there, does }: HouseFrame, view: AxisView, seconds: number, close: Figure[]): void {
     if (this.house !== house) this.begin(house);
-    const { at, ahead, unit, who, blocks, sink } = house, { picked, tall, steps, rows, now, before } = this, clock = performance.now() / 1000;
+    const { at, ahead, unit, who, blocks, sink, most: [mostClose, mostNext] = [MOST_CLOSE, MOST_NEXT] } = house, { picked, tall, steps, rows, now, before } = this, clock = performance.now() / 1000;
     const p = view.perspective, { front, right, down, w, h } = view, eye = p?.eye, person = TALL * unit;
     // Who is in the picture and how tall.
     let n = 0;
@@ -78,9 +80,9 @@ class HouseCrowd implements PeopleDraws {
     }
     // From the nearest on, as many as are drawn as single figures, then as many as have the light body.
     let line = STEPS, sum = steps[STEPS]!;
-    while (line > 0 && sum + steps[line - 1]! <= MOST_CLOSE) sum += steps[--line]!;
+    while (line > 0 && sum + steps[line - 1]! <= mostClose) sum += steps[--line]!;
     let next = line; sum = 0;
-    while (next > 0 && sum + steps[next - 1]! <= MOST_NEXT) sum += steps[--next]!;
+    while (next > 0 && sum + steps[next - 1]! <= mostNext) sum += steps[--next]!;
     const { act, was, raised, since, last } = this;
     for (let k = 0; k < n; k++) {
       const i = picked[k]!, px = tall[k]!, c = who[i]!, want = does(i), dt = clock - last[i]!, up = want >= UP;
