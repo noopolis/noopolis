@@ -17,6 +17,16 @@ const models = ["berlin-police", "new-york-ambulance", "flatbed"] as const;
 const levels = ["close", "near", "mid", "far"] as const;
 const plates = { color: "#ffffff" } as const;
 
+it.each(models)("keeps %s headlamp lenses neutral and cab windows tinted", async name => {
+  pinLook("detailed");
+  await loadVehicleFile("service/" + name + "-close");
+  const asset = vehicleAsset({ name, section: "body", unit: 1, level: "close" }, true, undefined, plates)!;
+  const glass = asset.glass!.vertices;
+  const colors = new Set<string>();
+  for (let i = 3; i < glass.length; i += 6) colors.add(glass.slice(i, i + 3).map(v => v.toFixed(2)).join(","));
+  expect(colors).toEqual(new Set(["0.32,0.32,0.32", "0.09,0.14,0.18"]));
+});
+
 it.each(models)("keeps %s on its rig, with separate windows and rolling wheels only at street distance", async name => {
   pinLook("detailed");
   const part = { name, section: "body", unit: 1 } as const;

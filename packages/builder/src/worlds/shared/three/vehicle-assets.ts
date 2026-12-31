@@ -89,10 +89,12 @@ const inks: Record<string, Vec3> = {
 };
 
 // After dusk the head lamps of a tram or a bus burn white in place of the cream of a street lamp.
+// Service bodies reserve "glass" for the headlamp lens. Windows use "cabglass".
+const serviceInks: Record<string, Vec3> = { ...inks, glass: [.32,.32,.32] };
 const HEAD_LIT: Vec3 = [1,.934,-3.72];
 // A part's colour. After dusk a part marked `!` stays lit in its own colour, one marked `*` turns to lamplight.
-function pigment(paint: string): Vec3 {
-  const known = inks[paint];
+function pigment(paint: string, palette: Record<string, Vec3>): Vec3 {
+  const known = palette[paint];
   if (known) return known;
   const lit = paint[0] === "!" ? 3 : paint[0] === "*" ? 1 : 0;
   const [r, g, b] = materialRgb(lit ? "#" + paint.slice(1) : paint);
@@ -105,6 +107,11 @@ class Shell {
   private readonly triangles: number[] = [];
   private readonly plates: number[] = [];
   private reach = 0;
+  private readonly palette: Record<string, Vec3>;
+
+  constructor(palette = inks) {
+    this.palette = palette;
+  }
 
   append(model: GlbMesh, unit: number, glass: boolean, tail: boolean | "coupled", offset: Vec3 = [0,0,0], turn = 1, faces?: CabinFaces, dark = false): void {
     const { positions, indices, partOf, fields } = model;
@@ -112,7 +119,7 @@ class Shell {
     const parts = model.parts.map(label => {
       const [paint = "", tile = "0"] = label.split("|");
       const lamp = paint === "head" || paint === "railhead";
-      const tint: Vec3 = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : dark && paint === "head" ? HEAD_LIT : pigment(paint);
+      const tint: Vec3 = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : dark && paint === "head" ? HEAD_LIT : pigment(paint, this.palette);
       return { plate: paint === PLATE_PAINT, glass: paint === "glass" || paint === "cabglass", pane: farPane(paint), tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
     });
     // Keep the GLB's vertex sharing, including the splits at paint and UV seams.
@@ -178,7 +185,8 @@ function seatedCrew(file: GlbModels): CityMesh[] {
 function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: boolean, sign?: string, windows?: CityMesh, plates?: CityPlates, lit = false): VehicleAsset {
   const { section, unit, pantograph, tail } = part;
   const sheet = file.extras as Partial<Sheet>;
-  const shell = new Shell(), glazing = near && !windows ? new Shell() : undefined;
+  const palette = part.level ? serviceInks : inks;
+  const shell = new Shell(palette), glazing = near && !windows ? new Shell(palette) : undefined;
   const model = file.meshes.get(section)!;
   // An open leaf is a piece of its own: it hangs in the light of the car and has no room to light the road with.
   const leaf = section === "door", room = lit && !part.level && !leaf ? cabinRoom(model, sheet.width, sheet.floor) : undefined;
