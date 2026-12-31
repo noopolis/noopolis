@@ -4,6 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { compileSession, findCachedSessionBySource, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
+import { OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject } from "../../worlds/contract/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
@@ -59,6 +60,11 @@ export async function prepareWorldSessionInput(
   );
 }
 
+/** Draws a world's stops where its recording has them, and has the world pane build them again when that changes. */
+function standStops(projectId: string, old: boolean): void {
+  if (setOldStopsProject(projectId, old)) window.dispatchEvent(new CustomEvent(OLD_STOPS_EVENT, { detail: { projectId, old } }));
+}
+
 export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void; firstFrame(target?: HTMLElement | null): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   const waiting = React.useRef<(() => void) | null>(null);
@@ -106,9 +112,11 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
-    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
+    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then(async (input) => {
+      const old = open && await sessionUsesOldStops(world, input.input?.settings.transitStopPoses).catch(() => false);
       if (!open) return;
       if (reset.current === world.id) { input = restartSession(input); reset.current = ""; }
+      standStops(world.id, old);
       played.current = world.id;
       came.current = { from: input.input?.settings.crowdFrom ?? 0, misses };
       setPrepared(input);

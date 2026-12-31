@@ -69,7 +69,7 @@ test("the shut lids of every library body show its own clean skin, one low line 
     clothes(new Mesh(g, material), { value: 1 }, tall, { value: 0 }, eyelids, undefined, metrics);
     assert.equal(material.uniforms["eyelids"], eyelids);
     assert.equal(g.getAttribute("lid")?.count, raw.places.length / 4, id);
-    for (const part of ["shutLid(j.x,p,lidN);", "body(p,lidN,j,weights,P,N)", "vStrand=lid;", "if(lid.x>.99 && lid.y>.99) p=vec3(0.,"]) assert.ok(material.vertexShader.includes(part), `${id}: ${part}`);
+    for (const part of ["shutLid(j.x,p,n);", "body(p,n,j,weights,P,N)", "vStrand=lid;", "if(lid.x>.99 && lid.y>.99) p=vec3(0.,"]) assert.ok(material.vertexShader.includes(part), `${id}: ${part}`);
     assert.ok(material.fragmentShader.includes("if(eyelids>.5 && (vKind==0 || vKind==4)") && material.fragmentShader.includes("if(vKind==4) cover=1.;") && material.fragmentShader.includes("c=mix(c,lid,cover);"), id);
     // Hair that takes the place of a cap must leave the lids alone: painted lashes count as hair in the picture.
     assert.ok(material.fragmentShader.includes("skin=max(skin,cover);"), id);

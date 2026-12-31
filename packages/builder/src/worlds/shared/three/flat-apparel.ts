@@ -115,9 +115,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       p.x=mix(ankle,p.x,.86-.19*toe);
       p.z*=.67;
       p.y=p.y*(1.-.28*toe)+.011*toe;
-    }${shut ? "vec3 lidN=unfold(normal.xy); shutLid(j.x,p,lidN);" : ""}`);
-    if (shut) material.vertexShader = material.vertexShader.replace("body(p,unfold(normal.xy),j", "body(p,lidN,j")
-      .replace("nearBody(p,j,P,N);", "nearBody(p,j,P,N); if(vKind==0 || vKind==4) vStrand=lid;");
+    }${shut ? "shutLid(j.x,p,n);" : ""}`);
+    if (shut) material.vertexShader = material.vertexShader.replace("nearBody(p,j,P,N);", "nearBody(p,j,P,N); if(vKind==0 || vKind==4) vStrand=lid;");
     // These residents are inside the cutaway. Use the same light as the
     // adjacent plaster, even when the missing wall faces the rising sun.
     const home = !!material.uniforms["homeField"];

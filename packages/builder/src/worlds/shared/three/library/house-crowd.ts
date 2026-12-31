@@ -5,7 +5,7 @@ import type { Camera, IUniform, Material, Object3D, WebGLRenderer } from "three"
 import type { AxisView } from "../axis-camera.ts";
 import type { ShadowCaster } from "../sun-shadow-pass.ts";
 import { LibraryCrowd, sharedCorners } from "./crowd.ts";
-import type { Shown } from "./figure.ts";
+import { sitsIn, sizeOf, type Shown } from "./figure.ts";
 import { holding, type Figure, type Library, type PeopleDraws, type Choice } from "./frame.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import type { Clip, PeopleData } from "./pack.ts";
@@ -103,7 +103,7 @@ class HouseCrowd implements PeopleDraws {
       this.show(c, act[i]!, i, seconds, now);
       if (left > 0) this.show(c, was[i]!, i, seconds, before);
       f.x = at[i * 3]!; f.y = at[i * 3 + 1]!; f.z = at[i * 3 + 2]!; f.ahead = ahead[i * 2]!; f.across = ahead[i * 2 + 1]!; f.unit = unit;
-      const [first, corners] = c.person.levels[level]!;
+      const [first, corners] = sizeOf(c.person, level as 1 | 2 | 3, sitsIn(ACTS[act[i]!]!, raised[i]!));
       rows[level - 1]!.add(f, c, c.size, now, left > 0 ? before : now, left > 0 ? left * left * (3 - 2 * left) : 0, first, corners);
     }
     if (this.figures.size > 4 * MOST_CLOSE) this.figures.clear();

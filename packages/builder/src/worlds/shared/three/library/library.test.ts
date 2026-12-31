@@ -47,7 +47,7 @@ it("smooths cloth chroma on ETC1S packs and passes full colour through on UASTC 
   expect(shader.indexOf("clothColour(s.rgb")).toBeGreaterThan(0);
   expect(shader.indexOf("clothColour(s.rgb")).toBeLessThan(shader.indexOf("c*=mix(vec3(1.),vInk"));
   const modern = await readNear((await loadPeopleFile("delegate-1"))!);
-  const legacy = await readNear((await loadPeopleFile("roman-toga-1"))!);
+  const legacy = await readNear((await loadPeopleFile("roman-belted-1"))!);
   expect(modern.clean).toBe(true);
   expect(legacy.clean).toBe(false);
 });

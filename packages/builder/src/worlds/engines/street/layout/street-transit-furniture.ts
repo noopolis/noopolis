@@ -26,11 +26,11 @@ const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressin
 
 // Local +Z faces the stopped vehicle. The pavement at Z=0 in the city
 // stays clear for the queue; the posts stand beside that path.
-function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false, entrance = false): CitySolids {
+function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false, entrance = false, hung = false): CitySolids {
   const style = station ? furnitureStyle(dressing, "station", false) : furnitureStyle(dressing, "stop", false);
   const city = dressing?.furnitureCity;
   const authored = !!city && hasStreetKit("near") && (mode === "bus" || mode === "tram");
-  const key = mode + (entrance ? "/entrance/" : station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style + (authored ? "/kit" : "");
+  const key = mode + (hung ? "/wall/" : entrance ? "/entrance/" : station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style + (authored ? "/kit" : "");
   let cache = models;
   if (dressing) {
     let lettered = boards.get(dressing);
@@ -54,7 +54,14 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   const rail = mode !== "bus" && mode !== "subway", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
   const label = (dressing?.lineName?.(mode) ?? mode).toUpperCase();
   const name = mode === "subway" ? label : label + " STATION";
-  if (entrance) {
+  if (hung) {
+    // A flat plate on a house wall, its lower edge 2.4 m above the pavement: the stop in the colour of the city, the lines below.
+    m.box(0, 1.43, .016, .34, .44, .022, steel);
+    m.box(0, 1.55, .029, .31, .30, .01, accent);
+    m.box(0, 1.67, .035, .24, .095, .008, ivory);
+    for (const x of [-.075, .075]) m.box(x, 1.605, .035, .042, .038, .008, illuminated(ivory));
+    m.box(0, 1.45, .029, .31, .08, .01, ivory);
+  } else if (entrance) {
     if (paris) {
       drawParisMetroEntrance(m, mode, dressing);
     } else {
@@ -282,12 +289,12 @@ export function furnishPlacedStop(
   dressing?: StreetDressing,
 ): StopAnchors {
   const [cx, cz] = center, [nx, nz] = facing, y = walk[1];
-  const station = form === "shelter", poleOnly = form === "pole", entrance = form === "entrance";
+  const station = form === "shelter", poleOnly = form === "pole", entrance = form === "entrance", hung = form === "wall";
   const at = ([u, h, v]: Point3): Point3 => [cx + nx * v * scale + nz * u * scale, y + h * scale, cz + nz * v * scale - nx * u * scale];
-  for (const face of stopModel(mode, station, dressing, poleOnly, entrance).faces) {
+  for (const face of stopModel(mode, station, dressing, poleOnly, entrance, hung).faces) {
     mesh.surface(face.points.map((p) => at([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])), face.paint, id);
   }
-  return { at: at([0, station || entrance ? 2.02 : 1.44, 0]), walk, ride };
+  return { at: at([0, station || entrance ? 2.02 : hung ? 1.6 : 1.44, 0]), walk, ride };
 }
 
 // A track keeps every face whatever its surface: ballast and rails, a canal, or a stone bed with worn cart ruts.

@@ -63,6 +63,8 @@ describe("a full house", () => {
     const canvas = {}, house = houseOf(5), { crowd, frame, there } = await drawn(house, canvas), list = frame();
     const of = crowd as unknown as { crowd: { sizes: { count: number }[]; near: { bodies: Map<string, unknown> } }; rows: { count: number }[] }, single = of.crowd.sizes.reduce((n, s) => n + s.count, 0), rest = of.rows.reduce((n, r) => n + r.count, 0);
     expect(single).toBeLessThanOrEqual(MOST_CLOSE); expect(single).toBeGreaterThan(MOST_CLOSE * .7);
+    const full = (of.crowd.sizes[0] as unknown as { geometry: { attributes: Record<string, { array: Float32Array }> } }).geometry.attributes["personPart"]!.array[0]!;
+    expect(data.persons.map((p) => p.seats![0]![0]), "the largest size sits too").toContain(full);
     expect(of.rows[0]!.count, "the light body").toBeLessThanOrEqual(MOST_NEXT); expect(of.rows[0]!.count).toBeGreaterThan(MOST_NEXT * .7);
     const inPicture = Array.from({ length: N }, (_, i) => i).filter((i) => Math.abs(house.at[i * 3]!) * 700 / -house.at[i * 3 + 2]! < 2000).length;
     expect(single + rest).toBeGreaterThan(inPicture - 60); expect(single + rest).toBeLessThanOrEqual(N);
@@ -72,10 +74,11 @@ describe("a full house", () => {
     crowd.dispose();
   });
   it("gives twelve bodies and twenty people right at the eye their own file", { timeout: 60_000 }, async () => {
-    const { crowd, frame, wait, again } = await drawn(houseOf(2), {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number } } | null> } } }).crowd.near;
+    const { crowd, frame, wait, again } = await drawn(houseOf(2), {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
     for (let i = 0; i < 4000 && near.bodies.size < 12; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     expect(near.bodies.size).toBe(12); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(20);
+    for (const [id, b] of near.bodies) for (let i = 0; i < b!.rows.count; i++) expect(b!.rows.geometry.attributes["personPart"]!.array[i * 3], `${id} knows that they sit`).toBe(1);
     // With a clock that stands still nothing else draws the picture in which a loaded body shows.
     expect(again.count, "asked for more pictures while files came in").toBeGreaterThan(0);
     await new Promise((ok) => setTimeout(ok, 100)); const asked = again.count;
@@ -88,11 +91,12 @@ describe("a full house", () => {
     frame();
     expect(1.75 * 700 / 130).toBeLessThan(CLOSE_PX); expect(of.crowd.sizes.reduce((n, s) => n + s.count, 0)).toBe(0);
     const row = of.rows.find(({ count }) => count)!, clips = data.persons[0]!.clips, one = (): number => row.geometry.attributes["personNow"]!.array[0]!, inside = (clip: string): boolean => one() >= clips[clip]![0] && one() < clips[clip]![0] + clips[clip]![1];
-    expect(inside("sit")).toBe(true);
+    const level = of.rows.indexOf(row) + 1, wears = (): number => row.geometry.attributes["personPart"]!.array[0]!;
+    expect(inside("sit")).toBe(true); expect(data.persons.map((p) => p.seats![level]![0]), "clothes of the seat").toContain(wears());
     up = 4; wait(300); frame(); expect(inside("rise")).toBe(true); const first = one();
     wait(300); frame(); expect(inside("rise")).toBe(true); expect(one()).toBeGreaterThan(first);
     for (let i = 0; i < 4; i++) { wait(300); frame(); }
-    expect(inside("up")).toBe(true);
+    expect(inside("up")).toBe(true); expect(data.persons.map((p) => p.levels[level]![0]), "clothes of who stands").toContain(wears());
     up = 0; wait(300); frame(); expect(inside("rise")).toBe(true);
     crowd.dispose();
   });

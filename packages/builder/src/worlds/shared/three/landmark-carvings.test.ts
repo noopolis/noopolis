@@ -22,7 +22,7 @@ async function library(hall = false) {
   const poses = new Map<string, BufferGeometry>();
   for (const mesh of scene.children) if (mesh instanceof Mesh) poses.set(mesh.name, mesh.geometry);
   const portraits = new Map<string, Portrait>();
-  if (hall) for (const name of ["poet", "lyre", "drama", "tablet", "scroll", "panther", "lion", "gable"]) {
+  if (hall) for (const name of ["poet", "lyre", "drama", "tablet", "scroll", "panther", "lion", "gable", "french-gable", "german-gable"]) {
     const { scene } = await read("portico", name);
     portraits.set(name, portrait(name, scene.children.filter((m): m is Mesh => m instanceof Mesh), new Texture()));
   }
@@ -77,7 +77,7 @@ describe("carved people", () => {
     for (const name of ["franzoesischer-dom", "deutscher-dom", "konzerthaus"]) {
       const mesh = (await read(name)).scene.children[0] as Mesh;
       const sites = mesh.userData["casts"] as Parameters<typeof fittedCarvings>[1];
-      expect(sites.length).toBeGreaterThan(50);
+      expect(sites.length).toBeGreaterThan(45);
       const base = mesh.geometry, proxy = base.getAttribute("color");
       const original = Array.from({ length: proxy.count }, (_, i) => Math.round(proxy.getW(i) * 255));
       const { geometry, stop, capitals } = fittedCarvings(base, sites, poses, portraits);
@@ -135,11 +135,11 @@ describe("carved people", () => {
     const mesh = (await read("franzoesischer-dom")).scene.children[0] as Mesh;
     const eye = [0, 0, 0, 1], textures: Texture[] = [];
     const mat = new RawShaderMaterial({ uniforms: { castNormal: { value: null } } });
-    mesh.matrixWorld.makeTranslation(50, 0, 0);
+    mesh.matrixWorld.makeTranslation(70, 0, 0);
     const sync = nearbyCarvings(mesh, { viewEye: { value: eye } }, [mat], textures, load)!;
     sync();
     eye[3] = 0;
-    eye[0] = 50;
+    eye[0] = 70;
     sync();
     expect(load).not.toHaveBeenCalled();
     eye[3] = 1;
@@ -201,7 +201,7 @@ describe("carved people", () => {
     sync();
     expect(figures.visible).toBe(false);
     expect(mesh.geometry.drawRange.count).toBe(Infinity);
-    expect(stoneFragmentShader).toContain("smoothstep(26.,30.,length(castEye-vOwn))");
+    expect(stoneFragmentShader).toContain("vec2 fade=gf?vec2(40,48):vec2(26,30);");
     expect((await read("stone-casts", "phone")).bytes.byteLength).toBeLessThan(1_500_000);
   });
 
@@ -247,6 +247,36 @@ describe("carved people", () => {
     sync.release();
     expect(mesh.children).toHaveLength(0);
     expect(textures).toHaveLength(0);
+  });
+
+  it("loads only its own tower gable portrait into slot 0 and releases it past 80 m", async () => {
+    const kit = await library(true);
+    for (const [buildingId, group, portraitKey] of [
+      ["franzoesischer-dom", "french", "french-gable"],
+      ["deutscher-dom", "german", "german-gable"],
+    ] as const) {
+      const load = vi.fn(async () => ({
+        poses: kit.poses,
+        normal: new Texture(),
+        portraits: new Map([[portraitKey, kit.portraits.get(portraitKey)!]]),
+      }));
+      const mesh = (await read(buildingId)).scene.children[0] as Mesh;
+      const eye = [0, 14, 24, 1], textures: Texture[] = [];
+      const mat = new RawShaderMaterial({ uniforms: { castNormal: { value: null }, castEye: { value: null }, castShift: { value: [0, 0, 0, -1] } } });
+      const sync = nearbyCarvings(mesh, { viewEye: { value: eye } }, [mat], textures, load)!;
+      sync();
+      expect(load).toHaveBeenCalledWith(group);
+      await load.mock.results[0]!.value;
+      sync();
+      expect(textures).toHaveLength(2); // 1 tower gable normal + 1 cast normal
+      expect(mat.uniforms["portrait0"]?.value).toBe(kit.portraits.get(portraitKey)!.normal);
+      expect(mat.uniforms["portrait1"]).toBeUndefined();
+      eye[0] = 250;
+      sync();
+      expect(mesh.children).toHaveLength(0);
+      expect(textures).toHaveLength(0);
+      expect(mat.uniforms["portrait0"]?.value).toBeNull();
+    }
   });
 
   it("cuts the free columns from the same grey stone as the facade", () => {

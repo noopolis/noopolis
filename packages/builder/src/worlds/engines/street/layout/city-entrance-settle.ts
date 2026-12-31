@@ -41,6 +41,8 @@ export function* settleStationEntrances(
   map: CityMap,
   entrances: readonly DecodedStationEntrance[],
   placed: PlacedStopBox[],
+  /** Off for recordings of older builds, which knew no cycle lanes, barriers, doors or parked cars here. */
+  strict = true,
 ): WorkSteps<Map<string, Point2>> {
   const index = stopClearanceIndex(map);
   const settled = new Map<string, Point2>();
@@ -51,7 +53,7 @@ export function* settleStationEntrances(
     const near = placed.filter((b) => Math.hypot(b.center[0] - ent.at[0], b.center[1] - ent.at[1]) <= ENTRANCE_MAX_SHIFT + 12);
     const clearAt = (at: Point2): PlacedStopBox[] | undefined => {
       const boxes = entranceBoxes(ent, at, ent.id);
-      return boxes.every((box) => localFootprintClear(local, box, near)) ? boxes : undefined;
+      return boxes.every((box) => localFootprintClear(local, box, near, 0.02, 0.02, strict)) ? boxes : undefined;
     };
     let found: { at: Point2; boxes: PlacedStopBox[] } | undefined;
     for (let r = 0; r <= ENTRANCE_MAX_SHIFT && !found; r += STEP) {
