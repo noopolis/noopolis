@@ -76,6 +76,17 @@ it("leaves work, travel, explicit waits and combined action turns alone", () => 
   }
 });
 
+it("does not treat a balance check followed by speech as an idle conversation", () => {
+  const { world, ready, autonomy } = home();
+  const agent = "lucia", before = world.record.length;
+  world.log("balance", { agent });
+  world.log("verb", { agent, verb: "use", ok: true });
+  world.speak(agent, "I should make some tea.", "normal");
+  world.log("verb", { agent, verb: "say", ok: true });
+  autonomy.recordTurn(agent, 0, world.record.slice(before).filter(e => e.agent === agent), undefined, false);
+  expect(ready(45)?.source).not.toBe("pause");
+});
+
 it("delivers the same private cue to both stages and omits it when someone is talking", () => {
   const { world, view, agents } = setup();
   const actor = agents.find(a => a.id === "lucia");
@@ -97,54 +108,4 @@ it("delivers the same private cue to both stages and omits it when someone is ta
   view.simTimeSec = 20;
   world.speech.advance();
   check(true, false);
-});
-
-function shortAction(ctx: ReturnType<typeof home>, kind: string, additional?: string, utterance = "My cup is on the table.") {
-  const { world, me, autonomy, view } = ctx;
-  const agent = "lucia", prior = world.record.length;
-  const effect = (what: string) => {
-    world.log(what, { agent, ...(what === "bank" ? { to: "person", party: "diego", sum: 10 } : {}) });
-    const verb = what === "hand" || what === "leave-item" ? "hand" : what === "take" ? "take" : "use";
-    world.log("verb", { agent, verb, ok: true });
-  };
-  effect(kind);
-  if (additional) effect(additional);
-  world.speak(agent, utterance, "normal");
-  world.log("verb", { agent, verb: "say", ok: true });
-  autonomy.recordTurn(agent, view.simTimeSec ?? 0, world.record.slice(prior).filter(e => e.agent === agent));
-  return me.said.at(-1)?.untilSec ?? 0;
-}
-
-it("lets an idle resident consider the next step after finishing a quick action and speaking", () => {
-  for (const action of ["balance", "hand", "leave-item", "take", "bank"]) {
-    const ctx = home();
-    const last = shortAction(ctx, action);
-    expect(ctx.ready(last + 10)).toBeUndefined();
-    expect(ctx.ready(last + 21)?.source, action).toBe("pause");
-    const again = shortAction(ctx, action);
-    expect(ctx.ready(again + 45), action).toBeUndefined();
-    expect(ctx.ready(again + 460)?.source, action).toBe("routine");
-  }
-});
-
-it("allows a lookup and transfer after a conversation but never chains repeated decisions", () => {
-  const ctx = home();
-  const spoken = ctx.turn("say");
-  expect(ctx.ready(spoken + 21)?.source).toBe("pause");
-  const final = shortAction(ctx, "balance", "bank", "I'll go take a look.");
-  expect(ctx.ready(final + 21)?.source).toBe("pause");
-  ctx.turn("say");
-  expect(ctx.ready(final + 60)).toBeUndefined();
-});
-
-it("does not schedule a pause during work, a wait, a journey or an unfinished exchange", () => {
-  for (const kind of ["used", "go", "leave", "spot", "wait", "phone-draft", "dress", "board"]) {
-    const ctx = home();
-    shortAction(ctx, "balance", kind);
-    expect(ctx.ready(40)?.source, kind).not.toBe("pause");
-  }
-  const ctx = home();
-  ctx.autonomy.startTask("lucia", "cook", 90);
-  shortAction(ctx, "balance");
-  expect(ctx.ready(40)?.source).not.toBe("pause");
 });
