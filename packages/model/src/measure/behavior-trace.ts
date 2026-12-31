@@ -78,7 +78,7 @@ function parseWakeRoom(text: string): string {
 /** Compiles raw world + council records into 5 typed streams (`state`, `sense`, `action`, `mind`, `speech`). */
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
-  const rawEvents = [...rowsOf(input.worldEvents)];
+  const rawEvents = [...rowsOf(input.worldEvents)], sessionStarts: number[] = [];
   const history = commandHistory(), handling = handlingIndex(), trips = tripIndex(rawEvents), beds = trackBedRises();
   const parcels = rawEvents.filter(e => e.kind === "delivery-stock");
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
@@ -124,6 +124,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     }
     const clockBase = min === undefined ? seconds : day + min * 60;
     const tick = finite(ev.tick) ? ev.tick : undefined;
+    if (ev.kind === "session" || (tick !== undefined && lastTick !== undefined && tick < lastTick)) sessionStarts.push(seq);
     if (step && tick !== undefined) {
       if (lastTick === undefined) {
         // Clocks report a whole minute. The first event can be several ticks into the recording.
@@ -306,13 +307,13 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const sec = str(ev.section);
       const seen = inspectedSections.get(agent);
       action.push({
-        t: seconds, seq, clock, agent, verb: "pick", place: evPlace, room: sec, spot: sec,
+        t: seconds, seq, clock, agent, verb: "pick", ...entrySight(ev.sight), place: evPlace, room: sec, spot: sec,
         ...(typeof ev.reservationNote === "string" && { reservation: { note: ev.reservationNote, forAgent: str(ev.forAgent) } }),
         ok: true, result: (ev.reserved ? "collected reserved " : "picked ") + str(ev.item), item: str(ev.item), section: sec, to: "",
         amount: finite(ev.price) ? ev.price : 0, inspectedBeforePick: Boolean(sec && seen?.has(sec.toLowerCase())),
       });
     } else if (agent && (kind === "return-item" || kind === "abandon-basket")) {
-      action.push({ t: seconds, seq, clock, agent, verb: kind, place: evPlace, room: evRoom, spot: evSpot, item: str(ev.item),
+      action.push({ t: seconds, seq, clock, agent, verb: kind, ...entrySight(ev.sight), place: evPlace, room: evRoom, spot: evSpot, item: str(ev.item),
         ...(typeof ev.reserved === "boolean" && { reserved: ev.reserved }), ok: true, result: kind, section: evSpot, to: "", amount: 0, inspectedBeforePick: false });
     } else if (kind === "bank" && agent) {
       const actName = str(ev.action), inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
@@ -388,7 +389,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     ...(parcels.length && { openingDeliveries: readDeliveryStock(parcels) }),
     ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)), laptopStock: inventory.some(e => e.laptops === true),
       sofaBooks: inventory.some(e => e.sofaBooks === true) }),
-    publicSounds, tasks, transfers, handlingSteps: handling.evidence, stockChanges, ...texts, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    publicSounds, tasks, transfers, ...(sessionStarts.length && { sessionStarts }), handlingSteps: handling.evidence, stockChanges, ...texts, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

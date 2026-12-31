@@ -3,6 +3,9 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function shoppingTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string) => T) {
   const { review } = audit;
   return [
+    ...audit.checkout.visibility.unexpected.map(r => pair(r, r.agent + " · unexpected basket reference for " + r.viewer + " · " + r.reason)),
+    ...audit.checkout.visibility.rows.map(r => pair(r, r.agent + " · basket change · " + (r.picked ? "picked " : "returned ") + r.item
+      + " · " + r.viewer + (r.shown === true ? " shown at next decision" : r.shown === false ? " missing at next decision" : " presentation unverified"))),
     ...audit.checkout.selections.filter(s => s.source !== "shopper").map(s => pair(s, s.source === "release"
       ? s.by + " added " + s.item + " to " + s.agent + "’s basket by releasing a reservation"
       : s.agent + " · " + s.item + " in basket · choosing person unverified")),

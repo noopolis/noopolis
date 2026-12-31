@@ -123,6 +123,7 @@ export interface ActionEvent {
   priorMove?: number | null;
   /** A companion request may result in waiting at the door instead of moving. */
   requestedVerb?: "go";
+  sight?: NonNullable<StateEvent["sight"]>;
   reservation?: { note: string; forAgent: string };
   reserved?: boolean;
   checkout?: { counter?: CounterNotice; marks?: boolean; id: string; method: string; party: string; structured: boolean; priced: boolean };
@@ -239,6 +240,8 @@ export interface PublicSound {
 }
 
 export interface BehaviorTrace {
+  /** Event numbers beginning a new session or a rewound clock. */
+  sessionStarts?: number[];
   trips?: TripRow[];
   bedRises?: BedRise[];
   /** Optional matched roles supplied alongside a recording for review. */

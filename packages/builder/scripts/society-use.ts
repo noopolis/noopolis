@@ -1,3 +1,4 @@
+import { basketObservation } from "./society-room-contacts.ts";
 import { sentThisDecision } from "./society-choice-history.ts";
 import { reservationMark, shopName } from "./society-shop-checkout.ts";
 // Using a thing (TOOLS_DESIGN.md section 2, docs/banking.md): the one generic `use` every body goes through. An LLM
@@ -125,7 +126,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       if (me.spot?.trim().toLowerCase() !== "checkout") return "Go to the checkout to collect your reservation.";
       const result = collectHold(shop, agentId, world.nameOf(agentId), said);
       if (result.picked) {
-        world.log("pick", { agent: agentId, place: place.id, section: "checkout", ...reservationMark(world, shop, agentId), item: result.picked.label, price: result.picked.price });
+        world.log("pick", { agent: agentId, place: place.id, section: "checkout", ...reservationMark(world, shop, agentId), item: result.picked.label, price: result.picked.price,
+          ...basketObservation(world, agentId, result.picked.label, "pick") });
         acted(agentId, "collects reserved " + result.picked.label + " at checkout");
       }
       return result.text;

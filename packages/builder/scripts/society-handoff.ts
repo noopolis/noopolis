@@ -1,3 +1,4 @@
+import { basketObservation } from "./society-room-contacts.ts";
 import { freeHands } from "./society-tasks.ts";
 import { canSetDown, offeredThisDecision } from "./society-choice-history.ts";
 import { offerSource } from "./society-offers.ts";
@@ -37,7 +38,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (shop && /^(?:shelf|back|rack|aisle)$/i.test(toRaw)) {
         const res = returnBasketItem(shop, agentId, str(params, "item"), me().spot);
         if (res.ok && res.label) {
-          world.log("return-item", { agent: agentId, place: place?.id, item: res.label, reserved: res.reserved });
+          world.log("return-item", { agent: agentId, place: place?.id, item: res.label, reserved: res.reserved,
+            ...basketObservation(world, agentId, res.label, "return") });
           options.acted(agentId, "puts " + res.label + (res.reserved ? " back behind the till" : " back on the shelf"));
         }
         return res.text;
@@ -164,7 +166,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
           ? collectHold(shop, agentId, world.nameOf(agentId), query) : undefined;
         const picked = hold?.ok ? hold : pickShelfItem(shop, agentId, sec, query, world.minute());
         if (picked.ok && picked.picked) {
-          world.log("pick", { agent: agentId, place: place.id, section: sec.name, ...(hold?.ok && reservationMark(world, shop, agentId)), item: picked.picked.label, price: picked.picked.price });
+          world.log("pick", { agent: agentId, place: place.id, section: sec.name, ...(hold?.ok && reservationMark(world, shop, agentId)), item: picked.picked.label, price: picked.picked.price,
+            ...basketObservation(world, agentId, picked.picked.label, "pick") });
           options.acted(agentId, "picks " + picked.picked.label + " in " + sec.name);
           options.wake(agentId, "browsing");
         }
