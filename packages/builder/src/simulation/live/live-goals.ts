@@ -97,6 +97,7 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
   const component = walkReach(nodes, links, ferryPiers(world.services));
   if (!component.length) return;
   const used = new Set<number>();
+  const entrances = new Map<string, number>();
   for (const place of Object.values(world.places ?? {})) {
     if (typeof place.at === "number") used.add(place.at);
   }
@@ -108,24 +109,27 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
     const target = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor;
     if (!Array.isArray(target) || target.length < 3) continue;
     const [tx = 0, ty = 0, tz = 0] = target;
+    // Flats at the same entrance share one sidewalk exit. A stop may have snapped to
+    // a node beside that door from another street, so proximity alone is insufficient.
+    const door = located.siteId && Array.isArray(located.door) ? JSON.stringify([located.siteId, tx, ty, tz]) : undefined;
+    const shared = door === undefined ? undefined : entrances.get(door);
+    if (shared !== undefined) {
+      place.at = shared;
+      continue;
+    }
     let bestNode: number | undefined, bestDist = Infinity;
-    let sharedDoor: number | undefined, sharedDist = 0.5 ** 2;
     for (const nodeIdx of component) {
+      if (used.has(nodeIdx)) continue;
       const pose = nodes[nodeIdx];
       if (!pose) continue;
       const dx = (pose[0] ?? 0) - tx, dy = (pose[1] ?? 0) - ty, dz = (pose[2] ?? 0) - tz;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (used.has(nodeIdx)) {
-        if (d2 <= sharedDist) { sharedDist = d2; sharedDoor = nodeIdx; }
-      } else if (d2 < bestDist) { bestDist = d2; bestNode = nodeIdx; }
-    }
-    // Flats sharing a door must not gain shortcuts to other points along the sidewalk.
-    if (bestDist > 0.5 ** 2 && sharedDoor !== undefined) {
-      bestNode = sharedDoor;
+      if (d2 < bestDist) { bestDist = d2; bestNode = nodeIdx; }
     }
     if (bestNode !== undefined) {
       place.at = bestNode;
       used.add(bestNode);
+      if (door !== undefined) entrances.set(door, bestNode);
     }
   }
 }

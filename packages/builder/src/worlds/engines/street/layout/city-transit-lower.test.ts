@@ -205,6 +205,9 @@ test("Paris crowd rides multiple real lines at 08:00 rush hour", () => {
   const session = JSON.parse(String(files["live-session.json"])) as {
     transitLines?: Record<string, { ref: string; mode: string }>;
   };
+  const { places } = parseProjectWorld(files, "preview/Simfile").world;
+  assert.ok(typeof places?.["tour-eiffel"]?.at === "number" && typeof places["hub-passy"]?.at === "number");
+  assert.notEqual(places["tour-eiffel"].at, places["hub-passy"].at, "Passy station is a separate walk from the tower entrance");
   const input = sessionInput(files);
   const run = createSession(input);
   const ticksTo800 = Math.round(15 / (input.minutesPerTick ?? 1));
