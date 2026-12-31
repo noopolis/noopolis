@@ -105,6 +105,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
       values: (s: Summary) => [s.continuity.immediateRetries.additionalMoves, s.continuity.immediateRetries.comparableMoves] },
     { title: "New choices in the same tick", note: "Of all extra object or account actions for one person in one tick, how many came from a later model response in the same decision? Check the tick duration. Several objects can move together.",
       values: (s: Summary) => [s.continuity.handlingRounds.newRound, s.continuity.handlingRounds.extra] },
+    { title: "Same display in consecutive responses", note: "Among verified back-to-back balance checks by one person in one decision, how many show identical figures on the same device? Includes later ticks. A recheck can be deliberate.",
+      values: (s: Summary) => [s.continuity.immediateRetries.displays.same, s.continuity.immediateRetries.displays.consecutive] },
     { title: "Repeated balance checks", note: "Successful checks yielding the same result on the same device at the same recorded time. Out of all explicit balance checks.",
       values: (s: Summary) => [s.continuity.immediateRetries.unchanged, s.continuity.immediateRetries.balances] },
     { title: "No decision after leaving work", note: "Moves that interrupted work with a prior prompt and 30s recorded after the walk timer. Counts no further prompt, change of location, task start or specific wait. Conversation while approaching can come earlier.",

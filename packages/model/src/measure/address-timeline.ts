@@ -39,6 +39,8 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
         + (r.laterMatch.newInput ? " · new input in between" : " · no new input recorded") : "")
       + (r.afterCheck ? " · immediately after checking the balance" : "")
       + (r.command === null ? " · no verified matching command" : " · command " + r.command))),
+    ...audit.actions.immediateRetries.displays.filter(r => r.laterTick).map(r => pair(r,
+      r.agent + " · same account display in consecutive responses to one decision · events " + r.first + " and " + r.next)),
     ...audit.actions.immediateRetries.refusals.map(r => pair(r,
       r.agent + " · same refusal · " + r.verb + " with unchanged arguments · events " + r.first + " and " + r.next)),
     ...repeatedWork.rows.map(r => work(r, "brief")),

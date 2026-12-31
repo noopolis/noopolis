@@ -61,7 +61,7 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   expect(await events.locator(".marked time").first().textContent()).toBe("07:20:55");
   await page.locator("#metric").selectOption({ label: "Refused attempts" });
   expect(await page.locator("#compare .value").first().textContent()).toBe("1/1 · 100.0%");
-  for (const label of ["Retries of an open offer", "Repeated balance checks"]) {
+  for (const label of ["Retries of an open offer", "Repeated balance checks", "Same display in consecutive responses"]) {
     await page.locator("#metric").selectOption({ label });
     expect(await page.locator("#compare .value").first().textContent()).toBe("—");
   }
@@ -363,5 +363,30 @@ test("locates a two-person greeting with no explicit recipient and excludes an u
   expect(await page.locator("#compare .value").textContent()).toContain("1/2");
   await page.locator("#query").fill("named alex");
   expect(await page.locator("#lead").textContent()).toContain("different place");
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("finds repeated checks within one decision even after the clock advances", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 810 } });
+  const props = { agent: "clara", thing: "phone" };
+  const trace = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, worldEvents: [
+    { tick: 12, kind: "wake", agent: "clara" },
+    ...[31, 31, 40].flatMap((value, i) => [
+      { ...props, tick: 12 + i, kind: "balance" },
+      { ...props, tick: 12 + i, kind: "verb", verb: "use", params: { thing: "phone", action: "check balance" },
+        ok: true, round: i + 1, result: "Your account holds " + value + "." },
+    ]),
+  ] });
+  const report: TimelineRun = { name: "shop", passed: true, packId: "check", ...observerTimeline(trace),
+    missingEvidence: [], coverage: { checkedRules: 1, totalRules: 1, ratio: 1, noEvidence: [] }, failedGates: [] };
+  await page.setContent(timelineHtml([report]));
+  await page.locator("#metric").selectOption({ label: "Repeated balance checks" }, { timeout: 2500 });
+  expect(await page.locator("#compare .value").textContent()).toContain("0/3");
+  await page.locator("#metric").selectOption({ label: "Same display in consecutive responses" }, { timeout: 2500 });
+  expect(await page.locator("#compare .value").textContent()).toContain("1/2");
+  await page.locator("#query").fill("same account display");
+  expect(await page.locator("#lead").textContent()).toContain("events 3 and 5");
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
 });

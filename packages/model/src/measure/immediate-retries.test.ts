@@ -80,3 +80,38 @@ test("a second accepted movement needs its own time, even after a successful loc
   const wait = { tick: 1, agent: "a", kind: "wait", for: "@someone" };
   expect(get(wait, table, leave).summary).toMatchObject({ acceptedMoves: 1, additionalMoves: 0 });
 });
+
+function display(tick: number, round: number, result = check.result, thing = "phone"): [Record<string, unknown>, Record<string, unknown>] {
+  return [{ kind: "balance", tick, agent: "a", thing },
+    { ...check, tick, round, params: { ...check.params, thing }, result }];
+}
+
+test("a second on the clock cannot hide the same account display in consecutive responses", () => {
+  const wake = { kind: "wake", agent: "a", tick: 1 };
+  const rows = [wake, ...display(1, 3), { ...offer, agent: "b" }, ...display(2, 4), ...display(3, 5)];
+  const report = get(...rows);
+  expect(report.summary.unchanged).toBe(0);
+  expect(report.summary.displays).toEqual({ confirmed: 3, consecutive: 2, same: 2, laterTick: 2, changed: 0 });
+  expect(report.displays).toMatchObject([{ earlier: 1, t: 2, first: 3, next: 6 }, { earlier: 2, t: 3, first: 6, next: 8 }]);
+  expect(JSON.stringify(report.displays)).not.toContain("265");
+  const timeline = observerTimeline(trace(...rows));
+  expect(timeline.pairs.filter(p => p.label.includes("same account display"))).toHaveLength(2);
+  const together = get(...rows.map(e => ({ ...e, tick: 1 })));
+  expect(together.summary.unchanged).toBe(2);
+  expect(together.summary.displays).toMatchObject({ consecutive: 2, same: 2, laterTick: 0 });
+});
+
+test("distinguish a changed display, a fresh look and incomplete evidence from a repeated check", () => {
+  const wake = { kind: "wake", agent: "a", tick: 1 };
+  const start = [wake, ...display(1, 3)];
+  const changed = "Your account holds 265. Your credit card owes 4 of its 100 limit.";
+  expect(get(...start, ...display(2, 4, changed)).summary.displays).toMatchObject({ changed: 1, consecutive: 1, same: 0 });
+  const again = display(2, 4);
+  for (const more of [
+    [wake, ...again], [{ ...wake, kind: "decided" }, ...again], [{ kind: "session" }, ...again], [offer, ...again],
+    [again[1]], [again[0]], [again[0], { ...again[1], ok: false }], [again[0], { ...again[1], ok: undefined }],
+    [again[0], { ...again[1], params: { ...check.params, thing: "ATM" } }], display(2, 4, check.result, "ATM"),
+    display(2, 4, ""), display(2, 4, "Your account holds ..."), display(0, 4), display(2, 3), display(2, 5),
+  ]) expect(get(...start, ...more).summary.displays.consecutive).toBe(0);
+  expect(get(...display(1, 3), ...again).summary.displays.consecutive).toBe(0);
+});
