@@ -270,8 +270,10 @@ export function emitAccidentDepart(
   const [minX, maxX, minZ, maxZ] = bounds;
   for (const unit of state.units.values()) {
     if (unit.done) continue;
-    const car = drivers!.read(unit.spec.id, unit.route.length, true, unit.at);
-    if (!car || car.hidden) continue;
+    const seen = drivers!.read(unit.spec.id, unit.route.length, true, unit.at);
+    if (!seen || seen.hidden) continue;
+    // It follows its lane itself, at an even pace round every corner.
+    const [rx, , rz, rh] = unit.at(seen.dist), car = { ...seen, x: rx - Math.sin(rh) * seen.swerve, z: rz + Math.cos(rh) * seen.swerve, heading: rh };
     const alpha = routeEndFade(unit.route, car.dist, unit.pace);
     if (alpha <= 0) continue;
     if (car.x < minX - 10 || car.x > maxX + 10 || car.z < minZ - 10 || car.z > maxZ + 10) continue;
@@ -288,11 +290,10 @@ export function emitAccidentDepart(
     // Locked at a crossing it is moved aside at once; it is seen to go there only as it rolls.
     let aside = 0;
     if (unit.spec.kind !== "car1") {
-      const [rx, , rz, rh] = unit.at(car.dist), swerve = (car.z - rz) * Math.cos(rh) - (car.x - rx) * Math.sin(rh);
       const most = Math.max(0, car.dist - unit.shownAt) * .3 + Math.max(0, Math.min(.5, tSec - unit.shownSec)) * .3 / U;
-      unit.swerve += Math.max(-most, Math.min(most, swerve - unit.swerve));
+      unit.swerve += Math.max(-most, Math.min(most, car.swerve - unit.swerve));
       unit.shownAt = car.dist; unit.shownSec = tSec;
-      aside = unit.swerve - swerve;
+      aside = unit.swerve - car.swerve;
     }
     const rolled = Math.min(1, Math.max(0, (car.dist - unit.spec.startDist) * U / 7)), still = 1 - rolled * rolled * (3 - 2 * rolled);
     const [ox, oz, oh] = unit.spec.offset ?? [0, 0, 0], heading = car.heading + oh * still;
