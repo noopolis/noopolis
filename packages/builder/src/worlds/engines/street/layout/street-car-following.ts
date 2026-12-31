@@ -1,7 +1,8 @@
 // How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, roomToBend, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
-import type { Drive, DrivenCar, RoadDrivers, RoadSpot, RouteHop } from "./street-drive.ts";
+import type { Drive, DrivenCar, RoadSpot, RouteHop } from "./street-drive.ts";
+import type { RoadDrivers } from "./street-road-drivers.ts";
 import { betweenSteps } from "./street-road-curves.ts";
 import { joinRuns } from "./street-road-widen.ts";
 export type { Drive, DrivenCar, GridBody, RoadDrivers, RoadSpot, RouteHop };
