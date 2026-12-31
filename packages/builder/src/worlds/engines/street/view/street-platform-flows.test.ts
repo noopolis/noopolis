@@ -1,4 +1,4 @@
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
@@ -84,9 +84,11 @@ const STAIR_WAYS: Readonly<Record<string, readonly [number, number]>> = {
 
 it("finds the ways of a full train over the stairs within one picture, the same ways as ever", () => {
   const pose = { ...stop, railSeats: boarding, priorRailSeats: alighting, passengers: boarding, priorPassengers: alighting };
-  const measure = vi.spyOn(Math, "hypot");
+  const hypot = Math.hypot;
+  let distances = 0;
+  Math.hypot = (...sides) => { distances++; return hypot(...sides); };
   try {
-    const found = platformRides(pose, "berlin", map, platforms, 5).filter(ride => ride.access), distances = measure.mock.calls.length;
+    const found = platformRides(pose, "berlin", map, platforms, 5).filter(ride => ride.access);
     expect(found.map(ride => ride.id).sort()).toEqual(Object.keys(STAIR_WAYS).sort());
     for (const { id, access } of found) {
       expect(access!.start, id).toBeCloseTo(STAIR_WAYS[id]![0], 3);
@@ -94,10 +96,10 @@ it("finds the ways of a full train over the stairs within one picture, the same 
     }
     // Counted, not timed: 60,000 distances take a few milliseconds. Building every neighbour's body at each step took 58 million, about a second.
     expect(distances).toBeLessThan(200_000);
-    measure.mockClear();
+    distances = 0;
     expect(platformRides({ ...pose, railSeats: boarding, priorRailSeats: boarding }, "berlin", map, platforms, 5)).toEqual([]);
-    expect(measure, "a stop where nobody changes asks for nothing").not.toHaveBeenCalled();
-  } finally { measure.mockRestore(); }
+    expect(distances, "a stop where nobody changes asks for nothing").toBe(0);
+  } finally { Math.hypot = hypot; }
 });
 
 it("keeps Hauptbahnhof alighters on its drawn landmark deck above the replaced map openings", () => {
