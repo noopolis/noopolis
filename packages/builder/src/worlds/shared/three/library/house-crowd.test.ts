@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { loadPeopleFile } from "./files-node.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import { CLOSE_PX, houseCrowd, MOST_CLOSE, MOST_NEXT } from "./house-crowd.ts";
+import { crowdVertex, shadowVertex } from "./shader.ts";
 import { holding, type Choice } from "./frame.ts";
 import { readNear, readPeople, type PeopleData } from "./pack.ts";
 
@@ -99,5 +100,20 @@ describe("a full house", () => {
     expect(inside("up")).toBe(true); expect(data.persons.map((p) => p.levels[level]![0]), "clothes of who stands").toContain(wears());
     up = 0; wait(300); frame(); expect(inside("rise")).toBe(true);
     crowd.dispose();
+  });
+  it("tells every size how much too low a step is, and nobody who stands", async () => {
+    let up = 0;
+    const far = houseOf(130), near = houseOf(5);
+    for (const [house, single] of [[near, true], [far, false]] as const) {
+      up = 0;
+      const { crowd, frame, wait } = await drawn({ ...house, sink: new Float32Array(N).fill(.15) }, {}, () => up), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[]; crowd: { sizes: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] } };
+      frame();
+      const row = (single ? of.crowd.sizes : of.rows).find(({ count }) => count)!, number = (name: string, at: number): number => row.geometry.attributes[name]!.array[at]!;
+      expect(number("personPart", 2)).toBeCloseTo(.15); expect(number("personAt", 1), "the hips stay on the stone").toBeCloseTo(-.15);
+      up = 4; wait(900); frame(); wait(900); frame();
+      expect(number("personPart", 2)).toBe(0); expect(number("personAt", 1)).toBe(0);
+      crowd.dispose();
+    }
+    for (const shader of [crowdVertex(true), crowdVertex(false, true), shadowVertex(true), shadowVertex(false, true)]) expect(shader).toContain("stretched(P);");
   });
 });

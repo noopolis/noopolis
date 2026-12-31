@@ -21,6 +21,12 @@ const item = (id: string, child = false, more: Partial<RobotBody> = {}): BodyTra
 const split = (outfit: OutfitId, ...items: BodyTraffic[]): ReturnType<typeof splitFigures> => splitFigures(items, .42, looksOf(outfit), undefined, 0, romans.dress);
 
 describe("the streets of the Romans", () => {
+  it("know how much lower than their seat a stone step is", () => {
+    const on = (step?: number): BodyTraffic => item("crowd.1", false, { posture: "seated", rest: { kind: "chair", step } } as never), low = (step?: number): number | undefined => split("tunica-poor", on(step)).figures[0]!.low;
+    const unit = split("tunica-poor", on()).figures[0]!.unit;
+    expect(low(.31 * unit)).toBeCloseTo(.1); expect(low(.46 * unit)).toBe(0); expect(low()).toBeUndefined();
+    expect(splitFigures([on(.31 * unit)], .42, looksOf("tunica-poor")).figures[0]?.low, "a modern city stays as it is").toBeUndefined();
+  });
   it("dress people by their outfit, the same person all day, women as women", () => {
     const { figures, rest } = split("toga", item("crowd.1"), item("crowd.2"), item("marcus"));
     expect(rest).toHaveLength(0);

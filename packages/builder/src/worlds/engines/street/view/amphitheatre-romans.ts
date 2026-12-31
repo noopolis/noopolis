@@ -4,7 +4,7 @@
 import { periodCrowdOutfit } from "@noopolis/model";
 import { renderLook } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import { headsFor, looksFor, romanOf, romansIn, seatRomans, TINTS, type Figure, type House, type RomanLook, type TrafficItem } from "../../../shared/three/index.ts";
+import { headsFor, looksFor, romanOf, romansIn, ROMAN_SEAT, seatRomans, TINTS, type Figure, type House, type RomanLook, type TrafficItem } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
@@ -21,8 +21,6 @@ import { onSandFigure, type Part } from "../three/arena-fighters.ts";
 import { basketOf, type DrawnStands, type Hidden } from "../three/pompeii-stands.ts";
 import { inView } from "./colosseum-romans.ts";
 
-/** How high a body sits over its soles, metres. */
-const SITS = .41;
 /** One in so many men above the first rows keeps the toga his place would allow. */
 const TOGA = .25;
 
@@ -48,7 +46,7 @@ function seatedOf(map: CityMap, b: MapBuilding): Seated {
   const faces = facesOf(placed, headsFor, TINTS, M, AMPHITHEATRE_PLAN.tiers.map(({ id }) => id), AMPHITHEATRE_PLAN.bays);
   const who = order.map((i, k) => {
     const seat = seats[i]!, [x, y, z] = seat.at, { base } = seat, { head, tint } = faces[k]!;
-    place[i] = k; at.set([x, y - seat.step, z], k * 3); ahead.set([Math.cos(seat.heading), Math.sin(seat.heading)], k * 2); sink[k] = SITS / M - seat.step;
+    place[i] = k; at.set([x, y - seat.step, z], k * 3); ahead.set([Math.cos(seat.heading), Math.sin(seat.heading)], k * 2); sink[k] = ROMAN_SEAT / M - seat.step;
     return romanOf(placed[k]!.dress, head, tint, [hash01(base, 11), hash01(base, 12), hash01(base, 14), hash01(base, 15)]);
   });
   let first = 0;
