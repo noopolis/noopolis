@@ -153,7 +153,7 @@ vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
   }
   if(sunEvening.w>0.){
     // Open shade in the evening: a floor sees the cool sky overhead. The sun's side keeps the sky it had until it sets.
-    float open=1.0-smoothstep(0.0,0.35,ndl*litMask)*sunGrade.x;
+    float open=1.0-smoothstep(0.0,0.2,ndl*litMask)*sunGrade.x;
     amb*=mix(sunEvening.xyz,mix(vec3(1.0),vec3(${EVENING_SHADE.floorTint.join(",")}),clamp(N.y,0.0,1.0)*sunEvening.w),open);
   }
   vec3 light=amb+sunColor*(ndl*litMask)+moonColor*mndl*moonMask;

@@ -108,7 +108,8 @@ export const DAYLIGHT_SHADE = {
 } as const;
 
 /** Evening shade in the Detailed look, as street photos show it under a sun 2 to 20 degrees high: walls near grey, floors a
- * little cooler, stones and joints apart. It sets in after four o'clock with the low sun and ends with the dusk. */
+ * little cooler, stones and joints apart. It sets in after four o'clock with the low sun and ends with the dusk. A closed
+ * sky has none of it: that light is grey already. */
 export const EVENING_SHADE = {
   clock: [960, 1065], lowSun: [16, 46], dusk: [1080, 1140],
   /** White balance of open shade, and what a floor adds to it from the sky overhead. */
@@ -332,7 +333,7 @@ export function cityLighting(
   sun.ambient = ambientWithMoon;
   const { clock, lowSun, dusk, hue } = EVENING_SHADE;
   const evening = detailed
-    ? smoothstep(clock[0], clock[1], daylight.minute) * (1 - smoothstep(lowSun[0], lowSun[1], el)) * (1 - smoothstep(dusk[0], dusk[1], daylight.minute))
+    ? smoothstep(clock[0], clock[1], daylight.minute) * (1 - smoothstep(lowSun[0], lowSun[1], el)) * (1 - smoothstep(dusk[0], dusk[1], daylight.minute)) * clearness
     : 0;
   if (evening > 0) {
     sun.evening = evening;

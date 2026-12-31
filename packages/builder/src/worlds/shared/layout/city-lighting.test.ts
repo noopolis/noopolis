@@ -259,4 +259,9 @@ describe("evening shade in the Detailed look", () => {
       }
     }
   });
+
+  test("stays away under a closed sky, whose light is grey already", () => {
+    const { sun } = cityLighting({ minute: 1080, light: daylightLight(1080) }, OVERCAST, AMSTERDAM, "interactive", true);
+    assert.equal(sun!.evening ?? 0, 0);
+  });
 });
