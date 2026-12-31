@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
-import { headingHome, mealClaim } from "./situation-claims.ts";
+import { completedMealToday, headingHome, mealClaim } from "./situation-claims.ts";
 
 const cook = { tick: 5, kind: "used", agent: "j", place: "flat", action: "cook", thing: "stove", taskId: "st", durationSec: 180 };
 const wake = { tick: 17, kind: "wake", agent: "a", text: "Someone is using the stove.", visibleTasks: ["st"] };
@@ -48,4 +48,36 @@ it("requires a household match for going home and preserves an unknown place of 
   expect(headingHome({ ...t, households }).map(r => r.atHome)).toEqual([true, null, false]);
   expect(headingHome(t).every(r => r.atHome === null)).toBe(true);
   expect(observerTimeline({ ...t, households }).pairs.some(p => p.label.includes("already at registered home"))).toBe(true);
+});
+
+it("shows a repeated account of today's lunch, without turning the clock into a rule about when people eat", () => {
+  const first = { ...say, tick: 17, time: "09:25", minute: 565, text: "I made some bread yesterday and we ate it for lunch today." };
+  const replies = trace(first, { ...say, tick: 23, agent: "j", text: "I'll have tea." }, { ...first, tick: 25 },
+    { ...first, tick: 27, agent: "j" }, { ...first, tick: 28, kind: "phone" },
+    { ...first, tick: 89, minute: 566, time: "09:26" });
+  const result = observerTimeline(replies);
+  expect(result.summary.continuity.reportedMeals).toEqual({ spoken: 5, reports: 4, unknownClock: 0,
+    laterMealBeforeNoon: 4, repeatedWithinMinute: 1 });
+  expect(result.pairs.filter(p => p.label.includes("reports lunch today") && p.label.includes("repeated after 8s"))).toHaveLength(1);
+  expect(auditBehavior(replies).review.reportedMeals.rows[1]).toMatchObject({ clock: "09:25:25", beforeNoon: true, repeatAfterSec: 8 });
+});
+
+it("uses the spoken line's own local clock, keeps uncertainties visible and separates an early breakfast", () => {
+  const text = "Today, I already had lunch.";
+  const read = (fields: Record<string, unknown>) => auditBehavior(trace({ ...say, text, ...fields })).review.reportedMeals.rows[0];
+  expect(read({ minute: 719 })).toMatchObject({ beforeNoon: true, review: true });
+  expect(read({ time: "12:00" })).toMatchObject({ beforeNoon: false, review: false });
+  expect(read({ minute: 546, text: "I've eaten breakfast today." })).toMatchObject({ beforeNoon: true, review: false });
+  for (const fields of [{}, { minute: -1 }, { time: "09:70" }, { minute: 680, time: "16:05" }])
+    expect(read(fields)).toMatchObject({ beforeNoon: null, review: false });
+});
+
+it("leaves meal plans, other people's reports, questions and past days out of today's meal reports", () => {
+  expect(completedMealToday("We’ve just finished dinner today.")).toBe("dinner");
+  expect(completedMealToday("Yeah, just the usual. We ate them for lunch today.")).toBe("lunch");
+  for (const line of ["I had lunch yesterday.", "We made lunch today.", "Today we'll have lunch.", "If we had lunch today, would you come?",
+    "Did I eat lunch today?", "She said we had lunch today.", "I haven't eaten lunch today.", "We ate them for lunch.",
+    "Suppose we met and we had lunch today, would that help?", "They said we talked and we had lunch today.",
+    "Today I had no time for lunch.", "I said “I had lunch today.”", "What if I had lunch today?", "We had dinner. Today I worked."])
+    expect(completedMealToday(line), line).toBeUndefined();
 });

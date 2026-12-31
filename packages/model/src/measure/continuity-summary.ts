@@ -68,6 +68,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
       immediateCutShort: immediate.filter(p => !p.first && !p.fullWindow).length },
     headingHome: { claims: review.headingHome.length, alreadyThere: review.headingHome.filter(r => r.atHome).length,
       unknown: review.headingHome.filter(r => r.atHome === null).length },
+    reportedMeals: review.reportedMeals.summary,
     mealReadiness: { claims: audit.portions.readiness.length,
       unknownStock: audit.portions.readiness.filter(r => r.unclaimedUpperBound === null).length,
       noCompletedPreparation: audit.portions.readiness.filter(r => !r.completed).length,

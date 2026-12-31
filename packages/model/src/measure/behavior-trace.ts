@@ -8,7 +8,7 @@ import { observedReflection, observedTiming } from "./decision-pauses.ts";
 import { counterNotice } from "../bundles/counter-notice.ts";
 import { entrySight } from "./room-crossings.ts";
 import { readDeliveryStock } from "./delivery-evidence.ts";
-import { formatClock } from "./trace-clock.ts";
+import { declaredMinute, formatClock } from "./trace-clock.ts";
 import { spokenWords } from "./conversation-timing.ts";
 import { indexHearing } from "./hearing-evidence.ts";
 import { readPortableStock } from "./portable-evidence.ts";
@@ -348,6 +348,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const words = spokenWords(text);
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
+        ...declaredMinute(min, ev.time),
         ...(kind === "say" && recordedWording(text, ev.inputWording)),
         ...(str(ev.zone) && { zone: str(ev.zone) }),
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,

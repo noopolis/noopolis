@@ -61,3 +61,42 @@ export function mealReadiness(trace: BehaviorTrace, errors: readonly { taskId: s
   }
   return rows;
 }
+
+// Narrow English review cue. A meal can be early, and the speaker may be describing time outside the recording.
+export function completedMealToday(text: string): string | undefined {
+  const line = words(text);
+  if (/[“”"]/u.test(line)) return undefined;
+  for (const sentence of line.split(/[.!;]\s+/u)) {
+    if (/\?|\b(?:if|wish|said|says|suppose|imagine|pretend)\b/u.test(sentence)) continue;
+    for (const clause of sentence.split(" and ")) {
+      const actor = /^(today,? )?(?:i|we)(?:'ve| have)? (?:just |already )?/u.exec(clause);
+      if (!actor) continue;
+      const action = /^(?:had|finished|(?:ate|eaten)(?: (?:it|them|that|those|some|one|the leftovers) for)?) /u.exec(clause.slice(actor[0].length));
+      if (!action) continue;
+      const report = /^(breakfast|lunch|dinner|supper)( today)?[.!]?(?:$|, )/u.exec(clause.slice(actor[0].length + action[0].length));
+      if (report && (actor[1] || report[2])) return report[1];
+    }
+  }
+  return undefined;
+}
+
+export function reportedMeals(trace: BehaviorTrace) {
+  const previous = new Map<string, SpeechEvent>();
+  const rows = [];
+  let spoken = 0;
+  for (const s of trace.speech) {
+    if (s.kind !== "say") continue;
+    spoken++;
+    const meal = completedMealToday(s.text);
+    if (!meal) continue;
+    const key = JSON.stringify([s.agent, s.place, words(s.text)]);
+    const prior = previous.get(key);
+    previous.set(key, s);
+    const repeat = prior && s.t >= prior.t && s.t - prior.t <= 60 && Math.floor(prior.t / 86400) === Math.floor(s.t / 86400) ? prior : undefined;
+    const beforeNoon = s.declaredMinute === undefined ? null : s.declaredMinute < 720;
+    rows.push({ agent: s.agent, line: s.line ?? null, meal, clock: s.clock, t: s.t, earlier: repeat?.t ?? s.t,
+      repeatAfterSec: repeat ? s.t - repeat.t : null, beforeNoon, review: beforeNoon === true && meal !== "breakfast" });
+  }
+  return { rows, summary: { spoken, reports: rows.length, unknownClock: rows.filter(r => r.beforeNoon === null).length,
+    laterMealBeforeNoon: rows.filter(r => r.review).length, repeatedWithinMinute: rows.filter(r => r.repeatAfterSec !== null).length } };
+}

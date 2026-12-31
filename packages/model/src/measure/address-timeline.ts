@@ -114,6 +114,9 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + (r.sameWords ? " · same exact words" : "") + (r.band === "unheard" ? " · no recorded listener again" : ""))),
     ...review.headingHome.map(r => pair(r, r.agent + " · heading home · "
       + (r.atHome === null ? "home unknown" : r.atHome ? "already at registered home" : "away from registered home"))),
+    ...review.reportedMeals.rows.map(r => pair(r, r.agent + " · reports " + r.meal + " today"
+      + (r.beforeNoon === null ? " · clock unknown" : r.review ? " · before noon, check context" : "")
+      + (r.repeatAfterSec === null ? "" : " · repeated after " + r.repeatAfterSec + "s"))),
     ...audit.portions.readiness.map(r => pair(r, r.agent + " · " + r.meal + " ready · "
       + (r.unclaimedUpperBound === null ? "prepared stock unknown" : "up to " + r.unclaimedUpperBound + " unclaimed prepared portions")
       + (r.attempts.length ? r.attempts.map(a => " · " + a.agent + " " + a.label + " " + a.status + " " + a.elapsedSec + "s"
