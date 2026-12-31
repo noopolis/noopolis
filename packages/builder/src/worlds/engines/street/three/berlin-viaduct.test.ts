@@ -12,6 +12,9 @@ import { FRAMES, shedFrame, shedHeight, shedLines } from "./berlin-station-shed.
 import { stationRoof } from "./berlin-station-roof.ts";
 import { berlinViaduct } from "./berlin-viaduct.ts";
 import { crossing } from "./berlin-viaduct-runs.ts";
+import { sceneCamera } from "../../../shared/layout/index.ts";
+import { MapTiles } from "../../../shared/three/index.ts";
+import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { RAIL_VIADUCT_DECK_HALF, drawRailViaducts } from "./city-rail-viaduct.ts";
@@ -147,6 +150,30 @@ describe("Berlin's elevated railway in the detailed look", () => {
         if (!pointInRing(at, between) || gap(at, walls[0]) < 0.3 || gap(at, walls[1]) < 0.3) continue;
         expect((Math.min(...points.map((p) => p[1])) - VIADUCT_TRACK_Y) * CITY_UNIT, platform).toBeGreaterThan(Math.min(6.1, vault[0]![1] - 0.5));
       }
+    }
+  });
+
+  it("keeps automatic Berlin overview viaduct triangles at Current level and refines near tiles at HOUSES_FROM", () => {
+    const prevSearch = globalThis.location, prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, "location", { value: { search: "" }, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {}, removeItem() {} }, configurable: true });
+    try {
+      setRenderLook("current"); // clears memoryFallback so empty storage leaves chosenLook() === null -> automatic "detailed"
+      const bd = cityBackdrop(map, new Set()), mt = new MapTiles(bd.tiles, { slice: 10000 });
+      const farCam = sceneCamera(map.core ?? map.bounds, 24, { yaw: 0, tilt: 0.72, zoom: 0.16, orbitPan: { x: 0, y: 0 } }, 390, 844);
+      let far = mt.frame(farCam, 10000, undefined, false, 3_500_000, true);
+      for (let i = 0; i < 12 && mt.pending; i++) far = mt.frame(farCam, 10000, undefined, false, 3_500_000, true);
+      const farFlats = far.tiles.filter((t) => t.level !== 1).reduce((s, t) => s + t.flats / 3, 0);
+      expect(farFlats).toBeLessThan(60_000);
+      const nearCam = sceneCamera([90, 140, -210, -170], 24, { yaw: 0, tilt: 0.65, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
+      let near = mt.frame(nearCam, 10000, undefined, true, 3_500_000, true);
+      for (let i = 0; i < 12; i++) near = mt.frame(nearCam, 10000, undefined, true, 3_500_000, true);
+      const nearViaduct = near.tiles.filter((t) => t.castsShadow);
+      expect(nearViaduct.length).toBeGreaterThan(0);
+      expect(nearViaduct.reduce((s, t) => s + t.flats / 3, 0)).toBeGreaterThan(15_000);
+    } finally {
+      Object.defineProperty(globalThis, "location", { value: prevSearch, configurable: true });
+      Object.defineProperty(globalThis, "localStorage", { value: prevStorage, configurable: true });
     }
   });
 });

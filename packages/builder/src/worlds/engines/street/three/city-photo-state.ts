@@ -139,6 +139,16 @@ export function setPhotoFacadesManifest(city: string, manifest: PhotoFacadesMani
   manifestGeneration++;
 }
 
+/** Releases cached photo-facade manifests and specs for every city other than `keepCity`. */
+export function releasePhotoFacades(keepCity?: string): void {
+  for (const [city, manifest] of [...manifests]) {
+    if (city === keepCity) continue;
+    manifests.delete(city);
+    loading.delete(city);
+    if (manifest) { specs.delete(manifest); restoredByManifest.delete(manifest); }
+  }
+}
+
 /** Builds the cached atlas URL specification for a city once its manifest is loaded. */
 export function photoFacadeSpec(city: string): PhotoFacadeAtlasSpec | undefined {
   if (!hasPhotoFacades(city)) return undefined;

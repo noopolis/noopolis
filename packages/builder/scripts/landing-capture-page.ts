@@ -206,6 +206,21 @@ export async function seekClockToTime(page: Page, targetTime: string): Promise<v
   await setCleanChrome(page, true);
 }
 
+export const landingShotUrl = (origin: string, projectId: string): string =>
+  `${origin}canvas/?project=${encodeURIComponent(projectId)}&quality=high&look=current&capture=landing#world`;
+
+export function captureWorldUrl(
+  origin: string,
+  projectId: string,
+  { look, capture, params: extra = {} }: { readonly look?: string; readonly capture?: string; readonly params?: Readonly<Record<string, string>> } = {},
+): string {
+  const params = new URLSearchParams({ project: projectId, ...(process.env.NOOPOLIS_SWIFTSHADER ? {} : { quality: "high" }) });
+  params.set("look", look ?? "current");
+  if (capture) params.set("capture", capture);
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  return `${origin}canvas/?${params}#world`;
+}
+
 export async function openShotPage(page: Page, origin: string, shot: LandingShot): Promise<void> {
   const project = societyForCity(shot.city, shot);
   const startPose = sampleCameraPath(shot.keyframes, 0);
@@ -237,7 +252,7 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high&capture=landing#world`;
+  const url = landingShotUrl(origin, project.id);
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60000 });

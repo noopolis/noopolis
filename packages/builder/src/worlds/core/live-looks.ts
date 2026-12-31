@@ -3,7 +3,7 @@
 import { ageGroup, bodyLook, bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
 import { presentationByName } from "./given-names.ts";
 import { profileLooks, type ProfileLook } from "./live-presentation.ts";
-import { renderLook } from "./look.ts";
+import { chosenLook, renderLook } from "./look.ts";
 import { skins } from "./skins.ts";
 
 type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer">>;
@@ -28,12 +28,12 @@ export type LiveLooks = BodyLookOf & {
 // than the lookup.
 const LOOKUPS_PER_CHECK = 64;
 
-/** A look resolver that notices body and profile edits (checked a few times a second while it is asked); robots
- * wherever none is chosen. */
-export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
+/** Automatic real maps dress an unspecified crowd as people. A body or mix chosen in the editor wins. */
+export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now(), mapCity?: string): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), called = shown, children: ReadonlySet<string> = new Set(), checked = -Infinity;
   let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
   let lookups = 0;
+  let assigned = new Set<string>();
   const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
   const periodHumansOnly = Boolean(skinChars?.period);
   const hasPerson = periodHumansOnly
@@ -51,6 +51,7 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     const next = stamp();
     if (next !== key) {
       key = next; resolve = bodyLookResolver(project); shown = profileLooks(project.people);
+      if (mapCity) assigned = new Set(project.people.flatMap(p => p.bodyLook ? [p.id] : []));
       // The Detailed look also goes by their name, so an agent is the same person in the street, at home and at the wheel.
       called = profileLooks(project.people, (person) => presentationByName(project.sceneRenderer, person.name));
       children = new Set(project.people.flatMap((p) => ageGroup(p) === "child" ? [p.id] : []));
@@ -60,6 +61,7 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   };
   const looks: LiveLooks = (id) => {
     fresh();
+    if (mapCity && !periodHumansOnly && !project.bodyLooks && !assigned.has(id) && globalThis.location && !chosenLook()) return "person";
     const resolved = resolve ? resolve(id) : "robot";
     return periodHumansOnly && bodyLook(resolved).family === "robots" ? "person" : resolved;
   };

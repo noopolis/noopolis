@@ -3,15 +3,15 @@
 // sized by display quality tier (high: 2048 4-tap PCF + close bodies; medium: 1024 buildings; low: disabled).
 import {
   BasicDepthPacking, Camera, ClampToEdgeWrapping, DataTexture, DepthTexture, DoubleSide, GLSL3, LessEqualDepth, Matrix4, Mesh,
-  MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
+  MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RedFormat, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
   WebGLRenderTarget, type BufferGeometry, type IUniform, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import { cinematicLighting, type ShadowQuality } from "../../core/index.ts";
+import { chosenLook, cinematicLighting, renderLook, type ShadowQuality } from "../../core/index.ts";
 import {
   screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
-import { qualityProfile } from "./quality.ts";
+import { automaticPhone, qualityProfile } from "./quality.ts";
 import { trafficWorldPointShader } from "./shader-chunks.ts";
 
 import { shadowRegion } from "./map-tiles-view.ts";
@@ -56,6 +56,9 @@ void main(){
 
 const TRAFFIC_SHADOW_MAX_ACROSS = 320;
 const SHADOW_MARGIN = 1.06;
+// A phone draws the shadows of what stands still again when the camera leaves the map's margin. Trees and tiles that come
+// into view on a turn wait this long, milliseconds: drawn anew in each frame, the shadows would cost a third of its draws.
+const SHADOW_HOLD = 250;
 
 function shadowSize(tier: ShadowQuality, cinematic = false, maxTex = 2048): number {
   if (tier === "full") return cinematic && maxTex >= 4096 ? 4096 : 2048;
@@ -124,7 +127,8 @@ export class SunShadowPass {
   private depthTexture: DepthTexture | null = null;
   private mapSize = 0;
   private lastKey = "";
-  private hasRendered = false;
+  private covered: { key: string; baseKey: string; lx: number; ly: number; lz: number; minR: number; maxR: number; minU: number; maxU: number; nearL: number; farL: number; span: number } | null = null;
+  private hasRendered = false; private renderedAt = -Infinity;
   private deferred = false;
 
   // `bodies`: the posed bodies' bone matrices (body-draws.ts), so a posed person casts its pose.
@@ -213,19 +217,30 @@ export class SunShadowPass {
       this.deferred = true; return;
     }
     this.ensureTarget(size);
-    const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size, cinematic);
+    const fit = this.fitLightMatrix(view, reach, sun.shadowDirection, size, cinematic);
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
-    u.sunShadowParams.value[2] = !fastShadow && tier === "full" ? 1 : 0;
+    u.sunShadowParams.value[2] = !fastShadow && (tier === "full" || (tier === "medium" && !chosenLook() && renderLook() === "detailed")) ? 1 : 0;
     u.sunShadowMap.value = this.depthTexture!;
 
-    const hasInstanced = casters.some((c) => c.instanced && !c.still) || !!people;
-    const fullKey = `${size}|${viewKey}|${casterSig}`;
-    if (!hasInstanced && fullKey === this.lastKey) return;
+    const phone = automaticPhone(), hasInstanced = casters.some((c) => c.instanced && !c.still) || (!!people && !phone);
+    const baseKey = `${size}|${casterSig}`, fullKey = `${size}|${fit.key}|${casterSig}`, staticKey = `${baseKey}|${fit.sunKey}`;
+    const c = this.covered;
+    const nearSun = c && !chosenLook() && (phone || fit.span > 400) && fit.lx * c.lx + fit.ly * c.ly + fit.lz * c.lz >= 0.99999;
+    const inside = c && this.hasRendered && fit.minR >= c.minR && fit.maxR <= c.maxR && fit.minU >= c.minU && fit.maxU <= c.maxU
+      && fit.reqNearL <= c.nearL && fit.minL >= c.farL && fit.span >= c.span * 0.85;
+    if (!hasInstanced && (fullKey === this.lastKey || inside && (c.key === staticKey || nearSun && c.baseKey === baseKey))) return;
+    if (phone && !hasInstanced && inside && nearSun && performance.now() - this.renderedAt < SHADOW_HOLD) { this.deferred = true; return; }
+    this.renderedAt = performance.now();
     // The projected depth and bias must belong to the texture we actually rendered.
     this.lightMatrix.copy(this.candidate);
-    u.sunShadowParams.value[3] = bias;
+    u.sunShadowParams.value[3] = fit.bias;
     this.lastKey = hasInstanced ? "" : fullKey;
+    this.covered = hasInstanced ? null : {
+      key: staticKey, baseKey, lx: fit.lx, ly: fit.ly, lz: fit.lz,
+      minR: fit.boxMinR, maxR: fit.boxMaxR, minU: fit.boxMinU, maxU: fit.boxMaxU,
+      nearL: fit.nearL, farL: fit.farL, span: fit.span,
+    };
 
     for (let i = 0; i < casters.length; i++) {
       const c = casters[i]!;
@@ -293,29 +308,19 @@ export class SunShadowPass {
     depthTexture.wrapT = ClampToEdgeWrapping;
     this.depthTexture = depthTexture;
     this.target = new WebGLRenderTarget(size, size, {
-      depthBuffer: true,
-      stencilBuffer: false,
-      depthTexture,
-      minFilter: NearestFilter,
-      magFilter: NearestFilter,
+      depthBuffer: true, stencilBuffer: false, depthTexture, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, // Only the depth is read.
     });
-    this.mapSize = size;
-    this.lastKey = "";
+    this.mapSize = size; this.lastKey = ""; this.covered = null;
   }
 
   private releaseTarget(): void {
-    this.depthTexture?.dispose();
-    this.target?.dispose();
-    this.depthTexture = null;
-    this.target = null;
-    this.mapSize = 0;
-    this.lastKey = "";
-    this.hasRendered = false;
-    this.deferred = false;
+    this.depthTexture?.dispose(); this.target?.dispose();
+    this.depthTexture = null; this.target = null; this.mapSize = 0;
+    this.lastKey = ""; this.covered = null; this.hasRendered = false; this.deferred = false;
   }
 
   // Fits a square, texel-snapped orthographic frustum tightly around what is in view, extended up-sun for tall casters.
-  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number, cinematic = false): { bias: number; key: string } {
+  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number, cinematic = false) {
     const lx = shadowDir[0], ly = Math.max(0.11, shadowDir[1]), lz = shadowDir[2];
     const invLen = 1 / Math.hypot(lx, ly, lz);
     const Lx = lx * invLen, Ly = ly * invLen, Lz = lz * invLen;
@@ -339,15 +344,10 @@ export class SunShadowPass {
         const dx = rawX - cx0, dz = rawZ - cz0, dist = Math.hypot(dx, dz);
         const k = dist > maxRadius ? maxRadius / dist : 1;
         const x = cx0 + dx * k, z = cz0 + dz * k;
-        const pr = x * rx + y * ry + z * rz;
-        const pu = x * ux + y * uy + z * uz;
-        const pl = x * Lx + y * Ly + z * Lz;
-        if (pr < minR) minR = pr;
-        if (pr > maxR) maxR = pr;
-        if (pu < minU) minU = pu;
-        if (pu > maxU) maxU = pu;
-        if (pl < minL) minL = pl;
-        if (pl > maxL) maxL = pl;
+        const pr = x * rx + y * ry + z * rz, pu = x * ux + y * uy + z * uz, pl = x * Lx + y * Ly + z * Lz;
+        if (pr < minR) minR = pr; if (pr > maxR) maxR = pr;
+        if (pu < minU) minU = pu; if (pu > maxU) maxU = pu;
+        if (pl < minL) minL = pl; if (pl > maxL) maxL = pl;
       }
     }
 
@@ -357,9 +357,9 @@ export class SunShadowPass {
     const cy = Math.round(((minU + maxU) * 0.5) / texel) * texel;
 
     // Extend near plane toward sun so tall buildings up-sun still cast shadows into the viewport.
-    const upSunExtend = Math.min(reach, ceiling / Ly + 36);
-    const nearL = maxL + upSunExtend;
-    const farL = minL - 12;
+    const reqNearL = maxL + Math.min(reach, ceiling / Ly);
+    const nearL = maxL + Math.min(reach, ceiling / Ly + 36);
+    const farL = minL - (!chosenLook() && span > 400 ? Math.max(12, span * 0.03) : 12);
     const depth = Math.max(24, nearL - farL);
     const cz = (nearL + farL) * 0.5;
 
@@ -372,15 +372,17 @@ export class SunShadowPass {
     );
 
     const worldBias = cinematic ? Math.max(0.025, Math.min(0.4, texel * 0.72)) : Math.max(0.06, Math.min(0.6, texel * 0.9));
-    const key = `${Math.round(cx * 10)},${Math.round(cy * 10)},${Math.round(span * 10)},${Math.round(depth * 10)},${Lx.toFixed(4)},${Ly.toFixed(4)},${Lz.toFixed(4)}`;
-    return { bias: worldBias / depth, key };
+    const sunKey = `${Lx.toFixed(4)},${Ly.toFixed(4)},${Lz.toFixed(4)}`;
+    const key = `${Math.round(cx * 10)},${Math.round(cy * 10)},${Math.round(span * 10)},${Math.round(depth * 10)},${sunKey}`;
+    return {
+      bias: worldBias / depth, key, sunKey, lx: Lx, ly: Ly, lz: Lz, minR, maxR, minU, maxU, minL, reqNearL, nearL, farL, span,
+      boxMinR: cx - span * 0.5, boxMaxR: cx + span * 0.5, boxMinU: cy - span * 0.5, boxMaxU: cy + span * 0.5,
+    };
   }
 }
 
 function copy3(target: number[], src: Vec3): void {
-  target[0] = src[0];
-  target[1] = src[1];
-  target[2] = src[2];
+  target[0] = src[0]; target[1] = src[1]; target[2] = src[2];
 }
 
 // The light has an orthographic projection. Reject only a box wholly

@@ -8,7 +8,7 @@ import { APART, Cast } from "./cast.ts";
 import { choose, MOST_SKIN, packInk } from "./choice.ts";
 import { BUFFER, grown, FULL_PX, LibraryCrowd, LIGHT_PX, MOST_ALL, MOST_BYTES, MOST_FULL, MOST_LIGHT, NEAR_PX, tallOn } from "./crowd.ts";
 import { clipOf, Motions, showClip } from "./figure.ts";
-import { holding, type Figure } from "./frame.ts";
+import { holding, onLibraryLoaded, type Figure } from "./frame.ts";
 import { loadPeopleFile } from "./files-node.ts";
 import { HELD, KEPT, MOST_NEAR } from "./near.ts";
 import { BONES, readNear, readPeople, type PeopleData } from "./pack.ts";
@@ -312,5 +312,48 @@ describe("a city of any size", () => {
     clock.mockRestore();
     expect(crowd.near.bodies.size).toBe(0);
     crowd.dispose();
+  });
+  it("keeps requesting a frame through an empty promotion round, notifies on arrival, and settles on failure", async () => {
+    const repaints: number[] = [];
+    const stop = onLibraryLoaded(() => repaints.push(repaints.length));
+    try {
+      let resolveOpen!: () => void;
+      const gate = new Promise<void>((r) => { resolveOpen = r; });
+      const slowReader = { dispose() {}, open: async (bytes: Uint8Array) => { await gate; return reader.open(bytes); } };
+      let resolveBuild!: () => void;
+      const buildGate = new Promise<void>((r) => { resolveBuild = r; });
+      const canvas = {};
+      const crowd = new LibraryCrowd(data, {}, { compileAsync: () => buildGate, domElement: canvas } as unknown as WebGLRenderer, {} as Camera, slowReader);
+      expect(crowd.waiting()).toBe(true);
+      expect(crowd.emit([], eye(900), 1, [], null)).toBe(true);
+      expect(holding.has(canvas)).toBe(false);
+      resolveOpen(); resolveBuild();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(repaints.length).toBeGreaterThan(0);
+      const before = repaints.length;
+      // Promotion on an empty first frame must keep requesting one more paint so splitFigures runs with holding set.
+      expect(crowd.emit([], eye(900), 1, [], null)).toBe(true);
+      expect(holding.has(canvas)).toBe(true);
+      expect(repaints.length).toBeGreaterThan(before);
+      expect(crowd.waiting()).toBe(false);
+      // Subsequent empty frame after promotion is idle.
+      expect(crowd.emit([], eye(900), 1, [], null)).toBe(false);
+      crowd.dispose();
+
+      // Permanent failure must not mark ready or loop forever.
+      const failCanvas = {};
+      const failReader = { dispose() {}, open: () => Promise.reject(new Error("decode failed")) };
+      const failed = new LibraryCrowd(data, {}, { compileAsync: () => Promise.resolve(), domElement: failCanvas } as unknown as WebGLRenderer, {} as Camera, failReader);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(holding.has(failCanvas)).toBe(false);
+      expect(failed.waiting()).toBe(false);
+      expect(failed.emit([], eye(900), 1, [], null)).toBe(false);
+      failed.dispose();
+    } finally { stop(); }
+  });
+
+  it("slices picture and zones buffers so readPeople does not retain the raw people.bin ArrayBuffer", () => {
+    expect(data.picture.buffer.byteLength).toBe(data.picture.byteLength);
+    expect(data.zones.buffer.byteLength).toBe(data.zones.byteLength);
   });
 });

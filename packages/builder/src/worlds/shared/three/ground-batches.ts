@@ -95,6 +95,10 @@ class Page {
     if (left && left.start + left.count === start) left.count += space.count;
     else this.free.splice(i, 0, space);
   }
+
+  get empty(): boolean {
+    return this.free.length === 1 && this.free[0]!.start === 0 && this.free[0]!.count === this.capacity;
+  }
 }
 
 export class GroundBatches {
@@ -140,6 +144,11 @@ export class GroundBatches {
     if (!held) return;
     held.page.drop(tile, held.start);
     this.offsets.delete(tile);
+    if (held.page.empty) {
+      held.page.geometry.dispose();
+      const idx = this.pages.indexOf(held.page);
+      if (idx >= 0) this.pages.splice(idx, 1);
+    }
   }
 
   begin(): void { this.used = 0; this.active = null; }

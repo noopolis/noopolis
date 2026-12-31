@@ -288,3 +288,102 @@ test("cached static depth is always sampled with the same projection that wrote 
   assert.ok(drawn.equals(pass.uniforms.sunLightMatrix.value), "no depth drift within a cache cell");
   pass.dispose();
 });
+
+test("reuses static shadow map across small yaw sway inside the covered frustum and re-renders on zoom-in", () => {
+  pinQuality("medium");
+  const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+  const sun = clearDawnSun(), casters = [makeCaster()];
+  const yawed = (yaw: number, scale = 0.25): AxisView => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(0.72), st = Math.sin(0.72);
+    return { w: 390, h: 844, scale, ox: 195, oy: 422, right: [c, 0, -s], down: [s * st, -ct, c * st], front: [s * ct, st, c * ct] };
+  };
+  pass.render(sun, yawed(0), 2000, casters, "city");
+  assert.equal(stub.renders, 1);
+  const drawn = pass.uniforms.sunLightMatrix.value.clone();
+  for (let i = 1; i <= 10; i++) pass.render(sun, yawed(0.03 * Math.sin(i / 3)), 2000, casters, "city");
+  assert.equal(stub.renders, 1, "gentle yaw sway within the shadow margin reuses the static shadow map");
+  assert.ok(drawn.equals(pass.uniforms.sunLightMatrix.value));
+  pass.render(sun, yawed(0, 1.5), 2000, casters, "city");
+  assert.equal(stub.renders, 2, "zooming in tightens and re-renders the shadow map");
+  pass.dispose();
+});
+
+test("reuses overview shadow map across sub-texel live sun drift when look is automatic, not when pinned", () => {
+  pinQuality("medium");
+  const prevLoc = globalThis.location, prevStor = globalThis.localStorage;
+  const view = makeView(0.25, 390, 844), sun = clearDawnSun(), casters = [makeCaster()];
+  const [dx, dy, dz] = sun.shadowDirection;
+  const drifted = { ...sun, shadowDirection: [dx + 0.002, dy, dz - 0.002] as [number, number, number] };
+  try {
+    Object.defineProperty(globalThis, "location", { value: { search: "" }, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {}, removeItem() {} }, configurable: true });
+    const autoStub = makeStubRenderer(), autoPass = new SunShadowPass(autoStub.renderer);
+    autoPass.render(sun, view, 2000, casters, "city");
+    autoPass.render(drifted, view, 2000, casters, "city");
+    assert.equal(autoStub.renders, 1, "automatic overview ignores sub-texel live sun drift");
+    autoPass.dispose();
+
+    Object.defineProperty(globalThis, "location", { value: { search: "?look=current" }, configurable: true });
+    const pinStub = makeStubRenderer(), pinPass = new SunShadowPass(pinStub.renderer);
+    pinPass.render(sun, view, 2000, casters, "city");
+    pinPass.render(drifted, view, 2000, casters, "city");
+    assert.equal(pinStub.renders, 2, "pinned look re-renders on any sun angle change");
+    pinPass.dispose();
+  } finally {
+    Object.defineProperty(globalThis, "location", { value: prevLoc, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: prevStor, configurable: true });
+  }
+});
+
+test("automatic phone medium tier keeps soft PCF shadow filtering at medium shadow map size", () => {
+  pinQuality("medium");
+  const prevLoc = globalThis.location, prevStor = globalThis.localStorage;
+  const view = makeView(8, 390, 844), sun = clearDawnSun(), casters = [makeCaster()];
+  try {
+    Object.defineProperty(globalThis, "location", { value: { search: "" }, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {}, removeItem() {} }, configurable: true });
+    const autoStub = makeStubRenderer(), autoPass = new SunShadowPass(autoStub.renderer);
+    autoPass.render(sun, view, 200, casters, "phone-auto");
+    assert.equal(autoStub.lastTarget?.width, 1024);
+    assert.equal(autoPass.uniforms.sunShadowParams.value[2], 1, "automatic medium tier keeps soft PCF shadow filter");
+    autoPass.dispose();
+
+    Object.defineProperty(globalThis, "location", { value: { search: "?look=current" }, configurable: true });
+    const curStub = makeStubRenderer(), curPass = new SunShadowPass(curStub.renderer);
+    curPass.render(sun, view, 200, casters, "phone-current");
+    assert.equal(curStub.lastTarget?.width, 1024);
+    assert.equal(curPass.uniforms.sunShadowParams.value[2], 0, "explicit current look on medium tier keeps single-tap shadows");
+    curPass.dispose();
+  } finally {
+    Object.defineProperty(globalThis, "location", { value: prevLoc, configurable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: prevStor, configurable: true });
+  }
+});
+
+test("a phone that turns on the street draws the shadows of still things a few times a second, not in each frame", () => {
+  const view = (yaw: number): AxisView => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(0.72), st = Math.sin(0.72);
+    return { w: 390, h: 844, scale: 3, ox: 195, oy: 422, right: [c, 0, -s], down: [s * st, -ct, c * st], front: [s * ct, st, c * ct] };
+  };
+  const sun = clearDawnSun(), casters = [makeCaster()];
+  let now = 1000;
+  vi.stubGlobal("location", { search: "" }); vi.stubGlobal("localStorage", { getItem: () => null, setItem() {}, removeItem() {} });
+  vi.stubGlobal("innerWidth", 390); vi.stubGlobal("navigator", { maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8 });
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  pinQuality("medium");
+  const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+  try {
+    // Trees come into view and leave it on the turn, so that the casters change in each of the 60 frames of a second.
+    for (let i = 0; i < 60; i++, now += 1000 / 60) pass.render(sun, view(0.002 * Math.sin(i / 3)), 200, casters, "street" + i);
+    assert.ok(stub.renders >= 3 && stub.renders <= 5, `${stub.renders} draws of the map`);
+    assert.ok(pass.pending(), "what came into view last is still drawn when the camera rests");
+    now += 300;
+    pass.render(sun, view(0), 200, casters, "street59");
+    pass.render(sun, view(0), 200, casters, "street59");
+    assert.ok(!pass.pending());
+    vi.stubGlobal("innerWidth", 1440); vi.stubGlobal("navigator", { maxTouchPoints: 0 });
+    const before = stub.renders;
+    for (let i = 0; i < 10; i++) pass.render(sun, view(0), 200, casters, "desk" + i);
+    assert.equal(stub.renders - before, 10, "a computer draws each change at once");
+  } finally { pass.dispose(); clock.mockRestore(); pinQuality(null); vi.unstubAllGlobals(); }
+});

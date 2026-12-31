@@ -4,10 +4,11 @@
 import { pedalAngle } from "./pedals.ts";
 import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group, InstancedBufferGeometry, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type Camera, type IUniform, type Object3D, type WebGLRenderer } from "three";
 import type { AxisView } from "../axis-camera.ts";
+import { automaticPhone, strained } from "../quality.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
 import { clipOf, Motions, onRide, showClip, sitsIn, sitting, sizeOf, type Shown } from "./figure.ts";
-import { holding, type Figure, type Choice } from "./frame.ts";
+import { holding, notifyLibrary, type Figure, type Choice } from "./frame.ts";
 import { LiveFrames } from "./live.ts";
 import { NearPeople } from "./near.ts";
 import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
@@ -26,6 +27,8 @@ export const MOST_FULL = 48, MOST_LIGHT = 600, MOST_ALL = 24_000;
 export const MOST_BYTES = 80e6;
 /** How tall the smallest are drawn from above, CSS pixels. */
 const SEEN_PX = 8;
+/** How many near bodies a phone holds, and how many stand there at once: the nearest first, as everywhere. */
+export const PHONE_NEAR = [3, 14] as const;
 /** Kinds of arms drawn at once, and how many bear them. */
 const ARMS = [4, 64] as const;
 
@@ -75,13 +78,14 @@ export class LibraryCrowd {
   readonly near: NearPeople; private readonly arms: NearPeople; private readonly live: LiveFrames;
   private readonly data: PeopleData; private readonly seenOnly: boolean;
   private readonly shown: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
-  private built = false; private ready = false; private lastPx = -1; private lastGrown = 1;
+  private built = false; private failed = false; private ready = false; private lastPx = -1; private lastGrown = 1;
 
   constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer), near?: readonly [held: number, most: number, inPicture?: boolean]) {
     // Compiles what a mesh draws with, beside the page's own work.
     const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
-    this.textures = peopleTextures(data, reader);
+    const phone = automaticPhone();
+    this.textures = peopleTextures(data, reader, notifyLibrary, phone);
     const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
     const solid = (seats: boolean): RawShaderMaterial => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false, seats), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
@@ -100,12 +104,12 @@ export class LibraryCrowd {
       uniforms: { eyeDepth: city["eyeDepth"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
     this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
-    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near); this.seenOnly = !!near?.[2];
+    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near ?? (phone ? PHONE_NEAR : undefined)); this.seenOnly = !!near?.[2];
     this.arms = new NearPeople(own.motionMap, city, build, reader, data.joints, ARMS);
     this.live = new LiveFrames(data, this.textures.motion);
     const all = new Group();
     all.add(this.sizes[0]!.mesh.clone(), this.sizes[1]!.mesh.clone(), ...this.shades.map((m) => new Mesh(this.under.geometry, m)), ...this.spots.map((m) => m.clone()));
-    void build(all).then(() => { this.built = true; }, () => { this.built = true; });
+    void build(all).then(() => { this.built = true; notifyLibrary(); }, () => { this.failed = true; notifyLibrary(); });
   }
 
   /** The person an id is, the same all day. */
@@ -114,8 +118,10 @@ export class LibraryCrowd {
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */
   emit(figures: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: ShadowCaster[] | null): boolean {
-    if (!this.ready && this.built && this.textures.ready()) { this.ready = true; holding.set(this.canvas, this.data); }
-    if (!figures.length) return !this.ready;
+    const failed = this.failed || this.textures.failed();
+    const promoted = !this.ready && !failed && this.built && this.textures.ready();
+    if (promoted) { this.ready = true; holding.set(this.canvas, this.data); notifyLibrary(); }
+    if (!figures.length) return promoted || (!this.ready && !failed);
     const clock = performance.now() / 1000, above = view.front[1], { things } = this.data;
     for (const rows of this.rows()) rows.begin();
     this.near.begin(view); this.arms.begin(view); this.live.begin();
@@ -129,6 +135,7 @@ export class LibraryCrowd {
       if (px >= LIGHT_PX) large.push({ f, px }); else this.smallest(f, px, above, seconds);
     }
     // The nearest first: they take the larger bodies until those are given out.
+    const plain = strained();
     const { had } = this, has = new Map<string, 1 | 2>(), kept = (id: string, body: 1 | 2): number => (had.get(id) ?? 0) >= body ? BUFFER : 1;
     large.sort((a, b) => b.px * kept(b.f.id, 1) - a.px * kept(a.f.id, 1));
     this.cast.settle(large.slice(0, MOST_LIGHT).filter(({ f }) => !f.wears).map(({ f }) => f));
@@ -139,7 +146,7 @@ export class LibraryCrowd {
       if (!onRide(f.act) && !own) this.under.add(f, c, size, now, before, left, 0, 0); // no foot on the ground
       for (const [bone, held] of [[HAND, now.hand], [BACK, now.back]] as readonly [number, Held | undefined][])
         if (held) this.things.add(f, c, size, now, before, 0, ...things[held[0]]!, bone, held[2]);
-      if (px * kept(f.id, 2) >= NEAR_PX && (!this.seenOnly || inPicture(view, f)) && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
+      if (!plain && px * kept(f.id, 2) >= NEAR_PX && (!this.seenOnly || inPicture(view, f)) && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
       const level = px * kept(f.id, 1) >= FULL_PX * BUFFER && this.sizes[0]!.count < MOST_FULL ? 0 : 1;
       if (!level) has.set(f.id, 1);
       this.sizes[level]!.add(f, c, size, now, before, left, ...sizeOf(c.person, level, sitting(now, before, left)));
@@ -163,7 +170,7 @@ export class LibraryCrowd {
     return large.length > 0;
   }
 
-  waiting(): boolean { return !this.ready || this.near.waiting() || this.arms.waiting(); }
+  waiting(): boolean { return !(this.ready || this.failed || this.textures.failed()) || this.near.waiting() || this.arms.waiting(); }
 
   /** What somebody a scene has posed bears: one body for all sizes of theirs. */
   private bear(f: Figure, size: number): void {

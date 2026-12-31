@@ -1,5 +1,5 @@
 import { clampTilt, type Society } from "@noopolis/model";
-import type { WorldPoint } from "../../../core/index.ts";
+import { measuringZoom, type WorldPoint } from "../../../core/index.ts";
 import type { SceneCamera, NavigatedDistrict } from "../../../shared/layout/index.ts";
 import { levelHeightAt, steppedZoom } from "../../../shared/layout/index.ts";
 import { zoomAt } from "../../../shared/three/index.ts";
@@ -257,7 +257,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
       ui.orbitPan = { ...still };
     }
     if (typeof pose.captureFov === "number" && pose.captureFov >= (realDoral(city.mapCity) ? 8 : 25) && pose.captureFov <= 85 &&
-      new URLSearchParams(location.search).get("capture") === "landing") {
+      (new URLSearchParams(location.search).get("capture") === "landing" || measuringZoom())) {
       ui.captureFov = pose.captureFov;
       if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) {
         const maxTilt = pose.captureFov <= 16 ? 1.57 : 0.92; // a long lens looks straight down
