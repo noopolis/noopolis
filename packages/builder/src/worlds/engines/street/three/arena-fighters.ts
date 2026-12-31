@@ -11,7 +11,8 @@ type P = readonly [x: number, y: number, z: number];
 export type Part = "murmillo" | "thraex" | "umpire" | "horn";
 /** The file of what each bears (files/roman-arms-<n>.bin, from 0), and what they wear. */
 const BEARS: Record<Part, number> = { murmillo: 3, thraex: 4, umpire: 5, horn: 2 }, WEARS: Record<Part, RomanLook> = { murmillo: "murmillo", thraex: "thraex", umpire: "linen", horn: "poor" };
-const HELMET = 0, SHIELD = 1, SWORD = 2, ANKLE = .087, CHANGE = .4;
+/** Bones of what they bear; the belt hangs on hips and loins, whose own places the shield and the sword take. */
+const HELMET = 0, SHIELD = 1, SWORD = 2, BELT = 14, ANKLE = .087, CHANGE = .4;
 /** The head on the body the greaves and the arm guard were made for. */
 const FITTED = 1, YOUNG = TINTS / 2;
 
@@ -74,6 +75,7 @@ function armed(body: Puppet, borne: Float32Array, part: "murmillo" | "thraex", f
   const right = unitVector([face[2], 0, -face[0]]), grip: P = [shield[0] - face[0] * .055, shield[1], shield[2] - face[2] * .055];
   body.grip("left", grip, right, DOWN, [.9, -.7, -.5], .014); body.grip("right", fist, way, palm, pole, .015);
   borne.set(body.pose);
+  borne.set(body.pose.subarray(8, 24), BELT * 8);
   setBone(borne, SHIELD, turnOnto(right, unitVector(crossed(face, right)), face), shield);
   held(borne, SWORD, fist, way, [0, -way[2], way[1]]);
   body.crown(borne, HELMET, ON_HEAD);
