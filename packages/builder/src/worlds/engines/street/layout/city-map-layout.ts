@@ -16,6 +16,7 @@ import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { groundSurfaceY } from "./city-ground-level.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { windowColumns } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
@@ -42,20 +43,10 @@ const drivable = new Set(["main", "street", "service"]);
 
 // A place's spot on the map: its site, door, curb and ride, and its floors, planned on first read.
 export interface PlacedSite {
-  site: MapSite;
-  flats?: Flat[] | undefined;
-  centre: Point2;
-  face: { at: Point2; normal: Point2 };
-  entrance: Point3;
-  curb: Point2;
-  ride?: Point2 | undefined;
-  stay?: Point2 | undefined;
-  // An open place's standing spots around its stay (city-map-square-spots.ts).
-  rest?: Point3[] | undefined;
-  plan: StreetBuilding["plan"];
-  footprint?: LazyFootprint<StreetRoom> | undefined;
-  // What a home's interior is dressed in.
-  finish?: InteriorFinish | undefined;
+  site: MapSite; flats?: Flat[] | undefined; centre: Point2; face: { at: Point2; normal: Point2 };
+  entrance: Point3; curb: Point2; ride?: Point2 | undefined; stay?: Point2 | undefined;
+  rest?: Point3[] | undefined; plan: StreetBuilding["plan"];
+  footprint?: LazyFootprint<StreetRoom> | undefined; finish?: InteriorFinish | undefined;
 }
 
 // Everything a design's map layout works out that no drawing changes: the sites, doors, networks and floors.
@@ -276,14 +267,16 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const face = nearestOnRing(service?.door ?? houseDoor ?? (customRing ? entry : undefined) ?? curb.at, customRing ?? ring);
     const outward = site.cover ? -1 : 1;
     const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
-    const doorLift = !map.hasTerrain ? 0 : (landmark?.raisedDoor ? Math.max(site.building!.base, map.groundOffset(doorAt[0], doorAt[1])) : map.groundOffset(doorAt[0], doorAt[1])) + 0.06;
-    const entrance: Point3 = [doorAt[0], WALK_Y + doorLift, doorAt[1]];
+    const doorY = !map.hasTerrain ? WALK_Y
+      : landmark?.raisedDoor ? WALK_Y + Math.max(site.building!.base, map.groundOffset(doorAt[0], doorAt[1])) + 0.06
+      : groundSurfaceY(map, doorAt[0], doorAt[1]);
+    const entrance: Point3 = [doorAt[0], doorY, doorAt[1]];
     const courtyard = site.building?.rings[1];
     const stay = service?.stand ?? (place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined);
-    const lift = (at: Point2): number => (map.hasTerrain ? map.groundOffset(at[0], at[1]) + 0.06 : 0);
-    const stayLift = service ? site.building!.base + service.sill + .01 : stay ? lift(stay) : 0;
+    const groundY = (at: Point2): number => (map.hasTerrain ? groundSurfaceY(map, at[0], at[1]) : WALK_Y);
+    const stayY = service ? WALK_Y + site.building!.base + service.sill + .01 : stay ? groundY(stay) : WALK_Y;
     const spots = stay && !service ? openGroundSpots(courtyard ?? ring, stay, doorAt, PEOPLE_SCALE) : [];
-    const rest = spots.map((at): Point3 => [at[0], WALK_Y + lift(at), at[1]]);
+    const rest = spots.map((at): Point3 => [at[0], groundY(at), at[1]]);
     const ride = pinRoad(curb.at);
     if (site.building) {
       skip.push(site.building.index, ...site.building.parts ?? []);
@@ -292,7 +285,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     }
     const grid = site.building && homeSite(place) ? footprintGrid(homeShape(site.building, place.kind, face.at, map)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(rest.length && { rest }), ...(grid && { grid }) });
-    for (const unit of [place, ...flats.get(place.id)?.map(f => f.place) ?? []]) doors.push({ id: unit.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
+    for (const unit of [place, ...flats.get(place.id)?.map(f => f.place) ?? []]) doors.push({ id: unit.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3 }),
       ...(rest.length && { rest }) });
   }
 
@@ -343,8 +336,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     });
   }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
-  const gateLift = map.hasTerrain ? map.groundOffset(gateCurb.at[0], gateCurb.at[1]) + 0.06 : 0;
-  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y + gateLift, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
+  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], map.hasTerrain ? groundSurfaceY(map, gateCurb.at[0], gateCurb.at[1]) : WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const network = mapNetwork({
     id: project.id, ways, rideWays, doors, stops, piers, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }), ...(transport.drive && { driveBetweenDoors: true }),
     ...(map.hasTerrain && { elevAt: map.groundOffset }),

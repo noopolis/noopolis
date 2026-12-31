@@ -74,6 +74,34 @@ it("uses the mapped stair flight in both directions with clearance from its cent
   }
 });
 
+// Who takes the stairs at Friedrichstrasse with a full exchange of riders: when they start and how far they walk.
+const STAIR_WAYS: Readonly<Record<string, readonly [number, number]>> = {
+  "off.10": [5.7765, 21.363], "off.3": [5.7559, 6.817], "off.11": [5.3814, 3.1755], "on.3": [-4.88, 4.9586], "on.11": [-3.58, 4.5065],
+  "off.4": [5.8613, 3.9121], "off.12": [5.4556, 6.2349], "on.4": [-4.88, 3.11], "on.12": [-4.88, 6.2258], "off.5": [5.7027, 5.3295],
+  "off.13": [5.8211, 6.5787], "on.5": [-4.88, 6.5672], "on.13": [-4.23, 4.5454], "off.6": [5.5128, 7.7772], "off.14": [5.6736, 3.3887],
+  "on.6": [-4.23, 5.8313], "on.14": [-3.58, 4.0894], "off.7": [5.9132, 8.2124], "off.15": [5.5084, 13.3207],
+};
+
+it("finds the ways of a full train over the stairs within one picture, the same ways as ever", () => {
+  const pose = { ...stop, railSeats: boarding, priorRailSeats: alighting, passengers: boarding, priorPassengers: alighting };
+  const hypot = Math.hypot;
+  let distances = 0;
+  Math.hypot = (...sides) => { distances++; return hypot(...sides); };
+  try {
+    const found = platformRides(pose, "berlin", map, platforms, 5).filter(ride => ride.access);
+    expect(found.map(ride => ride.id).sort()).toEqual(Object.keys(STAIR_WAYS).sort());
+    for (const { id, access } of found) {
+      expect(access!.start, id).toBeCloseTo(STAIR_WAYS[id]![0], 3);
+      expect(access!.length, id).toBeCloseTo(STAIR_WAYS[id]![1], 3);
+    }
+    // Counted, not timed: 60,000 distances take a few milliseconds. Building every neighbour's body at each step took 58 million, about a second.
+    expect(distances).toBeLessThan(200_000);
+    distances = 0;
+    expect(platformRides({ ...pose, railSeats: boarding, priorRailSeats: boarding }, "berlin", map, platforms, 5)).toEqual([]);
+    expect(distances, "a stop where nobody changes asks for nothing").toBe(0);
+  } finally { Math.hypot = hypot; }
+});
+
 it("keeps Hauptbahnhof alighters on its drawn landmark deck above the replaced map openings", () => {
   const pose = { ...stop, stop: "hauptbahnhof", at: [-819.1433,4.4667,-309.1192], heading: -.1479,
     dwellSince: 601, dwellUntil: 610, railSeats: [], priorRailSeats: alighting, passengers: [], priorPassengers: alighting };

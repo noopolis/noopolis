@@ -222,9 +222,9 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const dist = ((phase * poly.length + dir * (travel + along * residentScale)) % poly.length + poly.length) % poly.length;
               const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
               const at = samplePolyline(poly, segmentFlatLengths(poly), dist, dir, lat);
-              const x = at[0]!, y = at[1]!, z = at[2]!, heading = at[3]!;
+              const x = at[0]!, z = at[2]!, heading = at[3]!;
               if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
-                emit(pose(x, y, z, heading, travel), "blue", id, true, size, m === 0, false);
+                emit(pose(x, room?.groundY(x, z) ?? at[1]!, z, heading, travel), "blue", id, true, size, m === 0, false);
                 placed++;
               }
             }
@@ -344,7 +344,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
             const facing = resting ? heading + (cluster > 1 ? (col ? -1 : 1) : Math.sign(lat)) * Math.PI / 2 : heading;
-            emit(pose(x, y, z, facing, resting ? 0 : travel), group, crowdId(poly.key ?? poly.index, i + m), !resting, cluster, false, isChild);
+            emit(pose(x, room?.groundY(x, z) ?? y, z, facing, resting ? 0 : travel), group, crowdId(poly.key ?? poly.index, i + m), !resting, cluster, false, isChild);
             placed++;
           }
         }

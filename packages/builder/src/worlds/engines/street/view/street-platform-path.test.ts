@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { platformRidePose, timeRide, type PlatformRide } from "./street-platform-path.ts";
+import { platformRidePose, rideBox, riderOnFoot, timeRide, type PlatformRide } from "./street-platform-path.ts";
 
 for (const sign of [-1, 1]) for (const boarding of [true, false]) {
   it(`finishes the stride facing the seat and keeps seat dimensions through the ${boarding ? "sit" : "rise"} on side ${sign}`, () => {
@@ -26,3 +26,23 @@ for (const sign of [-1, 1]) for (const boarding of [true, false]) {
     expect(pose(end - .01)?.["surface"]).toBeUndefined();
   });
 }
+
+it("tells where a rider stands without building the body, on the stairs, in the queue and in the carriage", () => {
+  for (const boarding of [true, false]) {
+    const ride: PlatformRide = { id: "rider", door: { origin: [3, 1, -2], heading: .7, unit: .4, along: 6, sign: 1, wall: 1.5, floor: 1,
+      platform: .768, edge: 1.5, depth: 6 }, along: 7.225, cross: -1.069, level: 1.46, facing: 0, boarding, start: 2, lane: 1.85, approach: 1.4, pace: 1.45, secondsScale: 1.3 };
+    const { end } = timeRide(ride), [west, east, low, high, north, south] = rideBox(ride);
+    let onFoot = 0;
+    for (const access of [undefined, { points: [[0, 0, 0], [1, .5, 0], [2, .5, 3]] as [number, number, number][], length: 4.1, speed: .6, start: boarding ? -3 : 6 }]) {
+      ride.access = access;
+      for (let clock = -4; clock < end + 8; clock += .07) {
+        const pose = platformRidePose(ride, clock, 1), at = riderOnFoot(ride, clock);
+        expect(at).toEqual(pose?.posture === "seated" ? undefined : pose?.at);
+        if (!at || access) continue;
+        onFoot++;
+        expect(at[0] >= west && at[0] <= east && at[1] >= low && at[1] <= high && at[2] >= north && at[2] <= south).toBe(true);
+      }
+    }
+    expect(onFoot).toBeGreaterThan(40);
+  }
+});

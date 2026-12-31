@@ -25,6 +25,7 @@ export interface CroppedMapMeta {
   readonly outline: readonly Point2[];
   readonly railSourceIndex: readonly number[];
   readonly buildingSourceIndex: readonly number[];
+  readonly treeSourceIndex: readonly number[];
 }
 
 const croppedMeta = new WeakMap<CityMap, CroppedMapMeta>();
@@ -32,6 +33,13 @@ const cropCache = new WeakMap<CityMap, Map<string, CityMap>>();
 
 /** Returns cropping metadata when `map` is a cropped sub-area of a city's map, or undefined for a full city map. */
 export const croppedMapInfo = (map: CityMap): CroppedMapMeta | undefined => croppedMeta.get(map);
+
+/** Marks `copy`, the same area with other houses, as cropped like `map`. */
+export function keepCrop(map: CityMap, copy: CityMap): CityMap {
+  const meta = croppedMeta.get(map);
+  if (meta) croppedMeta.set(copy, meta);
+  return copy;
+}
 
 /** Stable cache key for a cropping MapArea, or empty string when the area does not crop the map. */
 export function mapAreaCropKey(area: MapArea | undefined): string {
@@ -223,6 +231,7 @@ export function cropCityMap(fullMap: CityMap, clipRing: readonly Point2[]): City
     outline,
     railSourceIndex,
     buildingSourceIndex,
+    treeSourceIndex: kept,
   });
   return result;
 }

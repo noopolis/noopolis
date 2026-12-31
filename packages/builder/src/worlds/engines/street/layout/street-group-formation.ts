@@ -96,6 +96,7 @@ export function applyGroupFormations<T extends GroupWalkerPose>(
   walkers: readonly T[],
   scale: number,
   corridorAt?: GroupCorridorLookup,
+  groundAt?: (x: number, z: number) => number,
 ): T[] {
   const buckets = new Map<string, number[]>();
   for (let i = 0; i < walkers.length; i++) {
@@ -168,7 +169,7 @@ export function applyGroupFormations<T extends GroupWalkerPose>(
           : shift;
         const x = bounds.cx + cnx * memberLat + tx * distance;
         const z = bounds.cz + cnz * memberLat + tz * distance;
-        const y = pose.at?.[1] ?? ay;
+        const y = groundAt ? groundAt(x, z) : (pose.at?.[1] ?? ay);
         out[idx] = {
           ...pose,
           at: [x, y, z],
@@ -189,7 +190,7 @@ export function applyGroupFormations<T extends GroupWalkerPose>(
       const side = (rawSide * scale - rawMid) * compress;
       const x = ax + fx * along * scale + rx * side;
       const z = az + fz * along * scale + rz * side;
-      const y = pose.at?.[1] ?? ay;
+      const y = groundAt ? groundAt(x, z) : (pose.at?.[1] ?? ay);
       out[idx] = {
         ...pose,
         at: [x, y, z],
