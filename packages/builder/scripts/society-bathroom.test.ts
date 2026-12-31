@@ -14,8 +14,32 @@ function flat() {
   const denied = () => expect(world.bathroomRefusal("diego")).toContain("door is shut");
   const release = () => { world.of("lucia").spot = "bedroom"; };
   const notes = () => world.of("diego").notes;
-  return { denied, wait, release, tick, notes, world, where, wakes };
+  return { denied, wait, release, tick, notes, world, where, wakes, view };
 }
+
+it("only withholds a just-refused door from that visitor for the current instant", () => {
+  const { denied, tick, world } = flat();
+  const destinations = (id: string) => world.targets(id).fields["go.to"];
+  expect(destinations("diego")).toContain("bathroom");
+  denied();
+  expect(destinations("diego")).not.toContain("bathroom");
+  expect(destinations("alma")).toContain("bathroom");
+  tick(1);
+  expect(destinations("diego")).toContain("bathroom");
+  denied();
+});
+
+it("distinguishes clocks sharing a displayed time and forgets a previous session", () => {
+  const { denied, world, view } = flat();
+  const destinations = () => world.targets("diego").fields["go.to"];
+  denied();
+  view.tick = 1;
+  world.clock(1);
+  expect(destinations()).toContain("bathroom");
+  view.tick = 0;
+  world.clock(0);
+  expect(destinations()).toContain("bathroom");
+});
 
 it("prompts an explicit waiter when the bathroom clears, without granting access or identifying anyone", () => {
   const { denied, wait, release, tick, notes, world, wakes } = flat();

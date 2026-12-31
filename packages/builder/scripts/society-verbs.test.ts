@@ -235,10 +235,15 @@ describe("the eight verbs in a cafe", () => {
     world.settle(new Map());
 
     // Bathroom is occupied by Mara, so Julián is turned away politely.
-    for (const to of ["bathroom mirror", "bathroom"]) {
+    const destinations = () => world.targets("julian").fields["go.to"];
+    const doors = ["bathroom mirror", "bathroom"];
+    expect(destinations()).toEqual(expect.arrayContaining(doors));
+    for (const to of doors) {
       const reply = await call("julian", "go", { to });
       expect(reply).toContain("The bathroom door is shut.");
       expect(reply).not.toContain("Mara");
+      for (const spot of doors) expect(destinations()).not.toContain(spot);
+      expect(destinations()).toContain("dining table");
       expect(world.roomOf("julian")).toBe("kitchen");
     }
     expect(await call("julian", "wait", { for: "bathroom" })).toBe("You wait for bathroom.");
@@ -248,6 +253,7 @@ describe("the eight verbs in a cafe", () => {
     // Mara walks into the kitchen: emits onSpot, reports Julián is there, and wakes Julián.
     expect(await call("mara", "go", { to: "kitchen" })).toBe("You walk into the kitchen. Here: Julián.");
     expect(spots).toEqual(["mara@home:kitchen"]);
+    expect(destinations()).toEqual(expect.arrayContaining(doors));
     expect(wakes).toContain("julian:entered room");
     world.settle(previous);
     world.settle(previous);

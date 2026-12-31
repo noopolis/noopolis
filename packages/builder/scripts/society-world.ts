@@ -138,7 +138,7 @@ export function createWorld(options: WorldOptions) {
   const studios = new Set(options.places.filter(p => p.kind === "home" && openPlanHome(p.setup)).map(p => p.id));
   const zoneOf = (id: string): string | undefined => placeOf(id)?.kind !== "home" ? undefined : state.get(id)?.outside ? "outside" : homeRoomOf("home", state.get(id)?.spot, view.where(id).activity, isSleeping(id)) ?? "living room";
   const roomOf = (id: string) => homeRoomForArea(zoneOf(id), studios.has(placeOf(id)?.id ?? ""));
-  const bathroom = bathroomAccess(state, placeOf, roomOf, isSleeping, options.wake, () => clockSec(view));
+  const bathroom = bathroomAccess(state, placeOf, roomOf, isSleeping, options.wake, () => clockSec(view), () => view.tick);
   const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
@@ -286,21 +286,20 @@ export function createWorld(options: WorldOptions) {
       return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offered || undefined };
     });
   }
-
   /** What `go` reaches: spots (and indoor home rooms) here, then every other place by name. */
-  const goTargets = (id: string, ridingTo = false): { spots: string[]; places: string[]; lines: string[] } => {
+  const goTargets = (id: string, forDecision = false): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
-    if (fixed(id) || (!ridingTo && aboard(view.where(id).riding))) return { spots: [], places: [], lines: [] };
+    if (fixed(id) || (!forDecision && aboard(view.where(id).riding))) return { spots: [], places: [], lines: [] };
     const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot && !(studios.has(here.id) && /^(?:open room|studio)$/i.test(name.trim()))) : [];
     const shop = shopFloorOf(here);
     const extraSpots = shop ? shopSectionNames(shop, of(id).spot) : homeRoomExits(here?.kind, zoneOf(id));
+    const spots = [...new Set([...extraSpots, ...bundleSpots])];
     return {
-      spots: [...new Set([...extraSpots, ...bundleSpots])],
+      spots: forDecision ? bathroom.choices(id, spots) : spots,
       places: options.places.filter((place) => place !== here && !refusal(id, place.id)).map((place) => place.name),
       lines: linesAt(id).map((entry) => entry.name),
     };
   };
-
   /** The wake for an agent now: counts only, plus the line that named it. */
   function wakeInput(id: string, extra: Pick<WakeInput, "reach"> & { posts: WakeInput["news"]["posts"]; messages: number }): WakeInput {
     const place = placeOf(id);
@@ -349,6 +348,7 @@ export function createWorld(options: WorldOptions) {
       const rewind = clockAt !== undefined && tick < clockAt;
       if (rewind) {
         voices.length = 0;
+        bathroom.reset();
         log("session", { session: sessions += 1, from: clockAt });
       }
       speech.advance(rewind);

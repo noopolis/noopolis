@@ -1,3 +1,4 @@
+import { homeRoomOf } from "./society-home-rooms.ts";
 import type { AgentState } from "./society-world-types.ts";
 import type { MindPlace } from "./society-bodies.ts";
 
@@ -8,9 +9,9 @@ const wantsDoor = (goal: string) => /^(?:the )?(?:bathroom|toilet|baño)(?: door
 export function bathroomAccess(
   state: ReadonlyMap<string, AgentState>, placeOf: (id: string) => MindPlace | undefined,
   roomOf: (id: string) => string | undefined, sleeping: (id: string) => boolean,
-  wake: (id: string, why: string) => void, seconds: () => number,
+  wake: (id: string, why: string) => void, seconds: () => number, tick: () => number | undefined,
 ) {
-  const visitors = new Map<string, { home: MindPlace; at: number; waiting: boolean }>();
+  const visitors = new Map<string, { home: MindPlace; at: number; tick: number | undefined; waiting: boolean }>();
   const occupied = (home: MindPlace, id: string) => {
     for (const other of state.keys()) {
       if (other !== id && placeOf(other) === home && roomOf(other) === "bathroom" && !sleeping(other)) return true;
@@ -20,8 +21,16 @@ export function bathroomAccess(
   const refusal = (id: string) => {
     const home = placeOf(id);
     if (!home || home.kind !== "home" || !occupied(home, id)) return;
-    visitors.set(id, { home, at: seconds(), waiting: false });
+    visitors.set(id, { home, at: seconds(), tick: tick(), waiting: false });
     return "The bathroom door is shut. Someone is inside. You can wait for the bathroom.";
+  };
+  // No advance knowledge of occupancy, and never suppress a fresh attempt
+  // on a later tick or after the other resident has left.
+  const choices = (id: string, spots: string[]) => {
+    const visit = visitors.get(id);
+    if (!visit || visit.tick !== tick() || visit.at !== seconds() || visit.home !== placeOf(id)
+      || !occupied(visit.home, id)) return spots;
+    return spots.filter(spot => homeRoomOf("home", spot) !== "bathroom");
   };
   const settle = () => {
     for (const [id, visit] of visitors) {
@@ -45,5 +54,5 @@ export function bathroomAccess(
       wake(id, "bathroom door opened");
     }
   };
-  return { refusal, settle };
+  return { refusal, choices, settle, reset: () => visitors.clear() };
 }
