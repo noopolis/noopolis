@@ -80,7 +80,7 @@ export class LibraryCrowd {
 
   constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer), near?: NearLimits) {
     // Compiles what a mesh draws with, beside the page's own work.
-    const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
+    const build = async (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
     const phone = automaticPhone();
     // A full house has finished bodies for everybody near: the shared picture is only for people further off.
@@ -108,7 +108,7 @@ export class LibraryCrowd {
     this.live = new LiveFrames(data, this.textures.motion);
     const all = new Group();
     all.add(this.sizes[0]!.mesh.clone(), this.sizes[1]!.mesh.clone(), ...this.shades.map((m) => new Mesh(this.under.geometry, m)), ...this.spots.map((m) => m.clone()));
-    void build(all).then(() => { this.built = true; notifyLibrary(); }, () => { this.failed = true; notifyLibrary(); });
+    void build(all).then(() => { this.built = true; notifyLibrary(); }, () => { this.failed = true; this.textures.dispose(); notifyLibrary(); });
   }
 
   /** The person an id is, the same all day. */
@@ -120,7 +120,7 @@ export class LibraryCrowd {
     const failed = this.failed || this.textures.failed();
     const promoted = !this.ready && !failed && this.built && this.textures.ready();
     if (promoted) { this.ready = true; holding.set(this.canvas, this.data); notifyLibrary(); }
-    if (!figures.length) return promoted || (!this.ready && !failed);
+    if (!figures.length || failed) return promoted || (!this.ready && !failed);
     const clock = performance.now() / 1000, above = view.front[1], { things } = this.data;
     for (const rows of this.rows()) rows.begin();
     this.near.begin(view); this.arms.begin(view); this.live.begin();
@@ -170,7 +170,7 @@ export class LibraryCrowd {
     return large.length > 0;
   }
 
-  waiting(): boolean { return !(this.ready || this.failed || this.textures.failed()) || this.near.waiting() || this.arms.waiting(); }
+  waiting(): boolean { return !this.failed && !this.textures.failed() && (!this.ready || this.near.waiting() || this.arms.waiting()); }
 
   /** What somebody a scene has posed bears: one body for all sizes of theirs. */
   private bear(f: Figure, size: number): void {

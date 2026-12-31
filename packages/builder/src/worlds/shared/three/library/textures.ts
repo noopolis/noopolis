@@ -89,7 +89,9 @@ export function peopleTextures(data: PeopleData, reader: PictureReader, onDone?:
   };
   const motion = whole(data.motion, MOTION_WIDTH, ShortType, "RGBA16I"), shape = whole(data.shape, SHAPE_WIDTH, UnsignedIntType, "RGBA32UI");
   const open = (bytes: Uint8Array): Promise<Texture> => light ? reader.open(bytes).then(lighter) : reader.open(bytes);
-  const picture = pictureOf(open(data.picture), 4, onDone), zones = pictureOf(open(data.zones), 4, onDone);
-  return { motion, shape, picture, zones, ready: () => !!picture.value && !!zones.value, failed: () => picture.failed || zones.failed,
+  // One without the other draws nobody: it is given back, also when it comes late.
+  const failed = (): boolean => picture.failed || zones.failed, done = (): void => { if (failed()) { picture.dispose(); zones.dispose(); } onDone?.(); };
+  const picture = pictureOf(open(data.picture), 4, done), zones = pictureOf(open(data.zones), 4, done);
+  return { motion, shape, picture, zones, ready: () => !!picture.value && !!zones.value, failed,
     dispose() { for (const t of [motion, shape, picture, zones]) t.dispose(); } };
 }

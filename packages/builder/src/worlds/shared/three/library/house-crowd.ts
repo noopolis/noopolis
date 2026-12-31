@@ -47,7 +47,8 @@ class HouseCrowd implements PeopleDraws {
   }
 
   emit(walkers: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: ShadowCaster[] | null): boolean {
-    const frame = framesOf.get(walkers), close = [...walkers];
+    // Before the card holds their pictures nobody is drawn, also not those close by: the old figures still stand there.
+    const held = holding.get(this.canvas) === this.data, frame = held ? framesOf.get(walkers) : undefined, close = held ? [...walkers] : [];
     for (const rows of this.rows) rows.begin();
     if (frame) this.seats(frame, view, seconds, close);
     const more = this.crowd.emit(close, view, seconds, list, casters);
@@ -133,5 +134,5 @@ class HouseCrowd implements PeopleDraws {
 const step = (px: number): number => Math.min(STEPS, Math.max(0, Math.floor(Math.log(px / CLOSE_PX) * (STEPS / 4.1))));
 
 /** What draws the house on one canvas; `told` hears whether the card holds everybody. */
-export const houseCrowd = (told: (holds: boolean) => void, reader?: PictureReader): Library["Crowd"] =>
+export const houseCrowd = (told: (holds: boolean) => void = () => {}, reader?: PictureReader): Library["Crowd"] =>
   class extends HouseCrowd { constructor(...[data, city, renderer, camera]: ConstructorParameters<Library["Crowd"]>) { super(told, data, city, renderer, camera, reader); } };
