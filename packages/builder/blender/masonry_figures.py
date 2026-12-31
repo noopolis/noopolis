@@ -10,7 +10,7 @@ import numpy as np
 from masonry_mesh import Masonry
 
 
-FITTED = ("poet", "lyre", "drama", "tablet", "scroll", "panther", "lion", "gable")
+FITTED = ("poet", "lyre", "drama", "tablet", "scroll", "panther", "lion", "gable", "french-gable", "german-gable")
 
 
 @lru_cache(maxsize=1)

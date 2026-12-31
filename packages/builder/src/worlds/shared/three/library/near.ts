@@ -5,7 +5,7 @@ import { loadPeopleFile } from "#library-people";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
-import type { Shown } from "./figure.ts";
+import { sitting, type Shown } from "./figure.ts";
 import type { Choice, Figure } from "./frame.ts";
 import { readNear, type NearBody } from "./pack.ts";
 import { Rows } from "./rows.ts";
@@ -27,7 +27,8 @@ class Body {
   constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
     this.pictures = { picture: pictureOf(reader.open(body.picture), 4), folds: pictureOf(openFolds(body.folds), 2), zones: pictureOf(reader.open(body.zones)) };
     const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
-    const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
+    const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, seatSpan: { value: body.seat?.span ?? [0, 0] }, seam: { value: body.woven ? 1 : 0 },
+      clothSmooth: { value: body.clean ? 0 : 1 }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
     const base = { glslVersion: GLSL3, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true), side: DoubleSide, depthFunc: LessEqualDepth } as const;
     this.materials = [new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 0 } } }), new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 1 } },
       transparent: true, depthWrite: false, forceSinglePass: true, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor })];
@@ -39,6 +40,7 @@ class Body {
     g.setAttribute("position", new BufferAttribute(body.places, 4, true)); g.setAttribute("normal", new BufferAttribute(body.normals, 4, true));
     g.setAttribute("uv", new BufferAttribute(body.uv, 2, true)); g.setAttribute("joints", joints);
     g.setAttribute("weights", new BufferAttribute(body.weights, 4, true)); g.setAttribute("strand", new BufferAttribute(body.strands, 4, true));
+    if (body.seat) g.setAttribute("seat", new BufferAttribute(body.seat.places, 4, true));
     g.addGroup(0, body.index.length, 0);
     if (body.solid < body.index.length) g.addGroup(body.solid, body.index.length - body.solid, 1);
   }
@@ -77,7 +79,7 @@ export class NearPeople {
     const body = this.bodies.get(id);
     if (body) body.worn = performance.now();
     if (!body?.ready()) return false;
-    body.rows.add(f, c, size, now, before, left, 0, 0);
+    body.rows.add(f, c, size, now, before, left, sitting(now, before, left), 0);
     this.drawn++;
     return true;
   }

@@ -1,9 +1,9 @@
 // How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, roomToBend, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
-import type { DrivenCar, RoadDrivers, RoadSpot } from "./street-drive.ts";
-export type { GridBody };
-export type { Drive, DrivenCar, RoadDrivers, RoadSpot, RouteHop } from "./street-drive.ts";
+import type { Drive, DrivenCar, RoadDrivers, RoadSpot, RouteHop } from "./street-drive.ts";
+import { betweenSteps } from "./street-road-curves.ts";
+export type { Drive, DrivenCar, GridBody, RoadDrivers, RoadSpot, RouteHop };
 interface Body extends GridBody {
   x: number; z: number; prevX: number; prevZ: number; cos: number; sin: number; prevCos: number; prevSin: number;
   long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; incident?: boolean; delayed?: boolean; mark: number; at: number;
@@ -21,7 +21,7 @@ export const SIM_STEP = .5;
 const CELL = 9, CATCH_UP = 1.32, FOLLOW = .85, SWEEP = [.2, .4, .5, .6, .8] as const;
 const BRAKE_MPS2 = 3.4, PULL_AWAY_MPS2 = 2.4, GAP_M = 1.4, SIDE_M = .16, PASS_M = .32, PARKED_M = .1, BIKE_M = .4, MAX_SWERVE_M = 4.8, GIVE_WAY_M = 5.5, LOCKED = 5;
 /** Where a car may join a street, metres on and metres aside: at the junction first, the rest once it has waited. */
-const HOPS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1.5, 0], [2, 0], [2.5, 0], [0, -1.2], [0, 1.2], [0, -2.4], [0, 2.4]];
+const HOPS: readonly (readonly [ahead: number, swerve: number])[] = [[0, 0], [1, 0], [1.5, 0], [2, 0], [2.5, 0], [0, -1.2], [0, 1.2], [0, -2.4], [0, 2.4]];
 
 export function roadDrivers(): RoadDrivers {
   const seen = new Map<string, Seen>();
@@ -103,7 +103,7 @@ export function roadDrivers(): RoadDrivers {
 
   const interpPose: DrivenCar = { dist: 0, travel: 0, speed: 0, accel: 0, swerve: 0, x: 0, z: 0, heading: 0, hidden: false };
   const readCar = (car: Seen, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar => {
-    if (car.hidden || (car.prevHidden && alpha < 1 - 1e-6)) { interpPose.hidden = true; interpPose.dist = car.dist; return interpPose; }
+    if (car.hidden || (car.prevHidden && !warming && alpha < 1 - 1e-6)) { interpPose.hidden = true; interpPose.dist = car.dist; return interpPose; }
     const hopped = car.prevRouteIdx !== car.routeIdx;
     let dd = hopped ? car.travel - car.prevTravel : car.dist - car.prevDist;
     if (!hopped && dd < -length * .5) dd += length;
@@ -113,9 +113,8 @@ export function roadDrivers(): RoadDrivers {
       return Object.assign(interpPose, { dist: d, travel: car.prevTravel + (car.travel - car.prevTravel) * alpha, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
     }
     const stepDist = dd * alpha, d = hopped ? car.dist : (car.prevDist + stepDist) % length, sw = car.prevSwerve + (car.swerve - car.prevSwerve) * alpha;
-    const flip = car.prevCos * car.cos + car.prevSin * car.sin < -.85 ? -1 : 1;
     const [ix, iz, ih] = Math.hypot(car.x - car.prevX, car.z - car.prevZ) < 6
-      ? [car.prevX + (car.x - car.prevX) * alpha, car.prevZ + (car.z - car.prevZ) * alpha, Math.atan2(car.prevSin * flip + (car.sin - car.prevSin * flip) * alpha, car.prevCos * flip + (car.cos - car.prevCos * flip) * alpha)]
+      ? betweenSteps(car, alpha)
       : (([x, z, , , h]) => [x, z, h] as const)(poseAt(at(d), sw));
     return Object.assign(interpPose, { dist: d, travel: car.prevTravel + stepDist, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
   };
@@ -236,7 +235,8 @@ export function roadDrivers(): RoadDrivers {
       else if (shiftRight > 0 && shiftLeft === 0) wantSwerve = within(shiftRight);
       else if (shiftLeft < 0 && shiftRight > 0) wantSwerve = within(Math.abs(shiftLeft) <= shiftRight ? shiftLeft : shiftRight);
 
-      const maxLat = Math.max(.14 * metre, Math.min(1.4 * metre, 2.8 * metre * tickSeconds * step));
+      // Steering moves a car aside only while it rolls: one that stands creeps over.
+      const maxLat = Math.max(.14 * metre, Math.min(2 * metre * tickSeconds, 1.2 * metre * tickSeconds + .3 * car.speed) * step);
       let nextSwerve = car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve));
       const sx = bx - bs * nextSwerve, sz = bz + bc * nextSwerve;
 
@@ -293,9 +293,9 @@ export function roadDrivers(): RoadDrivers {
       if (open && car.dist + way >= length) {
         const nextHop = !warming ? hop?.(car.dist + way - length, car.x, car.z) : null;
         if (nextHop) {
-          // A car that has waited may also take the free lane a little further on, where the street it joins turns its way,
-          // or beside something parked there.
-          for (const [ahead, sw] of car.stuck > 2 ? HOPS : HOPS.slice(0, 1)) {
+          // It keeps its place aside and steers over. A car that has waited may also take the free lane a little further on.
+          const [nx, nz, nc, ns] = poseAt(nextHop.spot, 0), over = nc * car.cos + ns * car.sin > .8 ? ((car.z - nz) * nc - (car.x - nx) * ns) / metre : 0, hops = car.stuck > 2 ? HOPS : HOPS.slice(0, 1);
+          for (const [ahead, sw] of Math.abs(over) < MAX_SWERVE_M ? [[0, over] as const, ...hops] : hops) {
             const to = ahead ? hop!(ahead, car.x, car.z)! : nextHop, [hx, hz, hc, hs, hh] = poseAt(to.spot, sw * metre);
             if (Math.hypot(hx - car.x, hz - car.z) > (ahead ? 1.35 * pace * step : 5) || hitsAny(car, hx, hz, hc, hs, car.long, car.wide, car.stuck > 2 ? tight : satPad, car.x, car.z, car.cos, car.sin, car.stuck > 2 ? tight : movePad)) continue;
             car.routeIdx = to.route; car.dist = to.dist; car.travel += way; car.swerve = sw * metre; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;

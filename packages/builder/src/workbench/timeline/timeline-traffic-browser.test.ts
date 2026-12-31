@@ -157,6 +157,7 @@ for (const city of CITIES) {
     await painted(page);
 
     assert.equal(await page.locator(".traffic-jump-banner").isVisible(), false);
+    assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);
     assert.deepEqual(errors, []);
   });
 }

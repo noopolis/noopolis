@@ -34,7 +34,7 @@ export const packInk = (ink: Triple): number =>
   ink.reduce((all, v, i) => all | Math.round(Math.sqrt(Math.min(4, v) / 4) * 255) << 8 * i, 0) >>> 0;
 const AS_MADE = packInk([1, 1, 1]);
 /** Hair takes one hue: a dark picture made four times lighter would show the coloured specks of its compression. */
-const hueOf = (made: Triple): Triple => each((i) => made[i] / luma(made));
+export const hueOf = (made: Triple): Triple => each((i) => made[i] / luma(made));
 
 // Who wears something over the hair, or none: only for those who do in the simulation.
 const headwear: Readonly<Record<string, string>> = { "scarf-olive": "headscarf", "beanie-check": "beanie", "denim-shirt": "cap" };

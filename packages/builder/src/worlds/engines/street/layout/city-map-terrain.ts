@@ -243,10 +243,10 @@ export function subdivideLine(points: readonly Point2[], maxStep: number): Point
 const STREET_FIT = 0.06;
 
 /** Whether the ground bends away from the straight piece between two points. */
-export function partsFromGround(a: Point2, b: Point2, offset: (x: number, z: number) => number): boolean {
+export function partsFromGround(a: Point2, b: Point2, offset: (x: number, z: number) => number, fit = STREET_FIT): boolean {
   const from = offset(a[0], a[1]), to = offset(b[0], b[1]);
   return [0.25, 0.5, 0.75].some((t) =>
-    Math.abs(offset(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) - from - (to - from) * t) > STREET_FIT);
+    Math.abs(offset(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) - from - (to - from) * t) > fit);
 }
 
 /** A street's line cut to follow the hill: in pieces of 6 units and, where the city sets a street step, each piece the
@@ -266,7 +266,7 @@ export function streetLine(points: readonly Point2[], offset: (x: number, z: num
   return out;
 }
 
-/** Recursively splits a 2D triangle until all edges are <= `maxStep` (capped at depth 4), for terrain-hugging covers. */
+/** Recursively splits a 2D triangle until all edges are <= `maxStep` (or flat enough when `fit` is given). */
 export function subdivideTriangle(
   a: Point2,
   b: Point2,
@@ -274,26 +274,29 @@ export function subdivideTriangle(
   maxStep: number,
   out: [Point2, Point2, Point2][],
   depth = 0,
+  fit?: (p: Point2, q: Point2) => boolean,
 ): void {
   const ab = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
   const ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
-  if (depth >= 4 || Math.max(ab, bc, ca) <= maxStep) {
+  const longest = Math.max(ab, bc, ca);
+  const curved = !!fit && depth < 10 && longest > 0.75 && (fit(a, b) || fit(b, c) || fit(c, a));
+  if ((depth >= 4 || longest <= maxStep) && !curved) {
     out.push([a, b, c]);
     return;
   }
   if (ab >= bc && ab >= ca) {
     const m: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    subdivideTriangle(a, m, c, maxStep, out, depth + 1);
-    subdivideTriangle(m, b, c, maxStep, out, depth + 1);
+    subdivideTriangle(a, m, c, maxStep, out, depth + 1, fit);
+    subdivideTriangle(m, b, c, maxStep, out, depth + 1, fit);
   } else if (bc >= ca) {
     const m: Point2 = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
-    subdivideTriangle(a, b, m, maxStep, out, depth + 1);
-    subdivideTriangle(a, m, c, maxStep, out, depth + 1);
+    subdivideTriangle(a, b, m, maxStep, out, depth + 1, fit);
+    subdivideTriangle(a, m, c, maxStep, out, depth + 1, fit);
   } else {
     const m: Point2 = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2];
-    subdivideTriangle(a, b, m, maxStep, out, depth + 1);
-    subdivideTriangle(m, b, c, maxStep, out, depth + 1);
+    subdivideTriangle(a, b, m, maxStep, out, depth + 1, fit);
+    subdivideTriangle(m, b, c, maxStep, out, depth + 1, fit);
   }
 }
 

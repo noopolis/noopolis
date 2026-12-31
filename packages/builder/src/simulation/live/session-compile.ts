@@ -97,7 +97,7 @@ export async function prepareLoadedSession(project: Society, crowd = true, start
 // out: each part of the layout as it is done, then a reply with no part.
 export type CompileRequest = { type: "compile"; id: number; project: Society; detailed?: boolean; early?: boolean | "if-needed"; start?: CrowdStart | undefined; legacyOpening?: boolean | undefined }
   | { type: "clock"; id: number; start?: CrowdStart | undefined }
-  | { type: "lay-out"; id: number; project: Society; detailed?: boolean }
+  | { type: "lay-out"; id: number; project: Society; detailed?: boolean; oldStops?: boolean | undefined }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "uncached"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
@@ -137,8 +137,8 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
     }
     chooseCityData(data.detailed ?? false);
     if (data.type === "lay-out") {
-      const { id, project } = data;
-      const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })
+      const { id, project, oldStops } = data;
+      const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project, !!oldStops)) port.postMessage({ type: "laid-out", id, part }); })
         .catch(() => {}).finally(() => port.postMessage({ type: "laid-out", id }));
       laying = Promise.all([laying, laid]);
       return;

@@ -67,6 +67,7 @@ export const nightlyOnly = [
   "packages/builder/src/worlds/engines/street/layout/city-map-underground.test.ts",
   "packages/builder/src/worlds/engines/street/layout/city-mode-share.test.ts",
   "packages/builder/src/worlds/engines/street/layout/city-stop-placement.test.ts",
+  "packages/builder/src/worlds/engines/street/layout/city-stop-ways.test.ts",
   "packages/builder/src/worlds/engines/street/layout/city-tram-rails.test.ts",
   "packages/builder/src/worlds/engines/street/layout/city-tram-track.test.ts",
   "packages/builder/src/worlds/engines/street/layout/city-transit-elevation.test.ts",

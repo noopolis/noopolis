@@ -185,6 +185,7 @@ export function installCityTransitLines(
   session: LowerSession,
   residentScale: number,
   tickMinutes: number,
+  oldStops = false,
 ): boolean {
   const network = resolveCityTransit(project);
   const note = "Some transit lines are unavailable for this run.";
@@ -230,7 +231,7 @@ export function installCityTransitLines(
   const placed: PlacedBody[] = [];
   const laneOffset = 1.05 * residentScale;
   const map = cityMapFor(network.cityId, project.mapArea);
-  const placedReal = resolveRealTransitStops(map, network, residentScale);
+  const placedReal = resolveRealTransitStops(map, network, residentScale, oldStops);
   let undergroundIndex = 0;
 
   for (const line of network.lines) {

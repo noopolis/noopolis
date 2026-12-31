@@ -50,7 +50,7 @@ test("queuing behind an incident never disables cross-street deadlock swerving a
   const carA: Drive = { id: "carA", place: 0, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
     at: d => [d, 0, 0, 0], red: () => Infinity };
   const carB: Drive = { id: "carB", place: 0, length: 300, pace: 1, long: 2, wide: .8, open: false, metre: .42, tickSeconds: .8,
-    at: d => [4, 0, d - 10, Math.PI / 2], red: () => Infinity };
+    at: d => [5.8, 0, d - 10, Math.PI / 2], red: () => Infinity };
   drivers.begin(0);
   const a = drivers.enter(carA, 0, false);
   // Hold carA behind an incident block so it queues and stops.

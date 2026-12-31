@@ -134,9 +134,13 @@ test("the close shader keeps every line it changes", () => {
     assert.ok(plain.fragmentShader.includes("vCarPaint.a>=24."));
     if (glass) assert.match(shader.fragmentShader, /mix\(tint, \.93, carEdge\)/);
     else {
-      assert.match(shader.vertexShader, /abs\(carLight.z - .5\) > .4\) transformed = vec3\(0.\)/, "the side guides never draw over the panels");
+      assert.ok(shader.vertexShader.includes(`if (int(carPart + .5) == ${streetCarPart("car_gap")}) transformed = vec3(0.);`),
+        "neither door nor lid guides draw over the panels");
+      assert.match(shader.fragmentShader, /distanceToDoor = vec2\(lid, bumper\)/, "rear edges share the filtered door coverage");
       assert.match(shader.fragmentShader, /fwidth\(distanceToDoor\)/, "filter the signed distance before taking its absolute value");
       assert.match(shader.fragmentShader, /halfGap = .0022/, "4.4 mm between the two painted edges");
+      assert.match(shader.fragmentShader, /cross\(vCarTurn\[1\], normal\)/, "the sun tangent follows the belt around the tailgate");
+      assert.match(shader.fragmentShader, /nonPerturbedNormal = normal/, "clearcoat follows the same sheet as the pigment");
       assert.match(shader.fragmentShader, /carShoulder/, "the reflection turns at the shoulder of each body");
       assert.doesNotMatch(shader.vertexShader, /gl_Position\.xy [+=]/, "a door gap has no minimum screen width");
       assert.match(shader.fragmentShader, /outgoingLight \*= mix\(\.38, 1\., smoothstep/, "the paint in a gap fades to the panel");

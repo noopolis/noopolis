@@ -7,7 +7,7 @@ import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { ornamentChunk, ornamentSlot } from "./landmark-ornament.ts";
-import { portraitMaps, portraitSample } from "./landmark-portraits.ts";
+import { castFade, gableFade, portraitMaps, portraitSample } from "./landmark-portraits.ts";
 import { porticoChunk } from "./landmark-portico.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -203,7 +203,9 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=1.-(.20+.12*recess)*dirt-.35*seam-.19*recess;
     c=mix(c,vec3(dot(c,vec3(.30,.57,.13))),dirt);
   }else if(kind==PLASTER||kind==RELIEF){
-    c=weathered(c,wall,n,.4);
+    bool gf=kind==RELIEF&&vKind.y==(hall?255:248),hf=hall&&kind==PLASTER&&vKind.y==255;
+    if(gf||hf)c=(hall?vec3(.88,.81,.69)*(hf?.92:1.):vec3(.82,.75,.63))*stoneTint;
+    c=weathered(c,kind==RELIEF?vec2(vOwn.x+vOwn.z,vOwn.y):wall,n,gf||hf?.12:.4);
   }else if(kind==STATUE){
     float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
     c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
@@ -245,8 +247,9 @@ float floodAt(float h){
   return light;
 }
 void main(){
+  bool hall=floodBands[1].x<25.,gf=vKind.x==RELIEF&&vKind.y==(hall?255:248);
   if(vKind.z<255){
-    float farPart=smoothstep(26.,30.,length(castEye-vOwn));
+    vec2 fade=gf?vec2(${gableFade}):vec2(${castFade}); float farPart=smoothstep(fade.x,fade.y,length(castEye-vOwn));
     float sampleAt=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
     if((vKind.z==254)==(sampleAt<farPart))discard;
   }
@@ -254,13 +257,14 @@ void main(){
   float seed=float(vKind.y);
   vec3 N=normalize(vNormal),own=normalize(vOwnNormal),V=towardEye(skyWorld);
   if(abs(vCastTangent.w)>.5){
-    vec3 T=normalize(vCastTangent.xyz-own*dot(own,vCastTangent.xyz));
-    vec3 B=cross(own,T)*sign(vCastTangent.w);
-    vec4 texel=${portraitSample}texture(castNormal,vCastUV);
-    vec3 relief=texel.rgb*2.-1.;
-    own=normalize(mat3(T,B,own)*relief);
-    N=normalize(mat3(modelMatrix)*own);
-  }
+    vec3 rawT=vCastTangent.xyz-own*dot(own,vCastTangent.xyz);
+    float tl=dot(rawT,rawT);
+    if(tl>1e-5){
+      vec3 T=rawT*inversesqrt(tl),B=cross(own,T)*sign(vCastTangent.w);
+      vec3 relief=(${portraitSample}texture(castNormal,vCastUV)).rgb*2.-1.;
+      own=normalize(mat3(T,B,own)*relief);
+      N=normalize(mat3(modelMatrix)*own);
+    }}
   float reliefLight=1.;
   if(kind==FLUTE){
     own=fluteNormal(own,reliefLight);
@@ -273,24 +277,20 @@ void main(){
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine)*reliefLight;
+  bool hf=hall&&kind==PLASTER&&vKind.y==255,gable=gf||hf;
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
-  if(vKind.z==254&&abs(vCastTangent.w)>.5)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
-  if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85);
-  if(!niche&&kind==RELIEF)ink*=.88;
+  if(gf){float ao=abs(vCastTangent.w)>.5?clamp(abs(vCastTangent.w)-1.,.25,1.):clamp(vOpen,.25,1.);ink*=mix(.28,1.,smoothstep(.25,.95,ao));}else if(vKind.z==254&&abs(vCastTangent.w)>.5)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
+  if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85); if(hall&&!niche&&!gable&&kind==RELIEF)ink*=.88;
   vec3 lit=sunShade(ink,N,false,shadowVis);
-  // The sun comes past the building or not at all; only the light of the sky thins out behind columns and under cornices.
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
-  // At the foot of a recess the last light is warm bounce. On carved faces keep the local modelling.
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
-  // The short recesses beside the east porch exchange light with the pale stone jambs.
-  if(floodBands[1].x<25.&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE||
-      (kind==RELIEF&&vOwn.x>29.5)))open=.24+.76*open;
+  if(hall&&(kind==STONE||kind==FRIEZE||kind==FLUTE||kind==GRANITE||(kind==RELIEF&&vOwn.x>29.5)))open=.24+.76*open;
+  if(gable)open=.88;
   if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
-  // Light from the pale steps reaches the sheltered faces of both groups.
-  if(kind==VERDIGRIS&&vKind.z!=255&&vOwn.y<9.)
-    lit+=ink*vec3(.21,.195,.16)*daylightGain*(1.-direct)*(1.-nightGlow);
+  if(gable)lit+=ink*vec3(.19,.18,.165)*daylightGain*(1.-direct)*(1.-nightGlow);
+  if(kind==VERDIGRIS&&vKind.z!=255&&vOwn.y<9.)lit+=ink*vec3(.21,.195,.16)*daylightGain*(1.-direct)*(1.-nightGlow);
   float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
   vec3 way=reflect(-V,N);
   vec3 mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.3,way.y))*mix(1.,.05,nightGlow);

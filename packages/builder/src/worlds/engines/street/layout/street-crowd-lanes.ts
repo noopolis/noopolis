@@ -78,7 +78,13 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
   let placed = 0;
   const seen = (): boolean => {
     const x = at[0]!, z = at[2]!;
-    return placed < most && !at[5] && x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z));
+    if (placed >= most || at[5] || x < minX || x > maxX || z < minZ || z > maxZ || (view && !inGroundView(view, x, z))) return false;
+    const gy = crowd.room.groundY(x, z);
+    if (gy !== undefined) {
+      if (crowd.room.wall(x, z)) return false;
+      at[1] = gy;
+    }
+    return true;
   };
   for (let lane = 0; lane < lanes; lane++) {
     // Keep to the right: the way across points to the right of someone walking along the line.
