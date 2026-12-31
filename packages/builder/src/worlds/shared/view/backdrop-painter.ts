@@ -47,8 +47,11 @@ function photoHouses(tiles: readonly MapTile[], ready: ReadonlySet<string>): { s
   return { shown, waiting };
 }
 
-export function backdropPainter(): BackdropPainter {
-  let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
+export function backdropPainter(canvas?: EventTarget, redraw?: () => void): BackdropPainter {
+  let source: Backdrop | null | undefined = null, tiles: MapTiles | null = null, shown = false;
+  // Uploaded tiles have given up their arrays. Rebuild them through the normal source change on the next frame.
+  const restore = (): void => { source = undefined; redraw?.(); };
+  canvas?.addEventListener("webglcontextrestored", restore);
   // Photo fronts take the place of built walls, so a city that has them builds other tiles for the Detailed look.
   let photos = false, photoReady = new Set<string>();
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
@@ -62,7 +65,7 @@ export function backdropPainter(): BackdropPainter {
       settle = false;
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
       if (source !== backdrop || photos !== withPhotos) {
-        const refines = Boolean(tiles && backdrop?.refines === tiles.source && photos === withPhotos);
+        const refines = Boolean(source && tiles && backdrop?.refines === tiles.source && photos === withPhotos);
         photos = withPhotos;
         if (refines) {
           plant = backdrop?.trees ? backdrop : null;
@@ -196,6 +199,7 @@ export function backdropPainter(): BackdropPainter {
       return { ...base, pending: sync + (asyncTrees ? 1 : 0), ...(sync === 0 && asyncTrees && { asyncOnly: true }) };
     },
     clear() {
+      canvas?.removeEventListener("webglcontextrestored", restore);
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();
       tiles = source = trees = picked = plant = refining = null;

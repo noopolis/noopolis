@@ -95,3 +95,28 @@ describe("backdropPainter", () => {
     painter.clear();
   });
 });
+
+it("rebuilds uploaded tiles after context restoration and stops listening on disposal", () => {
+  const canvas = new EventTarget(), redraw = vi.fn();
+  const painter = backdropPainter(canvas, redraw);
+  const city = mockBackdrop(mockSource(3), mockTrees(4)), view = plan(2);
+  const draw = () => painter.frame(city, view, true);
+  const settled = () => {
+    let frame = draw()!;
+    for (let i = 0; i < 20 && !frame.tiles.length; i++) frame = draw()!;
+    return frame.tiles[0]!.tile;
+  };
+  const tile = settled();
+  const original = tile.take();
+  expect(original?.flats[0]).toBe(3);
+  expect(tile.take()).toBeNull();
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(redraw).toHaveBeenCalledOnce();
+  const restored = draw()!;
+  expect(restored.released).toContain(tile);
+  expect(settled().take()).toEqual(original);
+  expect(draw()!.released).not.toContain(tile);
+  painter.clear();
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(redraw).toHaveBeenCalledOnce();
+});

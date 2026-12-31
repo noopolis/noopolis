@@ -51,7 +51,7 @@ test("opening and painting a scene share packed vertices, including models first
   };
   const expected = new Float32Array(box().vertices), mesh = box(), model = box(), edited = box();
   edited.vertices[0] = 12;
-  const painter = scenePainter({} as HTMLCanvasElement);
+  const painter = scenePainter(new EventTarget() as HTMLCanvasElement);
   try {
     const opening = loadSceneInSteps(painter, undefined, mesh);
     while (!opening.next().done) { /* finish the opening */ }
