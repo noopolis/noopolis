@@ -7,6 +7,7 @@ export * from "./items.ts";
 export * from "./bundle-checks.ts";
 export * from "./bundle-migration.ts";
 export * from "./hearing.ts";
+export * from "./grocery-floor.ts";
 export * from "./route-encounter.ts";
 export * from "./wake.ts";
 export * from "./place-preview.ts";

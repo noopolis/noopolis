@@ -1,3 +1,4 @@
+import { aisleReach } from "./aisle-reach.ts";
 import { basketVisibility } from "./basket-visibility.ts";
 import { tillOf } from "../bundles/bank.ts";
 import type { ActionEvent, BehaviorTrace, GoodsChange } from "./behavior-types.ts";
@@ -126,5 +127,5 @@ export function checkoutEvidence(trace: BehaviorTrace) {
   for (const a of attempts) {
     if (a.ok && errors.some(e => a.agent === e.agent && a.place === e.place && a.t === e.t)) a.status = "conflict";
   }
-  return { visibility: basketVisibility(trace), selections: basketSelections(trace.action), openingAccounts: trace.openingAccountIds?.length ?? null, attempts, errors };
+  return { aisleReach: aisleReach(trace), visibility: basketVisibility(trace), selections: basketSelections(trace.action), openingAccounts: trace.openingAccountIds?.length ?? null, attempts, errors };
 }

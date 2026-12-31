@@ -11,7 +11,8 @@ import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom, ROOM_WALK_SECONDS, UNAVAILABLE_DURING_ROOM_WALK, walkingSecondsLeft } from "./society-home-rooms.ts";
-import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
+import { walkAisle, type ShopHooks } from "./society-aisle-action.ts";
+import { basketTotal, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
 import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
 import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type ComposeText, type TextObserver } from "./society-phone.ts";
@@ -20,7 +21,7 @@ import { useThing, type UseHooks } from "./society-use.ts";
 
 export { VERBS, type Verb } from "./society-turn-evidence.ts";
 
-export interface VerbOptions extends UseHooks {
+export interface VerbOptions extends UseHooks, ShopHooks {
   /** One model response can request several tools before any result is known. */
   modelRound?: () => number;
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
@@ -47,9 +48,6 @@ export interface VerbOptions extends UseHooks {
   phoned?: TextObserver;
   sawText?: TextObserver;
   handed?: (from: string, to: string, item: string) => void;
-  onSpot?: (agent: string, place: string, room: string) => void;
-  onInspect?: (agent: string, memoryLine: string) => void;
-  onShopSense?: (agent: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]) => void;
   onUse?: (agent: string, thing: string, action: string) => void;
   onBlocked?: (agent: string, reason: string) => void;
   onPhoneArouse?: (from: string, to: string) => void;
@@ -207,27 +205,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       const shop = world.shopFloor(place);
       const section = place && shop && !followed ? resolveShopSection(shop, to) : undefined;
-      if (place && shop && section) {
-        const agent = me();
-        Object.assign(agent, { spot: section.name, since: world.time(), outside: false, sitting: false });
-        world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot: section.name });
-        options.onSpot?.(agentId, place.id, section.name);
-        options.acted(agentId, "walks to " + section.name);
-        const present = [...world.state.keys()].filter((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && (world.of(other).spot ?? "").toLowerCase() === section.name.toLowerCase());
-        for (const other of present) options.wake(other, "entered aisle");
-        const view = inspectShopSection(place.name, section, world.minute());
-        if (!world.isStaff(agentId, place) && section.id !== "checkout") {
-          if (view.moved.length || view.empty.length) {
-            const facts = view.moved.map((m) => m.label + " moved from " + m.from);
-            if (view.empty.length) facts.push("out of stock: " + view.empty.join(", "));
-            options.onInspect?.(agentId, place.name + ", " + section.name + " — " + facts.join("; ") + ".");
-          }
-          options.onShopSense?.(agentId, place.name, section.name, view.stocked, view.empty, view.moved);
-        }
-        options.wake(agentId, "browsing");
-        return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
-      }
+      if (place && shop && section) return walkAisle(options, agentId, place, shop, section);
       const priorRoom = world.roomOf(agentId);
       const homeRoom = place?.kind === "home" && !followed ? resolveHomeRoom(to) : undefined;
       const sameRoomSpot = homeRoom && homeRoom === world.zoneOf(agentId)
@@ -353,12 +331,13 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       const start = world.record.length;
       const staged: (() => void)[] = [], readId = "inbox-" + agentId + "-" + start;
+      const walk = world.roomWalks.get(agentId);
       const approaching = walkingSecondsLeft(world, agentId) > 0 && UNAVAILABLE_DURING_ROOM_WALK.includes(verb);
       const moving = verb === "go" || verb === "leave", tick = world.currentTick() ?? 0;
       const moved = moving && movedThisDecision(world.record, agentId, tick);
       const offering = moving && offeredThisDecision(world.record, agentId, tick, world.offers, world.of(agentId).items).length;
       const { result, readStatus } = verb === "read" ? await read(params, readId, show => staged.push(show))
-        : { result: approaching ? "You are still walking to the " + spot + "."
+        : { result: approaching ? "You are still walking to the " + (typeof walk === "object" ? walk.destination : spot) + "."
           : offering ? "You are holding out an item. You can move on your next turn."
           : moved ? "You just moved. Choose another destination on your next turn." : await handlers[verb](params), readStatus: undefined };
       // A later mailbox can fail or answer on another tick. Commit first displays with the result.

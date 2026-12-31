@@ -228,12 +228,12 @@ export function physicalContext(world: World, id: string, view: WorldView) {
   const place = world.placeOf(id);
   if (!place) return "";
   const spot = world.of(id).spot ?? world.roomOf(id);
-  const remaining = walkingSecondsLeft(world, id);
+  const remaining = walkingSecondsLeft(world, id), walk = world.roomWalks.get(id);
   const hot = place.kind === "home" && world.zoneOf(id) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
     ? world.homeProps.drink(place.id) : undefined;
   const { near, far } = audibleRange(world, id, "normal");
   return [
-    remaining ? "Walking into the " + spot + ". About " + Math.ceil(remaining) + "s before you can reach things or move on." : spot ? "Here: " + spot + "." : "",
+    remaining ? (typeof walk === "object" ? "Walking to the " + walk.destination : "Walking into the " + spot) + ". About " + Math.ceil(remaining) + "s before you can reach things or move on." : spot ? "Here: " + spot + "." : "",
     world.roomOf(id) === "open room" ? "The kitchen, bed and living area share one open room. You can see and talk across it. Walk to the same area to pass something." : "",
     ...(place?.kind === "home" && world.zoneOf(id) === "kitchen" && world.of(id).items.some(isGroceryItem)
       ? [world.propContext(id).marked ? "Unpack groceries keeps packages marked for others in your hands. Unpack all groceries puts even those in this pantry."

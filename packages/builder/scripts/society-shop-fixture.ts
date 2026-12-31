@@ -72,8 +72,25 @@ export function shopFixture(signs: string[] = [], neighborName = "Rosa Paz") {
     onSpot: (who, place, room) => spots.push(who + "@" + place + ":" + room),
     onInspect: (who, mem) => inspected.push(who + "|" + mem),
   }, id);
-  const call = async (id: string, verb: string, params: object = {}) =>
+  const begin = async (id: string, verb: string, params: object = {}) =>
     (await tools(id).find((t) => t.name === verb)!.execute("c", params)).content.map((p) => p.text ?? "").join("");
+  function elapse(seconds: number) {
+    const minute = Math.floor(clock.simTimeSec / 60);
+    clock.simTimeSec += seconds;
+    clock.minute += Math.floor(clock.simTimeSec / 60) - minute;
+    view.tick = (view.tick ?? 0) + seconds;
+    world.clock(view.tick);
+  }
+  // Most shop tests ask about the next action after reaching a section.
+  // Tests that observe the journey use begin and step the clock directly.
+  const call = async (id: string, verb: string, params: object = {}) => {
+    const result = await begin(id, verb, params);
+    const trip = world.roomWalks.get(id);
+    if (verb === "go" && typeof trip === "object") {
+      elapse(trip.start + trip.seconds - clock.simTimeSec);
+    }
+    return result;
+  };
   world.settle(new Map());
-  return { clock, where, view, agents, world, autonomy, call, wakes, spots, inspected, said, acted };
+  return { begin, elapse, clock, where, view, agents, world, autonomy, call, wakes, spots, inspected, said, acted };
 }

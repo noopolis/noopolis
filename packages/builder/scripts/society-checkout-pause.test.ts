@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { shopFixture } from "./society-shop-fixture.ts";
 
+// Allow for the two walks and up to 28 seconds of browsing after arrival.
+const start = 50;
 const place = "dia-market";
 async function counter(paid = true) {
   const f = shopFixture();
@@ -24,10 +26,10 @@ async function counter(paid = true) {
   tick(0);
   if (paid) {
     await spend();
-    expect(ready(30)).toBe(true);
-    expect(autonomy.wakeTiming("lucia", 30)?.source).toBe("signal");
+    expect(ready(start)).toBe(true);
+    expect(autonomy.wakeTiming("lucia", start)?.source).toBe("signal");
   } else {
-    tick(30);
+    tick(start);
     world.of("lucia").spot = "checkout";
   }
   where.rosa = { place, moving: false };
@@ -44,12 +46,12 @@ async function counter(paid = true) {
 it("gives a paid shopper one further decision at a shared till without acting or displacing another shopper", async () => {
   const { ready, pause, autonomy, where, world } = await counter();
   const prior = world.record.length;
-  await pause(30);
-  let at = 31;
-  while (at <= 55 && !ready(at)) at++;
-  expect(at - 30).toBeGreaterThanOrEqual(10);
-  expect(at - 30).toBeLessThanOrEqual(20);
-  expect(autonomy.wakeTiming("lucia", at)).toEqual({ source: "checkout", delaySec: at - 30, lateSec: 0 });
+  await pause(start);
+  let at = start + 1;
+  while (at <= start + 25 && !ready(at)) at++;
+  expect(at - start).toBeGreaterThanOrEqual(10);
+  expect(at - start).toBeLessThanOrEqual(20);
+  expect(autonomy.wakeTiming("lucia", at)).toEqual({ source: "checkout", delaySec: at - start, lateSec: 0 });
   expect(world.record.slice(prior).filter(e => e.agent === "lucia").map(e => e.kind)).toEqual(["wait", "verb"]);
   await pause(at);
   expect(ready(at + 45)).toBe(false);
@@ -74,42 +76,42 @@ it("leaves explicit waits, solitary shoppers, prior visits, workers, other aisle
     if (kind === "outside") world.of("lucia").spot = "outside";
     if (kind === "earlier") world.log("arrive", { agent: "lucia", place });
     if (kind === "staff") here.setup.staff.push("lucia");
-    if (kind === "task") autonomy.startTask("lucia", "read", 120, 30);
+    if (kind === "task") autonomy.startTask("lucia", "read", 120, start);
     if (kind === "sleeping") where.rosa = { place, moving: false, sleeping: true };
     if (kind === "session") world.log("session", {});
-    await pause(30, kind === "goal" ? "for the bread" : kind === "timed" ? "90 seconds" : undefined, () => {
+    await pause(start, kind === "goal" ? "for the bread" : kind === "timed" ? "90 seconds" : undefined, () => {
       if (kind === "clock") world.of("lucia").clockWait = { signaled: false, time: "08:50", minute: 530 };
       if (kind === "moving") world.log("go", { agent: "lucia", place: "home-vega" });
     });
-    expect(ready(55), kind).toBe(false);
+    expect(ready(start + 25), kind).toBe(false);
   }
 });
 
 it("respects an earlier interruption and never reuses that payment when the shopper waits again", async () => {
   const { ready, pause, autonomy } = await counter();
-  await pause(30);
-  autonomy.wake("lucia", "called?", 30);
-  expect(ready(38)).toBe(true);
-  expect(autonomy.wakeTiming("lucia", 38)?.source).toBe("signal");
-  await pause(38);
-  expect(ready(80)).toBe(false);
+  await pause(start);
+  autonomy.wake("lucia", "called?", start);
+  expect(ready(start + 8)).toBe(true);
+  expect(autonomy.wakeTiming("lucia", start + 8)?.source).toBe("signal");
+  await pause(start + 8);
+  expect(ready(start + 50)).toBe(false);
 });
 
 it("can reconsider once after a second payment, and records competition for the same room", async () => {
   const { ready, pause, spend, autonomy, clock, world } = await counter();
-  await pause(30);
-  clock.simTimeSec = 520 * 60 + 53;
-  world.clock(53);
-  expect(autonomy.selectWakes(53, new Set(["rosa"])).some(a => a.id === "lucia")).toBe(false);
-  let free = 54;
-  while (free <= 56 && !ready(free)) free++;
+  await pause(start);
+  clock.simTimeSec = 520 * 60 + start + 23;
+  world.clock(start + 23);
+  expect(autonomy.selectWakes(start + 23, new Set(["rosa"])).some(a => a.id === "lucia")).toBe(false);
+  let free = start + 24;
+  while (free <= start + 26 && !ready(free)) free++;
   const timing = autonomy.wakeTiming("lucia", free);
   if (timing?.source !== "checkout") throw Error("Expected checkout reminder");
-  expect(timing.delaySec + timing.lateSec).toBe(free - 30);
+  expect(timing.delaySec + timing.lateSec).toBe(free - start);
   expect(timing.lateSec).toBeGreaterThan(0);
   await spend();
-  let first = free + 1;
-  while (first < free + 32 && !ready(first)) first++;
+  let first = clock.simTimeSec - 520 * 60 + 1;
+  while (first < free + 50 && !ready(first)) first++;
   expect(autonomy.wakeTiming("lucia", first)?.source).toBe("signal");
   await pause(first);
   let next = first + 1;

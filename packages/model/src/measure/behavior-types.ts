@@ -89,6 +89,7 @@ export interface StateEvent {
   withAgent?: string; where?: string; relation?: string; reason?: string;
   /** Declared time to cross into this spot. */
   travelSec?: number;
+  aisleTo?: string;
   /** Where a `go` set out from, when known. */
   from?: string;
   /** Where or how the run found the agent, not something they did. */

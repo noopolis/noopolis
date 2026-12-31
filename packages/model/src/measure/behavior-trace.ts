@@ -182,7 +182,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
       closeDwell(agent, seconds, p, room, s, s);
-      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight),
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight), ...(str(ev.aisleTo) && { aisleTo: str(ev.aisleTo) }),
         ...(finite(ev.durationSec) && ev.durationSec > 0 && { travelSec: ev.durationSec }), ...(initial && { initial }) });
     } else if ((kind === "go" && ev.requested !== true || departure) && agent) {
       const dest = departure ?? str(ev.place);

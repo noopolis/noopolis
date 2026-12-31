@@ -59,7 +59,8 @@ describe("stairwell encounters and epistemic supermarket browsing", () => {
     expect(entryParts.news.some((n) => n.includes("Comes to mind:") && n.includes("aisle 1"))).toBe(true);
 
     // She walks to aisle 1 recalling her old memory: emits 3D spot, discovers flour is NOT there!
-    const a1 = await call("lucia", "go", { to: "aisle 1" });
+    await call("lucia", "go", { to: "aisle 1" });
+    const a1 = world.of("lucia").notes.at(-1);
     expect(spots).toContain("lucia@dia-market:aisle 1");
     expect(a1).toContain("Marolio noodles ($58)");
     expect(inspected).toEqual([]);
@@ -67,7 +68,8 @@ describe("stairwell encounters and epistemic supermarket browsing", () => {
     expect(await call("lucia", "take", { item: "flour" })).toContain("no flour on the shelves here in aisle 1");
 
     // She checks aisle 2 and discovers Pureza flour moved from aisle 1 (+ empty alcohol gel slot) and puts it in her basket.
-    const a2 = await call("lucia", "go", { to: "aisle 2" });
+    await call("lucia", "go", { to: "aisle 2" });
+    const a2 = world.of("lucia").notes.at(-1);
     expect(a2).toContain("Pureza 0000 flour ($48, limit 1, shelf tag: moved from aisle 1)");
     expect(a2).toContain("alcohol gel (out of stock");
     expect(inspected.some((m) => m.includes("aisle 2") && m.includes("Pureza 0000 flour"))).toBe(true);
@@ -228,7 +230,7 @@ describe("shared kitchen", () => {
 
 describe("supermarket aisle acoustics", () => {
   it("keeps same-aisle and entrance-to-checkout speech clear, adjacent aisles partial, and cross-store talk gist", async () => {
-    const { world, where, call, wakes, clock } = shopFixture();
+    const { world, where, call, wakes, elapse } = shopFixture();
     where.rosa = { place: "dia-market", moving: false };
     world.settle(new Map([...world.state].map(([id, st]) => [id, st.place])));
     await call("lucia", "go", { to: "aisle 2" });
@@ -238,7 +240,7 @@ describe("supermarket aisle acoustics", () => {
     expect(sameAisle.heardDetails.find((h) => h.agent === "rosa")?.band).toBe("clear");
     expect(sameAisle.heardDetails.find((h) => h.agent === "nico")?.band).toBe("partial");
     expect(wakes).not.toContain("rosa:heard");
-    clock.simTimeSec += 5; world.clock(1);
+    elapse(5);
     expect(wakes).toContain("rosa:heard");
     expect(wakes).not.toContain("nico:heard");
 
@@ -246,11 +248,11 @@ describe("supermarket aisle acoustics", () => {
     wakes.length = 0;
     const farNormal = world.speak("nico", "Next in line please.", "normal");
     expect(farNormal.heardDetails.find((h) => h.agent === "lucia")?.band).toBe("gist");
-    clock.simTimeSec += 5; world.clock(2);
+    elapse(5);
     expect(wakes).not.toContain("lucia:heard");
     const farShout = world.speak("nico", "Lucía, your milk is behind the till!", "shout");
     expect(farShout.heardDetails.find((h) => h.agent === "lucia")?.band).toBe("clear");
-    clock.simTimeSec += 5; world.clock(3);
+    elapse(5);
     expect(wakes.some((w) => w.startsWith("lucia:called"))).toBe(true);
     world.of("rosa").spot = "entrance";
     const greet = world.speak("nico", "Morning Rosa.", "normal");

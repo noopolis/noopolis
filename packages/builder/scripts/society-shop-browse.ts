@@ -1,6 +1,6 @@
 // Decoupled supermarket & grocery floor state: epistemic fog-of-war (shoppers only see the section they walk to),
 // multiple brands/prices/stock/limits per aisle, moved-shelf discovery, baskets, and till settlement.
-import type { Item } from "@noopolis/model";
+import { GROCERY_XY, type Item } from "@noopolis/model";
 import { addShelfChoices } from "./society-choice-history.ts";
 import { basketMethods, basketTotal, shopName as norm } from "./society-shop-checkout.ts";
 export { basketTotal, basketHoldingText, payBasketAtTill } from "./society-shop-checkout.ts";
@@ -21,7 +21,7 @@ export function isBrowseableShop(place: ShopPlaceLike | undefined): boolean {
 export function createShopFloor(place: ShopPlaceLike): ShopFloor {
   const sections: ShopSection[] = [
     {
-      id: "produce", name: "produce", aliases: ["produce", "fruit", "vegetables", "verduras", "fresh produce"], xy: [0, 0],
+      id: "produce", name: "produce", aliases: ["produce", "fruit", "vegetables", "verduras", "fresh produce"], xy: GROCERY_XY.produce,
       items: [
         { id: "veg-mix", category: "vegetables", brand: "Fresh", label: "fresh vegetables", price: 140, stock: 12 },
         { id: "potatoes", category: "potatoes", brand: "Fresh", label: "bag of potatoes", price: 75, stock: 10 },
@@ -30,7 +30,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "dairy", name: "dairy cold case", aliases: ["dairy cold case", "dairy", "cold case", "fridge", "milk aisle"], xy: [6, 0],
+      id: "dairy", name: "dairy cold case", aliases: ["dairy cold case", "dairy", "cold case", "fridge", "milk aisle"], xy: GROCERY_XY["dairy cold case"],
       items: [
         { id: "milk-serenisima", category: "milk", brand: "La Serenísima", label: "La Serenísima whole milk", price: 62, stock: 8, limit: 2 },
         { id: "milk-dia", category: "milk", brand: "Día", label: "Día house milk", price: 54, stock: 6, limit: 2 },
@@ -40,7 +40,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "aisle-1", name: "aisle 1", aliases: ["aisle 1", "dry goods", "pasta", "yerba", "aisle one"], xy: [0, 6],
+      id: "aisle-1", name: "aisle 1", aliases: ["aisle 1", "dry goods", "pasta", "yerba", "aisle one"], xy: GROCERY_XY["aisle 1"],
       items: [
         { id: "noodles-marolio", category: "pasta", brand: "Marolio", label: "Marolio noodles", price: 58, stock: 10 },
         { id: "pasta-lucchetti", category: "pasta", brand: "Lucchetti", label: "Lucchetti spaghetti", price: 84, stock: 8 },
@@ -52,7 +52,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "aisle-2", name: "aisle 2", aliases: ["aisle 2", "pantry", "baking", "oil", "aisle two", "cleaning"], xy: [6, 6],
+      id: "aisle-2", name: "aisle 2", aliases: ["aisle 2", "pantry", "baking", "oil", "aisle two", "cleaning"], xy: GROCERY_XY["aisle 2"],
       items: [
         { id: "flour-pureza", category: "flour", brand: "Pureza", label: "Pureza 0000 flour", price: 48, stock: 5, limit: 1, movedFrom: "aisle 1" },
         { id: "oil-dia", category: "oil", brand: "Día", label: "Día sunflower oil", price: 112, stock: 6 },
@@ -62,14 +62,14 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "bakery", name: "bakery", aliases: ["bakery", "bread", "bread rack", "pan"], xy: [12, 0],
+      id: "bakery", name: "bakery", aliases: ["bakery", "bread", "bread rack", "pan"], xy: GROCERY_XY.bakery,
       items: [
         { id: "bread-fresh", category: "bread", brand: "Bakery", label: "fresh bread", price: 85, stock: 8, availableFromMinute: 8 * 60 + 30, note: "delivered at 08:30" },
         { id: "toast-dia", category: "crackers", brand: "Día", label: "water crackers", price: 45, stock: 10 },
       ],
     },
     {
-      id: "checkout", name: "checkout", aliases: ["checkout", "till", "register", "checkout till", "queue"], xy: [12, 6],
+      id: "checkout", name: "checkout", aliases: ["checkout", "till", "register", "checkout till", "queue"], xy: GROCERY_XY.checkout,
       items: [
         { id: "mints", category: "candy", brand: "DRF", label: "mint candies", price: 30, stock: 12 },
       ],
@@ -197,7 +197,7 @@ export function shopSectionNames(floor: ShopFloor, currentSpot: string | undefin
 /** Local 2D floor coordinates (metres) for a shop section or entrance so aisle speech attenuates naturally. */
 export function shopSectionCoords(floor: ShopFloor | undefined, spot: string | undefined): readonly [number, number] | undefined {
   if (!floor) return undefined;
-  return !spot || norm(spot) === "entrance" ? [13, 8] : resolveShopSection(floor, spot)?.xy;
+  return !spot || norm(spot) === "entrance" ? GROCERY_XY.entrance : resolveShopSection(floor, spot)?.xy;
 }
 
 const isStockedNow = (item: ShelfItem, minute: number): boolean =>

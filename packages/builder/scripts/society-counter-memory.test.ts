@@ -36,10 +36,11 @@ async function transaction(atCounter = true, visible = true) {
   expect(await call("lucia", "use", { thing: "checkout till", action: "pay basket by debit card" })).toContain("Paid $62");
   expect(recentExperience(world, "nico", 520)).not.toContain(cue);
   if (!visible) world.of("nico").notes = [];
-  advance(2);
+  const paidAt = view.tick ?? 0;
+  advance(paidAt + 2);
   const first = await prompt();
   world.of("nico").spot = "checkout";
-  advance(180);
+  advance(paidAt + 180);
   return { ...f, prompt, first, advance };
 }
 

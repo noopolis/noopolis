@@ -1,3 +1,4 @@
+import { advanceAisles, aislePosition, type IndoorWalk } from "./society-indoor-walk.ts";
 import { supportedOffers } from "./society-offers.ts";
 import { chooseWait, settleWait } from "./society-wait-clock.ts";
 import { openingDeliveries } from "./society-shop-checkout.ts";
@@ -33,6 +34,7 @@ export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; memb
 export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine, WorldEntry } from "./society-world-types.ts";
 import type { AgentState, HeardLine, HeldThing, Left, Making, Offer, WorldEntry } from "./society-world-types.ts";
 
+export { atNames };
 export type { HeardDetail } from "./society-speech-delivery.ts";
 export interface WorldOptions {
   shelf?: (id: string) => import("./society-pantry.ts").PantryShelf | undefined;
@@ -46,8 +48,6 @@ export interface WorldOptions {
 }
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
-
-export { atNames } from "./society-world-targets.ts";
 
 export function createWorld(options: WorldOptions) {
   const { view, seed } = options;
@@ -70,7 +70,7 @@ export function createWorld(options: WorldOptions) {
   const inventory = portableStock(left, state), parcels = openingDeliveries(state);
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; started: number }[] = [], cursors = new Map<string, number>();
-  const roomWalks = new Map<string, number>(), seconds = () => clockSec(view);
+  const roomWalks = new Map<string, IndoorWalk>(), seconds = () => clockSec(view);
   const activeTasks = new Map<string, HomeTask>();
   const workInSight = (id: string) => visibleWork(activeTasks, id, placeOf(id)?.id, roomOf(id), nameOf, clockSec(view));
   const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
@@ -139,9 +139,10 @@ export function createWorld(options: WorldOptions) {
   const zoneOf = (id: string): string | undefined => placeOf(id)?.kind !== "home" ? undefined : state.get(id)?.outside ? "outside" : homeRoomOf("home", state.get(id)?.spot, view.where(id).activity, isSleeping(id)) ?? "living room";
   const roomOf = (id: string) => homeRoomForArea(zoneOf(id), studios.has(placeOf(id)?.id ?? ""));
   const bathroom = bathroomAccess(state, placeOf, roomOf, isSleeping, options.wake, () => clockSec(view), () => view.tick);
-  const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
+  const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = aislePosition(roomWalks.get(id), seconds()) ?? shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
+    if (typeof roomWalks.get(a) === "object" || typeof roomWalks.get(b) === "object") return false;
     return !!pa && !isSleeping(a) && !isSleeping(b) && pa === placeOf(b) && (pa.kind === "home" || (of(a).spot ?? "") === (of(b).spot ?? "")) && zoneOf(a) === zoneOf(b) && of(a).outside === of(b).outside;
   };
   const inSight = (id: string, other: string): boolean => {
@@ -339,8 +340,7 @@ export function createWorld(options: WorldOptions) {
   }), view.minute, of(id).items, staffWithCompany(id));
   return {
     submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
-    sleeping: (id: string) => isSleeping(id),
-    walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
+    sleeping: isSleeping, walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
     workProgress: createWorkProgress(id => mealSeconds(seed, id, view.minute + clockSec(view) % 60 / 60, specs.get(id)), seed), activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, zoneOf, inSight, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
@@ -352,6 +352,7 @@ export function createWorld(options: WorldOptions) {
         bathroom.reset();
         log("session", { session: sessions += 1, from: clockAt });
       }
+      advanceAisles(roomWalks, seconds(), rewind);
       speech.advance(rewind);
       clockAt = tick;
     },
@@ -396,5 +397,4 @@ export function createWorld(options: WorldOptions) {
     madeItem,
   };
 }
-
 export type World = ReturnType<typeof createWorld>;
