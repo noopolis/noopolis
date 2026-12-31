@@ -1,5 +1,6 @@
 import type { HandlingStep } from "./handling-rounds.ts";
 import type { BedRise } from "./bed-rises.ts";
+import type { WalkingPair } from "./walking-pairs.ts";
 import type { TripRow } from "./trip-results.ts";
 import type { CounterNotice } from "../bundles/counter-notice.ts";
 import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
@@ -28,6 +29,7 @@ export interface PassingDistance {
 
 export interface BodyRecord {
   passingDistances?: PassingDistance[];
+  walkingPairs?: WalkingPair[];
   frames: number;
   spans: BodySpan[];
 }

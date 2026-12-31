@@ -6,7 +6,7 @@ type Window = { line: string; speaker: string; tick: number; duration: number; l
 const obj = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
 const key = (line: string, speaker: string, listener: string) => JSON.stringify([line, speaker, listener]);
 
-function point(a: Raw): [number, number, number] | undefined {
+export function walkingPoint(a: Raw): [number, number, number] | undefined {
   if (!Array.isArray(a.at) || a.place || !a.to || a.sleeping || a.service || a.vehicleId) return;
   const [x, y, z] = a.at as unknown[];
   if (typeof x === "number" && typeof y === "number" && typeof z === "number"
@@ -39,7 +39,7 @@ export function passingSampler(events: readonly Raw[], step: number, body: BodyR
       if (w) active.add(w);
     }
     if (!active.size) return;
-    const points = new Map(agents.flatMap(a => obj(a) && typeof a.id === "string" ? [[a.id, point(a)] as const] : []));
+    const points = new Map(agents.flatMap(a => obj(a) && typeof a.id === "string" ? [[a.id, walkingPoint(a)] as const] : []));
     for (const w of active) {
       const since = (tick - w.tick) * step;
       if (since >= w.duration) { active.delete(w); continue; }
@@ -56,11 +56,13 @@ export function passingSampler(events: readonly Raw[], step: number, body: BodyR
   };
 }
 
+export const outsideEncounter = (horizontal: number, vertical: number) => vertical > 2.6 || horizontal > 6.5;
+
 // Independent review for a normal human listener. Use the widest walking
 // encounter and the same near-spot convention as speech at onset. A voice
 // comparison alone cannot identify hearing ability, attention or a reply.
 function outside(d: PassingDistance, volume: string) {
-  if (d.vertical > 2.6 || d.horizontal > 6.5) return "outside encounter";
+  if (outsideEncounter(d.horizontal, d.vertical)) return "outside encounter";
   if (isVolume(volume) && bandOf(d.metres <= 3.5 ? 1 : d.metres, reachOf(volume, 1, 0.85)) !== "clear")
     return "outside clear speech";
   return;

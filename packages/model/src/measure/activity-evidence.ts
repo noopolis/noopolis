@@ -1,4 +1,5 @@
 import { portableEvidence } from "./portable-evidence.ts";
+import { walkingPairSampler } from "./walking-pairs.ts";
 import { passingSampler } from "./passing-hearing.ts";
 import { formatClock } from "./trace-clock.ts";
 import { EXCLUSIVE_HOME_PROPS, requiresBothHands } from "../bundles/home-equipment.ts";
@@ -10,6 +11,7 @@ const str = (v: unknown) => typeof v === "string" ? v : "";
 /** Stream frames into constant-state intervals. Never interpolate through missing observations. */
 export function bodyRecorder(passing?: { events: readonly Record<string, unknown>[]; step: number }) {
   const record: BodyRecord = { frames: 0, spans: [] };
+  const pairs = passing && walkingPairSampler(passing.events, passing.step, record);
   const sample = passing && passingSampler(passing.events, passing.step, record);
   const last = new Map<string, BodySpan>();
   const progress = new Map<string, number>(), positions = new Map<string, number[]>();
@@ -30,6 +32,7 @@ export function bodyRecorder(passing?: { events: readonly Record<string, unknown
       previousTick = tick;
       record.frames++;
       sample?.(tick, frame.agents, scale);
+      pairs?.(tick, frame.agents, scale);
       for (const a of frame.agents as unknown[]) {
         if (!obj(a) || typeof a.id !== "string") throw Error("Missing body id");
         const prev = last.get(a.id);

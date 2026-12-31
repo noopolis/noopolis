@@ -1,4 +1,5 @@
 import { bedRises } from "./bed-rises.ts";
+import { walkingPairs } from "./walking-pairs.ts";
 import { tripResults } from "./trip-results.ts";
 import { handlingRounds } from "./handling-rounds.ts";
 import { personalTransfers } from "./personal-transfers.ts";
@@ -354,7 +355,7 @@ export function auditBehavior(input: BehaviorTrace) {
       longestUnobserved: gaps, scheduleConflicts: scheduleConflicts(trace.sense),
     },
     actions: {
-      handlingRounds: handlingRounds(trace),
+      handlingRounds: handlingRounds(trace), walkingPairs: walkingPairs(trace),
       trips: tripResults(trace.trips), bedRises: bedRises(trace.bedRises), immediateRetries: immediateRetries(trace), personalTransfers: personalTransfers(trace),
       commands: { explicit: commands("explicit"), inferred: commands("inferred") }, recovery: actionRecovery(trace),
       attempted: attempted.length, inferred: attempted.filter(a => a.outcomeSource !== "explicit").length,

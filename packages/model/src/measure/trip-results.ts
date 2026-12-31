@@ -3,6 +3,7 @@ export interface TripRow {
   agent: string; mode: "go" | "board"; redirect: boolean;
   first: number; next: number | null; status: "accepted" | "rejected" | "unknown";
   earlier: number; t: number;
+  namedWith?: string[];
 }
 
 /** A tool can request a trip before two people have agreed to travel.
@@ -31,6 +32,10 @@ export function tripIndex(events: readonly Event[]) {
       if (typeof agent !== "string" || (mode !== "go" && mode !== "board")) continue;
       const row: TripRow = { agent, mode, redirect: mode === "go" && event.replan === true, first: seq, next: null,
         status: "unknown", earlier: 0, t: 0 };
+      if (mode === "go" && Array.isArray(event.with)) {
+        const names = [...new Set(event.with.filter((id): id is string => typeof id === "string" && !!id && id !== agent))];
+        if (names.length) row.namedWith = names;
+      }
       rows.push(row);
       times.set(seq, row);
       const [reply] = results;
