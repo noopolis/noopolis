@@ -65,7 +65,7 @@ def niche(side: Side, figures: Figures, s: float, figure: str = "book", detailed
     return (s, 2.75, 1.5, 3.45, 0.85, "plaster", True)
 
 
-def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool) -> None:
+def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool, gable_kind: str | None = None) -> None:
     """One arm of the cross with its porch, to be built looking along +u."""
     for v in COLUMNS:
         with m.at(ROW, v, 0):
@@ -134,7 +134,9 @@ def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool) -> None:
     wide = HALF + 0.12 + REACH
     front = Side(m, (FRIEZE, -wide), (FRIEZE, wide))
     gable(front, 0, 2 * wide, EAVE, APEX, REACH)
-    if deep and tower is FRENCH:
+    if gable_kind:
+        figures.put(gable_kind, FRIEZE + 0.03, 0.0, EAVE + 0.05, 0.0, 1.0, "relief", 1112, 1.0)
+    elif deep and tower is FRENCH:
         east_scene(figures, front, EAVE)
     else:
         figures.relief(front, 0, 2 * wide, EAVE, APEX)
@@ -286,8 +288,9 @@ def crown(m: Masonry, figures: Figures, tower: Tower) -> None:
 
 def build_tower(m: Masonry, figures: Figures, tower: Tower) -> None:
     for k, turn in enumerate((0.0, math.pi / 2, -math.pi / 2)):
+        gable_kind = "german-gable" if (tower is GERMAN and k == 1) else "french-gable" if (tower is FRENCH and k == 2) else None
         with m.at(0, 0, 0, turn):
-            porch(m, figures, tower, deep=k == 0)
+            porch(m, figures, tower, deep=k == 0, gable_kind=gable_kind)
     # The west wall, which the church hides below.
     Side(m, (-HALF, HALF), (-HALF, -HALF)).wall(0, 2 * HALF, 0, SPRING + 0.8, [], "plaster")
     m.moulding([(0.12, 0), (0.12, 0.35), (0, 0.42), (0, FLOOR - 0.28), (0.1, FLOOR - 0.22), (0.1, FLOOR), (-1.4, FLOOR)], cross(FLOOR_HALF, EDGE), "stone", closed=True)
