@@ -115,6 +115,17 @@ node --conditions=noopolis-source packages/builder/scripts/measure-city-walks.ts
 
 Both people arrived on each route. An independent calculation using raw coordinates agreed on all 256 sampled frames and a repeat reproduced the six reports. Coarse observations miss events between samples. Only one route per map was checked. These results are evidence against treating two accepted requests as proof of walking together.
 
+### Does the destination lead to the right front door?
+
+Our first attempt to keep flats together let any occupied node within half a scene unit count as the same entrance. This made Passy and the Eiffel Tower share a node in Paris. It also made the route planner treat the whole 577-place graph as having shared spots. Even trips without any transit options went through the general search. Eight functional tests involving Paris timed out.
+
+Upstream kept two distinct nodes, but assigned the tower's doorway to Passy and left the tower destination 67.9 scene units away. In Florence the Marchetti and Ferrari homes and Santa Croce lost their doors to stops. The two faults need separate checks.
+
+- [Resident destinations](../packages/builder/src/simulation/live/live-goals.ts) can share an exit when the building identifier and the actual door coordinates agree. The four Almagro flats retain a common front door and separate indoor destinations.
+- [Transit stops](../packages/builder/src/worlds/engines/street/layout/city-transit-lower.ts) attach to a connected public path. Exclude the final approach to a door and paths to a visitor's standing spot. Keep those paths for people visiting the place.
+
+After `a104bab84`, the Paris and Florence morning transit checks passed with the original crowds and deadlines. Across the six maps above, all 320 compiled hubs had a public walking link. The six pair reports were unchanged. A stop beyond the mapped pedestrian network still uses a reachable access point. These checks cannot establish the accuracy of its real walking distance.
+
 ### What the city actually shows
 
 A resident in the bedroom appeared in the breakfast feed. Another appeared on a scheduled call while busy in the kitchen. Those cases failed before `fa59c0fc3`. Scheduled meals and calls now apply only to residents controlled by the timetable. Recorded messages remain available. Where the replay lacks a phone observation it leaves the action unknown.
