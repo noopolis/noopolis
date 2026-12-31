@@ -55,6 +55,7 @@ export const personalTransportOf: typeof cityPersonalTransport = cityPersonalTra
 export const defaultTransportOf: typeof cityDefaultTransport = cityDefaultTransport;
 export const personalVehiclesOf: typeof cityPersonalVehicles = cityPersonalVehicles;
 export const vehicleDefaultsOf: typeof cityVehicleDefaults = cityVehicleDefaults;
+export const hasCityCars = (project: Society): boolean => (cityOfProject(project)?.definition.traffic?.carShare ?? 0) > 0;
 export { chooseCityData, detailedCityData } from "../engines/street/layout/index.ts";
 /** Names the second data set of a city a design is laid out from (the measured Doral of the detailed look), else "". */
 export const cityDataSet = (project: Society): string => {

@@ -31,18 +31,19 @@ export type CarSpot = "driver" | "passenger" | "rear-left" | "rear-right";
 const look = ([x, y, z]: Triple): Triple => [z, y, -x];
 const add = (a: Triple, b: Triple): Triple => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-/** What a rider's body does on `spot`; `right` for a car with its wheel on the right, `turn` how far the wheel is turned. */
-export function carRider(id: StreetCarId, spot: CarSpot, right = false, turn = 0): RigTargets | null {
+/** What a rider's body does on `spot`; `right` for a car with its wheel on the right, `turn` how far the wheel is turned,
+ * `thrown` how far a blow throws the chest out of the seat: ahead and to the car's left (m). */
+export function carRider(id: StreetCarId, spot: CarSpot, right = false, turn = 0, [ahead, aside]: readonly [number, number] = [0, 0]): RigTargets | null {
   const cabin = CAR_CABINS[id];
   if (!cabin) return null;
   const drives = spot === "driver", rear = spot.startsWith("rear"), left = spot === "rear-left" || drives !== right && !rear;
   const seat = rear ? cabin.rear : cabin.front;
   if (!seat) return null;
   const x = (left ? 1 : -1) * seat[0], lean = cabin.lean[rear ? 1 : 0];
-  const hips: Triple = [x, seat[1], seat[2]];
-  const back = (a: number): ReturnType<typeof partFrame> => partFrame(look([0, Math.cos(a), -Math.sin(a)]), look([-1, 0, 0]));
-  const along = (a: number, far: number): Triple => add(hips, [0, Math.cos(a) * far, -Math.sin(a) * far]);
-  const shoulders = along(lean, .47), wheelX = right ? -cabin.wheel[0] : cabin.wheel[0];
+  // The lap belt holds the hips; the chest bends over it and the head goes farthest.
+  const hips: Triple = [x + aside * .2, seat[1], seat[2] + Math.max(-.02, ahead * .25)], bow = lean - ahead * 1.7, tip = aside * 1.7;
+  const back = (a: number, side = 0): ReturnType<typeof partFrame> => partFrame(look([Math.sin(side), Math.cos(a), -Math.sin(a)]), look([-1, Math.sin(side), 0]));
+  const shoulders = add(hips, [Math.sin(tip) * .47, Math.cos(bow) * .47, -Math.sin(bow) * .47]), wheelX = right ? -cabin.wheel[0] : cabin.wheel[0];
   const limb = (root: Triple, middle: Triple, end: Triple, tip: Triple): LimbTargets => ({ root: look(root), middle: look(middle), end: look(end), tip: look(tip) });
   const rim = (side: 1 | -1): number => turn + (side > 0 ? Math.PI - .12 : .12);
   const palm = (side: 1 | -1): Triple => look([Math.cos(rim(side)), -Math.sin(rim(side)) * Math.cos(cabin.tip), -Math.sin(rim(side)) * Math.sin(cabin.tip)]);
@@ -66,7 +67,7 @@ export function carRider(id: StreetCarId, spot: CarSpot, right = false, turn = 0
   };
   return {
     ...(drives && { palms: [palm(1), palm(-1)] }),
-    kind: "standing", pelvis: look(hips), pelvisFrame: back(lean + .12), chestFrame: back(lean - .06), headFrame: back(.02),
+    kind: "standing", pelvis: look(hips), pelvisFrame: back(lean + .12 - ahead * .4), chestFrame: back(bow - .06, tip), headFrame: back(.02 - ahead * 3.2, tip * 1.5),
     arms: [arm(1), arm(-1)], legs: [leg(1), leg(-1)], held: [true, true], ...(drives && { grip: "wheel" as const }),
   };
 }

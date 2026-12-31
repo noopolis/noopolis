@@ -2,6 +2,7 @@
 // its provider and model, tokens, latency, the tick it was asked on and the tick its answer landed on, the system
 // prompt, every message it was shown, its reply, the tools it called and any error. The buttons move the timeline to
 // the event's tick and the camera to its place or agent.
+import { findIncident } from "../../shared/index.ts";
 import * as React from "react";
 import { Icon } from "@noopolis/ui/react";
 import { EVENT_TYPES, SOURCE_LABELS, type ConsoleEvent, type Namer } from "./console-event.ts";
@@ -87,6 +88,11 @@ export function EventDetail({ row, projectId, scan, name, onSeekTick, onAgent, o
       </dl>
       <div className="ev-actions">
         <button type="button" className="ev-btn" onClick={() => onSeekTick(row.tick)}>Go to tick {row.tick + 1}</button>
+        {row.location && <button type="button" className="ev-btn" onClick={() => {
+          onSeekTick(row.tick);
+          if (row.location) findIncident(row.location);
+          close();
+        }}>Find accident</button>}
         {row.place && <button type="button" className="ev-btn" data-action="visit-place" data-id={row.place} onClick={() => onSeekTick(row.tick)}>Show {name(row.place)}</button>}
         {row.agent && <button type="button" className="ev-btn" data-action="follow-agent" data-id={row.agent} onClick={() => onSeekTick(row.tick)}>Follow {name(row.agent)}</button>}
         {row.agent && <button type="button" className="ev-btn" onClick={() => onAgent(row.agent ?? "")}>Only {name(row.agent)}</button>}

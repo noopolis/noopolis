@@ -13,15 +13,14 @@ import { recordRun } from "./live-record.ts";
 import { openPasses, passOpening, passStart, wholeDay } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts";
+import { liveAccidents } from "./live-accidents.ts";
 import { throughStreets } from "./live-through-traffic.ts";
 export { recordedTick } from "./live-recorded-tick.ts";
-import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep,
-  RecordSink, SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
+import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, RecordSink, SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 export function trafficForSession(settings: SessionSettings | undefined): SessionTrafficMeta | undefined {
   if (!settings || !(settings.trafficSignals?.length || settings.trafficRoad || Object.keys(settings.trafficPlaces ?? {}).length)) return;
-  return { driveSide: settings.trafficDriveSide ?? "right", signals: settings.trafficSignals ?? [],
-    places: settings.trafficPlaces ?? {}, ...(settings.trafficRoad && { road: settings.trafficRoad }) };
+  return { driveSide: settings.trafficDriveSide ?? "right", signals: settings.trafficSignals ?? [], places: settings.trafficPlaces ?? {}, ...(settings.trafficRoad && { road: settings.trafficRoad }) };
 }
 /** The session the dock plays: open-ended in passes from the one holding `from`, or the `ticks` the design sets. */
 export function playLiveSession(input: SessionInput, engines: BrowserEngines, from = 0): LiveSession {
@@ -53,10 +52,11 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1", input.stopDwells, id => actors.has(id));
   const parkedByPlace = new Map<string, Map<string, number>>(), sessionTraffic = trafficForSession(settings), through = throughStreets(input), underWay = settings.underWay && openingRiders(settings.underWay);
+  const accidents = liveAccidents(input, sessionTraffic, changes => world.scheduleNavigation(changes));
   let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
   function buildStep(sample: SimSample, events: SimEvent[],
     actions: unknown[], messages: unknown[], actResults: unknown[], loop: number): LiveStep {
-    populationDay(input, sample, events); through?.add(sample);
+    populationDay(input, sample, events); through?.add(sample); accidents?.(sample, events);
     const agents: FrameAgent[] = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
     const arrivals = new Map<string | undefined, EventPayload>(), transfers = new Map<string | undefined, EventPayload>();
@@ -207,13 +207,13 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       onEvents?.(landing.events); return landing;
     }
     : undefined;
-  const methods = !hearing && !scene && (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
+  const methods = !hearing && !scene && (accidents || settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
     loop => buildStep(((at) => underWay?.(at) ?? at)(world.seek!(0, { fidelity: "full" }).sample), [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
   return { ...methods, supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
-    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add, appliedActs: () => applied, transmit: list => tx.schedule(list, world.tick),
+    scheduleNavigation: changes => world.scheduleNavigation(accidents?.roads(changes) ?? changes), act: acts.add, appliedActs: () => applied, transmit: list => tx.schedule(list, world.tick),
     ...(scene && { sceneRecord: scene.files }),
     runRecord: () => world.recordParts?.(options) ?? [] };
 }

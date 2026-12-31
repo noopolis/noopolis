@@ -15,6 +15,7 @@ import type { AxisView } from "./axis-camera.ts";
 import type { CarHolder, SceneLighting } from "./scene-frame.ts";
 import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
+import type { BentCars } from "./street-car-crash.ts";
 import type { CarLod, CarModel } from "./street-car-models.ts";
 import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
 import { StreetDrivers } from "./street-car-drive.ts";
@@ -29,6 +30,13 @@ const MIRROR_CARS = 24;
 const CLOSE_MOST = 8, CLOSE_KINDS = 4;
 const cabinKey = (car: StreetCarPlacement): string => car.id + (car.right ? ":close:right" : ":close");
 
+/** Clamps rigid impact tilt so no wheel lifts or sinks more than 2 cm off the road. */
+export function crashTilt(rawDip: number, rawLean: number): readonly [dip: number, lean: number, lift: number] {
+  const dip = Math.max(-0.004, Math.min(0.004, rawDip * 0.12));
+  const lean = Math.max(-0.007, Math.min(0.007, rawLean * 0.2));
+  return [dip, lean, Math.abs(dip) * 0.5];
+}
+
 export class StreetCarLayer {
   private readonly dayMap: Texture | null;
   private readonly nightMap: Texture | null;
@@ -36,6 +44,8 @@ export class StreetCarLayer {
   private readonly fetching = new Map<string, symbol>();
   private decoding = 0;
   private readonly models = new Map<string, CarModel | null>();
+  private bents: BentCars | null = null;
+  private bentsAsked = false;
   private readonly batches = new Map<string, CarBatch>();
   private readonly mirrored = new Map<string, CarBatch>();
   readonly drivers = new StreetDrivers();
@@ -95,6 +105,17 @@ export class StreetCarLayer {
     return null;
   }
 
+  /** The model of a crashed car. The code that bends it comes with the first one; until then it stands there whole. */
+  private bent(key: string, model: CarModel, wreck: NonNullable<StreetCarPlacement["wreck"]>): ReturnType<BentCars["of"]> {
+    if (this.bents) return this.bents.of(key, model, wreck);
+    if (this.bentsAsked) return [key, model];
+    this.bentsAsked = true;
+    import("./street-car-crash.ts").then(({ BentCars }) => {
+      if (!this.disposed) this.bents = new BentCars((gone) => { for (const part of [gone, `${gone}:glass`]) { const batch = this.batches.get(part); if (batch) this.drop(batch); this.batches.delete(part); } });
+    }).catch((error: unknown) => { console.error("StreetCarLayer failed to load the crash code", error); });
+    return [key, model];
+  }
+
   // Reserve slots before starting any request. A late reply cannot replace the next occupant of its slot.
   private cabins(seen: readonly { car: StreetCarPlacement; dist: number }[]): Set<string> {
     const wanted = new Set<string>();
@@ -138,8 +159,8 @@ export class StreetCarLayer {
       batches.set(key, batch);
     }
     batch.mesh.setMatrixAt(batch.count, this.place);
-    // The fourth channel carries the switches on this instance. Braking reverses its sign.
-    const turn = car.signal === -1 ? 8 : car.signal === 1 ? 16 : 0;
+    // The fourth channel carries the switches on this instance. Braking reverses its sign; 24 flashes both hazard sides.
+    const turn = car.wreck?.blink ? 24 : car.signal === -1 ? 8 : car.signal === 1 ? 16 : 0;
     const lamps = turn + (car.taxi ? 4 : 0) + (car.moving || car.braking ? 1 : 0);
     batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.braking ? -lamps : lamps);
     batch.count++;
@@ -166,10 +187,14 @@ export class StreetCarLayer {
   }
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
-  emit(tiles: readonly CarHolder[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates, trees?: TreeFrame | null): number {
+  emit(tiles: readonly CarHolder[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates, trees?: TreeFrame | null, crashCars: readonly StreetCarPlacement[] = []): number {
     this.drivers.riders.length = 0;
-    if (!view.perspective) { this.cabins([]); this.keep(new Set()); return 0; }
-    const [ex = 0, ey = 0, ez = 0] = view.perspective.eye;
+    if (!view.perspective && !crashCars.length) { this.cabins([]); this.keep(new Set()); return 0; }
+    // Find opens a parallel view. Shade the wrecks from its viewing direction and
+    // choose detail by projected size. Parked cars keep their ordinary map pass.
+    const { front } = view, focal = view.perspective?.focal ?? view.h, range = focal / view.scale;
+    const eye = view.perspective?.eye ?? front.map((v, i) => crashCars[0]!.at[i]! + v * range);
+    const [ex = 0, ey = 0, ez = 0] = eye;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
     this.lastEye.set(ex, ey, ez);
     this.uniforms.eye.value.set(ex, ey, ez);
@@ -180,15 +205,17 @@ export class StreetCarLayer {
     // Defer new models during active mobile camera motion so p95 stays locked to 16.7 ms/f.
     const allowFetch = !lowTier || moved < 0.04;
     const seen: { car: StreetCarPlacement; dist: number }[] = [];
-    parkedInView(tiles, view, lowTier, seen);
+    this.bents?.fragments(crashCars, this.uniforms.depth, target);
+    if (view.perspective) parkedInView(tiles, view, lowTier, seen);
     for (const batch of this.batches.values()) batch.count = 0;
     seen.sort((a, b) => a.dist - b.dist);
-    seen.length = Math.min(seen.length, lowTier ? 14 : 88 - Math.min(16, this.drivers.vehicles.size));
+    seen.length = Math.min(seen.length, lowTier ? 14 : 88 - Math.min(16, this.drivers.vehicles.size + crashCars.length));
+    for (const car of crashCars) seen.push({ car, dist: view.perspective ? Math.hypot(car.at[0] - ex, car.at[1] - ey, car.at[2] - ez) : range });
     for (const car of this.drivers.vehicles.keys()) {
       const dist = Math.hypot(car.at[0] - ex, car.at[1] - ey, car.at[2] - ez);
       seen.push({ car, dist });
     }
-    if (this.drivers.vehicles.size) seen.sort((a, b) => a.dist - b.dist);
+    if (this.drivers.vehicles.size || crashCars.length) seen.sort((a, b) => a.dist - b.dist);
 
     const cabins = this.cabins(lowTier ? [] : seen);
     let drawn = 0, close = 0;
@@ -204,16 +231,19 @@ export class StreetCarLayer {
         model = this.model(car, lod, true, false);
       }
       if (!model) continue;
-      const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}${lod === "close" && car.right ? ":right" : ""}`;
+      const { widthM, lengthM } = STREET_CAR_SPECS[car.id]; let key = `${car.id}:${lod}${lod === "close" && car.right ? ":right" : ""}`;
       this.stand(car);
       if (model.more) {
         close++;
         if (car.moving) this.drivers.seat(car);
         this.closeBody ??= streetCarMaterial(this.body.envMap, this.uniforms, false, model.more); this.closeGlass ??= streetCarMaterial(this.body.envMap, this.uniforms, true, model.more);
       }
+      let nose = 0, tail = 0;
+      if (car.wreck) [key, model, [nose, tail] = [0, 0]] = this.bent(key, model, car.wreck);
       this.add(this.batches, key, model.body, lod === "close" && this.closeBody || this.body, car, 0);
       if (model.glass) this.add(this.batches, `${key}:glass`, model.glass, lod === "close" && this.closeGlass || this.glass, car, 2);
-      this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
+      this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, (lengthM - nose - tail) * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
+      if (nose || tail) this.place.multiply(new Matrix4().makeTranslation(0, 0, (tail - nose) / 2 / ((lengthM - nose - tail) * 1.1)));
       this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
       if (car.plain) plain.add(car);
       if (car.moving && lighting.glow > 0) this.lamps(car, widthM, lengthM, lighting);
@@ -260,6 +290,9 @@ export class StreetCarLayer {
   private stand(car: StreetCarPlacement): void {
     this.paint.setHex(car.paintHex);
     this.place.makeRotationY(-car.yaw).scale(new Vector3(car.scale, car.scale, car.scale)).setPosition(car.at[0], car.at[1] - 0.002, car.at[2]);
+    if (!car.tilt) return;
+    const [dip, lean, lift] = crashTilt(car.tilt[0], car.tilt[1]);
+    this.place.multiply(new Matrix4().makeTranslation(0, lift, 0)).multiply(new Matrix4().makeRotationX(dip)).multiply(new Matrix4().makeRotationZ(lean));
   }
 
   private finish(batches: Map<string, CarBatch>, lighting: SceneLighting, target: Object3D[]): void {
@@ -305,6 +338,7 @@ export class StreetCarLayer {
     this.glows.dispose();
     for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch, true);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
+    this.bents?.dispose();
     this.batches.clear(); this.mirrored.clear(); this.models.clear(); this.fetching.clear();
     for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.closeBody, this.closeGlass, this.shadowGeo, this.shadowMat]) part?.dispose();
   }

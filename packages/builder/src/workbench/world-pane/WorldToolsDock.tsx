@@ -14,6 +14,7 @@ import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureD
 import { SystemsHost } from "./SystemsPanel.tsx";
 import { useClockLift } from "./clock-lift.ts";
 import { useInstrumentReadings } from "./use-instrument-readings.ts";
+import { IncidentResults } from "./IncidentResults.tsx";
 import { BuildingBar } from "./BuildingBar.tsx";
 import {
   buildWorldDirectory, filterWorldDirectory, readRecentDirectory, recentWorldDirectory, recordRecentDirectory,
@@ -313,12 +314,15 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
                     </div>
                   </>
                 )}
-                <small className="v33-dock-caption">
-                  {query ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : `${project.people.length} people · ${placeCount} places`}
-                </small>
-                {matches.length === 0 && recentMatches.length === 0 ? (
-                  <p className="v33-dock-empty">No matching people or places.</p>
-                ) : matches.length > 0 ? (
+                <IncidentResults projectId={project.id} query={query} peopleOnly={filter === "people"} matches={matches.length} close={close}>
+                  {count => <>
+                    <small className="v33-dock-caption">
+                      {query ? `${count} ${count === 1 ? "match" : "matches"}` : `${project.people.length} people · ${placeCount} places`}
+                    </small>
+                    {count === 0 && !recentMatches.length && <p className="v33-dock-empty">No matching people or places.</p>}
+                  </>}
+                </IncidentResults>
+                {matches.length > 0 ? (
                   <div className="v33-dock-group">
                     {matches.map((entry) => renderEntry(entry))}
                   </div>

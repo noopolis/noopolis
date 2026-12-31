@@ -138,7 +138,7 @@ uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform v
     totalEmissiveRadiance += vec3(1.,.017,.005)*(brake + mod(vCarPaint.a,4.)*uCarLight.z*face*.35);
     totalEmissiveRadiance += vec3(.07,.001,.001)*(.5+face)*(1.-uCarLight.w);
   }
-  if(vCarPaint.a>=8. && ((vCarPaint.a<16.)==(vCarPoint.x>0.)) &&
+  if(vCarPaint.a>=8. && (vCarPaint.a>=24. || ((vCarPaint.a<16.)==(vCarPoint.x>0.))) &&
      (vCarPart==${NAMES.indexOf("car_taillight")} || vCarPart==${NAMES.indexOf("car_headlight")} || vCarPart==${close ? streetCarPart("car_lens", close) : -1})){
     totalEmissiveRadiance=mix(totalEmissiveRadiance,vec3(1.7,.34,.005),smoothstep(.48,.63,abs(vCarPoint.x)));
   }`)

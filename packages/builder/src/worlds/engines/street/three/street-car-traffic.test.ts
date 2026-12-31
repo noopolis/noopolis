@@ -6,7 +6,7 @@ import { prepareSession, type SimSample } from "../../../../simulation/live/inde
 import { throughStreets } from "../../../../simulation/live/live-through-traffic-test-support.ts";
 import { STREET_CAR_IDS } from "../../../shared/three/index.ts";
 import { drivingLook, vehicleBounds } from "../../../shared/three/street-car-test-support.ts";
-import { boxOverlap } from "../layout/street-box-overlap.ts";
+import { boxOverlap, isCrashTouch } from "../layout/street-box-overlap.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE } from "../layout/city-map-levels.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "../layout/street-traffic-placement.ts";
 
@@ -32,29 +32,32 @@ for (const city of ["new-york", "berlin"]) for (const hour of [13, 18]) {
     let frames = 0, bodies = 0, mirrors = 0;
     for (let step = 0; step < 100; step++) {
       const road = clock({ renderTick: step * .4, tickSeconds: input.minutesPerTick! * 60, playbackSecondsPerTick: 1, flows: sample.flows });
-      const poses: readonly (RoadTrafficPose & { alpha?: number })[] = appendRoadTrafficPoses(view, [], {
+      const poses: readonly RoadTrafficPose[] = appendRoadTrafficPoses(view, [], {
         crowdAt: {}, parkedAt, flowsByProfile: sample.flows?.byProfile, seed: project.id, residentScale: RESIDENT_SCALE, ...road,
       }, [-450, 450, -450, 450], road.tick, PEOPLE_SCALE, "modern");
       if (step < 5) continue; // Allow the road clock to settle.
-      const moving: Box[][] = [];
+      const moving: { pose: RoadTrafficPose; parts: Box[] }[] = [];
       for (const p of poses) {
         if (!p.at || p.offstage || p.parked || (p.alpha ?? 1) < 1 || !["drive", "car", "taxi", "van"].includes(p.mode ?? "")) continue;
         const id = drivingLook(city, p.mode!, p.id ?? "").id;
         const c = Math.cos(p.heading ?? 0), s = Math.sin(p.heading ?? 0), [x, , z] = p.at;
-        moving.push(sizes.get(id)!.map(part => [
-          x! * CITY_UNIT + part.z * c + part.x * s, z! * CITY_UNIT + part.z * s - part.x * c, c, s, part.length, part.width,
-        ]));
+        moving.push({
+          pose: p,
+          parts: sizes.get(id)!.map(part => [
+            x! * CITY_UNIT + part.z * c + part.x * s, z! * CITY_UNIT + part.z * s - part.x * c, c, s, part.length, part.width,
+          ]),
+        });
       }
       assert.ok(moving.length > 100);
       frames += moving.length;
-      // Sweep along the street map's x axis. No two boxes can reach across seven metres.
-      moving.sort((a, b) => a[0]![0] - b[0]![0]);
+      // Sweep along the street map's x axis. Only two cars in the same crash may touch.
+      moving.sort((a, b) => a.parts[0]![0] - b.parts[0]![0]);
       for (let i = 0; i < moving.length; i++) for (let j = i + 1; j < moving.length; j++) {
         const a = moving[i]!, b = moving[j]!;
-        if (b[0]![0] - a[0]![0] > 7) break;
-        if (Math.abs(b[0]![1] - a[0]![1]) > 7) continue;
-        if (boxOverlap(...a[0]!, ...b[0]!, 0) > 0) bodies++;
-        if (a.some((m, k) => b.some((n, l) => (k || l) && boxOverlap(...m, ...n, 0) > 0))) mirrors++;
+        if (b.parts[0]![0] - a.parts[0]![0] > 7) break;
+        if (Math.abs(b.parts[0]![1] - a.parts[0]![1]) > 7 || isCrashTouch(a.pose, b.pose)) continue;
+        if (boxOverlap(...a.parts[0]!, ...b.parts[0]!, 0) > 0) bodies++;
+        if (a.parts.some((m, k) => b.parts.some((n, l) => (k || l) && boxOverlap(...m, ...n, 0) > 0))) mirrors++;
       }
     }
     assert.deepEqual({ bodies, mirrors }, { bodies: 0, mirrors: 0 }, `${frames} car positions, ${bodies} body and ${mirrors} mirror contacts`);

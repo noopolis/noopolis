@@ -1,4 +1,5 @@
 // The Library's built-in templates, read from the registry (packages/registry) through #registry.
+import { hasCityCars } from "../../worlds/contract/index.ts";
 import { organizationExamples, registryEntries, registryProjects } from "#registry";
 import { entryRef, legacySocietySlugs, parseEntryRef, setLayout, setSkin } from "@noopolis/model";
 import type {
@@ -175,6 +176,7 @@ export function worldPreset(entry: WorldPresetEntry, s: Society): Template {
   if (entry.bodyLooks) s.bodyLooks ??= structuredClone(entry.bodyLooks);
   for (const id of entry.packages ?? []) installWorldPackage(s, id);
   s.projectType ??= "society";
+  if (hasCityCars(s)) (s.liveSession ??= {}).accidents ??= true;
   applyDailyRoutines(s);
   const template = captureTemplate(s, s, "society-" + entry.slug);
   // Where the Library lists it: an organization may carry a default world.

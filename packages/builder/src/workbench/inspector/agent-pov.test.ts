@@ -152,3 +152,25 @@ test("a waiting rider reads the service in words: the lift, a line by its mode a
   assert.match(thoughts, /If this lift doesn't show soon/);
   assert.doesNotMatch(thoughts, /bus/);
 });
+
+test("a resident sees an accident at its recorded time only within walking distance", () => {
+  const away: Person = { ...kit, id: "away", name: "Distant resident" };
+  const town = { ...society, people: [kit, away] };
+  const content = "Traffic accident on River Street";
+  resetAgentPov();
+  recordLiveFrame({
+    type: "frame", simTime: 450, localMinute: 632, done: false, warnings: [], messages: [], actResults: [],
+    frame: { tick: 30, loop: 0, agents: [
+      { id: kit.id, at: [645, .32, -200, 0] },
+      { id: away.id, at: [660, .32, -200, 0] },
+    ] },
+    events: [{ kind: "road.accident", payload: { tick: 29, content, value: { at: [640, -200], minute: 630.5 } } }],
+  }, town, input);
+  const noted = (person: Person) => getAgentPov(town, person).feed.find(e => e.text === content);
+  const entry = noted(kit);
+  assert.equal(entry?.kind, "perception");
+  assert.equal(entry?.tick, 29);
+  assert.equal(entry?.time, "10:30");
+  assert.equal(noted(away), undefined);
+  resetAgentPov();
+});

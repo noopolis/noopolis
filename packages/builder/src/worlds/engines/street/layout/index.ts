@@ -25,6 +25,8 @@ export * from "./place-frontage.ts";
 export * from "./street-scene.ts";
 export { mapSight } from "./street-shot-world.ts";
 export * from "./street-service.ts";
+export { streetAccidents } from "./street-accidents.ts";
+export { planAccidents, streetsKm2, type AccidentStreets, type PlannedAccident } from "./street-accident-plan.ts";
 export * from "./street-traffic-placement.ts";
 export * from "./street-transit-capacity.ts";
 export * from "./street-transit-hub.ts";

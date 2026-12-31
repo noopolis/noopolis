@@ -2,6 +2,7 @@
 // Mirrors `street-crowd-placement.ts` for road vehicles: builds directed road routes from the live
 // session's road links, places only the unrecorded count (`flows.byProfile[mode] - recorded[mode]`),
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
+import { keepClear } from "./street-keep-clear.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { sampleSmoothedLaneCurve } from "./street-road-curves.ts";
@@ -29,10 +30,10 @@ export interface FlowVehiclePose {
 }
 
 const AMBER_TICKS = 1, WARMUP_TICKS = 40, DRIVER_MARGIN = 12;
-const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
+export const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
 const wrap = (value: number, mod: number): number => ((value % mod) + mod) % mod;
 
-function hashString(text: string): number {
+export function hashString(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -99,7 +100,7 @@ export function sampleRoadRoute(
 const lastCounts = new WeakMap<readonly ViewRoadRoute[], Map<string, Int32Array>>();
 const busyTotals = new WeakMap<readonly ViewRoadRoute[], number>();
 
-function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number, by: "length" | "busy" = "length"): Int32Array {
+export function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number, by: "length" | "busy" = "length"): Int32Array {
   let known = lastCounts.get(routes);
   if (!known) lastCounts.set(routes, (known = new Map()));
   const key = `${by}|${totalLength}|${count}`, cached = known.get(key);
@@ -139,17 +140,24 @@ function roomAlong(route: ViewRoadRoute, room: RoadRoom, driveSide: RoadDriveSid
 }
 
 /** The through traffic of a moment: the session's tick, and how many road ticks go by in one of it. */
-export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number }
+export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number; readonly seconds?: number }
 /** Warm-up and external-obstacle hook passed from road placement when drivers are active. */
 export interface FlowWarmUp {
   readonly jumped?: boolean | undefined;
   readonly room?: RoadRoom | undefined;
+  readonly reserved?: ReadonlySet<string> | undefined;
   readonly block?: ((includeStatic: boolean, includeMoving: boolean, roadTick: number, fresh: boolean) => void) | undefined;
 }
-const THROUGH_SLOTS = 10_000;
+export const THROUGH_SLOTS = 10_000;
 const NO_RED = (): number => Infinity;
 const MODE_SPEED_FACTOR: Readonly<Record<"car" | "van" | "taxi", number>> = { car: 5.2, van: 4.5, taxi: 5.5 };
 
+export function flowPace(seedHash: number, route: ViewRoadRoute, mode: (typeof ROAD_FLOW_MODES)[number], scale: number, driven: boolean) {
+  const rand = seededRng(mixSeed(seedHash, route.index, ROAD_FLOW_MODES.indexOf(mode) + 11)), basePhase = rand();
+  const speed = driven ? 5.24 * scale * (0.92 + seededRng(mixSeed(seedHash, route.index, 7))() * 0.16)
+    : MODE_SPEED_FACTOR[mode] * scale * (0.9 + rand() * 0.2);
+  return { basePhase, speed };
+}
 interface RouteWork {
   readonly route: ViewRoadRoute; readonly mode: "car" | "van" | "taxi";
   readonly basePhase: number; readonly speed: number; readonly density: number;
@@ -158,10 +166,7 @@ interface RouteWork {
   readonly at: (d: number) => [number, number, number, number];
 }
 
-/**
- * Places unrecorded moving cohort road vehicles strictly from the session's `flows.byProfile` counts
- * minus already-recorded moving vehicles, along the session's directed road routes with live signal queuing.
- */
+// Recorded drivers leave the ordinary flow during both stepping and interpolation.
 export function visibleFlowVehicles(
   routes: readonly ViewRoadRoute[], totalLength: number, signals: readonly RoadSignalTiming[], driveSide: RoadDriveSide,
   flowsByProfile: Readonly<Record<string, number>> | undefined, recordedByMode: Readonly<Record<string, number>>,
@@ -193,18 +198,13 @@ export function visibleFlowVehicles(
   for (let mIdx = 0; mIdx < ROAD_FLOW_MODES.length; mIdx++) {
     const mode = ROAD_FLOW_MODES[mIdx]!, counts = modeCounts[mIdx], passers = passing[mIdx];
     if (!counts && !passers) continue;
-    const baseSpeed = MODE_SPEED_FACTOR[mode] * scale, long = lengths[mIdx]!, wide = widths[mIdx]!;
+    const long = lengths[mIdx]!, wide = widths[mIdx]!;
     for (let r = 0; r < routes.length; r++) {
       const residents = counts?.[r] ?? 0, count = residents + (passers?.most[r] ?? 0);
       if (count <= 0) continue;
       const route = routes[r]!;
       if (route.maxX < minX - margin || route.minX > maxX + margin || route.maxZ < minZ - margin || route.minZ > maxZ + margin) continue;
-      const rand = seededRng(mixSeed(seedHash, route.index, mIdx + 11));
-      const basePhase = rand();
-      // With single-lane car-following active, vehicles on the same route share one stream speed so slower vans do not build unbounded queues.
-      const speed = drivers
-        ? 5.24 * scale * (0.92 + seededRng(mixSeed(seedHash, route.index, 7))() * 0.16)
-        : baseSpeed * (0.9 + rand() * 0.2);
+      const { basePhase, speed } = flowPace(seedHash, route, mode, scale, !!drivers);
       const density = modeCounts.reduce((n, c, m) => n + (c?.[r] ?? 0) + (passingNow[m]?.[r] ?? 0), 0) / route.length;
       const at = (d: number) => sampleRoadRoute(route, d, driveSide, scale);
       const open = route.open ?? Math.hypot(route.points[0]! - route.points[route.points.length - 2]!, route.points[1]! - route.points[route.points.length - 1]!) > .5;
@@ -251,6 +251,7 @@ export function visibleFlowVehicles(
       const { route, mode, basePhase, speed, residents, count, passers, long, wide, open, at } = work[w]!;
       for (let n = 0; n < count; n++) {
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer, id = `flow/${mode}/${route.index}/${k}`;
+        if (warm?.reserved?.has(id)) continue;
         const activeIdx = drivers!.routeOf?.(id), hopped = activeIdx !== undefined && activeIdx !== route.index;
         const active = hopped ? (routes[activeIdx] ?? route) : route;
         const activeOpen = hopped ? isOpenRoute(active) : open, activeAt = hopped ? samplerOf(active) : at;
@@ -284,6 +285,7 @@ export function visibleFlowVehicles(
       const { route, mode, basePhase, speed, density, residents, count, passers, long, wide, open, at } = work[w]!;
       for (let n = 0; n < count; n++) {
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer, id = `flow/${mode}/${route.index}/${k}`;
+        if (warm?.reserved?.has(id)) continue;
         const activeIdx = drivers?.routeOf?.(id), hopped = activeIdx !== undefined && activeIdx !== route.index;
         const active = hopped ? (routes[activeIdx] ?? route) : route;
         const slot = flowSlot(basePhase, k) * route.length, baseRaw = slot + tick * speed;
@@ -296,7 +298,7 @@ export function visibleFlowVehicles(
         const drive: Drive | undefined = drivers && {
           id, place: baseDist, length: active.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open: activeOpen,
           routeIdx: active.index, freeFlow: hopped, at: activeAt, hop: hopOf(active), room: roomOf(active),
-          red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
+          red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd), keepClear(drivers, active, routes, d, long, activeAt, driverMetre, scale, tickSeconds)),
         };
         let car = drive && drivers!.drive(drive);
         if (passer >= 0 && !hopped) {

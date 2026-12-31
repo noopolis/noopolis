@@ -34,6 +34,22 @@ const simfileEngine = engineIdentity();
 const packages = [simfile, spawnfile];
 const result = await build({
   absWorkingDir: root,
+  // The world worker only needs the street planner. Leave the other engines, map loaders and UI out of its bundle.
+  plugins: [{ name: "street-planner", setup(builder) {
+    builder.onResolve({ filter: /worlds\/contract\/index\.ts$/ }, args => args.importer.endsWith("/live-accidents.ts")
+      ? { path: path.join(root, "src/worlds/engines/street/layout/street-accidents.ts") } : undefined);
+    // Cycle placement references the stride via the whole view barrel. The planner needs no view initializers.
+    builder.onResolve({ filter: /core\/index\.ts$/ }, args => args.importer.endsWith("/street-cycle-riders.ts")
+      ? { path: path.join(root, "src/worlds/core/live-flows.ts") } : undefined);
+    // Only the view draws an accident. Its drawing code reads the maps, so it stays out of the worker.
+    builder.onResolve({ filter: /street-accident-scene\.ts$/ }, () => ({ path: "drawing", namespace: "street" }));
+    builder.onLoad({ filter: /^drawing$/, namespace: "street" }, () => ({ contents: "" }));
+    builder.onResolve({ filter: /shared\/layout\/index\.ts$/ }, () => ({ path: "road", namespace: "street" }));
+    builder.onLoad({ filter: /^road$/, namespace: "street" }, () => ({
+      resolveDir: path.join(root, "src/worlds/shared/layout"),
+      contents: ["vehicle-sizes", "vehicle-motion", "car-crash", "car-crash-scene", "footprint-geometry"].map(name => 'export * from "./' + name + '.ts";').join("\n"),
+    }));
+  } }],
   stdin: { contents: [
     // The exported module runs in Node, and the offline editor runs the same code in a worker.
     // Register the embedded binary for synchronous startup in both environments.

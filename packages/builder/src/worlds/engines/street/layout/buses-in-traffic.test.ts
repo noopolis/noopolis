@@ -5,8 +5,10 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { frameTransition, prepareSession } from "../../../../simulation/live/index.ts";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, ROAD_Y } from "./city-map-levels.ts";
-import { boxOverlap } from "./street-box-overlap.ts";
-import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
+import { boxOverlap, isCrashTouch } from "./street-box-overlap.ts";
+import { streetAccidents } from "./street-accidents.ts";
+import { sampleRoadRoute } from "./street-traffic-routes.ts";
+import { appendRoadTrafficPoses, buildSessionRoadTraffic, prepareAccidentView, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
 
 const everywhere = [-1e6, 1e6, -1e6, 1e6] as const;
 const scale = PEOPLE_SCALE, dm = 1 / CITY_UNIT;
@@ -251,3 +253,54 @@ it("bus reversing 180 degrees at a terminus stays on its road axis without clipp
   }
   assert.equal(worst, 0, `reversing bus clipped adjacent car by ${worst.toFixed(2)} m`);
 });
+
+it("bus stops behind a crash with passengers inside and resumes once the road opens, with zero non-crash overlap", async () => {
+  await prepareAccidentView(1, null);
+  const pts = Array.from({ length: 60 }, (_, i) => [i * 50, i % 2]);
+  const lnks = pts.slice(1).flatMap((_, i) => [i, i + 1]);
+  const meta = { road: { nodes: pts.flat().join(","), links: lnks.join(",") } };
+  const streets = { city: "paris", sections: pts.map(() => "river"), names: { river: "River Street" } };
+  const view = buildSessionRoadTraffic(meta)!;
+  const baseFlow: ThroughFlow = { from: 2760, every: 60, counts: { car: Array(16).fill(320), taxi: Array(16).fill(80) } };
+  const accidents = streetAccidents(meta, streets, "town", 0, 15)!(baseFlow, {});
+  const hit = accidents[0]!;
+  assert.ok(hit, "expected a planned accident");
+  const roadMeta = { city: "paris", start: 0, seed: "town", accidents };
+  const route = view.routes[hit.cars[0]!.route]!;
+  const crashDist = hit.cars[0]!.distance, busStartDist = Math.max(2, crashDist - 45), busSpeedU = 2.5;
+  const clock = roadClock(), riders = ["rider/1", "rider/2", "rider/3"];
+  let stoppedBehind = false, resumedPast = false, worstNonCrash = 0, maxLatShiftM = 0;
+  for (let s = 10; s <= 220; s += 0.5) {
+    const t = hit.tick + s / 15;
+    const schedD = Math.min(route.length - 2, busStartDist + (s - 10) * busSpeedU);
+    const [bx, , bz, bh] = sampleRoadRoute(route, schedD, view.driveSide, scale);
+    const bus: RoadTrafficPose & { passengers?: readonly string[]; stop?: unknown } = {
+      id: "line-bus/crash-wait", mode: "bus", at: [bx, ROAD_Y, bz], heading: bh, scale,
+      passengers: riders, riderCount: riders.length, ...(s >= 40 && s <= 55 ? { stop: "mid-stop" } : {}),
+    };
+    const moment = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: { ...baseFlow, road: roadMeta } } });
+    const poses = appendRoadTrafficPoses(view, [bus], { seed: "town", ...moment }, everywhere, moment.tick, scale, "city");
+    const outBus = poses.find((p) => p.id === "line-bus/crash-wait") as (RoadTrafficPose & { passengers?: readonly string[]; stop?: unknown }) | undefined;
+    assert.ok(outBus, `bus disappeared at t=${s}`);
+    assert.deepEqual(outBus.passengers, riders, "passengers stay inside the bus");
+    if (s >= 35 && s <= 155 && outBus.at![0]! < hit.impact[0]) {
+      if (outBus.waiting) stoppedBehind = true;
+      assert.equal(outBus.stop, undefined, `bus must not open doors behind a crash at t=${s}`);
+      const [rx, , rz, rh] = sampleRoadRoute(route, Math.max(0, Math.min(route.length, outBus.at![0]!)), view.driveSide, scale);
+      maxLatShiftM = Math.max(maxLatShiftM, Math.abs(-(outBus.at![0]! - rx) * Math.sin(rh) + (outBus.at![2]! - rz) * Math.cos(rh)) * CITY_UNIT);
+    }
+    if (s > 175 && outBus.at![0]! > hit.impact[0] + 12) resumedPast = true;
+    const vehicles = poses.filter((p) => p.at && !p.offstage && !p.parked && p.mode && p.mode !== "signal" && (p.alpha ?? 1) >= 1);
+    for (let i = 0; i < vehicles.length; i++) for (let j = i + 1; j < vehicles.length; j++) {
+      const a = vehicles[i]!, b = vehicles[j]!;
+      if (isCrashTouch(a, b)) continue;
+      const box = (p: RoadTrafficPose): [number, number] => p.tow?.kind === "flatbed" ? [9, 2.3] : p.mode === "bus" ? [12, 2.55] : p.mode === "van" ? [5.93, 2.02] : [4.7, 1.83];
+      const [al, aw] = box(a), [bl, bw] = box(b);
+      if (a.id === outBus.id || b.id === outBus.id) worstNonCrash = Math.max(worstNonCrash, overlapM(a, al, aw, b, bl, bw));
+    }
+  }
+  assert.ok(stoppedBehind, "bus must stop behind the crash");
+  assert.ok(maxLatShiftM < 0.6, `bus must stay in lane behind crash, shifted ${maxLatShiftM.toFixed(2)} m`);
+  assert.ok(resumedPast, "bus must drive on once the road opens");
+  assert.equal(worstNonCrash, 0, `bus overlapped another vehicle by ${worstNonCrash.toFixed(2)} m`);
+}, 30_000);

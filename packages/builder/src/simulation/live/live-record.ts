@@ -65,7 +65,8 @@ export async function recordRun(request: RecordRequest, open: OpenPass, post: Po
   const { input } = request;
   const changes = request.roadChanges ?? [], acts = request.acts ?? [], runFiles = request.files ?? [];
   // A recorded world refuses road edits, which simfile run --local cannot replay: an edited run keeps its playback only.
-  const edited = changes.length > 0;
+  // Accident closures use the same navigation edits. The playback keeps their events and motion.
+  const edited = changes.length > 0 || !!input.settings.accidents;
   const total = input.settings.ticks, passTicks = input.settings.passTicks || total;
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   const playback = new DeflateSpool();
@@ -77,7 +78,7 @@ export async function recordRun(request: RecordRequest, open: OpenPass, post: Po
     const passInput = inputForPass(input, pass, ticks, before);
     const replay = acts.filter((entry) => entry.tick >= base && entry.tick < base + ticks).map((entry) => ({ ...entry, tick: entry.tick - base }));
     const take = open(passInput, edited ? false : { spool: () => new DeflateSpool() }, replay);
-    if (edited) take.scheduleNavigation(passRoads(changes, base, ticks));
+    if (changes.length) take.scheduleNavigation(passRoads(changes, base, ticks));
     const submitted = jsonArraySpool();
     for (let tick = 0; tick < ticks; tick++) {
       const step = take.step();

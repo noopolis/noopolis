@@ -1,3 +1,4 @@
+import { hasCityCars } from "../../worlds/contract/index.ts";
 import { applyBlueprint, blueprintRegistry, chosenSkin, emptySociety, knownBlueprint, ownLayout, reidProject, setLayout, setSkin, teamFields, uid, validateSociety } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
 import { isProjectKind, projectKinds, type ProjectKind } from "./project-kinds.ts";
@@ -27,6 +28,7 @@ export function blankProject(name: string, type = "society", world = "", area?: 
   if (knownBlueprint(world)) applyBlueprint(project, project, world);
   else if (type !== "team" && isPlaceStart(world)) startInPlace(project, world);
   else if (world) setSkin(project, project, world);
+  if (type === "society" && hasCityCars(project)) (project.liveSession ??= {}).accidents = true;
   if (area && type === "society") project.mapArea = { area };
   // A new simulation's people look like people unless its world picks other bodies.
   if (type === "society") project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };

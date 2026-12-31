@@ -5,6 +5,7 @@ import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { emergencyRoutes, type PatrolRoute } from "../layout/emergency-routes.ts";
+import { patrolGuide, type PlannedPatrol } from "./emergency-guide.ts";
 import { sampleSmoothedLaneCurve } from "../layout/street-road-curves.ts";
 import { queuedDistance } from "../layout/street-signal-queue.ts";
 import type { SessionTrafficInput } from "../layout/street-traffic-placement.ts";
@@ -59,11 +60,14 @@ function scheduledPass(slot: number, routes: readonly PatrolRoute[], metre: numb
   return { slot, route, model, medical, siren, pace, depart, duration };
 }
 
-export function passPoses(routes: readonly PatrolRoute[], tick: number, step: number, scale: number, map: CityMap): TrafficPose[] {
+export const passPoses = (routes: readonly PatrolRoute[], tick: number, step: number, scale: number, map: CityMap): TrafficPose[] =>
+  plannedPasses(routes, tick, step, scale, map).map(p => p.pose);
+
+function plannedPasses(routes: readonly PatrolRoute[], tick: number, step: number, scale: number, map: CityMap): PlannedPatrol[] {
   const seconds = tick * step, metre = worldUnitsPerMeter(scale);
   if (!Number.isFinite(seconds) || seconds < 0) return [];
   const baseSlot = Math.floor(seconds / PASS_SLOT);
-  const units: TrafficPose[] = [];
+  const units: PlannedPatrol[] = [];
   for (let slot = baseSlot - 1; slot <= baseSlot + 1; slot++) {
     const pass = scheduledPass(slot, routes, metre);
     if (!pass || seconds < pass.depart || seconds > pass.depart + pass.duration) continue;
@@ -77,13 +81,13 @@ export function passPoses(routes: readonly PatrolRoute[], tick: number, step: nu
     const pulse = wrap(seconds * 2 + slot * 0.17, 1);
     const flash = !siren ? null : pulse < 0.36 ? "port" : pulse >= 0.5 && pulse < 0.86 ? "starboard" : null;
     const id = "response/" + model + "/pass-" + slot;
-    units.push({
+    units.push({ route, travel: travelAt(tick), pose: {
       id, vehicleId: id, driver: id + "/driver", riderCount: 2,
       at: [x, y + map.groundOffset(x, z), z], heading,
       mode: medical ? "van" : "drive", scale, moving: true, waiting: false,
       response: { model, siren, flash },
       motion: () => routeMotion(travelAt, d => sample(d)[3], { tick, tickSeconds: step, metre }, false),
-    });
+    } });
   }
   return units;
 }
@@ -96,7 +100,10 @@ function boost(seconds: number): number {
     : call-ramp-Math.max(0,call-phase)**2/(2*ramp));
 }
 
-export function patrolPose(route: PatrolRoute, index: number, tick: number, step: number, scale: number, map: CityMap): TrafficPose {
+export const patrolPose = (route: PatrolRoute, index: number, tick: number, step: number, scale: number, map: CityMap): TrafficPose =>
+  plannedPatrol(route, index, tick, step, scale, map).pose;
+
+function plannedPatrol(route: PatrolRoute, index: number, tick: number, step: number, scale: number, map: CityMap): PlannedPatrol {
   const { model, curve, length } = route;
   const seconds = tick*step, offset = index*call+11+Math.floor(index/5)*17;
   const phase = wrap(seconds+offset,shift), siren = phase < call;
@@ -117,10 +124,10 @@ export function patrolPose(route: PatrolRoute, index: number, tick: number, step
   const { travel, waiting } = position(tick);
   const [x,y,z,heading] = sample(travel);
   const id = "response/"+model+"/"+index;
-  return { id, vehicleId: id, driver: id+"/driver", riderCount: 2, at: [x,y+map.groundOffset(x,z),z], heading,
+  return { route, travel, pose: { id, vehicleId: id, driver: id+"/driver", riderCount: 2, at: [x,y+map.groundOffset(x,z),z], heading,
     mode: model.endsWith("-ambulance") ? "van" : "drive", scale, moving: !waiting, waiting,
     response: { model, siren, flash },
-    motion: () => routeMotion(t => position(t).travel,d => sample(d)[3],{ tick,tickSeconds: step,metre },waiting) };
+    motion: () => routeMotion(t => position(t).travel,d => sample(d)[3],{ tick,tickSeconds: step,metre },waiting) } };
 }
 
 // Work in the road frame. A driver loses a little distance while pulling to the kerb,
@@ -132,7 +139,7 @@ function shiftPose(pose: TrafficPose, lateral: number, lag: number, brake: boole
     ...(brake ? motion ? { motion: () => ({ ...motion(), braking: true }) } : { waiting: true } : {}) };
 }
 
-export function yieldToPatrols(base: readonly TrafficPose[], units: readonly TrafficPose[], side: "left" | "right", scale: number): TrafficPose[] {
+export function yieldToPatrols(base: readonly TrafficPose[], units: readonly TrafficPose[], side: "left" | "right", scale: number, calm?: (pose: TrafficPose) => number): TrafficPose[] {
   const result = base.slice(), hand = side === "left" ? -1 : 1, unit = metres(scale);
   for (const responder of units) {
     const [x,,z] = responder.at!, h = responder.heading!, c = Math.cos(h), s = Math.sin(h);
@@ -150,7 +157,7 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
       }
       // Both directions react before the unit reaches them. A car facing the
       // unit pulls to the opposite kerb, leaving a corridor down the middle.
-      const give = smooth(-13,-6,along)*(1-smooth(8,29,along));
+      const give = smooth(-13,-6,along)*(1-smooth(8,29,along))*(calm?.(car) ?? 1);
       if (!give) continue;
       const lag = car.waiting ? 0 : give*1.65;
       const aside = align>0 ? .98 : Math.max(.58,Math.min(1.82,3.55+hand*across));
@@ -177,17 +184,21 @@ export function emergencyTraffic(_project: string, scale: number, mix?: SirenMix
       previous = input;
     }
   };
+  const guide = patrolGuide(scale);
   const render = (base: readonly TrafficPose[], map: CityMap | undefined, frame: NormalizedLiveFrame | null | undefined) => {
     prepare(frame ? map : undefined, frame?.traffic as SessionTrafficInput | undefined);
     if (!map || !frame || !routes.length) { mix?.(0,[]); return base; }
     const step = frame.tickSeconds || 1, tick = frame.renderTick;
-    const units = routes[0]?.open
-      ? passPoses(routes, tick, step, scale, map)
-      : routes.map((route,i) => patrolPose(route,i,tick,step,scale,map));
-    if (!units.length) { mix?.(tick*step,[]); return base; }
-    const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale);
+    const planned = routes[0]?.open
+      ? plannedPasses(routes, tick, step, scale, map)
+      : routes.map((route,i) => plannedPatrol(route,i,tick,step,scale,map));
+    const { units, guided, calm } = guide(planned, base, tick, step, map);
+    if (!units.length && !guided.length) { mix?.(tick*step,[]); return base; }
+    const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale,calm);
+    guide.drawn(combined.slice(base.length));
+    combined.push(...guided);
     mix?.(tick*step,combined.slice(base.length).filter(pose => pose.response?.siren));
     return combined;
   };
-  return Object.assign(render, { prepare });
+  return Object.assign(render, { prepare, held: guide.held });
 }

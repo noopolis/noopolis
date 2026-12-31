@@ -231,6 +231,7 @@ export function TimelineTracks({
             const future = isEventFuture(snapshot, ev, replayMinute, replayCutoff);
             return (
               <g key={ev.id} className={ev.kind === "world" ? "tl-ev-world" : "tl-ev-agent"}>
+                <title>{formatTimeAt(ev.minute)} {ev.title}</title>
                 <line x1={cx} y1="15" x2={cx} y2={cy} className="tl-ev-stem" opacity={future ? 0.35 : 0.85} />
                 <circle cx={cx} cy={cy} r="3.4" className={future ? "tl-ev-dot-future" : "tl-ev-dot"} />
               </g>

@@ -69,7 +69,7 @@ export function roadClock(): (frame: RoadFrame) => RoadMoment {
       drivers, tick: road, tickSeconds: drive, sessionTick: tick,
       ...(bikes && { cycleLinks: bikes }),
       ...(jumped && { jumped }),
-      through: { flow: flows.through, tick, pace },
+      through: { flow: flows.through, tick, pace, ...(flows.through.road && { seconds: tickSeconds }) },
     };
   };
 }

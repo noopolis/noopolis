@@ -1,6 +1,6 @@
 // The worlds feature's DOM-free public surface. Code outside worlds/ imports only this file and ../manifest.ts.
 export type {
-  EngineId, LiveFrame, WorldCamera, WorldDebug, WorldFacts, WorldPose, WorldProbe, WorldVec, MountSteps, PlaceChoice, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldLinkMarks, WorldMount, WorldPoint, WorldUi, WorldView,
+  RoadAccident, EngineId, LiveFrame, WorldCamera, WorldDebug, WorldFacts, WorldPose, WorldProbe, WorldVec, MountSteps, PlaceChoice, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldLinkMarks, WorldMount, WorldPoint, WorldUi, WorldView,
 } from "../core/index.ts";
 export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/index.ts";
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
@@ -11,7 +11,7 @@ export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
 export { ferryPiers, walkReach } from "../shared/layout/index.ts";
-export { createPlaceIndex } from "../engines/street/layout/index.ts";
+export { streetAccidents, createPlaceIndex } from "../engines/street/layout/index.ts";
 export { populationAddresses, bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/index.ts";
 export { installStreetNavigation } from "../engines/street/layout/index.ts";
 export { installStreetService } from "../engines/street/layout/index.ts";

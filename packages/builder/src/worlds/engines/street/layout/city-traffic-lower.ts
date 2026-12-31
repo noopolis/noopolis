@@ -21,9 +21,10 @@ import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
 import { noteBusLines } from "./city-bus-lines.ts";
 import { kerbSpots } from "./city-parked-kerb.ts";
-import { packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
+import { accidentSections, packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
+import { roadsideObstacles } from "./street-accident-obstacles.ts";
 import { buildLegacyRoadRoutes, buildRoadRoutes } from "./street-traffic-routes.ts";
 import { vehiclesByHour } from "./through-traffic.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -129,22 +130,14 @@ export function installCityRoadTraffic(
   bindMissingPlaces(world, session, streets, nav.nodes, existingWalkNodes);
 
   const placeCoords: Point2[] = [];
-  for (const place of Object.values(world.places ?? {})) {
-    const p = typeof place.at === "number" ? nav.nodes[place.at] : undefined;
-    if (p && p.length >= 3) placeCoords.push([p[0]!, p[2]!]);
-  }
+  for (const place of Object.values(world.places ?? {})) { const p = typeof place.at === "number" ? nav.nodes[place.at] : undefined; if (p && p.length >= 3) placeCoords.push([p[0]!, p[2]!]); }
   const stopObstacles = collectCityStopObstacles(streets?.city);
   const plan = buildCityRoadTrafficPlan(map, city, behavior, placeCoords, stopObstacles, residentScale);
   if (!plan || !plan.parking.length) return false;
   const { profile: demand, atHome: carAtHome, shared: sharedCars } = carDemand(plan.profile, vehicles);
-
   world.places ??= {};
-  const homeCurbNodes = new Set<number>();
-
-  const linked = new Set<string>();
-  for (const [from, to] of nav.links) {
-    if (typeof from === "number" && typeof to === "number") linked.add(`${from}>${to}`);
-  }
+  const homeCurbNodes = new Set<number>(), linked = new Set<string>();
+  for (const [from, to] of nav.links) if (typeof from === "number" && typeof to === "number") linked.add(`${from}>${to}`);
 
   // 2. Append pruned directed road network nodes and class-tagged road links.
   const roadOffset = nav.nodes.length;
@@ -233,6 +226,8 @@ export function installCityRoadTraffic(
   const { routes } = buildRoadRoutes(session.trafficRoad, plan.profile.driveSide);
   const busy = buildLegacyRoadRoutes(session.trafficRoad, plan.profile.driveSide).routes.reduce((sum, route) => sum + route.busy, 0);
   if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
+  if (session.vehiclesByHour && project.liveSession?.accidents)
+    session["accidents"] = { ...accidentSections(plan, map), obstacles: roadsideObstacles(routes, map) };
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),

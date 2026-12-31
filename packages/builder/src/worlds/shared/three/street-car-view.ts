@@ -35,16 +35,16 @@ export class StreetCarView {
   }
   get drawn() { return this.layer?.drawn ?? this.empty; }
   get change(): number { return this.layer?.change ?? 0; }
-  draw({ backdrop, view, lighting }: SceneFrame, list: Object3D[], canal: Object3D[] | null, moving: (alpha: number, riders: readonly BodyInstance[]) => void, cars: readonly CarHolder[] = backdrop?.tiles ?? []): void {
+  draw({ backdrop, view, lighting, crashCars }: SceneFrame, list: Object3D[], canal: Object3D[] | null, moving: (alpha: number, riders: readonly BodyInstance[]) => void, cars: readonly CarHolder[] = backdrop?.tiles ?? []): void {
     if (!backdrop || this.loading) return;
     if (!this.layer) {
       const lowTier = phoneTier();
-      if (parkedInView(cars, view, lowTier) || !lowTier && lighting.glows?.length || canal && !lowTier && mirroredInView(backdrop.tiles, view)) this.start();
+      if (crashCars?.length || parkedInView(cars, view, lowTier) || !lowTier && lighting.glows?.length || canal && !lowTier && mirroredInView(backdrop.tiles, view)) this.start();
       return;
     }
     const city = backdrop.trafficCity;
     const dutch = city === "amsterdam" || city === "amsterdam-ndsm" || backdrop.amsterdamSurface;
-    this.layer.emit(cars, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate), backdrop.trees);
+    this.layer.emit(cars, view, lighting, list, backdrop.plates ?? (dutch ? undefined : plainPlate), backdrop.trees, crashCars);
     moving(1, this.layer.drivers.riders);
     if (canal) this.layer.mirror(backdrop.tiles, view, lighting, canal);
   }

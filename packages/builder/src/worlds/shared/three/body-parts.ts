@@ -6,6 +6,7 @@ import type { Tray } from "./worn-look.ts";
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
   waiting?: boolean | undefined;
+  calm?: boolean | undefined;
   passing?: number | undefined;
   /** The way walked so far, world units (library/figure.ts). */
   stride?: number | undefined;

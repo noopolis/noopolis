@@ -1,11 +1,20 @@
 // Boxes of vehicles on the ground: where they are, whether two overlap and how far one is behind the other.
-import type { RoadSpot } from "./street-drive.ts";
+export type RoadSpot = readonly [x: number, y: number, z: number, heading: number];
 
 export interface GridBody {
   readonly x: number; readonly z: number; readonly prevX: number; readonly prevZ: number;
   readonly cos: number; readonly sin: number; readonly prevCos: number; readonly prevSin: number;
   readonly long: number; readonly wide: number; readonly speed: number; readonly hidden: boolean;
-  readonly turn: number; readonly passable: boolean; readonly at: number;
+  readonly turn: number; readonly passable: boolean; readonly at: number; readonly incident?: boolean | undefined;
+}
+/** Only the two cars of the same crash may touch; a lifted wreck stands vertically clear on its flatbed. */
+export function isCrashTouch(
+  a: { readonly damage?: { readonly crashId?: number | undefined } | undefined; readonly tow?: { readonly kind?: string } | undefined; readonly at?: readonly number[] | undefined },
+  b: { readonly damage?: { readonly crashId?: number | undefined } | undefined; readonly tow?: { readonly kind?: string } | undefined; readonly at?: readonly number[] | undefined },
+): boolean {
+  if (a.damage?.crashId !== undefined && a.damage.crashId === b.damage?.crashId) return true;
+  const carry = (a.tow?.kind === "flatbed" && Boolean(b.damage)) || (b.tow?.kind === "flatbed" && Boolean(a.damage));
+  return carry && Boolean(a.at && b.at && Math.abs((a.at[1] ?? 0) - (b.at[1] ?? 0)) >= 0.39);
 }
 /** Room a car that has long waited at a street's end asks for in the lane it joins: who comes behind lets it in. */
 export interface Claim { x: number; z: number; cos: number; sin: number; long: number; wide: number; at: number }

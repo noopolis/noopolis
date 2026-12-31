@@ -36,6 +36,7 @@ export const CLOSE_PARTS: Readonly<Record<string, CarPart>> = {
   car_reverse: { color: 0xae9082, roughness: .16, metalness: 0, gloss: .5, open: true },
   car_lens: { color: 0x000000, roughness: .05, metalness: 0, coat: 1, open: true },
   car_window: { color: 0x000000, roughness: .04, metalness: 0, coat: 1, open: true },
+  car_cracked: { color: 0x000000, roughness: .1, metalness: 0, coat: 1, open: true }, // A windscreen after a crash.
 };
 const seats: Record<string, readonly [string, string]> = {
   "estate-mid": ["car_stone", "car_hide"], "suv-compact-b": ["car_suede", "car_welt"],
@@ -96,7 +97,7 @@ export function sealPanes(glass: BufferGeometry, windowRow: number): BufferGeome
   return mesh;
 }
 
-export const CLEAR_CLOSE_PARTS = ["car_lens", "car_window"] as const;
+export const CLEAR_CLOSE_PARTS = ["car_lens", "car_window", "car_cracked"] as const;
 
 // From here the clear glass turns to the dark glass of the near model, which takes over at CLOSE_REACH (city units).
 const FADE_FROM = 4.4;
@@ -127,6 +128,24 @@ vec3 carGrain(vec3 at, float size) {
 }
 `;
 
+// How near a point of a cracked pane is to a crack (1 on it). Laminated glass breaks from the place it was hit: thin
+// straight cracks run out from there, each as far as it got, and finer ones lie across between them, dense at the middle.
+const CRACKS = `
+varying vec3 vCarCrack;
+float carRandom(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7)) + vCarCrack.z) * 43758.5453); }
+float carLine(float far, float wide, float dots) { return clamp((wide + dots * .5 - far) / dots, 0., 1.) * min(1., wide * 2. / dots); }
+float carRays(vec2 at, float many, float least, float most, float wide, float dots) {
+  float r = length(at), turn = (atan(at.y, at.x) / 6.2831853 + .5) * many, ray = floor(turn), own = carRandom(vec2(ray, many));
+  float reach = mix(least, most, own * own), bend = .10 * sin(r * 9. + own * 40.) + .05 * sin(r * 31. + own * 70.);
+  return carLine(abs(fract(turn) - .5 - (carRandom(vec2(many, ray)) - .5) * .5 - bend) * 6.2831853 / many * r, wide * smoothstep(reach, reach * .6, r), dots) * step(r, reach);
+}
+float carRings(vec2 at, float many, float wide, float dots) {
+  float r = length(at), turn = (atan(at.y, at.x) / 6.2831853 + .5) * many, ray = floor(turn), grow = log(1. + r / .03) * 4.2 + carRandom(vec2(ray, 3.)) * .5 + (fract(turn) - .5) * (carRandom(vec2(ray, 7.)) - .5) * .7, ring = floor(grow);
+  float slope = 4.2 / (.03 + r);
+  return carLine(abs(fract(grow) - .5) / slope, wide, dots) * step(carRandom(vec2(ray, ring + 11.)), exp(-r * 3.4) * 1.1);
+}
+`;
+
 const put = (source: string, from: string, to: string): string => {
   if (!source.includes(from)) throw new Error(`The street car shader has no ${from.slice(0, 60)}`);
   return source.replaceAll(from, to);
@@ -134,8 +153,8 @@ const put = (source: string, from: string, to: string): string => {
 
 /** Turns the shader of the street cars into the one for their close files. `row` gives a part's place in the table. */
 export function closeCarShader(shader: Shader, row: (part: string) => number, clear: boolean): void {
-  shader.vertexShader = `attribute vec4 carLight; varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${put(shader.vertexShader, "vCarPart = int(carPart + .5);",
-    "vCarPart = int(carPart + .5); vCarAt = position; vCarTurn = mat3(instanceMatrix) / length(instanceMatrix[0].xyz); vCarLight = vec4(mat3(instanceMatrix) * ((carLight.xyz * 255. - 128.) / 127.) / length(instanceMatrix[0].xyz), carLight.w); vCarRoom = clamp((length((carLight.xyz * 255. - 128.) / 127.) - .35) / .65, 0., 1.);")}`;
+  shader.vertexShader = `${clear ? "attribute vec3 carCrack; varying vec3 vCarCrack;" : ""} attribute vec4 carLight; varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${put(shader.vertexShader, "vCarPart = int(carPart + .5);",
+    `vCarPart = int(carPart + .5); ${clear ? "vCarCrack = carCrack;" : ""} vCarAt = position; vCarTurn = mat3(instanceMatrix) / length(instanceMatrix[0].xyz); vCarLight = vec4(mat3(instanceMatrix) * ((carLight.xyz * 255. - 128.) / 127.) / length(instanceMatrix[0].xyz), carLight.w); vCarRoom = clamp((length((carLight.xyz * 255. - 128.) / 127.) - .35) / .65, 0., 1.);`)}`;
   // Keep the measurements in the body for collision cuts. Shade both sets of
   // openings on the continuous paint, where a subpixel strip cannot disappear.
   if (!clear) {
@@ -152,7 +171,7 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     shader.vertexShader = "varying vec3 vCarSeal;\n" + put(shader.vertexShader, "vCarAt = position;", "vCarAt = position; vCarSeal = carLight.xyz * 1.6;");
     f = "varying vec3 vCarSeal;\n" + f;
   }
-  f = put(f, "void main() {", `${seen(row("car_paint"))}\nvoid main() {`);
+  f = put(f, "void main() {", `${seen(row("car_paint"))}${clear ? CRACKS : ""}\nvoid main() {`);
   // Behind the paint is the dark inside of the sheet, not the sky.
   f = put(f, "if (!gl_FrontFacing && carExtra.z < .5 || ", `bool carBehind = !gl_FrontFacing && carExtra.z < .5; if (carBehind) { carTint = vec4(vec3(.012), 0.); carSurface = vec4(.9, 0., 0., .5); }
   if (`);
@@ -205,8 +224,9 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     material.specularF90 = .35; } // Grained plastic and cloth do not shine at a flat angle.
   if (vCarPart != ${row("car_mirror")}) { float open = mix(.06, 1., smoothstep(0., .55, carShare())); radiance *= open; clearcoatRadiance *= open; }`);
   if (f.includes("(.6 + .4 * normal.y)")) f = put(f, "(.6 + .4 * normal.y)", "(.6 + .4 * normal.y) * carShare()");
-  // The dials of a driven car glow after dark.
+  // The dials of a driven car glow after dark; the hazard lights of a crashed one blink at any hour.
   f = put(f, ") * mod(vCarPaint.a,4.) * uCarLight.z;", `) * mod(vCarPaint.a,4.) * uCarLight.z;
+  if (vCarPart == ${row("car_amber")} || vCarPart == ${row("car_bowl_amber")}) totalEmissiveRadiance += vec3(1.2, .26, 0.) * step(23.5, vCarPaint.a);
   if (vCarPart == ${row("car_bulb")} || vCarPart == ${row("car_bowl")}) {
     float bulb = vCarPart == ${row("car_bulb")} ? 2. : .19 + .43*pow(abs(dot(normal,normalize(vViewPosition))),6.);
     totalEmissiveRadiance += vec3(1.,.89,.68)*bulb*mod(vCarPaint.a,4.)*uCarLight.z;
@@ -280,6 +300,13 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   float seal = 1.-smoothstep(.007-aa, .007+aa, rim);
   reflected = mix(reflected, vec3(.014,.017,.016), seal);
   carPane = mix(carPane,.98,seal);
+  if (vCarPart == ${row("car_cracked")}) {
+    vec2 at = vCarCrack.xy; float r = length(at), dots = max(length(fwidth(at)) * .7, 1e-5);
+    float crack = max(max(carRays(at, 21., .16, 1.5, .0011, dots), carRays(at + .002, 47., .06, .42, .0008, dots)), carRings(at, 21., .0008, dots) * .85);
+    float crushed = smoothstep(.055, .012, r + .02 * carRandom(floor(at * 420.))) * (.55 + .45 * carRandom(floor(at * 600.))), dust = .16 * exp(-r * 9.);
+    crack = max(crack, crushed);
+    reflected += (vec3(.34, .38, .39) + irradiance * .12) * (crack + dust * .5); carPane = max(carPane, max(crack * .9, dust));
+  }
   #include <opaque_fragment>
   if (vCarPart == ${row("car_lens")}) gl_FragColor = vec4(outgoingLight * .65, .126 + .874 * carEdge);
   else gl_FragColor = mix(vec4(reflected, carPane), gl_FrontFacing ? vec4(.96 * darkPane, .96) : vec4(0.), carFar);`);

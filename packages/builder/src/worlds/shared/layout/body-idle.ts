@@ -33,7 +33,9 @@ export function idleSeconds(renderTick: number, tickSeconds?: number, playbackSe
 const habitsOf = <K extends string>(list: Readonly<Record<K, Habit>>): { names: K[]; habits: Habit[] } =>
   ({ names: Object.keys(list) as K[], habits: Object.values(list) });
 const personHabits = habitsOf({ sip: { weight: 3, lasts: 3.4 }, look: { weight: 2, lasts: 4.5 }, glance: { weight: 1, lasts: 2.6 }, stretch: { weight: 1, lasts: 3.6 } });
+const calmHabits = habitsOf({ sip: { weight: 3, lasts: 3.4 }, look: { weight: 2, lasts: 4.5 }, glance: { weight: 1, lasts: 2.6 } });
 const seatedHabits = habitsOf({ sip: { weight: 4, lasts: 3.4 }, look: { weight: 2, lasts: 5 }, glance: { weight: 1, lasts: 2.6 } });
+const isAccidentRole = (id: string): boolean => id.startsWith("driver/") || id.startsWith("response/");
 const dogHabits = habitsOf({ sniff: { weight: 3, lasts: 4.5 }, scratch: { weight: 2, lasts: 3.2 }, glance: { weight: 1, lasts: 2.4 } });
 const catHabits = habitsOf({ groom: { weight: 3, lasts: 6.5 }, lick: { weight: 2, lasts: 5 }, glance: { weight: 1, lasts: 2.4 } });
 // A long rest (a dog lying down, a cat curled up) keeps a slower clock of its own and holds off the short habits.
@@ -42,7 +44,7 @@ const horseHabits = habitsOf({ graze: { weight: 3, lasts: 9 }, glance: { weight:
 
 /** A person's signals: breath, a gaze that holds and returns, weight shifts and habits (a hand to the face, a look down
  * at the phone, a glance back, a stretch). Seated, no weight shift or stretch; asleep, only a slow deep breath. */
-function personIdle(t: number, seed: number, posture: IdlePosture, moving: boolean, out: number[]): void {
+function personIdle(t: number, seed: number, posture: IdlePosture, moving: boolean, calm: boolean, out: number[]): void {
   if (posture === "sleeping") {
     out[c.breath] = swing(t, .2, seed, .1, .42);
     out[c.asleep] = 1;
@@ -54,7 +56,7 @@ function personIdle(t: number, seed: number, posture: IdlePosture, moving: boole
   out[c.pitch] = .18 * wander(t, .06, seed + 3) + (posture === "seated" ? .12 : 0);
   if (moving) return;
   if (posture === "standing") out[c.shift] = hold(t, [5, 14], 1.6, seed + 4, .2) * .9;
-  const { names, habits } = posture === "seated" ? seatedHabits : personHabits, now = habit(t, [12, 34], habits, seed + 5);
+  const { names, habits } = posture === "seated" ? seatedHabits : calm ? calmHabits : personHabits, now = habit(t, [12, 34], habits, seed + 5);
   if (!now) return;
   const on = envelope(now.phase, .25), name = names[now.index];
   if (name === "sip") {
@@ -166,11 +168,11 @@ function machineIdle(t: number, seed: number, posture: IdlePosture, out: number[
 }
 
 /** The nine idle channels (body-idle-pose.ts) of a body look at `t` idle seconds (idleSeconds): zero when nothing
- * moves. `moving` keeps to what a walking body also does (breath, a glance, a wag). */
-export function bodyIdle(look: BodyLookId, id: string, posture: IdlePosture, t: number, moving = false): number[] {
+ * moves. `moving` keeps to what a walking body also does (breath, a glance, a wag); `calm` omits stretching. */
+export function bodyIdle(look: BodyLookId, id: string, posture: IdlePosture, t: number, moving = false, calm = false): number[] {
   const out = [0, 0, 0, 0, 0, 0, 0, 0, 0], kind = idleKindOf(look), seed = liveNoise(id, "body-idle");
   if (!Number.isFinite(t)) return out;
-  if (kind === "person") personIdle(t, seed, posture, moving, out);
+  if (kind === "person") personIdle(t, seed, posture, moving, calm || isAccidentRole(id), out);
   else if (kind === "dog") dogIdle(t, seed, posture, moving, out);
   else if (kind === "cat") catIdle(t, seed, posture, moving, out);
   else if (kind === "horse") horseIdle(t, seed, moving, out);

@@ -10,13 +10,8 @@ import type { BusLine, LinePose } from "./street-bus-lines.ts";
 import type { RoadRoom } from "./street-road-room.ts";
 import type { RoadDriveSide } from "./street-route-loops.ts";
 import { gapBetween, hitsBodies } from "./street-transit-bodies.ts";
-
-export interface RoadTrafficPose {
-  id?: string | undefined; vehicleId?: unknown; mode?: string | undefined; vehicleModel?: string | undefined;
-  at?: readonly number[] | undefined; heading?: number | undefined; scale?: number | undefined;
-  moving?: boolean | undefined; waiting?: unknown; parked?: boolean | undefined; offstage?: boolean | undefined;
-  service?: unknown; parkingPlace?: unknown; navigation?: unknown; architecture?: string | undefined;
-}
+import type { RoadTrafficPose } from "./street-traffic-types.ts";
+export type { RoadTrafficPose } from "./street-traffic-types.ts";
 
 interface PathPt { x: number; z: number; h: number; s: number }
 interface TransitTrack {
@@ -103,6 +98,7 @@ const poseOf = (pt: readonly [number, number, number], swerve: number, dSw = 0, 
 
 /** Manages surface bus and tram motion synchronized to `drivers`'s `SIM_STEP` grid and interpolation alpha. */
 export interface RoadTransitController {
+  bodies(): readonly { readonly x: number; readonly z: number; readonly long: number; readonly wide: number }[];
   step(roadTick: number, fresh: boolean, includeMoving: boolean, drivers: RoadDrivers): void;
   apply<T extends RoadTrafficPose>(base: readonly T[], drivers: RoadDrivers): readonly (T | RoadTrafficPose)[];
 }
@@ -207,8 +203,9 @@ export function prepareRoadTransit(
       }
       return false;
     };
-    // At its stop it does not step aside: it queues until the place is free.
-    if (!(tr.line && tr.stops[0]?.open) && besides(left, right)) return;
+    const hasIncident = bodies.some((o) => !o.hidden && o.incident && hitsBodies([o], atRoad, tr.x, tr.z, tr.cos, tr.sin, tr.long, tr.wide, pad));
+    // At its stop it does not step aside: it queues until the place is free. Behind a crash it waits as well.
+    if (!hasIncident && !(tr.line && tr.stops[0]?.open) && besides(left, right)) return;
     // Otherwise hold back the way it came, so that trailing buses and trams queue behind leaders or junctions.
     const way: LinePose[] = [[tr.x, tr.z, tr.h]];
     const waits = (next: LinePose): boolean => {
@@ -229,6 +226,7 @@ export function prepareRoadTransit(
   };
 
   return {
+    bodies: () => active,
     step(roadTick, fresh, includeMoving, driversArg) {
       const st = state!;
       if (fresh) {
@@ -247,6 +245,9 @@ export function prepareRoadTransit(
             separateInitial(tr, (x, z) => (driversArg.near?.(x, z, tr.long + 14) ?? []).filter((o) => o.turn < 0), roadTick);
             tr.prevX = tr.x; tr.prevZ = tr.z; tr.prevCos = tr.cos; tr.prevSin = tr.sin; tr.prevH = tr.h;
             tr.stepped = true;
+          } else {
+            const near = (driversArg.near?.(tr.x, tr.z, tr.long + 14) ?? []).filter((o) => o.turn < 0 && o.incident);
+            if (near.length && hitsBodies(near, roadTick, tr.x, tr.z, tr.cos, tr.sin, tr.long, tr.wide, .14 * dm)) separateInitial(tr, (x, z) => (driversArg.near?.(x, z, tr.long + 14) ?? []).filter((o) => o.turn < 0 && o.incident), roadTick);
           }
           driversArg.block(tr.x, tr.z, tr.h, tr.long * 2, tr.wide * 2, false, false, 0);
         }
@@ -300,7 +301,7 @@ export function prepareRoadTransit(
             const goLeft = fitsL !== fitsR ? fitsL : Math.abs(across) < .35 * dm ? side > 0 : across >= 0;
             if (goLeft) shiftL = Math.min(shiftL, across - clear);
             else shiftR = Math.max(shiftR, across + clear);
-          } else if (facing < -.7 && along > -(tr.long + oHalfL + 1 * dm) && along < tr.long + oHalfL + 26 * dm && Math.abs(across) < clear) {
+          } else if (!o.incident && facing < -.7 && along > -(tr.long + oHalfL + 1 * dm) && along < tr.long + oHalfL + 26 * dm && Math.abs(across) < clear) {
             const share = Math.min(maxSw, (clear - Math.abs(across)) * (tr.isTram ? .55 : .7));
             if (side > 0) shiftR = Math.max(shiftR, share);
             else shiftL = Math.min(shiftL, -share);
@@ -331,7 +332,7 @@ export function prepareRoadTransit(
           } else if (facing < .7) {
             const oGap = gapBetween(o.x, o.z, o.cos, o.sin, o.long, o.wide, { ...o, x: sx, z: sz, cos: bc, sin: bs, long: tr.long, wide: tr.wide }, sidePad);
             // Only yield at crossings if the other vehicle is already closer to or inside the conflict box.
-            if (oGap < 20 && gap < oGap - .5 * dm && oGap > 2 * dm) continue;
+            if (!o.incident && oGap < 20 && gap < oGap - .5 * dm && oGap > 2 * dm) continue;
           }
           const room = Math.max(0, gap - gapLeft), theirs = Math.max(0, o.speed * facing);
           speed = Math.min(speed, Math.sqrt(theirs * theirs + 2 * brake * room));
@@ -349,7 +350,7 @@ export function prepareRoadTransit(
 
         let chosen = tryPose(way, nextSw);
         if (!chosen && nextSw !== tr.swerve) { const k = tryPose(way, tr.swerve); if (k) { chosen = k; nextSw = tr.swerve; } }
-        if (!chosen && !tr.isTram && way > 0) {
+        if (!chosen && !tr.isTram && way > 0 && !bodies.some((o) => !o.hidden && o.incident && gapBetween(tr.x, tr.z, tr.cos, tr.sin, tr.long, tr.wide, o, sidePad) < 12 * dm)) {
           for (const dSw of [-side * maxLat, side * maxLat, -side * .6 * dm, side * .6 * dm]) {
             const sw = within(tr.swerve + dSw);
             const k = tryPose(way, sw); if (k) { chosen = k; nextSw = sw; break; }

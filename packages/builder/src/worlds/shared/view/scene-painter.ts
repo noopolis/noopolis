@@ -1,7 +1,7 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import { FlatLayer, prepareStreetTexture } from "../three/index.ts";
+import { FlatLayer, incidentGraphics, prepareStreetTexture } from "../three/index.ts";
 import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
@@ -190,7 +190,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 
   return {
     paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
-      if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
+      const detailed = renderLook() === "detailed";
+      if (c.perspective) c.perspective.skyline = detailed ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -199,10 +200,12 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
+      const crash = incidentGraphics && standing?.some(item => item.damage || item.tow)
+        ? incidentGraphics(standing, detailed ? c.perspective?.eye : undefined, detailed ? c.h / c.scale : undefined) : undefined;
       const visitors = guest.now; guest.now = undefined;
-      const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye;
-      const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
-      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans), split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress);
+      const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye, live = crash?.rest ?? standing;
+      const road = live && city && eye && detailed ? renderer.cars?.drive(live, city, c) : undefined;
+      const all = vehicleFrame(road ?? live, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans), split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress);
       const rooms = split && roomFigures(opened, mesh.looks, loaded?.dress), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures, ...people!.far);
       if (visitors && split) visitors.figures.push(...split.figures);
@@ -240,6 +243,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         };
       }
       const moving: BodyBatch[] = [];
+      if (crash?.riders.length) moving.push({ alpha: 1, bodies: crash.riders });
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
       if (flat && home.outgoing.length) moving.push({
         alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value });
@@ -285,7 +289,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
           focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
-        flat, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
+        flat, traffic: moving, ...(crash && { crashCars: crash.cars }), ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
@@ -357,17 +361,9 @@ export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | v
   while (!painter.use()) yield;
   yield;
   painter.load(mesh);
-  if (mesh.backdrop?.ancientMaterial) {
-    yield;
-    painter.warmAncient?.();
-  }
-  if (mesh.backdrop?.horizon) {
-    const horizon = mesh.backdrop.horizon();
-    if (horizon) {
-      yield;
-      painter.uploadHorizon?.(horizon);
-    }
-  }
+  if (mesh.backdrop?.ancientMaterial) { yield; painter.warmAncient?.(); }
+  const horizon = mesh.backdrop?.horizon?.();
+  if (horizon) { yield; painter.uploadHorizon?.(horizon); }
   if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
   yield Promise.resolve();
 }

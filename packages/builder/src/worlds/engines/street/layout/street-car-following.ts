@@ -1,30 +1,17 @@
 // How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, roomToBend, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
-import type { Drive, DrivenCar, RoadSpot, RouteHop } from "./street-drive.ts";
+import type { Drive, DrivenCar, RoadDrivers, RoadSpot, RouteHop } from "./street-drive.ts";
 import { betweenSteps } from "./street-road-curves.ts";
-export type { Drive, DrivenCar, GridBody, RoadSpot, RouteHop };
+export type { Drive, DrivenCar, GridBody, RoadDrivers, RoadSpot, RouteHop };
 interface Body extends GridBody {
   x: number; z: number; prevX: number; prevZ: number; cos: number; sin: number; prevCos: number; prevSin: number;
-  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; mark: number; at: number;
+  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; incident?: boolean; delayed?: boolean; mark: number; at: number;
   cellMinX: number; cellMaxX: number; cellMinZ: number; cellMaxZ: number;
 }
 interface Seen extends DrivenCar, Body {
   place: number; stuck: number; avoid: number; routeIdx: number; prevRouteIdx: number;
   prevDist: number; prevTravel: number; prevSwerve: number; prevHidden: boolean;
-}
-export interface RoadDrivers {
-  atTick(): number | undefined; renderAt(): number | undefined; interpAlpha?(): number;
-  bounds(): readonly [number, number, number, number] | undefined;
-  cover(b: readonly [number, number, number, number]): void;
-  begin(road: number, keepStatic?: boolean, warmup?: boolean): void; interp(road: number): void; clear(): void;
-  block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number, prev?: readonly [number, number, number]): void;
-  near?(x: number, z: number, reach: number): readonly GridBody[];
-  routeOf?(id: string): number | undefined;
-  drive(car: Drive): DrivenCar | undefined; has(id: string): boolean;
-  read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
-  free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
-  enter(car: Drive, dist: number, hidden: boolean): DrivenCar;
 }
 
 /** A step of the clock longer than this (ticks) is a jump to another moment. */
@@ -38,8 +25,8 @@ const HOPS: readonly (readonly [ahead: number, swerve: number])[] = [[0, 0], [1,
 
 export function roadDrivers(): RoadDrivers {
   const seen = new Map<string, Seen>();
-  let road: number | undefined, lastRender: number | undefined, prevRoad = 0, alpha = 1, stepping = true, warming = false;
-  let cov: [number, number, number, number] | undefined, hasDynBlock = false, hasStatBlock = false, stamp = 0;
+  let road: number | undefined, lastRender: number | undefined, closed: number | undefined, prevRoad = 0, alpha = 1, stepping = true, warming = false;
+  let cov: [number, number, number, number] | undefined, hasDynBlock = false, hasStatBlock = false, hasIncident = false, stamp = 0;
   const grid = new Map<number, Body[]>(), claims = new Map<string, Claim>();
   const cell = (v: number): number => Math.floor(v / CELL), key = (x: number, z: number): number => x * 0x100000 + z;
 
@@ -84,7 +71,10 @@ export function roadDrivers(): RoadDrivers {
       pad = all * share + closer; movePad = closer ? pad : allMove * share;
       const dynMoved = o.turn === -2 && o.at === road && (o.prevX !== o.x || o.prevZ !== o.z);
       const isMoved = (o.turn >= 0 && o.at === road) || dynMoved;
-      if (boxOverlap(x, z, c, s, long, wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) > 0) return true;
+      const hit = boxOverlap(x, z, c, s, long, wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad);
+      const rearEsc = self && o.incident && (o.x - self.x) * self.cos + (o.z - self.z) * self.sin < 0 && hit < boxOverlap(self.x, self.z, self.cos, self.sin, self.long, self.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) - 1e-4;
+      if (rearEsc) continue;
+      if (hit > 0) return true;
       if (sx === undefined && dynMoved && boxOverlap(x, z, c, s, long, wide, o.prevX, o.prevZ, o.prevCos, o.prevSin, o.long, o.wide, pad) > 0) return true;
       if ((sx !== undefined || dynMoved) && (!carsOnlySweep || o.turn >= 0 || !o.passable)) {
         const sp = isMoved || closer ? movePad : Math.max(pad, movePad * .65);
@@ -108,7 +98,7 @@ export function roadDrivers(): RoadDrivers {
       for (let i = 0; i < l.length; i++) if (l[i]!.turn >= minTurn) l[w++] = l[i]!;
       if (w) l.length = w; else grid.delete(k);
     }
-    hasDynBlock = false; if (!keepStatic) hasStatBlock = false;
+    hasDynBlock = false; hasIncident = false; if (!keepStatic) hasStatBlock = false;
   };
 
   const interpPose: DrivenCar = { dist: 0, travel: 0, speed: 0, accel: 0, swerve: 0, x: 0, z: 0, heading: 0, hidden: false };
@@ -130,7 +120,7 @@ export function roadDrivers(): RoadDrivers {
   };
 
   return {
-    atTick: () => road, renderAt: () => lastRender, interpAlpha: () => alpha, bounds: () => cov,
+    atTick: () => road, renderAt: () => lastRender, interpAlpha: () => alpha, bounds: () => cov, closedAt: () => closed,
     cover(b) { cov = [b[0], b[1], b[2], b[3]]; },
     begin(now, keepStatic = false, warmup = false) {
       stepping = true; alpha = 1; warming = warmup; clearBlocked(keepStatic);
@@ -142,28 +132,33 @@ export function roadDrivers(): RoadDrivers {
       }
     },
     interp(now) { stepping = false; lastRender = now; const span = road !== undefined ? road - prevRoad : 0; alpha = span > 1e-9 ? Math.max(0, Math.min(1, (now - prevRoad) / span)) : 1; },
-    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
-    block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0, prev) {
-      if (isStatic) hasStatBlock = true; else hasDynBlock = true;
+    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; hasIncident = false; road = undefined; closed = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
+    block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0, prev, incident = false) {
+      if (isStatic) hasStatBlock = true; else hasDynBlock = true; if (incident) { hasIncident = true; closed = road; }
       const c = Math.cos(heading), s = Math.sin(heading), pc = prev ? Math.cos(prev[2]) : c, ps = prev ? Math.sin(prev[2]) : s;
       addToGrid({ x, z, prevX: prev ? prev[0] : x, prevZ: prev ? prev[1] : z, cos: c, sin: s, prevCos: pc, prevSin: ps,
-        long: length / 2, wide: (width ?? length / 2) / 2, speed, hidden: false, turn: isStatic ? -1 : -2, passable, mark: 0, at: road ?? 0,
+        long: length / 2, wide: (width ?? length / 2) / 2, speed, hidden: false, turn: isStatic ? -1 : -2, passable, incident, mark: 0, at: road ?? 0,
         cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0 });
     },
     near: (x, z, reach) => nearInto(queryBuf, x, z, reach),
     routeOf: (id) => seen.get(id)?.routeIdx,
     has: (id) => seen.has(id),
+    drop(id) { const c = seen.get(id); if (c) { if (c.cellMinX <= c.cellMaxX) removeFromGrid(c); seen.delete(id); } },
     free: (x, z, heading, long, wide, pad = .08) => !hitsAny(null, x, z, Math.cos(heading), Math.sin(heading), long / 2, wide / 2, pad),
+    hideOverlapping(x, z, h, l, w, pad = .08) {
+      const c = Math.cos(h), s = Math.sin(h);
+      for (const o of nearInto(found, x, z, l + w + pad + 2)) if (o.turn >= 0 && !o.hidden && boxOverlap(x, z, c, s, l / 2, w / 2, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) > 0) { o.hidden = true; removeFromGrid(o); }
+    },
     read(id, length, open, at) { const car = seen.get(id); return car && !stepping ? readCar(car, length, open, at) : undefined; },
-    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red, routeIdx = 0 }, dist, hidden) {
+    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red, routeIdx = 0 }, dist, hidden, initialSpeed, delayed = false) {
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick;
       const light = hidden ? Infinity : red(dist, pace);
-      const speed = light < Infinity ? Math.min(pace, Math.sqrt(2 * brake * Math.max(0, light))) : pace;
+      const speed = initialSpeed !== undefined ? initialSpeed : light < Infinity ? Math.min(pace, Math.sqrt(2 * brake * Math.max(0, light))) : pace;
       const [x, z, cos, sin, heading] = poseAt(at(dist), 0);
       const car: Seen = {
         dist, travel: dist, speed, accel: 0, swerve: 0, x, z, prevX: x, prevZ: z, cos, sin, prevCos: cos, prevSin: sin, heading, hidden,
         at: road ?? 0, place, routeIdx, prevRouteIdx: routeIdx, prevDist: dist, prevTravel: dist, prevSwerve: 0, prevHidden: hidden,
-        long: long / 2, wide: wide / 2, turn: hashId(id), stuck: 0, avoid: 0, passable: false, mark: 0,
+        long: long / 2, wide: wide / 2, turn: hashId(id), stuck: 0, avoid: 0, passable: false, delayed, mark: 0,
         cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0,
       };
       seen.set(id, car); if (!hidden) addToGrid(car); return car;
@@ -192,7 +187,10 @@ export function roadDrivers(): RoadDrivers {
         return car;
       }
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick, gapLeft = GAP_M * metre;
-      let speed = Math.max(0, Math.min(CATCH_UP * pace, moved / step + FOLLOW * off, car.speed + PULL_AWAY_MPS2 * perTick * step));
+      // A long closure can put the old slot more than half a lap ahead. Never chase it backwards.
+      const wanted = car.delayed && off < 0 ? pace : moved / step + FOLLOW * off;
+      if (car.delayed && car.speed > .3 * pace && off >= 0 && off < 6 * metre) car.delayed = false;
+      let speed = Math.max(0, Math.min(CATCH_UP * pace, wanted, car.speed + PULL_AWAY_MPS2 * perTick * step));
       let most = Infinity, mostCars = Infinity, held = false, leaving = false; bikePad = 0;
       const light = red(car.dist, car.speed);
       if (light < Infinity) { speed = Math.min(speed, Math.sqrt(2 * brake * light)); most = mostCars = light; held = light < 2 * metre; }
@@ -215,7 +213,7 @@ export function roadDrivers(): RoadDrivers {
         const facing = bc * other.cos + bs * other.sin, absF = Math.abs(facing), sinF = Math.sqrt(Math.max(0, 1 - facing * facing));
         const oHalfL = other.long * absF + other.wide * sinF, oHalfW = other.long * sinF + other.wide * absF;
         const parked = free && standing(other), clear = car.wide + oHalfW + (parked ? PARKED_M * metre : passPad), rear = other.turn < 0 && other.passable && other.speed > 0 && facing > .3 ? 24 * metre : 1.2 * metre;
-        if ((other.passable || (car.stuck >= 1 && other.speed < .05 * pace && facing < .7 && !(free && facing < -.7))) && along > -(car.long + oHalfL + rear) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
+        if (!other.incident && (other.passable || (car.stuck >= 1 && other.speed < .05 * pace && facing < .7 && !(free && facing < -.7))) && along > -(car.long + oHalfL + rear) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
           const defLeft = across >= 0;
           const slack = .04 * metre;
           const fitsLeft = !parked || across - clear + slack >= free[2], fitsRight = !parked || across + clear - slack <= free[3];
@@ -226,7 +224,7 @@ export function roadDrivers(): RoadDrivers {
             : (Math.abs(car.swerve) > .15 * metre ? car.swerve <= across : defLeft);
           if (goLeft) shiftLeft = Math.min(shiftLeft, across - clear);
           else shiftRight = Math.max(shiftRight, across + clear);
-        } else if ((other.turn >= 0 || !other.passable) && facing < -.7 && along > -(car.long + oHalfL) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
+        } else if (!other.incident && (other.turn >= 0 || !other.passable) && facing < -.7 && along > -(car.long + oHalfL) && along < car.long + oHalfL + 22 * metre && Math.abs(across) < clear) {
           const share = clear - Math.abs(across);
           if (car.stuck > 1 && other.speed < .05 * pace) passing = 4; // face to face where the street is too narrow for two
           if (across < 0) shiftRight = Math.max(shiftRight, share);
@@ -249,6 +247,7 @@ export function roadDrivers(): RoadDrivers {
           const other = nearby[i]!;
           if (other === car || other.hidden || (aside.has(other) && Math.abs(nextSwerve) < .02 * metre)) continue;
           const facing = bc * other.cos + bs * other.sin;
+          if (other.incident && (other.x - sx) * bc + (other.z - sz) * bs < 0) continue;
           const gap = gapTo(sx, sz, bc, bs, car.long, car.wide, other, standing(other) ? .4 * sidePad : sidePad);
           if (gap > CELL) continue;
           if (gap < -.4 * metre && boxOverlap(fx, fz, fc, fs, car.long, car.wide, other.x, other.z, other.cos, other.sin, other.long, other.wide, satPad) === 0) continue;
@@ -262,6 +261,7 @@ export function roadDrivers(): RoadDrivers {
               if (otherGap < CELL && (gap < otherGap - .3 * metre || (Math.abs(gap - otherGap) <= .3 * metre && car.turn < other.turn))) continue;
             }
           }
+          if (other.incident || (other.delayed && other.speed < .3 * pace)) car.delayed = true;
           // An oncoming cyclist in a narrow street: slowly past, as close as the handlebars allow.
           if (free && isCyclist(other) && facing < -.7 && Math.abs((other.z - sz) * bc - (other.x - sx) * bs) > car.wide + other.wide - BIKE_M * metre) { speed = Math.min(speed, .7 * pace); bikePad = -BIKE_M * metre; continue; }
           const room = Math.max(0, gap - gapLeft), theirs = Math.max(0, other.speed * facing);
@@ -309,7 +309,6 @@ export function roadDrivers(): RoadDrivers {
           car.x = wx; car.z = wz; car.cos = wc; car.sin = ws; car.heading = wh; moveInGrid(car); return car;
         }
       }
-
       let chosen: [number, number, number, number, number] | null;
       const maxMove = 1.35 * pace * step;
       if (!hasOthers && way < 2 && Math.abs(car.swerve) < .2 * metre && Math.abs(nextSwerve) < .2 * metre) {
@@ -350,8 +349,10 @@ export function roadDrivers(): RoadDrivers {
           else { way = 0; chosen = tryMove(0, nextSwerve) ?? tryAlt() ?? (nextSwerve = car.swerve, tryMove(0, car.swerve)); }
         }
         if (!chosen) {
-          const shifts = [wantSwerve, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4, -4, 4.8, -4.8]
-            .map((m, i) => within(i < 2 ? m : m * metre))
+          const onInc = nearby.some(o => o !== car && !o.hidden && o.incident && boxOverlap(car.x, car.z, car.cos, car.sin, car.long, car.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, satPad) > 0);
+          if (onInc) car.delayed = true;
+          const shifts = (onInc ? [car.swerve, 0] : [wantSwerve, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4, -4, 4.8, -4.8])
+            .map((m, i) => within(onInc || i < 2 ? m : m * metre))
             .sort((a, b) => Math.abs(a - car.swerve) - Math.abs(b - car.swerve));
           for (const sw of shifts) if (Math.abs(sw - car.swerve) <= 1.5 * metre) {
             const p = tryMove(0, sw); if (p) { chosen = p; nextSwerve = sw; way = 0; break; }
@@ -367,7 +368,7 @@ export function roadDrivers(): RoadDrivers {
         }
         // Two cars that merge side by side or stand face to face leave less than the usual room: after a while the one that can go goes.
         if (way === 0) {
-          const over = within(car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve))), waited = car.stuck >= 2;
+          const over = within(car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve))), waited = car.stuck >= 2 && !(car.delayed && hasIncident);
           // A car that already stands in the way of cyclists leaves it: standing there helps nobody.
           const inWay = nearby.some((o) => isCyclist(o) && boxOverlap(car.x, car.z, car.cos, car.sin, car.long, car.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, -BIKE_M * metre) > 0);
           const ways = [[waited ? Math.min(most, .4 * pace * step) : 0, car.swerve, -BIKE_M * metre], [0, waited || inWay ? over : car.swerve, -Infinity], [inWay ? Math.min(mostCars, .7 * pace * step) : 0, car.swerve, -Infinity]] as const;
@@ -383,7 +384,6 @@ export function roadDrivers(): RoadDrivers {
           chosen = [car.x, car.z, car.cos, car.sin, car.heading]; nextSwerve = car.swerve; way = 0;
         }
       }
-
       speed = way / step;
       // Nobody sees the warm-up: a car locked at a crossing there starts again from its place.
       if (warming && locked && !way && car.stuck > 3) { car.hidden = true; removeFromGrid(car); return car; }

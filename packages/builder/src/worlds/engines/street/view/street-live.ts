@@ -17,7 +17,7 @@ import { onSurveyedStreet, prepareTransitCars, stationHallTrains, transitConsist
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
-import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
+import { accidentView, prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import { ancientStreetTraffic } from "../three/ancient-street-traffic.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
@@ -31,7 +31,7 @@ import { createPlatformFlows } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { clearOfOpenHall, hbfLampLit, hbfOpenAir, hbfUnderStreet } from "../three/berlin-hbf-platforms.ts";
-import { libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, wearsRomans, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
+import { prepareIncidentGraphics, libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, wearsRomans, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -266,7 +266,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, onSurveyedStreet(item, city.mapCity));
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? unroutedWarning(city, gap) : "";
-      return pendingGuests;
+      const count = layer.frame?.flows?.through?.road?.accidents.length; return prepareAccidentView(count, prepareIncidentGraphics(count, pendingGuests));
     },
     agentPose(id) {
       const p = byId.get(id);
@@ -344,17 +344,15 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
+      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
       const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, looks.periodOutfit?.(id))) };
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
-          crowdAt: layer.frame.crowd?.at,
-          parkedAt: layer.frame.parkedAt,
-          flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, library: !!library, ...road,
-        }, visibleGroundBounds(camera, ROAD_Y, 16), road.tick, scale, architecture)
+          crowdAt: layer.frame.crowd?.at, parkedAt: layer.frame.parkedAt, flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
+          seed: project.id, map, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, library: !!library, patrols: responses.held(), ...road,
+        }, visibleGroundBounds(camera, ROAD_Y + (map?.hasTerrain ? camera.perspective ? map.groundOffset(camera.perspective.eye[0]!, camera.perspective.eye[2]!) : map.maxGroundOffset * .5 : 0), map?.hasTerrain && !camera.perspective ? 48 : 16), road.tick, scale, architecture)
         : vehicleTraffic;
-      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame), map);
       const stationRiders = openUnderground ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres) : [];
       const frameVehicles = openUnderground
@@ -366,7 +364,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
       const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings);
       const prepared = walkers.prepare({
-        camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
+        camera, hidden, minute, avoid: road?.through?.flow.road?.accidents.length ? accidentView?.bystanders(exchange.vehicles, map) : undefined, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,

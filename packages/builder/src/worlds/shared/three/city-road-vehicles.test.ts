@@ -25,6 +25,16 @@ describe("road vehicle lamps", () => {
       expect(bright(stopping, red)).toBeGreaterThan(bright(cruising, red));
     });
 
+  it("flashes both sides of each vehicle after a collision", () => {
+    const build = [(m: MeshSink) => cityCar(m, "#c04050", undefined, false, 2),
+      (m: MeshSink) => cityVan(m, undefined, false, 2), (m: MeshSink) => cityTaxi(m, undefined, false, 2)];
+    for (const draw of build) {
+      const both = lamps(draw).filter(({ css }) => amber(css.match(/\d+/g)!.map(Number)));
+      expect(both.some(({ z }) => z < 0)).toBe(true);
+      expect(both.some(({ z }) => z > 0)).toBe(true);
+    }
+  });
+
   it("blinks only the indicators on the side the car turns to", () => {
     const right = lamps((m) => cityCar(m, "#c04050", undefined, false, 1)).filter(({ css }) => amber(css.match(/\d+/g)!.map(Number)));
     expect(right.length).toBeGreaterThan(0);

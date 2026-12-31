@@ -8,10 +8,10 @@ import { metres, roadVehicleSize, VEHICLE_SIZES } from "../../../shared/layout/i
 import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
 import { placeRiders } from "./street-cycle-riders.ts";
 import { buildLaneOffsetLookup } from "./street-road-trail.ts";
-import { buildRoadRoom, type RoadRoom } from "./street-road-room.ts";
+import { buildRoadRoom } from "./street-road-room.ts";
 import { SIM_STEP, type RoadDrivers } from "./street-car-following.ts";
-import { readBusLines, type BusLine } from "./street-bus-lines.ts";
-import { prepareRoadTransit, type RoadTrafficPose } from "./street-bus-traffic.ts";
+import { readBusLines } from "./street-bus-lines.ts";
+import { prepareRoadTransit } from "./street-bus-traffic.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import {
   buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
@@ -20,10 +20,22 @@ import {
 
 export { laneOffsetXZ, signalControlledDistance, signalPhaseAt };
 export { roadClock } from "./street-road-clock.ts";
-export type SignalPhase = RoadSignalPhase;
-export type { RoadTrafficPose, ViewRoadRoute };
+export type { RoadSignalPhase as SignalPhase, ViewRoadRoute };
+export type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
+import type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
+
+export let accidentView: typeof import("./street-accident-scene.ts") | undefined;
+let loading: Promise<void> | undefined;
+
+/** Request the playback code during the approach. A paused view also redraws when it arrives. */
+export function prepareAccidentView(count: number | undefined, guests: Promise<void> | null): Promise<void> | null {
+  if (!count || accidentView) return guests;
+  loading ??= import("./street-accident-scene.ts").then(module => { accidentView = module; });
+  return guests ? Promise.all([guests, loading]).then(() => {}) : loading;
+}
 
 export interface RoadTrafficSnapshot {
+  readonly map?: import("./city-map-data.ts").CityMap | undefined;
   readonly crowdAt?: Readonly<Record<string, number>> | undefined;
   readonly parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly flowsByProfile?: Readonly<Record<string, number>> | undefined;
@@ -38,6 +50,8 @@ export interface RoadTrafficSnapshot {
   readonly residentScale?: number | undefined;
   readonly library?: boolean | undefined;
   readonly jumped?: boolean | undefined;
+  /** Patrols that drive by sight near an accident: the other cars keep off them. */
+  readonly patrols?: readonly RoadTrafficPose[] | undefined;
 }
 
 export interface SessionTrafficInput {
@@ -45,21 +59,6 @@ export interface SessionTrafficInput {
   readonly signals?: readonly SessionTrafficSignalMeta[] | undefined;
   readonly places?: Readonly<Record<string, SessionTrafficPlaceMeta>> | undefined;
   readonly road?: SessionTrafficRoadMeta | undefined;
-}
-
-export interface ViewSignalSpec {
-  readonly id: string; readonly at: readonly [number, number, number]; readonly poleAt: readonly [number, number, number];
-  readonly heading: number; readonly cycleTicks: number; readonly openTicks: number; readonly offsetTicks: number;
-}
-export interface ViewParkedPlace {
-  readonly id: string; readonly kind: "garage" | "surface" | "street" | "depot" | "taxi_rank";
-  readonly at: readonly [number, number]; readonly spots: readonly (readonly [number, number, number, number])[];
-}
-export interface ViewRoadTraffic {
-  readonly driveSide: "left" | "right"; readonly signals: readonly ViewSignalSpec[]; readonly places: readonly ViewParkedPlace[];
-  readonly routes: readonly ViewRoadRoute[]; readonly totalRouteLength: number;
-  readonly laneOffsetAt?: (x: number, z: number, heading: number, fallbackScale: number) => number;
-  readonly roomAt?: RoadRoom | undefined; readonly busRoomAt?: RoadRoom | undefined; readonly busLines?: ReadonlyMap<string, BusLine> | undefined;
 }
 
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
@@ -270,8 +269,14 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     if (key in recordedByMode) recordedByMode[key]!++;
   }
   const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
+  const drive = snapshot.through, road = drive?.flow.road;
+  const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
+  const acc = accidentView && (road?.accidents.length || (snapshot.drivers && accidentView.hasActiveDepart(snapshot.drivers)) || (road && snapshot.map?.hasTerrain))
+    ? accidentView.prepareAccidents(view, road, drive, renderTick, snapshot.tickSeconds ?? 1, scale, snapshot.map, snapshot.drivers, snapshot.jumped, targetTick, parked)
+    : undefined;
   let flows: ReturnType<typeof visibleFlowVehicles>;
   let outBase: readonly (T | RoadTrafficPose)[] = base;
+  let transitBodies: ReturnType<ReturnType<typeof prepareRoadTransit>["bodies"]> | undefined;
   if (snapshot.drivers) {
     const drivers = snapshot.drivers, dm = metres(1) * scale, [bx0, bx1, bz0, bz1] = bounds;
     const cycleScale = snapshot.residentScale ?? RESIDENT_SCALE, baseClock = snapshot.cycleClock ?? snapshot.sessionTick ?? renderTick;
@@ -296,9 +301,8 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
       recSpeed.set(p, Math.max(0, Math.min(8, vx * Math.cos(h) + vz * Math.sin(h))));
     }
     const transit = prepareRoadTransit(base, drivers, view.driveSide, renderTick, snapshot.sessionTick ?? renderTick, pace, snapshot.tickSeconds ?? 1, scale, reset, view.busRoomAt, view.busLines);
-    const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
-      jumped: snapshot.jumped || modeChanged, room: view.roomAt,
+      jumped: snapshot.jumped || modeChanged, room: view.roomAt, reserved: acc?.reserved,
       block: (includeStatic, includeMoving, roadTick, fresh) => {
         if (includeStatic) {
           for (let i = 0; i < parked.length; i++) {
@@ -313,6 +317,8 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, true, true, spd);
           }
         }
+        for (const { at, mode, heading = 0, moving } of snapshot.patrols ?? []) drivers.block(at![0]!, at![2]!, heading, vehicleBox(mode).length * dm, vehicleBox(mode).width * dm, false, false, moving ? 1 : 0);
+        acc?.block(roadTick, includeStatic, transit.bodies());
         transit.step(roadTick, fresh, includeMoving, drivers);
         if (includeMoving && snapshot.cycleLinks) {
           const stepClock = (SIM_STEP / pace) * clockScale;
@@ -327,14 +333,16 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             });
           }
         }
+        acc?.depart(roadTick);
       },
     };
     flows = visibleFlowVehicles(
       view.routes, view.totalRouteLength, view.signals, view.driveSide,
-      snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
+      snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, road?.seed ?? snapshot.seed ?? "noopolis",
       undefined, snapshot.tickSeconds, snapshot.through, drivers, warm,
     );
     outBase = transit.apply(base, drivers);
+    transitBodies = transit.bodies();
   } else {
     // Legacy recordings without through traffic keep the exact pre-driver placement path and open routes.
     const meta = viewRoadMeta.get(view);
@@ -374,10 +382,18 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     };
     flows = visibleFlowVehicles(
       legacyRoutes, legacyLen, view.signals, view.driveSide,
-      snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
-      acceptFlow, snapshot.tickSeconds, snapshot.through,
+      snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, road?.seed ?? snapshot.seed ?? "noopolis",
+      acceptFlow, snapshot.tickSeconds, snapshot.through, undefined, { reserved: acc?.initialReserved },
     );
   }
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
+  const done = acc?.finish(bounds, flows, transitBodies);
+  if (done?.active) {
+    const visible = done.all.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
+    const free = accidentView!.passingTraffic(done.all, scale, snapshot.map, parked);
+    const recorded = outBase.filter(p => !p.mode || !ROAD_MODES.has(p.mode) || free(p));
+    const spaces = parked.filter(free);
+    return [...recorded, ...visible, ...flows.filter(free), ...spaces, ...signals];
+  }
   return signals.length || parked.length || flows.length || outBase !== base ? [...outBase, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];
 }

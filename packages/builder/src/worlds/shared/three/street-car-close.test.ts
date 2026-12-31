@@ -34,7 +34,7 @@ test("a close file is at most 700 KB and holds a lit cabin, brakes and clear gla
     assert.ok(STREET_CAR_IDS.includes(id) && size(id, "close") <= 700 * 1024, `${id} ${Math.round(size(id, "close") / 1024)} KB`);
     const { body, glass } = models.get(id)!, light = body.getAttribute("carLight"), part = body.getAttribute("carPart");
     for (const part of Object.keys(closeCar.CLOSE_PARTS)) {
-      if (["car_stone", "car_hide", "car_suede", "car_welt"].includes(part)) continue;
+      if (["car_stone", "car_hide", "car_suede", "car_welt", "car_cracked"].includes(part)) continue;
       const name = closeCar.upholstery(id, part);
       assert.ok(box(clearCarPart(rowOf(name), closeCar) ? glass! : body, name).count > 0, `${id} has ${name}`);
     }
@@ -128,6 +128,10 @@ test("the close shader keeps every line it changes", () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
     streetCarMaterial(null, uniforms, glass, closeCar).onBeforeCompile(shader as never, null as never);
     assert.match(shader.fragmentShader, /carSees\(directLight\.direction\)/);
+    assert.ok(shader.fragmentShader.includes("step(23.5, vCarPaint.a)"));
+    const plain = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+    streetCarMaterial(null, uniforms, glass).onBeforeCompile(plain as never, null as never);
+    assert.ok(plain.fragmentShader.includes("vCarPaint.a>=24."));
     if (glass) assert.match(shader.fragmentShader, /mix\(tint, \.93, carEdge\)/);
     else {
       assert.ok(shader.vertexShader.includes(`if (int(carPart + .5) == ${streetCarPart("car_gap")}) transformed = vec3(0.);`),
