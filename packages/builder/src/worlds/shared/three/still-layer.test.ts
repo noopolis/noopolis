@@ -124,7 +124,10 @@ test("only a wide view of a whole city keeps one", () => {
   assert.ok(!keepsStill(frame, true));
   assert.ok(!keepsStill(but({ view: { w: 1512, h: 982, scale: 20 } }), false));
   assert.ok(!keepsStill(but({ view: { w: 1512, h: 982, scale: 2, perspective: { eye: [0, 2, 0], focal: 900 } } }), false));
-  assert.ok(!keepsStill(but({ layers: [{}] }), false));
+  const colosseum = { alpha: 1, bodies: [], spans: [[0, 9]], version: 3 };
+  assert.ok(keepsStill(but({ layers: [colosseum, colosseum] }), false), "a great building that is a model of its own stands as the others do");
+  for (const open of [{ alpha: .5 }, { cutHeight: 4 }, { bodies: [{}] }, { version: undefined }, { indoor: true }, { fade: .4 }])
+    assert.ok(!keepsStill(but({ layers: [colosseum, { ...colosseum, ...open }] }), false), "cut open: " + JSON.stringify(open));
   assert.ok(!keepsStill(but({ backdrop: { tiles: [{ fade: .5 }] } }), false));
   assert.ok(!keepsStill(but({ backdrop: null }), false));
 });

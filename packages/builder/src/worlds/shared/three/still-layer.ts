@@ -4,7 +4,7 @@
 // once; the slow drift of the sun, the clouds and the water within REFRESH_MS. Wide views only: nearer than that, bodies
 // throw shadows on the still city and leaves and water visibly move.
 import type { AxisCamera } from "./axis-camera.ts";
-import type { SceneFrame } from "./scene-frame.ts";
+import type { LayerDraw, SceneFrame } from "./scene-frame.ts";
 import {
   AlwaysDepth, BufferAttribute, BufferGeometry, DepthStencilFormat, DepthTexture, GLSL3, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
   Scene, UnsignedInt248Type, WebGLRenderTarget, type Color, type InstancedBufferGeometry, type Light, type Material, type MeshStandardMaterial,
@@ -36,10 +36,14 @@ void main(){
 /** What the last picture of the page did: whether a still city is kept in this view, and whether an older one stood in. */
 export const stillCity = { keeps: false, stood: false };
 
+/** A model that stands in the city as a building does, such as the Colosseum: whole, and with a new version when it changes. */
+export const isStanding = ({ alpha, bodies, cutHeight, fade = 1, indoor, version }: LayerDraw): boolean =>
+  alpha === 1 && fade === 1 && !bodies.length && cutHeight === undefined && !indoor && version !== undefined;
+
 /** Whether this frame's still city may be kept: a wide view of the whole city, with nothing cut open, fading or arriving. */
 export function keepsStill(frame: SceneFrame, busy: boolean): boolean {
   const { view, backdrop, layers, groundCut, flat, landmarkModels } = frame;
-  return !busy && !!backdrop && !backdrop.venue && !backdrop.ghosts && !layers.length && !flat && !groundCut?.cavity.length
+  return !busy && !!backdrop && !backdrop.venue && !backdrop.ghosts && layers.every(isStanding) && !flat && !groundCut?.cavity.length
     && view.w / Math.max(view.scale, .01) > WIDE && (!view.perspective || (view.perspective.eye[1] ?? 0) * view.w / view.perspective.focal > WIDE)
     && !landmarkModels?.some((model) => model.groundCavity?.length) && backdrop.tiles.every((draw) => (draw.fade ?? 1) === 1 && !draw.sections?.length);
 }

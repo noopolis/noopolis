@@ -36,7 +36,7 @@ import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround 
 import { celShadingFor, chosenLook, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
-import { keepsStill, StillLayer } from "./still-layer.ts";
+import { isStanding, keepsStill, StillLayer } from "./still-layer.ts";
 import { isSoftwareWebGl, noteFrame, zoomDetail } from "./quality.ts";
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
@@ -285,6 +285,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, false, false, overview);
+      const standing = detailedLook && frame.layers.every(isStanding), layers = (): void => { for (const section of frame.layers) layer(section); };
+      if (standing) layers();
       const stillCount = list.length; // From here on things move by themselves.
       if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
       const crowd = frame.people;
@@ -294,7 +296,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       frame.flat?.emit(list, materials.model(false, "solid", 1, true), renderer);
-      for (const section of frame.layers) layer(section);
+      if (!standing) layers();
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}:${canal.roofPhotos.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
