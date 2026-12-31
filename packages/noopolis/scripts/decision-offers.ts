@@ -2,25 +2,62 @@ import { auditBehavior, buildBehaviorTrace } from "@noopolis/model";
 import type { Command } from "./recorded-endpoint.ts";
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const values = (v: unknown) => object(v) && Array.isArray(v.enum) ? (v.enum as unknown[]).filter((s): s is string => typeof s === "string") : [];
+const values = (v: unknown): string[] => {
+  const all: unknown[] = object(v) && Array.isArray(v.enum) ? v.enum : [];
+  return all.every((s): s is string => typeof s === "string") ? all : [];
+};
 
 // Only explicit enumerations. Never infer a destination from narrative text
 // or treat a free string or a pattern as a closed set of available actions.
 export function listedChoices(schema: unknown) {
   if (!object(schema) || !Array.isArray(schema.anyOf) || !schema.anyOf.length) return null;
-  const actions = new Set<string>(), destinations = new Set<string>();
+  const actions = new Set<string>(), destinations = new Set<string>(), take = new Set<string>();
+  const byThing = new Map<string, Set<string>>();
   for (const variant of schema.anyOf as unknown[]) {
     if (!object(variant) || !object(variant.properties)) return null;
     const { name, arguments: args } = variant.properties;
     const verbs = values(name);
     if (verbs.length !== 1 || !object(args) || !object(args.properties)) return null;
-    if (verbs[0] === "use") for (const action of values(args.properties.action)) actions.add(action);
+    if (verbs[0] === "use") {
+      const things = values(args.properties.thing);
+      for (const action of values(args.properties.action)) {
+        actions.add(action);
+        if (things.length !== 1 || !things[0]) continue;
+        const choices = byThing.get(things[0]) ?? new Set<string>();
+        choices.add(action);
+        byThing.set(things[0], choices);
+      }
+    }
+    if (verbs[0] === "take") for (const item of values(args.properties.item)) take.add(item);
     if (verbs[0] === "go") for (const place of values(args.properties.to)) destinations.add(place);
   }
-  return { actions, destinations };
+  return { actions, destinations, take, byThing };
 }
 
 type Choice = Command & { menu: ReturnType<typeof listedChoices> };
+
+// Room and object context is a subset of the input. Do not copy remote
+// contacts, price lists, cash amounts, tool descriptions or free strings.
+const visible = (s: string) => s.trim() === s && s !== "none" && s.length > 0 && s.length <= 100
+  && !/[@$\p{Cc}\p{Zl}\p{Zp}]|\b(?:cash|balance|credit|debit|transfer|card|withdraw|deposit|phone|pay)\b/iu.test(s);
+
+export function visibleChoices(menu: Choice["menu"]) {
+  if (!menu) return null;
+  const use = Array.from(menu.byThing, ([thing, values]) => ({ thing, actions: [...values].filter(visible) }))
+    .filter(c => visible(c.thing) && c.actions.length);
+  return { go: [...menu.destinations].filter(visible), take: [...menu.take].filter(visible), use };
+}
+
+export function menuNote(menu: Choice["menu"]) {
+  const subset = visibleChoices(menu);
+  if (!subset) return "";
+  const lines = [
+    subset.go.length ? "go " + JSON.stringify(subset.go) : "",
+    subset.take.length ? "take " + JSON.stringify(subset.take) : "",
+    ...subset.use.map(({ thing, actions }) => "use " + JSON.stringify(thing) + " " + JSON.stringify(actions)),
+  ].filter(Boolean);
+  return lines.length ? "Some choices listed at this input (success unknown)\n" + lines.join("\n") : "";
+}
 
 // Inspect the request that chose speech and the first request on a later
 // tick by the same speaker. Being listed is neither evidence of a successful

@@ -4,6 +4,7 @@ import { digestOf, readPanel } from "./decision-rating.ts";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { menuNote } from "./decision-offers.ts";
 import { decisionSample } from "./decision-sample.ts";
 import { decisionPanel, decisionWindows, describePeople, type DecisionPair } from "./decision-panel.ts";
 import { baselineCue, changeCue, decisionMeasures, decisionReader, localDecisions, trialOrder, type Reply } from "./decision-trial.ts";
@@ -37,7 +38,9 @@ async function trial() {
     const read = decisionReader(baseline);
     const recorded = read({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(c.action) } }] });
     if (recorded.status !== "ok") throw Error("The original action at command " + command + " does not meet its reconstructed schema.");
-    return { c, group, command, order: trialOrder(order, slot), baseline, alternative, read, recorded, ...context(c) };
+    const window = context(c);
+    const sheet = [window.context, menuNote(c.menu)].filter(Boolean).join("\n");
+    return { c, group, command, order: trialOrder(order, slot), baseline, alternative, read, recorded, prior: window.prior, context: sheet };
   });
   requests.clear();
   const design = { ...evidence, model, temperature: source.temperature ?? 0.55, slot, selection,

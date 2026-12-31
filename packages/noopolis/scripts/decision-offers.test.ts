@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decisionOffers, listedChoices } from "./decision-offers.ts";
+import { decisionOffers, listedChoices, visibleChoices, menuNote } from "./decision-offers.ts";
 
 const variant = (verb: string, field: string, value: string) => ({ properties: {
   name: { enum: [verb] }, arguments: { properties: { [field]: { enum: [value] } } },
@@ -33,7 +33,25 @@ test("a schema pattern, a public place name and a field with the wrong verb are 
   const schema = { anyOf: [variant("go", "action", "make coffee"), variant("read", "to", "kitchen"), {
     properties: { name: { enum: ["use"] }, arguments: { properties: { action: { pattern: "check fridge" } } } },
   }] };
-  expect(listedChoices(schema)).toEqual({ actions: new Set(), destinations: new Set() });
+  expect(listedChoices(schema)).toMatchObject({ actions: new Set(), destinations: new Set() });
   for (const malformed of [null, {}, { anyOf: [] }, { anyOf: [fridge, null] }, { anyOf: [move, { properties: {} }] }])
     expect(listedChoices(malformed)).toBeNull();
+});
+
+test("read aloud only literal object and action pairs the actor could select, preserving the menu at this command", () => {
+  const use = (things: string[], actions: string[]) => ({ properties: { name: { enum: ["use"] },
+    arguments: { properties: { thing: { enum: things }, action: { enum: actions } } } } });
+  const hidden = { properties: { name: { enum: ["take"] }, arguments: { properties: { item: { pattern: "hidden" } } } } };
+  const choice = listedChoices({ anyOf: [move, move, variant("go", "to", "kitchen with @x"), variant("take", "item", "scissors"),
+    variant("take", "item", "cash 205"), variant("go", "to", "none"), variant("say", "text", "hidden"), variant("read", "from", "hidden"),
+    use(["kettle"], ["make tea"]), use(["kettle"], ["boil water", "make tea"]), use(["phone"], ["transfer 50 to @a", "check balance"]),
+    use(["window", "kettle"], ["hidden"]), hidden, variant("hand", "item", "hidden"), variant("take", "item", "paper\nA hidden")] });
+  expect(visibleChoices(choice)).toEqual({ go: ["kitchen"], take: ["scissors"], use: [{ thing: "kettle", actions: ["make tea", "boil water"] }] });
+  const line = menuNote(choice);
+  expect(line).toContain("kettle");
+  expect(line).not.toMatch(/hidden|@|205|phone|balance|50/u);
+  expect(menuNote(null)).toBe("");
+  const mixed = { ...move, properties: { ...move.properties, name: { enum: ["go", 5] } } };
+  expect(visibleChoices(listedChoices({ anyOf: [mixed] }))).toBeNull();
+  expect(menuNote(listedChoices({ anyOf: [variant("say", "text", "private")] }))).toBe("");
 });
