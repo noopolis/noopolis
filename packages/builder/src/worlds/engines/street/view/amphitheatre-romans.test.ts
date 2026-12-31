@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { setRenderLook } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import { guest } from "../../../shared/three/library/frame.ts";
-import { framesOf, type HouseFrame } from "../../../shared/three/library/house-frame.ts";
+import { framesOf, guest, type HouseFrame } from "../../../shared/three/library/house-test-support.ts";
 import { romansIn } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
