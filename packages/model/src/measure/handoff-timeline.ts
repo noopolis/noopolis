@@ -3,6 +3,9 @@ import type { handoffContext } from "./handoff-context.ts";
 export function handoffTimeline<T>(context: ReturnType<typeof handoffContext>,
   pair: (event: { earlier: number; t: number }, label: string) => T) {
   return [
+    ...context.displayed.rows.filter(r => r.labels.length > 2 || r.used.length).map(r => pair(r,
+      r.agent + " · " + r.labels.length + (r.labels.length === 1 ? " item" : " items") + " held out to " + r.to + " · " + r.labels.join(", ")
+      + (r.used.length ? " · used since offer " + r.used.join(", ") : ""))),
     ...context.offers.map(r => pair({ earlier: r.t, t: r.pickup?.t ?? r.t },
       r.agent + " offered " + r.item + " to " + r.to + " · " + (r.pickup ? "taken in " + r.pickup.delaySec + "s" : r.status)
       + " · " + r.words.length + " nearby spoken starts" + (r.fullWindow ? "" : " (partial window)"))),

@@ -1,3 +1,4 @@
+import { offerDisplays } from "./offer-displays.ts";
 import { itemKey } from "./request-language.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
@@ -98,5 +99,5 @@ export function handoffContext(trace: BehaviorTrace, transfers: Transfers) {
         labelIncludesWord: o.item.normalize("NFC").split(/[^\p{L}\p{N}]+/u).some(w => itemKey(w) === itemKey(item)),
         order: before(o, s) ? "before" : before(s, o) ? "after" : "unknown" })) }];
   });
-  return { nearSec: near, offers: contexts, mentions, presentations };
+  return { displayed: offerDisplays(trace), nearSec: near, offers: contexts, mentions, presentations };
 }

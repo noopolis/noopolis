@@ -15,6 +15,7 @@ import { walkAisle, type ShopHooks } from "./society-aisle-action.ts";
 import { basketTotal, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
 import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
+import { holdPhone } from "./society-offers.ts";
 import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type ComposeText, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
@@ -120,6 +121,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (lines.length) { out.push("On " + networkName(net) + ":", ...lines.slice(-READ).map((line) => "- " + line)); options.acted(agentId, "reads " + networkName(net) + ": " + (lines.at(-1) ?? "")); }
       }
       if (!from || from === "phone") {
+        if (from) holdPhone(world, agentId);
         const theirs = await receiveTexts(world, transport, agentId, {
           room: options.phoneRoom, via: "read", readId, stage, onNew: options.sawText, history: from ? READ : 0,
         });

@@ -1,4 +1,5 @@
 import { CASH, CREDIT_CARD, DEBIT_CARD, findItem, moveMoney, nextPaymentNumber, openAccount, paymentId, tillOf, type Item } from "@noopolis/model";
+import { makeRoomInHand } from "./society-offers.ts";
 import type { ShopWorldLike, ShopPlaceLike, ShopFloor, ShopActed } from "./society-shop-types.ts";
 
 export const shopName = (text: string): string => text.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
@@ -61,6 +62,8 @@ export function payBasketAtTill(
   const other = world.accounts.get(party) ?? openAccount();
   const done = moveMoney({ from: method, to: "place", sum: total }, { items: me.items, account }, other, world.newId("cash"));
   if (!done.ok) return done.why;
+  const given = method === "cash" ? CASH : method === "debit" ? DEBIT_CARD : CREDIT_CARD;
+  makeRoomInHand(world, agentId, "payment", findItem(me.items, given));
   me.items = done.items;
   world.pruneOffers?.();
   if (done.account) world.accounts.set(agentId, done.account);

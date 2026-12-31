@@ -90,6 +90,8 @@ export interface StateEvent {
   /** Declared time to cross into this spot. */
   travelSec?: number;
   aisleTo?: string;
+  aisleSec?: number;
+  recordedTick?: number;
   /** Where a `go` set out from, when known. */
   from?: string;
   /** Where or how the run found the agent, not something they did. */
@@ -124,6 +126,7 @@ export interface ActionEvent {
   priorMove?: number | null;
   /** A companion request may result in waiting at the door instead of moving. */
   requestedVerb?: "go";
+  withdrawnOffer?: string;
   sight?: NonNullable<StateEvent["sight"]>;
   reservation?: { note: string; forAgent: string };
   reserved?: boolean;

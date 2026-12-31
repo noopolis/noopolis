@@ -174,15 +174,15 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     } else if (kind === "spot" && agent) {
       const p = str(ev.place) || agentPlace.get(agent) || "";
       const s = str(ev.spot) || str(ev.room), room = str(ev.room) || s;
-      active.add(agent);
-      lastSense.delete(agent);
+      active.add(agent); lastSense.delete(agent);
       agentPlace.set(agent, p);
       agentSpot.set(agent, s); agentRoom.set(agent, room);
       const seen = inspectedSections.get(agent) ?? new Set<string>();
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
       closeDwell(agent, seconds, p, room, s, s);
-      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight), ...(str(ev.aisleTo) && { aisleTo: str(ev.aisleTo) }),
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight), ...(tick !== undefined && { recordedTick: tick }),
+        ...(str(ev.aisleTo) && { aisleTo: str(ev.aisleTo), ...(finite(ev.walkSec) && ev.walkSec > 0 && { aisleSec: ev.walkSec }) }),
         ...(finite(ev.durationSec) && ev.durationSec > 0 && { travelSec: ev.durationSec }), ...(initial && { initial }) });
     } else if ((kind === "go" && ev.requested !== true || departure) && agent) {
       const dest = departure ?? str(ev.place);
@@ -312,9 +312,9 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         ok: true, result: (ev.reserved ? "collected reserved " : "picked ") + str(ev.item), item: str(ev.item), section: sec, to: "",
         amount: finite(ev.price) ? ev.price : 0, inspectedBeforePick: Boolean(sec && seen?.has(sec.toLowerCase())),
       });
-    } else if (agent && (kind === "return-item" || kind === "abandon-basket")) {
+    } else if (agent && (kind === "return-item" || kind === "abandon-basket" || kind === "withdraw-offer")) {
       action.push({ t: seconds, seq, clock, agent, verb: kind, ...entrySight(ev.sight), place: evPlace, room: evRoom, spot: evSpot, item: str(ev.item),
-        ...(typeof ev.reserved === "boolean" && { reserved: ev.reserved }), ok: true, result: kind, section: evSpot, to: "", amount: 0, inspectedBeforePick: false });
+        ...(typeof ev.reserved === "boolean" && { reserved: ev.reserved }), ok: true, result: kind, section: evSpot, to: str(ev.to), ...(kind === "withdraw-offer" && { withdrawnOffer: str(ev.transferId) }), amount: 0, inspectedBeforePick: false });
     } else if (kind === "bank" && agent) {
       const actName = str(ev.action), inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
       action.push({

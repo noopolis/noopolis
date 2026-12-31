@@ -3,6 +3,7 @@ import type { createTasks } from "./society-tasks.ts";
 import { phoneRoom, requiresBothHands } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 import type { MoltnetTransport } from "./society-payload.ts";
+import { holdPhone } from "./society-offers.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 type Transport = Pick<MoltnetTransport, "roomMessages">;
@@ -21,6 +22,7 @@ export async function sendText(world: World, from: string, to: string, text: str
   pending.set(key, (pending.get(key) ?? 0) + 1);
   try {
     await send();
+    if (!draftId) holdPhone(world, from);
     world.log("phone", { agent: from, to, text, messageId: draftId ?? "sms-" + world.record.length, ...(draftId && { composed: true }) });
   } finally {
     const count = pending.get(key) ?? 0;
@@ -130,6 +132,7 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     // between senders are modeling assumptions. See interaction-validation.md.
     const typingWpm = 24 + hash(seed + "/mobile/" + from) % 25;
     const characters = [...text].length, durationSec = Math.ceil(characters * 12 / typingWpm);
+    holdPhone(world, from);
     const id = "sms-" + world.record.length, at = world.seconds();
     const task = world.activeTasks.get(from);
     const deferred = !!task && requiresBothHands(task.prop, task.action);

@@ -17,12 +17,16 @@ export function indoorWalks(trace: BehaviorTrace, directed: readonly Address[]) 
   const physical: { agent: string; place: string; earlier: number; entered: string; spot: string; travelSec: number;
     t: number; clock: string; kind: string; ok: boolean; proven: boolean }[] = [];
   for (const x of trace.state) {
-    if (x.kind !== "spot" || x.initial || !x.travelSec || x.travelSec <= 0) continue;
+    const travelSec = x.aisleSec ?? x.travelSec;
+    if (x.kind !== "spot" || x.initial && !x.aisleTo || !travelSec || travelSec <= 0) continue;
     intervals++;
-    const { agent, travelSec } = x;
-    const during = (e: At) => e.t < x.t + travelSec && (e.t > x.t ||
+    const { agent } = x, reset = trace.sessionStarts?.find(n => n > (x.seq ?? 0));
+    const left = x.aisleTo ? trace.state.find(e => e.agent === agent && (e.seq ?? 0) > (x.seq ?? 0)
+      && ["arrive", "sleep", "wake-up", "go"].includes(e.kind))?.seq : undefined;
+    const stop = Math.min(reset ?? Infinity, left ?? Infinity);
+    const during = (e: At) => (stop === Infinity || (e.seq ?? Infinity) < stop) && e.t < x.t + travelSec && (e.t > x.t ||
       (e.t === x.t && e.seq !== undefined && x.seq !== undefined && e.seq > x.seq));
-    const start = { agent, place: x.place, earlier: x.t, entered: x.clock, spot: x.spot, travelSec };
+    const start = { agent, place: x.place, earlier: x.t, entered: x.clock, spot: x.aisleTo ?? x.spot, travelSec };
     const effects = new Set<string>();
     const add = (e: At & { clock: string }, kind: string, ok: boolean, proven: boolean) => {
       // A task or transfer and the corresponding tool result are one effect.

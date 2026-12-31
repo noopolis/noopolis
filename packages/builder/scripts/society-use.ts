@@ -9,6 +9,7 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { makeRoomInHand } from "./society-offers.ts";
 import { finishKettle, freeHands, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
 import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor, resolveShopSection, shelfGestures } from "./society-shop-browse.ts";
@@ -45,6 +46,9 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     if (said.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
     const drinking = held.use === "drink";
     if (drinking && world.activeTasks.get(agentId)?.action === "drink") return "You are already taking a drink.";
+    // A counted serving can come from the spare. The inventory update
+    // below retires any offer that the remaining pile cannot cover.
+    makeRoomInHand(world, agentId, "use", held.count > 1 ? undefined : held);
     freeHands(world, agentId, hooks?.interruptTask);
     const current = world.activeTasks.get(agentId);
     const place = world.placeOf(agentId), room = world.roomOf(agentId), zone = world.zoneOf(agentId);
@@ -65,7 +69,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     return "You " + (timed || from ? "take" : held.use) + " " + words + (timed ? " (" + timed.durationSec + "s)" : "") + ".";
   }
   const carried = world.heldThings(agentId).find((thing) => thing.item === held);
-  if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false);
+  if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false, carried.item);
   const place = world.placeOf(agentId);
   if (me.outside && me.spot === "outside") return "You are outside. Go back inside to use things there.";
   const shop = world.shopFloor(place);
@@ -126,6 +130,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       if (me.spot?.trim().toLowerCase() !== "checkout") return "Go to the checkout to collect your reservation.";
       const result = collectHold(shop, agentId, world.nameOf(agentId), said);
       if (result.picked) {
+        makeRoomInHand(world, agentId, "pickup");
         world.log("pick", { agent: agentId, place: place.id, section: "checkout", ...reservationMark(world, shop, agentId), item: result.picked.label, price: result.picked.price,
           ...basketObservation(world, agentId, result.picked.label, "pick") });
         acted(agentId, "collects reserved " + result.picked.label + " at checkout");
@@ -185,7 +190,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   return "There is no " + thingName + " here.";
 }
 
-function act(world: World, agentId: string, found: ThingSetup, said: string, acted: Acted, here: boolean): string {
+function act(world: World, agentId: string, found: ThingSetup, said: string, acted: Acted, here: boolean, tool?: Item): string {
   const me = world.of(agentId);
   const place = here ? world.placeOf(agentId) : undefined;
   const cleanSaid = said.replace(/\s*\((?:cash|pays)[^)]*\)\s*$/i, "").trim();
@@ -200,6 +205,7 @@ function act(world: World, agentId: string, found: ThingSetup, said: string, act
   let paid: string | undefined;
   if (action.moves || action.tells) {
     const done = bank(world, agentId, found, action, match, acted, place?.id);
+    if (done.ok) makeRoomInHand(world, agentId, "use", tool);
     if (!done.ok || !action.gives) return done.text;
     paid = done.text + " ";
   } else if (action.needs.length) {

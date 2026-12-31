@@ -1,12 +1,13 @@
 import type { Account, Item, ItemSpec, PlaceSetup } from "@noopolis/model";
 import type { PlaceKind } from "./society-bodies.ts";
-import type { AgentState } from "./society-world-types.ts";
+import type { AgentState, Offer } from "./society-world-types.ts";
 
 export interface ShopPlaceLike { id: string; name: string; kind: PlaceKind; label: string; setup: PlaceSetup }
 export interface ShopWorldLike {
   inSight?(id: string, other: string): boolean;
   sleeping?(id: string): boolean;
   pruneOffers?(): void;
+  offers?: Offer[];
   state?: ReadonlyMap<string, unknown>;
   of(id: string): AgentState;
   nameOf(id: string): string;

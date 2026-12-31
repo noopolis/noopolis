@@ -1,5 +1,6 @@
 import { personalTransfers } from "./personal-transfers.ts";
 import { spokenAccessRows } from "./spoken-access.ts";
+import { aisleTrips } from "./aisle-trips.ts";
 import { indoorApproaches } from "./indoor-approaches.ts";
 import { bodyCoverage } from "./body-intervals.ts";
 // Stage directions and observable or diagnostic screenplays for a run.
@@ -90,6 +91,7 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     return mod >= fromSec && mod <= toSec && (!placeSet || placeSet.has(place));
   };
   const startT = trace.state[0]?.t;
+  const reached = new Set(aisleTrips(trace).rows.map(r => r.arrivalSeq));
 
   if (slice.observableOnly && trace.body && trace.simSecondsPerTick) {
     const start = traceStart(trace), step = trace.simSecondsPerTick;
@@ -127,7 +129,14 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     const origin = s.kind === "go" ? s.from || s.place : s.place;
     if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
     const order = s.seq ?? 0;
-    if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + area(s.room, s.spot) : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
+    if (s.kind === "spot" && s.aisleTo) {
+      const plan = s.aisleSec && slice.observableOnly ? " (" + s.aisleSec + "s planned)" : "";
+      lines.push({ participants: [s.agent], t: s.t, seq: order, place: s.place,
+        text: `${s.clock} [${s.place}] *${s.agent} starts walking to ${s.aisleTo}${plan}*` });
+    } else if (s.kind === "spot" && s.seq !== undefined && reached.has(s.seq)) {
+      lines.push({ participants: [s.agent], t: s.t, seq: order, place: s.place,
+        text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} reaches ${s.spot}*` });
+    } else if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + area(s.room, s.spot) : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
     else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.room === "open room" && slice.observableOnly ? area(s.room, s.spot) : s.spot}] *${s.agent} walks to ${s.spot}${slice.observableOnly && s.travelSec ? " (" + s.travelSec + "s planned)" : ""}*` });
     else if (s.kind === "arrive" && s.t !== startT) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives${slice.observableOnly && s.spot === "doorway" ? " at the doorway" : ""}*` });
     else if (s.kind === "go") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
@@ -184,6 +193,10 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
       const prev = picksBySlot.get(slot);
       if (prev) { prev.qty += 1; prev.total += a.amount; }
       else picksBySlot.set(slot, { t: a.t, seq: order, place: a.place, section: a.section, agent: a.agent, item: a.item, reserved, qty: 1, total: a.amount });
+    }
+    else if (a.verb === "withdraw-offer") {
+      lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place,
+        text: `${a.clock} [${a.place}] *${a.agent} draws back ${a.item} previously offered to ${a.to}*` });
     }
     else if (a.verb === "return-item" || a.verb === "abandon-basket") {
       const change = a.verb === "return-item" ? "returns " + (a.reserved ? "reserved " : "") + a.item + " from the basket" : "leaves the unpaid basket behind";

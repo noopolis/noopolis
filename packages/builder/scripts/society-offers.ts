@@ -13,3 +13,40 @@ export function offerSource(items: readonly Item[], promised: Item) {
  * acquiring another one later cannot silently create a fresh offer. */
 export const supportedOffers = (offers: Offer[], state: ReadonlyMap<string, AgentState>) =>
   offers.filter(o => offerSource(state.get(o.from)?.items ?? [], o.item));
+
+interface Hands {
+  offers?: Offer[];
+  of(id: string): AgentState;
+  log(kind: string, fields: Record<string, unknown>): void;
+}
+
+/** Each distinct object held out occupies one hand. Several nearby people
+ * may see the same object. A new, validated reach can draw the oldest one
+ * back, without transferring it, dropping it or picking a recipient. */
+export function makeRoomInHand(world: Hands, id: string, reason: "offer" | "pickup" | "use" | "payment" | "put down" | "phone", item?: Item) {
+  if (!world.offers?.some(o => o.from === id)) return "";
+  const me = world.of(id), extended = new Map<Item, Offer[]>();
+  for (const o of world.offers) {
+    if (o.from !== id) continue;
+    const source = offerSource(me.items, o.item);
+    if (source) extended.set(source, [...extended.get(source) ?? [], o]);
+  }
+  const same = item && extended.has(item);
+  if (same && (reason === "offer" || reason === "put down")) return "";
+  const oldest = extended.keys().next().value;
+  const needed = same ? item : extended.size >= 2 ? oldest : undefined;
+  if (!needed) return "";
+  const withdrawn = new Set(extended.get(needed));
+  world.offers = world.offers.filter(o => !withdrawn.has(o));
+  for (const o of withdrawn) world.log("withdraw-offer", {
+    agent: id, item: o.item.label, to: o.to, place: o.place, transferId: o.transferId, reason,
+  });
+  const note = "You draw back the " + needed.label + ".";
+  me.notes = [...me.notes, note].slice(-12);
+  return " " + note;
+}
+
+export function holdPhone(world: Hands, id: string) {
+  const phone = world.of(id).items.find(item => item.count > 0 && /\b(?:cell|smart|i)?phone\b/i.test(item.label));
+  if (phone) makeRoomInHand(world, id, "phone", phone);
+}
