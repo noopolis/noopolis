@@ -3,13 +3,19 @@ import type { auditBehavior } from "./behavior-audit.ts";
 
 export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string, link?: SpeechLink) => T) {
   const { review } = audit;
-  return [
-    ...audit.conversation.repeatedWork.rows.map(r => pair(r, r.agent + " · own future verb and word again"
+  const { repeatedWork } = audit.conversation;
+  const work = (r: typeof repeatedWork.rows[number], future: "brief" | "phrase") =>
+    pair(r, r.agent + (future === "brief" ? " · own future verb and word again" : " · repeated action phrase")
       + (r.additional ? " · no six-word hit" : "") + " · " + r.mentions + " mentions · explicit target " + r.target
       + " · both spans heard by " + (r.heard.join(", ") || "no verified listener")
       + (r.shown.length ? " · earlier span shown to " + r.shown.join(", ") : "")
       + (r.task ? " · task started between lines" : " · no task start recorded between lines"),
-    r.additional ? { ...r, future: true } : undefined)),
+    r.additional ? { ...r, future } : undefined);
+  // The two rules can select different earlier lines for one later line.
+  const links = new Map(repeatedWork.rows.map(r => [r.line, r.source]));
+  return [
+    ...repeatedWork.rows.map(r => work(r, "brief")),
+    ...repeatedWork.phrase.rows.filter(r => !r.line || !r.source || links.get(r.line) !== r.source).map(r => work(r, "phrase")),
     ...audit.conversation.sharedWording.sameWork.rows.map(r => pair(r, r.agent + " · same verb and object word as "
       + [...new Set(r.sources.map(s => s.agent))].join(", ") + (r.fresh ? " · new for speaker in window" : " · also used earlier")
       + (r.whole ? " · earlier wording shown" : " · no verified complete phrase"))),

@@ -7,7 +7,7 @@ import type { ContextLine } from "./reply-pairs.ts";
 // They can introduce a prediction, shared plan, quote or joke. A new
 // speaker using the phrase need not have taken over anybody's errand.
 type Rule = "words" | "work";
-const tasks = new Set(["boil", "bring", "brew", "buy", "carry", "check", "clean", "close", "collect", "cook", "cut",
+export const workVerbs: ReadonlySet<string> = new Set(["boil", "bring", "brew", "buy", "carry", "check", "clean", "close", "collect", "cook", "cut",
   "deliver", "fetch", "finish", "get", "grab", "heat", "make", "open", "pay", "pick", "pour", "prepare", "put", "start",
   "take", "unpack", "wash", "wipe", "write"]);
 const skip = new Set(["the", "some", "a", "an", "those", "these", "another", "this", "that", "our", "more"]);
@@ -20,12 +20,12 @@ const unclear = new Set(["you", "me", "him", "her", "us", "them", "it", "my", "y
 function workKeys(words: string[]) {
   const keys = [];
   const verb = words[0];
-  if (!verb || !tasks.has(verb) || (verb === "pick" && words[1] !== "up")) return [];
+  if (!verb || !workVerbs.has(verb) || (verb === "pick" && words[1] !== "up")) return [];
   let i = Number(verb === "pick" || (verb === "check" && words[1] === "on")) + 1;
   for (let item = 0; item < 2; item++) {
     if (skip.has(words[i] ?? "")) i++;
     const object = words[i++];
-    if (!object || unclear.has(object) || tasks.has(object) || !/\p{L}/u.test(object)) break;
+    if (!object || unclear.has(object) || workVerbs.has(object) || !/\p{L}/u.test(object)) break;
     keys.push({ key: verb + " " + object, source: words.slice(0, i).join(" ") });
     if (words[i++] !== "and") break;
   }

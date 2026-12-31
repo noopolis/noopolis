@@ -61,3 +61,36 @@ it("shows each original span once and never links private messages or duplicate 
   expect(dup.rows[0]).toMatchObject({ line: null, heard: [], shown: [] });
   expect(dup.timeline.pairs.some(p => p.wording?.future)).toBe(false);
 });
+
+it("keeps a longer object phrase, recognizes an explicit joint plan and a coordinated second action", () => {
+  const pairs = (a: string, b: string) => ownWorkCounts([{ ...first, text: a }, { ...last, text: b }], "phrase");
+  const job = "I'll check the lesson plan.";
+  for (const cue of ["I’ll pour the mate and start checking the lesson plan.", "We can check our lesson plan.",
+    "Let's check that lesson plan after lunch.", "I'll bring bread after I check that lesson plan.",
+    "We’ll grab eggs then check the lesson plan.", "I'm going to check the lesson plan.", "I will check the lesson plan too."])
+    expect(pairs(job, cue).matches, cue).toBe(1);
+  for (const cue of ["They'll check the lesson plan.", "I'll check the lesson.", "I'll check the lesson planters.",
+    "I’ll bring bread and you check the lesson plan.", "I'll bring bread and won't check the lesson plan.",
+    "I'll bring bread and check it.", "I will not check the lesson plan.", "I’ll check ... the lesson plan.",
+    "We'll check if we need that lesson plan."]) expect(pairs(job, cue).matches, cue).toBe(0);
+  expect(pairs("I'll make hot tea.", "I'll make hot coffee.").matches).toBe(0);
+  expect(pairs("I'll get the kettle on.", "I'll get the kettle off.").matches).toBe(0);
+  expect(pairs("I'll pick up apples and pears.", "Let's pick up some pears.").matches).toBe(1);
+  expect(pairs("I'll check the bread.", "I'll check the bread real quick.").matches).toBe(0);
+});
+
+it("keeps both subjects in the paired spans without quoting a dropped first task as a complete receipt", () => {
+  const a = { ...one, text: "I’ll pour coffee and check on the kettle." };
+  const b = { ...two, text: "Now, let's check that kettle together." };
+  const inspect = (text: string) => replay(a, { ...receipt, text }, b, { ...receipt, line: "B", tick: 35, band: "clear" });
+  const result = inspect("… check on the kettle.");
+  expect(result.summary.matches).toBe(0);
+  expect(result.phrase.summary).toMatchObject({ matches: 1, common: 0 });
+  expect(inspect(a.text).phrase.summary.common).toBe(1);
+  const quotes = result.timeline.pairs.find(r => r.wording?.future === "phrase")?.wording;
+  if (!quotes) throw Error("No phrase");
+  const marked = (q: typeof quotes.first) => q.spans.map(s => q.text.slice(s.start, s.end));
+  expect(marked(quotes.first)).toEqual(["I’ll pour coffee and check on the kettle"]);
+  expect(marked(quotes.last)).toEqual(["let's check that kettle"]);
+  expect(replay(one, two).timeline.pairs.filter(p => p.wording?.future)).toHaveLength(1);
+});
