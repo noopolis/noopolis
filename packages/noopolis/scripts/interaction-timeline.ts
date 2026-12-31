@@ -38,8 +38,8 @@ for (const path of positionals) {
   }
   const { coverage, failedGates, missingEvidence, passed, packId } = evaluateBehaviorPack(pack, trace);
   const { households } = await reviewerContext(values.scene, recording.projectId, manifest.comparison);
-  const { summary, cast, minutes, pairs } = observerTimeline({ ...trace, households });
-  const run = { name: basename(path), summary, cast, minutes, pairs, coverage, failedGates, missingEvidence, passed, packId };
+  const { summary, cast, minutes, pairs, frames } = observerTimeline({ ...trace, households });
+  const run = { name: basename(path), summary, cast, minutes, pairs, frames, coverage, failedGates, missingEvidence, passed, packId };
   if (values.out) runs.push(run);
   if (values.summary) {
     const { itemHistory, openingTools, ...totals } = summary;

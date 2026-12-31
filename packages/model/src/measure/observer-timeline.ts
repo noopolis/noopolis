@@ -1,3 +1,4 @@
+import { observerFrames, type FramePair } from "./observer-frames.ts";
 import { fixtureTimeline } from "./fixture-timeline.ts";
 import { continuitySummary } from "./continuity-summary.ts";
 import { addressTimeline } from "./address-timeline.ts";
@@ -10,6 +11,7 @@ import type { BehaviorTrace } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
 
 interface PublicEvent {
+  frame?: FramePair | undefined;
   text: string;
   participants: string[];
   received?: { agent: string; clock: string; partial: boolean; text: string }[];
@@ -77,6 +79,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     if (!action.ok) row.refusals++;
     if (action.verb === "wait" && action.ok) row.waits++;
   }
+  const context = observerFrames(trace, cast, audit.review.indoorWalks.approaches);
   const c = audit.conversation;
   const sources = new Map(trace.speech.filter(s => s.kind === "say" && s.line).map(s => [s.line, s]));
   const prompts = new Map(c.promptLinks.map(row => [row.seq, row]));
@@ -89,7 +92,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       const words = band === "clear" ? s.text : band === "partial" ? s.receipts?.[prompt.agent]?.words : undefined;
       return words ? [{ clock: s.clock, agent: s.agent, partial: band === "partial", text: words }] : [];
     });
-    minutes[minute(e.t)]?.events.push({ text: e.text, participants: e.participants.filter(Boolean), ...(received && { received }) });
+    minutes[minute(e.t)]?.events.push({ frame: context.pair(e.t), text: e.text, participants: e.participants.filter(Boolean), ...(received && { received }) });
   }
   for (const issue of [...audit.embodiment.errors].sort((a, b) => a.t - b.t)) {
     minutes[minute(issue.t)]?.bodyConflicts.push({ clock: issue.clock, agent: issue.agent, explanation: issue.summary });
@@ -391,7 +394,6 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),
     ...review.whereabouts.map(r => pair(r, r.agent + " asked about " + r.other + " after clear speech")),
   ].filter(r => minutes[r.first.index] && minutes[r.last.index]).sort((a, b) => a.last.index - b.last.index);
-  return { summary, cast, minutes, pairs };
+  return { summary, cast, minutes, pairs, frames: context.frames };
 }
-
 export type ObserverTimeline = ReturnType<typeof observerTimeline>;

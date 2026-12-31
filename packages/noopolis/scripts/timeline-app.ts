@@ -148,6 +148,35 @@ export function timelineApp() {
   let current = 0, priorRun: TimelineRun | undefined;
   const scrub = get<HTMLInputElement>("scrub"), query = get<HTMLInputElement>("query");
   type Event = TimelineRun["minutes"][number]["events"][number];
+  const locate = (event: Event) => {
+    const { frame } = event;
+    const time = el("time", event.text.slice(0, 8));
+    if (!frame) return time;
+    const run = picked(), currentFrame = run.frames[frame.current];
+    if (!currentFrame) return time;
+    const button = el("button", "", "locate");
+    button.setAttribute("aria-label", "Where was everyone at " + currentFrame.clock + "?");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.append(time);
+    button.onclick = () => {
+      const prior = frame.previous === null ? undefined : run.frames[frame.previous];
+      const host = get("positions");
+      get("event-text").textContent = event.text;
+      get("prior").textContent = prior ? "Prior · " + prior.clock : "Before start";
+      get("same").textContent = "Tick · " + currentFrame.clock;
+      host.replaceChildren();
+      run.cast.forEach((name, j) => {
+        const row = el("tr"), label = el("th", name);
+        label.scope = "row";
+        row.append(label, el("td", prior ? prior.positions[j] ?? "No frame" : "—"), el("td", currentFrame.positions[j] ?? "No frame"));
+        host.append(row);
+      });
+      const dialog = get<HTMLDialogElement>("locations");
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    };
+    return button;
+  };
   const show = (i: number, focus = false, mark: string | Event = "") => {
     const r = picked(), m = r.minutes[i];
     if (!m) return;
@@ -191,7 +220,7 @@ export function timelineApp() {
     for (const event of relevant) {
       const { text: s, received } = event;
       const line = el("p", "", s.includes("(failed:") ? "fault" : s.includes("] *") ? "action" : "");
-      line.append(el("time", s.slice(0, 8)), s.slice(9).replace(/\*$/u, "").replace("] *", "] "));
+      line.append(locate(event), s.slice(9).replace(/\*$/u, "").replace("] *", "] "));
       if (mark && (typeof mark === "string" ? s.startsWith(mark) : mark === event)) line.classList.add("marked");
       transcript.append(line);
       if (inputs.checked && received) {

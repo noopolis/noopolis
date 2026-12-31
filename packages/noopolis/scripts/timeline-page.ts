@@ -43,6 +43,12 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #clock{font-weight:650;min-width:94px}#spoken-places{white-space:pre-line;overflow-wrap:anywhere}#details{font-size:13px;margin:6px 0}#events{height:183px;overflow:auto;border-block:1px solid var(--line);padding:5px 0}
 #events p{padding:3px 4px;overflow-wrap:anywhere;font-size:13px}#events p:first-child{padding-top:0}
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
+#events .locate{border:0;padding:2px 0;border-radius:3px}#events .locate time{color:var(--speech);text-decoration:underline;text-underline-offset:3px}
+#locations{border:1px solid var(--line);border-radius:12px;width:min(700px,96vw);max-width:96vw;max-height:85vh;color:var(--ink);background:Canvas;padding:0 13px 12px}
+#locations::backdrop{background:rgb(14 24 40/.46)}#locations header{display:flex;position:sticky;top:0;align-items:center;background:Canvas;padding:12px 0 6px}
+#locations table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:12px;font-variant-numeric:tabular-nums;text-align:left}
+#locations td,#locations th{border-bottom:1px solid var(--line);padding:6px 4px;overflow-wrap:anywhere;vertical-align:top}
+#locations th:first-child{width:21%}#locations td:nth-child(2){color:var(--soft)}#event-text{font-size:13px;overflow-wrap:anywhere}
 #events .action{color:var(--soft)}
 #conflicts button{display:block;color:var(--fault);font-size:12px;white-space:normal;text-align:left;margin-bottom:5px;overflow-wrap:anywhere;max-width:100%}
 #input-control{cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--soft);padding:4px 0}
@@ -85,7 +91,12 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <label id="input-control" hidden><input id="inputs" type="checkbox" aria-describedby="input-note">Show spoken words in the speaker’s prompt</label>
 <p class="guide" id="input-note" hidden>Only verified quotes in that decision are shown. A speaker may remember an earlier exchange or speak for another reason.</p>
 <div id="events" tabindex="0" aria-label="Observed events in this minute"></div>
-<p class="guide">Times mark speech starts. Offers, deposits and receipts have different meanings. Quiet can include rest. A recorded wait is a choice.</p>
+<p class="guide">Select an underlined time to see everyone’s recorded location. Times mark speech starts. Offers, deposits and receipts have different meanings. Quiet can include rest. A recorded wait is a choice.</p>
 <details id="stock"><summary>What happened to the items</summary><div id="goods"></div></details>
-</div></main><script type="application/json" id="records">${json}</script><script>(${timelineApp.toString()})();</script></body></html>`;
+</div></main>
+<dialog id="locations" aria-labelledby="where"><header><h3 id="where">Recorded locations</h3><form method="dialog"><button autofocus>Close</button></form></header>
+<p id="event-text"></p><p class="guide">The event tick can include a later move. A timer shows an intended destination. Neither frame establishes who heard the words.</p>
+<table aria-label="People in the prior frame and event tick"><thead><tr><th scope="col">Person</th><th scope="col" id="prior"></th><th scope="col" id="same"></th></tr></thead>
+<tbody id="positions"></tbody></table></dialog>
+<script type="application/json" id="records">${json}</script><script>(${timelineApp.toString()})();</script></body></html>`;
 }

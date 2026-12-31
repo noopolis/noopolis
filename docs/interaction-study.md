@@ -18,6 +18,8 @@ node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts eval "$RUN" 
 
 Open `minutes.html`. Follow one pair from the first minute to the last, including the quiet minutes. Search for an item, look at both ends of a transfer and read past an interruption. Compare what was attempted, who heard it, what changed and what is still open when recording stops. Repeat for somebody outside the main pair. Read the audit for the exact rule, time, numerator and missing evidence. A failed check returns exit status 1. A failure to read a file can also return 1, so confirm a fresh report was written. Keep audit files private.
 
+Select an underlined time to compare the previous body frame with the event tick for everyone in the recording. A recorded move on that tick can follow the words. A location marked “Towards” is a destination on a timer. A missing frame stays blank or says “No frame”. This is the observer's view. To check the speaker's access, switch on **Show spoken words in the speaker’s prompt** and look at earlier receipts separately. Mentioning someone does not put that person in the room.
+
 | Observation | First thing to check |
 | --- | --- |
 | A long silence | Body coverage, an ongoing task, sleep, travel, a chosen wait or a missing decision |
@@ -92,6 +94,7 @@ Give `first.txt` and `second.txt` to different readers. Keep the key private. As
 - [Repeated scenes](interaction-repeats.md#what-repeated) compare the same breakfast and grocery settings twice. The grocery preference repeated. The breakfast preference reversed.
 - [Local model study](interaction-local.md) gives a reproducible export, structured action settings, a six-minute inspection and checks suggested by blind readers.
 - [Later local comparisons](interaction-endpoint.md) separate the effects of activity and speech in blind review and track repeated wording across rooms.
+- [Ten-minute comparisons](interaction-holdout.md) separate the reserved scenes from development, with two local models, quiet intervals and recorded locations.
 - [Later audits](interaction-audit.md) cover device custody, text drafts, handoffs, memory and parallel household activity. A preferred performance can still contain impossible actions.
 
 Keep hard contradictions visible. Keep plausible oddities in the review queue. Add a failing example and an innocent counterexample for every new instrument, then test it on an unseen recording before making a broader claim.

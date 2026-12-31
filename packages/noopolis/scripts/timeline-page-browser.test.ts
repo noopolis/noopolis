@@ -262,3 +262,39 @@ test("finds a word outside detected pairs, separates initial tools and steps thr
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("a spoken claim can be compared with observed locations even when filtering by the speaker", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 340, height: 620 } });
+  const trace = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, worldEvents: [
+    { tick: 0, kind: "say", place: "shop", room: "desk", agent: "a", text: "Morning." },
+    { tick: 4, kind: "say", place: "shop", room: "desk", agent: "a", text: "B is here. <i>Right?</i>" },
+  ] });
+  const span = { begin: 0, end: 60, agent: "a", place: "shop", room: "desk", sleeping: false, taskId: "", activity: "" };
+  trace.body = { frames: 60, spans: [span, { ...span, agent: "b", begin: 4, place: "flat", room: "study <em>home</em>" }] };
+  const r = { name: "Claims", ...observerTimeline(trace), passed: false, packId: "check",
+    coverage: { noEvidence: [], checkedRules: 0, totalRules: 1, ratio: 0 }, failedGates: [], missingEvidence: [] };
+  await page.setContent(timelineHtml([r]));
+  await page.locator("#actor").selectOption({ index: 1 });
+  const list = page.locator("#events .locate"), panel = page.getByRole("dialog");
+  await list.first().click();
+  expect(await panel.locator("#prior").textContent()).toBe("Before start");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await list.last().focus();
+  await page.keyboard.press("Enter");
+  expect(await panel.locator("#event-text").textContent()).toContain("B is here. <i>Right?</i>");
+  expect(await panel.locator("#prior").textContent()).toBe("Prior · 00:00:03");
+  expect(await panel.locator("#same").textContent()).toBe("Tick · 00:00:04");
+  expect(await panel.locator("tbody tr").last().locator("th,td").allTextContents()).toEqual(["b", "No frame", "flat / study <em>home</em>"]);
+  expect(await panel.locator("em,i").count()).toBe(0);
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  expect(await panel.count()).toBe(0);
+  expect(await list.last().evaluate(el => el === document.activeElement)).toBe(true);
+  await page.locator("#actor").selectOption({ index: 2 });
+  expect(await list.count()).toBe(1);
+  const own = await page.locator("#events").textContent();
+  expect(own).toContain("b seen, no activity shown");
+  expect(own).not.toContain("B is here.");
+});
