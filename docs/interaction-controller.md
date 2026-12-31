@@ -74,7 +74,13 @@ An autonomous resident chooses a destination and can change it while walking. An
 
 At the merge with Noopolis `20420359b`, the city's packaged adapter sent only the destination of a walk. The pair going to the market arrived five 5-second steps apart, and a redirect on the stairs was refused. The local Simfile build accepts companions and redirects. Replacing the city package everywhere failed 21 checks across 13 test files including the newer crowd flows, external inputs and narrow passages.
 
-The compiler therefore selects the walking build for generated, mind-steered pedestrian sessions without real transit, road traffic, cohorts, group flows or external inputs. Ordinary city sessions keep the upstream package. The selection travels in `live-session.json` and keys the worker, exports, recording and headless runs. The two builds share the controller. This is a compatibility limit. Coordinated walks and redirects are **not validated in a city with crowd flows**.
+The compiler selects the walking build for generated, mind-steered pedestrian sessions without real transit, road traffic, cohorts, group flows or external inputs. Other sessions keep the city package. The selection travels in `live-session.json` and keys the worker, exports, recording and headless runs. The two builds share the controller.
+
+The [city package correction](../packages/builder/scripts/forward-city-redirects.ts) forwards an explicit `replan: true` to an existing world capability. It changes only the Noopolis adapter in the pinned package. To check the build, put the original `browser-engine-payload.json` from `20420359b` in a disposable source copy, then run `node packages/builder/scripts/forward-city-redirects.ts` there. Compare the resulting file byte for byte. The command refuses other inputs. Retire it when rebuilding the city engine from source.
+
+In Amsterdam with traffic, Anneke and Pieter left for Dam Square at step 80. Changing Anneke's route at step 90 got her back home at 103 or to work at 117. Pieter still reached the square at 127. The [city test](../packages/builder/src/simulation/scenarios/city-steered.test.ts) and [offline worker](../packages/builder/src/simulation/scenarios/steered-walk-browser.test.ts) cover the return home.
+
+**Walking together is still limited in the city package.** When both kept going they reached the square a step apart. The recorded positions put them in encounter range for one of 46 shared walking steps, even when both named the other as a companion. Arrival times alone cannot establish a shared walk. Measure the separation in metres. One unit on this map spans 2.4 metres. Preserve the observed distance even when the walkers have the same plan.
 
 To rebuild the pedestrian package, compile Simfile `4d71b177` and Spawnfile `eada7080`. Build the model from current sources before bundling the worker. From the Noopolis root run
 
@@ -292,6 +298,8 @@ Reserve `almagro-local-check-08` for Llama 3.2 3B and `almagro-local-check-09` f
 - Follow the [local setup](interaction-local.md#plan-recorded-before-the-local-comparison) for 600 seconds per side on the same 13-person scene, with the ordinary request scheduling and the saved action menus. Run V83 first on 08 and the candidate first on 09. Keep each first sealed recording. Log incomplete attempts separately. Do not change either build, the review questions or the selection rule after seeing either seed.
 - Compare all frames and observations through the first changed decision. Check response coverage and refusals, ledger effects, movement, offers, wake opportunities, words heard, repeated lines, speech during other activities, arrivals and completions. Trace the strongest counterexample to each favorable reading. A missing opportunity is untested. An activity open at cutoff is unresolved.
 - Use two blind readings in opposite orders for the minute-by-minute activity and another two for speech alone. Verify cited lines and inspect all ten minutes on both sides. Require support in both activity orders on both models without a clear speech regression before claiming a broader gain in believable behavior. A reproducible correction to custody, movement or a display can stand on its own even with mixed preferences. No percentage of human realism follows from these clips.
+
+The [integrated results](interaction-integrated.md) give both pairs, the blind judgments and a check on whether an apparent answer was possible.
 
 ## Separate speech and phone choices
 

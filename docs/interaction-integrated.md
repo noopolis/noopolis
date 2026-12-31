@@ -1,0 +1,50 @@
+# What changed in the integrated simulation?
+
+**The trial did not establish a general improvement in behavior.** The candidate exposed all eligible phone contacts and made individual decisions easier to inspect. The independent readers disagreed on the complete scenes. No percentage of human realism follows from this study.
+
+## Two unseen mornings
+
+We followed the [plan for the integrated engine](interaction-controller.md#next-check-on-the-integrated-engine) on the frozen 13-person Almagro fixture. Each run covers 09:20 through 09:29 at one second per tick. Use the [local settings](interaction-local.md#plan-recorded-before-the-local-comparison) and the [study commands](interaction-study.md). Keep the two builds and ordinary request scheduling fixed. Controls came first on 08 and second on 09. V83 is `fbdbfa1b7`. V88 is `a53e394ae`. Later city changes and speech experiments are outside this comparison.
+
+| Observation | 08 Llama 3.2 3B V83 | 08 V88 | 09 Qwen 2.5 3B V83 | 09 V88 |
+| --- | ---: | ---: | ---: | ---: |
+| Body commands | 224 | 278 | 232 | 174 |
+| Decisions | 172 | 195 | 229 | 171 |
+| Rejected commands | 2 | 0 | 0 | 0 |
+| Speech aloud | 9 | 19 | 147 | 108 |
+| Speech without a recorded listener | 2 | 2 | 4 | 4 |
+| Normal voice addressed elsewhere / directed | 2 / 6 | 3 / 15 | 3 / 61 | 3 / 49 |
+| Changes of speaker linked by hearing | 0 | 3 | 71 | 52 |
+| Median seconds between starts on those links | — | 3 | 4 | 4 |
+| Activities finished / interrupted / still open | 45 / 15 / 5 | 47 / 15 / 8 | 24 / 5 / 4 | 15 / 3 / 1 |
+| Transfer menus missing a contact / checked | 143 / 143 | 0 / 166 | 195 / 195 | 0 / 153 |
+
+Across the 908 matched commands there were no blank responses or empty speech. Each decision can include several commands. Each successful phone composition begins with a speech command. At 09:24:01 on 08 in V88, Martín started a text. It was sent 13 seconds later and presented to Vale 11 seconds after that. The 20 speech commands on that run produced 19 audible lines. On every run, the only failed check was `no-solo-aloud-speech`. A person can speak to themselves. Review whom they addressed and what listeners received.
+
+All four runs have 600 body frames. The event order first differed at second 7 in both pairs. The first changed action came at 35 on 08 and 94 on 09. The common frame prefixes were 35 and 108. Neither equal settings nor a shared start guarantees the same order of subsequent requests. This comparison does not isolate a particular intervention.
+
+In V83 each comparable menu left out four of the twelve contacts. In V88 each contained all twelve. On 08 Inés paid Mara 50 twice, 121 seconds apart. A further attempt in the same decision as the second payment failed for lack of funds. The other rejection concerned an occupied bathroom. V88 had a single payment of 20 from Alma to Bruno without a preceding balance check. Neither Qwen run had a payment. These observations leave the social motivation and usual frequency of payments unresolved.
+
+Replaying the last 24 lines available to each participant against the speech and receipt events agreed at all 28,558 inspected points. All 401 decisions in V83 had the generic outcome “Done”. None of the 366 in V88 did. This tests the display against the recorded events. It cannot establish whether a listener actually paid attention.
+
+## Would an observer prefer the candidate?
+
+Two blind readers saw each pair with actions, one in each order. Two more saw speech alone in reverse orders. A verifier matched the timestamps and quotations to the clips. All judges were agents from the same model family. The eight readings measure sensitivity to the display and order on these clips. There were no human raters.
+
+- **Activity on 08.** Both chose the second clip, so each build won once. V83 showed Diego retrying the bathroom after Lucía left and Inés practicing while Tomás quieted the room. In V88 Vale saw Martín's text about Bruno and asked about him later. She also took and drank water he offered.
+- **Activity on 09.** Both chose the first clip, again one win per build. In V83 Vale picked up Bruno's suggestion for the garage roof and Alma resumed her desk activity. In V88 Martín cooked and returned to the garage plan. His drawing has no recorded subject.
+- **Speech alone.** Both orders favored V88 on each model. Confidence was low on 08 and moderate on 09. On 08 Tomás still referred to lunch as already eaten twice, eight seconds apart before 09:26. On 09 the repeated discussion of coffee survived both versions.
+
+The plan required both activity orders to support the change on both models without a clear speech regression. That condition failed. More spoken lines, tighter gaps and more tasks finished can each conceal a poor interaction. The [human controls](interaction-calibration.md) check selected measurements such as timing and gaps in activity. They cannot establish how this family should behave.
+
+### What the next speaker knew
+
+At 09:28:33 in V83 on 09, Lucía asked Alma to get colored pencils from the fridge. The fixture puts them there. At 09:28:34 Alma spoke about a shopping bag. At that point the decision contained a speaking cue. The request reached her at 09:28:38 and first appeared in a decision at 09:28:40. Lucía received the line about the bag that same second and thanked Alma two seconds later.
+
+The order of the lines made the bag sound like an answer to the pencil request. A quick acknowledgment cannot be credited or blamed for responding to words still in flight. Lucía's thanks remain open to interpretation. The recording gives no pencil handoff.
+
+Two additional readers in opposite orders inspected that pair with `eval:blind --decision-inputs` and a specific request to check timing in the Vega household. Both identified the overlap. Both preferred V83 with moderate confidence, citing exchanges involving Vale and Tomás. The question and the evidence changed together. Keep those two readings separate from the original votes. The [comparison guide](interaction-study.md#compare-a-change) explains how to construct the views.
+
+### Recheck after a change
+
+For each new pair, use the clock on the initiating action, a listener's receipt, their next actual decision and any later action. Check whether a phone command was typed, sent and presented. An opportunity to see something does not require a response. When a prompt is missing, leave the reason unresolved. Use fresh seeds to test a new claim. Neither 08 nor 09 is still unseen.

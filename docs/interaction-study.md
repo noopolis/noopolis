@@ -4,6 +4,8 @@ Start with one observable question. For instance, after a parent comes back from
 
 For matched recordings, [find the first change in each person’s decisions](interaction-controller.md#where-did-two-runs-first-differ) with `pnpm eval:compare LEFT_RUN RIGHT_RUN` before interpreting a difference between versions.
 
+See the [two unseen mornings](interaction-integrated.md) for an example where the original activity judges split and the listener's decision time changed the interpretation of an exchange.
+
 ## Inspect one recording
 
 Use Node 26 in the installed Noopolis workspace. Set `RUN` to a sealed run directory, `DESIGN` to the original project JSON and `OUT` to a new private directory. Omit `--scene "$DESIGN"` when the design is unavailable. Household comparisons then have no roster.
