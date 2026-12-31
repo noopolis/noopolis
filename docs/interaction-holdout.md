@@ -307,3 +307,9 @@ Across the 24 structured runs through seed 01 there were 39 such turns. In 24 th
 | Lucía, Llama V83 seed 01 | ≥192 | Announced a quick look out the window. No further decision before cutoff. |
 
 Dropping all pauses would erase appropriate deferral and the eventual store trip. The two clearest misses both follow a balance check and end with a statement about a short household task. Both women had already returned for one decision after speaking. A controller change needs to prevent repeated speech from scheduling itself indefinitely.
+
+### Next tests on the shared controller
+
+1. Check exact duplicate phone transfers in a single decision against the ledger. The same amount to the same resolved person in the same decision must have at most one effect. Preserve refusals, other recipients, other sums and a fresh choice next decision. Test both the free-form command and structured menu. Do not block sending money based on guesses about a person's motivations.
+2. Keep the original comparison between V82 and V83 on 06 and 07 as planned. Its archived builds predate the duplicate correction. Do not claim it tests the correction.
+3. In a separate build on top of the payment fix, offer one ordinary opportunity to decide again after a quick attempt followed by local speech at home. Do not check the wording, choose the response, renew this opportunity with more talk or interrupt other work. Preserve a genuine decision to wait. Check the six-minute Llama seed 01 and Qwen seed 02 (ten minutes) against controls with only the payment fix. These are deliberately selected cases previously shown to contain a long tail. Inspect the first changed choice, other actors, refusals, payments, completion, new repetitions and quiet cutoffs. Earlier attention alone does not qualify. Require useful next choices and broad support from both orders of activity review without a clear conversation regression before a fresh test.
