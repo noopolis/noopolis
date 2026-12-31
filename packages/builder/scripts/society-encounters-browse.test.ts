@@ -264,8 +264,11 @@ describe("supermarket aisle acoustics", () => {
     await call("rosa", "go", { to: "checkout" });
     expect(await call("nico", "use", { thing: "checkout till", action: "release reserved bread to Rosa" })).toContain("No matching reserved item");
     const released = await call("nico", "use", { thing: "checkout till", action: "release reserved milk to Rosa" });
-    expect(released).toContain("You hand reserved La Serenísima whole milk to Rosa Paz at checkout ($62 basket total)");
-    expect(world.of("rosa").notes.at(-1)).toContain("handed you the reserved La Serenísima whole milk");
+    expect(released).toContain("You offer reserved La Serenísima whole milk to Rosa Paz at checkout");
+    expect(world.of("rosa").notes.at(-1)).toContain("offers you the reserved La Serenísima whole milk");
+    expect(world.shopFloor(world.placeOf("nico"))?.baskets.has("rosa")).toBe(false);
+    expect(await call("rosa", "use", { thing: "checkout till", action: "collect reserved milk" })).toContain("You put reserved");
+    expect(world.record.filter(e => e.kind === "pick")).toMatchObject([{ agent: "rosa", reserved: true, price: 62 }]);
     expect(holdsForAgent(world.shopFloor(world.placeOf("nico"))!, "Lucía Vega")).toEqual([]);
   });
 });

@@ -120,13 +120,14 @@ export function reserveItemFor(floor: ShopFloor, itemQuery: string, forName: str
   return { ok: true, text: "You set aside " + item.label + " for " + forName.trim() + "." };
 }
 
-export function holdsForAgent(floor: ShopFloor, agentName: string): ShopHold[] {
+export function holdsForAgent(floor: ShopFloor, agentName: string, agentId?: string): ShopHold[] {
   const name = norm(agentName);
-  return floor.holds.filter((h) => !h.collected && (norm(h.forName) === name || norm(h.forName) === name.split(" ")[0]));
+  return floor.holds.filter((h) => !h.collected && (h.assignedTo ? agentId === h.assignedTo
+    : norm(h.forName) === name || norm(h.forName) === name.split(" ")[0]));
 }
 
 export function collectHold(floor: ShopFloor, agentId: string, agentName: string, query = ""): { ok: boolean; text: string; picked?: ShelfItem } {
-  const holds = holdsForAgent(floor, agentName);
+  const holds = holdsForAgent(floor, agentName, agentId);
   const want = norm(query.replace(/\b(?:collect|reserved|put by|set aside|my)\b/gi, "").split("(")[0]!);
   const matches = holds.filter((h) => !want || matchesItem(h.item, want));
   const hold = matches[0];
@@ -139,8 +140,9 @@ export function collectHold(floor: ShopFloor, agentId: string, agentName: string
   return { ok: true, picked: hold.item, text: "You put reserved " + hold.item.label + " in your basket ($" + basketTotal(floor, agentId) + " total)." };
 }
 
-/** Staff hands a behind-the-till reservation to a proxy customer at checkout, or reassigns it for pickup. */
-export function releaseHoldTo(floor: ShopFloor, query: string, toAgentId: string, toName: string, atCheckout: boolean): { ok: boolean; text: string; picked?: ShelfItem } {
+/** A clerk can assign an existing reservation to someone collecting it.
+ * Only that shopper's own take or collect adds to their unpaid basket. */
+export function releaseHoldTo(floor: ShopFloor, query: string, toAgentId: string, toName: string, atCheckout: boolean): { ok: boolean; text: string; offered?: ShelfItem } {
   const pending = floor.holds.filter((h) => !h.collected);
   const want = norm(query.replace(/\b(?:release|hand|give|reserved|put by|set aside)\b/gi, ""));
   const [item, forName] = want.split(/\s+for\s+/u);
@@ -153,12 +155,11 @@ export function releaseHoldTo(floor: ShopFloor, query: string, toAgentId: string
   if (matches.length > 1) return { ok: false, text: "Say which reserved item and for whom." };
   const hold = matches[0];
   if (!hold) return { ok: false, text: "No matching reserved item behind the till." };
-  if (!atCheckout) { hold.forName = toName.trim(); return { ok: true, text: "You reassign reserved " + hold.item.label + " to " + hold.forName + "." }; }
-  hold.collected = true;
-  const basket = floor.baskets.get(toAgentId) ?? [];
-  basket.push({ sectionId: "checkout", item: hold.item, qty: 1, reserved: true, hold });
-  floor.baskets.set(toAgentId, basket);
-  return { ok: true, picked: hold.item, text: "You hand reserved " + hold.item.label + " to " + toName + " at checkout ($" + basketTotal(floor, toAgentId) + " basket total)." };
+  if (!toAgentId || !toName.trim()) return { ok: false, text: "Name the person who can collect it." };
+  hold.forName = toName.trim();
+  hold.assignedTo = toAgentId;
+  if (!atCheckout) return { ok: true, text: "You reassign reserved " + hold.item.label + " to " + hold.forName + "." };
+  return { ok: true, offered: hold.item, text: "You offer reserved " + hold.item.label + " to " + hold.forName + " at checkout. It is still behind the till." };
 }
 
 function restoreEntry(entry: BasketItem, qty: number) {
@@ -322,7 +323,7 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
   if (stocked.length) base.unshift("shelves here (take): " + stocked.join(", "));
   if (!atCheckout) return base;
   const total = basketTotal(floor, agentId);
-  const actions = (agentName ? holdsForAgent(floor, agentName) : []).map((h) =>
+  const actions = (agentName ? holdsForAgent(floor, agentName, agentId) : []).map((h) =>
     "collect reserved " + h.item.label + (h.note ? " (" + h.note + ")" : "") + " ($" + h.item.price + ")");
   if (total > 0) {
     const methods = basketMethods(items);
@@ -341,7 +342,7 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
   const section = aisle?.id;
   if (aisle && !staff) {
     const stock = aisle.items.filter(item => isStockedNow(item, minute) && !atLimit(floor, id, item)).map(item => item.label);
-    const reserved = section === "checkout" ? holdsForAgent(floor, name).map(h => "reserved " + h.item.label) : [];
+    const reserved = section === "checkout" ? holdsForAgent(floor, name, id).map(h => "reserved " + h.item.label) : [];
     if (stock.length || reserved.length) {
       const nearby = targets.fields["take.item"]?.filter(item => item !== "none") ?? [];
       targets.fields["take.item"] = [...new Set([...nearby, ...stock, ...reserved])];
@@ -359,7 +360,7 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
     use.patterns = { "checkout till": "^(" + reserve + release + ")$" };
   }
   else if (norm(spot ?? "") === "checkout") {
-    for (const hold of holdsForAgent(floor, name)) actions.push("collect reserved " + hold.item.label);
+    for (const hold of holdsForAgent(floor, name, id)) actions.push("collect reserved " + hold.item.label);
     if (basketTotal(floor, id)) actions.push(...basketMethods(items));
   }
   for (const label of Object.keys(options)) if (/^checkout till$/i.test(label)) delete options[label];

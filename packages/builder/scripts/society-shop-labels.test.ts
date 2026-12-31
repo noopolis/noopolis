@@ -49,6 +49,9 @@ it("preserves the requested detail from reservation to collection, release and r
   expect(collectHold(floor, "lucia", "Lucía Vega", "reserved Pureza flour").ok).toBe(true);
   expect(returnBasketItem(floor, "lucia", "reserved 0000 flour", "checkout").ok).toBe(true);
   expect(releaseHoldTo(floor, "0000 flour for Lucia", "rosa", "Rosa", true).ok).toBe(true);
+  expect(floor.baskets.size).toBe(0);
+  expect(collectHold(floor, "other", "Rosa", "reserved 0000 flour").ok).toBe(false);
+  expect(collectHold(floor, "rosa", "Rosa", "reserved 0000 flour").ok).toBe(true);
   expect(floor.baskets.get("rosa")?.[0]?.item).toBe(flour);
   expect(flour.stock).toBe(4);
 });

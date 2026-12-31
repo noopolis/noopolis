@@ -159,7 +159,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         const sec = me().spot ? resolveShopSection(shop, me().spot!) : undefined;
         if (!sec) return "Walk to a section first (produce, dairy cold case, aisle 1, aisle 2, bakery) to take items off a shelf.";
         const query = str(params, "item");
-        const hold = sec.id === "checkout" && holdsForAgent(shop, world.nameOf(agentId)).length
+        const hold = sec.id === "checkout" && holdsForAgent(shop, world.nameOf(agentId), agentId).length
           ? collectHold(shop, agentId, world.nameOf(agentId), query) : undefined;
         const picked = hold?.ok ? hold : pickShelfItem(shop, agentId, sec, query, world.minute());
         if (picked.ok && picked.picked) {

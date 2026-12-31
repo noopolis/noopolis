@@ -27,7 +27,7 @@ export interface ShelfItem {
 
 export interface ShopSection { id: string; name: string; aliases: readonly string[]; xy: readonly [number, number]; items: ShelfItem[] }
 
-export interface ShopHold { id: string; forName: string; item: ShelfItem; note?: string; collected?: boolean }
+export interface ShopHold { id: string; assignedTo?: string; forName: string; item: ShelfItem; note?: string; collected?: boolean }
 export interface BasketItem { sectionId: string; item: ShelfItem; qty: number; reserved?: boolean; hold?: ShopHold }
 
 export interface ShopFloor { placeId: string; sections: ShopSection[]; holds: ShopHold[]; baskets: Map<string, BasketItem[]> }

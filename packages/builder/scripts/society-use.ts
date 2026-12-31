@@ -68,15 +68,14 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       if (release) {
         const target = world.who(release[2]!);
         if (!target) return "Nobody called " + release[2] + " here.";
-        const atCheckout = world.placeOf(target)?.id === place.id && world.of(target).spot?.trim().toLowerCase() === "checkout";
+        const atCheckout = world.nextTo(agentId, target) && me.spot?.trim().toLowerCase() === "checkout";
         const result = releaseHoldTo(shop, release[1]!, target, world.nameOf(target), atCheckout);
         if (result.ok) {
           world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
-          if (result.picked) {
-            world.log("pick", { agent: target, place: place.id, section: "checkout", ...reservationMark(world, shop, target), item: result.picked.label, price: result.picked.price });
-            world.notify(target, world.nameOf(agentId) + " handed you the reserved " + result.picked.label + " at checkout");
-          }
-          acted(agentId, "hands reserved " + (result.picked?.label ?? release[1]) + " to " + world.nameOf(target));
+          if (result.offered) world.notify(target, world.nameOf(agentId) + " offers you the reserved " + result.offered.label
+            + " at checkout ($" + result.offered.price + "). You can collect it here.");
+          acted(agentId, (result.offered ? "offers reserved " + result.offered.label : "reassigns reserved " + release[1])
+            + " to " + world.nameOf(target));
         }
         return result.text;
       }

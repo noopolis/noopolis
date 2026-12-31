@@ -112,7 +112,12 @@ it("accepts a real item and beneficiary for staff without offering stock or givi
   expect(schema()).not.toContain("La Serenísima whole milk");
   expect(action("lucia", "use", reservation)).toBeUndefined();
   expect(await choose("use", reservation, "nico")).toContain("You set aside");
-  expect(await choose("use", { ...reservation, action: "release reserved milk to @lucia" }, "nico")).toContain("You hand reserved");
+  expect(await choose("use", { ...reservation, action: "release reserved milk to @lucia" }, "nico")).toContain("You offer reserved");
+  expect(world.shopFloor(world.placeOf("lucia"))?.baskets.has("lucia")).toBe(false);
+  expect(world.record.some(e => e.kind === "pick")).toBe(false);
+  const item = "reserved La Serenísima whole milk";
+  expect(world.targets("lucia").fields["take.item"]).toContain(item);
+  expect(await choose("take", { item })).toContain("You put reserved");
   expect(world.shopFloor(world.placeOf("lucia"))?.baskets.get("lucia")).toMatchObject([{ reserved: true, qty: 1 }]);
   expect(await choose("use", { ...reservation, action: "set aside alcohol gel for Rosa" }, "nico")).toContain("No such stocked item");
   expect(action("nico", "use", { ...reservation, action: "set aside <item> for <name>" })).toBeUndefined();
