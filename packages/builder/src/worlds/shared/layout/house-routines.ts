@@ -301,7 +301,7 @@ export function houseRoutineSpot(
     const task = prop === "desk" ? "work" : prop === "kettle" || prop === "stove" ? "stove"
       : prop === "fridge" || (prop === "sink" && room === "kitchen") ? prop : undefined;
     const act = prop === "tv" ? "tv" : prop === "book" || use?.action === "read" ? "read"
-      : prop === "sewing table" || prop === "pencils" ? "tinker" : prop === "sofa" ? "scroll" : undefined;
+      : prop === "sewing table" || prop === "pencils" ? "tinker" : undefined;
     return houseRoomSpot(site, personId, room, readFloor, task, act) ?? houseRoomSpot(site, personId, "living", readFloor);
   }
   const phase = override === true ? "sleep" : homeActivity(site, personId, minute, meals, moments);

@@ -59,6 +59,8 @@ test("physical tasks select the stove, a reading seat or the living room window"
   noteMindControlled(["a"]);
   noteMindHomeAction("a", "flat", "kitchen", "kettle", "make mate");
   expect(spot()?.at).toEqual([2, 0, 0]);
+  noteMindHomeAction("a", "flat", "living room", "sofa", "rest");
+  expect(spot()?.rest?.act).toBeUndefined();
   noteMindHomeAction("a", "flat", "living room", "sofa", "read");
   expect(spot()).toMatchObject({ room: "living", rest: { act: "read" } });
   noteMindHomeAction("a", "flat", "living room", "window", "look outside");

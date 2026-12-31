@@ -5,7 +5,7 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindSimTime, fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
 import { HomeWalks } from "./street-home-walk.ts";
 
 function flight(speed: number) {
@@ -211,4 +211,29 @@ test("a changed request turns sitting down and standing up back at once, from wh
   flip("bedroom", false);
   for (let i = 0; i < 300; i++) pose = frame("bedroom");
   assert.ok(!pose.sit && pose["posture"] === "seated" && Math.hypot(pose.at![0]! - desk.at[0], pose.at![2]! - desk.at[2]) < 1e-9, "seated at the desk");
+});
+
+test("the same kitchen can change from stove to fridge and then idle while the address stays put", () => {
+  const walks = new HomeWalks(), inside = { id: "flat", floor: 0 };
+  const base = { id: "ada", mode: "walk", interiorScale: 1 };
+  const anchor: Placed = { at: [1, 0, 1], inside, household: "flat", interiorScale: 1 };
+  const stove: HouseRoutineSpot = { at: [1, 0, 2], inside, heading: 0, scale: 1, floorY: 0, aisleX: 1, posture: "standing", room: "kitchen" };
+  const fridge: HouseRoutineSpot = { ...stove, at: [3, 0, 1] };
+  const current = () => walks.cached("ada", "flat", "kitchen");
+  noteMindControlled(["ada"]);
+  try {
+    walks.frame(0, 1);
+    noteMindSimTime(50);
+    noteMindHomeAction("ada", "flat", "kitchen", "stove", "cook", 180);
+    walks.arrive("flat", "kitchen", base, anchor, stove);
+    assert.deepEqual(current()?.at, stove.at);
+    walks.frame(1, 1);
+    noteMindSimTime(51);
+    noteMindHomeAction("ada", "flat", "kitchen", "fridge", "check fridge", 20);
+    assert.equal(current(), undefined, "the stove pose must be released");
+    walks.arrive("flat", "kitchen", base, anchor, fridge);
+    assert.deepEqual(current()?.at, fridge.at);
+    noteMindSimTime(71);
+    assert.equal(current(), undefined, "a finished action must release the fridge");
+  } finally { clearMindHomeSpots(); }
 });
