@@ -1,5 +1,5 @@
 // One crowd in a venue at a time: the old figures until the card of this canvas holds the Romans, then only those, with
-// the fighters and those close by. Also from city to city.
+// the fighters and those close by. Also after a picture that never came, from afar and back, and from city to city.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setRenderLook } from "../../../core/index.ts";
 import { eyeCamera, type SceneCamera } from "../../../shared/layout/index.ts";
@@ -59,12 +59,41 @@ describe("the amphitheatre of Pompeii during its show", () => {
     await loads(); isNew(frame());
     people.dispose(); expect(frame()).toMatchObject(OLD); people.dispose();
   });
+  it("keeps them when a picture never comes, asks for no more frames, and is well again after a way round", async () => {
+    const { frame, loads, again, people } = street();
+    pictures.fail = (n) => n === 1;
+    frame(); await soon();
+    for (let i = 0; i < 4; i++) expect(frame()).toMatchObject({ ...OLD, more: false });
+    await soon(80); expect(again).not.toHaveBeenCalled(); expect(pictures.asked).toBe(2); expect(pictures.left).toBe(0);
+    expect(frame(3, true).asks).toBe(false);
+    pictures.fail = () => false;
+    await loads(); isNew(frame()); people.dispose();
+  });
   it("asks each canvas for itself", async () => {
     const one = street(), other = street();
     await one.loads(); isNew(one.frame());
     pictures.hold = true;
     expect(other.frame()).toMatchObject(OLD); isNew(one.frame()); expect(other.frame()).toMatchObject(OLD);
     one.people.dispose(); other.people.dispose();
+  });
+  it("leaves the house from afar with its files in, gives it back, and comes again", async () => {
+    const { canvas, frame, loads, people } = street();
+    await loads(); isNew(frame());
+    expect(frame(6, true)).toMatchObject({ ...OLD, asks: false }); expect(libraryPeople(canvas, true)).toBeUndefined(); expect(pictures.left).toBe(0);
+    await loads(); isNew(frame());
+    vi.useFakeTimers();
+    expect(frame(6)).toMatchObject({ ...OLD, asks: false }); expect(libraryPeople(canvas, true), "kept for a while on the ground").toBeDefined();
+    vi.advanceTimersByTime(12_001); expect(libraryPeople(canvas, true)).toBeUndefined(); expect(pictures.left).toBe(0);
+    people.dispose();
+  });
+  it("does not flicker where people are eight pixels tall", async () => {
+    const { frame, loads, people } = street(), shows = (heights: number[]): boolean[] => heights.map((px) => frame(px).asks);
+    expect(shows([7.9, 7.95])).toEqual([false, false]);
+    await loads();
+    expect(shows([8.1, 7.9, 8.1, 7.9, 7])).toEqual([true, true, true, true, true]);
+    expect(shows([6.7, 6.9, 6.7, 7.9])).toEqual([false, false, false, false]);
+    expect(shows([8.1, 7.9])).toEqual([true, true]);
+    people.dispose();
   });
   it("starts anew from city to city on one canvas", async () => {
     const { canvas, frame, loads, people } = street();
