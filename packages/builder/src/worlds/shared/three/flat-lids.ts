@@ -1,24 +1,24 @@
 // Closed eyes of a library body. The open eye and its lashes are painted in the picture of the face, so a shut lid is
 // the body's own skin from above the upper lashes, drawn down over the eye to the lower edge, as a real lid does it.
 import { BufferAttribute, type BufferGeometry } from "three";
+import { piecesOf, type FaceMesh } from "./flat-pieces.ts";
+import { looseJewels } from "./flat-night.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 
-type Sampled = { readonly count: number; getX(i: number): number; getY(i: number): number };
-export interface FaceMesh {
-  readonly places: ArrayLike<number>; readonly uv: Sampled; readonly index: ArrayLike<number>;
-  /** 0 the solid body, 4 an eye; the rest is lashes, glasses and hair. */
-  kind(i: number): number;
-}
 /** The eyeball in bind space and how far the lids stand open around it, in radii of the ball. */
 export interface EyeOpening {
   readonly x: number; readonly y: number; readonly z: number; readonly r: number;
   readonly mid: number; readonly half: number; readonly top: number; readonly low: number;
+  /** Where the picture shows the bare cheek under the left and the right eye, and how wide half a radius is there. */
+  readonly cheek: readonly [number, number, number, number]; readonly wide: number;
 }
 
 /** Painted lashes past the opening (up, down, to the sides) and the band of clean skin beyond them, in radii. */
 const LASHES = { up: .14, down: .17, side: .2 }, SKIN = { up: .2, down: .25 };
 /** Where the lashes of the shut lid lie: this far over the lower edge of the opening, and how high the corners are. */
 const EDGE = .01, CORNER = .12;
+/** The bare cheek, this far under the opening: past the lashes, the make-up and the bag under the eye. */
+const CHEEK = .87;
 
 type Face = (x: number, y: number) => { readonly eye: boolean; readonly uv: readonly [number, number] } | undefined;
 
@@ -61,7 +61,11 @@ function openingOf({ places, index, kind }: FaceMesh, front: Face): EyeOpening |
   for (let j = -.6; j < .6; j += step) for (let i = -1.1; i < 1.1; i += step) if (front(x + i * r, y + j * r)?.eye) {
     left = Math.min(left, i); right = Math.max(right, i); low = Math.min(low, j); top = Math.max(top, j);
   }
-  return right < left ? undefined : { x, y, z: z - r, r, mid: (left + right) / 2, half: (right - left + step) / 2, top: top + step / 2, low: low - step / 2 };
+  if (right < left) return;
+  const mid = (left + right) / 2, under = (side: number, more = 0) => front(side * (x + mid * r), y + (low - CHEEK - more) * r)?.uv;
+  const one = under(1), two = under(-1), next = under(1, .5);
+  if (!one || !two || !next) return;
+  return { x, y, z: z - r, r, mid, half: (right - left + step) / 2, top: top + step / 2, low: low - step / 2, cheek: [...one, ...two], wide: Math.hypot(next[0] - one[0], next[1] - one[1]) };
 }
 
 /** The curves of a shut eye over a place beside its middle, in radii: the clean skin above, the lashes, the skin below. */
@@ -87,27 +91,18 @@ export function lidPicture(mesh: FaceMesh, m: ResidentMetrics): { opening: EyeOp
     look(y > c.up ? y : Math.max(c.clean, c.up - (c.up - y) * (c.up - c.clean) / Math.max(1e-6, c.up - c.edge)), 0);
     look(y < c.down ? y : Math.min(c.bare, c.down + (y - c.down) * (c.bare - c.down) / Math.max(1e-6, c.edge - c.down)), 2);
   }
-  for (const i of upperLashes(mesh, opening)) out.fill(1, i * 4, i * 4 + 4);
+  // Marked: goes away with the open lid (lashes), or for the night (jewellery).
+  for (const i of [...upperLashes(mesh, opening), ...looseJewels(mesh, m)]) out.fill(1, i * 4, i * 4 + 4);
   return { opening, uv: out };
 }
 
 /** The corners of the lashes on the upper lids: small pieces of hair that lie whole around an eye. */
-export function upperLashes({ places, index, kind }: FaceMesh, o: EyeOpening): number[] {
-  const piece = new Map<string, string>(), key = (i: number) => `${places[i * 3]},${places[i * 3 + 1]},${places[i * 3 + 2]}`;
-  const root = (k: string): string => { let at = k; while (piece.get(at) !== at) at = piece.get(at)!; piece.set(k, at); return at; };
-  const hairs = new Set<number>();
-  for (let t = 0; t < index.length; t += 3) {
-    const three = [index[t]!, index[t + 1]!, index[t + 2]!];
-    if (three.some((i) => kind(i) !== 1 && kind(i) !== 2)) continue;
-    for (const i of three) { hairs.add(i); if (!piece.has(key(i))) piece.set(key(i), key(i)); }
-    const top = root(key(three[0]!));
-    for (const i of three) piece.set(root(key(i)), top);
-  }
-  const pieces = new Map<string, number[]>();
-  for (const i of hairs) { const k = root(key(i)), list = pieces.get(k); if (list) list.push(i); else pieces.set(k, [i]); }
+export function upperLashes(mesh: FaceMesh, o: EyeOpening): number[] {
+  const { places, kind } = mesh, hair = (i: number) => kind(i) === 1 || kind(i) === 2;
   const beside = (i: number) => (Math.abs(places[i * 3]!) - o.x) / o.r, over = (i: number) => (places[i * 3 + 1]! - o.y) / o.r;
-  return [...pieces.values()].filter((list) => list.every((i) => Math.abs(beside(i) - o.mid) < 1.5 && Math.abs(over(i)) < 1 && places[i * 3 + 2]! > o.z)
-    && list.reduce((sum, i) => sum + over(i), 0) / list.length > (o.top + o.low) / 2).flat();
+  return piecesOf(mesh, (a, b, c) => hair(a) && hair(b) && hair(c)).map((list) => [...new Set(list)])
+    .filter((list) => list.every((i) => Math.abs(beside(i) - o.mid) < 1.5 && Math.abs(over(i)) < 1 && places[i * 3 + 2]! > o.z)
+      && list.reduce((sum, i) => sum + over(i), 0) / list.length > (o.top + o.low) / 2).flat();
 }
 
 /** Gives a resident's body the picture of its shut lids. */
@@ -133,12 +128,18 @@ export const lidDeclare = (o: EyeOpening): string => {
   }`;
 };
 
+/** In plain numbers: how far in front a place `x y` (radii beside the ball) of depth `z` lies when the lid is shut. */
+export const lidLift = (o: EyeOpening): string => `float inside=1.-smoothstep(.78,1.,length(vec2(beside,(2.*y-up-down)/max(1e-3,up-down))));
+  float high=sqrt(max(.1,1.-x*x-y*y));
+  float lift=mix(z,max(z,${num(o.z)}+${num(o.r * 1.04)}*high),inside);`;
+
 /** Lays a smooth lid over the ball and its corners, and takes the hairs of the open lid away. */
 export const lidVertex = (o: EyeOpening): string => `in vec4 lid; uniform float eyelids;
 ${lidDeclare(o)}
 void shutLid(int bone,inout vec3 p,inout vec3 n){
   if(eyelids<.5 || bone!=54 || p.z<${num(o.z - o.r * 2.5)}) return;
   vec2 e; float beside; vec3 k; lidAt(p,e,beside,k);
+  float x=e.x,y=e.y,z=p.z,up=k.x,down=k.z;
   int what=position.w>.5 ? 4 : kind();
   if(what==1 || what==2){
     // The marked hairs go into the head: the shut lid has its line of lashes, and from below they look like a dark gap.
@@ -147,13 +148,18 @@ void shutLid(int bone,inout vec3 p,inout vec3 n){
   }
   if(what!=0 && what!=4) return;
   if(abs(beside)>=1.2) return;
-  float inside=1.-smoothstep(.78,1.,length(vec2(beside,(2.*e.y-k.x-k.z)/max(1e-3,k.x-k.z))));
-  float high=sqrt(max(.1,1.-dot(e,e)));
-  p.z=mix(p.z,max(p.z,${num(o.z)}+${num(o.r * 1.04)}*high),inside);
+  ${lidLift(o)}
+  p.z=lift;
   n=normalize(mix(n,vec3(sign(p.x)*e.x,e.y,high),inside));
 }
 `;
 
+
+/** `skinTone`: the clean skin of the cheek under the eye on the side of `x`, the same light and colour as the face around it. */
+export const toneDeclare = (o: EyeOpening): string => `vec3 skinTone(float x){
+    return toLinear(textureLod(picture,x>0. ? vec2(${o.cheek.slice(0, 2).map(num).join()}) : vec2(${o.cheek.slice(2).map(num).join()}),log2(max(1.,${num(o.wide)}*float(textureSize(picture,0).x)))).rgb)*vInk[0];
+  }
+`;
 
 /** The skin of a shut lid in `c`, with one line of lashes at its lower edge and a soft fold above. */
 export const lidFragment = (o: EyeOpening): string => `
@@ -163,20 +169,20 @@ export const lidFragment = (o: EyeOpening): string => `
     vec2 e; float beside; vec3 k; lidAt(local,e,beside,k);
     float cover=min(min(1.-smoothstep(k.x-.06,k.x+.02,e.y),smoothstep(k.z-.02,k.z+.06,e.y)),1.-smoothstep(.93,1.,abs(beside)));
     if(vKind==4) cover=1.;
+    vec3 tone=skinTone(local.x);
+    // Painted make-up and the shadow of the open lid would stay as a dark rim: around the lid it takes the tone of the skin.
+    float far=length(vec2(beside/1.3,(e.y-.5*(k.x+k.z))/(.5*(k.x-k.z)+.32)));
+    const vec3 light=vec3(.3,.6,.1);
+    c=mix(c,tone*.9,(1.-smoothstep(.72,1.,far))*(1.-smoothstep(.6,.95,dot(c,light)/max(1e-4,dot(tone,light)))));
     if(cover>0.){
       float lod=max(1.3,.5*log2(max(1e-6,max(dot(lidX,lidX),dot(lidY,lidY)))));
-      vec3 lid=toLinear(textureLod(picture,vStrand.zw,lod).rgb);
-      // Eye make-up and the shadow of the brow would leave a dark patch: the skin of the cheek lightens the lid.
-      vec2 down=vStrand.zw-vStrand.xy;
-      vec3 cheek=toLinear(textureLod(picture,vStrand.zw+.6*down,lod+2.).rgb)*.78;
-      if(e.y>=k.y) lid=toLinear(textureLod(picture,vStrand.xy,lod).rgb);
-      lid=mix(lid,cheek,.7*(e.y>=k.y ? 1.-smoothstep(mix(k.y,k.x,.45),k.x,e.y) : smoothstep(k.z,k.y,e.y)));
+      vec3 lid=mix(toLinear(textureLod(picture,e.y>=k.y ? vStrand.xy : vStrand.zw,lod).rgb)*vInk[0],tone*.92,.8);
       float off=abs(e.y-k.y)*${num(o.r * 1000)},thin=max(0.,1.-beside*beside),blur=.5*lidWide;
       float lash=(1.-smoothstep(.1+.2*thin,.3+.55*thin+blur,off))*(1.-smoothstep(.8,1.,abs(beside)))/(1.+.6*blur);
       float fold=(e.y-mix(k.y,k.x,.78))/.06;
       lid*=(1.-.85*lash)*(1.-.05*exp(-fold*fold)*(1.-smoothstep(.6,1.,abs(beside))));
       N=normalize(mix(N,normalize(vNormal),cover));
-      c=mix(c,lid*vInk[0],cover);
+      c=mix(c,lid,cover);
       skin=max(skin,cover); // no part of the hair any more
     }
   }`;

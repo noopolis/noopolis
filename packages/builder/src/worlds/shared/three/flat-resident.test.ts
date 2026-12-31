@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { setRenderLook } from "../../core/index.ts";
-import { Mesh, RawShaderMaterial, type Object3D, type WebGLRenderer } from "three";
+import { BufferGeometry, Mesh, RawShaderMaterial, type Object3D, type WebGLRenderer } from "three";
 import { bedMotion, linenAt, restSkeleton, type OpenFlat, type PlacedBed } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import { FlatPeople } from "./flat-people.ts";
+import { crowdFragment, crowdVertex } from "./library/shader.ts";
 import { FlatTasks } from "./flat-tasks.ts";
 import { FlatLayer } from "./flat-detail.ts";
 import { poseResident, type ResidentDraw } from "./flat-rig.ts";
@@ -218,4 +220,26 @@ test("Berlin pilot residents load their own library bodies on demand and release
     layer.dispose();
     assert.ok(released.has("blazer-jeans-child"), "closing home releases resident GPU resources");
   } finally { layer.dispose(); base.dispose(); vi.restoreAllMocks(); setRenderLook("current"); }
+});
+
+test("a resident's eyes really close: the shader of the body gets the shut lids in bed and on a blink, and open eyes after", async () => {
+  const load = vi.mocked(loadResidentBody), made = new Map<string, Mesh<BufferGeometry, RawShaderMaterial>>();
+  load.mockReset();
+  load.mockImplementation(async file => {
+    const mesh = new Mesh(new BufferGeometry(), new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) }));
+    made.set(file, mesh);
+    return { ready: () => true, rows: { mesh, begin() {}, add() {}, send() {} }, dispose() {} } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>;
+  });
+  const people = new FlatPeople(), measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 }, flat: OpenFlat = { beds: [], fixtures: [], near: true, lockdown: true };
+  const lids = (blink: boolean, sleep?: ReturnType<typeof bedMotion>) => {
+    const character = { id: bed.id, character: "almagro/mara", measures, rest: restSkeleton("standing", measures), legs: .385, metre: .709, time: 0, blink, talk: 0 };
+    const item = { id: bed.id, at: [0, .31, 0], turn: [0, 1], scale: 1, roomLight: 4, character } as unknown as TrafficItem;
+    assert.equal(people.update([item], new Map(sleep ? [[bed.id, sleep]] : []), 1, flat).length, 0, "the near body is drawn");
+    return made.get("jumper-white")!.material.uniforms["eyelids"]!.value as number;
+  };
+  try {
+    people.load(new RawShaderMaterial(), {} as WebGLRenderer);
+    await vi.waitFor(() => assert.ok(people.ready));
+    assert.deepEqual([lids(false), lids(true), lids(false), lids(true, bedMotion(bed.cover, bed.id, 180))], [0, 1, 0, 1]);
+  } finally { people.dispose(); for (const mesh of made.values()) { mesh.geometry.dispose(); mesh.material.dispose(); } vi.restoreAllMocks(); }
 });

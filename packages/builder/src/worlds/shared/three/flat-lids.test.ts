@@ -2,19 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { BufferAttribute, BufferGeometry, Mesh, RawShaderMaterial } from "three";
 import { clothes } from "./flat-apparel.ts";
-import { lidCurves, lidPicture, upperLashes, type FaceMesh } from "./flat-lids.ts";
+import { lidCurves, lidLift, lidPicture, upperLashes } from "./flat-lids.ts";
+import { faceOf, runRule } from "./flat-rule-test-support.ts";
 import { fileOf, nearChild, withChildren } from "./library/child.ts";
 import { loadPeopleFile } from "./library/files-node.ts";
 import { measureResident } from "./library/near.ts";
-import { readNear, readPeople, type NearBody } from "./library/pack.ts";
+import { readNear, readPeople } from "./library/pack.ts";
 import { crowdFragment, crowdVertex } from "./library/shader.ts";
-
-const faceOf = (b: NearBody): FaceMesh => {
-  const n = b.places.length / 4, [low, reach] = b.span, places = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) places[i * 3 + k] = b.places[i * 4 + k]! / 65535 * reach + low;
-  return { places, index: b.index, uv: { count: n, getX: (i) => b.uv[i * 2]! / 65535, getY: (i) => b.uv[i * 2 + 1]! / 65535 },
-    kind: (i) => b.places[i * 4 + 3]! > 32767 ? 4 : (b.joints[i * 4]! >> 7) + (b.joints[i * 4 + 1]! > 127 ? b.joints[i * 4]! > 127 ? 1 : 3 : 0) };
-};
 
 test("the shut lids of every library body show its own clean skin, one low line of lashes and nothing of the open eye", async () => {
   const people = withChildren(await readPeople((await loadPeopleFile("people"))!));
@@ -46,6 +40,19 @@ test("the shut lids of every library body show its own clean skin, one low line 
     }
     assert.ok(shown > 20, `${id}: only ${shown} corners of the ball under the lids`);
 
+    // The lid lies over the ball: shut, nothing of the eye or its corners stays behind the round of the ball.
+    const lift = runRule(lidLift(o), ["x", "y", "z", "beside", "up", "down"], ["lift"]);
+    let over = 0, pushed = 0;
+    for (let i = 0; i < face.uv.count; i++) {
+      if (face.kind(i) % 4 || face.places[i * 3 + 2]! < metrics.eyeZ - .06) continue;
+      const x = (Math.abs(face.places[i * 3]!) - o.x) / o.r, y = (face.places[i * 3 + 1]! - o.y) / o.r, z = face.places[i * 3 + 2]!, k = lidCurves(o, x);
+      if (Math.abs(x - o.mid) > o.half * .8 || y > o.top || y < o.low) continue;
+      const shut = lift(x, y, z, (x - o.mid) / (o.half + .2), k.up, k.down).lift, ball = o.z + o.r * Math.sqrt(1 - x * x - y * y);
+      over++; pushed += Number(shut > z + 1e-6);
+      assert.ok(shut >= ball + o.r * .02, `${id}: the eyeball stands ${((ball - shut) * 1000).toFixed(2)} mm out of the shut lid at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+    }
+    assert.ok(over > 20 && pushed > 10, `${id}: ${over} corners in the opening, ${pushed} moved`);
+
     // The hairs of the open upper lid go away with it, whole and on both eyes; the fringe and the glasses stay.
     const hairs = upperLashes(face, o), left = hairs.filter((i) => face.places[i * 3]! > 0).length;
     if (process.env.LIDS) console.log(id, hairs.length, left);
@@ -63,7 +70,7 @@ test("the shut lids of every library body show its own clean skin, one low line 
     assert.equal(material.uniforms["eyelids"], eyelids);
     assert.equal(g.getAttribute("lid")?.count, raw.places.length / 4, id);
     for (const part of ["shutLid(j.x,p,lidN);", "body(p,lidN,j,weights,P,N)", "vStrand=lid;", "if(lid.x>.99 && lid.y>.99) p=vec3(0.,"]) assert.ok(material.vertexShader.includes(part), `${id}: ${part}`);
-    assert.ok(material.fragmentShader.includes("if(eyelids>.5 && (vKind==0 || vKind==4)") && material.fragmentShader.includes("if(vKind==4) cover=1.;") && material.fragmentShader.includes("c=mix(c,lid*vInk[0],cover);"), id);
+    assert.ok(material.fragmentShader.includes("if(eyelids>.5 && (vKind==0 || vKind==4)") && material.fragmentShader.includes("if(vKind==4) cover=1.;") && material.fragmentShader.includes("c=mix(c,lid,cover);"), id);
     // Hair that takes the place of a cap must leave the lids alone: painted lashes count as hair in the picture.
     assert.ok(material.fragmentShader.includes("skin=max(skin,cover);"), id);
     g.dispose(); material.dispose();
