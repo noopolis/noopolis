@@ -212,8 +212,28 @@ A series of agreeing and offering can feel repetitive even if all jobs and words
 
 ## Test of a shorter action cue
 
-Several readers preferred a conversation ending to another full agreement. The second cue experiment changes only the last two lines of the request after the actor's name, keeping every system instruction, including the existing permission to use a fragment. The replacement is “Choose one action for this moment. Act directly when you can, or wait. If you speak, use the words you would actually say to this person now. A short reply can be enough. Reply in JSON.” Use the [same 54 decisions](#paired-design) as the responsibility experiment. Reconstruct the unchanged baseline again. In the six scheduled orderings remove H and put the new cue in T's position. No answer changes any later decision.
+Several readers preferred a conversation ending to another full agreement. The second cue experiment changes only the final instruction line after the actor's name, keeping every system instruction, including the existing permission to use a fragment. The replacement is “Choose one action for this moment. Act directly when you can, or wait. If you speak, use the words you would actually say to this person now. A short reply can be enough. Reply in JSON.” Use the [same 54 decisions](#paired-design) as the responsibility experiment. Reconstruct the unchanged baseline again. In the six scheduled orderings remove H and put the new cue in T's position. No answer changes any later decision.
 
 Assess both experiments with the same two reading orders and the [same decision rule](#next-development-check-on-responsibility). In addition to the original measures, count short, future and agreement phrasing on spoken outputs. Record both the number spoken and the number of decisions. A different short response can be bland, dismissive or inappropriate. The response has to fit the situation. Keep the two experiments separate even when the controls match.
 
 For a cue that passes development, test the unchanged cue on the V82 recording at 0.85. Use its original temperature for both requests. Take up to twice the number in each original stratum with the same selection procedure, leaving shortages unfilled. Do not revisit the V82 control as fresh confirmation because it reproduces V80. Reject a proposed change if better individual choices come with a substantial loss of useful interaction. Any improvement on the replay still needs a continuous comparison with new readers.
+
+### Run a controlled decision comparison
+
+The regular `eval:replay` command remains offline. For an alternative instruction use `eval:decisions`. Set `RUN`, `PROJECT` and `ORIGINAL` as for replay and use the settings of that recording. The following example requests up to 36 cases. It prepares and validates both forms in memory without contacting a model.
+
+```sh
+CUE='Choose one action for this moment. Act directly when you can, or wait. If you speak, use the words you would actually say to this person now. A short reply can be enough. Reply in JSON.'
+pnpm --silent eval:decisions "$RUN" "$PROJECT" --engine-root "$ORIGINAL" \
+  --start-minute 560 --beat-ticks 1 --llm-agents all --history-wakes 4 \
+  --mind-preset deep --psyche jungian --deliberation adaptive \
+  --cue "$CUE" --batches 2 --slot T --dry-run
+```
+
+For a local inference run, replace `--dry-run` with `--local-port "$PORT" --digest "$DIGEST" --out "$TRIAL"`. Choose an Ollama server on 127.0.0.1 with local weights, its full model digest, and a new output directory. The model tag comes from the recording. The runner checks the digest before and after. The previous default cue must match the entire final line of each request. Use `--original` for a different original line. The default `--batches 1` selects up to 18 cases. `--slot H` or `--slot T` selects the corresponding position in the balanced orders. All other settings and the seed are identical in each pair. None of these submissions enters a live trajectory.
+
+Treat the directory as private. The program saves counts and command positions, both reader sheets and their key. The sheets include local utterances and attempted actions. Nonlocal messages, private deliberation, hidden words, full requests and failed replies are omitted. A result lacks a usable pair if either response is empty, invalid, unfinished or unavailable. Preserve these failures in the denominator. Count identical decisions separately and read the number of exact matches to the original even for the baseline. A low match rate casts doubt on an interpretation about those particular decisions.
+
+Give `first.txt` and `second.txt` to separate readers. Each votes in case order with A, B, T for a tie or U for unclear, one letter per case without spaces. The order of cases stays fixed. The alternatives reverse. To check both complete ballots against the saved sheets and key, run `pnpm --silent eval:decisions --score "$TRIAL" --first "$VOTES_ONE" --second "$VOTES_TWO"`. Score only a completed trial with `result.json`. Review disagreements, the strongest objection and omitted evidence separately.
+
+The world can record the effect of a choice before the verb that produced it. A synthetic same-tick test caught a draft reader showing the answer in the context. The [reader](../packages/noopolis/scripts/decision-panel.ts) now limits spoken words and task transitions to events before the decision input. Explicit earlier attempts in the same decision may appear. The older 54-case experiment already cut its evidence at the input.

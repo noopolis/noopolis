@@ -25,6 +25,7 @@
     "typecheck": "pnpm generate && node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc -b",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
+    "eval:decisions": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-decisions.ts",
     "eval:replay": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-replay.ts",
     "eval:timeline": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-timeline.ts",
     "eval:groceries": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-groceries.ts",

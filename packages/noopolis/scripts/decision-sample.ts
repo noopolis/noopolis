@@ -5,7 +5,7 @@ import { buildBehaviorTrace, conversationEvidence } from "@noopolis/model";
 // Never serialize the prompts or proposals from this command.
 export type Candidate = { index: number; request: number; agent: string; tick: number; verb: string };
 
-export function decisionSample(events: readonly Record<string, unknown>[], step: number, ticks: number, candidates: Candidate[]) {
+export function decisionSample(events: readonly Record<string, unknown>[], step: number, ticks: number, candidates: Candidate[], batches: 1 | 2 = 1) {
   const trace = buildBehaviorTrace({ worldEvents: events, simSecondsPerTick: step, durationSec: step * ticks });
   const { repeatedPhrases } = conversationEvidence(trace);
   const repeated = new Set(repeatedPhrases.rows.flatMap(r => r.line ? [r.line] : []));
@@ -26,7 +26,7 @@ export function decisionSample(events: readonly Record<string, unknown>[], step:
   const sample = [], people = new Set<string>();
   for (const [group, target] of Object.entries(quota)) {
     const pool = pools[group] ?? [], counts = new Map<string, number>();
-    for (let n = 0; n < target && pool.length; n++) {
+    for (let n = 0; n < target * batches && pool.length; n++) {
       pool.sort((a, b) => (counts.get(a.agent) ?? 0) - (counts.get(b.agent) ?? 0) || a.request - b.request);
       const choice = pool.shift();
       if (!choice) break;
@@ -35,6 +35,6 @@ export function decisionSample(events: readonly Record<string, unknown>[], step:
       sample.push({ command: choice.index + 1, group, order: orders[sample.length % orders.length] });
     }
   }
-  const requested = Object.values(quota).reduce((a, b) => a + b);
+  const requested = batches * Object.values(quota).reduce((a, b) => a + b);
   return { requested, people: people.size, selected: sample.length, sample };
 }

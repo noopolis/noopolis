@@ -33,7 +33,7 @@ function priorSpeech(message: unknown) {
 }
 
 export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
-  temperature: number, timeoutMs = 20_000) {
+  temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void) {
   const order = commands(events, seed);
   if (!order.length) throw Error("No structured commands in this interval.");
   const waiting = new Map(order.map(c => [c.request, c]));
@@ -97,6 +97,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
     waiting.delete(body.seed);
     menus.set(command.index, listedChoices(body.response_format.json_schema.schema));
     seen.push({ index: command.index, priorSpeech: body.messages.some(priorSpeech) });
+    capture?.(command.index, body);
     return response(command);
   };
 
