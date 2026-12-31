@@ -13,7 +13,7 @@ import { RESIDENT_SCALE } from "../layout/city-map-levels.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { buildSessionRoadTraffic } from "../layout/street-traffic-placement.ts";
-import { sampleRoadRoute } from "../layout/street-traffic-routes.ts";
+import { buildLegacyRoadRoutes, buildRoadRoutes, sampleRoadRoute } from "../layout/street-traffic-routes.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { LAYERS, Layer, groundPalette, type GroundPalette } from "./city-ground-layers.ts";
@@ -39,6 +39,8 @@ export interface CityRoadSurfaceStats {
 
 export interface CityRoadVehicleStats {
   readonly routesVisited: number;
+  readonly routesBeforeJoining: number;
+  readonly missingLinks: readonly number[];
   readonly samples: number;
   readonly headingJumps: number;
   readonly maxHeadingJumpDeg: number;
@@ -219,6 +221,15 @@ export function auditCityRoads(cityId: string): CityRoadAudit {
     driveSide: settings?.trafficDriveSide, signals: settings?.trafficSignals,
     places: settings?.trafficPlaces, road: settings?.trafficRoad,
   });
+  // Joining routes can reduce their count without losing a single street. Compare by original link ID.
+  const before = buildLegacyRoadRoutes(settings?.trafficRoad, driveSide);
+  const joined = buildRoadRoutes(settings?.trafficRoad, driveSide);
+  const missingLinks: number[] = [];
+  before.edgeRoute.forEach((route, edge) => {
+    if (route < 0) return;
+    const after = joined.edgeRoute[edge] ?? -1;
+    if (after < 0 || !view?.routes[after]) missingLinks.push(edge);
+  });
   const wayGrid = new DrivableWayGrid(map);
   const scale = RESIDENT_SCALE;
   const carHalfW = 0.52 * scale;
@@ -288,7 +299,7 @@ export function auditCityRoads(cityId: string): CityRoadAudit {
     cityId, driveSide,
     surface: { junctionsVisited, widthChangesVisited, surfaceGaps, unfilletedInnerCorners, outerMitreSpikes, untaperedWidthSteps, protrudingOverlaps },
     vehicles: {
-      routesVisited: view?.routes.length ?? 0, samples, headingJumps,
+      routesVisited: view?.routes.length ?? 0, routesBeforeJoining: before.routes.length, missingLinks, samples, headingJumps,
       maxHeadingJumpDeg: Math.round(maxHeadingJumpDeg * 10) / 10,
       lateralJumps, maxLateralJump: Math.round(maxLateralJump * 1000) / 1000,
       centreLineCrossings, kerbCrossings, snappingLaneChanges,

@@ -32,9 +32,12 @@ test("an ambient car wrapping from an open route's end to its start fades out an
 
 test("a street with a short hole in its mapping stays one route, and an old recording keeps its two", () => {
   const road = { nodes: "0,0,100,0,108,0,150,0,220,0", links: "0,1,2,3,3,4" };
-  const { routes, totalLength } = buildRoadRoutes(road, "right");
+  const { routes, totalLength, edgeRoute } = buildRoadRoutes(road, "right");
   assert.equal(routes.length, 1);
   assert.ok(Math.abs(totalLength - 220) < 2, `${totalLength} long`);
-  assert.equal(buildLegacyRoadRoutes(road, "right").routes.length, 2);
+  const legacy = buildLegacyRoadRoutes(road, "right");
+  assert.equal(legacy.routes.length, 2);
+  assert.deepEqual([...legacy.edgeRoute], [0, 1, 1]);
+  assert.deepEqual([...edgeRoute], [0, 0, 0, 0], "all original links and the new bridge belong to one route");
   assert.equal(buildRoadRoutes({ ...road, nodes: "0,0,100,0,130,0,150,0,220,0" }, "right").routes.length, 2, "a wide hole stays");
 });

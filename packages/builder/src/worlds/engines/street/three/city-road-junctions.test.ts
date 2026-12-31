@@ -23,7 +23,8 @@ describe("real-city road junctions, merges and vehicle paths", () => {
       const audit = auditCityRoads(id);
       expect(audit.driveSide).toBe(driveSide);
       expect(audit.surface.junctionsVisited).toBeGreaterThan(500);
-      expect(audit.vehicles.routesVisited).toBeGreaterThan(20);
+      expect(audit.vehicles.routesBeforeJoining).toBeGreaterThan(20);
+      expect(audit.vehicles.missingLinks, `${id} directed links lost when joining routes`).toEqual([]);
       expect(audit.vehicles.samples).toBeGreaterThan(5000);
 
       // (a) Road surface quality at every junction and width/lane-count change.
