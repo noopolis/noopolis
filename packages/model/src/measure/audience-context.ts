@@ -1,4 +1,4 @@
-import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
+import type { BehaviorTrace, BodySpan, SpeechEvent } from "./behavior-types.ts";
 
 /** Strongest documented access by anyone. The named listener may have heard less. */
 export function normalSpeechHearing(s: SpeechEvent) {
@@ -57,4 +57,47 @@ export function audienceContext(trace: BehaviorTrace, s: SpeechEvent, links: Rea
   ].filter(Boolean).join(", ");
   return { earlier, context, heard, moves, during, previous: prior ? { line: prior.line, t: prior.t, clock: prior.clock } : null,
     encounter: encounter ? { t: encounter.t, clock: encounter.clock, where: encounter.where } : null };
+}
+
+/** Compare the explicit addressee with recorded positions. Place boundaries
+ * describe the scene, and only the hearing receipts tell us who heard words. */
+export function addressedPlaces(trace: BehaviorTrace) {
+  const bodies = new Map<string, BodySpan[]>();
+  for (const span of trace.body?.spans ?? []) {
+    const spans = bodies.get(span.agent);
+    if (spans) spans.push(span);
+    else bodies.set(span.agent, [span]);
+  }
+  const stable = (id: string, tick: number) => {
+    if (tick < 1 || !Number.isSafeInteger(tick) || tick + 1 >= (trace.body?.frames ?? 0)) return;
+    const spans = bodies.get(id);
+    if (!spans) return;
+    let previous;
+    for (let frame = tick - 1; frame <= tick + 1; frame++) {
+      const body = spans.find(s => s.begin <= frame && frame < s.end);
+      if (!body?.place || body.activity === "walking" || (previous &&
+        (body.place !== previous.place || body.room !== previous.room || body.sleeping !== previous.sleeping))) return;
+      previous = body;
+    }
+    return previous;
+  };
+  const rows = [];
+  for (const s of trace.speech) {
+    if (s.kind !== "say" || !s.to || s.to === s.agent) continue;
+    const speaker = s.recordedTick === undefined ? undefined : stable(s.agent, s.recordedTick);
+    const target = s.recordedTick === undefined ? undefined : stable(s.to, s.recordedTick);
+    const location = !speaker || !target || speaker.place !== s.place ? "uncertain"
+      : target.place !== speaker.place ? "elsewhere" : "same place";
+    const band = s.heardBy?.[s.to];
+    const access = !s.line || band === "unknown" || band === "pending" || (!band && s.hearingUnknown) ? "unknown"
+      : band === "clear" || band === "partial" ? "words" : "no words";
+    const bystander = Object.entries(s.heardBy ?? {}).some(([id, how]) =>
+      id !== s.to && id !== s.agent && (how === "clear" || how === "partial"));
+    rows.push({ agent: s.agent, to: s.to, t: s.t, earlier: s.t, clock: s.clock, line: s.line ?? null, location, access, bystander });
+  }
+  const elsewhere = rows.filter(r => r.location === "elsewhere");
+  return { rows, summary: { addressed: rows.length, uncertain: rows.filter(r => r.location === "uncertain").length,
+    elsewhere: elsewhere.length, elsewhereUnknown: elsewhere.filter(r => r.access === "unknown").length,
+    elsewhereWithWords: elsewhere.filter(r => r.access === "words").length,
+    elsewhereOnlyBystander: elsewhere.filter(r => r.access === "no words" && r.bystander).length } };
 }

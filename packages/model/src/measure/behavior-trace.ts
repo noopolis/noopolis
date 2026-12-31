@@ -348,7 +348,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const words = spokenWords(text);
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
-        ...declaredMinute(min, ev.time),
+        ...declaredMinute(min, ev.time), ...(tick !== undefined && { recordedTick: tick }),
         ...(kind === "say" && recordedWording(text, ev.inputWording)),
         ...(str(ev.zone) && { zone: str(ev.zone) }),
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,

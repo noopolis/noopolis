@@ -1,5 +1,5 @@
 import { pantryPickups, storageEvidence } from "./storage-evidence.ts";
-import { audienceContext, normalSpeechHearing, speakerObservation } from "./audience-context.ts";
+import { addressedPlaces, audienceContext, normalSpeechHearing, speakerObservation } from "./audience-context.ts";
 import { offerWindows, putDownOrBusy } from "./offer-window.ts";
 import { handlingEvidence } from "./handling-time.ts";
 import { cashEvidence } from "./cash-evidence.ts";
@@ -121,7 +121,7 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
     const heard = line.heardBy?.[to];
     if (heard !== "clear" && heard !== "partial" && heard !== "pending") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
   }
-  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, speakerRange, noWords, unfinished, afterUnheard };
+  return { addressedPlaces: addressedPlaces(trace), repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, speakerRange, noWords, unfinished, afterUnheard };
 }
 
 

@@ -159,6 +159,7 @@ export interface InputWording {
 
 export interface SpeechEvent {
   declaredMinute?: number;
+  recordedTick?: number;
   inputWording?: InputWording;
   zone?: string;
   messageId?: string;

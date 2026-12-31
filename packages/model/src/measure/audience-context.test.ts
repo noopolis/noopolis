@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { auditBehavior, buildBehaviorTrace, normalSpeechHearing } from "./index.ts";
+import { auditBehavior, buildBehaviorTrace, normalSpeechHearing, observerTimeline } from "./index.ts";
 
 const at = (tick: number, agent: string, kind: string, props: Record<string, unknown> = {}) =>
   ({ tick, agent, kind, place: "shop", spot: "aisle one", ...props });
@@ -64,4 +64,28 @@ it("separates the speaker's current warning from actual word access, including a
     { ...event, text: none + "\nOther news" }, { ...event, text: "At home.", sightIds: [] }])
     expect(context(cue, reply)?.notice).toBe("unknown");
   expect(context(reply, event)?.notice).toBe("unknown");
+});
+
+it("distinguishes a distant addressee from the person who actually hears a sentence", () => {
+  const spans = ["a", "b"].map(agent => ({ agent, place: agent === "a" ? "shop" : "flat", room: "front",
+    sleeping: false, activity: "", taskId: "", begin: 0, end: 3 }));
+  const review = (positions = spans, events = [hello]) => buildBehaviorTrace({
+    worldEvents: events, simSecondsPerTick: 1, durationSec: 3, body: { frames: 3, spans: positions },
+  });
+  const nearby = { ...heard, agent: "c" };
+  const sample = review(spans, [hello, nearby]);
+  const audit = auditBehavior(sample);
+  expect(audit.conversation.addressedPlaces.rows).toMatchObject([{ location: "elsewhere", access: "no words", bystander: true }]);
+  expect(observerTimeline(sample).summary.continuity.addressedPlaces).toMatchObject({ addressed: 1, elsewhere: 1, elsewhereOnlyBystander: 1 });
+  expect(observerTimeline(sample).pairs.some(r => r.label.includes("addressed b in a different place"))).toBe(true);
+  // An actual receipt takes precedence over a place boundary.
+  expect(auditBehavior(review(spans, [hello, heard])).conversation.addressedPlaces.summary.elsewhereWithWords).toBe(1);
+  const unknown = at(1, "c", "heard", { line: "1", band: "partial" });
+  expect(auditBehavior(review(spans, [hello, unknown])).conversation.addressedPlaces.summary.elsewhereUnknown).toBe(1);
+  const [a, b] = spans;
+  for (const uncertain of [[a!], [a!, { ...b!, end: 2 }], [a!, { ...b!, activity: "walking" }],
+    [{ ...a!, place: "hall" }, b!], [a!, { ...b!, end: 1 }, { ...b!, begin: 1, room: "back" }]])
+    expect(auditBehavior(review(uncertain)).conversation.addressedPlaces.summary).toMatchObject({ uncertain: 1, elsewhere: 0 });
+  expect(auditBehavior(review([a!, { ...b!, place: "shop" }])).conversation.addressedPlaces.rows[0]?.location).toBe("same place");
+  expect(auditBehavior(review(spans, [{ ...hello, kind: "phone" }])).conversation.addressedPlaces.summary.addressed).toBe(0);
 });

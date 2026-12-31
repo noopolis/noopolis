@@ -41,7 +41,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     pairs: { eligible: pairs.eligible, opportunities: pairs.opportunities, hits: pairs.rows.length, unlocated: pairs.unlocated,
       exact: pairs.rows.filter(r => r.exact).length, shown: pairs.rows.filter(r => r.allShown).length, joined: pairs.joined,
       afterMinute: pairs.afterMinute, afterMinuteHits: pairs.rows.filter(r => (r.gap ?? 0) >= 60).length },
-    speakerRange: conversation.speakerRange,
+    speakerRange: conversation.speakerRange, addressedPlaces: conversation.addressedPlaces.summary,
     fridge: review.taskRepetition.fridge.summary,
     afterUnheard: { next: conversation.afterUnheard.length, exact: conversation.afterUnheard.filter(r => r.sameWords).length,
       again: conversation.afterUnheard.filter(r => r.band === "unheard").length },
