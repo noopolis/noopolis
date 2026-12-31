@@ -345,7 +345,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
       const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
-      const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, outfitFor(looks, id), looks.profile?.(id)?.presents)) };
+      const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string, child?: boolean) => held.dress!(id, outfitFor(looks, id), looks.profile?.(id)?.presents, child)) };
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,

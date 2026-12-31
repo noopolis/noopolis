@@ -71,7 +71,7 @@ export interface WalkerFrameInput {
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
   /** Where the library dresses the crowd: world units a metre and whom it dresses. */
-  readonly library?: { readonly unit: number; wears(id: string): boolean; readonly dress?: ((id: string) => Choice | undefined) | undefined } | undefined;
+  readonly library?: { readonly unit: number; wears(id: string): boolean; readonly dress?: ((id: string, child?: boolean) => Choice | undefined) | undefined } | undefined;
   readonly looks?: LiveLooks | undefined; // What the crowd of an old city wears gives their dots a colour.
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
@@ -194,7 +194,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
         // In a city of one period, who has no finished dress keeps their mark and figure.
-        const marked = named || guide || id === selectedId, wears = library?.dress?.(id), dresses = library && (!library.dress || wears && !child), small = dresses && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
+        const marked = named || guide || id === selectedId, wears = library?.dress?.(id, child), dresses = library && (!library.dress || wears && (!child || moving && !existing?.inside)), small = dresses && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
         if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, wears, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
             act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
         let { dotAlpha, robotAlpha } = dresses && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
