@@ -17,7 +17,7 @@ import { callsByName } from "./society-spoken-address.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, resolvePassingMap, settleEncounters, speakPassing } from "./society-encounters.ts";
-import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, groceryContext, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
+import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, groceryContext, isGroceryItem, sleepArousalStrength, walkingSecondsLeft, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, rememberStop, stopNameOf, vehicleId, visitStop, type Riding } from "./society-transit.ts";
 import { portableTools, portableStock } from "./society-portable.ts";
@@ -70,7 +70,7 @@ export function createWorld(options: WorldOptions) {
   const inventory = portableStock(left, state), parcels = openingDeliveries(state);
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; started: number }[] = [], cursors = new Map<string, number>();
-  const roomWalks = new Map<string, number>();
+  const roomWalks = new Map<string, number>(), seconds = () => clockSec(view);
   const activeTasks = new Map<string, HomeTask>();
   const workInSight = (id: string) => visibleWork(activeTasks, id, placeOf(id)?.id, roomOf(id), nameOf, clockSec(view));
   const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
@@ -335,7 +335,7 @@ export function createWorld(options: WorldOptions) {
   }
   const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
-    shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
+    approaching: walkingSecondsLeft({ seconds, roomWalks }, id) > 0, shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
   }), view.minute);
   return {
     submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
@@ -382,7 +382,7 @@ export function createWorld(options: WorldOptions) {
       return undefined;
     },
     time: (): string => view.time,
-    bathroomRefusal: bathroom.refusal, walkWith, roomWalks, seconds: () => clockSec(view),
+    bathroomRefusal: bathroom.refusal, walkWith, roomWalks, seconds,
     minute: (): number => view.minute,
     /** How many messages of a room an agent has read. */
     cursor: (agent: string, room: string): number => cursors.get(agent + "/" + room) ?? 0,

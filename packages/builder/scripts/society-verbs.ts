@@ -8,7 +8,7 @@ import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-paylo
 import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
-import { homeRoomOf, resolveHomeRoom, ROOM_WALK_SECONDS, walkingSecondsLeft } from "./society-home-rooms.ts";
+import { homeRoomOf, resolveHomeRoom, ROOM_WALK_SECONDS, UNAVAILABLE_DURING_ROOM_WALK, walkingSecondsLeft } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
 import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
@@ -353,7 +353,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       const start = world.record.length;
       const staged: (() => void)[] = [], readId = "inbox-" + agentId + "-" + start;
-      const approaching = walkingSecondsLeft(world, agentId) > 0 && ["go", "leave", "use", "hand", "take"].includes(verb);
+      const approaching = walkingSecondsLeft(world, agentId) > 0 && UNAVAILABLE_DURING_ROOM_WALK.includes(verb);
       const { result, readStatus } = verb === "read" ? await read(params, readId, show => staged.push(show))
         : { result: approaching ? "You are still walking to the " + spot + "." : await handlers[verb](params), readStatus: undefined };
       // A later mailbox can fail or answer on another tick. Commit first displays with the result.

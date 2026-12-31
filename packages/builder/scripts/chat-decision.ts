@@ -9,7 +9,12 @@ import type { ChatTool } from "./chat-adapter.ts";
 interface Choices { options: Record<string, string[]>; patterns?: Record<string, string> }
 export interface DecisionField { name: string; optional?: boolean; options?: string[]; by?: Choices & { field: string } }
 /** This turn's targets by "tool.field", and fields whose values depend on another field's pick. */
-export interface DecisionTargets { fields: Record<string, string[]>; dependent?: Record<string, Choices & { on: string }> }
+export interface DecisionTargets {
+  fields: Record<string, string[]>;
+  dependent?: Record<string, Choices & { on: string }>;
+  /** Things in sight need not be in reach yet. */
+  unavailable?: readonly string[];
+}
 export interface DecisionTool { name: string; description: string; fields: DecisionField[] }
 export interface Decision { name: string; arguments: Record<string, string> }
 
@@ -21,6 +26,7 @@ interface ObjectSchema { properties?: Record<string, FieldSchema>; required?: st
 /** The tools a small model can fill in: their required fields, when every one is a string. Browser decoders use required fields only. Schema endpoints can keep optional strings. */
 export function decisionTools(tools: readonly ChatTool[], targets?: DecisionTargets, withOptional = false): DecisionTool[] {
   return tools.flatMap((tool) => {
+    if (targets?.unavailable?.includes(tool.function.name)) return [];
     const schema = (tool.function.parameters ?? {}) as ObjectSchema;
     const required = schema.required ?? [];
     const extra = withOptional ? Object.keys(schema.properties ?? {}).filter(k => !required.includes(k) && schema.properties?.[k]?.type === "string") : [];

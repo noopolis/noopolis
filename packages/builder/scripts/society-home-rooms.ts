@@ -5,6 +5,7 @@ import { HOME_SURFACES, householdSurfaceArea, pantryStaple } from "@noopolis/mod
 import type { PlaceKind } from "./society-bodies.ts";
 
 export const ROOM_WALK_SECONDS = 10;
+export const UNAVAILABLE_DURING_ROOM_WALK: readonly string[] = ["go", "leave", "use", "hand", "take"];
 
 /** The entrance is already within sight and earshot. Finish approaching before
  * changing destination or handling things there. Both drivers use this clock. */

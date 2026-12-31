@@ -3,7 +3,7 @@ import { actionChoices, itemText, packageLabel, type ActionSetup, type PlaceSetu
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
 import { workChoices } from "./society-work-progress.ts";
-import { homeDropTargets, withinReach } from "./society-home-rooms.ts";
+import { homeDropTargets, UNAVAILABLE_DURING_ROOM_WALK, withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
 
 /** A small model has a closed action vocabulary. Allow quoted amounts too,
@@ -42,6 +42,7 @@ export function entranceItems(places: readonly (TargetPlace & { kind: string })[
 }
 
 export interface TargetsInput {
+  approaching?: boolean;
   shelf?: import("./society-pantry.ts").PantryShelf | undefined;
   id: string;
   place: TargetPlace | undefined;
@@ -93,6 +94,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {
+    ...(input.approaching && { unavailable: UNAVAILABLE_DURING_ROOM_WALK }),
     // Contacts are the same address book already in the agent's prompt.
     // A single optional recipient does not imply anyone can hear the line.
     fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places, ...together]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },

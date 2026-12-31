@@ -1,3 +1,4 @@
+import { decisionTools } from "./chat-decision.ts";
 import { expect, it } from "vitest";
 import type { ChatMessage, ChatTool } from "./chat-adapter.ts";
 import { actionFormat } from "./society-action-format.ts";
@@ -217,4 +218,32 @@ it("keeps quoted delimiters, undated memories and different reminders intact acr
   const input: ChatMessage[] = [{ role: "user", content: heading + before }, ...messages.slice(2, 4),
     { role: "user", content: heading + after }];
   expect(actionFormat(config, tools, input, 2)?.request.messages[1]?.content).toContain(before);
+});
+
+it("keeps the room visible while approaching but offers only commands available before arrival", () => {
+  const { world, view } = setup();
+  const actor = "lucia";
+  world.of(actor).spot = "kitchen";
+  const targets = () => world.targets(actor);
+  const commands = [...tools, tool("leave", []), tool("hand", ["item", "to"]), tool("read", [], ["from"])];
+  const menu = () => decisionTools(commands, targets()).map(t => t.name);
+  const ask = () => actionFormat({ seed: "approach", targets }, commands, messages, 1);
+  view.simTimeSec = 451;
+  world.roomWalks.set(actor, 451);
+  for (const seconds of [0, 1, 8, 9]) {
+    view.simTimeSec = 451 + seconds;
+    expect(targets().fields["use.thing"]).toContain("kettle");
+    expect(menu()).toEqual(["say", "wait", "read"]);
+    const packet = ask();
+    expect(packet?.parse(call("use", { thing: "kettle", action: "boil water" })).calls).toHaveLength(0);
+    expect(packet?.parse(call("say", { text: "I heard you." })).calls).toHaveLength(1);
+    expect(packet?.request.messages[0]?.content).not.toContain("- go {");
+    expect(packet?.request.messages[0]?.content).toContain("- read {");
+    expect(world.targets("diego").unavailable).toBeUndefined();
+  }
+  for (const seconds of [10, 11, -1]) {
+    view.simTimeSec = 451 + seconds;
+    expect(menu()).toEqual(commands.map(tool => tool.function.name));
+    expect(ask()?.parse(call("use", { thing: "kettle", action: "boil water" })).calls).toHaveLength(1);
+  }
 });
