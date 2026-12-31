@@ -159,18 +159,22 @@ function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing)
 }
 
 function attachFixtures<Room>(frame: PlaceFrame, floors: Room[][], build: (frame: PlaceFrame, floors: Room[][]) => FloorFixtures[]): void {
-  let version = -1, built: FloorFixtures[];
+  // Finding seats and labels also builds the landmark's geometry. The plan can recreate
+  // those faces after a visit instead of retaining every interior for the city's lifetime.
+  let version: number, saved: WeakRef<FloorFixtures[]>;
   Object.defineProperty(frame, "fixtures", {
     configurable: true, enumerable: true,
     get() {
-      if (version !== interiorKitVersion()) {
-        built = build(frame, floors);
-        version = interiorKitVersion();
-      }
+      const current = version === interiorKitVersion() && saved.deref();
+      if (current) return current;
+      const built = build(frame, floors);
+      saved = new WeakRef(built);
+      version = interiorKitVersion();
       return built;
     },
     set(value: FloorFixtures[]) {
-      Object.defineProperty(frame, "fixtures", { value, enumerable: true, configurable: true, writable: true });
+      delete frame.fixtures;
+      frame.fixtures = value;
     },
   });
 }
