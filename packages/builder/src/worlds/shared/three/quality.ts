@@ -8,8 +8,7 @@ import {
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
-import { mayKeep } from "./still-layer.ts";
-import { CameraMotion, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
+import { CameraMotion, mayKeep, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
 
