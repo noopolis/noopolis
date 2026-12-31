@@ -1,4 +1,3 @@
-import { RECENT } from "./society-recap-history.ts";
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import type { SocietyModule } from "./society-payload.ts";
@@ -59,8 +58,6 @@ export function roomPrompts(world: World, view: WorldView, mind: SocietyModule) 
     const isStance = (line: string): boolean => line.startsWith("Privately settled") || line.startsWith(REACTION);
     const stanceLines = parts.news.filter(isStance), otherNews = parts.news.filter((line) => !isStance(line));
     if (full) {
-      // Keep a direct result following the recap out of history deduplication.
-      const news = otherNews.map((line, i) => (i ? otherNews[i - 1]?.startsWith(RECENT) ? "\n" : " " : "") + line).join("");
       return [
         parts.time + ". " + parts.where,
         parts.rules.length ? "Rules: " + parts.rules.join(" ") : prev?.rules ? "Rules: none listed." : "",
@@ -68,7 +65,7 @@ export function roomPrompts(world: World, view: WorldView, mind: SocietyModule) 
         things ? "Things: " + things + "." : prev?.things ? "Things: none." : "",
         holding ? "Holding: " + holding + "." : prev?.holding ? "Holding: none." : "",
         parts.reach.length ? "Reach: " + parts.reach.join(", ") + "." : prev?.reach ? "Reach: none listed." : "",
-        news ? "New: " + news : "",
+        otherNews.length ? "New: " + otherNews.join(" ") : "",
         parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : prev?.exits ? "Exits: none listed." : "",
         ...stanceLines,
       ].filter(Boolean).join("\n");

@@ -2,7 +2,7 @@ import { requiresBothHands } from "@noopolis/model";
 import { unpacking } from "./society-home-rooms.ts";
 import type { CognitionFeedEntry } from "./society-cognition-bridge.ts";
 import type { World } from "./society-world.ts";
-import { EXCLUSIVE, taskNotice, type HomeTask } from "./society-task-state.ts";
+import { EXCLUSIVE, type HomeTask } from "./society-task-state.ts";
 
 export type { HomeTask } from "./society-task-state.ts";
 export type HomeActionEvent = Omit<HomeTask, "startedSec"> & { kind: "home-action" };
@@ -127,7 +127,7 @@ export function observeTaskEnd(
       if (!eating && action !== "drink") onUse(agent, prop, action, taskId);
     }
     const note = status === "completed" ? "Finished" : "Stopped (" + reason + ")";
-    world.of(agent).notes.push(taskNotice(note, action, prop));
+    world.of(agent).notes.push(`${note}: ${action} ${action === "drink" ? "from" : "at"} the ${prop}.`);
     post({ kind: "home-action", agent, taskId, place, room: task.zone ?? room, prop, action, durationSec: 0 });
     onCognition(agent, { kind: "task", taskStatus: status, title: prop, text: note + " — " + action });
   };

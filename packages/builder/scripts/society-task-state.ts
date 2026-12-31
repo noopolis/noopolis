@@ -20,10 +20,6 @@ export interface HomeTask {
 
 export { EXCLUSIVE };
 
-export function taskNotice(note: string, action: string, prop: string) {
-  return `${note}: ${action} ${action === "drink" ? "from" : "at"} the ${prop}.`;
-}
-
 /** An observer can see occupied equipment in the same room, without seeing another person's plan. */
 export function visibleWork(active: ReadonlyMap<string, HomeTask>, id: string, place: string | undefined, room: string | undefined,
   nameOf: (who: string) => string, now: number) {
