@@ -31,7 +31,7 @@ describe("the streets of the Romans", () => {
   });
   it("give nobody the two heads whose hair is one smooth cap", () => {
     const seen = new Set(Array.from({ length: 400 }, (_, i) => romanOf("citizen", i % headsFor("citizen").count, i % TINTS, [.1, .2, .3, .4]).person.id));
-    expect(seen.size).toBe(10); for (const id of ["roman-toga-8", "roman-toga-11"]) expect(seen).not.toContain(id);
+    expect(seen.size).toBe(8); for (const id of ["roman-toga-2", "roman-toga-5", "roman-toga-8", "roman-toga-11"]) expect(seen).not.toContain(id);
   });
   it("know how much lower than their seat a stone step is", () => {
     const on = (step?: number): BodyTraffic => item("crowd.1", false, { posture: "seated", rest: { kind: "chair", step } } as never), low = (step?: number): number | undefined => split("tunica-poor", on(step)).figures[0]!.low;

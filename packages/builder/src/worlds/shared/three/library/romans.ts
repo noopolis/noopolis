@@ -11,8 +11,8 @@ import type { LibraryPerson, Triple } from "./pack.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
 import type { Puppet } from "./puppet.ts";
 
-/** Wool as it grows and the dyes of the time, linear: never pure white. */
-const WOOL = { undyed: [.37, .30, .205], pale: [.53, .475, .375], cream: [.47, .405, .295], ochre: [.33, .19, .065], brown: [.13, .078, .045], umber: [.075, .048, .032], grey: [.085, .08, .075], madder: [.21, .05, .033], woad: [.075, .105, .15], purple: [.085, .012, .05], crimson: [.135, .024, .018], teal: [.022, .068, .088], wet: [.05, .042, .032] } as const satisfies Record<string, Triple>;
+/** Wool as it grows and the dyes of the time, linear: never pure white. Russet is madder on dark wool, for the thin edges: a lighter red glows there in the sun. */
+const WOOL = { undyed: [.37, .30, .205], pale: [.53, .475, .375], cream: [.47, .405, .295], ochre: [.33, .19, .065], brown: [.13, .078, .045], umber: [.075, .048, .032], grey: [.085, .08, .075], madder: [.21, .05, .033], russet: [.115, .034, .024], woad: [.075, .105, .15], purple: [.085, .012, .05], crimson: [.135, .024, .018], teal: [.022, .068, .088], wet: [.05, .042, .032] } as const satisfies Record<string, Triple>;
 type Wool = keyof typeof WOOL;
 /** The body, the main cloth and the second one: stripe, trim or mantle. */
 interface Look { readonly body: string; readonly upper: readonly Wool[]; readonly lower?: readonly Wool[]; readonly young?: boolean }
@@ -21,12 +21,12 @@ export const ROMANS = {
   knight: { body: "toga", upper: ["pale", "cream"], lower: ["pale"] },
   citizen: { body: "toga", upper: ["cream", "undyed", "cream", "pale", "undyed"], lower: ["pale"] },
   elder: { body: "elder", upper: ["ochre", "madder", "undyed", "woad"], lower: ["umber"] },
-  belted: { body: "belted", upper: ["undyed", "brown", "grey", "ochre"], lower: ["umber", "madder"] },
+  belted: { body: "belted", upper: ["undyed", "brown", "grey", "ochre"], lower: ["umber", "russet"] },
   poor: { body: "belted", upper: ["brown", "grey", "umber", "brown", "undyed"], lower: ["umber"] },
   worker: { body: "work", upper: ["grey", "brown", "umber"] },
   matron: { body: "palla", upper: ["cream"], lower: ["umber", "undyed"] },
   dyed: { body: "palla", upper: ["pale", "undyed"], lower: ["madder", "woad", "ochre"] },
-  dress: { body: "dress", upper: ["undyed", "cream", "ochre"], lower: ["woad", "madder"] },
+  dress: { body: "dress", upper: ["undyed", "cream", "ochre"], lower: ["woad", "russet"] },
   rower: { body: "work", upper: ["undyed", "brown", "undyed", "umber", "ochre"] },
   mate: { body: "belted", upper: ["undyed", "cream", "brown"], lower: ["umber"] },
   corinthian: { body: "belted", upper: ["crimson"], lower: ["umber"] },
@@ -35,14 +35,14 @@ export const ROMANS = {
   soakedrower: { body: "work", upper: ["wet"] },
   murmillo: { body: "belted", upper: ["undyed", "cream", "ochre"], lower: ["umber"] },
   thraex: { body: "belted", upper: ["madder", "madder", "woad"], lower: ["umber"] },
-  player: { body: "belted", upper: ["ochre", "madder", "teal", "pale"], lower: ["madder", "ochre"] },
+  player: { body: "belted", upper: ["ochre", "madder", "teal", "pale"], lower: ["russet", "ochre"] },
   pallium: { body: "toga", upper: ["ochre", "madder", "woad", "cream"], lower: ["ochre", "madder", "woad", "cream"] },
-  boy: { body: "belted", upper: ["cream", "undyed", "ochre", "brown"], lower: ["umber", "madder"], young: true },
-  girl: { body: "dress", upper: ["cream", "undyed", "ochre", "madder"], lower: ["woad", "madder"], young: true },
+  boy: { body: "belted", upper: ["cream", "undyed", "ochre", "brown"], lower: ["umber", "russet"], young: true },
+  girl: { body: "dress", upper: ["cream", "undyed", "ochre", "madder"], lower: ["woad", "russet"], young: true },
   linen: { body: "belted", upper: ["pale"], lower: ["pale"] },
-  chiton: { body: "belted", upper: ["pale", "cream", "undyed", "ochre"], lower: ["madder", "woad", "umber"] },
+  chiton: { body: "belted", upper: ["pale", "cream", "undyed", "ochre"], lower: ["russet", "woad", "umber"] },
   exomis: { body: "work", upper: ["undyed", "brown", "umber", "grey"] },
-  peplos: { body: "dress", upper: ["pale", "cream", "ochre", "madder"], lower: ["woad", "madder", "umber"] },
+  peplos: { body: "dress", upper: ["pale", "cream", "ochre", "madder"], lower: ["woad", "russet", "umber"] },
   himation: { body: "palla", upper: ["pale", "cream"], lower: ["ochre", "woad", "umber"] },
 } as const satisfies Record<string, Look>;
 export type RomanLook = keyof typeof ROMANS;
@@ -58,8 +58,8 @@ const LIVE = 210;
 export const armsOf = (fleet: number): Choice => ({ person: { id: `roman-arms-${fleet + 1}` } as LibraryPerson, carry: "none", size: 1, offset: 0, inks: PLAIN });
 
 let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false, holds = false;
-/** Two heads whose hair is one smooth cap: nobody wears them, near by it looks like rubber. */
-const CAPS: readonly string[] = ["roman-toga-8", "roman-toga-11"];
+/** Heads whose hair is one smooth cap: nobody wears them, near by it looks like rubber. */
+const CAPS: readonly string[] = ["roman-toga-2", "roman-toga-5", "roman-toga-8", "roman-toga-11"];
 /** The heads of a body, once the file is in: of grown people, or of the children made of them. */
 const headsOf = ({ body, young = false }: Look): readonly LibraryPerson[] => library!.data.persons.filter(({ id, kind }) => id.startsWith(`roman-${body}-`) && !CAPS.includes(id) && kind.includes("c") === young);
 
