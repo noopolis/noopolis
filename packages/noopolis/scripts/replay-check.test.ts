@@ -14,11 +14,12 @@ const settings = { startMinute: 300, beatTicks: 1, historyWakes: 4, actionFormat
 const command = { agent: "anne", tick: 0, kind: "verb", round: 1, verb: "wait", params: {} };
 const lines = [command, { ...command, agent: "ben" }].map(x => JSON.stringify(x) + "\n").join("");
 
-async function example(t: TestContext, count = 1, patch: { room?: string; scene?: number; events?: string; seed?: string } = {}) {
+async function example(t: TestContext, count = 1, patch: { room?: string; scene?: number; events?: string; seed?: string; policy?: string } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "replay-check-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const comparison = comparisonInputs({ id: projectId, n: patch.scene ?? 0 }, settings);
-  const model = { source: "endpoint", model: "local", actionFormat: "schema-v1" } as const;
+  const policy = patch.policy ? { requestPolicy: patch.policy } : {};
+  const comparison = comparisonInputs({ id: projectId, n: patch.scene ?? 0 }, { ...settings, ...policy });
+  const model = { ...policy, source: "endpoint", model: "local", actionFormat: "schema-v1" } as const;
   await recordRun(dir, false, { projectId, comparison, simSecondsPerTick: 2, seed: patch.seed ?? "trial", model, createdAt: "local" },
     async append => {
       for (let tick = 0; tick < count; tick++)
@@ -93,4 +94,12 @@ test("show missing inputs and a changed schedule even if the observed words matc
   const missing = await compareRecordings(await example(t), await scheduled(15));
   expect(missing.actions.left.incomplete).toBe(2);
   expect(missing.actions.first?.sameWakeText).toBeNull();
+});
+
+test("controlled scheduling survives recording and cannot silently match an ordinary run", async t => {
+  const controlled = await example(t, 1, { policy: "serial-seeded-v1" });
+  const source = await replaySource(controlled);
+  expect(source.requestPolicy).toBe("serial-seeded-v1");
+  expect(source.key).not.toBe((await replaySource(await example(t))).key);
+  await expect(replaySource(await example(t, 1, { policy: "unknown" }))).rejects.toThrow("scheduling");
 });

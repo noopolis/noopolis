@@ -75,3 +75,48 @@ test("a listed plan in the live observer never includes names, device contents o
   expect(result.offers?.windows).toMatchObject([{ command: 1, activity: "make coffee", fullWindow: false, laterTicks: 0 }]);
   expect(JSON.stringify(result)).not.toMatch(/private|letter|anne|ben|purse/iu);
 });
+
+test("a controlled observation waits for the whole response and seeds only missing auxiliary draws", async () => {
+  const seen: string[] = [];
+  let release = () => {};
+  const api = observeChoices(8912, "local", async (_to, init) => {
+    seen.push(String(init?.body));
+    if (seen.length > 1) return ok();
+    return new Response(new ReadableStream({ start(controller) {
+      controller.enqueue(new TextEncoder().encode("first"));
+      release = () => controller.close();
+    } }), { status: 202, headers: { "x-demo": "original" } });
+  }, "seed");
+  const seeded = request("ben", "book", { response_format: undefined, seed: 11 });
+  const action = request("anne", "pen");
+  const first = api.send(url, seeded), second = api.send(url, action);
+  const third = api.send(url, request("anne", "book", { response_format: undefined, seed: undefined }));
+  await new Promise(resolve => setImmediate(resolve));
+  expect(seen).toEqual([seeded.body]);
+  release();
+  const [initial] = await Promise.all([first, second, third]);
+  expect(initial.status).toBe(202);
+  expect(initial.headers.get("x-demo")).toBe("original");
+  expect(await initial.text()).toBe("first");
+  expect(seen[1]).toBe(action.body);
+  expect(JSON.parse(seen[2] ?? "null")).toMatchObject({ seed: structuredActionSeed("seed/auxiliary", 2) });
+  const report = api.report([a], "seed", 1, 32, true);
+  expect(report).toMatchObject({ requests: 1, other: 2, failed: 0,
+    scheduling: { policy: "serial-seeded-v1", maxPending: 3, auxiliary: 2, assigned: 1 } });
+  expect(JSON.stringify(report)).not.toContain("private response");
+  expect(() => api.report([a], "different", 1, 32, false)).toThrow("seed");
+});
+
+test("a failed local call releases the queue and a missing body draw is never filled in", async () => {
+  let calls = 0;
+  const api = observeChoices(8912, "local", async () => {
+    if (++calls === 1) throw Error("local failure");
+    return new Response(null, { status: 204 });
+  }, "seed");
+  const attempt = api.send(url, request("ben", "book"));
+  const after = api.send(url, request("anne", "pen"));
+  await expect(attempt).rejects.toThrow("local failure");
+  expect((await after).status).toBe(204);
+  await expect(api.send(url, request("anne", "pen", { seed: undefined }))).rejects.toThrow("body seed");
+  expect(calls).toBe(2);
+});

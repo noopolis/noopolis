@@ -15,8 +15,9 @@ export async function replaySource(dir: string, limit?: number, frame?: (line: s
     throw Error("Replay needs a sealed headless recording of structured endpoint decisions.");
   const key = matchedKey(manifest), ticks = limit ?? manifest.ticks, step = manifest.simSecondsPerTick;
   const { worldEvents } = await readObservations(dir, manifest, ticks * step, frame);
-  const temperature = manifest.model.actionTemperature;
-  return { dir, key, ticks, step, worldEvents, seed: manifest.seed, model: manifest.model.model,
+  const temperature = manifest.model.actionTemperature, policy = manifest.model.requestPolicy;
+  if (policy !== undefined && policy !== "serial-seeded-v1") throw Error("Unknown request scheduling policy.");
+  return { dir, key, ticks, step, ...(policy && { requestPolicy: "serial-seeded-v1" as const }), worldEvents, seed: manifest.seed, model: manifest.model.model,
     temperature: typeof temperature === "number" ? temperature : undefined, complete: ticks === manifest.ticks };
 }
 

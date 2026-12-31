@@ -11,19 +11,20 @@ import { replayFlags, runner, textFlag } from "./replay-session.ts";
 async function observe() {
   const { positionals: [target, ...extra], values } = parseArgs({ allowPositionals: true, options: {
     ...replayFlags, "local-port": textFlag, digest: textFlag, model: textFlag, seed: textFlag, out: textFlag,
-    "sim-seconds-per-tick": textFlag, "action-temperature": textFlag, choices: { type: "boolean" },
+    "sim-seconds-per-tick": textFlag, "action-temperature": textFlag, choices: { type: "boolean" }, "serial-seeded": { type: "boolean" },
   } });
-  const { "engine-root": engine, "local-port": port, digest, choices, ...settings } = values;
+  const { "engine-root": engine, "local-port": port, digest, choices, "serial-seeded": serial, ...settings } = values;
   const { model, out, seed, ticks } = settings;
   if (!target || extra.length || !port || !/^\d+$/u.test(port) || !digest || !model || !out || !seed || !ticks)
-    throw Error("Usage: pnpm eval:observe PROJECT --out NEW_RUN --seed SEED --ticks N --local-port PORT --model NAME --digest SHA256 [--choices] [--engine-root CHECKOUT] [mind and clock options]");
+    throw Error("Usage: pnpm eval:observe PROJECT --out NEW_RUN --seed SEED --ticks N --local-port PORT --model NAME --digest SHA256 [--choices] [--serial-seeded] [--engine-root CHECKOUT] [mind and clock options]");
   const local = localDecisions(Number(port), model, digest);
   const args = parseRunArgs([target, "--structured-actions", "--endpoint", "http://127.0.0.1:" + Number(port) + "/v1",
     ...Object.entries(settings).flatMap(([k, v]) => ["--" + k, v])]);
   if (args.model.kind !== "endpoint") throw Error("Expected an endpoint.");
-  const options = { ...args, model: { ...args.model, apiKey: "" }, caller: "noopolis-eval" };
-  const run = await runner(engine);
-  const original = globalThis.fetch, api = observeChoices(Number(port), model);
+  const requestPolicy = serial ? "serial-seeded-v1" as const : undefined;
+  const options = { ...args, ...(requestPolicy && { requestPolicy }), model: { ...args.model, apiKey: "" }, caller: "noopolis-eval" };
+  const run = await runner(engine, requestPolicy);
+  const original = globalThis.fetch, api = observeChoices(Number(port), model, original, serial ? seed : undefined);
   await local.verify();
   const execute = async () => {
     try {
@@ -34,7 +35,7 @@ async function observe() {
   const { outDir, usage } = await execute();
   await local.verify();
   const source = await replaySource(outDir);
-  if (source.seed !== seed || source.model !== model || source.ticks !== args.ticks) throw Error("Run does not match the observation.");
+  if (source.requestPolicy !== requestPolicy || source.seed !== seed || source.model !== model || source.ticks !== args.ticks) throw Error("Run does not match the observation.");
   const result = api.report(source.worldEvents, seed, source.step, source.ticks, Boolean(choices));
   // Early structured runners counted purposes before adding per-response detail.
   if (result.requests !== (usage.byPurpose.body ?? 0) || (usage.bodyResponses && result.requests !== usage.bodyResponses.total)

@@ -49,7 +49,11 @@ export interface HeadlessUsageSummary {
   providerWaitMs?: number;
 }
 
+// The observer controls transport. Advertise support so it can reject an
+// older checkout before starting a trial with indistinguishable settings.
+export const observationPolicy = "serial-seeded-v1";
 export interface HeadlessOptions {
+  requestPolicy?: typeof observationPolicy;
   target: string;
   ticks?: number;
   days?: number;
@@ -259,6 +263,7 @@ async function execute(options: HeadlessOptions) {
   const model = runModel(options.model, seed, options);
   const format = model.source === "endpoint" && model.structuredActions ? {
     actionFormat: "schema-v1",
+    ...(options.requestPolicy && { requestPolicy: options.requestPolicy }),
     ...(model.structuredActions.temperature !== undefined && { actionTemperature: model.structuredActions.temperature }),
   } : {};
   const waitStats = () => model.source === "endpoint" && model.providerWait?.reservedMs ? { providerWaitMs: model.providerWait.reservedMs } : {};

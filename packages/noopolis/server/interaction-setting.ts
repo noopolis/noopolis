@@ -52,7 +52,7 @@ const fingerprint = (input: unknown) => createHash("sha256").update(JSON.stringi
 /** Capture the inputs before the simulation can mutate them. The public manifest contains only hashes.
  * Do not include the provider object, request headers, run path, creation date or wall-clock retry budget. */
 export function comparisonInputs<T extends { id: string }>(project: T, settings: {
-  startMinute: number; beatTicks: number; historyWakes?: number; actionFormat?: string; actionTemperature?: number; simLatencyMs: number; councilMode: string; mindConfig: object;
+  startMinute: number; beatTicks: number; historyWakes?: number; requestPolicy?: string; actionFormat?: string; actionTemperature?: number; simLatencyMs: number; councilMode: string; mindConfig: object;
 }) {
   const { actionTemperature, ...other } = settings;
   const fixedSettingsSha256 = fingerprint(other);

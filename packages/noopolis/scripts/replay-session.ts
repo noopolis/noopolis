@@ -10,12 +10,13 @@ import { checkReplay, replaySource } from "./replay-check.ts";
 
 // Only the person running the command can select an installed checkout.
 // Never resolve executable code from the manifest or project.
-export async function runner(root: string | undefined) {
+export async function runner(root: string | undefined, requestPolicy?: string) {
   if (root === undefined) return (await import("../server/headless-run.ts")).runHeadlessSociety;
   if (!root.trim()) throw Error("Expected the root of a trusted, installed checkout.");
   const entry = resolve(root, "packages/noopolis/server/headless-run.ts");
   const api: unknown = await import(pathToFileURL(entry).href);
   if (!objectRow(api) || typeof api.runHeadlessSociety !== "function") throw Error("Missing headless runner.");
+  if (requestPolicy && api.observationPolicy !== requestPolicy) throw Error("This checkout cannot record the requested scheduling policy.");
   return api.runHeadlessSociety as typeof import("../server/headless-run.ts").runHeadlessSociety;
 }
 
@@ -39,9 +40,9 @@ export async function reconstruct(run: string, target: string, engine: string | 
   const original = globalThis.fetch;
   try {
     globalThis.fetch = endpoint.send;
-    const runHeadlessSociety = await runner(engine);
+    const runHeadlessSociety = await runner(engine, source.requestPolicy);
     const outDir = join(scratch, "reconstruction");
-    await runHeadlessSociety({ ...args, seed: source.seed, simSecondsPerTick: source.step, simLatencyMs: args.simLatencyMs ?? 0,
+    await runHeadlessSociety({ ...args, ...(source.requestPolicy && { requestPolicy: source.requestPolicy }), seed: source.seed, simSecondsPerTick: source.step, simLatencyMs: args.simLatencyMs ?? 0,
       ticks: source.ticks, outDir, model: { kind: "endpoint", baseUrl: offlineEndpoint, apiKey: "", model: source.model,
         structuredActions: true, ...(source.temperature !== undefined && { actionTemperature: source.temperature }) } });
     const decisions = endpoint.verify();
