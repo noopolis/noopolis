@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
-import type { TileStats } from "../three/index.ts";
-import { mergeUploadTileStats } from "./scene-painter.ts";
+import { test, vi } from "vitest";
+import { eyeCamera } from "../layout/index.ts";
+import { cityMesh, type SceneFrame, type TileStats } from "../three/index.ts";
+import { loadSceneInSteps, mergeUploadTileStats, scenePainter } from "./scene-painter.ts";
 
 const baseStats = (extra: Partial<TileStats> = {}): TileStats => ({
   resident: 9,
@@ -32,4 +33,44 @@ test("idle renderer leaves backdrop stats unchanged", () => {
   const stats = baseStats({ pending: 1, asyncOnly: true });
   assert.equal(mergeUploadTileStats(stats, false, false), stats);
   assert.equal(mergeUploadTileStats(null, true, true), null);
+});
+
+const upload = vi.fn<(vertices: Float32Array) => void>();
+const paint = vi.fn<(frame: SceneFrame) => void>();
+vi.mock("../three/index.ts", async (original) => ({
+  ...await original<typeof import("../three/index.ts")>(),
+  sceneRenderer: () => ({ use: () => true, upload, paint, dispose() {} }),
+}));
+
+test("opening and painting a scene share packed vertices, including models first seen during a draw", () => {
+  const box = () => {
+    const mesh = cityMesh();
+    mesh.figure("door");
+    mesh.box(.123456789, 0, 0, 2, 1, 3, "#937b54");
+    return mesh;
+  };
+  const expected = new Float32Array(box().vertices), mesh = box(), model = box(), edited = box();
+  edited.vertices[0] = 12;
+  const painter = scenePainter({} as HTMLCanvasElement);
+  try {
+    const opening = loadSceneInSteps(painter, undefined, mesh);
+    while (!opening.next().done) { /* finish the opening */ }
+    const packed = mesh.packedVertices;
+    assert.deepEqual(packed, expected);
+    assert.equal(upload.mock.calls[0]?.[0], packed);
+    const camera = eyeCamera([0, 5, 9], 0, .44, 52, 120, 80);
+    const standIns = [{ mesh: model, version: 1 }, { mesh: edited, version: 2 }];
+    for (let i = 0; i < 2; i++) {
+      painter.paint({ mesh, camera, ratio: 1, standIns });
+      const frame = paint.mock.lastCall?.[0];
+      assert.equal(mesh.packedVertices, packed);
+      assert.equal(frame?.base?.vertices, packed);
+      assert.deepEqual(frame?.base?.spans, [[0, mesh.vertexCount]]);
+      assert.deepEqual(model.packedVertices, expected);
+      assert.equal(frame?.layers[0]?.vertices, model.packedVertices);
+      assert.equal(frame?.layers[1]?.vertices[0], 12);
+    }
+    assert.deepEqual(mesh.figures, box().figures);
+    assert.deepEqual(mesh.vertices, box().vertices);
+  } finally { painter.dispose(); }
 });
