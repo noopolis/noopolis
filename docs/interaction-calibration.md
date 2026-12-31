@@ -350,3 +350,25 @@ A second implementation walked room histories independently and matched the line
 The length control sorted the original millisecond onsets before rounding. The wording reader previously rounded before sorting. Two lines by one person could then become neighbors even if another person spoke between them. [The source adapter](../packages/model/scripts/interaction-controls/sources.ts) now sorts both views by recorded onset and keeps annotation order at exact ties. With the same room treatment the two views agree on all 20 counts, both before and after joining. Raw contributions still have integer-second starts.
 
 For the older wording convention use `pnpm --silent eval:exchanges --reserved --annotation-ties`. It reproduced every result field on all 20 recordings before this correction. It gives 11 qualifying triples out of 59,737 instead of 11 out of 59,717 and 18 out of 70,506 after joining instead of 18 out of 70,503. The earlier two-offer control had 56,769 inserted examples. The corrected order has 56,751. The natural matches and personal offers in that control are unchanged. Earlier reports preserve the measurements made at the time. Re-run `eval:requests`, `eval:question-access`, `eval:details`, `eval:speech-places`, `eval:reuse` and `eval:wording` with `--reserved` to use original onset order.
+
+### What someone offers to fetch
+
+The [English wording check](../packages/model/src/measure/proposed-pickups.ts) is a screen for first-person retrieval offers. The *grab* column counts that verb in a narrow future construction, including idioms. The *named* column covers more verbs but requires an apparent object. Neither count is a count of promises fulfilled. The observer links item phrases to actual takes, shelf picks, ledger purchases and explicit take refusals in the next five minutes. It shows partial windows. It never substitutes an item in the speaker's opening inventory for a subsequent pickup. Multiple proposals can share the same receipt.
+
+Freeze the wording check at `f5fefc1d8`. The [reading protocol](interaction-replay.md#plans-to-fetch-something) used 40 possible retrievals and 20 other future lines in each of two samples. The first came from 12 structured development runs. The second used an older pool of 63 recordings and eight original comparisons and excluded any wording seen in the development pool after case, spacing and punctuation normalization. Two new readers saw the second sample in opposite orders. They saw no actions, model names or automatic labels.
+
+| Sample | Both yes | Both no | Disagreement | Detected yes / missed | Correct no / false hit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Development | 38 | 21 | 1 | 38 / 0 | 21 / 0 |
+| Other recordings | 36 | 24 | 0 | 35 / 1 | 23 / 1 |
+
+One reader found *a mate* ambiguous. In the second sample *fresh air* triggered the rule and *find the butter* did not. Both readers interpreted the latter as retrieval in context. These are line judgments, not item-by-item labels. The readers share a model family. Enriching for particular future constructions favors the detector. A full pass also found fragments such as *some* and *ours* counted as objects. Read the original lines before drawing conclusions about a person.
+
+Run `pnpm --silent eval:exchanges --reserved` to reproduce these [CHiME-6](https://www.chimechallenge.org/datasets/chime6) wording counts. All prior fields reproduced on the 20 dinners. No individual human transcript, speech recording or inferred transfer is included here.
+
+| Reference | Segments | Grab | Named | Joined contributions | Grab after joining | Named after joining |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ten development dinners | 41,245 | 6 | 16 | 34,682 | 6 | 15 |
+| Ten other dinners | 46,367 | 7 | 11 | 37,636 | 7 | 12 |
+
+Eight of 20 dinners contain the grab cue. At most two lines per complete six- or ten-minute window had it, both before and after joining. There were 483 and 286 such windows respectively. For comparison, the four reserved Qwen recordings had 6, 32, 12 and 28 hits out of 534 lines combined. The four Llama recordings of those settings had none in 113 lines. Higher temperature alone did not remove the pattern in the Qwen pilot. Language, task, morning versus dinner, household count, transcription and turn segmentation all differ. Do not turn the dinner rate into a quota or treat a model without the cue as more realistic.

@@ -1,3 +1,4 @@
+import { pickupCounts } from "../../src/measure/proposed-pickups.ts";
 import { futureCounts } from "../../src/measure/future-sequences.ts";
 import { sharedWorkCounts } from "../../src/measure/shared-work.ts";
 import { ownWorkCounts, type WorkRule } from "../../src/measure/repeated-work.ts";
@@ -74,6 +75,7 @@ function clips(lines: readonly ContextLine[], seconds: number) {
     const pool = (rows: readonly ContextLine[]) => rows.map(l => ({ ...l, room: "dinner" }));
     const all = pool(window), joined = pool(joinedContributions(window));
     return { lines: window.length, eligible, opportunities, spans, hits: rows.length,
+      pickups: pickupCounts(all), joinedPickups: pickupCounts(joined),
       several: severalCounts(all), joinedSeveral: severalCounts(joined),
       firstPerson: firstPersonCounts(all), joinedFirstPerson: firstPersonCounts(joined),
       sameWork: firstPersonCounts(all, "work"), joinedWork: firstPersonCounts(joined, "work"),
@@ -289,11 +291,16 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, futureSequences: testFutureSequences(lines), sharedWork: otherFutures(lines), own: ownFutures(lines), actionPhrase: ownFutures(lines, "phrase"), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
+  const pickups = { raw: pickupCounts(lines), joined: pickupCounts(joinedContributions(lines)) };
+  return { id, visible, phrases, pickups, futureSequences: testFutureSequences(lines), sharedWork: otherFutures(lines), own: ownFutures(lines), actionPhrase: ownFutures(lines, "phrase"), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
     several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" }, "annotation-ties": { type: "boolean" } } });
+assert.deepEqual(pickupCounts([
+  { text: "I’ll grab the blue bag." }, { text: "I will get dressed." }, { text: "Let's pick up the mail." },
+  { text: "I'm going to get the book and the pens." }, { text: "I'll check the supplies." },
+]), { lines: 5, grab: 1, named: 2, items: 3 });
 const results = [];
 for (const additional of [false, true]) {
   const dinners: ReturnType<typeof check>[] = [];
