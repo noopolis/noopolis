@@ -8,6 +8,7 @@ import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem,
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
+import { paceHandling } from "./society-handling-pace.ts";
 import { modelSource, roomWindow, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
@@ -141,7 +142,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
     const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
-    const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run, () => step.round);
+    const body = paceHandling(mind, run, world, spec.id, source.stream(spec) ?? mind.streamSimple);
+    const stream = watch(body, { purpose: "body", agent: spec.id }, run, () => step.round);
     const verbs = verbTools({
       mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),

@@ -80,7 +80,7 @@ export interface StateEvent {
 }
 
 export type WakeTiming = { source: "signal"; lateSec: number } |
-  { source: "initial" | "routine" | "waiting" | "visitor" | "checkout" | "pause"; delaySec: number; lateSec: number };
+  { source: "initial" | "routine" | "waiting" | "visitor" | "checkout" | "pause" | "handling"; delaySec: number; lateSec: number };
 
 export interface SenseEvent {
   timing?: WakeTiming;
