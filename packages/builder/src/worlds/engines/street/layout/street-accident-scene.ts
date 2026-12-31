@@ -215,7 +215,7 @@ export function accidentScene(
         const restAt = restCars[i]!, aside = restAt.heading - lh;
         const sz = roadVehicleSize(car.mode);
         departUnits.push({
-          id: car.id, kind: "car1", routeIndex: car.route, startDist: stop(car, i),
+          id: car.id, kind: "car1", routeIndex: car.route, startDist: stop(car, i), gone: run(t - leave, i ? 7 : 5.5) / U,
           mode: car.mode, scale: scale * (damage.body.nose - damage.body.tail) / sz.length,
           offset: [restAt.at[0]! - lx, restAt.at[2]! - lz, Math.atan2(Math.sin(aside), Math.cos(aside))], paceMps: i ? 7.2 : 5.5, lengthM: sz.length, widthM: sz.width,
           damage: { crashId: a.seed, pose: restPose, body: bodies[i]!, dents, right: view.driveSide === "left", },
@@ -274,7 +274,7 @@ export function accidentScene(
     if (t >= 14 && t < POLICE && (!police || police.d < triD - 4 / U)) onLane("response/triangle/" + a.seed, "signal", first.route, triD, false, 0, 0, { tow: { kind: "triangle" } });
     if (police && drivers) gates.push(...serviceGate(police, roadBodies(drivers, a.at)));
     if (police) {
-      if (policeGoes && drivers) departUnits.push({ id: policeId, kind: "police", routeIndex: first.route, startDist: police.d, offset: beside(police), mode: "drive", scale, paceMps: 8.2, lengthM: 4.7, widthM: 1.9, ...policeCrew, response: { model: city + "-police", siren: false, flash: null } });
+      if (policeGoes && drivers) departUnits.push({ id: policeId, kind: "police", routeIndex: first.route, startDist: police.d, gone: run(t - policeLeave, 8) / U, offset: beside(police), mode: "drive", scale, paceMps: 8.2, lengthM: 4.7, widthM: 1.9, ...policeCrew, response: { model: city + "-police", siren: false, flash: null } });
       if (!isDepartOwned(drivers, policeId) && !(policeGoes && drivers)) {
         const d = police.d + run(t - policeLeave, policeGoes ? 8 : 0) / U, { lat, slope } = lanePose(police.lane, d);
         onLane(policeId, "drive", first.route, d, police.moving || policeGoes, lat, slope, {
@@ -291,7 +291,7 @@ export function accidentScene(
       if (towGoes && drivers) {
         const restCar0: CrashAppearance = { pose: { ...crashPose(made, 0, made.rest), blink: false }, body: bodies[0]!, dents: made.cars[0]!.wreck, right: view.driveSide === "left", driver: "gone" };
         departUnits.push({
-          id: towId, kind: "tow", routeIndex: first.route, startDist, ...(startDist === tow.d && { offset: beside(tow) }), mode: "van", scale, paceMps: 6.2, lengthM: 9.0, widthM: 2.3,
+          id: towId, kind: "tow", routeIndex: first.route, startDist, gone: run(t - (alone ? RELEASE + 3 : TOW), 5.5) / U, ...(startDist === tow.d && { offset: beside(tow) }), mode: "van", scale, paceMps: 6.2, lengthM: 9.0, widthM: 2.3,
           tow: { ...towGearBase, amber: true, loaded: !alone, reach: 0, height: alone ? 0 : .96 },
           ...(!alone && { cargo: { id: first.id, mode: first.mode, scale: scale * (bodies[0]!.nose - bodies[0]!.tail) / roadVehicleSize(first.mode).length, damage: restCar0 } }),
         });

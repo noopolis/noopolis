@@ -19,6 +19,8 @@ export interface DepartUnitSpec {
   readonly kind: "police" | "tow" | "car1";
   readonly routeIndex: number;
   readonly startDist: number;
+  /** How far the clock says it has driven since it set off. */
+  readonly gone: number;
   readonly mode: string;
   readonly scale: number;
   readonly paceMps: number;
@@ -148,6 +150,7 @@ export function enterAccidentDepart(
 ): void {
   const state = stateOf(drivers);
   if (firstStep && roadTick <= state.lastTick + 1e-6) resetAccidentDepart(drivers);
+  const jumped = state.lastTick === -Infinity;
   state.lastTick = roadTick;
   const dm = metres(1) * scale, stops = stopping(drivers, view, signals, roadTick, tickSeconds, scale);
 
@@ -175,27 +178,33 @@ export function enterAccidentDepart(
     if (state.units.has(spec.id) || state.finished.has(spec.id)) continue;
     const route = view.routes[spec.routeIndex];
     if (!route || spec.startDist < 0 || spec.startDist >= route.length - 0.5) continue;
+    // After a jump of the clock a vehicle is already on its way, or gone.
+    const begin = jumped ? spec.startDist + spec.gone : spec.startDist;
+    if (begin >= route.length - 0.5) {
+      for (const id of [spec.id, spec.cargo?.id]) if (id) { drivers.drop(id); state.finished.add(id); }
+      continue;
+    }
     const at = (d: number) => sampleRoadRoute(route, d, view.driveSide, scale);
     const pace = (spec.paceMps / 8.8) * 5.24 * scale;
     const long = spec.lengthM * dm, wide = spec.widthM * dm;
     const red = stops(route, long, at);
-    const drive: Drive = { id: spec.id, place: spec.startDist, length: route.length, pace, routeIdx: spec.routeIndex, long, wide, metre: dm, tickSeconds, open: true, at, red };
+    const drive: Drive = { id: spec.id, place: begin, length: route.length, pace, routeIdx: spec.routeIndex, long, wide, metre: dm, tickSeconds, open: true, at, red };
     // At high fast-forward (60x), sim seconds outpace roadTick; clear an earlier car1 if tow would spawn on top of it.
     if (spec.kind === "tow") {
       for (const [uid, u] of state.units) {
         if (u.spec.kind !== "car1" || u.spec.routeIndex !== spec.routeIndex) continue;
-        if (Math.abs(u.lastDist - spec.startDist) < (u.long + long) * 0.75) {
+        if (Math.abs(u.lastDist - begin) < (u.long + long) * 0.75) {
           u.done = true; drivers.drop(uid); state.finished.add(uid);
           hideFlowCar(drivers, uid, u.route, view.driveSide, scale, tickSeconds);
           state.units.delete(uid);
         }
       }
     }
-    const spot = at(spec.startDist);
+    const spot = at(begin);
     if (drivers.has(spec.id)) drivers.drop(spec.id);
     drivers.hideOverlapping(spot[0], spot[2], spot[3], long, wide, 0.1 * dm);
-    drivers.enter(drive, spec.startDist, false, 0, true);
-    state.units.set(spec.id, { spec, route, pace, long, wide, at, lastDist: spec.startDist, beside: 0, seenAt: spec.startDist, swerve: 0, shownAt: spec.startDist, shownSec: Infinity, done: false });
+    drivers.enter(drive, begin, false, 0, true);
+    state.units.set(spec.id, { spec, route, pace, long, wide, at, lastDist: begin, beside: 0, seenAt: begin, swerve: 0, shownAt: begin, shownSec: Infinity, done: false });
   }
 }
 
