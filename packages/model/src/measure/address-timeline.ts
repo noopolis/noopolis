@@ -19,6 +19,11 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + " · " + r.turns.filter(t => t.opening).length + " agreement openings"
       + " · " + r.shown.filter(x => x !== null).length + "/" + r.shown.length + " clear lines shown before the next speaker"
       + " · " + r.attempts.length + " physical attempts by participants between turns, " + r.attempts.filter(a => !a.ok).length + " refused")),
+    ...audit.actions.personalTransfers.rows.map(r => pair({ earlier: r.t, t: r.t },
+      r.agent + " · transfer to " + (r.party || "unknown recipient") + " · ledger event " + (r.seq ?? "unknown")
+      + (r.previous === null ? "" : " · same payment again after event " + r.previous)
+      + (r.afterCheck ? " · immediately after checking the balance" : "")
+      + (r.command === null ? " · no verified matching command" : " · command " + r.command))),
     ...audit.actions.immediateRetries.refusals.map(r => pair(r,
       r.agent + " · same refusal · " + r.verb + " with unchanged arguments · events " + r.first + " and " + r.next)),
     ...repeatedWork.rows.map(r => work(r, "brief")),

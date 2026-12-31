@@ -256,3 +256,36 @@ Lucía took the card at 09:24:07. Three seconds later Tomás received both the t
 A separate test reproduced an inconsistency in the [checkout choices](../packages/builder/scripts/society-shop-browse.ts). They used to list debit and cash for every nonempty basket and omit credit. Of 173 prompts showing those two options, 163 also showed the unpaid basket and its owner's holdings. All 163 listed both cash and a debit card. The other ten lack that comparison in the same prompt. These observations cannot show that changing payment choices would have altered this run.
 
 The displayed and constrained methods now use the shopper's current items, including transfers that have actually completed. There is no advance lookup of balance or credit. A declined attempt stays possible. A test transfers the last card after a basket is filled, leaves the unpaid total visible, tries credit at a zero limit and then pays in cash. A second test submits a successful credit payment through the same action format and verifies the basket and receipt against the ledger.
+
+## Action choices on Llama, seed 01
+
+**Test the change on the two reserved seeds. Keep the payment risk open.** This development pair ran for six minutes. The original build was V82 (`67b751401`), the revised V83 (`fbdbfa1b7`). Both readers with activity preferred V83 at moderate confidence. The two reading speech alone split at low confidence, both selecting the first recording shown. With the first known receipt of each line marked, two additional readers preferred V83 at moderate confidence. All 40 cited excerpts matched their source times. This is still just one pair.
+
+| Observation | V82 | V83 |
+| --- | ---: | ---: |
+| Calls with explicit commands / reflection calls | 150 / 2 | 135 / 3 |
+| Decisions / empty decisions / waits | 113 / 0 / 12 | 101 / 0 / 12 |
+| Spoken lines / up to three words | 7 / 0 | 7 / 0 |
+| Clear / partial best receipt | 4 / 3 | 3 / 4 |
+| Refusals / identical repeat refusals | 5 / 2 | 4 / 1 |
+| Repeated open offers / same balance checks | 2 / 1 | 0 / 0 |
+| Transfers posted to other people | 0 | 1 |
+
+There were no blank responses or empty speech results. Every command matched the run receipt and all five reflections completed. The two runs still fail the listener check. The counter in the open-offer row is a consequence of the change. It is not evidence by itself that an interaction improved.
+
+- **09:20** Neither has local speech. Bruno begins boiling water. No unexplained empty decision.
+- **09:21** Both have a busy kitchen and quiet reading. Inés checks the fridge. Mara and Julián read. Still no local speech.
+- **09:22** Vale asks about the bathroom. At 09:22:45 Lucía checks her balance. At her next choice in that same second, the prior observations still agree. With the old choices she checks again. With the revised choices she sends 50 to Inés. It posts. The earlier local speech shows no request for the money. The recording cannot establish a private reason.
+- **09:23** In V82 Lucía says the coffee is nearly done 12 seconds into a 90-second boil and interrupts it. In V83 Tomás asks Inés about shopping. She gets the line and waits for the kettle.
+- **09:24** In V82 Lucía announces a fridge check. In V83 Inés receives only part of Tomás's snack question. She heads to the kitchen three seconds after the question and checks the fridge 20 seconds later. This sequence is compatible with a response. Her reason is unknown.
+- **09:25** In V82 Lucía repeats her announcement after 46 seconds while Alma does a fridge check. Martín offers his phone, tries twice more, and Bruno takes it four seconds after the original offer. In V83 Vale starts a ten-second approach to the bathroom 13 seconds after Bruno starts leaving. Tomás offers hot water to Inés, sets it down and leaves in the same second. Her late greeting addresses neither question.
+
+The activity judgments correctly identified the coffee and grocery problems. They also illustrate two blind spots. The control's attempted repeats accompany a genuine handoff. In the preferred clip the bank transfer is real, but Lucía's announced look out the window never happens. Her last input was at 09:22:45. She is awake in the living room with no recorded task or movement through the cutoff 195 seconds later. This turn included two other commands, so the existing [single-command pause check](../packages/model/src/measure/conversation-pauses.ts) excludes it. Investigate mixed decisions separately. Neither a silent interval nor a transfer proves a mistake.
+
+### Which payments happened?
+
+The [transfer check](../packages/model/src/measure/personal-transfers.ts) separates explicit requests from postings. It matches the agent, time, device, amount and result, checks command order and decision boundaries, and uses the credited account recorded by the world. It does not infer identity from an alias. Count wage payouts, store payments and physical cash separately. A pair of postings with the same sender, recipient, sum and recorded time deserves inspection. There is no inference about motive or time within a tick.
+
+Through the first 87 runs there were 12 explicit transfer commands. Three were refused. Nine matched postings, eight of 50 and one of 10. Three immediately followed a same-device balance check. One pair posted twice in a single decision, Julián to Mara at 09:23:40 in the V80 Llama seed 03 run. The postings occurred in the Llama comparisons. A separate pass over the raw ledger matched senders, recipients, sums, times and immediately preceding checks. The revised observer view shows nine payments once each and preserves both postings by Julián. Previously it also printed the tool acknowledgement for each payment. Keep the earlier panels and judgments as originally shown.
+
+For seeds 06 and 07 retain the paired ten-minute plan above. Review money and extended pauses after mixed decisions in addition to the fixed panels. Require both seeds to support a behavioral benefit before treating the development preference as replicated. An unprompted payment or another missed reply can outweigh any reduction in redundant selections.

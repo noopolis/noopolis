@@ -1,3 +1,4 @@
+import { personalTransfers } from "./personal-transfers.ts";
 import { spokenAccessRows } from "./spoken-access.ts";
 import { indoorApproaches } from "./indoor-approaches.ts";
 import { bodyCoverage } from "./body-intervals.ts";
@@ -161,6 +162,16 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     lines.push({ participants: [e.agent, e.to, e.from].filter(Boolean), t: e.t, seq: e.seq, place: e.place,
       text: `${e.clock} [${where}] *${e.agent} ${description}*` });
   }
+  // The transfer log and the successful tool result name one posting.
+  // An unpaired command or a refusal stays visible.
+  if (slice.observableOnly) {
+    for (const r of personalTransfers(trace).rows) {
+      if (r.command === null) continue;
+      const ledger = trace.action.find(a => a.seq === r.seq);
+      const result = trace.action.find(a => a.seq === r.command);
+      if (ledger && result && inWindow(ledger.t, ledger.place)) reported.add(result);
+    }
+  }
   const picksBySlot = new Map<string, { t: number; seq: number; place: string; section: string; agent: string; item: string; reserved: boolean; qty: number; total: number }>();
   for (const a of trace.action) {
     if (!inWindow(a.t, a.place) || reported.has(a)) continue;
@@ -177,6 +188,11 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     else if (a.verb === "return-item" || a.verb === "abandon-basket") {
       const change = a.verb === "return-item" ? "returns " + (a.reserved ? "reserved " : "") + a.item + " from the basket" : "leaves the unpaid basket behind";
       lines.push({ participants: [a.agent], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}] *${a.agent} ${change}*` });
+    }
+    else if (a.verb === "bank" && a.transfer) {
+      const where = [a.place, area(a.room, a.spot)].filter(Boolean).join("/");
+      lines.push({ participants: [a.agent, a.transfer.party].filter(Boolean), t: a.t, seq: order, place: a.place,
+        text: `${a.clock} [${where}] *${a.agent} transfers $${a.amount} to ${a.transfer.party || "unknown recipient"}*` });
     }
     else if (a.verb === "bank") lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
     else if (!a.ok) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + area(a.room, a.spot) : ""}] *${failedAttempt(a)}*` });

@@ -316,12 +316,12 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       action.push({ t: seconds, seq, clock, agent, verb: kind, place: evPlace, room: evRoom, spot: evSpot, item: str(ev.item),
         ...(typeof ev.reserved === "boolean" && { reserved: ev.reserved }), ok: true, result: kind, section: evSpot, to: "", amount: 0, inspectedBeforePick: false });
     } else if (kind === "bank" && agent) {
-      const actName = str(ev.action);
-      const inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
+      const actName = str(ev.action), inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
       action.push({
         t: seconds, seq, clock, agent, verb: "bank", place: evPlace, room: evRoom, spot: evSpot,
         ...(/^pay basket\b/i.test(actName) && { checkout: { ...counterNotice(ev.counter), id: str(ev.payment), method: str(ev.from), party: str(ev.party),
           structured: Array.isArray(ev.goods), priced: ev.basketVersion === 1 || ev.basketVersion === 2, marks: ev.basketVersion === 2 } }),
+        ...(ev.to === "person" && /^transfer\b/iu.test(actName) && { transfer: { party: str(ev.party), device: str(ev.thing) } }),
         ok: true, result: actName, item: str(ev.item), section: evSpot, to: str(ev.to),
         amount: finite(ev.sum) ? ev.sum : 0, inspectedBeforePick: inspected,
       });
