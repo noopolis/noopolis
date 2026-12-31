@@ -7,6 +7,9 @@ import type { LibraryPerson, PeopleData } from "./pack.ts";
 
 export type Carry = "none" | "bag" | "case" | "stick" | "back";
 
+/** How high the Romans sit over their soles, metres. */
+export const ROMAN_SEAT = .41;
+
 /** The library person somebody is, as they wear it (choice.ts). */
 export interface Choice {
   readonly person: LibraryPerson;
@@ -38,6 +41,8 @@ export interface Figure {
   stride: number;
   /** Lit as a body in a room (1) instead of the street (0). */
   room: number;
+  /** A Roman on a step lower than their seat: by how much, metres. */
+  low?: number;
   /** How far a rider leans to their right with the bike, radians. */
   lean?: number;
   /** A child: with a body of their own (child.ts). */

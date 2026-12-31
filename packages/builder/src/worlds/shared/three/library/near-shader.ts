@@ -2,7 +2,7 @@
 // single strands. A strand is a line on the head; it is widened here across the view, never thinner than a pixel.
 
 export const nearChunk = `uniform vec2 nearSpan; uniform vec2 seatSpan; uniform float strandPixel; uniform vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
-in vec3 personPart; in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; in vec4 strand; in vec4 seat;
+in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; in vec4 strand; in vec4 seat;
 flat out int vKind; out vec4 vStrand; out vec4 vWide;
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
 // A corner at rest. Who sits has their clothes as they fell over the lap; on the way up they run into the standing ones.

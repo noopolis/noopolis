@@ -5,6 +5,7 @@ import { lightChunk } from "../light-chunks.ts";
 import { personLightChunk } from "../person-light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "../shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "../sun-chunks.ts";
+import { ROMAN_SEAT } from "./frame.ts";
 import { nearChunk, nearFragmentChunk, nearShadowChunk } from "./near-shader.ts";
 import { FRAMES_ACROSS, MOTION_WIDTH, SHAPE_WIDTH } from "./pack.ts";
 
@@ -14,6 +15,7 @@ in vec4 personAt;    // place, world units a metre
 in vec4 personTurn;  // the way ahead on the ground, four times the room and the lean to the right, size against life
 in vec4 personNow;   // two frames, the way between, how much of the frames before is left
 in vec4 personThen;  // two frames, the way between, the bone a thing hangs on
+in vec3 personPart;  // the first corner or minus the first texel of a seated size (pack.ts), how many, the size of a thing or how much too low a seat is
 void bone(float frame,int j,out vec4 q,out vec3 t){
   int f=int(frame);
   ivec2 p=ivec2((f%${FRAMES_ACROSS})*${MOTION_WIDTH / FRAMES_ACROSS}+j*2,f/${FRAMES_ACROSS});
@@ -48,15 +50,20 @@ vec3 placed(vec3 p){
   float lean=personTurn.z-4.*roomOf(); if(lean!=0.) p.xy=vec2(p.x*cos(lean)-p.y*sin(lean),p.x*sin(lean)+p.y*cos(lean));
   return vec3(p.x*personTurn.y+p.z*personTurn.x,p.y,-p.x*personTurn.x+p.z*personTurn.y);
 }
+// On a step lower than a seat the shins reach ahead, until the soles stand on the step below.
+void stretched(inout vec3 p){
+  float under=${ROMAN_SEAT}-p.y,low=personThen.w>0. ? 0. : personPart.z/${ROMAN_SEAT}; if(low<=0.||under<=0.) return;
+  p.y+=under*low; p.z+=under*min(.5,sqrt(low*(2.-low)));
+}
 void body(vec3 p,vec3 n,ivec4 joints,vec4 weights,out vec3 P,out vec3 N){
   vec3 a,b; P=N=vec3(0.);
   for(int i=0;i<4;i++) if(weights[i]>0.){ posed(joints[i],p,n,a,b); P+=a*weights[i]; N+=b*weights[i]; }
+  stretched(P);
   P=personAt.xyz+placed(P)*personAt.w*personTurn.w; N=normalize(placed(N));
 }`;
 
 /** `seats`: also reads the largest seated size, whose corners lend everything but their place from the standing ones (pack.ts). */
 const farChunk = (seats: boolean): string => `uniform highp usampler2D shapeMap; uniform vec2 shapeSpan;
-in vec3 personPart;  // the first corner or minus the first texel of a seated size (pack.ts), how many, the size of a thing
 vec4 bytes(uint v){ return vec4(v&255u,v>>8&255u,v>>16&255u,v>>24); }
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
 uvec4 shapeAt(int i){ return texelFetch(shapeMap,ivec2(i%${SHAPE_WIDTH},i/${SHAPE_WIDTH}),0); }
@@ -203,7 +210,8 @@ ${whole ? `  vec3 foot=vec3(0.,.03,.02); vec2 reach=vec2(.30,.26); vDark=.65;` :
   vec3 foot=spotFoot<.5 ? L : R; float far=smoothstep(1.02,1.6,personTurn.w);
   foot=mix(foot,vec3(0.,.03,.02),far);
   vec2 reach=mix(vec2(.13,.21),vec2(.30,.26),far); vDark=(1.-smoothstep(.03,.16,foot.y))*mix(.5,.36+.1*(1.-spotFoot),far);`}
-  vec3 P=personAt.xyz+placed(vec3(foot.x+corner.x*reach.x,0.,foot.z+corner.y*reach.y))*personAt.w*personTurn.w; P.y+=.006;
+  vec3 at=vec3(foot.x+corner.x*reach.x,0.,foot.z+corner.y*reach.y); stretched(at);
+  vec3 P=personAt.xyz+placed(at)*personAt.w*personTurn.w; P.y+=.006;
   vAt=corner;
   gl_Position=projectionMatrix*vec4(P,1.);
   ${eyeDepth}

@@ -9,12 +9,10 @@ import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
 import { loadedPeople } from "./gate.ts";
-import type { Act, Figure, Library, Ride } from "./frame.ts";
+import { ROMAN_SEAT, type Act, type Figure, type Library, type Ride } from "./frame.ts";
 
 /** The seat of the library's sitting motion, metres over its floor. */
 const SEAT = .45;
-/** How much lower the Romans sit (romans.ts), metres. */
-const LOWER = .04;
 /** How high a desk with a keyboard stands over its seat, metres, for the library's typing motion; a school desk is higher. */
 const DESK = .27, REACH = .05;
 const INDOORS = 4;
@@ -72,8 +70,9 @@ function rider(item: BodyTraffic, r: RobotBody & Pick<SeatedRider, "id" | "at" |
   return { id: r.id, x: x - across * aside, y: ground + high * Math.cos(lean), z: z + ahead * aside, ahead, across, unit, act, stride: item.travel ?? 0, room: 0, lean };
 }
 
-function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress): Figure {
-  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; return f; }
+/** `step`: how far under a stone seat the tread for the feet lies, world units. */
+function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress, step?: number): Figure {
+  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents); if (f.act === "sit" || f.act === "type") { f.y += (SEAT - ROMAN_SEAT) * f.unit; if (step !== undefined) f.low = Math.max(0, ROMAN_SEAT - step / f.unit); } return f; }
   if (!f.id.includes(".")) f.profile = looks?.profile?.(f.id);
   return f;
 }
@@ -86,7 +85,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     const ride = item.model === undefined ? undefined : rides[item.model];
     if (body && body.posture !== "riding" && !(item.indoors && body.look?.child) && dresses(body, body.id, looks, dress) && item.standsOn === undefined && !((item.roomLight ?? 0) & 1)) {
       // A named agent melts into the mark of the map: past the middle of it only the mark is left.
-      if (body.id!.includes(".") || (item.alpha ?? 1) > .5) figures.push(named(walker(item, body, unit), looks, dress));
+      if (body.id!.includes(".") || (item.alpha ?? 1) > .5) figures.push(named(walker(item, body, unit), looks, dress, body.rest?.step));
       continue;
     }
     // Until the file of a bike is in, its rider is the body of the whole.
@@ -134,7 +133,7 @@ export function roomFigures<O extends Opened>(overlay: O | undefined, looks: Liv
       if (alpha <= .5) continue;
       const seated = body.posture === "seated", unit = unitOfBodies(body.scale), [x = 0, y = 0, z = 0] = body.at;
       figures.push(named({ id: body.id, x, y: seated ? y + robotSeatHeight * body.scale - SEAT * unit : y, z, ahead: Math.cos(body.heading), across: Math.sin(body.heading),
-        unit, act: seated ? seatedAct(body.rest, unit) : actOf(false, body.rest?.act), stride: 0, room: 1 }, looks, dress));
+        unit, act: seated ? seatedAct(body.rest, unit) : actOf(false, body.rest?.act), stride: 0, room: 1 }, looks, dress, body.rest?.step));
     }
     return gone.size > (before?.size ?? 0) ? { ...layer, hidden: gone } : layer;
   });
