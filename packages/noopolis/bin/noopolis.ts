@@ -181,6 +181,8 @@ async function run(argv: string[]): Promise<number> {
       const pct = (usage.cacheHitRate * 100).toFixed(1);
       process.stdout.write(`Calls: ${usage.calls} | Tokens: in=${usage.inputTokens} out=${usage.outputTokens} cacheRead=${usage.cacheReadTokens} (${pct}%)\n`);
     }
+    const replies = usage.bodyResponses;
+    if (replies.total) process.stdout.write(`Body responses: ${replies.total} | Tools ${replies.tools} (empty say ${replies.emptySay}) | Text only ${replies.textOnly} | Blank ${replies.blank} | Unknown ${replies.unknown}\n`);
     if (usage.providerWaitMs) process.stdout.write(`Provider holds: ${usage.providerWaitMs}ms\n`);
     if (privateDir) process.stdout.write(`Private: ${privateDir}\n`);
     return 0;

@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, vi } from "vitest";
+import { main } from "../bin/noopolis.ts";
+import { bodyResponses } from "./body-responses.ts";
+import { auditBehavior } from "@noopolis/model";
+import { readBehaviorRun } from "./headless-eval.ts";
+
+test("count blank completions, free text and tools separately without saving the replies", () => {
+  const counter = bodyResponses();
+  const body = { purpose: "body", reply: "", calls: [] };
+  counter.observe({ ...body, purpose: "deliberation" });
+  counter.observe({ ...body, purpose: "talk", reply: "aside" });
+  counter.observe({ ...body, reply: " \n\t" });
+  counter.observe({ ...body, reply: "malformed or possibly closing text" });
+  counter.observe({ ...body, calls: [{ name: "wait", arguments: {} }] });
+  counter.observe({ ...body, reply: "thought", calls: [{ name: "say", arguments: { text: "okay" } }] });
+  counter.observe({ ...body, calls: [{ name: "say", arguments: { text: " " } }, { name: "say" }] });
+  counter.observe({ ...body, calls: [{ name: "say", arguments: { text: 12 } }] });
+  counter.observe({ purpose: "body" });
+  counter.observe({ purpose: "body", calls: [] });
+  assert.deepEqual(counter.counts, { total: 8, tools: 4, emptySay: 2, blank: 1, textOnly: 1, unknown: 2 });
+});
+
+test("count blank and malformed responses both before any action and after a successful read", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "body-responses-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  let sent = 0, choices = 0, afterRead = 0;
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    const data = JSON.parse(String(init?.body)) as { response_format?: object; messages: { content: string }[] };
+    if (!data.response_format) return Response.json({ choices: [{ message: { content: "private bystander" } }] });
+    sent++;
+    const result = data.messages.at(-1)?.content.includes("You tried read");
+    const content = result ? [null, "malformed choice"][afterRead++] : [null, "malformed choice",
+      '{"name":"read","arguments":{}}', '{"name":"read","arguments":{}}'][choices++];
+    return Response.json({ choices: [{ message: { content: content === undefined ? '{"name":"wait","arguments":{}}' : content } }] });
+  });
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  t.onTestFinished(() => { stdout.mockRestore(); request.mockRestore(); });
+  const out = join(dir, "run");
+  const code = await main(["run", "society/scene-covid-couple", "--out", out, "--endpoint", "https://example.invalid/v1",
+    "--start-minute", "560", "--ticks", "50", "--sim-seconds-per-tick", "1", "--llm-agents", "all", "--seed", "responses-test",
+    "--model", "mock", "--structured-actions", "--deliberation", "s1"]);
+  assert.equal(code, 0);
+  assert.ok(sent > 6);
+  assert.equal(afterRead, 2);
+  const lines = stdout.mock.calls.map(([s]) => String(s)).join("");
+  assert.ok(!lines.includes("private bystander") && !lines.includes("malformed choice"));
+  assert.ok(lines.includes(`Body responses: ${sent} | Tools ${sent - 4} (empty say 0) | Text only 2 | Blank 2 | Unknown 0`), lines);
+  const { trace } = await readBehaviorRun(out);
+  assert.ok(trace.action.some(a => a.verb === "wait" && a.ok));
+  const audit = auditBehavior(trace);
+  assert.equal(trace.action.filter(a => a.verb === "read" && a.ok).length, 2);
+  assert.deepEqual(audit.decisions.unresolved.map(d => d.outcome).sort(), ["empty", "no-action"]);
+  assert.equal(sent - audit.decisions.total, 2);
+}, 30000);

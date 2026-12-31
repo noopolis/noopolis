@@ -23,6 +23,7 @@ import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
 import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { formatWorldFrameLine } from "./composed-staging.ts";
 import { comparisonInputs } from "./interaction-setting.ts";
+import { bodyResponses } from "./body-responses.ts";
 import { runLedgers } from "./headless-ledger.ts";
 import { recordRun } from "./headless-artifacts.ts";
 
@@ -38,6 +39,7 @@ export interface HeadlessUsageSummary {
   cacheHitRate: number;
   totalMs: number;
   byPurpose: Record<string, number>;
+  bodyResponses: ReturnType<typeof bodyResponses>["counts"];
   /** The simulated latency per call and the ticks it held minds back, when a run asks for it. */
   latencyMs?: number;
   latencyTicks?: number;
@@ -250,8 +252,13 @@ async function execute(options: HeadlessOptions) {
   const comparison = comparisonInputs(project, { ...format, startMinute: input.settings.startMinute, beatTicks, councilMode, simLatencyMs,
     ...(options.model.kind === "endpoint" && { historyWakes: options.historyWakes ?? 16 }), mindConfig: options.mindConfig ?? {} });
   const info = { comparison, projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model, ...format } };
-  const byPurpose: Record<string, number> = {};
+  const byPurpose: Record<string, number> = {}, replies = bodyResponses();
   let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0, latencyTicks = 0;
+  const usage = (): HeadlessUsageSummary => ({
+    ...waitStats(), calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+    cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
+    totalMs: Math.round(totalMs), byPurpose, bodyResponses: replies.counts, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
+  });
   const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append, emit) => {
     const session = await openSession(settings, input);
     const observe = observations(project, input), indoors = indoorRecorder(project);
@@ -295,6 +302,7 @@ async function execute(options: HeadlessOptions) {
           if (!call) break;
           checkedCalls++;
           callCount++;
+          replies.observe(call);
           const purpose = typeof call.purpose === "string" ? call.purpose : "unknown";
           byPurpose[purpose] = (byPurpose[purpose] ?? 0) + 1;
           if (typeof call.ms === "number" && Number.isFinite(call.ms)) totalMs += call.ms;
@@ -333,25 +341,15 @@ async function execute(options: HeadlessOptions) {
       const privateFiles = society.privateCaptureFiles();
       const councilsFile = privateFiles.find((file) => file.path === "organization/private/noopolis/councils.jsonl");
       if (councilsFile) measure.ingestCouncils(councilsFile.text);
-      const usageSummary: HeadlessUsageSummary = {
-        ...waitStats(), calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
-        cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
-        totalMs: Math.round(totalMs), byPurpose, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
-      };
       files.push(
         ...privateFiles,
         { path: "organization/private/noopolis/measure-private.json", text: JSON.stringify(measure.snapshot(), null, 2) + "\n" },
-        { path: USAGE_RECORD, text: JSON.stringify(usageSummary, null, 2) + "\n" },
+        { path: USAGE_RECORD, text: JSON.stringify(usage(), null, 2) + "\n" },
       );
     }
     return files;
   });
-  const usage: HeadlessUsageSummary = {
-    ...waitStats(), calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
-    cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
-    totalMs: Math.round(totalMs), byPurpose, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
-  };
-  return { ...recorded, usage };
+  return { ...recorded, usage: usage() };
 }
 
 // Mneme banks are module-scoped. Keep overlapping callers from resetting a running society's memory.

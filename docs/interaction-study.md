@@ -29,6 +29,12 @@ Select an underlined time to compare the previous body frame with the event tick
 | Matching actions in two homes | Shared events, start time, default durations and comparisons after shifting one household's clock |
 | A clean score | Whether the relevant situation occurred and the required evidence exists |
 
+### Count a model response separately from the person's decision
+
+Save the `noopolis run` console summary with the recording. Its **Body responses** line counts the replies the agent runtime received after parsing. Each counts once, even if a reply requests several tools. A deliberate wait counts as a tool, and a request to say something empty is a subset of replies with tools. A reply without calls or nonblank text counts as blank. Text alone can be malformed or an ordinary closing remark. An incomplete observer record counts as unknown. These counts exclude local skipped completions, HTTP retries and separate calls such as private reflections.
+
+For example, after a successful `read` the model might return nothing. There is a recorded action for that decision and a blank response. In the [controlled run](../packages/noopolis/server/body-responses.test.ts) there are two blanks and two text-only replies. Only the two before any action give unresolved decisions. Never infer a blank count from the number of decisions, tokens or refused commands. The aggregate in `usage.bodyResponses` is also in the private usage summary when private capture was already requested. Public replays omit the observer record, so earlier recordings alone cannot supply these counts.
+
 ## Check the evaluator first
 
 ```sh
