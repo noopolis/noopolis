@@ -1,9 +1,9 @@
 import { simulationSource, type SimWorld, type Society } from "@noopolis/model";
 import { parse } from "yaml";
-import type { NormalizedLiveFrame } from "../../../core/index.ts";
+import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
-import { coupleFlat, modernHome, nearHome, pilotHome, preloadHome } from "./street-home-range.ts";
+import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -65,7 +65,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
     if (previous !== beds || day !== previousDay) planFloor(beds, day);
     if (!plans.length) { delete cut.flat; return; }
     const fixtures = cut.inside?.fixtures ?? [];
-    const residents = pilotHome(project, cut.id);
+    const residents = realHome(project, cut.id);
     near = nearHome(cut, camera, lockdown || residents, near);
     const preload = near || preloadHome(cut, camera, lockdown || residents);
     const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);

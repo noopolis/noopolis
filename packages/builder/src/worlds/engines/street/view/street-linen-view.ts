@@ -1,7 +1,7 @@
 import type { Society } from "@noopolis/model";
-import { renderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { realHome, renderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SceneCamera, streetLocator } from "../../../shared/layout/index.ts";
-import { coupleFlat, modernHome, nearHome, pilotHome, preloadHome } from "./street-home-range.ts";
+import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -17,7 +17,7 @@ export function linenView(project: Society, schedule: ReturnType<typeof streetLo
           if (cut) delete cut.flat;
           return;
         }
-        const lockdown = coupleFlat(project), residents = pilotHome(project, cut.id);
+        const lockdown = coupleFlat(project), residents = realHome(project, cut.id);
         const near = nearHome(cut, camera, lockdown || residents, false), preload = near || preloadHome(cut, camera, lockdown || residents);
         if (!preload) {
           cut.flat = { beds: [], fixtures: [], near: false };

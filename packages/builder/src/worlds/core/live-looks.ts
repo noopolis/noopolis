@@ -6,7 +6,12 @@ import { profileLooks, type ProfileLook } from "./live-presentation.ts";
 import { renderLook } from "./look.ts";
 import { skins } from "./skins.ts";
 
-type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer">>;
+type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer" | "worldLayout">>;
+
+const realHomes = new Set(["home-becker", "home-hoffmann", "home-yilmaz"]);
+/** A home whose residents are cast as one family of library bodies. Goes by layout and place, never by a project id or a display name. */
+export const realHome = (project: Pick<Society, "worldLayout">, home?: string): boolean =>
+  project.worldLayout === "berlin" && !!home && realHomes.has(home);
 
 /** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
 export type LiveLooks = BodyLookOf & {
@@ -15,7 +20,7 @@ export type LiveLooks = BodyLookOf & {
   character?: (id: string) => string | undefined;
   // Whether an agent is a child, by their age or place in the household.
   child?: (id: string) => boolean;
-  // Ordered ids of everyone living in the same household as `id`, when the project defines households.
+  // Ordered ids of everyone living with `id` in one of the `realHome`s; elsewhere everybody is chosen alone.
   household?: (id: string) => readonly string[] | undefined;
   // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
   custom?: (id: string) => CustomLook | undefined;
@@ -58,9 +63,8 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
       worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
       custom = new Map(project.people.flatMap((p) => { const look = customLook(p); return look ? [[p.id, look] as const] : []; }));
       const homes = new Map<string, string[]>();
-      const homeIds = new Set((project.teams ?? []).filter((t) => t.groupType === "Household" || t.id.startsWith("home-")).map((t) => t.id));
       for (const p of project.people) {
-        const homeId = p.teamIds?.find((id) => homeIds.has(id));
+        const homeId = p.teamIds?.find((id) => realHome(project, id));
         if (!homeId) continue;
         let list = homes.get(homeId);
         if (!list) homes.set(homeId, list = []);

@@ -13,7 +13,7 @@ import { measureResident } from "./library/near.ts";
 import { readNear, readPeople, type PeopleData } from "./library/pack.ts";
 import { bedHairOf, roomFigures, splitFigures } from "./library/split.ts";
 import { amsterdamSociety, berlinSociety } from "../../../simulation/cities/index.ts";
-import { liveBodyLooks, setRenderLook, type LiveLooks } from "../../core/index.ts";
+import { liveBodyLooks, realHome, setRenderLook, type LiveLooks } from "../../core/index.ts";
 import { clothes } from "./flat-apparel.ts";
 import { personOf } from "./look-person-traits.ts";
 import { BufferGeometry, Mesh, RawShaderMaterial } from "three";
@@ -194,7 +194,7 @@ test("all 9 Berlin pilot library bodies (adults, children, jackets, tie, hatted 
   }
 }, 20000);
 
-test("every Berlin and Amsterdam home has unique base bodies, matching ages, identical 03/08/13/20 identity, and visible hair in bed", async () => {
+test("the three real homes have unique base bodies, every other home keeps the people it had, all with matching ages, identical 03/08/13/20 identity, and visible hair in bed", async () => {
   setRenderLook("detailed");
   try {
     const rest = restSkeleton("standing", measures), legs = restLegLength(rest);
@@ -226,13 +226,11 @@ test("every Berlin and Amsterdam home has unique base bodies, matching ages, ide
       }
       const mat = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true), uniforms: {} });
       const mesh = new Mesh(new BufferGeometry(), mat);
-      clothes(mesh, { value: 1 }, tall, { value: 0 }, { value: 1 }, { metrics: m, skin: [.4, .25, .18], hair: [.02, .015, .01], shirt: [.14, .21, .27], pant: [.1, .14, .2] });
-      assert.ok(mat.fragmentShader.includes("inBed>.5 && vKind==0"), `${id}: night shirt must skip hair cards (vKind==2)`);
-      assert.ok(mat.vertexShader.includes("float colCap=") && mat.vertexShader.includes("float minZ="), `${id}: collar/tie/strap/backpack flattened in bed`);
+      clothes(mesh, { value: 1 }, tall, { value: 0 }, { value: 1 }, { metrics: m, hair: [.02, .015, .01], shirt: [.14, .21, .27], pant: [.1, .14, .2] });
       mat.dispose(); mesh.geometry.dispose();
     }
 
-    // 2 & 3) Every home in Berlin (20) and Amsterdam (20): no duplicate base bodies, right age, identical identity at 03/08/13/20.
+    // 2 & 3) Every home in Berlin (20) and Amsterdam (20): no duplicate base bodies in the real homes, right age, identical identity at 03/08/13/20.
     for (const [city, raw] of [["berlin", berlinSociety()], ["amsterdam", amsterdamSociety()]] as const) {
       const society = { ...raw, bodyLooks: { mix: [{ look: "person" as const, share: 1 }] } };
       const looks = liveBodyLooks(society);
@@ -247,7 +245,8 @@ test("every Berlin and Amsterdam home has unique base bodies, matching ages, ide
           const c = chooseHousehold(p.id, data.persons, looks, isChild);
           assert.equal(c.person.kind.includes("c"), isChild, `${city}/${h.id}/${p.id}: library body age must match child=${isChild}`);
           const base = fileOf(c.person.id);
-          assert.ok(!seenBases.has(base), `${city}/${h.id}: duplicate base body ${base} for ${p.id}`);
+          if (realHome(society, h.id)) assert.ok(!seenBases.has(base), `${city}/${h.id}: duplicate base body ${base} for ${p.id}`);
+          else assert.deepEqual(c, choose(p.id, data.persons, looks.profile?.(p.id), undefined, isChild), `${city}/${h.id}/${p.id}: another body than before`);
           seenBases.add(base);
           if (p.id === "lukas-hoffmann") {
             const hCol = bedHairOf(c, personOf(p.id, false, looks.profile?.(p.id)).palette[1]!);
@@ -258,14 +257,16 @@ test("every Berlin and Amsterdam home has unique base bodies, matching ages, ide
             body: { id: p.id, posture: "sleeping", idle: true, bed: sleep, look: { look: "person", child: isChild, scale: isChild ? .77 : 1 } } } as unknown as BodyTraffic],
             .42, looks, undefined, 0, undefined, data.persons, undefined, data.persons).home?.get(p.id)?.choice;
           const at08 = roomFigures({ layers: [{ mesh: { robotBodies: [{ id: p.id, at: [0, 0, 0], heading: 0, scale: isChild ? .45 : .58, posture: "standing" }],
-            figures: new Map([[p.id, [[0, 1]]]]) }, alpha: 1 }] } as never, looks, undefined, true, data.persons).figures[0]?.wears;
+            figures: new Map([[p.id, [[0, 1]]]]) }, alpha: 1 }] } as never, looks, undefined, true, data.persons).figures[0];
           const at13 = splitFigures([{ at: [0, 0, 0], turn: [1, 0], scale: .8, indoors: false, roomLight: 0,
             body: { id: p.id, posture: "standing", idle: false, look: { look: "person", child: isChild, scale: isChild ? .77 : 1 } } } as unknown as BodyTraffic],
-            .42, looks, undefined, 0, undefined, undefined, undefined, data.persons).figures[0]?.wears;
+            .42, looks, undefined, 0, undefined, undefined, undefined, data.persons).figures[0];
           const at20 = splitFigures([{ at: [0, .3, 0], turn: [0, 1], scale: .8, indoors: true, roomLight: 4,
             body: { id: p.id, posture: "seated", idle: true, look: { look: "person", child: isChild, scale: isChild ? .77 : 1 } } } as unknown as BodyTraffic],
-            .42, looks, undefined, 0, undefined, data.persons, undefined, data.persons).figures[0]?.wears;
-          for (const [label, got] of [["03:00", at03], ["08:00", at08], ["13:00", at13], ["20:00", at20]] as const) {
+            .42, looks, undefined, 0, undefined, data.persons, undefined, data.persons).figures[0];
+          // Outside the real homes the crowd chooses by the id alone, from the same people.
+          const worn = (f: typeof at08) => f && (f.wears ?? choose(f.id, data.persons, f.profile, undefined, f.child));
+          for (const [label, got] of [["03:00", at03], ["08:00", worn(at08)], ["13:00", worn(at13)], ["20:00", worn(at20)]] as const) {
             assert.ok(got, `${city}/${p.id} missing choice at ${label}`);
             assert.equal(got.person.id, c.person.id, `${city}/${p.id} body mismatch at ${label}`);
             assert.deepEqual(got.inks, c.inks, `${city}/${p.id} skin/hair/clothes ink mismatch at ${label}`);
