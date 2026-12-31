@@ -1,3 +1,4 @@
+import { channelTargets } from "./society-channels.ts";
 import { tillNotices } from "./society-counter-memory.ts";
 import { observedView, type WorldObservation } from "./society-observation.ts";
 import { staleSpeech } from "./society-walking-party.ts";
@@ -63,24 +64,23 @@ export interface SocietyOptions {
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export type { AgentHistory, BodyGo, Decision, HistoryMessage, WorldObservation };
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
-  const { agents, post } = options;
+  const { agents, post, networks = [] } = options;
   const sources = new Map<string, Promise<ModelSource>>();
-  const sourceOf = (run: RunModel): Promise<ModelSource> => {
-    let source = sources.get(run.ref);
-    if (!source) {
-      source = modelSource(mind, run, { agents, places: options.places, submitted: (id, text, match) => world.submitted(id, text, match), targets: (id) => world.targets(id) }, options.local);
-      sources.set(run.ref, source);
-    }
+  function sourceOf(run: RunModel) {
+    const existing = sources.get(run.ref);
+    if (existing) return existing;
+    const source = modelSource(mind, run, { agents, places: options.places, submitted: (id, text, match) => world.submitted(id, text, match),
+      targets: id => run.source === "endpoint" && run.structuredActions ? channelTargets(world, id, networks) : world.targets(id) }, options.local);
+    sources.set(run.ref, source);
     return source;
-  };
+  }
   const keys = [...Object.values(options.models), options.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
   const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
   const wakeAgent = (id: string, reason = "signal"): void => { autonomyRef.current?.wake(id, reason, Math.max(0, beat - 1)); };
-  const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, options.networks ?? [], (message) => {
+  const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, networks, (message) => {
     const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
     if (!stopped && !world.sleeping(message.agent)) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
   }, { onWake: w => { if (w.room !== roomOf(w.sender, w.recipient) || hasPhone(world, w.recipient)) wakeAgent(w.recipient, "a message"); }, handles: atNames(agents), tick: () => view.tick ?? 0 });
-  const networks = options.networks ?? [];
   const flight = inFlight();
   const transcript = (agent: string, place: string, text: string): void => {
     void flight.track(transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" })).catch(() => undefined);

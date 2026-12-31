@@ -93,22 +93,33 @@ export function decisionPrompt(tools: readonly DecisionTool[]): string {
 export function readDecision(text: string, tools: readonly DecisionTool[], strict = false): Decision | null {
   try {
     const parsed = JSON.parse(strict ? text : text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { name?: unknown; arguments?: unknown };
-    const tool = tools.find((item) => item.name === parsed.name);
     const args = parsed.arguments as Record<string, unknown> | undefined;
-    if (!tool || !args || typeof args !== "object") return null;
-    if (strict && (Array.isArray(args) || Object.keys(parsed).length !== 2 ||
-      Object.keys(args).some(k => !tool.fields.some(f => f.name === k)))) return null;
-    const values: Record<string, string> = {};
-    for (const field of tool.fields) {
-      if (field.optional && !Object.hasOwn(args, field.name)) continue;
-      const value = args[field.name];
-      const options = fieldOptions(field, values);
-      const pattern = fieldPattern(field, values);
-      if (typeof value !== "string" || (options && !options.includes(value)) || (pattern && !new RegExp(pattern, "u").test(value))) return null;
-      values[field.name] = value;
+    if (!args || typeof args !== "object") return null;
+    if (strict && (Array.isArray(args) || Object.keys(parsed).length !== 2)) return null;
+    // Strict JSON may list disjoint argument shapes for the same
+    // operation. A single complete variant must accept every field.
+    for (const tool of tools) {
+      if (tool.name !== parsed.name) continue;
+      if (strict && Object.keys(args).some(k => !tool.fields.some(f => f.name === k))) continue;
+      const values = readFields(tool, args);
+      if (values) return { name: tool.name, arguments: values };
+      if (!strict) break;
     }
-    return { name: tool.name, arguments: values };
+    return null;
   } catch { return null; }
+}
+
+function readFields(tool: DecisionTool, args: Record<string, unknown>) {
+  const values: Record<string, string> = {};
+  for (const field of tool.fields) {
+    if (field.optional && !Object.hasOwn(args, field.name)) continue;
+    const value = args[field.name];
+    const options = fieldOptions(field, values);
+    const pattern = fieldPattern(field, values);
+    if (typeof value !== "string" || (options && !options.includes(value)) || (pattern && !new RegExp(pattern, "u").test(value))) return null;
+    values[field.name] = value;
+  }
+  return values;
 }
 
 /** Continues the model's reply after `prefix`: `choose` must end on exactly one of `options`, `write` is free. */

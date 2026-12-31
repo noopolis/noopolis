@@ -183,7 +183,7 @@ it("links a second sender whose message arrived during another mailbox lookup", 
   expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 2, errors: [], unlinked: 0 });
 });
 
-it("runs a full exchange in the common live driver, including a turn while the other phone is still typing", async () => {
+it.each([false, true])("delivers both texts in the live driver and allows a turn while typing (structured %s)", async structured => {
   const requests: { model: string; body: string; tick: number }[] = [];
   const reply = "See you then.", typed = new Set<string>();
   let tick = 0;
@@ -194,13 +194,18 @@ it("runs a full exchange in the common live driver, including a turn while the o
     if (send) typed.add(model);
     const args = !send ? {} : model === "lucia" ? { to: "@diego", on: "phone", text: words }
       : { to: "@lucia", on: "phone", text: reply };
+    if (structured) {
+      const content = JSON.stringify({ name: send ? "say" : "wait", arguments: args });
+      return Response.json({ choices: [{ message: { role: "assistant", content } }] });
+    }
     return Response.json({ choices: [{ message: { role: "assistant", content: "", tool_calls: [
       { type: "function", id: "call" + requests.length, function: { name: send ? "say" : "wait", arguments: JSON.stringify(args) } },
     ] } }] });
   });
   const module = { ...mind, openBrowserMemory: (opts: Parameters<typeof mind.openBrowserMemory>[0]) =>
     mind.openBrowserMemory({ ...opts, ledger: "memory" }) };
-  const model = (id: string) => ({ source: "endpoint" as const, ref: id, provider: "local", model: id, baseUrl: "https://example.invalid", key: "" });
+  const model = (id: string) => ({ source: "endpoint" as const, ref: id, provider: "local", model: id, baseUrl: "https://example.invalid", key: "",
+    ...(structured && { structuredActions: { seed: "messages" } }) });
   const ids = ["lucia", "diego"];
   try {
     const run = await startSociety(module, {
@@ -220,6 +225,10 @@ it("runs a full exchange in the common live driver, including a turn while the o
       const worldEvents = (await run.files()).find(f => f.path === WORLD_RECORD)?.text ?? "";
       const trace = buildBehaviorTrace({ worldEvents, simSecondsPerTick: 1, durationSec: tick });
       const a = auditBehavior(trace);
+      if (structured) {
+        expect(requests.some(r => r.body.includes('"required":["on","to","text"]'))).toBe(true);
+        expect(trace.speech.some(s => s.kind !== "phone")).toBe(false);
+      }
       expect(a.texts.errors).toEqual([]);
       expect(a.texts.timing.drafts.map(r => r.status)).toEqual(["sent", "sent"]);
       expect(a.texts.records.map(r => r.status)).toEqual(["presented", "presented"]);

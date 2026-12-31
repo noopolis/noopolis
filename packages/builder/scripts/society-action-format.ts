@@ -1,3 +1,4 @@
+import { channelChoices } from "./society-channels.ts";
 import { recapHistory } from "./society-recap-history.ts";
 import type { InputWording } from "@noopolis/model";
 import { decisionMessages, type ChatMessage, type ChatTool } from "./chat-adapter.ts";
@@ -36,7 +37,8 @@ function observedHistory(messages: readonly ChatMessage[]): ChatMessage[] {
  * deliberation requests untouched. The world still executes each choice. */
 export function actionFormat(config: StructuredActions | undefined, tools: ChatTool[], messages: ChatMessage[], turn: number) {
   if (!config || !tools.some(t => t.function.name === "say") || !tools.some(t => t.function.name === "wait")) return;
-  const actions = decisionTools(tools, config.targets(), true).filter(a => !a.fields.some(f => !f.optional &&
+  const targets = config.targets();
+  const actions = decisionTools(tools, targets, true).flatMap(t => channelChoices(t, targets.fields["say.on"])).filter(a => !a.fields.some(f => !f.optional &&
     ((f.options?.length === 1 && f.options[0] === "none") || (f.by && !Object.keys(f.by.options).length))));
   if (!actions.some(a => a.name === "wait")) throw Error("The structured decision needs a voluntary wait action.");
   // Native use accepts free-form lengths. A constrained choice only has
