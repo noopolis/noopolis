@@ -21,6 +21,7 @@ export interface ModelCallFields {
   provider: string;
   model: string;
   asked: number;
+  round?: number;
   ms: number;
   tokens?: { input: number; output: number; total: number; cacheRead?: number; cacheWrite?: number };
   stop: string;
@@ -63,12 +64,13 @@ export function modelCallFields(who: ModelCallWho, run: RunModel, context: PiCon
 /** Wraps a run's stream functions so each call lands in the observer record once it finishes, or fails. */
 export function modelCalls(log: (kind: string, fields: Record<string, unknown>) => void, tick: () => number, now: () => number = () => performance.now()) {
   let count = 0;
-  return (stream: StreamFn, who: ModelCallWho, run: RunModel): StreamFn => (model, context, options) => {
+  return (stream: StreamFn, who: ModelCallWho, run: RunModel, bodyRound?: () => number): StreamFn => (model, context, options) => {
     count += 1;
     const call = "model-" + count, asked = tick(), started = now();
+    const round = who.purpose === "body" ? bodyRound?.() : undefined;
     const record = (done: unknown): void => {
       if (done && typeof done === "object" && (done as { skipped?: boolean }).skipped) return;
-      log("model", { ...modelCallFields(who, run, context as PiContext, done, call, asked, now() - started) });
+      log("model", { ...modelCallFields(who, run, context as PiContext, done, call, asked, now() - started), ...(round !== undefined && { round }) });
     };
     let out;
     try { out = stream(model, context, options); } catch (error) { record({ stopReason: "error", errorMessage: error instanceof Error ? error.message : String(error) }); throw error; }

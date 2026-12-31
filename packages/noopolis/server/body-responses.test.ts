@@ -90,5 +90,34 @@ test("an empty tool argument can fail before the world while the next choice sti
   assert.ok(commands.every(a => a.verb === "wait" && a.ok));
   assert.equal(audit.decisions.unresolved.length, 0);
   assert.ok(lines.includes(`Body responses: ${sent} | Tools ${sent} (empty say 1)`));
+  assert.ok(lines.includes(`Matched by round ${sent - 2} | Empty say without record 1`), lines);
   assert.ok(lines.includes(`Structured commands: requested ${sent} (blank argument 2) | Recorded ${sent - 2} | Matched ${sent - 2} | No record 2 | No request 0 | Unidentified 0`), lines);
+}, 30000);
+
+test("a same-tick retry can speak without turning the empty attempt into a second line", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "body-say-retry-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  let sent = 0, corrected = false;
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    const data = JSON.parse(String(init?.body)) as { response_format?: object; messages: { content: string }[] };
+    if (!data.response_format) return Response.json({ choices: [{ message: { content: "private" } }] });
+    const retry = !corrected && data.messages.some(m => m.content.includes("You tried say"));
+    const content = sent++ === 0 ? '{"name":"say","arguments":{"text":""}}'
+      : retry ? '{"name":"say","arguments":{"text":"Good morning."}}' : '{"name":"wait","arguments":{}}';
+    corrected ||= retry;
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  t.onTestFinished(() => { stdout.mockRestore(); request.mockRestore(); });
+  const out = join(dir, "run");
+  const code = await main(["run", "society/scene-covid-couple", "--out", out, "--endpoint", "https://example.invalid/v1",
+    "--start-minute", "560", "--ticks", "40", "--sim-seconds-per-tick", "1", "--llm-agents", "all", "--seed", "responses-test",
+    "--model", "mock", "--structured-actions", "--deliberation", "s1"]);
+  assert.equal(code, 0);
+  assert.equal(corrected, true);
+  const lines = stdout.mock.calls.map(([s]) => String(s)).join("");
+  assert.ok(lines.includes("Empty say without record 1 | Next round succeeded: say 1, other 0"), lines);
+  const { trace, run } = await readBehaviorRun(out);
+  assert.equal(run.structuredRounds?.extra, 1);
+  assert.deepEqual(trace.speech.filter(s => s.kind === "say").map(s => s.text), ["Good morning."]);
 }, 30000);
