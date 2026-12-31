@@ -112,3 +112,19 @@ Run `pnpm --silent eval:plans --reserved` for aggregate counts on the [CHiME-6 s
 Expanding “I'm gonna” and “I am gonna” added zero mapped lines. Joining consecutive segments by one speaker in one known room up to six seconds apart changed the possible counts from 50 to 49 and 36 to 36 in the four located dinners. All four had zero mapped lines either way. Keep the informal expansion as a sensitivity check.
 
 These are reused samples of English dinner conversation. They lack labels for intended work and physical completion. The counts expose a narrow task vocabulary and give no success rate for real or simulated promises. Keep the unmapped lines visible for human review.
+
+### Does the room support what was said?
+
+The ten-minute seed 06 comparison ran V86 and then V85. V85 recorded 224 commands in 171 decisions, 11 balance checks, four transfers, 16 spoken lines and one attempt to text. V86 recorded 188 commands in 142 decisions, 15 checks, zero transfers, ten spoken lines and one attempt to text. Neither had a missing command or a blank response. Both had two refused uses and a solo greeting at 09:23:22. In 163 and 148 comparable menus, respectively, every transfer list excluded four contacts.
+
+The first 146 events and 70 frames agree. After Inés checks her balance at 09:21:10, the next action on the same observation is either a transfer of 50 to Alma (V85) or another lookup (V86). Rosa sends 50 each to Alma and Diego at 09:28:53 in V85. Nico sends 50 to Mara at 09:29:49. The controller cannot infer why. Keep repeated lookups available and prevent duplicate posting to the same recipient within one decision.
+
+Both activity readers preferred V86 with moderate confidence. Both speech readers preferred V85 with low to moderate confidence, linking Diego's breakfast announcement to Lucía's offer nearly eight minutes earlier. The ballot checker verified 33 excerpts. The observed activity complicates that reading.
+
+- **09:29:17 in V85.** Alma had stopped heating food after 27 seconds and cooking after two. Lucía was 12 seconds into a 180-second cook when Diego announced breakfast. His same-tick observation included her task ID and remaining time. She left two seconds later. The record doesn't establish the starting stock of prepared food.
+- **09:29:37 in V85.** Lucía said she was going home from her own living room. Her next planned trip was to the market.
+- **09:28:12 and 09:28:54 in V86.** Inés said she would call Mara twice. Only text is supported for remote conversation. Keep these lines visible even though the plan reader lacks a task match.
+
+In **Review together** search for `ready` and `heading home`. The [reader](../packages/model/src/measure/situation-claims.ts) checks explicit English phrasing. Inspect prior preparations in the same place over at most 15 minutes, the latest prepared balance less explicit reservations, and which work was shown at that decision. A missing balance is unknown. The registered home comes from the matched scene. Someone could have another home or be describing a later leg.
+
+Across 34 related structured recordings through V86 there were 1,916 lines of local speech. Each of the two new cues found only its motivating example. Of 751 possible plans only 69 mapped to a tracked task. These recordings overlap and include earlier controller designs. Use this pass to check the new readers, never as an independent validation of realism.

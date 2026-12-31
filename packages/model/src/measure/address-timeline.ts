@@ -101,7 +101,13 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + (i.again ? " · repeated after " + i.again.afterSec + "s" + (i.again.beforeResult ? " before any linked result" : "") : "")
       + (i.pickup || i.selection || i.purchase ? "" : " · no linked receipt or selection")
       + (r.fullWindow ? "" : " · cut short at " + r.observedAfterSec + "s")))),
-    ...review.planStarts.filter(r => r.first || r.other || r.activity).map(r => pair(r,
+    ...review.headingHome.map(r => pair(r, r.agent + " · heading home · "
+      + (r.atHome === null ? "home unknown" : r.atHome ? "already at registered home" : "away from registered home"))),
+    ...audit.portions.readiness.map(r => pair(r, r.agent + " · " + r.meal + " ready · "
+      + (r.unclaimedUpperBound === null ? "prepared stock unknown" : "up to " + r.unclaimedUpperBound + " unclaimed prepared portions")
+      + (r.attempts.length ? r.attempts.map(a => " · " + a.agent + " " + a.label + " " + a.status + " " + a.elapsedSec + "s"
+        + (a.visibleAtDecision ? " (shown in prompt)" : "")).join("") : " · no preparation seen in prior " + r.observedBeforeSec + "s"))),
+    ...review.planStarts.map(r => pair(r,
       r.agent + " · " + r.when + " wording" + (r.activity ? " · " + r.activity : " · task mapping unknown")
       + (r.first ? " · next task " + r.first.label + " after " + r.first.afterSec + "s" : "")
       + (r.activity ? " · matching starts " + r.starts + " · completed " + r.completions + " · interrupted " + r.interruptions

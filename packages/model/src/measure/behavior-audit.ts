@@ -16,6 +16,7 @@ import { beforeCheckout, shoppingFollowup } from "./shopping-followup.ts";
 import { householdTiming } from "./household-timing.ts";
 import { answerContext } from "./answer-context.ts";
 import { returnedItems } from "./returned-items.ts";
+import { headingHome } from "./situation-claims.ts";
 import { homeArrivals } from "./home-arrivals.ts";
 import { speechSegments } from "./middle-sensitivity.ts";
 import { arrivalDecisions, indoorApproaches, offersDuringApproach } from "./indoor-approaches.ts";
@@ -325,12 +326,12 @@ export function auditBehavior(input: BehaviorTrace) {
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), equipmentWaits: equipmentWaits(trace), drinks: afterDrinks(trace),
       counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout, pauses), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
-      householdTiming: householdTiming(trace, conversation.prompts), homeArrivals: homeArrivals(trace), households: householdPresence(trace), householdPairs: householdPairs(trace, approaches), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
+      householdTiming: householdTiming(trace, conversation.prompts), homeArrivals: homeArrivals(trace), headingHome: headingHome(trace), households: householdPresence(trace), householdPairs: householdPairs(trace, approaches), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       doorstepAccounts: doorstepAccounts(trace, transfers), receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       handoffContext: context, returnedItems: returnedItems(trace, transfers, conversation.prompts), fixtures: fixtureOverlap(trace, tasks),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,
-    transfers, storage, portions: portionEvidence(trace), itemHistory,
+    transfers, storage, portions: portionEvidence(trace, tasks.errors), itemHistory,
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),

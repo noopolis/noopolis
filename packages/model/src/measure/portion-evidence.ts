@@ -1,3 +1,4 @@
+import { mealReadiness } from "./situation-claims.ts";
 import type { BehaviorTrace, MindEvent, TaskEvent } from "./behavior-types.ts";
 
 type Point = { t: number; seq?: number };
@@ -9,7 +10,7 @@ const meal = (s: TaskEvent) => /^eat\b/u.test(s.label);
 /** A reservation identifies what an activity can consume. On older traces we can
  * sometimes reconstruct the choice from a later debit, but never from intent.
  * Retrospective availability estimates on those traces are review cues only. */
-export function portionEvidence(trace: BehaviorTrace) {
+export function portionEvidence(trace: BehaviorTrace, taskErrors: readonly { taskId: string }[] = []) {
   const tasks = trace.tasks ?? [];
   const starts = tasks.filter(t => t.taskId && t.kind === "start");
   const ends = new Map(tasks.filter(t => t.taskId && t.kind !== "start").map(t => [t.taskId, t]));
@@ -94,5 +95,5 @@ export function portionEvidence(trace: BehaviorTrace) {
     displays.push({ t: prompt.t, clock: prompt.clock, agent: prompt.agent, place: prompt.place, listed, available, excess, confirmed,
       balance: balance ?? null, held: held.map(c => ({ agent: c.agent, clock: c.clock, t: c.t, explicit: c.explicit })) });
   }
-  return { claims, displays, reservations, errors };
+  return { claims, displays, reservations, errors, readiness: mealReadiness(trace, taskErrors, stockAt) };
 }

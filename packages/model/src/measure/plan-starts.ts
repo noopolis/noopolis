@@ -4,7 +4,7 @@ import { namedWork } from "./task-mentions.ts";
 
 // An explicit first-person future clause can be an intention, prediction,
 // joke or reassurance. Review in context. Do not infer a broken promise.
-export function planWording(words: string) {
+export function planWording(words: string): { activity: string | null; when: "deferred" | "immediate" | "unspecified" } | undefined {
   const text = words.toLowerCase().replaceAll("’", "'").replace(/\s+/gu, " ").trim();
   for (const m of text.matchAll(/(?:^|[.!?,;—]\s*)(?:i(?:'ll| will| am going to|'m going to)) (?:just )?([^.!?;]+)/gu)) {
     const tail = m[1]?.trim();
