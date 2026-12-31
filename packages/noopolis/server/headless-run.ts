@@ -138,8 +138,8 @@ async function openSession(settings: string, input: SessionInput): Promise<LiveS
 }
 
 /** Same clock, rooms, transit and rules the workbench sends to the mind worker. */
-function observations(project: Society, input: SessionInput): (step: LiveStep) => WorldObservation {
-  const asleep = householdSleep(project), activityOf = householdActivity(project), autonomous = mindIds(project);
+function observations(project: Society, input: SessionInput, asleep: ReturnType<typeof householdSleep>): (step: LiveStep) => WorldObservation {
+  const activityOf = householdActivity(project), autonomous = mindIds(project);
   const transit = boardingLines(input);
   const tracker = createEncounterTracker(project, 1, input.places);
   const buildings = placeBuildings(project, input.places);
@@ -188,7 +188,11 @@ export function indoorRecorder(project: Society) {
   const rooms = new Map<string, { place: string; room: string }>(), sleeping = new Map<string, boolean>();
   const acts = new Map<string, { place: string; room: string; activity: string; untilSec: number; taskId: string }>();
   let nowSec = 0;
+  // The household supplies an initial condition. Later observation and
+  // recording must agree with the resident's own sleep and wake events.
+  const sleepAt: typeof daySleep = (id, place, minute) => sleeping.get(id) ?? daySleep(id, place, minute);
   return {
+    observations: (input: SessionInput) => observations(project, input, sleepAt),
     at(simTimeSec: number): void { nowSec = simTimeSec; },
     note(event: SocietyEvent): void {
       if (event.kind === "spot") {
@@ -211,7 +215,7 @@ export function indoorRecorder(project: Society) {
         agents: frame.agents.map((agent) => {
           const { id, place } = agent;
           if (place === undefined) return { ...agent, room: null, sleeping: false, activity: agent.to === undefined ? null : "walking" };
-          const asleep = sleeping.get(id) ?? daySleep(id, place, minute);
+          const asleep = sleepAt(id, place, minute);
           const own = rooms.get(id), act = acts.get(id), routine = homes.has(place) && !autonomous.has(id) ? dayActivity(id, place, minute) : undefined;
           const zone = asleep ? "bedroom" : own?.place === place ? own.room : routine ? ROOM_OF_ACTIVITY[routine] ?? "living room" : null;
           const room = homeRoomForArea(zone ?? undefined, studios.has(place)) ?? null;
@@ -272,7 +276,7 @@ async function execute(options: HeadlessOptions) {
   });
   const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append, emit) => {
     const session = await openSession(settings, input);
-    const observe = observations(project, input), indoors = indoorRecorder(project);
+    const indoors = indoorRecorder(project), observe = indoors.observations(input);
     // Bodies act on an answer only once it has arrived.
     let waiting: { due: number; act: BodyAct }[] = [], tick = 0, busyUntil = 0;
     resetMemoryBanks();

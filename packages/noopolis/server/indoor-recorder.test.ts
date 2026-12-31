@@ -1,5 +1,6 @@
+import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
 import { registryDocument } from "@noopolis/builder/presets";
-import { bodyRecorder, validateSociety } from "@noopolis/model";
+import { bodyRecorder, compileProject, setAgentMind, validateSociety } from "@noopolis/model";
 import { expect, it } from "vitest";
 import { indoorRecorder } from "./headless-run.ts";
 
@@ -25,4 +26,26 @@ it("records the shared space and exact work area separately throughout a studio 
   indoor.note({ kind: "spot", agent, place, room: "bathroom" });
   expect(pose(4)).toMatchObject({ room: "bathroom", activity: null });
   expect(frames.record.spans.map(a => a.zone)).toEqual(["bedroom", "living room", "kitchen", "kitchen", undefined]);
+});
+
+it("uses the same sleep state for perception and the recorded body, including a daytime nap and a late wake", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const id = "mara", place = "home-mara-julian";
+  const person = project.people.find(p => p.id === id);
+  if (!person) throw Error("Missing resident");
+  setAgentMind(person, { body: "llm" });
+  const recorder = indoorRecorder(project);
+  const observe = recorder.observations(sessionInput(compileProject(project, liveSessionFiles)));
+  function states(tick: number, minute: number) {
+    const frame = { tick, loop: 0, agents: [{ id, place }] };
+    const sample = { tick, sim_time: tick, variables: { local_minute: minute }, occupancy: {}, transit: [] };
+    const seen = observe({ frame, sample, events: [], actions: [], messages: [], actResults: [], done: false });
+    return [seen.agents[0]?.sleeping ?? false, recorder.frame(frame, minute).agents[0]?.sleeping];
+  }
+  expect(states(0, 600)).toEqual([false, false]);
+  recorder.note({ kind: "sleep", agent: id, place, asleep: true });
+  expect(states(1, 600)).toEqual([true, true]);
+  recorder.note({ kind: "sleep", agent: id, place, asleep: false });
+  expect(states(2, 120)).toEqual([false, false]);
+  expect(indoorRecorder(project).frame({ tick: 0, loop: 0, agents: [{ id, place }] }, 120).agents[0]?.sleeping).toBe(true);
 });
