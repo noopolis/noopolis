@@ -72,6 +72,8 @@ Give one new reader each of `activity/first`, `activity/second`, `speech/first` 
 
 > Read A then B as observations only. Which feels more like everyday interaction? Track quiet stretches, the work in progress, who could know what, and whether later behavior makes sense. In a speech-only record, starts establish neither hearing nor completed actions. Cite a short exact excerpt at a precise time in each file. Give the strongest objection to your preference and one thing the measurement might miss. Separate a contradiction from missing evidence. Choose A, B, tie or unclear.
 
+To check a disputed interpretation, generate an additional complete panel with `--decision-inputs` on the `eval:blind` command. Keep it separate from the original two readings. Use fresh readers. This view inserts the first verified appearance of a spoken line for each listener in log order, including events within a second. It requires a timed receipt and the corresponding words in the recorded decision. It prints neither private inputs nor a second copy of the speech. If no marker appears, reserve judgment. An appearance can be earlier than the last decision, and a person might respond to a different remark. See the [reader check](interaction-holdout.md#direct-reading-check).
+
 For each view, put the two independent responses into a JSON object with `first` and `second` keys. An illustrative response for **one** reader follows. Replace excerpts with actual words inside speech quotes or action text. Include a reason. Use `unclear` with empty arrays when evidence is insufficient.
 
 ```json

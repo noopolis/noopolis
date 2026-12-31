@@ -57,7 +57,7 @@ export {
   type StreamName,
   type WhereClause,
 } from "./behavior-eval.ts";
-export { exchangesInvolving, followedScreenplay, observableRows } from "./behavior-screenplay.ts";
+export { decisionInputScreenplay, exchangesInvolving, followedScreenplay, observableRows } from "./behavior-screenplay.ts";
 export { observationRows } from "./observation-rows.ts";
 export { activityEvidence, awakeIdleGaps, bodyRecorder } from "./activity-evidence.ts";
 export type { BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";

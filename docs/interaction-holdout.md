@@ -155,3 +155,28 @@ The V70 speech readers liked Lucía's remark about paying. She collected the res
 Both recordings failed the original rule on speaking alone. V80 also failed the frozen check on task boundaries. Julián read from 09:20:51 until 09:23:14 and restarted at 09:23:48. The same book was within reach for both starts. He moved between living and kitchen areas of a single open room. After the first 143 seconds, the remaining 37 ended at 09:24:25. The old check required the area to stay identical.
 
 The [new check](../packages/model/src/measure/activity-evidence.ts) permits a change of area for reading a book and using drawing tools within the same open room. It requires a named copy in reach at both starts, with the same person, task, room, place and remaining time. A different copy, a fixed station or unavailable inventory cannot qualify. The [test](../packages/model/src/measure/portable-resumption.test.ts) failed on the original reading case and passed with the change. Of 4,485 starts and 56 linked restarts in 81 prior and current recordings this was the only restart with a change of area. Keep the original result above and test future recordings separately.
+
+### Check how readers use the timing evidence
+
+Before new votes, fix an additional reading of the first Llama pair. Keep both complete activity views, the same scene detail, the question, and the order reversal. Add the timestamp of the first verified appearance of a line in a listener's decision input. Use two fresh readers and the same instructions. Without naming any event to the readers, inspect whether they mention the bill request, treat the next line as a response or reserve judgment. Also check the phone request, breakfast time and the reported preferences. No mention gives no evidence of understanding. Do this again on the second pair if both contain local exchanges. This is a sensitivity check on what readers see. It cannot change the original votes.
+
+The two readers with the additional times preferred V80 with moderate confidence in both orders. All 15 excerpts matched. Both mentioned the breakfast clock, one mentioned Vale's phone request, neither mentioned the bill. That silence does not tell us whether they read its timing correctly.
+
+### Direct reading check
+
+Before collecting answers, fix 48 examples from 33 runs, five with partial hearing. Use adjacent changes of speaker in the same place and room up to 30 seconds apart with a timed clear or partial receipt. Require unique speech IDs and a legible pair of lines. Match the recipient's input to the first line using recorded IDs, words and log order independently of the printed marker. Check whether the appearance preceded the next speaker's onset, was first shown on that same second before the onset, appeared later, or had no verified appearance in the excerpt. Include 13 of each of the first three and all nine available last cases. Include the bill, phone request and breakfast clock deliberately. Fill other slots in a fixed shuffled order preferring less represented recordings within the group.
+
+Two new readers get the two lines and any verification marker. Require the event order, with uncertainty allowed. Separately two readers get the two lines with names alone and judge whether the second sounds like a response. Reverse case order for the second reader in each test. Compare what can sound like a response with what can be established from the record. Do not use the selected proportions as a rate for natural conversation.
+
+Both readers matched all 48 event orders. In the separate wording test, both heard a response in 26 pairs, neither in 11, both were uncertain in four and they differed on seven.
+
+| First verified appearance of the words | Pairs | Both heard a response | Both heard no response | Both uncertain | Differed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier second | 13 | 9 | 0 | 1 | 3 |
+| Same second, before speaking | 13 | 8 | 4 | 1 | 0 |
+| After speaking | 13 | 6 | 3 | 1 | 3 |
+| No verification | 9 | 3 | 4 | 1 | 1 |
+
+Both wording readers judged the mate question unrelated, and the phone and clock pairs responsive. In three of the six apparently responsive pairs with a late input, the decision included earlier speech from that person. In the V80 pilot Diego's 09:21:07 line appears to answer Alma at 09:21:06, but those words reached him at 09:21:13. Her original question from 09:20:50 and comment from 09:21:00 were both present at 09:21:07. In a third example Diego had repeated the same line, so Alma could respond to an earlier copy. Three other cases had no linked local speech on that decision. Earlier common context remains possible.
+
+The [optional reading](interaction-study.md) preserved the sequence of all 45,126 timestamped observer events across 81 recordings. A separate check using receipt order, actual quoted words and listener IDs matched all 8,931 first appearances. Among 3,986 eligible speaker changes there were 154 with earlier access outside the immediate decision, 3,335 in the same second before the start, 488 after and nine without verification. These are logged events in related recordings. The checks show when the listener could have read something. They cannot tell which earlier remark the listener meant to address.

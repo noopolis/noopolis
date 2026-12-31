@@ -1,3 +1,4 @@
+import { spokenAccessRows } from "./spoken-access.ts";
 import { indoorApproaches } from "./indoor-approaches.ts";
 import { bodyCoverage } from "./body-intervals.ts";
 // Stage directions and observable or diagnostic screenplays for a run.
@@ -284,13 +285,25 @@ export function followedScreenplay(trace: BehaviorTrace, ids: readonly string[])
   return render(trace, { observableOnly: true }, ids);
 }
 
-function render(trace: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[]) {
+/** Extra evidence for a separate review only. The ordinary observer
+ * and speech readings stay independent of decision telemetry. */
+export function decisionInputScreenplay(trace: BehaviorTrace) {
+  return render(trace, { observableOnly: true }, undefined, true);
+}
+
+function render(trace: BehaviorTrace, slice: ScreenplaySlice, follow?: readonly string[], inputs = false) {
   const lines = stageRows(trace, slice, follow);
+  if (inputs) {
+    lines.push(...spokenAccessRows(trace));
+    lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
+  }
   if (!lines.length) return "";
   const capped = lines.slice(0, slice.maxLines ?? lines.length);
   const out: string[] = [slice.observableOnly ? `=== Run ${trace.startClock} to ${trace.endClock}, ${trace.simSecondsPerTick ?? "unknown"}s per tick ===` : coverageHeader(trace)];
   if (slice.observableOnly) out.push("Speech times are onsets. Hearing is a simulation record. A refusal is an attempt. Holding out an item is only an offer. A take confirms receipt. "
     + (trace.body ? "Seen describes the body after events on that tick. No activity shown can mean rest or missing information." : "No body frames available."));
+  if (inputs) out.push("Decision input marks the first verified appearance of spoken words for that listener. "
+    + "Events in the same second follow log order. Missing evidence is inconclusive. Access alone cannot establish a reply.");
   if (follow) out.push("Following " + follow.join(", ") + ". Other events are omitted. Local conversations can include bystanders."
     + " A text addressed to someone need not have been read. A street sound need not have been heard.");
   let prevT: number | undefined;

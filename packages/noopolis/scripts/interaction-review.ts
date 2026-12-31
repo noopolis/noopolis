@@ -3,14 +3,14 @@ import { randomInt } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { renderScreenplay } from "@noopolis/model";
+import { decisionInputScreenplay, renderScreenplay } from "@noopolis/model";
 import { blindFiles, individualFiles, clusteredTranscript, layeredReview, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "../server/blind-review.ts";
 import { checkTemperaturePair, matchedKey, reviewerSetting } from "../server/interaction-setting.ts";
 import { readPanelBallots } from "./panel-ballots.ts";
 import { readBehaviorRun } from "../server/headless-eval.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  "first-sec": { type: "string" }, "contrast-temperature": { type: "boolean" },
+  "decision-inputs": { type: "boolean" }, "first-sec": { type: "string" }, "contrast-temperature": { type: "boolean" },
   votes: { type: "string" }, "handoff-probe": { type: "boolean" }, "timing-probe": { type: "boolean" }, matched: { type: "boolean" }, counterbalance: { type: "boolean" }, "speech-only": { type: "boolean" },
   layer: { type: "string" }, individual: { type: "boolean" }, follow: { type: "string", multiple: true }, "omit-speaker": { type: "string", multiple: true }, out: { type: "string" }, scene: { type: "string" },
 } });
@@ -30,11 +30,13 @@ async function writePanel() {
   const invalidProbe = probe && (values.matched || values.follow || values["omit-speaker"])
     || handoff && (timing || values["speech-only"]);
   const contrast = values["contrast-temperature"];
-  const incompatible = contrast && (!values.matched || sources.length !== 2) || values.individual && values.counterbalance
+  const inputs = values["decision-inputs"];
+  const incompatible = inputs && (probe || values.follow || values["speech-only"])
+    || contrast && (!values.matched || sources.length !== 2) || values.individual && values.counterbalance
     || values.layer !== undefined && (!values.follow || values["speech-only"] || !values.layer)
     || values["omit-speaker"] && (values.follow || !values["speech-only"]);
   if (!values.out || wrongCount || invalidProbe || incompatible || sources.length > 26 || new Set(sources).size !== sources.length) {
-    throw Error("Usage: pnpm eval:blind RUN_A [RUN_B ...] --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--matched [--contrast-temperature]] [--follow ID ... [--layer speech|actions|listeners|hearing]] [--speech-only [--omit-speaker ID ...]] [--counterbalance | --individual]\n       One input requires --individual or a probe."
+    throw Error("Usage: pnpm eval:blind RUN_A [RUN_B ...] --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--decision-inputs] [--matched [--contrast-temperature]] [--follow ID ... [--layer speech|actions|listeners|hearing]] [--speech-only [--omit-speaker ID ...]] [--counterbalance | --individual]\n       One input requires --individual or a probe."
       + "\n       pnpm eval:blind RUN (--timing-probe | --handoff-probe) --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--individual]");
   }
   const out = resolve(values.out);
@@ -61,7 +63,7 @@ async function writePanel() {
     if (subset) process.stdout.write(source + " kept " + subset.kept + "/" + subset.total + " lines of speech.\n");
     const layer = values.layer && values.follow ? layeredReview(trace, values.follow, values.layer) : null;
     if (layer) process.stdout.write(JSON.stringify({ source, spoken: layer.spoken, additional: layer.additional, actions: layer.actions }) + "\n");
-    const text = layer ? layer.text : values.follow ? followPeople(trace, values.follow, !!values["speech-only"])
+    const text = inputs ? decisionInputScreenplay(trace) : layer ? layer.text : values.follow ? followPeople(trace, values.follow, !!values["speech-only"])
       : subset?.text ?? (timing || values["speech-only"] ? spokenTranscript(trace) : renderScreenplay(trace, { observableOnly: true }));
     if (!text) throw Error("No observable events in " + source);
     const facts = await reviewerSetting(values.scene, run.projectId, manifest.comparison);
