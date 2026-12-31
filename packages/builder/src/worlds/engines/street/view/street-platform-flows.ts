@@ -17,7 +17,7 @@ import { doorPositions } from "../three/train-car-mesh.ts";
 import { DOOR_TICKS, placedFleet } from "./street-transit-consists.ts";
 import { mappedFlights, platformAccess, type PlatformFlight } from "./street-platform-access.ts";
 import { DOOR_REACH_M, platformSide } from "./street-platform-side.ts";
-import { platformRidePose, supportedApproach, timeRide, type PlatformAccess, type PlatformDoor, type PlatformRide } from "./street-platform-path.ts";
+import { platformRidePose, rideBox, supportedApproach, timeRide, type PlatformAccess, type PlatformDoor, type PlatformRide } from "./street-platform-path.ts";
 
 interface Exchange extends TrafficPose {
   boarding?: number; alighting?: number; dwellSince?: number; dwellUntil?: number; priorPassengers?: string[]; priorRailSeats?: (string | null)[];
@@ -75,14 +75,18 @@ function stationFlights(map: CityMap, platforms: Platforms, hall: BirHakeimTrack
 }
 
 export function platformRides(pose: Exchange, city: string, map: CityMap, platforms: Platforms, secondsPerTick: number): PlatformRide[] {
+  const boarding = transferIds(pose, true), alighting = transferIds(pose, false);
+  if (!boarding.size && !alighting.size) return [];
   const fleet = placedFleet(pose, city, map);
   if (!fleet?.set.leaves) return [];
   const hall = hallOf(pose, map);
-  const supported = hall
-    ? (x: number, z: number) => onBirHakeimPlatform(...worldToBirHakeimLocal(hall, x, z), .1)
-    : (x: number, z: number) => platforms.some(({ box: [l,r,n,f], rings }) => x >= l && x <= r && z >= n && z <= f && inFootprint([x,z], rings));
+  const standsOn = (ride: PlatformRide): boolean => {
+    if (hall) return supportedApproach(ride, (x, z) => onBirHakeimPlatform(...worldToBirHakeimLocal(hall, x, z), .1));
+    const [west,east,,,north,south] = rideBox(ride);
+    const close = platforms.filter(({ box: [l,r,n,f] }) => l < east+1 && r > west-1 && n < south+1 && f > north-1);
+    return supportedApproach(ride, (x, z) => close.some(({ box: [l,r,n,f], rings }) => x >= l && x <= r && z >= n && z <= f && inFootprint([x,z], rings)));
+  };
   const { set, unit } = fleet, old = { ...pose, railSeats: pose.priorRailSeats, passengers: pose.priorPassengers ?? pose.platformRiders?.alighting ?? [] };
-  const boarding = transferIds(pose, true), alighting = transferIds(pose, false);
   const rides: PlatformRide[] = [], reserved: PlatformAccess[] = [];
   const duration = Math.max(1, Number(pose.dwellUntil ?? Number(pose.dwellSince) + 2) - Number(pose.dwellSince)) * secondsPerTick;
 
@@ -120,10 +124,10 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
           const ride: PlatformRide = { ...candidate, boarding: entering, start: variant*.09, lane: entering ? 1.85 : 1.05,
             approach: (entering ? 1.15+variant*.08 : 2.3+variant*.13) * (i%2 ? -1 : 1) * (1+Math.floor(i/2)*.55), pace: 1.32+variant*.045 };
           let time = timeRide(ride);
-          if (!supportedApproach(ride, supported)) {
+          if (!standsOn(ride)) {
             ride.approach *= -1;
             time = timeRide(ride);
-            if (!supportedApproach(ride, supported)) continue;
+            if (!standsOn(ride)) continue;
           }
           ride.start = Math.max(ride.start, nextCrossing - time.crosses);
           if (entering) ride.start = Math.max(ride.start, (departures.get(door) ?? 0) - time.clears);
