@@ -4,7 +4,7 @@ import { test, vi, type TestContext } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
 import { pinLook, pinQuality } from "../../../core/index.ts";
 import { pompeiiSociety, romeSociety } from "../../../../simulation/cities/index.ts";
-import { noteFrame, strained, streetPixelRatio, zoomDetail, zoomVertices } from "../../../shared/three/index.ts";
+import { noteFrame, strained, streetPixelRatio, takePicture, zoomDetail, zoomVertices } from "../../../shared/three/index.ts";
 import { prepareStreetOpening } from "./street-opening.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
@@ -128,9 +128,9 @@ test("a late frame of the last display does not make the first gesture on this o
   const move = (): number => ratio({ w: 800, h: 600, scale: 1, ox: x++, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] });
   move();
   assert.equal(move(), 2);
-  noteFrame(clock); // The full level there and the full level here have the same number.
+  noteFrame(clock, takePicture()); // The full level there and the full level here have the same number.
   vi.stubGlobal("devicePixelRatio", 1.5);
   assert.equal(move(), 1.5);
   shown(1900);
-  for (let i = 0; i < 30; i++) { noteFrame(clock); shown(16); assert.equal(move(), 1.5, `picture ${i}`); }
+  for (let i = 0; i < 30; i++) { noteFrame(clock, takePicture()); shown(16); assert.equal(move(), 1.5, `picture ${i}`); }
 });

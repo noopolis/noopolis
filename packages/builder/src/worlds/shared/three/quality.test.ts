@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
 import { StreetPeople } from "./library/gate.ts";
-import { mayKeep, stillCity } from "./still-layer.ts";
-import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
+import { mayKeep } from "./still-layer.ts";
+import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio, takePicture } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -81,8 +81,8 @@ test("an on-demand scene keeps full resolution when its draws reach the next dis
   } finally { vi.unstubAllGlobals(); }
 });
 
-/** A street view drawn on a machine that needs `cost` milliseconds a picture at a ratio. */
-function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number, density = 2, h = 982) {
+/** A street view drawn on a machine that needs `cost` milliseconds a picture at a ratio, and whether an older city stood in. */
+function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number | readonly [ms: number, stood: boolean], density = 2, h = 982) {
   vi.useFakeTimers();
   vi.stubGlobal("navigator", { webdriver: true });
   vi.stubGlobal("location", { search: "" });
@@ -107,9 +107,11 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
       for (const run of later.splice(0)) run(stamp());
       seen.push(drawn);
       doing = "note";
-      noteFrame(stamp());
+      const picture = takePicture(), spent = cost(drawn), [ms, stood] = typeof spent === "number" ? [spent, false] : spent;
+      if (picture) picture.stood = stood;
+      noteFrame(stamp(), picture);
       doing = "draw";
-      vi.advanceTimersByTime(cost(drawn));
+      vi.advanceTimersByTime(ms);
       next?.(stamp());
     }
     doing = undefined;
@@ -120,9 +122,8 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
 
 test("a laptop that cannot move every pixel moves whole samples from its first gesture on and rests sharp", t => {
   // A wide view: at rest an older picture of the still city stands in, so only what moves is drawn.
-  const { draw, repaint, ratio, abort } = streetMachine(t, ratio => { Object.assign(stillCity, { keeps: true, stood: resting }); return ratio > 1 && !resting ? 44 : 16; });
+  const { draw, repaint, ratio, abort } = streetMachine(t, ratio => [ratio > 1 && !resting ? 44 : 16, resting]);
   let resting = true;
-  t.onTestFinished(() => { Object.assign(stillCity, { keeps: false, stood: false }); });
   assert.deepEqual([...new Set(draw(4000, false))], [2], "sharp at rest, however long the city runs");
   for (let gesture = 0; gesture < 4; gesture++) {
     resting = false;
@@ -140,11 +141,10 @@ test("a laptop that cannot move every pixel moves whole samples from its first g
   vi.advanceTimersByTime(2000);
   assert.equal(repaint.mock.calls.length, 1);
   // The still city of the last picture was an older one: the paused map gets one of its own time.
-  stillCity.stood = true;
   ratio();
+  takePicture()!.stood = true;
   vi.advanceTimersByTime(1100);
   assert.equal(repaint.mock.calls.length, 2);
-  stillCity.stood = false;
   draw(500, true);
   abort.abort();
   vi.advanceTimersByTime(2000);
@@ -164,10 +164,8 @@ function wideMachine(t: Parameters<typeof streetMachine>[0], changes: (now: numb
     size = ratio;
     const stood = keeps && !soon && now - keptAt < 500;
     if (soon) soon--; else if (!stood) keptAt = now;
-    Object.assign(stillCity, { keeps, stood });
-    return stood || ratio <= 1 ? copy : whole;
+    return [stood || ratio <= 1 ? copy : whole, stood];
   }, 2, h);
-  t.onTestFinished(() => { Object.assign(stillCity, { keeps: false, stood: false }); });
   const turns = (seen: readonly number[]): number => seen.filter((ratio, i) => i && ratio !== seen[i - 1]).length;
   return { ...machine, turns, draw: (ms: number, moving: boolean) => { moves = moving; return machine.draw(ms, moving); } };
 }
@@ -206,7 +204,7 @@ test("a kept city brings a wide view back to sharp, and one that comes and goes 
   assert.equal(seen.at(-1), 2);
 });
 
-test("a window whose sharp picture is too large to keep does not turn sharp because its softer one is kept", t => {
+test("a scene whose sharp picture is too large to keep does not turn sharp because its softer one is kept", t => {
   const { draw, repaint, ratio, turns } = wideMachine(t, () => false, 982);
   assert.ok(!mayKeep(4 * 1512 * 982) && mayKeep(1512 * 982));
   draw(1000, true);

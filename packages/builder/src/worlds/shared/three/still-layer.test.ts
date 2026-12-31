@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, DepthTexture, DirectionalLight, Mesh, 
 import { test, vi } from "vitest";
 import type { SceneFrame } from "./scene-frame.ts";
 import { AxisCamera } from "./axis-camera.ts";
-import { DARK_MS, FREE_MS, keepsStill, REFRESH_MS, stillCity, StillLayer } from "./still-layer.ts";
+import { DARK_MS, FREE_MS, keepsStill, REFRESH_MS, StillLayer } from "./still-layer.ts";
 
 const light = () => ({ skyTable: { value: { isTexture: true, version: 0 } }, gain: { value: [1, 1, 1] }, sky: { value: "map" as unknown }, waterClock: { value: 0 } });
 const mesh = (uniforms = light()): Mesh => new Mesh(new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(9), 3)), new RawShaderMaterial({ uniforms }));
@@ -21,24 +21,24 @@ function stage(t: { onTestFinished(run: () => void): void }, width = 3024, heigh
     render: () => { copies++; },
   } as unknown as WebGLRenderer;
   const shared = light(), still = [mesh(shared), mesh(shared)], walker = mesh(), list: Object3D[] = [...still, walker], layer = new StillLayer(renderer), camera = new AxisCamera();
-  let exact: unknown[] = [0, 0], now = 0;
+  let exact: unknown[] = [0, 0], now = 0, stood = false;
   /** Draws one frame `ms` later and tells how many objects were drawn. */
   const frame = (ms = 16, keeps = true): number => {
     let drawn = 0;
     now += ms;
-    layer.paint(list, still.length, camera, keeps ? exact : null, (objects) => { drawn += objects.length; }, now);
+    stood = layer.paint(list, still.length, camera, keeps ? exact : null, (objects) => { drawn += objects.length; }, now);
     assert.equal(bound, target, "the frame stays bound for what comes after");
     return drawn;
   };
   /** The same as the renderer asks it, with the light of a patrol. */
   const lit = (lighting: { glow: number; beacons?: Float32Array }, ms = 16): number => frame(ms, !layer.flashes(lighting, now + ms));
-  return { frame, lit, camera, light: shared, still, list, layer, made, listeners, pan: () => { exact = [Number(exact[0]) + 1, 0]; }, copies: () => copies };
+  return { frame, lit, camera, light: shared, still, list, layer, made, listeners, pan: () => { exact = [Number(exact[0]) + 1, 0]; }, copies: () => copies, stood: () => stood };
 }
 
 test("a resting camera draws only what moves, and the still city again within half a second", (t) => {
-  const { frame, light } = stage(t);
+  const { frame, light, stood } = stage(t);
   assert.deepEqual([frame(), frame(), frame(), frame()], [3, 3, 1, 1]);
-  assert.ok(stillCity.stood);
+  assert.ok(stood());
   light.waterClock.value += .1;
   assert.equal(frame(), 1, "clocks follow with the next still picture");
   assert.equal(frame(REFRESH_MS), 3);
@@ -46,11 +46,11 @@ test("a resting camera draws only what moves, and the still city again within ha
 });
 
 test("every movement of the camera is drawn whole at once, and the memory of the picture waits for the next one", (t) => {
-  const { frame, pan, made } = stage(t);
+  const { frame, pan, made, stood } = stage(t);
   frame(); frame(); frame();
   const [kept] = made;
   assert.ok(kept);
-  for (let i = 0; i < 5; i++) { pan(); assert.equal(frame(), 3); assert.ok(!stillCity.stood); }
+  for (let i = 0; i < 5; i++) { pan(); assert.equal(frame(), 3); assert.ok(!stood()); }
   assert.deepEqual([frame(), frame()], [3, 1]);
   assert.deepEqual([...made], [kept], "no second one was made");
   pan(); frame(); vi.advanceTimersByTime(FREE_MS);
@@ -124,17 +124,17 @@ test("the kept picture goes without use, with the context, over its size limit a
   rest(); assert.equal(frame(16, false), 3); assert.deepEqual([frame(), frame(), frame()], [3, 3, 1], "nothing of before is shown again");
   rest(); layer.dispose(); assert.equal(made.size, 0);
   const large = stage(t, 3456, 2122);
-  assert.deepEqual([large.frame(), large.frame(), large.frame(), large.made.size, stillCity.keeps], [3, 3, 3, 0, false]);
+  assert.deepEqual([large.frame(), large.frame(), large.frame(), large.made.size, large.stood()], [3, 3, 3, 0, false]);
 });
 
 test("the light of a patrol at night is never kept on a wall, nor missing from one", (t) => {
-  const { lit, frame } = stage(t), beacons = new Float32Array(16), night = { glow: .8, beacons };
+  const { lit, frame, stood } = stage(t), beacons = new Float32Array(16), night = { glow: .8, beacons };
   const flash = (x: number): void => { beacons.set([x, .7, 40, .05, 0, .1, .9, 0]); };
   frame(); frame(); assert.equal(frame(), 1);
   // It drives along and flashes: every picture is drawn whole, as one without a kept city.
-  for (let i = 0; i < 8; i++) { flash(10 + i); assert.equal(lit(night), 3); assert.ok(!stillCity.stood); }
+  for (let i = 0; i < 8; i++) { flash(10 + i); assert.equal(lit(night), 3); assert.ok(!stood()); }
   // Dark between two pulses, with the same array set to nothing.
-  for (let i = 0; i < 4; i++) { beacons.fill(0); assert.equal(lit(night), 3); assert.ok(!stillCity.stood); }
+  for (let i = 0; i < 4; i++) { beacons.fill(0); assert.equal(lit(night), 3); assert.ok(!stood()); }
   flash(22); assert.equal(lit(night), 3);
   // It leaves: first drawn whole and dark, then kept so.
   beacons.fill(0);
@@ -142,7 +142,7 @@ test("the light of a patrol at night is never kept on a wall, nor missing from o
   while (lit(night) === 3) assert.ok(++whole * 16 <= DARK_MS + 48, "kept again soon");
   assert.ok(whole * 16 >= DARK_MS - 16);
   // The next one comes while a dark city is kept.
-  flash(3); assert.equal(lit(night), 3); assert.ok(!stillCity.stood);
+  flash(3); assert.equal(lit(night), 3); assert.ok(!stood());
   // By day the light falls on nothing.
   for (let i = 0; i < 3; i++) lit({ glow: 0, beacons }, DARK_MS);
   flash(5); assert.equal(lit({ glow: 0, beacons }), 1);

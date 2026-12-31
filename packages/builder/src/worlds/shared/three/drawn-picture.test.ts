@@ -1,0 +1,126 @@
+// What a picture was drawn with is judged with that picture, whatever is drawn before its display frame has come.
+import assert from "node:assert/strict";
+import { DepthTexture, BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, WebGLRenderTarget, type WebGLRenderer } from "three";
+import { onTestFinished, test, vi } from "vitest";
+import { pinLook, pinQuality } from "../../core/index.ts";
+import { AxisCamera } from "./axis-camera.ts";
+import { MotionLevel } from "./motion-level.ts";
+import { noteFrame, openDetail, streetPixelRatio, takePicture } from "./quality.ts";
+import { StillLayer } from "./still-layer.ts";
+
+let visits = 0;
+
+/** A page of one display: what waits for its next frame runs in the order it was asked for. */
+function page() {
+  vi.useFakeTimers();
+  vi.stubGlobal("navigator", { webdriver: true });
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("devicePixelRatio", 2);
+  let waiting: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => waiting.push(run));
+  const judged: [how: string, gap: number][] = [], abort = new AbortController();
+  for (const how of ["note", "stood"] as const) {
+    const real = MotionLevel.prototype[how] as (...all: unknown[]) => void;
+    vi.spyOn(MotionLevel.prototype, how).mockImplementation(function (this: MotionLevel, ...all: unknown[]) { judged.push([how, Math.round(all[1] as number)]); real.apply(this, all); });
+  }
+  onTestFinished(() => { abort.abort(); vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals(); pinLook(null); pinQuality(null); });
+  openDetail(`city ${visits++}`);
+  /** The next display frame comes after `ms`. */
+  const display = (ms = 16): void => { vi.advanceTimersByTime(ms); const now = waiting; waiting = []; for (const run of now) run(performance.now()); };
+
+  /** A street view with its own kept city. Its scene is what the page leaves of the window. */
+  const street = (h = 926, closed = abort.signal) => {
+    const target = new WebGLRenderTarget(1, 1, { depthTexture: new DepthTexture(1, 1) });
+    let bound: WebGLRenderTarget | null = target, place = 0;
+    const renderer = { domElement: { addEventListener() {}, removeEventListener() {} }, getRenderTarget: () => bound, setRenderTarget: (next: WebGLRenderTarget | null) => { bound = next; }, render() {} } as unknown as WebGLRenderer;
+    const layer = new StillLayer(renderer), camera = new AxisCamera(), city = new Mesh(new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(9), 3)), new MeshBasicMaterial());
+    const repaint = vi.fn(), ratioOf = streetPixelRatio(repaint, closed);
+    const ask = (): number => ratioOf({ w: 1512, h, scale: 1, ox: 0, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] });
+    /** Draws a picture as the renderer does, `anew` with another thing in the city. */
+    const draw = (anew = false): { ratio: number; stood: boolean } => {
+      const ratio = ask(), picture = takePicture();
+      noteFrame(performance.now(), picture);
+      target.setSize(1512 * ratio, h * ratio);
+      let drawn = 0;
+      layer.paint([city], 1, camera, [anew ? ++place : place], (objects) => { drawn += objects.length; });
+      const stood = !drawn;
+      if (picture) picture.stood = stood;
+      return { ratio, stood };
+    };
+    return { ask, draw, repaint };
+  };
+  return { display, judged, street, abort, soon: (run: () => void) => { requestAnimationFrame(run); } };
+}
+
+test.each(["before", "after"] as const)("the next picture is drawn %s the last one is judged: each is judged by its own", (order) => {
+  const { display, judged, street, soon } = page(), { draw } = street();
+  for (let i = 0; i < 3; i++) { draw(); display(); }
+  const seen: boolean[] = [];
+  judged.length = 0;
+  // The city runs: each picture asks for the next one, first or last. An older city stands in for some of them.
+  const run = (left: number): void => {
+    if (left && order === "before") soon(() => run(left - 1));
+    seen.push(draw(left % 4 === 0).stood);
+    if (left && order === "after") soon(() => run(left - 1));
+  };
+  run(11);
+  for (let i = 0; i < 12; i++) display(16 + i);
+  assert.ok(seen.some((stood, i) => stood && seen[i + 1] === false) && seen.some((stood, i) => !stood && seen[i + 1]), "one of each before the other");
+  assert.deepEqual(judged, seen.map((stood, i) => [stood ? "stood" : "note", 16 + i]), "each by its own drawing and its own display frame");
+});
+
+test.each(["kept", "whole"] as const)("another view beside it, with the %s one drawn last, neither hides an older city from its pause nor lends it one", (last) => {
+  const { display, street } = page(), views = { kept: street(), whole: street() }, { kept, whole } = views;
+  const draw = { kept: () => kept.draw(), whole: () => whole.draw(true) }, first = last === "kept" ? "whole" : "kept";
+  let stood = {};
+  for (let i = 0; i < 4; i++) { stood = { [first]: draw[first]().stood, [last]: draw[last]().stood }; display(); }
+  assert.deepEqual(stood, { kept: true, whole: false });
+  kept.repaint.mockImplementation(() => { assert.equal(kept.draw().stood, false, "a city of its own time"); });
+  for (let i = 0; i < 300; i++) display();
+  assert.deepEqual([kept.repaint.mock.calls.length, whole.repaint.mock.calls.length], [1, 0], "one refresh, and only where an older city was shown");
+});
+
+test("a picture that is asked for and not painted leaves the older city of the last one on the canvas", () => {
+  const { display, street } = page(), { ask, draw, repaint } = street();
+  for (let i = 0; i < 3; i++) { draw(); display(); }
+  assert.ok(draw().stood);
+  ask();
+  repaint.mockImplementation(() => { draw(); });
+  for (let i = 0; i < 300; i++) display();
+  assert.equal(repaint.mock.calls.length, 1);
+});
+
+test.each([["city", () => openDetail("another city")], ["display", () => vi.stubGlobal("devicePixelRatio", 1)]] as const)("another %s drops what was still to be judged, and the next picture is judged by itself", (_, change) => {
+  const { display, judged, street } = page(), { draw } = street();
+  for (let i = 0; i < 3; i++) { draw(); display(); }
+  judged.length = 0;
+  assert.ok(draw().stood);
+  change();
+  display();
+  assert.deepEqual(judged, []);
+  assert.ok(!draw(true).stood);
+  display(17);
+  assert.deepEqual(judged, [["note", 17]]);
+});
+
+test.each(["held", "closed"] as const)("a picture that was asked for and not painted, its view %s, is nobody else's", (how) => {
+  const { display, judged, street } = page(), closed = new AbortController(), { ask } = street(926, closed.signal);
+  ask();
+  if (how === "held") takePicture(); else closed.abort(); // A painter takes it and paints nothing, or never comes to it.
+  noteFrame(performance.now()); // Another engine, which asks for no street picture.
+  display();
+  const next = street(); // And another street, whose first picture is its own.
+  assert.equal(takePicture(), undefined);
+  next.draw(true);
+  display(17);
+  assert.deepEqual(judged, [["note", 17]]);
+});
+
+test.each([[926, 2], [982, 1]] as const)("in one window the size of the scene decides whether a kept city makes a soft view sharp again: %i high", (h, back) => {
+  const { display, street } = page(), { draw } = street(h);
+  let ratio = 2;
+  for (let i = 0; i < 60 && ratio === 2; i++) { ({ ratio } = draw(true)); display(50); }
+  assert.equal(ratio, 1, "too heavy to draw whole");
+  for (let i = 0; i < 4; i++) { ({ ratio } = draw()); display(); }
+  assert.equal(draw().ratio, back);
+});

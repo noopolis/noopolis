@@ -8,7 +8,7 @@ import {
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
-import { mayKeep, stillCity } from "./still-layer.ts";
+import { mayKeep } from "./still-layer.ts";
 import { CameraMotion, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
@@ -184,12 +184,21 @@ const fixedLook = (): boolean => { const look = chosenLook(); return !!look && (
 
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 
-let sampledFrame: number | undefined, streetFrame: (FrameLevel & { readonly of: MotionLevel; readonly fits: boolean }) | undefined;
+/** One picture of a street view. Whether an older still city `stood` in for its own is known once it is painted and stays
+ *  with it: the next picture, or one of another view, may be painted before this one is judged. */
+export interface StreetPicture extends FrameLevel { readonly of: MotionLevel; readonly fits: boolean; stood: boolean }
+let sampledFrame: number | undefined, asked: StreetPicture | undefined;
+
+/** The street picture whose ratio was just asked for. Its painter takes it before anything else, also when it then paints
+ *  nothing, so that it is never taken for a picture of somebody else. */
+export function takePicture(): StreetPicture | undefined {
+  const picture = asked;
+  asked = undefined;
+  return picture;
+}
 
 /** Measure the display interval after a draw. On-demand scenes can leave healthy display frames idle. */
-export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): void {
-  const street = streetFrame;
-  streetFrame = undefined;
+export function noteFrame(stamp = globalThis.document?.timeline?.currentTime, street?: StreetPicture): void {
   if (typeof stamp !== "number" || stamp === sampledFrame || typeof requestAnimationFrame !== "function" || qualityChoice() !== "auto") return;
   sampledFrame = stamp;
   pressure();
@@ -199,7 +208,7 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
     // A hidden page draws nothing, and a frame the last city or display had waiting says nothing about this one.
     if (gap <= 0 || gap > 2000 || look !== looks) return;
     if (!street) governor.note(next, gap);
-    else if (street.moving || !stillCity.stood) street.of.note(next, gap, street);
+    else if (street.moving || !street.stood) street.of.note(next, gap, street);
     else street.of.stood(next, gap, street.level, street.fits);
     if (!globalThis.location || fixedLook()) return;
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory, phone = compactScreen();
@@ -226,8 +235,8 @@ export function resolutionScale(profile = qualityProfile()): number {
  *  its camera had moved or the running city was too heavy, or a second after its still city was kept. */
 export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (view: AxisView) => number {
   const camera = new CameraMotion(), motion = new MotionLevel();
-  let settle: ReturnType<typeof setTimeout> | undefined;
-  signal.addEventListener("abort", () => { clearTimeout(settle); settle = undefined; }, { once: true });
+  let settle: ReturnType<typeof setTimeout> | undefined, shown: StreetPicture | undefined;
+  signal.addEventListener("abort", () => { clearTimeout(settle); settle = undefined; if (asked?.of === motion) asked = undefined; }, { once: true });
   // The window's size may stay when it moves to a display of another density, so a paused map would keep its old picture.
   const watchDensity = (): void => globalThis.matchMedia?.(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`)
     .addEventListener?.("change", () => { watchDensity(); repaint(); }, { once: true, signal });
@@ -236,13 +245,14 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
     if (qualityChoice() !== "auto") return renderRatio();
     const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
     const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed");
-    streetFrame = { ...motion.frame(moving), of: motion, fits: mayKeep(native ** 2 * view.w * view.h) };
+    // Until it is painted, the canvas still shows the last one.
+    const picture = shown = asked = { ...motion.frame(moving), of: motion, fits: mayKeep(native ** 2 * view.w * view.h), stood: !!shown?.stood };
     clearTimeout(settle);
     // After a stall a running city draws first in the next display frame, and this wait is no longer the last one.
     const last = settle = signal.aborted ? undefined : setTimeout(() => requestAnimationFrame(() => {
       if (settle !== last) return;
       if (ratio < native) motion.sharpen();
-      if (ratio < native || stillCity.stood) repaint();
+      if (ratio < native || picture.stood) repaint();
     }), moving || ratio < native ? REST_MS + 10 : 1000);
     return ratio;
   };

@@ -37,7 +37,7 @@ import { celShadingFor, chosenLook, cinematicLighting, renderLook } from "../../
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { isStanding, keepsStill, StillLayer } from "./still-layer.ts";
-import { isSoftwareWebGl, noteFrame, zoomDetail } from "./quality.ts";
+import { isSoftwareWebGl, noteFrame, takePicture, zoomDetail } from "./quality.ts";
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
@@ -212,12 +212,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   return {
     get cars() { return streetCars; },
     paint(frame, disableOcclusion = false) {
+      const picture = takePicture();
       const venue = frame.backdrop?.venue ? venues ??= frame.backdrop.venue.open(renderer) : null;
       if (frame.backdrop) for (const tile of frame.backdrop.released) dropTile(tile);
       if (venue?.hold(frame.view)) return;
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio, renderLook() === "detailed")) return;
       if (renderer.info.autoReset === false) renderer.info.reset();
-      noteFrame();
+      noteFrame(undefined, picture);
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
       const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface), fastShadow = isPixel || (!!venue && frame.view.w < 640);
@@ -337,8 +338,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         renderer.render(scene, camera); renderer.clearDepth(); camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
       const keeps = detailedLook && !stillLayer.flashes(frame.lighting) && !castTraffic && !reflecting && !extraShadows.length && keepsStill(frame, uploadedTiles || this.uploading());
-      stillLayer.paint(list, stillCount, camera, keeps ? [casterSig, ...sun.uniforms.sunLightMatrix.value.elements, horizon?.vertices, horizon?.structures] : null,
-        (objects) => renderList(renderer, camera, scene, objects)); canal.water.count(renderer, camera); frame.flat?.prime?.(renderer, camera);
+      const stood = stillLayer.paint(list, stillCount, camera, keeps ? [casterSig, ...sun.uniforms.sunLightMatrix.value.elements, horizon?.vertices, horizon?.structures] : null,
+        (objects) => renderList(renderer, camera, scene, objects)); if (picture) picture.stood = stood; canal.water.count(renderer, camera); frame.flat?.prime?.(renderer, camera);
       venue?.draw(frame, activeView, streetCars?.drawn);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, evening: frame.lighting.sun?.evening, sun: sun.uniforms, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }

@@ -40,9 +40,6 @@ void main(){
   gl_FragDepth=texelFetch(tDepth,at,0).r;
 }`;
 
-/** What the last picture of the page did: whether a still city is kept in this view, and whether an older one stood in. */
-export const stillCity = { keeps: false, stood: false };
-
 /** A model that stands in the city as a building does, such as the Colosseum: whole, and with a new version when it changes. */
 export const isStanding = ({ alpha, bodies, cutHeight, fade = 1, indoor, version }: LayerDraw): boolean =>
   alpha === 1 && fade === 1 && !bodies.length && cutHeight === undefined && !indoor && version !== undefined;
@@ -148,21 +145,20 @@ export class StillLayer {
   }
 
   /** Paints a frame into the bound target: the first `count` objects of `list` are the still city. `exact` is null when
-   *  this frame cannot keep one, else what it was drawn with beyond the camera and the objects (see `shownBy`). */
-  paint(list: Object3D[], count: number, camera: AxisCamera, exact: readonly unknown[] | null, paint: (objects: Object3D[]) => void, at = performance.now()): void {
+   *  this frame cannot keep one, else what it was drawn with beyond the camera and the objects (see `shownBy`). Returns
+   *  whether an older still city stood in. */
+  paint(list: Object3D[], count: number, camera: AxisCamera, exact: readonly unknown[] | null, paint: (objects: Object3D[]) => void, at = performance.now()): boolean {
     const target = this.renderer.getRenderTarget(), before = this.last;
     const fits = !!exact && target instanceof WebGLRenderTarget && !!target.depthTexture && mayKeep(target.width * target.height);
-    Object.assign(stillCity, { keeps: fits, stood: false });
-    if (!fits) { this.shown = this.last = null; paint(list); return; }
+    if (!fits) { this.shown = this.last = null; paint(list); return false; }
     const { still, moving } = parted(list, count), now = shownBy([target.width, target.height, ...camera.projectionMatrix.elements, ...camera.eyeDepth.value, ...exact], still);
     // A picture of another place or light is forgotten at once. Its memory stays for the next one until FREE_MS without
     // use: a running city changes something about once a second.
-    if (!before || !stands(before, now)) { this.shown = null; this.last = now; paint(list); return; }
+    if (!before || !stands(before, now)) { this.shown = null; this.last = now; paint(list); return false; }
     this.last = now;
-    if (this.kept && this.shown && at - this.keptAt < REFRESH_MS && stands(this.shown, now)) {
-      this.copy(this.kept, target);
-      stillCity.stood = true;
-    } else {
+    const stood = !!this.kept && !!this.shown && at - this.keptAt < REFRESH_MS && stands(this.shown, now);
+    if (stood) this.copy(this.kept!, target);
+    else {
       paint(still);
       this.copy(target, this.fitting(target));
       this.renderer.setRenderTarget(target);
@@ -171,6 +167,7 @@ export class StillLayer {
     clearTimeout(this.idle);
     this.idle = setTimeout(() => this.release(), FREE_MS);
     paint(moving);
+    return stood;
   }
 
   private copy(from: WebGLRenderTarget, to: WebGLRenderTarget): void {
