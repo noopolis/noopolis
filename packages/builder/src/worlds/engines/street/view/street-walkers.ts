@@ -29,7 +29,7 @@ import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./par
 import { calmCrowdTone, cutawayArea, enamelOf, populationVisuals, sameCrowdTail, SquareFrame, walkerStamp, wornColours, type CrowdTail } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
-import { wideCrowd, type Marked, type WideCrowd } from "./wide-crowd.ts";
+import { keptWalkers, wideCrowd, type Marked, type WideCrowd } from "./wide-crowd.ts";
 import { hashId, namedRiders, ridersShown, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 interface WalkerCounts {
@@ -234,7 +234,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const stamp = city.mapCity && !overlay && !hidden && !library && !crowd?.detail && !chosenLook()
         ? walkerStamp(camera, surveyChanges(), renderTick, minute, crowd?.at) : null;
       const wide = kept = city.mapCity && library?.of && !overlay && !hidden && !crowd?.detail && !chosenLook() && camera.scale > crowded
-        ? wideCrowd(kept, camera, renderTick, street, outdoor[0]?.y ?? 0.33, [library.of, looks, selectedId, surveyChanges(), crowd?.at, crowd?.travelling, walkLinks, recordedCohortMoving, minute && Math.floor(minute)]) : null;
+        ? wideCrowd(kept, camera, renderTick, street, outdoor[0]?.y ?? 0.33, [library.of, looks, selectedId, surveyChanges(), crowd?.at, walkLinks, recordedCohortMoving, minute && Math.floor(minute)]) : null;
       squares.draw(stamp ?? wide?.stamp ?? null, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, wide?.tick ?? renderTick, street, wide?.bounds ?? squareBounds, (square, existing) => {
         reserved.push(square);
         if (crowd?.detail) {
@@ -355,18 +355,18 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const start = dotCount, total = drawnWalkers, body = robots.length;
         const person = ([at, group, id, moving, size, guide, child]: Marked): void =>
           pushWalker(at, group, id, false, moving, undefined, size, guide, child, moving ? undefined : size > 1 ? "talking" : "browsing");
-        if (wide?.far) {
-          for (const figure of wide.far) far.push(figure);
-          drawnWalkers += wide.far.length;
-          wide.marked!.forEach(person);
+        const same = keptWalkers(wide, walkCrowd.travelling, MAX_CROWD_DRAW - total, reserved, camera.scale);
+        if (same) {
+          for (const figure of same.far) far.push(figure);
+          drawnWalkers += same.far.length; same.marked.forEach(person);
         } else if (sameCrowdTail(cached, stamp, walkCrowd.travelling, recordedCohortMoving, selectedId, start, total, walkLinks, reserved)) {
           drawnWalkers += cached.count; dotCount += cached.dots; robots.push(...cached.bodies);
         } else {
-          const first = far.length, place = (wide: WideCrowd | null): Marked[] => {
+          const first = far.length, ways = walkRoom(idx), place = (wide: WideCrowd | null): Marked[] => {
             const marked: Marked[] = [];
             beyond = !!wide;
             placeVisibleCrowd({
-              index: idx, bounds: wide?.bounds ?? bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
+              index: idx, bounds: wide?.bounds ?? bounds, wallBlocked, room: ways, others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
               crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick: wide?.tick ?? renderTick,
               residentScale: street, openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
               emit: (at, group, id, moving, size = 1, guide = false, child = false) => {
@@ -379,7 +379,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             return marked;
           };
           const marked = place(wide);
-          if (wide && drawnWalkers < MAX_CROWD_DRAW) Object.assign(wide, { far: far.slice(first), marked });
+          if (wide && drawnWalkers < MAX_CROWD_DRAW) wide.walkers = !ways?.settled ? undefined : { far: far.slice(first), marked, travelling: walkCrowd.travelling, reserved };
           else if (wide) {
             // The crowd beyond the canvas would take the places of those on it.
             kept = null; crowded = camera.scale;

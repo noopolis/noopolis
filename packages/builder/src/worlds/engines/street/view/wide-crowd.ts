@@ -12,7 +12,8 @@ const WIDE = 320, UNSEEN = .4;
 const BEYOND = .12;
 /** Ground beyond the picture for whoever stands above or below it, units. */
 const SPARE = 12;
-const RUN = 1.7;
+/** The fastest of the crowd, a jogger, in walking paces. */
+const RUN = 1.85;
 
 /** Someone of the crowd who is more than a far figure, such as a guide: drawn anew in each frame, for their marks follow the view. */
 export type Marked = readonly [at: ArrayLike<number>, group: GroupColorKey, id: string, moving: boolean, size: number, guide: boolean, child: boolean];
@@ -24,8 +25,17 @@ export interface WideCrowd {
   readonly edges: Float64Array; readonly inner: Float64Array;
   /** What it was placed from besides the clock and the view; others are placed when one of these is another. */
   readonly from: readonly unknown[];
-  far?: readonly Figure[];
-  marked?: readonly Marked[];
+  /** Its walkers, and what they were placed for: how many walk after the riders and drivers are taken off, and who stood in their way. */
+  walkers?: undefined | { readonly far: readonly Figure[]; readonly marked: readonly Marked[]; readonly travelling: number; readonly reserved: readonly Spot[] };
+}
+interface Spot { readonly x: number; readonly y?: number; readonly z: number }
+
+/** The walkers of a kept crowd if placing them anew would show the same: as many walk, there is `room` for all of them,
+ *  and whoever they step aside for has moved no visible bit. */
+export function keptWalkers(kept: WideCrowd | null, travelling: number, room: number, reserved: readonly Spot[], scale: number): WideCrowd["walkers"] {
+  const walkers = kept?.walkers, near = UNSEEN / scale;
+  return walkers && walkers.travelling === travelling && walkers.far.length + walkers.marked.length < room && walkers.reserved.length === reserved.length
+    && walkers.reserved.every(({ x, y = 0, z }, i) => { const now = reserved[i]!; return Math.abs(now.x - x) <= near && Math.abs((now.y ?? 0) - y) <= near && Math.abs(now.z - z) <= near; }) ? walkers : undefined;
 }
 
 /** The clock's step a crowd in this view is placed at: steps are halves of each other, so a small zoom changes none. */
