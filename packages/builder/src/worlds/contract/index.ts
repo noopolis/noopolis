@@ -46,6 +46,7 @@ export {
   renderLook,
   setCelShading,
   setRenderLook,
+  setReplayDefaultLook,
   type LookOption,
   type RenderLook,
 } from "../core/index.ts";

@@ -131,6 +131,20 @@ export function provideSurvey(city: string, file: CitySurveyIndexFile, parts: Re
   }
 }
 
+/** Drops survey tiles idle for at least `idleMs` (used when resting at city overview). */
+export function sweepSurveyTiles(idleMs = 12_000, now = performance.now()): number {
+  let dropped = 0;
+  for (const [key, { used }] of tiles) if (now - used >= idleMs) { tiles.delete(key); dropped++; }
+  return dropped;
+}
+
+/** Drops cached survey index and tiles for every city other than `keepCity`. */
+export function releaseSurveyCity(keepCity?: string): void {
+  for (const key of [...indexes.keys()]) if (key !== keepCity) indexes.delete(key);
+  const prefix = keepCity ? keepCity + ":" : "";
+  for (const key of [...tiles.keys()]) if (!prefix || !key.startsWith(prefix)) tiles.delete(key);
+}
+
 /** Forgets every city's survey (tests). */
 export function resetSurvey(): void {
   indexes.clear();

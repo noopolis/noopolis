@@ -12,5 +12,8 @@ test("a paused street requests the next flat frame and the renderer draws both l
   assert.match(painter, /if \(home\.pending\) again\?\.\(\)/);
   assert.match(renderer, /frame\.flat\?\.emit\(list, .*renderer\)/);
   assert.match(renderer, /moving\(batch\.alpha, batch\.bodies, batch\.fade\)/);
-  assert.match(renderer, /people\.emit\(list, .*frame\.flat\)/);
+  assert.match(renderer, /people\.emit\(list, .*frame\.flat, overview\)/);
+  assert.match(renderer, /landmarks\.emit\(list, frame\.landmarkModels, frame\.lighting, false, false, overview\)/);
+  const playback = source("../../engines/street/view/street-playback-view.ts");
+  assert.match(playback, /onLibraryLoaded\(\(\) => queue\(\)\)/);
 });

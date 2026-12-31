@@ -273,3 +273,82 @@ describe("MapTiles", () => {
     for (const parent of coarseDrawn) expect(fineParents.has(parent)).toBe(false);
   });
 });
+
+it("keeps the ground while district detail loads, reuses it on a turn and frees it under pressure", () => {
+  const built: string[] = [];
+  let loading = true;
+  const tiles = new MapTiles(square([level("base", 100, 0, built), level("near", 100, .3, built, 150,
+    { district: true, pending: () => loading })]));
+  const view = plan(3, 50, 50);
+  const draw = (district: boolean, budget = 1000) => tiles.frame(view, 100, undefined, district, budget);
+  draw(false);
+  expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
+  expect(tiles.pending).toBe(0);
+  expect(draw(true).tiles.map(t => t.level)).toEqual([0]);
+  expect(tiles.pending).toBe(1);
+  loading = false;
+  draw(true);
+  expect(draw(true).tiles.map(t => t.level)).toEqual([0, 1]);
+  draw(false);
+  draw(true);
+  expect(built).toEqual(["base:0,0", "near:0,0"]);
+  expect(draw(false, 120).released.map(t => t.level)).toEqual([1]);
+  expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
+});
+
+it("keeps the previous roof on screen until the full replacement is ready", () => {
+  const built: string[] = [], view = plan(4, 50, 50);
+  const old = level("plain", 100, 0, built), next = level("real", 100, 0, built);
+  const tiles = new MapTiles(square([old]));
+  tiles.frame(view);
+  const before = tiles.frame(view).tiles[0]!;
+  tiles.refine(square([next]));
+  expect(tiles.frame(view).tiles[0]).toBe(before);
+  const ready = tiles.frame(view);
+  expect(ready.tiles).toHaveLength(1);
+  expect(ready.tiles[0]).not.toBe(before);
+  expect(ready.released).toContain(before);
+  expect(built).toEqual(["plain:0,0", "real:0,0"]);
+});
+
+it("dissolves each finished survey tile over its own stand-in, then releases the old one", () => {
+  let now = 0;
+  const built: string[] = [], view = plan(4, 50, 50);
+  const tiles = new MapTiles(square([level("plain", 100, 0, built)]), { fade: 250, now: () => now });
+  tiles.frame(view);
+  const before = tiles.frame(view).tiles[0]!;
+  tiles.refine(square([level("survey", 100, 0, built)]));
+  tiles.frame(view);
+  const next = tiles.frame(view).tiles.find(tile => tile !== before)!;
+  now = 125;
+  const blend = tiles.frame(view);
+  expect(blend.tiles).toContain(before);
+  expect(blend.fades?.get(before)).toBe(-.5);
+  expect(blend.fades?.get(next)).toBe(.5);
+  expect(blend.released).not.toContain(before);
+  now = 250;
+  const done = tiles.frame(view);
+  expect(done.tiles).toEqual([next]);
+  expect(done.released).toContain(before);
+  expect(tiles.pending).toBe(0);
+});
+
+it("a zoom cache limit never leaves holes in the base map while a survey arrives", () => {
+  const built: string[] = [], view = plan(2, 50, 50);
+  const tiles = new MapTiles(square([level("ground", 50, 0, built), level("block", 50, 0, built)]));
+  for (let frame = 0; frame < 5; frame++) tiles.frame(view, 100, undefined, false, 120, true);
+  expect(tiles.frame(view, 100, undefined, false, 120, true).tiles.length).toBe(8);
+  tiles.refine(square([level("ground", 50, 0, built), level("roof", 50, 0, built)]));
+  for (let frame = 0; frame < 5; frame++) expect(tiles.frame(view, 100, undefined, false, 120, true).tiles.length).toBe(8);
+});
+
+it("a roof survey keeps ground buffers and replaces only the changed buildings", () => {
+  const built: string[] = [], view = plan(4, 50, 50);
+  const ground = { ...level("road", 100, 0, built), keepOnRoofChange: true };
+  const tiles = new MapTiles(square([ground, level("plain", 100, 0, built)]));
+  tiles.frame(view, 100);
+  const road = tiles.frame(view, 100).tiles[0]!;
+  tiles.refine(square([ground, level("survey", 100, 0, built)]));
+  for (let frame = 0; frame < 4; frame++) expect(tiles.frame(view, 100).tiles[0]).toBe(road);
+  expect(built).toEqual(["road:0,0", "plain:0,0", "survey:0,0"]);
+});

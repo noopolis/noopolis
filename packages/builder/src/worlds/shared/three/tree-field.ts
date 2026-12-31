@@ -93,14 +93,14 @@ export function cellBand(view: AxisView, cell: TreeCell, day = 170): number {
 interface Candidate { tree: number; distance: number; scale: number; points: number }
 
 // A parallel projection has no eye. Rank from the centre of its footprint at crown height.
-function nearest(source: TreeSource, data: Float32Array, bands: Int8Array, view: AxisView, hidden: ReadonlySet<number>, minPoints = 0): Candidate[] {
+function nearest(source: TreeSource, cells: TreeSource["cells"], data: Float32Array, bands: Int8Array, view: AxisView, hidden: ReadonlySet<number>, minPoints = 0): Candidate[] {
   const { perspective, right, down, front } = view;
   const [ex = 0, ey = 0, ez = 0] = perspective?.eye ?? screenToPlane(view, view.w / 2, view.h / 2, 3);
   const candidates: Candidate[] = [];
   for (let c = 0; c < bands.length; c++) {
     const code = bands[c]!;
-    if (code < 0 || (code & 1) !== TREE_NEAR || source.cells[c]!.own) continue;
-    for (const tree of source.cells[c]!.trees) {
+    if (code < 0 || (code & 1) !== TREE_NEAR || cells[c]!.own) continue;
+    for (const tree of cells[c]!.trees) {
       if (hidden.has(tree)) continue;
       const i = tree * source.stride, height = data[i + 3]!;
       const x = data[i]! - ex, y = data[i + 1]! + height * .5 - ey, z = data[i + 2]! - ez;
@@ -133,11 +133,12 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   const ptStart = phone ? phoneTreeStart : treeStart, ptEnd = phone ? phoneTreeEnd : treeEnd;
   // Do not turn thousands of bands into a string on each pan. Compare
   // directly against the last pick and only copy if a cell changes.
-  const length = !p && view.scale < FAR_SCALE ? 0 : source.cells.length;
+  const { cells } = source; // read once: a source may work out which trees it shows each time
+  const length = !p && view.scale < FAR_SCALE ? 0 : cells.length;
   let bands = prior && prior.state === state && prior.bands.length === length ? prior.bands : new Int8Array(length);
   let ownNear = 0, ownFar = 0;
   for (let i = 0; i < length; i++) {
-    const cell = source.cells[i]!, [near, far] = cell.own ?? [LOAD_SCALE, FAR_SCALE], uShare = underCrownShare(view, cell, day);
+    const cell = cells[i]!, [near, far] = cell.own ?? [LOAD_SCALE, FAR_SCALE], uShare = underCrownShare(view, cell, day);
     const scale = uShare > 0 ? cellScale(view, cell, far) : -1;
     let band = scale >= near ? TREE_NEAR : scale >= far ? TREE_FAR : -1;
     if (pts && cell.own && band >= 0) {
@@ -154,7 +155,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   const instances = source.instances(day);
   const rawLimit = fromAbove ? (phone ? source.phoneLimitFromAbove : source.limitFromAbove) ?? TREE_LIMIT : TREE_LIMIT;
   const limit = Math.max(0, rawLimit - (pts ? Math.ceil(ownNear / OWN_NEAR_WEIGHT + ownFar / OWN_FAR_WEIGHT) : 0));
-  const close = limit > 0 ? nearest(source, instances, bands, view, hidden, pts ? ptStart : 0) : [];
+  const close = limit > 0 ? nearest(source, cells, instances, bands, view, hidden, pts ? ptStart : 0) : [];
   // Ease the outer ring back in as a crowded view empties. Dropping the 129th tree
   // must not switch every tree at the edge from card to full mesh in the same frame.
   const start = limit > 1 ? Math.min(limit - 1, Math.max(1, Math.round(limit * CROWD_START / TREE_LIMIT))) : 0;
@@ -198,7 +199,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     group.trees.push(tree);
     group.shares.push(share);
   };
-  if (length) source.cells.forEach((cell, c) => {
+  if (length) cells.forEach((cell, c) => {
     const code = bands[c]!;
     if (code < 0) return;
     const band = code & 1, share = code >> 1;

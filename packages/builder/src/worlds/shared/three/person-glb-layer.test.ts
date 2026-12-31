@@ -48,3 +48,43 @@ test("people keep their look when a character fails to load or breaks the contra
   await stillTheLook({ load: () => Promise.reject(new Error("offline")), prepare: () => Promise.resolve() }, true);
   await stillTheLook({ load: () => Promise.resolve(new TextEncoder().encode("not a character")), prepare: () => Promise.resolve() }, true);
 });
+
+test("idle loaded characters release their GPU resources after 12 seconds unused", () => {
+  vi.useFakeTimers();
+  try {
+    const layer = new PersonLayer({ load: () => Promise.resolve(undefined), prepare: () => Promise.resolve() });
+    const clothesDispose = vi.fn();
+    const internal = layer as unknown as { loaded: Map<string, unknown> };
+    internal.loaded.set("test-char", {
+      character: { scene: { traverse: () => {} }, info: {} },
+      clothes: { dispose: clothesDispose, dress: () => {} },
+      clone: (s: unknown) => s,
+    });
+    layer.begin();
+    layer.emit([], lighting);
+    vi.advanceTimersByTime(6_000);
+    assert.equal(clothesDispose.mock.calls.length, 0);
+    vi.advanceTimersByTime(7_000);
+    assert.equal(clothesDispose.mock.calls.length, 1);
+    assert.equal(internal.loaded.size, 0);
+    layer.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("idle loaded characters release immediately when leaving to city overview", () => {
+  const layer = new PersonLayer({ load: () => Promise.resolve(undefined), prepare: () => Promise.resolve() });
+  const clothesDispose = vi.fn();
+  const internal = layer as unknown as { loaded: Map<string, unknown> };
+  internal.loaded.set("test-char", {
+    character: { scene: { traverse: () => {} }, info: {} },
+    clothes: { dispose: clothesDispose, dress: () => {} },
+    clone: (s: unknown) => s,
+  });
+  layer.begin();
+  layer.emit([], lighting, 1, undefined, true);
+  assert.equal(clothesDispose.mock.calls.length, 1);
+  assert.equal(internal.loaded.size, 0);
+  layer.dispose();
+});

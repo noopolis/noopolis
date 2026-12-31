@@ -38,7 +38,8 @@ export const clearYardTrees = (map: CityMap, trees: YardTrees): YardTrees => tre
 
 export function withYardTrees(map: CityMap, own: TreeSource | null): TreeSource | null {
   if (!own || !isSurveyed(map.city)) return own;
-  let joined: TreeSource | undefined;
+  // One tree after the other is asked for its model: the look and the survey are read once a frame, with the cells.
+  let joined: TreeSource | undefined, shown: TreeSource | undefined;
   const now = (): TreeSource => {
     const surveyed = surveyedYardTrees(map.city);
     if (!surveyed?.length) return own;
@@ -52,10 +53,10 @@ export function withYardTrees(map: CityMap, own: TreeSource | null): TreeSource 
   };
   return {
     stride: own.stride,
-    get cells() { return now().cells; },
+    get cells() { return (shown = now()).cells; },
     get count() { return now().count; },
     places: () => now() === own ? own.places?.() : joined,
-    model: (tree, lod, day) => now().model(tree, lod, day),
+    model: (tree, lod, day) => (shown ??= now()).model(tree, lod, day),
     instances: (day) => now().instances(day),
   };
 }

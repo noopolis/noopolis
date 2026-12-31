@@ -73,3 +73,26 @@ test.each([[230, 100], [500, 16]])("a cut swaps behind the veil when the first f
     Object.assign(globalThis, { requestAnimationFrame: origRaf, cancelAnimationFrame: origCancel, document: origDoc });
   }
 });
+
+test("exposes the flight destination while active and clears it on cancel", () => {
+  const frames: FrameRequestCallback[] = [];
+  const origRaf = globalThis.requestAnimationFrame, origCancel = globalThis.cancelAnimationFrame;
+  Object.assign(globalThis, {
+    requestAnimationFrame: (cb: FrameRequestCallback) => frames.push(cb),
+    cancelAnimationFrame: () => {},
+  });
+  try {
+    const ac = new AbortController();
+    const flight = cameraFlight(ac.signal);
+    const state = { zoom: 1, orbitPan: { x: 0, y: 0 }, yaw: 0.4, tilt: 0.9 };
+    const from = cityCamera([-80, 80, -80, 80], 7, state, 800, 600);
+    const to = cityCamera([20, 40, 20, 40], 4, state, 800, 600);
+    assert.equal(flight.target, null);
+    flight.flyTo(state, from, to, to.fit, () => {});
+    assert.equal(flight.target, to);
+    flight.cancel();
+    assert.equal(flight.target, null);
+  } finally {
+    Object.assign(globalThis, { requestAnimationFrame: origRaf, cancelAnimationFrame: origCancel });
+  }
+});

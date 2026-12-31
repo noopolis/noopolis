@@ -235,6 +235,22 @@ describe("lamp field", () => {
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader, photoFacadeFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);
   });
 
+  it("adds soft orthographic aerial street-lamp glow only to detailed ground shaders without duplicate uniforms", () => {
+    expect(groundDetailedFragmentShader).toContain("aerialStreetGlow(world.xz,px,code,viewEye.w)");
+    expect(groundDetailedFragmentShader).toContain("eyeMode > 0.5");
+    expect(groundFragmentShader).not.toContain("aerialStreetGlow");
+    for (const shader of [groundFragmentShader, groundDetailedFragmentShader]) {
+      const seen = new Set<string>();
+      for (const m of shader.matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;]+);/g)) {
+        for (const raw of m[1]!.split(",")) {
+          const name = raw.trim().replace(/\[.*$/, "");
+          expect(seen.has(name), `duplicate uniform ${name}`).toBe(false);
+          seen.add(name);
+        }
+      }
+    }
+  });
+
   it("a lamp-lit street has pools: the ground under a lamp has 3 to 7.5 times the light of the ground between two, as in the photos with the clearest pools", () => {
     const read = (from: string, what: RegExp): number => Number(what.exec(from)?.[1]);
     const pool = read(groundGlowChunk, /nightLamp\*lamp\.x\*([\d.]+)\+/), moonlight = read(groundGlowChunk, /mix\(1\.,([\d.]+),nightGlow\)/);
@@ -310,5 +326,27 @@ describe("lamp field", () => {
     }
     // Boats, people and rooms keep their own light.
     expect(streetNightChunk).toMatch(/streetBody=streetNight>0\. && nightGlow>0\. && isTraffic<1\.5 && smoothLit<\.5 && abs\(indoorLit\)<\.5/);
+  });
+});
+
+describe("the night light on a phone", () => {
+  it("takes no memory by day and comes with the first lamp", () => {
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("location", { search: "" });
+    try {
+      const night = new NightLight(), given: { texture: Texture }[] = [];
+      const materials = { lightWith(light: { texture: Texture }) { given.push(light); } } as unknown as SceneMaterials;
+      const map: LightMap = { width: 64, height: 32, data: new Uint8Array(64 * 32 * 4), frame: [0, 0, 64, 32], floor: 0, sources: [1, 1] };
+      const size = (): number[] => { const { width, height } = given.at(-1)!.texture.image as { width: number; height: number }; return [width, height]; };
+      night.apply(materials, map, true, false, 0);
+      expect(size()).toEqual([1, 1]);
+      expect(night.pending()).toBe(false);
+      night.apply(materials, map, true, true, .1);
+      expect(size()).toEqual([64, 32]);
+      vi.stubGlobal("innerWidth", 1440);
+      night.apply(materials, map, true, false, 0);
+      expect(size()).toEqual([64, 32]);
+      night.dispose();
+    } finally { vi.unstubAllGlobals(); }
   });
 });

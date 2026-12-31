@@ -135,7 +135,7 @@ export async function readPeople(bytes: Uint8Array): Promise<PeopleData> {
   return {
     joints: list["joints"] as string[], ...(seats ? laySeats(standing, corners, persons, new Uint8Array(seats)) : { shape: standing, corners, persons }), things: list["things"] as Range[], span: list["span"] as [number, number],
     motion: layMotion(new Uint8Array(motion), list["frames"] as number, list["step"] as number),
-    picture: part("picture"), zones: part("zones"),
+    picture: part("picture").slice(), zones: part("zones").slice(),
   };
 }
 

@@ -4,7 +4,7 @@ import {
   Camera, Color, DepthTexture, Matrix4, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
   type BufferGeometry, type InstancedBufferGeometry, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { chosenLook, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { Bounds3, Occlusion } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
@@ -252,7 +252,7 @@ export class CanalSurface {
       // rays reflect alike from everywhere, so a flat view keeps its mirror while it pans.
       const stale = !(Math.hypot(fx - this.renderFx, fy - this.renderFy, fz - this.renderFz) <= (perspective ? EYE_REST : 10))
         || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < (perspective ? EYE_TURN : 0.85);
-      const isPhone = tier === "low";
+      const isPhone = tier === "low" || (!chosenLook() && phoneTier());
       const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));
       const resized = width !== this.target.width || height !== this.target.height || !this.target.depthTexture;

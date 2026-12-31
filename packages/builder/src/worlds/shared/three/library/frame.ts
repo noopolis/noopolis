@@ -80,3 +80,12 @@ export const holding = new WeakMap<object, PeopleData>();
 
 /** The Romans once their file is in, and who a building of theirs puts into the next picture; the painter takes those out. */
 export const guest: { library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[] } | undefined } = {};
+
+const listeners = new Set<() => void>();
+/** Notifies mounted views that people library assets or GPU state changed. */
+export function notifyLibrary(): void { for (const fn of [...listeners]) fn(); }
+/** Subscribes to people library readiness and failure events so quiet views repaint immediately. */
+export function onLibraryLoaded(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}

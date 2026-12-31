@@ -71,6 +71,22 @@ function letDetailGo(): void {
   }
 }
 
+/** Releases cached smooth close-up body meshes; when `keepCurrent` is true, keeps only meshes asked on the latest frame. */
+export function releaseDetailLooks(keepCurrent = false): void {
+  const kept = new Set<CityMesh>();
+  for (const [memo, last] of memos) {
+    if (keepCurrent && last >= frames) {
+      for (const mesh of memo.meshes()) kept.add(mesh);
+    } else memos.delete(memo);
+  }
+  detailCorners = 0;
+  for (const [key, last] of detailKeys) {
+    const mesh = models.get(key)!;
+    if (kept.has(mesh) || (keepCurrent && last >= frames)) detailCorners += mesh.vertexCount;
+    else { models.delete(key); detailKeys.delete(key); }
+  }
+}
+
 // Building a part costs milliseconds, and a crowd turning the corner asks for dozens at once. A frame that draws
 // bodies gives them a budget (`withinBuildBudget`); once one part is built and the budget's time is up, a part not
 // yet built is refused instead, and the frame draws that body plainer until a later frame builds it.

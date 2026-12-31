@@ -10,9 +10,8 @@ import {
   type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
 import { takeEyeDepth } from "./landmark-eye.ts";
-import { dressHbf, isHbfModel, type LandmarkDressing, type LandmarkEnvs } from "./landmark-hbf.ts";
+import type { LandmarkDressing, LandmarkEnvs } from "./landmark-hbf.ts";
 import type { LandmarkShadow } from "./landmark-shadow.ts";
-import { dressStone, isStoneModel } from "./landmark-stone.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
@@ -50,8 +49,8 @@ export const landmarkState = (id: string): LandmarkState => states.get(id) ?? "l
 /** Records what became of a landmark's file. */
 export const noteLandmark = (id: string, state: LandmarkState): void => { states.set(id, state); };
 
-// A file that fails to load is asked for once more.
-const TRIES = 2;
+// A file that fails to load is asked for once more. Unused landmarks release after 12 seconds (matching StreetPeople).
+const TRIES = 2, IDLE_MS = 12_000;
 
 function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, underground: boolean): void {
   const [gr, gg, gb] = lighting.gain;
@@ -100,9 +99,11 @@ export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; 
 }
 
 async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth: { value: number[] } = { value: [1, 0, 0] }, city: CityUniforms = {}): Promise<LoadedLandmark> {
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+  const [{ GLTFLoader }, { MeshoptDecoder }, hbf, stone] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
+    import("./landmark-hbf.ts"),
+    import("./landmark-stone.ts"),
   ]);
   await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
@@ -111,7 +112,7 @@ async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth:
   const gltf = await loader.parseAsync(buffer, "");
   const root = new Group();
   root.add(gltf.scene);
-  const dressing = isStoneModel(gltf.scene) ? await dressStone(gltf.scene, city) : isHbfModel(gltf.scene) ? dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
+  const dressing = stone.isStoneModel(gltf.scene) ? await stone.dressStone(gltf.scene, city) : hbf.isHbfModel(gltf.scene) ? hbf.dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
   if (!dressing.ownLight) for (const mat of dressing.materials) takeEyeDepth(mat, eyeDepth);
   return { ...dressing, root };
 }
@@ -209,11 +210,13 @@ function disposeLandmark(entry: LoadedLandmark): void {
 
 export class LandmarkGlbLayer {
   private readonly loaded = new Map<string, LoadedLandmark | null>();
+  private readonly seen = new Map<string, number>();
   private readonly sky = new HemisphereLight(new Color(0xa8c2de), new Color(0x52504c), 0.85);
   private readonly sun = new DirectionalLight(new Color(0xfff6e8), 1.65);
   private readonly source: LandmarkSource;
   private skyEnvRt: WebGLRenderTarget | null = null;
   private interiorEnvRt: WebGLRenderTarget | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
   constructor(source: LandmarkSource) {
@@ -252,10 +255,11 @@ export class LandmarkGlbLayer {
    * Emits the ready landmark GLBs in the light of the hour. Closed halls (`hall`) come in a call of their own after the
    * vehicles and people. `litByPeople` tells that the lights of the people already stand among the frame's objects.
    */
-  emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false): void {
+  emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false, dropIdle = false): void {
     if (!halls) {
       const active = draws?.length ? new Set(draws.map((d) => d.id)) : null;
       for (const [id, entry] of this.loaded) if (entry && !active?.has(id)) entry.away?.();
+      this.trackIdle(draws, dropIdle);
     }
     if (!draws?.length) return;
     let drewAny = false, underground = false;
@@ -284,14 +288,51 @@ export class LandmarkGlbLayer {
 
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
     for (const [id, entry] of this.loaded) if (entry) { disposeLandmark(entry); noteLandmark(id, "loading"); }
     this.loaded.clear();
+    this.seen.clear();
     this.skyEnvRt?.dispose();
     this.skyEnvRt = null;
     this.interiorEnvRt?.dispose();
     this.interiorEnvRt = null;
     this.sky.dispose();
     this.sun.dispose();
+  }
+
+  private trackIdle(draws: readonly LandmarkGlbDraw[] | undefined, dropIdle = false): void {
+    if (dropIdle && !draws?.length) {
+      clearTimeout(this.idleTimer); this.idleTimer = undefined;
+      for (const [id, entry] of this.loaded) if (entry) { disposeLandmark(entry); this.loaded.delete(id); this.seen.delete(id); noteLandmark(id, "loading"); }
+      if (!this.loaded.size) { this.skyEnvRt?.dispose(); this.skyEnvRt = null; this.interiorEnvRt?.dispose(); this.interiorEnvRt = null; }
+      return;
+    }
+    const now = performance.now(), active = new Set<string>();
+    for (const draw of draws ?? []) { this.seen.set(draw.id, now); active.add(draw.id); }
+    let hasInactive = false;
+    for (const [id, entry] of this.loaded) if (entry && !active.has(id)) { hasInactive = true; if (!this.seen.has(id)) this.seen.set(id, now); }
+    if (!hasInactive) { clearTimeout(this.idleTimer); this.idleTimer = undefined; }
+    else this.idleTimer ??= setTimeout(() => this.sweepIdle(), IDLE_MS);
+  }
+
+  private sweepIdle(): void {
+    this.idleTimer = undefined;
+    if (this.disposed) return;
+    const now = performance.now();
+    let nextWait = Infinity;
+    for (const [id, entry] of this.loaded) {
+      if (!entry) continue;
+      const age = now - (this.seen.get(id) ?? 0);
+      if (age >= IDLE_MS - 50) { disposeLandmark(entry); this.loaded.delete(id); this.seen.delete(id); noteLandmark(id, "loading"); }
+      else nextWait = Math.min(nextWait, IDLE_MS - age);
+    }
+    if (!this.loaded.size) {
+      this.skyEnvRt?.dispose(); this.skyEnvRt = null;
+      this.interiorEnvRt?.dispose(); this.interiorEnvRt = null;
+    } else if (Number.isFinite(nextWait)) {
+      this.idleTimer = setTimeout(() => this.sweepIdle(), Math.max(100, nextWait));
+    }
   }
 
   private async fetch(id: string): Promise<void> {
@@ -324,6 +365,7 @@ export class LandmarkGlbLayer {
         return true;
       }
       this.loaded.set(id, parsed);
+      this.seen.set(id, performance.now());
       noteLandmark(id, "ready");
       return true;
     } catch {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { expect, test } from "vitest";
+import { pinLook } from "../../../core/index.ts";
 import { cityMapFiles } from "#city-maps";
 import { decodeCityMap, type CityMap } from "../layout/city-map-data.ts";
 import { treeCodes } from "../layout/city-map-format.ts";
@@ -115,4 +116,19 @@ test("trees given another place stand there once it is known, and one left out i
   expect([at(0), at(1)]).toEqual([[12, ground, 9], [20, ground, 20]]);
   expect(at(2)[1]).toBeLessThan(-100);
   expect(field.instances(180)).not.toBe(before);
+});
+
+test("near and far trees keep the same seasonal palette while zooming", async t => {
+  pinLook("detailed");
+  t.onTestFinished(() => pinLook(null));
+  const map = amsterdam(), field = cityTreeField(map)!, planted = plantTrees(map);
+  for (const kind of ["elm", "plane", "linden", "conifer", "willow", "poplar"]) {
+    await loadTreeAsset(kind);
+    const tree = planted.findIndex(item => item.kind === kind), start = tree * field.stride;
+    const palette = field.instances(200).slice(start, start + field.stride);
+    for (const lod of [TREE_FAR, TREE_NEAR, TREE_FAR]) {
+      field.model(tree, lod, 200);
+      assert.deepEqual(field.instances(200).slice(start, start + field.stride), palette, kind);
+    }
+  }
 });

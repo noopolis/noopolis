@@ -5,7 +5,9 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, type Society } from "@noopolis/model";
+import { captureWorldUrl } from "./landing-capture-page.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
+export { captureWorldUrl };
 
 const execFileAsync = promisify(execFile);
 
@@ -176,11 +178,11 @@ export async function openWorldForCapture(
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const params = new URLSearchParams({ project: project.id, ...(process.env.NOOPOLIS_SWIFTSHADER ? {} : { quality: "high" }) });
-  if (look) params.set("look", look);
-  if (capture) params.set("capture", capture);
-  for (const [key, value] of Object.entries(extra)) params.set(key, value);
-  const url = `${origin}canvas/?${params}#world`;
+  const url = captureWorldUrl(origin, project.id, {
+    ...(look !== undefined ? { look } : {}),
+    ...(capture !== undefined ? { capture } : {}),
+    params: extra,
+  });
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const paneSelector = waitLiveTick
     ? '.orbit-pane[data-world-layer="meshes"][data-live-tick]'

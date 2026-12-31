@@ -5,7 +5,7 @@
 // facade-interior-chunks.ts. Heights and widths are in units of 2.4 m. Plain strings only: no three.js import.
 import { AWNING_CLOTHS, AWNING_FALL, AWNING_TOP, SHOP_CELL, SHOP_HOURS, SHOP_KINDS, SHOP_SMALL_HOURS, SHOP_VARIANTS, type ShopKind } from "../layout/index.ts";
 import { SIGN_COLUMNS, SIGN_ROWS } from "./shop-signs.ts";
-import { SHOP_MIDDLE } from "./shop-surface.ts";
+import { SHOP_MIDDLE, SHOP_PAGE } from "./shop-surface.ts";
 
 const kindIs = (...kinds: ShopKind[]): string => kinds.map((kind) => `kind==${SHOP_KINDS.indexOf(kind) + 1}`).join("||");
 
@@ -19,7 +19,11 @@ float shopRand(float code,float cell,float salt){return rand(code,cell,salt+300.
 vec4 shopFind(vec3 p,vec3 N){
   vec2 cell=(p.xz-N.xz*.55-shopFrame.xy)/${SHOP_CELL.toFixed(2)};
   if(min(cell.x,cell.y)<0.||cell.x>=shopFrame.z||cell.y>=shopFrame.w)return vec4(0.);
-  vec4 found=floor(texelFetch(shopMap,ivec2(cell),0)*255.+.5);
+  ivec2 at=ivec2(cell),pages=(ivec2(shopFrame.zw)+${SHOP_PAGE - 1})/${SHOP_PAGE};
+  int wide=pages.x*${SHOP_PAGE},own=at.y/${SHOP_PAGE}*pages.x+at.x/${SHOP_PAGE};
+  vec4 lies=floor(texelFetch(shopMap,ivec2(own%wide,own/wide),0)*255.+.5);
+  int page=int(lies.x+lies.y*256.)-1;
+  vec4 found=page<0?vec4(0.):floor(texelFetch(shopMap,ivec2(page%pages.x,page/pages.x)*${SHOP_PAGE}+at%${SHOP_PAGE}+ivec2(0,(pages.x*pages.y+wide-1)/wide),0)*255.+.5);
   return vec4(found.xy,shopFrame.xy+floor(cell)*${SHOP_CELL.toFixed(2)}+(found.zw-128.)/${SHOP_MIDDLE.toFixed(1)});
 }
 float shopAt(vec3 p,vec3 N){return shopFind(p,N).x;}

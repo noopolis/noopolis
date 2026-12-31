@@ -63,7 +63,7 @@ async function open(page: Page, origin: string, project: Society, pose: Pose): P
     inspectorOpen: false, cityTourSeen: true };
   await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
   await page.addInitScript(arm);
-  const url = origin + "canvas/?project=" + project.id + "&quality=high&capture=landing#world";
+  const url = origin + "canvas/?project=" + project.id + "&quality=high&look=current&capture=landing#world";
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 240000 }).catch(async (error: unknown) => {
     const pane = await page.locator(".orbit-pane").evaluate((el) => JSON.stringify((el as HTMLElement).dataset)).catch(() => "no pane");

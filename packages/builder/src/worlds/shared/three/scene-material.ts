@@ -85,7 +85,7 @@ export class SceneMaterials {
     lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, nightLamp: { value: [...lamplight] as number[] }, streetNight: { value: 0 },
   };
   readonly fallen = new FallenLeaves(); private readonly detail = {
-    detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] }, ...this.fallen.uniforms,
+    detailAmount: { value: 0 }, detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] }, ...this.fallen.uniforms,
   };
 
   constructor(sky: SkyUniforms = {}) {
@@ -114,10 +114,9 @@ export class SceneMaterials {
     this.fadedPool.begin();
   }
 
-  // Binds procedural texture arrays for the detailed look, or clears them when unused.
-  detailWith(textures: DetailedTextures | null): void {
-    this.detail.detailAlb.value = textures?.albedo ?? null; this.light.closeLook.value = textures ? 1 : 0;
-    this.detail.detailNrm.value = textures?.normal ?? null;
+  detailWith(textures: DetailedTextures | null, amount: number, detailed: boolean): void {
+    this.detail.detailAlb.value = textures?.albedo ?? null; this.light.closeLook.value = detailed ? 1 : 0;
+    this.detail.detailNrm.value = textures?.normal ?? null; this.detail.detailAmount.value = amount;
   }
 
   // The water's clock and the boats whose wakes it draws (none when the frame has no water).

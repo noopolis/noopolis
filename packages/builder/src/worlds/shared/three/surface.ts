@@ -1,10 +1,11 @@
 // One WebGL renderer on an engine's canvas: sized to the pane at the device pixel ratio (at most 2),
 // transparent so the pane's sky shows through, and torn down so no GPU resource outlives the view.
 import { Color, Line, Mesh, type Material, type Object3D, type WebGLRenderer } from "three";
+import { measuringZoom } from "../../core/index.ts";
 import { qualityProfile, renderRatio } from "./quality.ts";
 import { webglRenderer } from "./webgl-renderer.ts";
 
-export interface GpuMemory { geometries: number; textures: number }
+export interface GpuMemory { geometries: number; textures: number; calls?: number; triangles?: number }
 
 export interface Surface {
   readonly renderer: WebGLRenderer;
@@ -17,8 +18,10 @@ export interface Surface {
   dispose(...scenes: Object3D[]): void;
 }
 
-// Null when the browser gives no WebGL context; the engine then draws only its DOM layer.
-export function createSurface(canvas: HTMLCanvasElement): Surface | null {
+// Null when the browser gives no WebGL context; the engine then draws only its DOM layer. `smooth` asks the canvas to
+// smooth edges itself. Leave it out when finished pictures are laid on it whole: it smooths nothing then, takes four
+// times the memory, and some drivers let its clearing land after the picture, so the view stays empty until the next paint.
+export function createSurface(canvas: HTMLCanvasElement, smooth = true): Surface | null {
   let renderer: WebGLRenderer;
   const internalTextures: WebGLTexture[] = [];
   const internalFramebuffers: WebGLFramebuffer[] = [];
@@ -55,7 +58,7 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
     return ctx;
   } as typeof canvas.getContext;
   try {
-    renderer = webglRenderer({ canvas, antialias: qualityProfile().antialias, alpha: true, stencil: true });
+    renderer = webglRenderer({ canvas, antialias: smooth && qualityProfile().antialias, alpha: true, stencil: true });
   } catch {
     return null;
   } finally {
@@ -71,8 +74,12 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   }
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
+  if (measuringZoom()) renderer.info.autoReset = false;
   let size = "", released: GpuMemory | null = null;
-  const held = (): GpuMemory => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
+  const held = (): GpuMemory => ({
+    geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+    ...(!renderer.info.autoReset && { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  });
   return {
     renderer,
     resize(width, height, ratio = renderRatio()) {
@@ -96,7 +103,11 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
       for (const tex of internalTextures) gl.deleteTexture(tex);
       internalFramebuffers.length = 0;
       internalTextures.length = 0;
+      gl.finish?.();
+      gl.flush?.();
       renderer.forceContextLoss();
+      canvas.width = 0;
+      canvas.height = 0;
     },
   };
 }

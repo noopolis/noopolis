@@ -6,15 +6,20 @@ const clock: Timer = { start: (run, ms) => setTimeout(run, ms), stop: (handle) =
 // every full garbage collection walks, while a quick reopen should cost nothing.
 export const KEEP_CLOSED_MS = 10_000;
 
-/** Lets a building's floors go once it has stayed closed for `wait`. Call it with the open building's id whenever the
- *  cut is drawn, or null when none is open (a closed view may not draw again, so a timer does the waiting). */
-export function forgetClosed(forget: (id: string) => void, wait = KEEP_CLOSED_MS, timer: Timer = clock): (open: string | null) => void {
+/** Lets a building's floors go once it has stayed closed for `wait`, or at once when `immediate` is true. */
+export function forgetClosed(forget: (id: string) => void, wait = KEEP_CLOSED_MS, timer: Timer = clock): (open: string | null, immediate?: boolean) => void {
   let held: string | null = null, pending: unknown;
-  return (open) => {
+  return (open, immediate = false) => {
     if (open) {
       if (pending !== undefined) timer.stop(pending);
       pending = undefined;
       held = open;
+    } else if (held && immediate) {
+      if (pending !== undefined) timer.stop(pending);
+      pending = undefined;
+      const id = held;
+      held = null;
+      forget(id);
     } else if (held && pending === undefined) {
       const id = held;
       pending = timer.start(() => { pending = undefined; held = null; forget(id); }, wait);

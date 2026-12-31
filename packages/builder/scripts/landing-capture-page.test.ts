@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { bodyLookResolver, sceneLayout } from "@noopolis/model";
 import { loadStreetData, streetSceneModel } from "../src/worlds/contract/index.ts";
 import { cityCamera } from "../src/worlds/manifest.ts";
-import { captureZoomScale, scaleCaptureZoom, societyForCity } from "./landing-capture-page.ts";
+import { captureWorldUrl, captureZoomScale, landingShotUrl, scaleCaptureZoom, societyForCity } from "./landing-capture-page.ts";
 import { LANDING_SHOTS, sampleCameraPath } from "./landing-shots.ts";
 
 test("captureZoomScale restores full-map camera scale for cities with an urban-core opening frame", async () => {
@@ -50,4 +50,14 @@ test("societyForCity applies capture-only human bodyLooks without mutating the c
   const untouched = societyForCity("berlin", defaultShot);
   assert.equal(untouched.bodyLooks, undefined, "unconfigured shot keeps default city bodyLooks");
   assert.equal(bodyLookResolver(untouched), undefined, "unconfigured shot keeps default resolver");
+});
+
+test("landing and capture URLs name look=current explicitly when none is supplied", () => {
+  const landing = new URL(landingShotUrl("http://127.0.0.1:4173/", "society-berlin"));
+  assert.equal(landing.searchParams.get("look"), "current");
+  assert.equal(landing.searchParams.get("capture"), "landing");
+  const film = new URL(captureWorldUrl("http://127.0.0.1:4173/", "society-berlin", { capture: "landing" }));
+  assert.equal(film.searchParams.get("look"), "current");
+  const custom = new URL(captureWorldUrl("http://127.0.0.1:4173/", "society-berlin", { look: "detailed" }));
+  assert.equal(custom.searchParams.get("look"), "detailed");
 });
