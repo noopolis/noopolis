@@ -29,6 +29,10 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
     ...review.namedListeners.rows.filter(r => r.role === "additional").map(r => pair(r,
       r.agent + " named " + r.listener + " while addressing " + r.to + (r.called ? " · called" : " · no recorded call")
       + (r.afterSec === null ? " · no verified prompt in " + r.observedSec + "s" : " · shown after " + r.afterSec + "s"))),
+    ...review.plansAfterWork.rows.map(r => pair(r, r.agent + " · proposed " + r.activity + " after " + r.afterSec
+      + "s since completing it here · " + r.form + " wording · " + r.wakes + " intervening wakes"
+      + (r.elsewhere ? " including elsewhere" : "") + (r.anotherStartSec !== null ? " · started again " + r.anotherStartSec + "s later"
+        : r.cutShort ? " · next minute cut short" : " · no matching start here in next minute"))),
     ...review.planStarts.filter(r => r.first || r.other).map(r => pair(r,
       r.agent + " · " + r.when + " wording" + (r.activity ? " · " + r.activity : " · task mapping unknown")
       + (r.first ? " · next task " + r.first.label + " after " + r.first.afterSec + "s" : "")

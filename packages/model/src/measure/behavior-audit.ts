@@ -1,3 +1,4 @@
+import { plansAfterWork } from "./plans-after-work.ts";
 import { speechOverlap } from "./speech-overlap.ts";
 import { sharedEvidence } from "./shared-wording.ts";
 import { pairedEvidence } from "./paired-repetition.ts";
@@ -304,7 +305,7 @@ export function auditBehavior(input: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), drinkReadiness: drinkReadiness(trace, tasks.errors), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
+    review: { ...reviewOpportunities(trace), plansAfterWork: plansAfterWork(trace, tasks), drinkReadiness: drinkReadiness(trace, tasks.errors), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
       ...indoorWalks(trace, conversation.directed), approaches, decisions: arrivalDecisions(approaches, trace), offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: pauses, visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
       conversationPauses: conversationPauses(trace, conversation.prompts),
