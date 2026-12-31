@@ -23,9 +23,11 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       r.agent + " · " + r.prior.join(" + ") + " before speaking" + (r.future ? " · future wording" : "")
       + " · " + r.observedSec + "s after " + (r.estimated ? "estimated " : "") + "speech end with no new input or activity shown"
       + " · " + (r.through === "end" ? "recording ended" : r.through === "prompt" ? "next prompt" : "observation ended"))),
-    ...audit.actions.personalTransfers.rows.map(r => pair({ earlier: r.t, t: r.t },
+    ...audit.actions.personalTransfers.rows.map(r => pair({ earlier: r.laterMatch?.t ?? r.t, t: r.t },
       r.agent + " · transfer to " + (r.party || "unknown recipient") + " · ledger event " + (r.seq ?? "unknown")
       + (r.previous === null ? "" : " · same payment again after event " + r.previous)
+      + (r.laterMatch ? " · same amount to this account " + r.laterMatch.gapSec + "s later"
+        + (r.laterMatch.newInput ? " · new input in between" : " · no new input recorded") : "")
       + (r.afterCheck ? " · immediately after checking the balance" : "")
       + (r.command === null ? " · no verified matching command" : " · command " + r.command))),
     ...audit.actions.immediateRetries.refusals.map(r => pair(r,

@@ -34,14 +34,20 @@ export function personalTransfers(trace: BehaviorTrace) {
       && !interrupted(before.seq, seq, agent);
     const key = JSON.stringify([agent, party, bank.amount]);
     const prior = last.get(key);
-    const previous = valid && seq !== undefined && prior?.seq !== undefined && prior.seq < seq && prior.t === t ? prior.seq : null;
+    const ordered = valid && seq !== undefined && prior?.seq !== undefined && prior.seq < seq;
+    const previous = ordered && prior.t === t ? prior.seq : null;
+    // Same sum and account at a later time can be deliberate. Show both moments to a reviewer, with
+    // evidence of another input to the payer. Never fold these into same-tick duplicates.
+    const laterMatch = ordered && t > prior.t ? { seq: prior.seq, t: prior.t, gapSec: t - prior.t,
+      newInput: trace.sense.some(w => w.agent === agent && w.seq !== undefined && prior.seq !== undefined && w.seq > prior.seq && w.seq < seq) } : null;
     if (valid) last.set(key, bank);
     rows.push({ t, clock, seq: seq ?? null, agent, party, amount: bank.amount, command: pairedCommand?.seq ?? null,
-      previous, afterCheck, valid });
+      previous, laterMatch, afterCheck, valid });
   }
   const refused = commands.filter(a => !a.ok).length;
   return { rows, summary: { attempts: commands.length, refused, posted: posted.length, paired: paired.size,
     unmatched: posted.length - paired.size, unpairedCommands: commands.length - refused - paired.size,
     repeated: rows.filter(r => r.previous !== null).length, afterCheck: rows.filter(r => r.afterCheck).length,
+    laterMatches: rows.filter(r => r.laterMatch).length, laterWithNewInput: rows.filter(r => r.laterMatch?.newInput).length,
     invalid: rows.filter(r => !r.valid).length, resolutionSec: trace.simSecondsPerTick ?? null } };
 }
