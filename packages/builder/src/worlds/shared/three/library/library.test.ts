@@ -247,7 +247,7 @@ describe("a city of any size", () => {
   beforeAll(() => { vi.stubGlobal("createImageBitmap", async (blob: Blob) => {
     const v = new DataView(await blob.arrayBuffer());
     expect(v.getUint32(12)).toBe(0x56503820); // "VP8 "
-    return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff };
+    return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff, close() {} };
   }); });
   const reader = { dispose() {}, async open(bytes: Uint8Array): Promise<CompressedTexture> {
     const v = new DataView(bytes.buffer, bytes.byteOffset), width = v.getUint32(20, true), height = v.getUint32(24, true);

@@ -30,12 +30,17 @@ export function pictureReader(renderer: WebGLRenderer, small = false): PictureRe
   };
 }
 
-/** The folds of the cloth, two gray pictures side by side. */
+/** The folds of the cloth, two gray pictures side by side. The open picture stays with the texture, so a card that was lost
+ *  gets it again; it is closed when the texture is given up. */
 export async function openFolds(bytes: Uint8Array, small = false): Promise<Texture> {
   const as = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
   let image = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }), as);
-  if (small) { const full = image; image = await createImageBitmap(full, { ...as, resizeWidth: full.width >> 1, resizeHeight: full.height >> 1, resizeQuality: "high" }); full.close(); }
+  if (small) {
+    const full = image;
+    try { image = await createImageBitmap(full, { ...as, resizeWidth: full.width >> 1, resizeHeight: full.height >> 1, resizeQuality: "high" }); } finally { full.close(); }
+  }
   const texture = new Texture(image);
+  texture.addEventListener("dispose", () => image.close());
   texture.format = RedFormat; texture.flipY = false; texture.generateMipmaps = true;
   texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
