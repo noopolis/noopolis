@@ -10,6 +10,8 @@ interface Choices { options: Record<string, string[]>; patterns?: Record<string,
 export interface DecisionField { name: string; optional?: boolean; options?: string[]; by?: Choices & { field: string } }
 /** This turn's targets by "tool.field", and fields whose values depend on another field's pick. */
 export interface DecisionTargets {
+  /** People seen or heard recently. Undefined means the caller has supplied no local context. */
+  conversation?: readonly string[];
   fields: Record<string, string[]>;
   dependent?: Record<string, Choices & { on: string }>;
   /** Things in sight need not be in reach yet. */

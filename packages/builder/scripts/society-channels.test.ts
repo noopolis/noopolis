@@ -37,8 +37,11 @@ it("separates room speech, private messages and public posts without disclosing 
     anyOf: { properties: { name: { enum: string[] }; arguments: { properties: Record<string, object>; required: string[] } } }[];
   };
   const fields = variants.anyOf.filter(a => a.properties.name.enum[0] === "say").map(v => v.properties.arguments);
-  expect(fields.map(f => f.required)).toEqual([["text"], ["on", "to", "text"], ["on", "text"]]);
-  expect(fields.map(f => Object.keys(f.properties))).toEqual([["text", "to", "volume"], ["on", "to", "text"], ["on", "text"]]);
+  expect(fields.map(f => f.required)).toEqual([["text"], ["on", "to", "text"], ["on", "text"], ["volume", "to", "text"]]);
+  expect(fields.map(f => Object.keys(f.properties))).toEqual([["text", "to", "volume"], ["on", "to", "text"], ["on", "text"], ["volume", "to", "text"]]);
+  expect(fields[0]?.properties["to"]).toMatchObject({ enum: ["@diego", "@alma"] });
+  expect(fields[1]?.properties["to"]).toMatchObject({ enum: ["@diego", "@alma", "@nico"] });
+  expect(fields[3]?.properties["volume"]).toMatchObject({ enum: ["shout"] });
   for (const args of [{}, { to: "@nico", volume: "shout" }, { volume: "whisper" }, { on: "phone", to: "@nico" }, { on: "Agora" }])
     expect(parse(args)).toMatchObject([{ name: "say", arguments: { text: "Hello.", ...args } }]);
   for (const args of [{ on: "phone" }, { on: "Agora", to: "@nico" }, { on: "to@diego" }, { on: "@nico" },
@@ -68,4 +71,41 @@ it("never turns a network named phone into a private call", () => {
   const s = scene([{ ...network, id: "club", name: "PHONE" }]);
   expect(s.choose().parse({ on: "phone", to: "@diego" })).toHaveLength(0);
   expect(s.choose().parse({ on: "club" })).toHaveLength(1);
+});
+
+it("keeps a contact at another place out of ordinary conversation without preventing a text or a call out loud", () => {
+  const s = scene();
+  s.phone();
+  const { parse } = s.choose();
+  expect(parse({ to: "@diego" })).toHaveLength(1);
+  expect(parse({ to: "@nico" })).toHaveLength(0);
+  expect(parse({ to: "@nico", volume: "whisper" })).toHaveLength(0);
+  expect(parse({ to: "@nico", volume: "shout" })).toHaveLength(1);
+  expect(parse({ to: "@nico", on: "phone" })).toHaveLength(1);
+  s.where.nico = { place: "flat", moving: false };
+  s.world.of("lucia").spot = "kitchen";
+  s.world.of("nico").spot = "bedroom";
+  expect(s.choose().parse({ to: "@nico" })).toHaveLength(0);
+  s.world.of("nico").spot = "kitchen";
+  expect(s.choose().parse({ to: "@nico" })).toHaveLength(1);
+});
+
+it("can talk to the room alone and answer an identified voice without tracking the speaker", () => {
+  const s = scene();
+  for (const id of ["alma", "diego"]) s.where[id] = { place: "shop", moving: false };
+  const empty = s.choose();
+  expect(empty.parse({})).toHaveLength(1);
+  expect(empty.parse({ volume: "shout" })).toHaveLength(1);
+  expect(empty.parse({ to: "@diego" })).toHaveLength(0);
+  const line = { place: "flat", line: "reply", text: "Ready?", read: false, called: true, who: "Diego",
+    minute: s.world.minute(), untilSec: s.world.seconds(), band: "clear" as const, speaker: s.world.nameOf("diego") };
+  s.world.of("lucia").heard.push(line);
+  expect(s.choose().parse({ to: "@diego" })).toHaveLength(0);
+  line.read = true;
+  expect(s.choose().parse({ to: "@diego" })).toHaveLength(1);
+  line.place = "shop";
+  expect(s.choose().parse({ to: "@diego" })).toHaveLength(0);
+  line.place = "flat";
+  line.untilSec -= 61;
+  expect(s.choose().parse({ to: "@diego" })).toHaveLength(0);
 });

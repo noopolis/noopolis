@@ -41,7 +41,7 @@ function observedHistory(messages: readonly ChatMessage[]): ChatMessage[] {
 export function actionFormat(config: StructuredActions | undefined, tools: ChatTool[], messages: ChatMessage[], turn: number) {
   if (!config || !tools.some(t => t.function.name === "say") || !tools.some(t => t.function.name === "wait")) return;
   const targets = config.targets();
-  const actions = decisionTools(tools, targets, true).flatMap(t => channelChoices(t, targets.fields["say.on"])).filter(a => !a.fields.some(f => !f.optional &&
+  const actions = decisionTools(tools, targets, true).flatMap(t => channelChoices(t, targets.fields["say.on"], targets.conversation)).filter(a => !a.fields.some(f => !f.optional &&
     ((f.options?.length === 1 && f.options[0] === "none") || (f.by && !Object.keys(f.by.options).length))));
   if (!actions.some(a => a.name === "wait")) throw Error("The structured decision needs a voluntary wait action.");
   // Native use accepts free-form lengths. A constrained choice only has
