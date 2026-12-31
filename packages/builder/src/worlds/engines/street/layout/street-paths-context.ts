@@ -99,16 +99,17 @@ import { isOldStopsProject, OLD_STOPS_EVENT, recordedPosesUseOldStops, setOldSto
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 export { isOldStopsProject, OLD_STOPS_EVENT, setOldStopsProject };
 
-/** True when recorded `transitStopPoses` from a saved session match the pre-clearance stop coordinates of older builds. */
-export function sessionUsesOldStops(
+/** True when recorded `transitStopPoses` from a saved session match the pre-clearance stop coordinates of older builds.
+ *  Waits for the city's map: a saved session opens without compiling, so it can be ready before the map is. */
+export async function sessionUsesOldStops(
   project: Society,
   recordedPoses: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> | undefined,
-): boolean {
-  const network = resolveCityTransit(project);
-  if (!network || !recordedPoses) return false;
+): Promise<boolean> {
   const city = mapped(project);
-  if (!city || !cityMapLoaded(city)) return false;
-  return recordedPosesUseOldStops(cityMapFor(city, project.mapArea), network, RESIDENT_SCALE, recordedPoses);
+  if (!city || !recordedPoses) return false;
+  await loadStreetData(project);
+  const network = resolveCityTransit(project);
+  return !!network && recordedPosesUseOldStops(cityMapFor(city, project.mapArea), network, RESIDENT_SCALE, recordedPoses);
 }
 
 // A real-map layout takes a few hundred milliseconds to work out, so a page has a worker work it out in parts and

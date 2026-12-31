@@ -66,6 +66,11 @@ export function recordedPosesUseOldStops(
 ): boolean {
   if (!recordedPoses) return false;
   const current = resolveRealTransitStops(map, network, scale, false);
+  const moved = Object.entries(recordedPoses).some(([serviceId, poses]) => Object.entries(poses).some(([stopId, rec]) => {
+    const now = current.stopPoses.get(serviceId)?.get(stopId);
+    return now && Math.hypot((rec[0] ?? 0) - now[0], (rec[2] ?? 0) - now[2]) >= 0.05;
+  }));
+  if (!moved) return false; // Every new session: the old places are worked out only for a run that needs them.
   const old = resolveRealTransitStops(map, network, scale, true);
   let matchOld = 0, matchNew = 0;
   for (const [serviceId, poses] of Object.entries(recordedPoses)) {

@@ -112,10 +112,11 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
-    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
+    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then(async (input) => {
+      const old = open && await sessionUsesOldStops(world, input.input?.settings.transitStopPoses).catch(() => false);
       if (!open) return;
       if (reset.current === world.id) { input = restartSession(input); reset.current = ""; }
-      standStops(world.id, sessionUsesOldStops(world, input.input?.settings.transitStopPoses));
+      standStops(world.id, old);
       played.current = world.id;
       came.current = { from: input.input?.settings.crowdFrom ?? 0, misses };
       setPrepared(input);
@@ -127,7 +128,6 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
   // A reset during the first compile applies to the whole session as soon as it arrives.
   function restart(): void {
     came.current.from = 0;
-    standStops(world.id, false);
     void clearSavedSessionInput(world.id).catch(() => {});
     if (compiling) reset.current = world.id;
     if (prepared) setPrepared(restartSession(prepared));
