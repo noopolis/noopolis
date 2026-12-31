@@ -31,8 +31,8 @@ export interface VerbOptions extends UseHooks {
   phoneRoom: (a: string, b: string) => string;
   /** The agent walks or rides to a place, maybe with someone. A string it returns is what the agent is told. */
   goPlace: (agent: string, place: string, companionIds?: string | readonly string[]) => unknown;
-  /** Where following someone leads, when they are about to leave or on their way. */
-  followTarget?: (companionId: string) => string | undefined;
+  /** Where this person was invited to go while the invitation is still current. */
+  followTarget?: (companionId: string, guest: string) => string | undefined;
   /** The agent walks to the stop serving where it stands and boards the line there. */
   board: (agent: string, line: string, name: string) => void;
   /** Gets a rider off at the next stop, or at the stop serving place `to`. */
@@ -180,13 +180,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const names = (ids: readonly string[]): string => ids.map(world.nameOf).join(" and ");
       const place = world.placeOf(agentId);
       if (world.fixed(agentId)) return fixedHere(place?.name);
-      const followId = to ? undefined : companionIds.map((id) => options.followTarget?.(id) ?? world.walkingTo(id)).find(Boolean);
+      const followId = to ? undefined : companionIds.map((id) => options.followTarget?.(id, agentId)).find(Boolean);
       const followed = followId ? world.places.get(followId) ?? world.places.get(followId.split("/")[0] ?? "") : undefined;
       if (companionId && !to && !followed) {
-        const near = companionIds.filter((id) => {
-          const theirs = world.placeOf(id);
-          return place && theirs && (theirs === place || (place.building && place.building === theirs.building));
-        });
+        const near = companionIds.filter((id) => world.nextTo(agentId, id));
         if (!near.length) return names(companionIds) + (companionIds.length > 1 ? " are" : " is") + " not heading anywhere from here right now.";
         me().waitingFor = near.map((id) => "@" + (world.handles.get(id) ?? id)).join(" and ");
         world.log("wait", { agent: agentId, for: me().waitingFor });

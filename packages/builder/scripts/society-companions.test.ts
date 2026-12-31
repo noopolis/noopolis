@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { createAutonomy } from "./society-autonomy.ts";
-import { clockSec, createCompanionSync, holdNote, parseCompanionGo, resolveFollowTarget } from "./society-companions.ts";
+import { clockSec, createCompanionSync, holdNote, parseCompanionGo } from "./society-companions.ts";
 import { passingPhrase, type EncounterRelation } from "./society-encounters.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import { startSociety, type SocietyEvent } from "./society-mind.ts";
@@ -36,7 +36,7 @@ function flat() {
     const tools = verbTools({
       mind, world, transport, networks: [], phoneRoom: (a, b) => a + b, board: () => {}, leave: () => {}, acted: () => {}, said: () => {}, wake: world.wake,
       goPlace: (who, place, companion) => holdNote(sync.requestGo(who, place, world.places.get(place)!.name, companion, clockSec(view)), world.places.get(place)!.name, world.nameOf),
-      followTarget: (who) => resolveFollowTarget(who, world, sync),
+      followTarget: sync.followTarget,
     }, id);
     return (await tools.find((tool) => tool.name === verb)!.execute("c", verb === "go" ? { to } : { for: to })).content.map((part) => part.text ?? "").join("");
   };
@@ -179,6 +179,7 @@ describe("setting out together", () => {
     expect(gone).toEqual(["tomas>dia-market"]);
     expect(world.of("lucia").notes[0]).toContain("heading downstairs to Día supermarket");
 
+    expect([sync.followTarget("tomas", "lucia"), sync.followTarget("tomas", "nico")]).toEqual(["dia-market", undefined]);
     // Tomás is walking down from Floor 5 (y=6.1); Lucía joins and holds at her Floor 2 landing until y <= 4.53.
     where.tomas = { moving: true, from: "f5", to: "dia-market", y: 6.1 };
     const r2 = sync.requestGo("lucia", "dia-market", "Día supermarket", "tomas", clock.simTimeSec + 5);

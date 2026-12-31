@@ -24,7 +24,7 @@ import { createCognitionBridge, type CognitionFeedEntry } from "./society-cognit
 import type { MindConfigInput } from "./society-mind-config.ts";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
-import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
+import { clockSec, createCompanionSync, holdNote } from "./society-companions.ts";
 import { observeTaskEnd } from "./society-tasks.ts";
 import { decisionReceipt, logWake, sensedSituation } from "./society-turn-evidence.ts";
 import { hasPhone, textComposer, type TextObserver } from "./society-phone.ts";
@@ -146,7 +146,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const verbs = verbTools({
       mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
-      followTarget: (id) => resolveFollowTarget(id, world, companions),
+      followTarget: (id, guest) => companions.followTarget(id, guest),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { cognition.remember(id, text); if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },

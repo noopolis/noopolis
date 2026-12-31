@@ -55,6 +55,12 @@ function cafe(handed?: (from: string, to: string, item: string) => void, round?:
   return { world, call, clock, woken, log, gone, tools, rooms, where, sections };
 }
 
+it("cannot look up the destination of someone who is out of sight by asking to follow", async () => {
+  const { call, gone, where } = cafe();
+  where.gus = { moving: true, from: "elsewhere", to: "park", nearby: [] };
+  expect(await call("dev", "go", { to: "with @gus" })).toContain("not heading anywhere from here");
+  expect(gone).toEqual([]);
+});
 async function scene() {
   const run = cafe();
   const { call, world, clock } = run;
