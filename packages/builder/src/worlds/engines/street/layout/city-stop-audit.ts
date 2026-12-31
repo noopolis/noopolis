@@ -1,7 +1,12 @@
 // Real-mesh clearance auditor for transit stop furniture and waiting poses on real-city maps.
 // Used by unit tests and `pnpm city:verify`. Pure layout geometry (no three.js, no DOM).
 import type { CityMap } from "./city-map-data.ts";
+import { WALK_Y } from "./city-map-levels.ts";
 import { stopClearanceIndex, STOP_MAX_BOARDING_REACH, type ClearanceKind } from "./city-stop-clearance.ts";
+import { AT_WALL, PERSON_AT_WALL } from "./city-stop-placement.ts";
+import { cityParkedCarObstacles } from "./city-stop-real.ts";
+import { vehiclesPassingStops } from "./city-stop-ways.ts";
+import { cityTransit } from "./city-transit-data.ts";
 import type { StreetScene } from "./street-scene.ts";
 
 export interface StopAuditViolation {
@@ -19,6 +24,12 @@ export interface StopAuditReport {
 /** Audits every furnished `@station/*` and `@stop/*` mesh and waiting point in `scene` against the city map. */
 export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditReport {
   const index = stopClearanceIndex(map);
+  if (scene.transit?.lines?.size && !index.hasVehicles()) {
+    const transit = cityTransit(map.city);
+    if (transit) index.noteVehicles(vehiclesPassingStops(map, transit, scene.residentScale ?? 1));
+  }
+  index.noteParkedCars(cityParkedCarObstacles(map.city));
+  index.noteDoors([...scene.buildings.values()].map((b) => [b.entrance[0], b.entrance[2]]));
   const violations: StopAuditViolation[] = [];
   const footprints: { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   let total = 0;
@@ -29,6 +40,10 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
     const minX = owner.min[0] ?? 0, maxX = owner.max[0] ?? 0;
     const minZ = owner.min[2] ?? 0, maxZ = owner.max[2] ?? 0;
     const reasons = new Set<ClearanceKind>();
+    // A sign may stand flat at the wall of a narrow street, and its people beside it; a shelter or a platform may not.
+    const sign = id.startsWith("@stop/"), atWall = sign ? AT_WALL - .005 : 0;
+    // One that hangs on the wall of a house, above the people, only has to be clear of the buses.
+    const hangs = sign && (owner.min[1] ?? 0) > WALK_Y + .5;
 
     for (const face of owner.faces) {
       const pts = face.points;
@@ -38,7 +53,7 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
         const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
-          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0)) reasons.add(kind);
+          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0, atWall)) if (!hangs || kind === "vehicle") reasons.add(kind);
         }
       }
     }
@@ -54,7 +69,7 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
     const station = scene.transit?.stations.get(id);
     const reach = station ? Math.hypot(cx - station.ride[0], cz - station.ride[2]) : undefined;
     const reachFail = reach !== undefined && reach > STOP_MAX_BOARDING_REACH;
-    const walkReasons = station ? index.pointViolations(station.walk[0], station.walk[2], 0) : [];
+    const walkReasons = station ? index.pointViolations(station.walk[0], station.walk[2], 0, sign ? PERSON_AT_WALL - .005 : 0) : [];
 
     if (reasons.size || reachFail || walkReasons.length) {
       violations.push({

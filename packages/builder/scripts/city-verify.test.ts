@@ -1,7 +1,9 @@
 // Real cities meet every deterministic line of the fidelity checklist; performance benchmarks are never required.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { verifyCity } from "./city-verify-checks.ts";
+import { compareCityDataCounts } from "./city-verify-data-diff.ts";
 
 for (const [city, minPass] of [
   ["amsterdam", 25],
@@ -24,4 +26,13 @@ for (const [city, minPass] of [
 
 test("a city with no folder fails", () => {
   assert.equal(verifyCity("atlantis")[0]?.status, "fail");
+});
+
+test("compareCityDataCounts fails when baked traffic.json loses a road link or node", () => {
+  const traffic = JSON.parse(readFileSync(new URL("../../registry/cities/amsterdam/traffic.json", import.meta.url), "utf8")) as NonNullable<Parameters<typeof compareCityDataCounts>[1]>;
+  assert.equal(compareCityDataCounts("amsterdam", traffic, traffic, undefined, undefined).ok, true);
+  const dropped = { ...traffic, links: traffic.links.slice(0, -1) };
+  const result = compareCityDataCounts("amsterdam", traffic, dropped, undefined, undefined);
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /links/);
 });
