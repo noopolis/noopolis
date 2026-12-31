@@ -158,3 +158,62 @@ Freeze `5335daa3740c5dce57ecb67dd77c1422d49d130b` (V80). Compare with `4571976aa
 Four blind development readings favored V80 against V70. Four new readings favored V80 against V81. All eight had moderate confidence. V81 versus V70 split two and two with all four readers choosing the second file. V81 (`3e7d94f2b`) reorders the result after the reminders and retains the last two recent activity completions beside a person's earlier proposals in both decision modes. It remains a separate experiment. V80 includes the completed fixture state, dated recap, channel and travel fixes. This selection does not establish that any one of those changes helped. All twelve development builds still failed the normal-volume listener check.
 
 Report each reserved comparison even if it reverses the development preference. Treat conflicting views, order effects, differences in total speech or task exposure and unmatched scenario opportunities as limits. No single realism grade, reweighting by the votes or tuning on these two seeds.
+
+## Reading the last three development clips
+
+The same evaluator reads all four recordings. A zero in the refusal count is compatible with an entirely implausible scene. A communication command counts as an attempt. The 30-second count following speech includes only observed windows. Missing or short windows are reported separately across speaking and listening.
+
+| Observed | V70 | V79 | V80 | V81 |
+| --- | ---: | ---: | ---: | ---: |
+| Decisions / unresolved | 114 / 0 | 209 / 0 | 88 / 0 | 133 / 0 |
+| Refused commands / explicit attempts | 5 / 120 | 0 / 211 | 0 / 92 | 0 / 137 |
+| Finished / interrupted / cut off tasks | 6 / 1 / 3 | 8 / 0 / 3 | 8 / 3 / 2 | 9 / 2 / 4 |
+| Spoken lines / one to three words | 79 / 1 | 143 / 3 | 56 / 0 | 88 / 0 |
+| Normal speech, clear / partial only / voice only / nobody | 71 / 4 / 1 / 3 | 110 / 26 / 3 / 2 | 42 / 9 / 1 / 4 | 71 / 11 / 2 / 4 |
+| Same speaker reused six words / opportunities | 16 / 64 | 41 / 127 | 9 / 40 | 26 / 75 |
+| Whole lines among those hits | 4 | 15 | 3 | 6 |
+| Repeated exchange / opportunities | 4 / 33 | 4 / 58 | 1 / 18 | 7 / 37 |
+| First-person verb and object shared / opportunities | 2 / 9 | 19 / 46 | 4 / 9 | 2 / 25 |
+| Next decision after speech included physical choice / observed | 15 / 59 | 43 / 139 | 14 / 52 | 24 / 80 |
+| Cut off / unverified windows | 0 / 12 | 3 / 1 | 0 / 1 | 1 / 4 |
+| Phrase present in submitted input / observed inputs | unknown | 49 / 138 | 13 / 53 | 31 / 88 |
+| Whole line present / observed inputs | unknown | 24 / 138 | 3 / 53 | 8 / 88 |
+
+The complete submitted prompt measure excludes lines under six words. All 77 eligible V70 lines lack that recording. The V79 run also included one post. None of these runs contained a private text.
+
+### V79
+
+All four readers preferred the V70 reference with moderate confidence. They noticed the Vale and Bruno sequence about the drawing supplies as well as Diego's fresh proposal after finishing. The same readings exposed how speech alone can suggest the kettle is on.
+
+- **09:20** Tomás opens the window, then at 09:20:59 refers to waiting for Inés and Tomás to get ready. Vale agrees to check the street log. Twenty-two spoken starts.
+- **09:21** Forty lines, including fifteen from Julián and Mara. At 09:21:16 Bruno tells his father about a notebook. His parents catch only a voice. Vale proposes getting pencils and a box.
+- **09:22** Martín repeats the notebook plan eight seconds apart. Inés starts checking the fridge at 09:22:22 and finishes twenty seconds later. Nico posts at 09:22:47.
+- **09:23** Vale picks up both items at 09:23:22. Inés proposes another check and closes the window Tomás opened. Her 09:23:56 sentence repeats the 09:23:28 one.
+- **09:24** Diego opens a window. Lucía starts checking the fridge at 09:24:55. Inés proposes the check again at the same time in another home.
+- **09:25** Alma starts checking the fridge six seconds after Lucía. Diego starts nine seconds after Alma. At 09:25:30 he receives a pantry update and a completion notice, then repeats an earlier proposal. He starts getting a snack eight seconds later.
+
+### V80
+
+Both panels preferred V80. The Sosas' desk activity lent substance to a long pause, but writing does not establish a finished drawing. The final 91 seconds have no new speech starts. The last beat is still occupied.
+
+- **09:20** Bruno proposes finishing his drawing and picks up Martín's idea about lunch. Bruno starts writing at 09:20:28, Martín at 09:20:36 and Vale at 09:20:43. Both parents could see Bruno at work. All three begin with a default 180 seconds. Their body frames overlap for 165 seconds at the desk label. Desks are shared work surfaces here, with no record of seat capacity. Bruno did not have a drawing action in that first menu.
+- **09:21** Alma offers to go alone and Diego accepts her earlier invitation a second later. Tomás looks outside. Lucía starts boiling water. Rosa speaks without a listener.
+- **09:22** Julián reads for twenty seconds. Tomás returns to the window. Nico greets the shop. Nobody receives his greeting. Seven spoken starts across the scene.
+- **09:23** Lucía finishes boiling at 09:23:03 and echoes Diego's plan about dough. Martín switches to TV at 09:23:33 with three seconds of writing left. Bruno closes a window then mentions the market to Martín.
+- **09:24** Vale and Bruno speak at the same second with different timing for their plans. Martín resumes the original writing task for the three remaining seconds at 09:24:34. He looks outside. Vale starts heating food.
+- **09:25** One recorded decision. Martín starts a new writing period at 09:25:07. His writing and Vale's food continue past cutoff.
+
+### V81
+
+Both activity readers and both speech readers picked the second file in the V70 comparison, splitting the votes evenly. All four other readers preferred V80 in the direct comparison. The V81 reminder change is in `3e7d94f2b` and was withdrawn in `03212b789`. The whole scene changes after the first different choice. No causal claim about one reminder follows.
+
+- **09:20** The Sosas start the same three periods of desk work at the same times. Inés and Tomás account for ten of 22 spoken starts.
+- **09:21** At 09:21:12 Alma ends a report with her own name. Her parents get only a voice. Lucía starts boiling at 09:21:33. Inés starts checking the fridge at 09:21:47.
+- **09:22** Inés finishes at 09:22:07. The direct result is present once. A dated completion appears in her next three observations, including 09:23:10. She does not propose another check. V80 had no proposal after completion either.
+- **09:23** Diego asks whether Lucía is okay at 09:23:25. She answers four seconds later. Bruno looks out the window. Alma begins repeating a promise about her drawing. Diego proposes meeting in the kitchen.
+- **09:24** He repeats the kitchen farewell from the bedroom. At 09:24:33 Mara talks about waiting for Julián while he hears her clearly. Bruno returns to writing.
+- **09:25** Mara uses the same wording again at 09:25:00. Alma carries the drawing line to her mother, first in the living room and then the kitchen. Counting the bedroom exchanges with her father, she uses it six times. Mara starts boiling at 09:25:41. There is no time to see the water finish.
+
+### Controls on the selected evaluator
+
+`eval:mutations` on the 63 earlier recordings detected all 2,162 applicable faults and preserved the readings on all 283 harmless trials. Another 847 fault trials had no clean comparison and 582 had no opportunity. Over V70–V81 it detected all 274 applicable faults and preserved 38 harmless trials. Another 184 fault trials lacked a clean comparison and 226 lacked an opportunity. Some of these local scenes never exercised payments or phone delivery. These tests check trace consistency. The independent wording, timing and pair checks above address different questions.
