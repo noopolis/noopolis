@@ -240,7 +240,7 @@ test("the same kitchen can change from stove to fridge and then idle while the a
     noteMindTyping("ada", true);
     assert.equal(current(), undefined, "a draft changes the hands in the same room");
     walks.arrive("flat", "kitchen", base, anchor, { ...fridge, rest: { kind: "stand", act: "scroll" } });
-    assert.equal(current()?.rest?.act, "scroll");
+    assert.deepEqual(current()?.rest, { kind: "stand", act: "scroll" });
     noteMindTyping("ada", false);
     assert.equal(current(), undefined, "sending the draft releases the phone pose");
   } finally { clearMindHomeSpots(); }
