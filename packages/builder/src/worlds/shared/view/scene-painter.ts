@@ -2,7 +2,7 @@
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import {
-  FlatLayer, prepareStreetTexture, guest, idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, unstaged, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  FlatLayer, prepareStreetTexture, guest, idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, somebodyNear, unstaged, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
   type BuildingSection, type GpuMemory, type AirSlot, type Atmosphere, type BodyBatch, type BodyInstance, type DistrictDraw, type Figure, type DotDraw, type HorizonDraw, type LandmarkGlbDraw, type LayerDraw, type SceneFrame, type SceneLighting, type Span, type TileStats, type DistrictScene, type MeshLayer, type OpenWindows, type Overlay, type SceneMesh, type TrafficItem, type WarmHints,
 } from "../three/index.ts";
 import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
@@ -295,14 +295,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       };
       renderer.paint(frame);
       if (home.pending) again?.();
-      // A sealed hall can contain a whole delegation behind the entrance. Fetch bodies on approach.
-      if (people && !loaded && (!frame.backdrop?.venue || opened || all?.some(item => {
-        if (!item.body && !item.riders?.length) return false;
-        const { x, y } = c.project(item.at);
-        if (x < -16 || y < -16 || x > c.w + 16 || y > c.h + 48) return false;
-        const eye = c.perspective?.eye;
-        return eye ? Math.hypot(item.at[0]! - eye[0]!, item.at[2]! - eye[2]!) < 18 : c.scale * people.unit > 12;
-      }))) requestLibrary(people.romans);
+      // A sealed hall can contain a whole delegation behind the entrance, and an old city seen from high over it shows no
+      // bodies: both fetch theirs on approach.
+      if (people && !loaded && (!frame.backdrop?.venue && !people.romans || opened || somebodyNear(all, c, people))) requestLibrary(people.romans);
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();

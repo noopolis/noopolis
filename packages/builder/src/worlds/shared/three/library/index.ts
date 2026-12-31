@@ -1,5 +1,5 @@
-export { actOf, outfitFor, roomFigures, splitFigures, unitOfBodies, unstaged } from "./split.ts";
-export { libraryPeople, libraryWaiting, loadedPeople, requestLibrary, wearsLibrary, wearsRomans, releaseLibrary, wantsLibrary } from "./gate.ts";
+export { actOf, outfitFor, roomFigures, somebodyNear, splitFigures, unitOfBodies, unstaged } from "./split.ts";
+export { libraryPeople, libraryWaiting, loadedPeople, requestLibrary, tallEnough, wearsLibrary, wearsRomans, releaseLibrary, wantsLibrary } from "./gate.ts";
 export { armsOf, headsFor, puppetOf, romanOf, looksFor, romansIn, seatRomans, TINTS, type RomanLook } from "./romans.ts";
 export { ACTS, type House, type HouseFrame } from "./house-frame.ts";
 export { guest, onLibraryLoaded, ROMAN_SEAT, type Act, type Choice, type Figure, type Library } from "./frame.ts";

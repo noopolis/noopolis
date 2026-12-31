@@ -2,6 +2,7 @@
 // after the first picture of such a city; until it is in, everybody stays as they were.
 import { chosenLook, renderLook } from "../../../core/index.ts";
 import { phoneTier, zoomDetail, type ZoomView } from "../quality.ts";
+import type { SceneCamera } from "../../layout/index.ts";
 import { guest, holding, notifyLibrary, type Library, type PeopleDraws } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
@@ -34,6 +35,10 @@ export const libraryPeople = (canvas: HTMLCanvasElement, romans = false): Librar
 export function loadedPeople(romans?: false): Loaded | undefined;
 export function loadedPeople(romans: boolean): Library | undefined;
 export function loadedPeople(romans = false): Library | undefined { return romans ? guest.library : library; }
+/** From how many pixels on a person of an old city is worth their file: from farther up nothing is fetched. */
+const SEEN_PX = 3;
+/** Whether somebody `away` units from the eye is tall enough in the picture to be seen; `unit`: how long a metre is. */
+export const tallEnough = ({ perspective, scale }: Pick<SceneCamera, "perspective" | "scale">, away: number, unit: number): boolean => 1.75 * unit * (perspective ? perspective.focal / Math.max(1, away) : scale) >= SEEN_PX;
 /** Whether the file is on its way, so a still picture asks for another. */
 export const libraryWaiting = (): boolean => waiting || !!guest.waiting || !!library?.waitingForBike();
 

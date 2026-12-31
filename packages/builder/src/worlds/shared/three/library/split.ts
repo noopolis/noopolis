@@ -3,15 +3,16 @@
 // street, on a ride and in the rooms of an open floor. Children on seats and in rooms, drivers, waiters, sleepers, who stands at a window for the street and whoever
 // serves, scans, checks or smokes stay as they are.
 import type { OutfitId } from "@noopolis/model";
-import { MODEL_PER_METRE, robotSeatHeight } from "../../layout/index.ts";
+import { MODEL_PER_METRE, robotSeatHeight, type SceneCamera } from "../../layout/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
+import type { TrafficItem } from "../scene-input.ts";
 import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
 import { personOf } from "../look-person-traits.ts";
 import { CHILD, fileOf } from "./child.ts";
 import { chooseHousehold, isCovered } from "./choice.ts";
-import { loadedPeople } from "./gate.ts";
+import { loadedPeople, tallEnough } from "./gate.ts";
 import { guest, ROMAN_SEAT, type Act, type Choice, type Figure, type Library, type Ride } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
 
@@ -46,6 +47,17 @@ const rides: Readonly<Record<string, Ride>> = { omafiets: "ride", "racer-bike": 
 
 /** World units a metre where bodies draw at `scale`. */
 export const unitOfBodies = (scale: number): number => scale * MODEL_PER_METRE;
+/** Whether a body in the picture is near enough to be worth the file of the bodies: in an old city, tall enough to be seen. */
+export function somebodyNear(all: readonly TrafficItem[] | undefined, camera: SceneCamera, { unit, romans }: { readonly unit: number; readonly romans?: boolean }): boolean {
+  const eye = camera.perspective?.eye;
+  return !!all?.some(({ body, riders, at }) => {
+    if (!body && !riders?.length) return false;
+    const { x, y } = camera.project(at);
+    if (x < -16 || y < -16 || x > camera.w + 16 || y > camera.h + 48) return false;
+    if (romans) return tallEnough(camera, eye ? Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!) : 0, unit);
+    return eye ? Math.hypot(at[0]! - eye[0]!, at[2]! - eye[2]!) < 18 : camera.scale * unit > 12;
+  });
+}
 
 const acts: Readonly<Record<string, Act>> = { talking: "talk", listening: "listen", phone: "phone", sitting: "sit", chat: "talk", call: "phone", scroll: "phone", meme: "phone" };
 /** Leaning out of an open window: no motion of the library reaches over the sill. */
