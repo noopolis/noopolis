@@ -291,3 +291,22 @@ Pass `--pickups` to `pnpm eval:replay` with the same settings. The method and th
 `listed` concerns the original request. `next` is absent if there is no later request. `firstListed` can be the original or any later request. `everListed` is null when there is no match but one or more menus is missing or has an open item field. False means no matching enumerated option on the observed closed menus. A person could still walk to a shop, receive an offer or prepare food. The test never credits any of those as picking the item up.
 
 For an additional read of the same runs, separate a possible preparation from obtaining an item. Check direct starts and completions of making coffee, mate or tea, getting a snack and using a matching pantry ingredient. Check actions to reach the kitchen or shop, separately. Neither a route nor an available action proves intent. Flag a repeated proposal about the same item by the same speaker while it has no later receipt, for review, keeping independent receipts and partial windows visible.
+
+### Observe choices during a local run
+
+An early private reflection stopped offline reconstruction of the V80 seed 02 recording. The world events preserve some effects of reflection, without the complete response needed to replay it. Leave its menus unknown. For **new recordings** use the [local observer](../packages/noopolis/scripts/interaction-observe.ts) with a trusted, installed engine and a local model whose digest is known. This starts inference and writes a normal headless recording. It never starts a server or downloads a model.
+
+```sh
+umask 077
+pnpm --silent eval:observe "$PROJECT" --engine-root "$ORIGINAL" \
+  --out "$NEW_RUN" --model "$MODEL" --local-port "$PORT" --digest "$DIGEST" \
+  --seed "$SEED" --ticks 600 --sim-seconds-per-tick 1 --beat-ticks 1 \
+  --start-minute 560 --llm-agents all --history-wakes 4 --mind-preset deep \
+  --psyche jungian --deliberation adaptive --choices > "$REPORT"
+```
+
+Use an unused recording path and a separate new report path outside it. The report is local evidence. It includes the run settings and world digests, usage, request coverage and pickup results. Omit `--choices` to suppress the per-command physical menus. The observer uses the specified loopback port, drops credentials, rejects redirects and checks the model digest before and after the run. It passes the message body to the local model and leaves each response intact for the engine. No request text or private replies are copied to the report. The recording itself still contains sensitive events.
+
+For the matching step, require one successful request seed per recorded structured command. A successful response without a corresponding command increments `extra`. A failed transport attempt is separate, even if a retry succeeds. Other successful calls such as reflections count toward `other`. An unexpected destination, duplicated successful decision seed, missing request or inconsistent usage prevents a report. A recording may already have been sealed at that point.
+
+With a local fixture returning recorded commands in the original order, V80 and V82 at 0.85 reproduced their 641 and 1,089 events and all 720 frames byte for byte. All 245 command positions, menus and pickup results matched separate offline reconstruction. In a 54-second synthetic run on each of V84 and V85, eight private reflections and eight body requests produced exactly eight command menus. The private test markers occurred in the world records and did not occur in the report. These are recorder tests. They do not add observations to the behavior study.

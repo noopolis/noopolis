@@ -10,7 +10,7 @@ import { checkReplay, replaySource } from "./replay-check.ts";
 
 // Only the person running the command can select an installed checkout.
 // Never resolve executable code from the manifest or project.
-async function runner(root: string | undefined) {
+export async function runner(root: string | undefined) {
   if (root === undefined) return (await import("../server/headless-run.ts")).runHeadlessSociety;
   if (!root.trim()) throw Error("Expected the root of a trusted, installed checkout.");
   const entry = resolve(root, "packages/noopolis/server/headless-run.ts");

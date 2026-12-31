@@ -7,7 +7,7 @@ export const offlineEndpoint = "http://127.0.0.1:1/v1";
 export const objectRow = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
-function commands(events: readonly Record<string, unknown>[], seed: string) {
+export function recordedCommands(events: readonly Record<string, unknown>[], seed: string) {
   const issued = new Set<number>();
   return events.filter(e => e.kind === "verb").map((e, index) => {
     const { agent, round, tick, verb, params } = e;
@@ -22,7 +22,7 @@ function commands(events: readonly Record<string, unknown>[], seed: string) {
   });
 }
 
-export type Command = ReturnType<typeof commands>[number];
+export type Command = ReturnType<typeof recordedCommands>[number];
 
 function priorSpeech(message: unknown) {
   if (!objectRow(message) || message.role !== "assistant" || typeof message.content !== "string") return false;
@@ -34,7 +34,7 @@ function priorSpeech(message: unknown) {
 
 export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
   temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void) {
-  const order = commands(events, seed);
+  const order = recordedCommands(events, seed);
   if (!order.length) throw Error("No structured commands in this interval.");
   const waiting = new Map(order.map(c => [c.request, c]));
   const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
