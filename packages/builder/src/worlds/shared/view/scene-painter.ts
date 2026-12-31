@@ -281,7 +281,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         }
         : null;
       const frame: SceneFrame = {
-        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
+        again, view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
           focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
