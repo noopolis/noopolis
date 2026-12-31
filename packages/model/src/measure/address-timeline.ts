@@ -117,6 +117,9 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + "s · displayed portion counts " + r.result + (r.otherTask ? " · other task between checks" : ""))),
     ...audit.conversation.afterUnheard.map(r => pair(r, r.agent + " · next speech " + r.gap + "s after unheard line"
       + (r.sameWords ? " · same exact words" : "") + (r.band === "unheard" ? " · no recorded listener again" : ""))),
+    ...audit.embodiment.locations.destinations.map(r => pair(r, r.agent + " · room destination · "
+      + (r.speaker === "here" ? "already in " + r.destination : r.destination + " · speaker " + r.speaker)
+      + r.listeners.map(l => " · " + l.agent + " " + l.position + " (" + l.band + ")").join(""))),
     ...review.headingHome.map(r => pair(r, r.agent + " · heading home · "
       + (r.atHome === null ? "home unknown" : r.atHome ? "already at registered home" : "away from registered home"))),
     ...audit.conversation.addressedPlaces.rows.filter(r => r.location === "elsewhere").map(r => pair(r,

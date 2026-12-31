@@ -1,3 +1,4 @@
+import { roomProposal } from "./room-destination.ts";
 import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, StateEvent } from "./behavior-types.ts";
@@ -54,13 +55,21 @@ export function householdLocations(trace: BehaviorTrace, frame: (agent: string, 
     review.push({ kind, partner, agent, place, t, earlier, clock, expected, observed, source,
       reason: reason || (later ? "different room in previous frame" : "different room in settled frame") });
   }
-  for (const s of trace.speech) if (s.kind === "say")
-    observe(s, "speech", s.zone || (s.room === "open room" ? s.room : roomAt(s.room)));
+  const destinations = [];
+  for (const s of trace.speech) if (s.kind === "say" && homes.has(s.place) && s.t >= start && s.t < end) {
+    const area = s.zone || (s.room === "open room" ? s.room : roomAt(s.room));
+    observe(s, "speech", area);
+    const proposal = roomProposal(s, area, agent => {
+      const p = location({ ...s, agent });
+      return p.reason || p.later ? null : p.observed;
+    });
+    if (proposal) destinations.push(proposal);
+  }
   for (const r of trace.transfers ?? []) {
     const partner = r.kind === "hand" ? r.to : r.kind === "take" ? r.from : "";
     if (partner) { observe(r, "handoff", "", partner); continue; }
     const room = ["living room", "bathroom", "bedroom", "kitchen"].includes(r.spot) ? r.spot : householdSurfaceArea(r.spot);
     observe(r, "transfer", room ?? "");
   }
-  return { homes: homes.size, speech, transfers, handoffs, review: review.sort((a, b) => a.t - b.t) };
+  return { homes: homes.size, destinations, speech, transfers, handoffs, review: review.sort((a, b) => a.t - b.t) };
 }

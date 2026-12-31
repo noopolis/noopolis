@@ -13,6 +13,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
   const arrivals = review.indoorWalks.decisions;
   const observed = arrivals.filter(a => a.fullWindow && a.recorded);
   const interrupted = observed.filter(a => a.interrupted !== null);
+  const { destinations } = audit.embodiment.locations;
   const immediate = plans.filter(p => p.when === "immediate");
   return {
     familyAddress: review.familyAddress.summary, phoneAccess: review.phoneAccess.summary,
@@ -67,6 +68,11 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
       observed: plans.length, mapped: plans.filter(p => p.activity).length, immediate: immediate.length,
       immediateMapped: immediate.filter(p => p.activity).length, immediateNextTask: immediate.filter(p => p.first).length,
       immediateCutShort: immediate.filter(p => !p.first && !p.fullWindow).length },
+    roomDestinations: { lines: destinations.length,
+      here: destinations.filter(r => r.speaker === "here").length,
+      unknown: destinations.filter(r => r.speaker === "unknown").length,
+      withNamedListener: destinations.filter(r => r.form === "invitation" && r.speaker === "here"
+        && r.listeners.some(l => l.position === "here")).length },
     headingHome: { claims: review.headingHome.length, alreadyThere: review.headingHome.filter(r => r.atHome).length,
       unknown: review.headingHome.filter(r => r.atHome === null).length },
     reportedMeals: review.reportedMeals.summary,

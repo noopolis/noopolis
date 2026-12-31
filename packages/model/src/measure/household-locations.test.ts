@@ -67,3 +67,47 @@ it("shows position as well as common room, keeping event and body accounts indep
   expect(renderScreenplay(t)).not.toContain("open room ·");
   expect(evidence(t).locations.speech.currentDifferent).toBe(1);
 });
+
+it("composes an invitation with both positions at speech onset, keeping the receipt separate", () => {
+  const invite = { ...say, spot: "kitchen", room: "kitchen", text: "Alright, Bruno. Let’s head to the kitchen and grab breakfast." };
+  const heard = { kind: "heard", agent: "b", line: "a", band: "clear", called: true, tick: 2 };
+  const both = [span("kitchen"), span("kitchen", 0, 2, "b"), span("bedroom", 2, 3, "b")];
+  const run = trace(both, invite, heard);
+  expect(evidence(run).locations.destinations).toEqual([expect.objectContaining({
+    destination: "kitchen", form: "invitation", speaker: "here", listeners: [{ agent: "b", band: "clear", position: "here" }],
+  })]);
+  const timeline = observerTimeline(run);
+  expect(timeline.summary.continuity.roomDestinations).toMatchObject({ lines: 1, here: 1, withNamedListener: 1 });
+  expect(timeline.pairs.some(p => p.label.includes("already in kitchen") && p.label.includes("b"))).toBe(true);
+  expect(evidence(trace(both, invite, { ...heard, called: false })).locations.destinations[0]?.listeners).toEqual([]);
+});
+
+it("leaves invitation locations open when a room changes later that tick or the sources disagree", () => {
+  const invite = { ...say, text: "Let's go back to the living room." };
+  const heard = { kind: "heard", agent: "b", line: "a", band: "clear", called: true, tick: 1 };
+  for (const t of [
+    trace([span("living room", 0, 1), span("bathroom", 1)], invite, move, heard),
+    trace([span("open room")], invite, heard), trace([span("kitchen")], invite, heard), trace([], invite, heard),
+  ]) {
+    expect(evidence(t).locations.destinations[0]).toMatchObject({ speaker: "unknown", listeners: [{ position: "unknown" }] });
+    expect(observerTimeline(t).pairs.some(p => p.label.includes("already in living room"))).toBe(false);
+  }
+  const someone = { ...say, spot: "table", room: "open room", zone: "kitchen", text: "I'm heading to the bathroom." };
+  expect(evidence(trace([{ ...span("open room"), zone: "kitchen" }], someone)).locations.destinations[0])
+    .toMatchObject({ speaker: "elsewhere", form: "self", destination: "bathroom" });
+});
+
+it("distinguishes a room destination from a surface, a quote, a question or a later suggestion", () => {
+  for (const text of ["Let's go to the kitchen table.", "I'll go to the kitchen window.", "“I'm heading to the bathroom.”",
+    "When he comes, let's go to the bedroom.", "I'm walking to the kitchen later.", "Shall we go to the kitchen?",
+    "Heading to the kitchen?", "Maybe let's go to the bathroom.", "Let's wait in the living room."]) {
+    expect(evidence(trace([span("living room")], { ...say, text })).locations.destinations).toEqual([]);
+  }
+  for (const kind of ["phone", "post"]) {
+    expect(evidence(trace([span("living room")], { ...say, kind, text: "Let's go to the living room." })).locations.destinations).toEqual([]);
+  }
+  const other = trace([span("living room"), span("bedroom", 0, 3, "b")], { ...say, to: "b", text: "Let's head into the living room!" });
+  expect(evidence(other).locations.destinations[0]).toMatchObject({ speaker: "here",
+    listeners: [{ agent: "b", position: "elsewhere", band: "unknown" }] });
+  expect(observerTimeline(other).summary.continuity.roomDestinations.withNamedListener).toBe(0);
+});

@@ -71,3 +71,11 @@ For the next candidate, keep the current decision open across a short physical a
 On 02, V92 and V94 produced the same 966 world events and 360 frames. Each contained 88 local utterances and no handling action. Four readers called this a tie in the two views and orders. This checks whether an unchanged recording is recognized. It cannot establish a benefit to timing.
 
 Add 08 as a separate development case with Llama 3.2 3B. Earlier versions on this seed produced both handoffs and bursts of activity. Run V95 first, then V92, for six minutes each with the same settings. Report both even if neither contains a handoff. Compare recorded effects, offers with verified pickups, adjacent actions, missing responses, speech and quiet stretches. Inspect full scenes and speech in both orders. This targeted check cannot estimate how often the problem occurs in ordinary runs.
+
+### Invitations to a room
+
+The four readers of 02 noticed Martín suggesting that he and Bruno go to the kitchen at 09:22:20. The opening of Martín's observation said he was at the kitchen. It named Bruno next to him. Their positions at the start of the sentence put both in the kitchen. Bruno heard the full line three seconds later. Check what was available to the speaker before blaming the choice on a missing observation.
+
+Search for `room destination` in the [timeline](interaction-study.md). The [reader](../packages/model/src/measure/room-destination.ts) looks for a narrow set of English movement phrases about a kitchen, bedroom, living room or bathroom in local speech at a known home. It distinguishes a personal plan from an invitation. It compares the speaker's recorded room with the body frame and shows positions separately for explicit addressees or people marked as called. Hearing evidence can come later. A conflicting frame, an unspecified area in an open room or a move later on that tick leaves the position unresolved.
+
+An independent check against words, listener receipts and raw frames agreed on all ten instances in 2,905 spoken lines from 54 related development recordings through V94, including the failed V93 trial. Seven had the speaker elsewhere. The remaining three were the same moment on 02 in V90, V92 and V94. A speaker could mean another kitchen or a different part of the room. This flags a moment to inspect and makes no judgment about intent.
