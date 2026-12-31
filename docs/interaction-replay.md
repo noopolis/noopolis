@@ -173,3 +173,39 @@ The three additional pairs involve getting versus grabbing snacks. An earlier mi
 On [20 CHiME-6 dinners](interaction-calibration.md#calibration-design), 199 eligible lines yielded 39 opportunities, two matching phrases and no two personal offers. Joining nearby contributions gave 41 opportunities with the same counts. The 16 unlocated dinners are pooled by session. Do not use this small sample to infer a normal rate. In 56,769 speaker changes within the time window the [controls](../packages/model/scripts/interaction-controls/exchanges.ts) distinguished the same two inserted examples each time and excluded changed objects, same speakers and negation. Only timing, location where available, and speaker changes come from the transcripts for those planted cases.
 
 The previously planned check on **one person's repeated plans** yielded no new pairs in the four Llama recordings. Apply the same fixed selection to the two V82 Qwen development runs, excluding the earlier rated examples. Keep this as another development reading.
+
+## Temperature over six continuous minutes
+
+**Keep 0.55.** Both speech readers chose 0.55. Both readers of activity plus speech chose the second file, one for each setting. Two additional readers with the first verified appearance in a decision marked also split, each picking the second file. All six had moderate confidence. All 53 short excerpts matched the line and onset time. These are six readings of one pair. There is no case here for advancing temperature alone to the two reserved seeds.
+
+The first two runs on `67b751401` followed the [development plan](#decision-before-the-next-continuous-trial). For 0.55 the sequence of all 92 commands, arguments, outcomes and times per agent matched V80. All 56 spoken lines, all 88 decision observations, all 76 heard events and all 11 task endings matched after removing generated line and task links and comparing same-time events without regard to their order. Julián and Alma at second 50, then Tomás and Alma at second 71, finished in opposite orders across rooms. The raw logs differ.
+
+| Same six minutes, 13 people | 0.55 | 0.85 |
+| --- | ---: | ---: |
+| Model calls / recorded attempts | 92 / 92 | 153 / 153 |
+| Decisions / unresolved / refused attempts | 88 / 0 / 0 | 150 / 0 / 0 |
+| Wait choices | 9 | 17 |
+| Tasks completed / interrupted / unfinished | 8 / 3 / 2 | 9 / 5 / 3 |
+| Full quiet person-minutes / before first decision | 34 / 6 | 30 / 6 |
+| Spoken lines / with 1–3 words | 56 / 0 | 90 / 0 |
+| Six words reused / comparisons | 9 / 40 | 13 / 73 |
+| Same-person verb and detail / comparisons | 8 / 11 | 8 / 20 |
+| Same-person longer phrase / comparisons | 9 / 18 | 16 / 34 |
+| Two personal offers / comparisons | 1 / 18 | 3 / 36 |
+
+Each recording had 360 body frames, zero empty speech requests, zero blank responses and no excess rounds. Neither passed the listener check. Neither had a grocery payment. The additional 34 spoken lines and one extra completed task do not settle whether the longer exchanges made sense.
+
+- **09:20** In the [reproduced control](interaction-endpoint.md#v80) the Sosas start writing. Alma wants to show Bruno her drawing. At 0.85 Bruno suggests marking the walls, moves into the kitchen with Martín, and Martín starts drawing.
+- **09:21** Diego receives Alma’s original request when he answers at 09:21:07, 17 seconds after it started. Her intervening offer to go alone at 09:21:06 reaches him at 09:21:13. The timing does not support treating his first reply as an answer to both. At 0.85 Vale takes Bruno’s pencils. Two drawings stop one second later. Tomás finishes checking the fridge and starts boiling water.
+- **09:22** At 0.55 Julián reads and Tomás looks outside again. At 0.85 Lucía checks the fridge. Rosa repeats a line without a recorded listener.
+- **09:23** At 0.55 Lucía finishes boiling water and echoes Diego's dough offer. At 0.85 the water finishes boiling for Tomás. Lucía directs the same flour proposal at Alma at 09:23:30 and 09:23:37. Alma’s reply reached Lucía's input before the second line. Lucía takes Alma's pencils at 09:23:57.
+- **09:24** At 0.55 Martín resumes writing for three seconds before looking outside. At 0.85 Vale completes her drawing. Martín mentions scissors at 09:24:53. Bruno receives it and asks him to get them four seconds later.
+- **09:25** The control has one decision, Martín starting to write. At 0.85 Martín answers Bruno, then repeats the plan to fetch the scissors. There is no recorded retrieval. Alma finishes getting a snack. There is no evidence of which fruit, if any, she got. Mara and Julián return to morning coffee. Nobody has left for the shop.
+
+### New reading of one person's intentions
+
+Of 33 distinct pairs remaining after the [earlier selection](#further-test-specified-before-the-next-reading), seven came from the control. The broad phrase check matched ten pairs. Both readers saw the same intention in nine and split between yes and uncertain on getting flour and bread versus getting them ready. The brief check found four of those nine. Of the other 23 pairs both readers endorsed ten, rejected nine and left four with at least one uncertainty. Misses included get versus grab, fruit versus apples and putting the kettle on versus heating tea. Both readers included shared proposals. Whether “fresh ingredients” and “bread and veggies” describe the same step is debatable even though both readers accepted that pair. This sample tells us about these selected examples, not the frequency of repeated plans across a recording.
+
+### Next check before measuring the dinner transcripts
+
+A series of agreeing and offering can feel repetitive even if all jobs and words differ. Count runs of three or more adjacent contributions with English first-person future or joint suggestion wording in one room. Require a change of speaker within 30 seconds at each step. Separately count conventional agreement openings. Test raw and joined contributions. Distinguish earlier words actually presented in time from a possible overlap. Inspect intervening physical choices separately. Compare to the same 20 dinner transcripts and to planted sequences with changed rooms, speakers, pauses and interrupted wording. A sequence may describe good coordination. Keep it a way to select examples for reading.
