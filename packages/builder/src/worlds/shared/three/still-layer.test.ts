@@ -3,9 +3,9 @@ import { BufferAttribute, BufferGeometry, DepthTexture, DirectionalLight, Mesh, 
 import { test, vi } from "vitest";
 import type { SceneFrame } from "./scene-frame.ts";
 import { AxisCamera } from "./axis-camera.ts";
-import { FREE_MS, keepsStill, REFRESH_MS, stillCity, StillLayer } from "./still-layer.ts";
+import { DARK_MS, FREE_MS, keepsStill, REFRESH_MS, stillCity, StillLayer } from "./still-layer.ts";
 
-const light = () => ({ gain: { value: [1, 1, 1] }, sky: { value: "map" as unknown }, waterClock: { value: 0 } });
+const light = () => ({ skyTable: { value: { isTexture: true, version: 0 } }, gain: { value: [1, 1, 1] }, sky: { value: "map" as unknown }, waterClock: { value: 0 } });
 const mesh = (uniforms = light()): Mesh => new Mesh(new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(9), 3)), new RawShaderMaterial({ uniforms }));
 
 function stage(t: { onTestFinished(run: () => void): void }, width = 3024, height = 1852) {
@@ -30,7 +30,9 @@ function stage(t: { onTestFinished(run: () => void): void }, width = 3024, heigh
     assert.equal(bound, target, "the frame stays bound for what comes after");
     return drawn;
   };
-  return { frame, camera, light: shared, still, list, layer, made, listeners, pan: () => { exact = [Number(exact[0]) + 1, 0]; }, copies: () => copies };
+  /** The same as the renderer asks it, with the light of a patrol. */
+  const lit = (lighting: { glow: number; beacons?: Float32Array }, ms = 16): number => frame(ms, !layer.flashes(lighting, now + ms));
+  return { frame, lit, camera, light: shared, still, list, layer, made, listeners, pan: () => { exact = [Number(exact[0]) + 1, 0]; }, copies: () => copies };
 }
 
 test("a resting camera draws only what moves, and the still city again within half a second", (t) => {
@@ -56,6 +58,8 @@ test("a jump of the light, a new map, another object or another shape draws the 
   rest(); light.gain.value = [.9, 1, 1]; assert.equal(frame(), 3);
   rest(); light.gain.value = [.899, 1, 1]; assert.equal(frame(), 1, "the slow way of the sun waits its half second");
   light.sky.value = "other"; assert.equal(frame(), 3);
+  rest(); light.skyTable.value.version++; assert.equal(frame(), 1, "the sky drifts with the sun");
+  light.skyTable.value = { isTexture: true, version: 0 }; assert.equal(frame(), 3, "another sky");
   rest(); still[0]!.geometry = new BufferGeometry(); assert.equal(frame(), 3);
   rest(); still[0]!.geometry.setDrawRange(0, 6); assert.equal(frame(), 3);
   rest(); still[1]!.material = mesh().material; assert.equal(frame(), 3);
@@ -116,6 +120,27 @@ test("the kept picture goes without use, with the context, over its size limit a
   rest(); layer.dispose(); assert.equal(made.size, 0);
   const large = stage(t, 3456, 2122);
   assert.deepEqual([large.frame(), large.frame(), large.frame(), large.made.size, stillCity.keeps], [3, 3, 3, 0, false]);
+});
+
+test("the light of a patrol at night is never kept on a wall, nor missing from one", (t) => {
+  const { lit, frame, made } = stage(t), beacons = new Float32Array(16), night = { glow: .8, beacons };
+  const flash = (x: number): void => { beacons.set([x, .7, 40, .05, 0, .1, .9, 0]); };
+  frame(); frame(); assert.equal(frame(), 1);
+  // It drives along and flashes: every picture is drawn whole, as one without a kept city, and nothing is held.
+  for (let i = 0; i < 8; i++) { flash(10 + i); assert.equal(lit(night), 3); assert.equal(made.size, 0); }
+  // Dark between two pulses, with the same array set to nothing.
+  for (let i = 0; i < 4; i++) { beacons.fill(0); assert.equal(lit(night), 3); assert.equal(made.size, 0); }
+  flash(22); assert.equal(lit(night), 3);
+  // It leaves: first drawn whole and dark, then kept so.
+  beacons.fill(0);
+  let whole = 0;
+  while (lit(night) === 3) assert.ok(++whole * 16 <= DARK_MS + 48, "kept again soon");
+  assert.ok(whole * 16 >= DARK_MS - 16);
+  // The next one comes while a dark city is kept.
+  flash(3); assert.equal(lit(night), 3); assert.equal(made.size, 0);
+  // By day the light falls on nothing.
+  for (let i = 0; i < 3; i++) lit({ glow: 0, beacons }, DARK_MS);
+  flash(5); assert.equal(lit({ glow: 0, beacons }), 1);
 });
 
 test("only a wide view of a whole city keeps one", () => {

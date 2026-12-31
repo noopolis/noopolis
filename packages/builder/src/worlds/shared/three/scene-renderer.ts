@@ -336,7 +336,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
         renderer.render(scene, camera); renderer.clearDepth(); camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      const keeps = detailedLook && !castTraffic && !reflecting && !extraShadows.length && keepsStill(frame, uploadedTiles || this.uploading());
+      const keeps = detailedLook && !stillLayer.flashes(frame.lighting) && !castTraffic && !reflecting && !extraShadows.length && keepsStill(frame, uploadedTiles || this.uploading());
       stillLayer.paint(list, stillCount, camera, keeps ? [casterSig, ...sun.uniforms.sunLightMatrix.value.elements, horizon?.vertices, horizon?.structures] : null,
         (objects) => renderList(renderer, camera, scene, objects)); canal.water.count(renderer, camera); frame.flat?.prime?.(renderer, camera);
       venue?.draw(frame, activeView, streetCars?.drawn);

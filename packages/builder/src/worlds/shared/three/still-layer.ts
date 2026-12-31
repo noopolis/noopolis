@@ -4,7 +4,7 @@
 // once; the slow drift of the sun, the clouds and the water within REFRESH_MS. Wide views only: nearer than that, bodies
 // throw shadows on the still city and leaves and water visibly move.
 import type { AxisCamera } from "./axis-camera.ts";
-import type { LayerDraw, SceneFrame } from "./scene-frame.ts";
+import type { LayerDraw, SceneFrame, SceneLighting } from "./scene-frame.ts";
 import {
   AlwaysDepth, BufferAttribute, BufferGeometry, DepthStencilFormat, DepthTexture, GLSL3, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
   Scene, UnsignedInt248Type, WebGLRenderTarget, type Color, type InstancedBufferGeometry, type Light, type Material, type MeshStandardMaterial,
@@ -17,10 +17,15 @@ export const REFRESH_MS = 500, FREE_MS = 3000;
 const MOST_PIXELS = Math.floor(65 * 2 ** 20 / 12);
 /** Units across the view from which on the still city is kept; nearer, bodies throw shadows and leaves visibly move. */
 const WIDE = 320;
+/** How long no patrol has flashed before the still city is kept: a little over the pulse of its lights (emergency-traffic.ts). */
+export const DARK_MS = 600;
 /** A step of the light that shows at once: half a level of an 8 bit colour is .002. */
 const JUMP = .02;
-/** What moves by itself in a still picture; it follows every REFRESH_MS. */
+/** What moves by itself in a still picture; it follows every REFRESH_MS. The light of a patrol (`beacons`) stands here for
+ *  the day, when it lights nothing: see `flashes`. */
 const CLOCKS = new Set(["waterClock", "treeClock", "waterWakes", "bodyPoses", "beacons", "skyShadowFrame", "skyShadowSlope"]);
+/** Its picture is painted anew as the sun moves on, some times a second. A jump of the sun shows in `skySun`, too. */
+const SKY = "skyTable";
 
 const vertexShader = "precision highp float;\nin vec3 position;\nvoid main(){ gl_Position=vec4(position.xy,0.0,1.0); }";
 const fragmentShader = `precision highp float;
@@ -70,14 +75,14 @@ export function parted(list: readonly Object3D[], count: number): { still: Objec
  *  the materials and lights as light. */
 export function shownBy(exact: readonly unknown[], still: readonly Object3D[]): Shown {
   const things: unknown[] = [...exact], light: number[] = [], seen = new Set<unknown>();
-  const number = (value: unknown): void => {
+  const number = (value: unknown, drifts = false): void => {
     if (typeof value === "number") light.push(value);
     else if (typeof value === "boolean" || typeof value === "string") things.push(value);
     else if (Array.isArray(value)) for (const one of value) number(one);
     else if (ArrayBuffer.isView(value)) light.push(...(value as Float32Array));
     else if (value && typeof value === "object") {
       if ("elements" in value) things.push(...(value.elements as number[]));
-      else if ("isTexture" in value) things.push(value, (value as Texture).version);
+      else if ("isTexture" in value) things.push(value, drifts ? 0 : (value as Texture).version);
       else if ("toArray" in value) light.push(...(value as Color).toArray());
       else things.push(value);
     } else things.push(value);
@@ -89,7 +94,7 @@ export function shownBy(exact: readonly unknown[], still: readonly Object3D[]): 
     light.push(material.opacity);
     const { uniforms, color, emissive, emissiveIntensity, map } = material as Material & Partial<RawShaderMaterial & MeshStandardMaterial>;
     for (const value of [color, emissive, emissiveIntensity, map]) if (value !== undefined) number(value);
-    for (const [name, uniform] of Object.entries(uniforms ?? {})) if (!CLOCKS.has(name) && !seen.has(uniform)) { seen.add(uniform); number(uniform.value); }
+    for (const [name, uniform] of Object.entries(uniforms ?? {})) if (!CLOCKS.has(name) && !seen.has(uniform)) { seen.add(uniform); number(uniform.value, name === SKY); }
   };
   for (const root of still) root.traverseVisible((object) => {
     things.push(object.id, ...object.matrixWorld.elements);
@@ -120,7 +125,7 @@ export class StillLayer {
   private kept: WebGLRenderTarget | null = null;
   private shown: Shown | null = null;
   private last: Shown | null = null;
-  private keptAt = -Infinity;
+  private keptAt = -Infinity; private flashed = -Infinity;
   private idle: ReturnType<typeof setTimeout> | undefined;
   private readonly lost = (): void => this.release();
 
@@ -131,6 +136,13 @@ export class StillLayer {
     mesh.frustumCulled = false;
     this.scene.add(mesh);
     renderer.domElement.addEventListener("webglcontextlost", this.lost);
+  }
+
+  /** Whether the blue light of a patrol falls on roads, walls and trees, or did a moment ago: it moves and pulses with
+   *  the frame, so no still city is kept meanwhile. Asked once in each frame. */
+  flashes({ glow, beacons }: Pick<SceneLighting, "glow" | "beacons">, at = performance.now()): boolean {
+    if (glow > 0 && beacons?.[3]) this.flashed = at; // What the shaders ask first (light-chunks.ts).
+    return at - this.flashed < DARK_MS;
   }
 
   /** Paints a frame into the bound target: the first `count` objects of `list` are the still city. `exact` is null when
