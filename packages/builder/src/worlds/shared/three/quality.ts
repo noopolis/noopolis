@@ -4,7 +4,7 @@
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
-  chosenLook, pinnedLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
+  chosenLook, pinnedLook, renderLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
@@ -213,7 +213,7 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
   return view => {
     if (qualityChoice() !== "auto") return renderRatio();
     const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
-    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1);
+    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed");
     streetFrame = motion.frame(moving);
     clearTimeout(settle);
     if (!signal.aborted) settle = setTimeout(() => {

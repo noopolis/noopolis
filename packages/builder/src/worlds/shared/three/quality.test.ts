@@ -139,6 +139,18 @@ test("a laptop that cannot move every pixel moves whole samples from its first g
   assert.equal(ratio(), 2);
 });
 
+test("Default and Pixel move sharp until frames are late, for a smaller picture there changes the canvas", t => {
+  t.onTestFinished(() => pinLook(null));
+  for (const look of ["current", "pixel"] as const) {
+    pinLook(look);
+    const quick = streetMachine(t, () => 16);
+    assert.deepEqual([...new Set([...quick.draw(1000, true), ...quick.draw(500, false), ...quick.draw(1000, true)])], [2], look + " keeps up");
+    const slow = streetMachine(t, ratio => ratio > 1 ? 44 : 16, 1.5), first = slow.draw(2000, true);
+    assert.equal(first[0], 1.5);
+    assert.ok(first.filter((ratio, i) => i && ratio !== first[i - 1]).length === 1, "one change of size for the gesture");
+  }
+});
+
 test("a running city too heavy to draw sharp at rest is softer, once, and sharp as soon as it pauses", t => {
   const { draw, repaint, ratio } = streetMachine(t, ratio => ratio > 1 ? 60 : 16);
   const seen = draw(9000, false);

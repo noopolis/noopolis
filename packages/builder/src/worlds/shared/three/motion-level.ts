@@ -50,13 +50,14 @@ export class MotionLevel {
   private readonly moves = new Samples();
   private readonly rests = new Samples();
 
-  /** The ratio to draw this picture at. */
-  ratio(moving: boolean, native: number, area: number, floor = 1): number {
-    const key = `${native}/${area}/${floor}`;
+  /** The ratio to draw this picture at. `light`: a smaller picture costs no change of the canvas, so the first gesture
+   *  may start at the budget; otherwise it starts sharp and gives way only once frames are late. */
+  ratio(moving: boolean, native: number, area: number, floor = 1, light = true): number {
+    const key = `${native}/${area}/${floor}/${light}`;
     if (key !== this.key) {
       this.key = key;
       this.ratios = motionRatios(native, area, floor);
-      const fits = this.ratios.findIndex((ratio) => ratio ** 2 * area <= PIXEL_BUDGET);
+      const fits = light ? this.ratios.findIndex((ratio) => ratio ** 2 * area <= PIXEL_BUDGET) : 0;
       this.level = fits < 0 ? this.ratios.length - 1 : fits;
       this.still = 0;
       this.moves.clear(); this.rests.clear();
