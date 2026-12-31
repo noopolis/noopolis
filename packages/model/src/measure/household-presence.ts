@@ -150,6 +150,46 @@ function afterQuietMinute(trace: BehaviorTrace, first: string, second: string, v
   });
 }
 
+/** A shared room in frame zero can follow a scenario's starting placement.
+ * Keep it separate from all later visits, including returns to that room.
+ * Count speech per listener, never as unique utterances. */
+function visitTotals() {
+  return { visits: 0, seconds: 0, lines: 0, clear: 0, firstMinuteSeconds: 0, firstMinuteLines: 0, firstMinuteClear: 0 };
+}
+
+function sharedSpeech(trace: BehaviorTrace, visits: Visit[], home: string, first: string, second: string, start: number) {
+  const opening = visitTotals(), later = visitTotals();
+  const lines = trace.speech.filter(e => e.kind === "say" && e.place === home && (e.agent === first || e.agent === second));
+  for (const v of visits) {
+    const counts = v.from === 0 ? opening : later;
+    counts.visits++;
+    counts.seconds += v.until - v.from;
+    counts.firstMinuteSeconds += Math.max(0, Math.min(60, v.until) - v.from);
+    for (const line of lines) {
+      // A frame settles after the events on its tick. Skip an entry or exit
+      // tick, and require the line itself to identify the shared room.
+      const at = line.t - start;
+      if (at <= v.from || at >= v.until || line.room !== v.room) continue;
+      counts.lines++;
+      if (at < 60) counts.firstMinuteLines++;
+      const listener = line.agent === first ? second : first;
+      if (line.heardBy?.[listener] !== "clear") continue;
+      counts.clear++;
+      if (at < 60) counts.firstMinuteClear++;
+    }
+  }
+  return { opening, later };
+}
+
+export function sharedSpeechTotals(pairs: readonly ReturnType<typeof sharedSpeech>[]) {
+  function sum(group: "opening" | "later") {
+    const totals = visitTotals();
+    for (const row of pairs) for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += row[group][key];
+    return totals;
+  }
+  return { pairs: pairs.length, opening: sum("opening"), later: sum("later") };
+}
+
 /** Physical opportunity to interact at home, counted once per pair. A shared
  * room need not imply shared attention. An empty activity can be quiet time. */
 export function householdPairs(trace: BehaviorTrace, approaches: Approach[] = indoorApproaches(trace)) {
@@ -204,6 +244,7 @@ export function householdPairs(trace: BehaviorTrace, approaches: Approach[] = in
           startsAtOpening: v.from === 0, reachesCutoff: v.until === trace.durationSec, first: events(first), second: events(second) };
       }
       return { home, first, second, seconds, sameRoom, approach, visits: visits.length,
+        ...sharedSpeech(trace, visits, home, first, second, start),
         afterQuietMinute: afterQuietMinute(trace, first, second, visits).map(w => ({ ...w,
           approaching: movement.some(m => m.t < w.t && w.t < m.until) })),
         longestTogether: longest(visits), longestNoActivity: longest(withoutActivity) };

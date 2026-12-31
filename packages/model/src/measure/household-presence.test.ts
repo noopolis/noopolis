@@ -182,3 +182,20 @@ it("the couple view and minute grid agree about explicit idle labels and tasks w
   expect(display.summary.householdPairs.find(p => p.first === "p" && p.second === "q")?.sameRoom)
     .toEqual({ approaching: 0, bothActive: 0, oneActive: 30, neitherShown: 0 });
 });
+
+it("keeps the opening room separate from a return even if both are in the first minute", () => {
+  const say = (tick: number, room = "bedroom", band = "clear") => [
+    { tick, kind: "say", agent: "p", place: "flat", room, line: String(tick), text: "Hi." },
+    { tick: tick + 1, kind: "heard", agent: "q", line: String(tick), band, text: "Hi." },
+  ];
+  const trace = buildBehaviorTrace({ durationSec: 72, simSecondsPerTick: 2,
+    worldEvents: [...say(0), ...say(4), ...say(10), ...say(12), ...say(13, "kitchen"), ...say(16, "bedroom", "gist"), ...say(30)],
+    body: { frames: 36, spans: [span("p", 0, 36), span("q", 0, 6), span("q", 6, 10, "flat", "kitchen"), span("q", 10, 36)] },
+  });
+  trace.households = [{ home: "flat", members: ["p", "q"], children: [] }];
+  const [pair] = auditBehavior(trace).review.householdPairs;
+  expect(pair).toMatchObject({
+    opening: { visits: 1, seconds: 12, lines: 1, clear: 1, firstMinuteSeconds: 12, firstMinuteClear: 1 },
+    later: { visits: 1, seconds: 52, lines: 3, clear: 2, firstMinuteSeconds: 40, firstMinuteLines: 2, firstMinuteClear: 1 },
+  });
+});

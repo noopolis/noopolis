@@ -1,3 +1,4 @@
+import { sharedSpeechTotals } from "./household-presence.ts";
 import type { auditBehavior } from "./behavior-audit.ts";
 
 /** Safe totals for the offline timeline. A new decision may leave work
@@ -30,6 +31,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     mixedSpeech: review.conversationPauses.mixed.summary,
     arrivals: { total: arrivals.length, observed: observed.length, noPrompt: observed.filter(a => a.outcome === "no prompt").length,
       afterWork: interrupted.length, noPromptAfterWork: interrupted.filter(a => a.outcome === "no prompt").length },
+    sharedSpeech: sharedSpeechTotals(review.householdPairs),
     offerWindows: audit.transfers.offerWindows.totals,
     books: { starts: audit.transfers.portable.books.length, missing: audit.transfers.portable.books.filter(r => !r.recorded).length },
     decisions: decisions.total, explicit: decisions.explicit, unresolved: decisions.unresolved.length,
