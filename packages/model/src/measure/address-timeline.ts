@@ -19,6 +19,10 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + " · " + r.turns.filter(t => t.opening).length + " agreement openings"
       + " · " + r.shown.filter(x => x !== null).length + "/" + r.shown.length + " clear lines shown before the next speaker"
       + " · " + r.attempts.length + " physical attempts by participants between turns, " + r.attempts.filter(a => !a.ok).length + " refused")),
+    ...review.conversationPauses.mixed.rows.filter(r => r.status === "quiet").map(r => pair(r,
+      r.agent + " · " + r.prior.join(" + ") + " before speaking" + (r.future ? " · future wording" : "")
+      + " · " + r.observedSec + "s after " + (r.estimated ? "estimated " : "") + "speech end with no new input or activity shown"
+      + " · " + (r.through === "end" ? "recording ended" : r.through === "prompt" ? "next prompt" : "observation ended"))),
     ...audit.actions.personalTransfers.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " · transfer to " + (r.party || "unknown recipient") + " · ledger event " + (r.seq ?? "unknown")
       + (r.previous === null ? "" : " · same payment again after event " + r.previous)

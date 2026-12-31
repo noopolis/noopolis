@@ -93,3 +93,34 @@ it("uses the actual tick interval and catches missing or overlapping body covera
   }
   expect(report([wake, { ...line, spot: "doorway" }, say]).rows).toHaveLength(0);
 });
+
+const balance = at(5, "verb", { verb: "use", ok: true, params: { thing: "phone", action: "check balance" } });
+const payment = at(5, "verb", { verb: "use", ok: true, params: { thing: "phone", action: "transfer 50 to @bob" } });
+
+it("tracks a spoken plan after other choices in its own group, through a quiet recording end", () => {
+  const events = [wake, balance, payment, line, say];
+  const r = report(events, 200);
+  expect(r.summary.speech.windows).toBe(0);
+  expect(r.rows).toHaveLength(0);
+  expect(r.mixed.summary).toMatchObject({ eligible: 1, quiet: 1, prompted: 0, cutoff: 0, unverified: 0 });
+  expect(r.mixed.rows[0]).toMatchObject({ earlier: 5, t: 199, status: "quiet", prior: ["balance", "transfer"], observedSec: 190, through: "end", future: true });
+  const screen = observerTimeline(home(200, events));
+  expect(screen.summary.continuity.mixedSpeech).toEqual(r.mixed.summary);
+  expect(screen.pairs.map(p => p.label).find(p => p.includes("balance + transfer"))).toContain("190s");
+  expect(JSON.stringify(r.mixed)).not.toContain("@bob");
+});
+
+it("distinguishes later attention, interrupted coverage, refusals and right censoring after mixed turns", () => {
+  const events = [wake, balance, line, say];
+  expect(report([...events, reply(40)]).mixed.rows[0]).toMatchObject({ observedSec: 30, status: "prompt", through: "prompt" });
+  expect(report([...events, reply(45)]).mixed.rows[0]).toMatchObject({ observedSec: 35, status: "quiet", through: "prompt" });
+  expect(report([...events, at(60, "spot")]).mixed.rows[0]).toMatchObject({ observedSec: 50, status: "quiet", through: "change" });
+  expect(report(events, 80, { end: 51 }).mixed.rows[0]).toMatchObject({ observedSec: 41, status: "quiet", through: "change" });
+  expect(report(events, 40).mixed.summary.cutoff).toBe(1);
+  expect(report(events, 80, { taskId: "preparing coffee" }).mixed.summary.unverified).toBe(1);
+  expect(report([wake, { ...balance, ok: false }, line, say]).mixed.rows[0]?.prior).toEqual(["refused use"]);
+  for (const run of [[wake, line, say], [wake, wake, balance, line, say], [wake, line, say, balance], [wake, balance, line, say, say],
+    [wake, { ...balance, verb: "wait" }, line, say], [wake, { ...balance, verb: "go" }, line, say],
+    [wake, { ...balance, ok: undefined }, line, say], [wake, balance, line, { ...say, ok: false }]])
+    expect(report(run).mixed.rows).toHaveLength(0);
+});

@@ -289,3 +289,21 @@ The [transfer check](../packages/model/src/measure/personal-transfers.ts) separa
 Through the first 87 runs there were 12 explicit transfer commands. Three were refused. Nine matched postings, eight of 50 and one of 10. Three immediately followed a same-device balance check. One pair posted twice in a single decision, Julián to Mara at 09:23:40 in the V80 Llama seed 03 run. The postings occurred in the Llama comparisons. A separate pass over the raw ledger matched senders, recipients, sums, times and immediately preceding checks. The revised observer view shows nine payments once each and preserves both postings by Julián. Previously it also printed the tool acknowledgement for each payment. Keep the earlier panels and judgments as originally shown.
 
 For seeds 06 and 07 retain the paired ten-minute plan above. Review money and extended pauses after mixed decisions in addition to the fixed panels. Require both seeds to support a behavioral benefit before treating the development preference as replicated. An unprompted payment or another missed reply can outweigh any reduction in redundant selections.
+
+### Pauses after several actions in the same decision
+
+The [additional group](../packages/model/src/measure/conversation-pauses.ts) covers a final local utterance after a same-place use, hand or take attempt by the same person. Keep earlier refusals distinct. Require explicit outcomes in order after one verified input. Exclude movement and waits. For the first 30 seconds after the observed or estimated end, apply the original single-command tests unchanged. For quiet cases, measure the continuous awake interval until another decision, an intervening change, loss of coverage or the end of the recording. Only describe what is observable. A cutoff is a lower bound.
+
+Across the 24 structured runs through seed 01 there were 39 such turns. In 24 the speaker got a new decision within the window. One window was cut short and seven could not be verified. Seven showed more than 30 seconds without a new decision or displayed activity, including six with future wording. A separate pass checked command and wake counts on all 39 and every one of the 1,201 body samples in the seven longer intervals, including speaking time. No visible work, sleep or movement contradicted those intervals.
+
+| Person and run | Observed seconds after speech | What followed |
+| --- | ---: | --- |
+| Rosa, Qwen V80 seed 02 | ≥237 | Announced tea after looking up her balance. No further decision before cutoff. |
+| Mara, Llama V70 seed 02 | 67 | Said she would check on her mother later. The next input followed a signal. |
+| Martín, Llama V80 seed 02 | 146 | Announced a shopping trip. Next chose to walk to the kitchen. |
+| Rosa, Llama V70 seed 03 | 271 | Announced a store trip. Next chose to go to that store. |
+| Mara, Llama V70 seed 03 | 227 | Asked to talk later. Next routine decision was on time. |
+| Lucía, Llama V82 seed 01 | 38 | Mentioned coffee, then went to the kitchen. |
+| Lucía, Llama V83 seed 01 | ≥192 | Announced a quick look out the window. No further decision before cutoff. |
+
+Dropping all pauses would erase appropriate deferral and the eventual store trip. The two clearest misses both follow a balance check and end with a statement about a short household task. Both women had already returned for one decision after speaking. A controller change needs to prevent repeated speech from scheduling itself indefinitely.

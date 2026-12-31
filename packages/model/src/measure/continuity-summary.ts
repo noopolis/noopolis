@@ -26,6 +26,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     submittedSpeech: conversation.submittedSpeech.summary,
     questionAccess: conversation.questionAccess.summary,
     afterConversation: review.conversationPauses.summary,
+    mixedSpeech: review.conversationPauses.mixed.summary,
     arrivals: { total: arrivals.length, observed: observed.length, noPrompt: observed.filter(a => a.outcome === "no prompt").length,
       afterWork: interrupted.length, noPromptAfterWork: interrupted.filter(a => a.outcome === "no prompt").length },
     books: { starts: audit.transfers.portable.books.length, missing: audit.transfers.portable.books.filter(r => !r.recorded).length },
