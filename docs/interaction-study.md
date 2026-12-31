@@ -91,6 +91,7 @@ Give `first.txt` and `second.txt` to different readers. Keep the key private. As
 - [Validation](interaction-validation.md) and [follow-up](interaction-followup.md) describe tests of observers, hearing, speech pace and physical actions.
 - [Repeated scenes](interaction-repeats.md#what-repeated) compare the same breakfast and grocery settings twice. The grocery preference repeated. The breakfast preference reversed.
 - [Local model study](interaction-local.md) gives a reproducible export, structured action settings, a six-minute inspection and checks suggested by blind readers.
+- [Later local comparisons](interaction-endpoint.md) separate the effects of activity and speech in blind review and track repeated wording across rooms.
 - [Later audits](interaction-audit.md) cover device custody, text drafts, handoffs, memory and parallel household activity. A preferred performance can still contain impossible actions.
 
 Keep hard contradictions visible. Keep plausible oddities in the review queue. Add a failing example and an innocent counterexample for every new instrument, then test it on an unseen recording before making a broader claim.

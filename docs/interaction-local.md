@@ -306,3 +306,5 @@ Run `pnpm --silent eval:question-access --reserved`. Use a marked question follo
 | Check | 3,008 | 3,008 | 3,008 | 2,895 | 113 | 0 |
 
 An additional repeated-word control was ambiguous on all 5,209 pairs. The hearing model separately uses nearby voices from the last minute as a proxy for crowd noise. It previously measured two minute labels, retaining a voice for up to 119 seconds or even past midnight. `8e7665674` measures up to 60 seconds from the start and clears the history at a clock reset. The one-metre whisper tests change band after 60 seconds. Alma and Diego were in different rooms. No causal claim about their exchange follows from this boundary fix.
+
+Continue with the [later local comparisons](interaction-endpoint.md) for the household menu, private texts, the state of the window and shared words across three speakers.
