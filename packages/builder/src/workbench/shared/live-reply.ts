@@ -3,7 +3,7 @@
 import type { ContinuationEdit, LiveFrame, SimEvent } from "../../simulation/live/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
-export interface ActResult { status: string; reason?: string; code?: string }
+export interface ActResult { act_id?: string; accepted?: boolean; status?: string; reason?: string; code?: string }
 
 export interface FrameReply {
   type: "frame";

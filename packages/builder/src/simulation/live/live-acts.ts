@@ -69,3 +69,22 @@ export function createActQueue(): {
     },
   };
 }
+
+export interface TravelReceipt { actId: string; accepted: boolean; code?: string }
+const travelCodes = new Set(["already_travelling", "unknown_place", "unknown_line", "no_route", "unreachable", "not_at_stop"]);
+
+/** Pass only a decision's id, outcome and a known reason to the controller.
+ * The public feed can contain unrelated events or multiple deliveries. */
+export function travelReceipts(results: readonly unknown[]): TravelReceipt[] {
+  const seen = new Map<string, TravelReceipt | null>();
+  for (const result of results) {
+    if (!result || typeof result !== "object" || !("act_id" in result) || typeof result.act_id !== "string"
+      || !result.act_id.startsWith("mind-") || !("accepted" in result) || typeof result.accepted !== "boolean") continue;
+    const actId = result.act_id, accepted = result.accepted;
+    const code = !accepted && "code" in result && typeof result.code === "string" && travelCodes.has(result.code) ? result.code : undefined;
+    const prior = seen.get(actId);
+    if (prior === null || prior && (prior.accepted !== accepted || prior.code !== code)) seen.set(actId, null);
+    else seen.set(actId, { actId, accepted, ...(code && { code }) });
+  }
+  return [...seen.values()].filter(r => r !== null);
+}

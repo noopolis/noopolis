@@ -1,3 +1,4 @@
+import { travelFeedback } from "./society-travel.ts";
 import { channelTargets } from "./society-channels.ts";
 import { tillNotices } from "./society-counter-memory.ts";
 import { observedView, type WorldObservation } from "./society-observation.ts";
@@ -213,7 +214,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     spec.body === "llm" ? null : spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
   const records = lineRecords();
   let beat = 0, stopped = false, paused = false;
-  const last = new Map<string, string>();
+  const travel = travelFeedback(world, view, cognition.onBlocked), { last } = travel;
   const state = (note: string, agent?: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note, ...(agent && { agent }) });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
@@ -232,17 +233,15 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number, tag = ""): void => {
     if (last.get(spec.id) === action.text) return;
     last.set(spec.id, action.text);
-    const place = view.where(spec.id).place ?? view.where(spec.id).to;
-    const from = placeName(view, place);
-    const act_id = "mind-" + spec.id + "-" + tag + at;
-    const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, ...(view.where(spec.id).moving && { replan: true }), ...(action.with?.length && { with: action.with }), act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
+    const place = view.where(spec.id).place ?? view.where(spec.id).to, from = placeName(view, place);
+    const go = travel.submit(spec, action, "mind-" + spec.id + "-" + tag + at);
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
     if (spec.voice && !world.sleeping(spec.id)) void flight.track(narrate(spec, action, at, from, place)).catch((error: unknown) => state(scrub(error)));
   };
   // Two who walk together leave at once. Inside its own turn the decision is kept too, and `last` stops it going out twice.
   const companions = createCompanionSync({ world, view, wake: (id, why) => { world.notify(id, why + "."); }, dispatchGo: (id, to, atOnce, withIds) => {
     const spec = agents.find((agent) => agent.id === id), action: BodyAction = { kind: "go", to, ...(withIds?.length && { with: [...withIds] }), text: "walks to " + placeName(view, to), reason: "its own decision" };
-    world.walkWith(id, to, withIds); cognition.remember(id, action.text + (withIds?.length ? " with " + withIds.map(world.nameOf).join(", ") : ""));
+    cognition.remember(id, "tries to go to " + placeName(view, to) + (withIds?.length ? " with " + withIds.map(world.nameOf).join(", ") : ""));
     last.delete(id); if (wakeSnap.has(id)) decided.set(id, action);
     if (atOnce && spec && !stopped) acted(spec, action, beat, "together-");
   } });
@@ -349,6 +348,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       transit = next.transit ?? transit;
       const tickNow = next.tick ?? 0;
       world.clock(tickNow);
+      travel.settle(next.travel, companions.refused);
       if (first) world.settle(new Map());
       sleepBridge.step();
       if (!first) world.settle(before);

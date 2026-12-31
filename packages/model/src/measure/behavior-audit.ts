@@ -1,3 +1,4 @@
+import { tripResults } from "./trip-results.ts";
 import { personalTransfers } from "./personal-transfers.ts";
 import { immediateRetries } from "./immediate-retries.ts";
 import { plansAfterWork } from "./plans-after-work.ts";
@@ -349,7 +350,7 @@ export function auditBehavior(input: BehaviorTrace) {
       longestUnobserved: gaps, scheduleConflicts: scheduleConflicts(trace.sense),
     },
     actions: {
-      immediateRetries: immediateRetries(trace), personalTransfers: personalTransfers(trace),
+      trips: tripResults(trace.trips), immediateRetries: immediateRetries(trace), personalTransfers: personalTransfers(trace),
       commands: { explicit: commands("explicit"), inferred: commands("inferred") }, recovery: actionRecovery(trace),
       attempted: attempted.length, inferred: attempted.filter(a => a.outcomeSource !== "explicit").length,
       refused: trace.action.filter(a => !a.ok).map(a => ({

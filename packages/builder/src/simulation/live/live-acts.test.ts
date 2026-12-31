@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createActQueue, isBodyAct, stoppedRiders } from "./live-acts.ts";
+import { createActQueue, isBodyAct, stoppedRiders, travelReceipts } from "./live-acts.ts";
 
 const frame = (stop?: string) => ({
   agents: [{ id: "dev", vehicleId: "bus-1", board: "s1" }, { id: "gus", vehicleId: "bus-1", board: "s2" }],
@@ -47,4 +47,15 @@ test("a mid-walk change of destination explicitly asks the engine to replan", ()
   const queue = createActQueue();
   queue.add([change]);
   expect(queue.drain(50, new Set())).toMatchObject([{ input: { to: "market", replan: true, with: ["gus"] } }]);
+});
+
+test("forward only identified mind decisions and their public result, once", () => {
+  const refused = { act_id: "mind-a-15", accepted: false, code: "already_travelling", reason: "private" };
+  const ok = { act_id: "mind-b-17", accepted: true };
+  const receipts = travelReceipts([refused, ok, null, { ...refused, act_id: "other" }, { ...refused, accepted: 0 },
+    { ...refused, act_id: "mind-c", code: "sensitive" }]);
+  expect(receipts).toEqual([{ actId: "mind-a-15", accepted: false, code: "already_travelling" },
+    { actId: "mind-b-17", accepted: true }, { actId: "mind-c", accepted: false }]);
+  expect(travelReceipts([refused, { ...refused, accepted: true }])).toEqual([]);
+  expect(travelReceipts([ok, ok])).toEqual([{ actId: "mind-b-17", accepted: true }]);
 });

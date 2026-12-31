@@ -10,6 +10,7 @@ import { afterAll, test } from "vitest";
 import { registryDocument } from "../catalog/index.ts";
 import { liveChecks, projectFiles } from "../export/index.ts";
 import { engineFiles, engineSource } from "../live/live-engine.ts";
+import { travelReceipts } from "../live/live-acts.ts";
 import { sessionInput } from "../live/live-input.ts";
 import type { LiveSession } from "../live/live-runtime.ts";
 import type { SessionInput } from "../live/live-types.ts";
@@ -74,9 +75,12 @@ test("a downloaded pedestrian session independently chooses the same walking bui
   const live = walk.createSession(input);
   const stopped = new Set<string>();
   for (let tick = 0; tick <= 270; tick++) {
+    if (tick === 5) live.act([{ actor: "tomas", to: "absent-place", act_id: "mind-tomas-4" }]);
     if (tick === 11) live.act([{ actor: "tomas", to: "home-vega", act_id: "visit" }]);
-    if (tick === 50) live.act([{ actor: "tomas", to: "dia-market", act_id: "turn", replan: true, with: ["lucia"] }]);
-    const { frame } = live.step();
+    if (tick === 50) live.act([{ actor: "tomas", to: "dia-market", act_id: "mind-tomas-49", replan: true, with: ["lucia"] }]);
+    const { frame, actResults } = live.step();
+    if (tick === 5) assert.deepEqual(travelReceipts(actResults), [{ actId: "mind-tomas-4", accepted: false, code: "unknown_place" }]);
+    if (tick === 50) assert.deepEqual(travelReceipts(actResults), [{ actId: "mind-tomas-49", accepted: true }]);
     const tomas = frame.agents.find(a => a.id === "tomas");
     if (tick === 49) assert.equal(tomas?.to, "home-vega");
     if (tick === 50) assert.equal(tomas?.to, "dia-market");

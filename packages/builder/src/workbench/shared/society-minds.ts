@@ -6,6 +6,7 @@ import {
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { calendarPlace, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
+import type { TravelReceipt } from "../../simulation/live/index.ts";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
 import { clearCognition, isCognition, isHomeAction, noteCognition } from "./mind-cognition.ts";
@@ -59,6 +60,7 @@ export interface Whereabouts {
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
 interface LiveFrameNote {
+  travel?: TravelReceipt[];
   projectId: string; tick: number; time: string; simTimeSec?: number; simRate?: number; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined;
   civic?: CivicView | undefined; moment?: CivicMoment | undefined; buildings?: Record<string, string> | undefined;
 }
@@ -79,7 +81,7 @@ const onFrame = (event: Event): void => {
 const observationOf = (note: LiveFrameNote) => ({
   time: note.time, minute: minuteOf(note.time), ...(note.simTimeSec !== undefined && { simTimeSec: note.simTimeSec }),
   ...(note.simRate !== undefined && { simRate: note.simRate }), ...(note.moment && { day: note.moment.day }),
-  tick: note.tick, agents: note.agents, ...(note.buildings && { buildings: note.buildings }), ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }),
+  tick: note.tick, agents: note.agents, ...(note.travel && { travel: note.travel }), ...(note.buildings && { buildings: note.buildings }), ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }),
 });
 
 export function liveMoment(projectId: string): CivicMoment | undefined { listen(); return frames.get(projectId)?.moment; }

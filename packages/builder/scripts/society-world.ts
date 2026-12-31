@@ -361,10 +361,10 @@ export function createWorld(options: WorldOptions) {
       chooseWait(of(id), view, goal);
       rememberStop(of(id), view.where(id).riding, transit(), goal, norm);
     },
-  /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
-    notify: (id: string, text: string): void => {
+    /** Deliver the latest 12 notices and schedule attention to the event. */
+    notify: (id: string, text: string, reason = text): void => {
       const agent = state.get(id);
-      if (agent) { agent.notes = [...agent.notes, text].slice(-12); options.wake(id, text); }
+      if (agent) { agent.notes = [...agent.notes, text].slice(-12); options.wake(id, reason); }
     },
     /** Puts a garment on or takes one off through a place's action, in the world record: "You put on the coat." */
     dress: (id: string, dress: Dress, thing: string): string => {

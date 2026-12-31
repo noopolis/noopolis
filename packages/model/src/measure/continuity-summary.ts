@@ -32,7 +32,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
       afterWork: interrupted.length, noPromptAfterWork: interrupted.filter(a => a.outcome === "no prompt").length },
     books: { starts: audit.transfers.portable.books.length, missing: audit.transfers.portable.books.filter(r => !r.recorded).length },
     decisions: decisions.total, explicit: decisions.explicit, unresolved: decisions.unresolved.length,
-    commands: actions.commands, immediateRetries: actions.immediateRetries.summary,
+    trips: actions.trips.summary, commands: actions.commands, immediateRetries: actions.immediateRetries.summary,
     personalTransfers: actions.personalTransfers.summary,
     textIssues: review.visibleText.rows.length, outputs: review.visibleText.checked,
     pairs: { eligible: pairs.eligible, opportunities: pairs.opportunities, hits: pairs.rows.length, unlocated: pairs.unlocated,

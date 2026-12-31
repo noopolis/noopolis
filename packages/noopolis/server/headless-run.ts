@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { liveChecks, openDesign } from "@noopolis/builder/export";
 import {
-  boardingLines, createEncounterTracker, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, placeBuildings, sessionInput,
+  boardingLines, createEncounterTracker, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, placeBuildings, sessionInput, travelReceipts,
   type BodyAct, type LiveSession, type LiveStep, type SessionInput,
 } from "@noopolis/builder/live";
 import { registryDocument } from "@noopolis/builder/presets";
@@ -145,7 +145,8 @@ function observations(project: Society, input: SessionInput, asleep: ReturnType<
   const buildings = placeBuildings(project, input.places);
   const hasCivic = project.civics || groupMeetings(project).length > 0;
   const roles = civicRoles(project);
-  return ({ frame, sample }) => {
+  return ({ frame, sample, actResults }) => {
+    const travel = travelReceipts(actResults);
     const moment = civicMoment(input.settings.startMinute + frame.tick * (input.minutesPerTick ?? 1 / 60));
     const local = frame.daylight?.minute ?? sample.variables.local_minute ?? input.settings.startMinute + sample.sim_time / 60;
     const minute = Math.floor(local % 1440);
@@ -170,7 +171,7 @@ function observations(project: Society, input: SessionInput, asleep: ReturnType<
     const civic = hasCivic && civicView(project, moment, (rule) => ruleSentence(rule, roles));
     const simSec = Math.round((input.minutesPerTick ?? 1 / 60) * 60);
     const simTimeSec = Number.isFinite(sample.sim_time) ? input.settings.startMinute * 60 + sample.sim_time : (moment.day * 1440 + moment.minute) * 60;
-    return { tick: frame.tick, time: clockTime(minute), day: moment.day, minute, simSecondsPerTick: simSec, simTimeSec, agents, transit, ...(Object.keys(buildings).length && { buildings }), ...(weather && { weather }), ...(civic && { civic }) };
+    return { tick: frame.tick, ...(travel.length && { travel }), time: clockTime(minute), day: moment.day, minute, simSecondsPerTick: simSec, simTimeSec, agents, transit, ...(Object.keys(buildings).length && { buildings }), ...(weather && { weather }), ...(civic && { civic }) };
   };
 }
 

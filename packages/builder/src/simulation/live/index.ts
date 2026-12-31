@@ -3,7 +3,7 @@ export * from "./mind-clock.ts";
 export * from "./mind-provenance.ts";
 export * from "./mind-run-config.ts";
 export * from "./mind-worker.ts";
-export { isBodyAct, type BodyAct } from "./live-acts.ts";
+export { isBodyAct, travelReceipts, type TravelReceipt, type BodyAct } from "./live-acts.ts";
 export * from "./live-atmosphere.ts";
 export * from "./live-design.ts";
 export * from "./live-engine.ts";

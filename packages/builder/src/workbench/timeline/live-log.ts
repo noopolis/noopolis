@@ -150,7 +150,7 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
     }
   }
   for (const act of data.actResults) {
-    if (act.status === "rejected") lines.push(lineFromParts(tick, time, ["Action refused · " + (act.reason || act.code)]));
+    if (act.accepted === false || act.status === "rejected") lines.push(lineFromParts(tick, time, ["Action refused · " + (act.reason || act.code || "unknown reason")]));
   }
   return lines;
 }

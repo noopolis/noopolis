@@ -1,9 +1,11 @@
 import type { ApplausePlace, CivicView, WeatherNow } from "@noopolis/model";
+import type { TravelReceipt } from "../src/simulation/live/index.ts";
 import type { MindPlace, Whereabouts, WorldView } from "./society-bodies.ts";
 import type { Transit } from "./society-transit.ts";
 import { applauseClock } from "./society-public-sound.ts";
 
 export interface WorldObservation {
+  travel?: TravelReceipt[];
   time: string;
   minute: number;
   day?: number;

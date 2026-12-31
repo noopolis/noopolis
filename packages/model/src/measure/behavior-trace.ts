@@ -1,3 +1,4 @@
+import { tripIndex } from "./trip-results.ts";
 import { commandHistory } from "./command-history.ts";
 import { observationRows as rowsOf } from "./observation-rows.ts";
 import { recordPantry } from "./pantry-retrieval.ts";
@@ -78,7 +79,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
-  const history = commandHistory();
+  const history = commandHistory(), trips = tripIndex(rawEvents);
   const parcels = rawEvents.filter(e => e.kind === "delivery-stock");
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
@@ -114,7 +115,6 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agentDwell.set(agent, { t: now, place: nextPlace, room: nextRoom, spot: nextSpot, activity: nextAct });
     }
   };
-
   for (const ev of rawEvents) {
     seq += 1;
     const { priorRefusal, waiting, priorMove } = history(ev, seq, rawEvents[seq - 2]);
@@ -137,7 +137,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       lastTick = tick;
     } else seconds = Math.max(seconds, clockBase);
     const kind = str(ev.kind), agent = str(ev.agent), clock = formatClock(seconds);
-    if (firstSec === undefined) firstSec = seconds;
+    firstSec ??= seconds;
+    const departure = trips.visit(seq, seconds);
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
     if (kind === "street-sound") publicSounds.push({ agent, t: seconds, seq, clock, place: evPlace, key: str(ev.eventKey), phase: str(ev.phase) });
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
@@ -183,8 +184,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       closeDwell(agent, seconds, p, room, s, s);
       state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight),
         ...(finite(ev.durationSec) && ev.durationSec > 0 && { travelSec: ev.durationSec }), ...(initial && { initial }) });
-    } else if (kind === "go" && agent) {
-      const dest = str(ev.place);
+    } else if ((kind === "go" && ev.requested !== true || departure) && agent) {
+      const dest = departure ?? str(ev.place);
       const fromPlace = agentPlace.get(agent) || "";
       lastSense.delete(agent);
       agentPlace.set(agent, "transit");
@@ -393,6 +394,6 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     endClock: formatClock(seconds),
     ...(step !== undefined && { simSecondsPerTick: step }),
     asleepAtStart: [...asleepAtStart].sort(),
-    state, sense, action, mind, speech, ...(blankOutputs.length && { blankOutputs }),
+    ...(trips.rows.length && { trips: trips.rows }), state, sense, action, mind, speech, ...(blankOutputs.length && { blankOutputs }),
   };
 }

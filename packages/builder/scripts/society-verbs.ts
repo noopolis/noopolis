@@ -280,7 +280,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const refused = world.refusal(agentId, dest.id);
         if (refused) return refused;
         const note = options.goPlace(agentId, dest.id, companionIds);
-        world.log("go", { agent: agentId, place: dest.id, ...(companionId && { with: companionIds.length > 1 ? companionIds : companionId }) });
+        world.log("go", { agent: agentId, requested: true, place: dest.id, ...(companionId && { with: companionIds.length > 1 ? companionIds : companionId }) });
         return typeof note === "string" ? note : "On the way to " + dest.name + (followed && companionId ? " with " + names(companionIds) : "") + ".";
       }
       // The exits list names the street. Use the same exit checks as an explicit leave.

@@ -141,6 +141,7 @@ export function createCompanionSync({ world, view, wake, dispatchGo }: Companion
     /** Where an agent waiting at the door is about to go. */
     holdTarget: (id: string): string | undefined => holds.get(id)?.to,
     leavingFor,
+    refused: (id: string) => { leaving.delete(id); },
 
     /** An agent decides to go: with whoever holds the door for it, after companions on the way, after a short wait, or alone. */
     requestGo(agentId: string, destId: string, destName: string, companions: string | readonly string[] | undefined, nowSec: number): CompanionGo {
