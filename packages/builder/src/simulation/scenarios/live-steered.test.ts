@@ -123,3 +123,34 @@ test("a resident in city traffic can stay past her commute and choose another de
   }
   assert.fail("the accepted walk never reached Dam Square");
 }, 120_000);
+
+test("one of two walkers in city traffic can turn back without turning the other", () => {
+  const anneke = "anneke-de-vries", pieter = "pieter-de-vries", home = "home-de-vries", to = "dam-square";
+  const city = validateSociety(registryDocument("society/amsterdam"));
+  const { input, error } = prepareSession({ ...city, liveSession: { ...city.liveSession,
+    agents: [anneke, pieter], startMinute: 440, ticks: 160 } });
+  assert.ok(input, error);
+  assert.equal(input.settings.steeredWalking, undefined);
+  assert.equal(input.settings.flowDetail, "v1");
+  const live = createSession(input);
+  for (let tick = 0; tick < 80; tick++) live.step();
+  live.act([{ actor: anneke, to, with: [pieter], act_id: "mind-walk-a" },
+    { actor: pieter, to, with: [anneke], act_id: "mind-walk-p" }]);
+  for (let tick = 80; tick < 90; tick++) {
+    const step = live.step();
+    for (const id of [anneke, pieter]) assert.equal(step.frame.agents.find(a => a.id === id)?.to, to);
+  }
+  live.act([{ actor: anneke, to: home, replan: true, act_id: "mind-return" }]);
+  const turned = live.step();
+  assert.deepEqual(travelReceipts(turned.actResults), [{ actId: "mind-return", accepted: true }]);
+  assert.equal(turned.frame.agents.find(a => a.id === anneke)?.to, home);
+  assert.equal(turned.frame.agents.find(a => a.id === pieter)?.to, to);
+  while (!live.done) {
+    const { agents } = live.step().frame;
+    const a = agents.find(person => person.id === anneke), p = agents.find(person => person.id === pieter);
+    assert.ok(a && p);
+    assert.notEqual(a.place, to);
+    if (a.place === home && p.place === to) return;
+  }
+  assert.fail("the two residents never reached their separate destinations");
+}, 120_000);
