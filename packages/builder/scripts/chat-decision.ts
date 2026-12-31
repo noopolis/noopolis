@@ -63,7 +63,10 @@ export function decisionSchema(tools: readonly DecisionTool[]): object {
           const pattern = field.by?.patterns?.[fixed[field.by.field]?.[0] ?? ""];
           if (pattern) return [field.name, { type: "string", pattern }];
           const options = fixed[field.name] ?? field.options;
-          return [field.name, options ? { type: "string", enum: options } : { type: "string" }];
+          if (options) return [field.name, { type: "string", enum: options }];
+          // Silence is an explicit wait. Leave raw empty replies visible to the retry and observer.
+          if (tool.name === "say" && field.name === "text" && !field.optional) return [field.name, { type: "string", minLength: 1 }];
+          return [field.name, { type: "string" }];
         })),
         required: tool.fields.filter(field => !field.optional).map((field) => field.name),
         additionalProperties: false,

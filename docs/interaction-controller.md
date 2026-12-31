@@ -52,6 +52,12 @@ Both trials captured a zero-length `say` from Diego at round 16 followed by a su
 
 **Check on valid requests before adoption.** Use the same three Qwen development samples and offline replay checks as the [speech reminder comparison](interaction-replay.md#run-the-reminder-comparison). On Llama use V83 on 07 with controlled scheduling for the same 243 seconds. Collect the first six successful speech choices, six physical choices and six waits if present, in issue order within each group. Keep each complete request in memory only. Compare the original and the altered schema on each, alternating which goes first. Count eligible requests explicitly. If a control fails to reproduce, keep that result separate. Do not infer speech quality from different wording. Require identical successful choices for this narrow encoding fix. Keep wait available, handle whitespace separately and leave the voluntary retry intact.
 
+**Result.** V79–81 supplied 54 successful Qwen choices. Repeating the original request reproduced 53 of them. Adding the minimum preserved all 53 exactly. On the other request the unmodified repeat varied and the altered version matched the recording. We exclude that case from the controlled comparison.
+
+The controlled Llama run reproduced all 495 events and 243 frames. It contained 14 eligible speech choices, 70 physical choices and three waits. All 15 sampled controls reproduced and every altered request returned the same valid choice. Across models that gives 68 matched comparisons. These examples establish a narrow result about the encoding. They cannot show that a new conversation will be better.
+
+The structured action schema now requires at least one character in a free, required `say.text`. It leaves optional fields, constrained choices and the wait action intact. Whitespace can still get through. Raw responses remain observable and the existing check for blank speech and retry still run.
+
 ## Where did two runs first differ?
 
 Use `pnpm --silent eval:compare LEFT_RUN RIGHT_RUN` on two sealed structured runs, optionally with `--ticks N` to compare a common prefix. Both files in each recording must pass their manifest checks including the unused tail. Require matching scene, recorded settings, background, seed, model name and time window. Compare the actual model digests and engine commits separately.
