@@ -238,7 +238,7 @@ export function physicalContext(world: World, id: string, view: WorldView) {
     ...(place?.kind === "home" && world.zoneOf(id) === "kitchen" && world.of(id).items.some(isGroceryItem)
       ? [world.propContext(id).marked ? "Unpack groceries keeps packages marked for others in your hands. Unpack all groceries puts even those in this pantry."
         : "Unpacking puts all groceries in your hands into this pantry. You can leave individual items on the table first."] : []),
-    hot ? "There is hot " + hot + " in the kettle. To pass someone a cup, use kettle / pour cup first. Only a filled cup in your hands can be handed over." : "",
+    hot ? "There is " + (hot === "hot water" ? hot : "hot " + hot) + " in the kettle. To pass someone a cup, use kettle / pour cup first. Only a filled cup in your hands can be handed over." : "",
     far.length ? "Farther away: " + far.join(", ") + ". Too far for ordinary talk. Move closer or call out with volume set to shout if needed." : "",
     near.length ? "In talking range: " + near.join(", ") + "." : "No awake person within ordinary talking range.",
   ].filter(Boolean).join(" ");

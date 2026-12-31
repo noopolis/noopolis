@@ -153,6 +153,8 @@ it("hides people and hot drinks behind a wall without muting a call across it", 
   world.of("p").spot = "kitchen";
   expect(sceneCast(world, cast, "p")).toContain("Pat");
   expect(physicalContext(world, "p", view)).toContain("pour cup first");
+  world.homeProps.record("flat", "kettle", "boil water", "Pat", world.homeMinute());
+  expect(physicalContext(world, "p", view)).toContain("There is hot water in the kettle.");
 });
 
 it("can remember a stair greeting and a later meeting at a shop after returning home", () => {
