@@ -134,8 +134,8 @@ export function mindWorker(projectId: string): Worker {
       }
       if (data.kind === "worn") { if (isWornChange(data)) noteWorn(projectId, data); return; }
       if (data.kind === "spot") {
-        const spot = data as { agent?: unknown; place?: unknown; room?: unknown };
-        if (typeof spot.agent === "string" && typeof spot.place === "string" && typeof spot.room === "string") noteMindHomeSpot(spot.agent, spot.place, spot.room);
+        const spot = data as { agent?: unknown; place?: unknown; room?: unknown; onBed?: unknown };
+        if (typeof spot.agent === "string" && typeof spot.place === "string" && typeof spot.room === "string") noteMindHomeSpot(spot.agent, spot.place, spot.room, spot.onBed === true);
         return;
       }
       if (data.kind === "home-action") { if (isHomeAction(data)) noteMindHomeAction(data.agent, data.place, data.room, data.prop, data.action, data.durationSec); return; }

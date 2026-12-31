@@ -69,6 +69,7 @@ export interface Landmark extends FrameTarget { id: string; name: string; detail
 
 // Where an agent or a vehicle is now, as the live layer reports it.
 export interface ActorPose {
+  awake?: boolean;
   at?: Point | undefined;
   offstage?: boolean | undefined;
   scale?: number | undefined;

@@ -9,6 +9,8 @@ import { homeActOf, type HomeAct } from "./home-acts.ts";
  * RestPlace): the backrest's face behind and its top over the seat, the arm's inner face across and its top, a table's
  * or counter's top, an open window's sill ahead; and what the hands do there (home-acts.ts), where it is more than resting. */
 export interface RestTag {
+  // A reclining body can still speak and respond.
+  awake?: boolean;
   kind: RestKind; armrest?: -1 | 1 | undefined; act?: HomeAct | undefined;
   back?: number | undefined; backTop?: number | undefined; front?: number | undefined; arm?: number | undefined; armTop?: number | undefined;
   top?: number | undefined; sill?: number | undefined;

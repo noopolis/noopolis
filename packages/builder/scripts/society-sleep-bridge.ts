@@ -10,7 +10,7 @@ export interface SleepBridgeWorld {
   record: readonly Record<string, unknown>[];
   roomOf?(id: string): string | undefined;
   inSight(id: string, other: string): boolean;
-  of(id: string): { spot?: string | undefined };
+  of(id: string): { spot?: string | undefined; sitting: boolean };
   placeOf(id: string): { id: string; kind: string } | undefined;
   nameOf(id: string): string;
   log(kind: string, fields: Record<string, unknown>): void;
@@ -25,7 +25,7 @@ export interface SleepBridgeOptions {
   askDream: (spec: AgentMindSpec) => DreamAsk | null;
   track: <T>(work: Promise<T>) => Promise<T>;
   onSleep: (agentId: string, asleep: boolean, homePlace: string | undefined) => void;
-  onSpot?: (agent: string, place: string, room: string) => void;
+  onSpot?: (agent: string, place: string, room: string, onBed?: boolean) => void;
   onWake: (agentId: string, reason: string) => void;
   onFailed: (error: unknown) => void;
   dreamsEnabled?: (agentId: string) => boolean;
@@ -81,8 +81,8 @@ export function createSleepBridge(options: SleepBridgeOptions) {
       const w = options.world();
       const home = w.placeOf(agentId);
       if (!asleep && home?.kind === "home") {
-        w.of(agentId).spot = "bedroom";
-        options.onSpot?.(agentId, home.id, "bedroom");
+        Object.assign(w.of(agentId), { spot: "bedroom", sitting: true });
+        options.onSpot?.(agentId, home.id, "bedroom", true);
         // Waking is a visible change. Sounds have their own hearing and arousal paths.
         for (const peer of agents) {
           if (peer.id !== agentId && peer.body === "llm" && sleep.isAsleep(peer.id) === false && w.inSight(peer.id, agentId))
@@ -109,6 +109,8 @@ export function createSleepBridge(options: SleepBridgeOptions) {
           const spot = view.minute < 8 * 60 + 30 ? "bedroom" : "living room";
           w.of(spec.id).spot = spot;
           options.onSpot?.(spec.id, home.id, spot);
+        } else if (!asleep && home?.kind === "home" && w.of(spec.id).spot === "bedroom") {
+          options.onSpot?.(spec.id, home.id, "bedroom", w.of(spec.id).sitting);
         }
         const room = asleep ? "bedroom" : w.of(spec.id).spot ?? home?.id ?? "in transit";
         w.log(asleep ? "sleep" : "spot", { agent: spec.id, place: home?.id, room: w.roomOf?.(spec.id) ?? room, spot: room, ...(asleep && { reason: "asleep at start" }) });

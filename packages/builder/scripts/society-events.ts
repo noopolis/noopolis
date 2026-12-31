@@ -20,5 +20,5 @@ export type SocietyEvent =
   | { kind: "council"; agent: string; council: Council }
   | { kind: "inner"; agent: string; beat: number; step: InnerStep }
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes }
-  | { kind: "spot"; agent: string; place: string; room: string }
+  | { kind: "spot"; agent: string; place: string; room: string; onBed?: boolean }
   | { kind: "sleep"; agent: string; asleep: boolean; place?: string };

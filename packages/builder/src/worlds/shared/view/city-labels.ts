@@ -50,6 +50,7 @@ export interface LabelInside {
 }
 // A live agent's pose, as far as the labels read it.
 export interface LabelPose {
+  awake?: boolean;
   posture?: string | undefined;
   inside?: { id: string; floor: number } | undefined;
   at?: Point | undefined;

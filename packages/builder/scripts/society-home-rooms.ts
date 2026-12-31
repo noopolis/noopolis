@@ -179,6 +179,7 @@ export function createHomePropMemory() {
 interface PropContext {
   positions?: ReadonlyMap<string, Position> | undefined;
   movingWindow?: boolean;
+  onBed?: boolean;
   active?: { prop: string; action: string } | undefined;
   laptops?: readonly { id: string; label: string }[]; laptopBusy?: boolean; cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
@@ -214,6 +215,7 @@ export function homeRoomThings(room: string | undefined, opts?: PropContext): st
 }
 
 function unavailable(prop: string, action: string, opts?: PropContext) {
+  if (prop === "bed" && action === "get up" && !opts?.onBed) return "You are already up.";
   if (moves(action)) {
     if (prop === "window" && opts?.movingWindow) return "The window is being moved.";
     const position = opts?.positions?.get(prop);

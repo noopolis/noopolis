@@ -211,11 +211,11 @@ it("syncs the initial bedroom and alerts only awake housemates on waking", () =>
   const { view, world, agents, where } = setup();
   where["lucia"]!.activity = "bath";
   where["alma"]!.sleeping = true;
-  const spots: string[] = [], wakes: string[] = [];
+  const spots: string[] = [], wakes: string[] = [], seated: string[] = [];
   const sleep = createSleepBridge({
     mind, agents, seed: "test", view, world: () => world, track: p => p, askDream: () => null,
     onFailed: error => { throw error; }, onSleep: () => {},
-    onSpot: (id, place, room) => { spots.push([id, place, room].join("/")); },
+    onSpot: (id, place, room, onBed) => { spots.push([id, place, room].join("/")); if (onBed) seated.push(id); },
     onWake: (id, why) => { wakes.push(id + "/" + why); },
   });
   sleep.step();
@@ -224,7 +224,10 @@ it("syncs the initial bedroom and alerts only awake housemates on waking", () =>
   expect(world.record.filter(e => e.kind === "spot")).toHaveLength(3);
   expect(spots).toContain("lucia/flat/bedroom");
   sleep.goToSleep("diego", true);
+  expect(seated).toHaveLength(0);
   sleep.arouse("diego", "alarm", 1);
+  expect(seated).toEqual(["diego"]);
+  expect(world.propContext("diego").onBed).toBe(true);
   expect(wakes.filter(w => w.includes("just woke up"))).toEqual(["lucia/Diego Ruiz just woke up"]);
 });
 

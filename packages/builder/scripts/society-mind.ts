@@ -83,7 +83,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", ...(to && { to }), act_id: "mind-" + id + "-leave-" + beat } });
   };
   const packages = options.packages ?? [];
-  const onSpot = (agent: string, place: string, room: string): void => { if (!stopped) post({ kind: "spot", agent, place, room }); };
+  const onSpot = (agent: string, place: string, room: string, onBed = false): void => {
+    if (!stopped) post({ kind: "spot", agent, place, room, ...(onBed && { onBed }) });
+  };
   const onCognition = (agent: string, entry: CognitionFeedEntry): void => {
     if (!stopped) post({ kind: "cognition", agent, time: view.time, tick: view.tick ?? 0, entry });
   };

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { houseRoutineSpot, liveHomeActivity } from "./house-routines.ts";
-import type { LocatedSite } from "./live-anchor-types.ts";
+import type { LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import type { WalkFloor } from "./indoor-walk.ts";
 import {
   clearMindHomeSpots, isMindControlled, mindEntrance, mindHomeAction, mindHomeRoom, mindHomeTransition, noteMindSimTime, mindSleepOverride,
@@ -116,4 +116,38 @@ test("a change of typing updates the phone between city frames and ends when the
   noteMindControlled(["a"]);
   noteMindTyping("a", true);
   expect(seen).toEqual([true, false]);
+});
+
+test("walking into a bedroom, reclining awake, sitting up, and standing use distinct anchors", () => {
+  const member = { id: "a" };
+  const site = { kind: "house", id: "flat", members: [member],
+    building: { id: "flat", unitSites: [], plan: { floors: [[{ type: "bedroom", sleepers: [member] }]] } },
+  } as unknown as LocatedSite;
+  const edge = { resident: "a", at: [1, 4.5, 2], heading: Math.PI / 2, posture: "seated" };
+  const floor = { base: 4, sy: 1, passages: [{ room: 0, homePlaces: [edge] }] } as unknown as WalkFloor;
+  const berth: PlacedBedSite = { id: "a", at: [1, 4.5, 1], inside: { id: "flat", floor: 0 }, scale: 1, heading: -Math.PI / 2,
+    cover: { id: "a", edge: 1, width: 1.3, offset: 0, length: 1.8, height: .4 } };
+  const spot = () => houseRoutineSpot(site, "a", 1, () => floor, () => berth);
+  noteMindControlled(["a"]);
+  noteMindSimTime(60);
+  noteMindHomeSpot("a", "flat", "bedroom");
+  expect(spot()?.posture).toBe("standing");
+  expect(spot()?.at[1]).toBe(4);
+  expect(spot()?.at[2]).toBeGreaterThan(2.18);
+  noteMindHomeAction("a", "flat", "bedroom", "bed", "lie down", 120);
+  expect(spot()).toMatchObject({ at: berth.at, rest: { kind: "bed", awake: true } });
+  expect(liveHomeActivity(site, "a", 1)).toBe("bedroom");
+  noteMindSimTime(180);
+  expect(spot()?.posture).toBe("seated");
+  noteMindHomeAction("a", "flat", "bedroom", "bed", "get up", 15);
+  expect(spot()?.posture).toBe("standing");
+  noteMindSleep("a", true, "flat");
+  expect(spot()?.rest?.awake).toBeUndefined();
+  noteMindHomeSpot("a", "flat", "bedroom", true);
+  noteMindSleep("a", false, "flat");
+  expect(spot()?.posture).toBe("seated");
+  noteMindHomeSpot("a", "flat", "kitchen");
+  expect(mindHomeTransition("a", "flat")?.prevOnBed).toBe(true);
+  noteMindHomeSpot("a", "flat", "bedroom");
+  expect(spot()?.posture).toBe("standing");
 });

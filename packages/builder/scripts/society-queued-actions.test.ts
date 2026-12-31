@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { mind, setup } from "./society-autonomy-fixture.ts";
+import { useThing } from "./society-use.ts";
 import { verbTools } from "./society-verbs.ts";
 
 function bedroom() {
@@ -46,4 +47,32 @@ it("checks for sleep when a queued tool executes, even within one parallel respo
   where.lucia = { place: "flat", moving: false, sleeping: false };
   await act("hand", { item: "phone", to: "here" });
   expect(world.left.map(e => e.item.id)).toEqual(["personal-phone"]);
+});
+
+it("a bedroom is not evidence of lying down, for either the menu or a stale command", async () => {
+  const { world, me, act } = bedroom();
+  const menu = () => world.targets("lucia").dependent?.["use.action"]?.options.bed;
+  const up = () => act("use", { thing: "bed", action: "get up" });
+  expect(menu()).toContain("lie down");
+  expect(menu()).not.toContain("get up");
+  expect(await up()).toBe("You are already up.");
+  expect(world.record.at(-1)).toMatchObject({ kind: "verb", verb: "use", ok: false });
+  expect(world.record.some(e => e.kind === "used")).toBe(false);
+  await act("use", { thing: "bed", action: "lie down" });
+  expect(me.sitting).toBe(true);
+  expect(menu()).toContain("get up");
+  expect(await up()).toContain("get up");
+  expect(me.sitting).toBe(false);
+  expect(menu()).not.toContain("get up");
+  expect(await up()).toBe("You are already up.");
+});
+
+it("timed bed actions update posture before the task hook, including an interruption", () => {
+  const { world, me } = bedroom();
+  const changed: boolean[] = [];
+  const doIt = (action: string) => useThing(world, "lucia", "bed", action, () => {}, { onHomeAction: () => changed.push(me.sitting) });
+  expect(doIt("lie down")).toContain("You start");
+  expect(doIt("get up")).toContain("You start");
+  expect(doIt("get up")).toBe("You are already up.");
+  expect(changed).toEqual([true, false]);
 });

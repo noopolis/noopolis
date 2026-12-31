@@ -4,7 +4,7 @@ import type { Anchor } from "./live-anchor-types.ts";
 
 export type MindHouseRoom = "bedroom" | "kitchen" | "living" | "bath";
 
-interface HomeSpotEntry { place: string; room: MindHouseRoom }
+interface HomeSpotEntry { place: string; room: MindHouseRoom; onBed?: boolean }
 interface VenueSpotEntry { place: string; spot: string }
 
 export interface MindHomeAction extends HomeSpotEntry { prop: string; action: string; untilMs?: number; startedSec?: number; untilSec?: number }
@@ -41,7 +41,7 @@ export function noteMindHomeAction(agent: string, place: string, room: string, p
   const mapped = toHouseRoomType(room);
   if (!agent || !place || !mapped) return;
   if (durationSec === 0) { homeActions.delete(agent); return; }
-  noteMindHomeSpot(agent, place, room);
+  noteMindHomeSpot(agent, place, room, prop === "bed" ? action === "lie down" : mindOnBed(agent, place));
   const timing = durationSec === undefined ? {}
     : currentSimSec !== undefined ? { startedSec: currentSimSec, untilSec: currentSimSec + durationSec }
       : { untilMs: Date.now() + durationSec * 1000 };
@@ -61,8 +61,13 @@ export function mindHomeAction(agent: string, place: string | undefined): MindHo
   return entry;
 }
 
-interface Transition extends HomeSpotEntry { prevRoom: MindHouseRoom; changedAtMin: number; prevAction?: MindHomeAction }
+interface Transition extends HomeSpotEntry { prevRoom: MindHouseRoom; prevOnBed?: boolean; changedAtMin: number; prevAction?: MindHomeAction }
 const homeSpots = new Map<string, HomeSpotEntry | Transition>();
+
+export function mindOnBed(agent: string, place: string): boolean {
+  const entry = homeSpots.get(agent);
+  return entry?.place === place && entry.onBed === true;
+}
 
 export function mindHomeTransition(agent: string, place: string | undefined): Transition | undefined {
   const entry = homeSpots.get(agent);
@@ -84,7 +89,7 @@ export function toHouseRoomType(room: string | undefined): MindHouseRoom | undef
 }
 
 /** Records an autonomous agent's chosen home room OR indoor venue section (e.g. supermarket aisle/checkout). */
-export function noteMindHomeSpot(agent: string, place: string, room: string): void {
+export function noteMindHomeSpot(agent: string, place: string, room: string, onBed = false): void {
   if (!agent || !place || !room) return;
   const mapped = toHouseRoomType(room);
   const current = mindHomeAction(agent, place);
@@ -93,9 +98,13 @@ export function noteMindHomeSpot(agent: string, place: string, room: string): vo
     const prev = homeSpots.get(agent);
     if (prev?.place !== place || prev.room !== mapped) {
       homeSpots.set(agent, prev?.place === place && currentSimSec !== undefined
-        ? { place, room: mapped, prevRoom: prev.room, changedAtMin: currentSimSec / 60, ...(current && { prevAction: current }) }
+        ? { place, room: mapped, prevRoom: prev.room, ...(prev.onBed && { prevOnBed: true }),
+          changedAtMin: currentSimSec / 60, ...(current && { prevAction: current }) }
         : { place, room: mapped });
     }
+    const entry = homeSpots.get(agent)!;
+    if (mapped === "bedroom" && onBed) entry.onBed = true;
+    else delete entry.onBed;
     venueSpots.delete(agent);
   } else {
     venueSpots.set(agent, { place, spot: room.trim().toLowerCase() });
