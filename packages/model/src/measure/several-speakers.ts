@@ -1,6 +1,6 @@
 import type { SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
-import { heardPhrase, joinedContributions, phraseParts } from "./phrase-reuse.ts";
+import { heardPhrase, joinedByPlace, phraseParts } from "./phrase-reuse.ts";
 import type { ContextLine } from "./reply-pairs.ts";
 
 /** One result per later line. Keep all qualifying phrases for receipt
@@ -63,13 +63,7 @@ export function severalEvidence(speech: readonly SpeechEvent[], cues: ReturnType
     return { agent: s.agent, clock: s.clock, earlier: Math.min(...sources.map(p => p.line.start)), t: s.t,
       voices, identical, access: [...access], whole: [...whole] };
   });
-  const channels = new Map<string, string>();
-  const fragments = lines.map(({ s, start, speaker, text }, i) => {
-    const room = JSON.stringify([s.place, s.room || i]);
-    channels.set(room, s.place);
-    return { start, speaker, text, room };
-  });
-  const joined = severalCounts(joinedContributions(fragments).map(l => ({ ...l, room: channels.get(l.room) ?? "" })));
+  const joined = severalCounts(joinedByPlace(lines));
   return { summary: { eligible: result.eligible, unlocated: speech.length - lines.length, opportunities: result.opportunities,
     hits: rows.length, identical: rows.filter(r => r.identical).length, shown: rows.filter(r => r.access.length).length,
     clearMatch: rows.filter(r => r.whole.length).length, joined }, rows };

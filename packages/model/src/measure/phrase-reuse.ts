@@ -66,6 +66,18 @@ export function joinedContributions(lines: readonly ContextLine[]) {
   return joined;
 }
 
+/** Join only within a known room, then pool each place for comparison.
+ * A missing room cannot justify splicing two fragments together. */
+export function joinedByPlace(lines: readonly (ContextLine & { s: SpeechEvent })[]) {
+  const channels = new Map<string, string>();
+  const fragments = lines.map(({ s, start, speaker, text }, i) => {
+    const room = JSON.stringify([s.place, s.room || i]);
+    channels.set(room, s.place);
+    return { start, speaker, text, room };
+  });
+  return joinedContributions(fragments).map(l => ({ ...l, room: channels.get(l.room) ?? "" }));
+}
+
 export function joinedPhraseProfile(lines: readonly ContextLine[]) {
   const joined = joinedContributions(lines);
   const { eligible, opportunities, rows } = phraseReuse(joined);

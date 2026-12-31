@@ -1,3 +1,4 @@
+import { firstPersonCounts } from "../../src/measure/first-person-reuse.ts";
 // Aggregate only. CHiME has speakers, not addressees, comprehension or labels for forgetfulness.
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
@@ -67,9 +68,11 @@ function clips(lines: readonly ContextLine[], seconds: number) {
   return windows.map(window => {
     const { eligible, opportunities, spans, rows } = phraseReuse(window);
     // Join before pooling rooms within this one dinner.
-    const pool = (rows: readonly ContextLine[]) => severalCounts(rows.map(l => ({ ...l, room: "dinner" })));
+    const pool = (rows: readonly ContextLine[]) => rows.map(l => ({ ...l, room: "dinner" }));
+    const all = pool(window), joined = pool(joinedContributions(window));
     return { lines: window.length, eligible, opportunities, spans, hits: rows.length,
-      several: pool(window), joinedSeveral: pool(joinedContributions(window)),
+      several: severalCounts(all), joinedSeveral: severalCounts(joined),
+      firstPerson: firstPersonCounts(all), joinedFirstPerson: firstPersonCounts(joined),
       shared: sharedCounts(window), joinedShared: sharedCounts(joinedContributions(window)),
       pairs: pairCounts(window), joinedPairs: pairCounts(joinedContributions(window)),
       identical: rows.filter(r => r.identical).length, joined: joinedPhraseProfile(window) };
@@ -92,6 +95,26 @@ function testSeveral(lines: readonly ContextLine[], expected: number) {
   assert.equal(found, expected);
   assert(!sameSpeaker && !otherPlace && !tied && !late);
   return { found, sameSpeaker, otherPlace, tied, late };
+}
+
+function testFutures(lines: readonly ContextLine[]) {
+  let cases = 0, found = 0, same = 0, tied = 0, late = 0, elsewhere = 0, alsoOwn = 0;
+  for (const source of lines) {
+    if (!firstPersonCounts([source]).eligible) continue;
+    const next = { ...source, speaker: "another", start: source.start + 300 };
+    cases++;
+    found += firstPersonCounts([source, next]).fresh;
+    same += firstPersonCounts([source, { ...next, speaker: source.speaker }]).matches;
+    tied += firstPersonCounts([source, { ...next, start: source.start }]).matches;
+    late += firstPersonCounts([source, { ...next, start: next.start + 1 }]).matches;
+    elsewhere += firstPersonCounts([source, { ...next, room: "elsewhere" }]).matches;
+    const back = firstPersonCounts([source, { ...next, start: source.start + 1 }, { ...source, start: next.start }]);
+    if (back.matches === 2 && back.fresh === 1) alsoOwn++;
+  }
+  assert.equal(cases, found);
+  assert.equal(cases, alsoOwn);
+  assert(!same && !tied && !late && !elsewhere);
+  return { cases, found, same, tied, late, elsewhere, alsoOwn };
 }
 
 function testShared(lines: readonly ContextLine[]) {
@@ -178,7 +201,7 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  return { id, visible, phrases, firstPerson: testFutures(lines), several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

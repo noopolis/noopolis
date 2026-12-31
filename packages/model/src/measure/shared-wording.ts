@@ -1,3 +1,4 @@
+import { firstPersonEvidence } from "./first-person-reuse.ts";
 import { severalEvidence } from "./several-speakers.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
@@ -110,5 +111,6 @@ export function sharedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof 
     return { agent: s.agent, t: s.t, clock: s.clock, earlier: Math.min(...sources.map(p => p.t)), sources,
       identical: sources.some(p => p.identical), shown: sources.some(p => p.shown !== null) };
   });
-  return { ...counts, several: severalEvidence(speech, prompts, duplicate), heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
+  return { ...counts, firstPerson: firstPersonEvidence(speech, prompts, duplicate),
+    several: severalEvidence(speech, prompts, duplicate), heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
 }
