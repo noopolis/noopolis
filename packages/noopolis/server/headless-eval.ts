@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { reviewGuide } from "./interaction-guide.ts";
 import { reviewerContext } from "./interaction-setting.ts";
+import { structuredRounds } from "./structured-rounds.ts";
 import { readObservations } from "./recorded-observations.ts";
 import {
   auditBehavior, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay,
@@ -35,7 +36,7 @@ export interface RubricVerdict {
 }
 
 export interface HeadlessEvalReport {
-  run: { integrity?: "checked" | "unverified"; runId?: string; projectId?: string; simSecondsPerTick?: number };
+  run: { structuredRounds?: ReturnType<typeof structuredRounds>; integrity?: "checked" | "unverified"; runId?: string; projectId?: string; simSecondsPerTick?: number };
   packPath: string;
   evaluation: BehaviorEvalReport;
   audit: BehaviorAudit;
@@ -148,6 +149,9 @@ export async function readBehaviorRun(runDir: string, includeCouncils = false, f
   const { worldEvents, body, integrity } = await readObservations(runDir, manifest, firstSec);
   const run = {
     integrity,
+    ...(integrity === "checked" && manifest.schema === "noopolis.headless-run.v1" && obj(manifest.model)
+      && manifest.model.source === "endpoint" && manifest.model.actionFormat === "schema-v1"
+      && { structuredRounds: structuredRounds(worldEvents) }),
     ...(typeof manifest.runId === "string" ? { runId: manifest.runId } : {}),
     ...(typeof manifest.projectId === "string" ? { projectId: manifest.projectId } : {}),
     ...(typeof manifest.simSecondsPerTick === "number" ? { simSecondsPerTick: manifest.simSecondsPerTick } : {}),

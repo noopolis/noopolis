@@ -1,7 +1,7 @@
 import type { HeadlessEvalReport } from "./headless-eval.ts";
 
 export function formatEvaluation(report: HeadlessEvalReport): string[] {
-  const ev = report.evaluation;
+  const ev = report.evaluation, rounds = report.run.structuredRounds;
   const { embodiment, transfers, review, portions, checkout, conversation, actions, activity, decisions, questions } = report.audit;
   const onset = conversation.onsetSec, access = conversation.wordAccess;
   const { itemHistory, texts, storage } = report.audit;
@@ -42,6 +42,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...conversation.noWords.slice(0, 4).map(l => `    ${l.clock} ${l.agent} at ${l.place} — ${l.faint ? "voice only for " + l.faint + " listeners" : "no recorded listener"}${l.context ? " · " + l.context : ""}`),
     `  Prompt wording verified ${conversation.prompts.verified}/${conversation.prompts.rows.length} | unknown ${conversation.prompts.unknown} | conflicts ${conversation.prompts.errors.length}`,
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
+    ...(rounds ? [
+      `  Structured rounds checked at ${rounds.checked}/${rounds.commands} commands · ${rounds.extra} unexplained rounds in ${rounds.gaps.length} gaps · ${rounds.regressions} regressions · ${rounds.unknown} unknown events`,
+      ...rounds.gaps.slice(0, 4).map(g => `    ${g.agent} · next command at tick ${g.tick} in round ${g.observed}, expected ${g.expected}`),
+    ] : []),
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refused ${actions.commands.explicit.refused}/${actions.commands.explicit.total} explicit · ${actions.commands.inferred.refused}/${actions.commands.inferred.total} inferred`,
     ...(activity.workSessions.attention.onset.eligible ? [

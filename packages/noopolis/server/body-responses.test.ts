@@ -50,7 +50,8 @@ test("count blank and malformed responses both before any action and after a suc
   const lines = stdout.mock.calls.map(([s]) => String(s)).join("");
   assert.ok(!lines.includes("private bystander") && !lines.includes("malformed choice"));
   assert.ok(lines.includes(`Body responses: ${sent} | Tools ${sent - 4} (empty say 0) | Text only 2 | Blank 2 | Unknown 0`), lines);
-  const { trace, manifest } = await readBehaviorRun(out);
+  const { trace, manifest, run } = await readBehaviorRun(out);
+  assert.equal(run.structuredRounds?.extra, 0);
   assert.deepEqual(manifest.model, { source: "endpoint", model: "mock", actionFormat: "schema-v1", actionTemperature: 0.85 });
   assert.ok(trace.action.some(a => a.verb === "wait" && a.ok));
   const audit = auditBehavior(trace);
@@ -81,7 +82,8 @@ test("an empty tool argument can fail before the world while the next choice sti
   assert.ok(sent > 2);
   const lines = stdout.mock.calls.map(([s]) => String(s)).join("");
   assert.ok(!lines.includes("private"));
-  const { trace } = await readBehaviorRun(out);
+  const { trace, run } = await readBehaviorRun(out);
+  assert.equal(run.structuredRounds?.extra, 2);
   const audit = auditBehavior(trace);
   const commands = trace.action.filter(a => a.outcomeSource === "explicit");
   assert.equal(commands.length, sent - 2);
