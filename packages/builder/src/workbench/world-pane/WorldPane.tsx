@@ -5,7 +5,7 @@ import * as React from "react";
 import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
-import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
+import { LOOK_EVENT, OLD_STOPS_EVENT, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
 import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, familyWriter, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
@@ -50,13 +50,23 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   const drawn = React.useMemo(() => streetDrawnProject(input.project), [input.project, input.revision]);
   const props = { ...input, project: drawn };
   const { project, ui, revision, keepWorld } = props;
+  const [oldStopsRev, setOldStopsRev] = React.useState(0);
+  React.useEffect(() => {
+    const onChange = (event: Event): void => {
+      const id = (event as CustomEvent<{ projectId?: string }>).detail?.projectId;
+      if (!id || id === project.id) setOldStopsRev((n) => n + 1);
+    };
+    window.addEventListener(OLD_STOPS_EVENT, onChange);
+    return () => window.removeEventListener(OLD_STOPS_EVENT, onChange);
+  }, [project.id]);
+  const effectiveRev = revision * 1024 + oldStopsRev;
   const current = React.useRef<Mounted | null>(null), heldFor = React.useRef(-1);
   const onMount = React.useRef(props.onMount);
   onMount.current = props.onMount;
   const m = current.current;
   const owner = skinOwner(project, ui.focus).id;
   const canFocus = !!m && m.graph.canFocus && m.graph.owner === owner;
-  const keep = !!m && m.revision === revision && (m.focus === ui.focus || keepWorld || canFocus);
+  const keep = !!m && m.revision === effectiveRev && (m.focus === ui.focus || keepWorld || canFocus);
   const generation = (m?.generation ?? 0) + (keep || !m ? 0 : 1);
   // Copied while the old world is still on the page, before the new mount replaces it.
   if (m && !keep && m.generation !== heldFor.current) {
@@ -106,7 +116,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
     frameOnce(mounted, ui);
   });
   return <>
-    <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
+    <WorldMount key={generation} {...props} revision={effectiveRev} generation={generation} previousOwner={previousOwner} register={register}
       current={() => current.current} />
     {!props.previewTitle && <WorldToolsDock project={project} ui={ui} />}
     {!props.previewTitle && <AddSystemHost project={project} />}
