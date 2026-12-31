@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
 import { eyeCamera, projectEye, visibleGroundBounds, visibleGroundEdges, type StreetEdge } from "../../../shared/layout/index.ts";
-import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
+import { buildCrowdWalkIndex, placeVisibleCrowd, type CrowdPlaceArea } from "./street-crowd-placement.ts";
 
 function edge(ax: number, az: number, bx: number, bz: number): StreetEdge {
   return { from: [ax, 0.33, az], to: [bx, 0.33, bz], surface: "sidewalk", length: Math.hypot(bx - ax, bz - az) };
@@ -75,10 +75,10 @@ describe("view-only crowd placement", () => {
   it("keeps the same walkers on the path when the square's box includes closed or obstructed ground", () => {
     const path = [edge(0, 0, 60, 0)];
     const box = { id: "garden", x: 30, y: 0.33, z: 8, halfW: 20, halfD: 10 };
-    const garden = { ...box, ring: [[10, -2], [50, -2], [50, 18], [10, 18], [10, 12.1], [22, 12.1], [22, 2.9], [10, 2.9]] as const,
+    const garden = { ...box, ring: [[10, -2], [50, -2], [50, 18], [10, 18], [10, 12.1], [22, 12.1], [22, 2.9], [10, 2.9]],
       closed: (x: number, z: number) => x > 41 && z > 3,
-      obstructed: (x: number, z: number) => x > 26 && x < 32 && z > 3 };
-    function positions(places: Parameters<typeof buildCrowdWalkIndex>[1]) {
+      obstructed: (x: number, z: number) => x > 26 && x < 32 && z > 3 } satisfies CrowdPlaceArea;
+    function positions(places: CrowdPlaceArea[]) {
       const points = new Map<string, [number, number]>();
       placeVisibleCrowd({
         index: buildCrowdWalkIndex(path, places), bounds: [-10, 70, -20, 30], crowd: { at: {}, travelling: 200 },
