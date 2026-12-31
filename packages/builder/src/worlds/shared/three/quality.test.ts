@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
 import { StreetPeople } from "./library/gate.ts";
+import { stillCity } from "./still-layer.ts";
 import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
@@ -109,6 +110,8 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
 
 test("a laptop that cannot move every pixel moves whole samples from its first gesture on and rests sharp", t => {
   const { draw, repaint, ratio, abort } = streetMachine(t, ratio => ratio > 1 ? 44 : 16);
+  stillCity.keeps = true; // A wide view: at rest only what moves is drawn.
+  t.onTestFinished(() => { Object.assign(stillCity, { keeps: false, stood: false }); });
   assert.deepEqual([...new Set(draw(4000, false))], [2], "sharp at rest, however long the city runs");
   for (let gesture = 0; gesture < 4; gesture++) {
     assert.deepEqual([...new Set(draw(3000, true))], [1], "no gesture starts slow again");
@@ -122,11 +125,27 @@ test("a laptop that cannot move every pixel moves whole samples from its first g
   assert.equal(ratio(), 2);
   vi.advanceTimersByTime(2000);
   assert.equal(repaint.mock.calls.length, 1);
+  // The still city of the last picture was an older one: the paused map gets one of its own time.
+  stillCity.stood = true;
+  ratio();
+  vi.advanceTimersByTime(1100);
+  assert.equal(repaint.mock.calls.length, 2);
+  stillCity.stood = false;
   draw(500, true);
   abort.abort();
   vi.advanceTimersByTime(2000);
-  assert.equal(repaint.mock.calls.length, 1, "no delayed paint after disposal");
+  assert.equal(repaint.mock.calls.length, 2, "no delayed paint after disposal");
   pinQuality("high");
+  assert.equal(ratio(), 2);
+});
+
+test("a running city too heavy to draw sharp at rest is softer, once, and sharp as soon as it pauses", t => {
+  const { draw, repaint, ratio } = streetMachine(t, ratio => ratio > 1 ? 60 : 16);
+  const seen = draw(9000, false);
+  assert.equal(seen[0], 2);
+  assert.deepEqual([...new Set(seen.slice(40))], [1], "it does not jump back and forth");
+  vi.advanceTimersByTime(1100);
+  assert.equal(repaint.mock.calls.length, 1);
   assert.equal(ratio(), 2);
 });
 

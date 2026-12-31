@@ -8,6 +8,7 @@ import {
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
+import { stillCity } from "./still-layer.ts";
 import { CameraMotion, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
@@ -179,7 +180,10 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
   requestAnimationFrame(next => {
     const gap = next - stamp;
     if (gap <= 0 || gap > 2000) return; // A hidden page draws nothing.
-    if (street) motion.note(next, gap, street); else governor.note(next, gap);
+    // A kept still city (still-layer.ts) is cheap at rest and says nothing about a moving one.
+    if (!street) governor.note(next, gap);
+    else if (street.moving || !stillCity.keeps) motion.note(next, gap, street);
+    else if (street.level) motion.sharpen();
     if (!globalThis.location || fixedLook()) return;
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory, phone = compactScreen();
     // Fewer pixels come before less detail. A picture that still has pixels to give says nothing about its detail.
@@ -201,7 +205,7 @@ export function resolutionScale(profile = qualityProfile()): number {
 }
 
 /** The pixel ratio of a street view: full at rest, the level of motion while its camera moves. A paused map draws no
- *  further frames by itself, so it is painted once more when the camera has stopped. */
+ *  further frames by itself, so it is painted once more when the camera has stopped, or when its still city was kept. */
 export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (view: AxisView) => number {
   const camera = new CameraMotion();
   let settle: ReturnType<typeof setTimeout> | undefined;
@@ -212,7 +216,10 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
     const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1);
     streetFrame = motion.frame(moving);
     clearTimeout(settle);
-    if (ratio < native && !signal.aborted) settle = setTimeout(() => { if (!moving) motion.sharpen(); repaint(); }, moving ? REST_MS + 10 : 1000);
+    if (!signal.aborted) settle = setTimeout(() => {
+      if (!moving && ratio < native) motion.sharpen();
+      if (ratio < native || stillCity.stood) repaint();
+    }, moving ? REST_MS + 10 : 1000);
     return ratio;
   };
 }

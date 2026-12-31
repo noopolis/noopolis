@@ -6,8 +6,8 @@ import type { AxisView } from "../layout/index.ts";
 
 /** Pixels of a moving picture before anything is measured, and the size a very large window may shrink to. */
 export const PIXEL_BUDGET = 2_500_000;
-const SLOW_GAP = 23, FAST_GAP = 18.5, CRAWL_GAP = 80;
-const DECIDE_MS = 300, PROVE_MS = 1200, CRAWL_MS = 3000;
+const SLOW_GAP = 23, FAST_GAP = 18.5, CRAWL_GAP = 80, HEAVY_GAP = 40;
+const DECIDE_MS = 300, PROVE_MS = 1200, HEAVY_MS = 1500;
 export const REST_MS = 250;
 
 export interface FrameLevel { readonly moving: boolean; readonly level: number; readonly lowest: boolean }
@@ -93,16 +93,15 @@ export class MotionLevel {
 
   private rest(now: number, gap: number): void {
     this.rests.add(gap);
+    if (!this.level) { if (this.rests.lasted(PROVE_MS)) this.rests.clear(); return; }
+    if (this.still) { if (now >= this.restShut) { this.still = 0; this.rests.clear(); } return; }
     // Sharp pictures at rest prove that this machine can also move them, so the next gesture stays sharp.
-    if (!this.still && this.level && this.rests.lasted(PROVE_MS)) {
-      if (this.rests.smooth && now >= this.shut) this.level = 0;
-      if (this.rests.mean < CRAWL_GAP) this.rests.clear();
-    }
-    // A running city that nearly stands still at rest runs at the level of motion, and tries again later.
-    if (!this.still && this.level && this.rests.lasted(CRAWL_MS)) {
-      if (this.rests.mean > CRAWL_GAP) { this.still = this.level; this.restShut = now + this.restWait; this.restWait *= 3; }
+    if (this.rests.lasted(PROVE_MS) && this.rests.smooth) { if (now >= this.shut) this.level = 0; this.rests.clear(); }
+    else if (this.rests.lasted(HEAVY_MS)) {
+      // A running city that is too heavy to draw sharp runs at the level of motion, and tries again later.
+      if (this.rests.mean > HEAVY_GAP) { this.still = this.level; this.restShut = now + this.restWait; this.restWait *= 3; }
       this.rests.clear();
-    } else if (this.still && now >= this.restShut) { this.still = 0; this.rests.clear(); }
+    }
   }
 
   /** A view that stopped drawing gets its sharp picture, however slow. */
