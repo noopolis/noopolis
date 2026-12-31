@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
-import { planWording } from "./plan-starts.ts";
+import { planCoverage, planWording } from "./plan-starts.ts";
 
 const say = { kind: "say", tick: 50, agent: "ann", place: "flat", text: "Okay, I’ll start boiling some water right away." };
 const work = { kind: "used", tick: 55, agent: "ann", place: "flat", room: "study", action: "read", thing: "book", taskId: "a", durationSec: 180 };
@@ -54,4 +54,16 @@ it("checks starts and outcomes separately and shows a quiet cut-off", () => {
   const t = observerTimeline(trace({ ...window, tick: 390 }));
   expect(t.pairs.some(p => p.label.includes("look outside") && p.label.includes("cut short"))).toBe(true);
   expect(t.summary.continuity.plans).toMatchObject({ mapped: 1, started: 0, completed: 0, cutShortWithoutStart: 1 });
+});
+
+it("keeps possible futures, known work and a sensitivity check for casual speech separate", () => {
+  const lines = ["I’ll make tea now. I will wash my hands.", "I'm gonna make coffee.", "I am gonna be late.",
+    "He said I will boil water.", "I'll open it later.", "I'm going to wash my hands?", "Here."];
+  expect(planCoverage(lines.map(text => ({ text })))).toEqual({ segments: 7, futureForm: 6, informalForm: 2,
+    possible: 2, mapped: 1, immediate: 1, deferred: 1, extraIfInformal: 1, extraMappedIfInformal: 1 });
+  const split = ["I'm going to", "make tea."];
+  expect(planCoverage(split.map(text => ({ text }))).possible).toBe(0);
+  expect(planCoverage([{ text: split.join(" ") }]).mapped).toBe(1);
+  const review = auditBehavior(trace(say, { ...say, kind: "phone", tick: 55 })).review;
+  expect(review.planCoverage).toMatchObject({ segments: 1, possible: 1, mapped: 1 });
 });

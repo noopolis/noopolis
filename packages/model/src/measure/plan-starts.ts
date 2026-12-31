@@ -22,6 +22,31 @@ export function planWording(words: string) {
   }
 }
 
+// A broad surface count includes questions and quoted speech. Compare it
+// with our narrower clauses and task vocabulary. Neither is a reference
+// label for a real intention. Count each line at most once in each column.
+export function planCoverage(lines: readonly { text: string }[]) {
+  const counts = { segments: lines.length, futureForm: 0, informalForm: 0, possible: 0,
+    mapped: 0, immediate: 0, deferred: 0, extraIfInformal: 0, extraMappedIfInformal: 0 };
+  for (const { text } of lines) {
+    const words = text.toLowerCase().replaceAll("’", "'").replace(/\s+/gu, " ");
+    const informal = /\bi(?:'m| am) gonna\b/u.test(words);
+    if (informal) counts.informalForm++;
+    if (informal || /\bi(?:'ll| will| am going to|'m going to)\b/u.test(words)) counts.futureForm++;
+    const phrase = planWording(words);
+    if (phrase) {
+      counts.possible++;
+      if (phrase.activity) counts.mapped++;
+      if (phrase.when !== "unspecified") counts[phrase.when]++;
+    } else if (informal) {
+      const alternative = planWording(words.replace(/\bi(?:'m| am) gonna\b/gu, "i'm going to"));
+      if (alternative) counts.extraIfInformal++;
+      if (alternative?.activity) counts.extraMappedIfInformal++;
+    }
+  }
+  return counts;
+}
+
 /** Follow the first such clause per spoken line for at most five minutes.
  * A new task is observable even if the promised action has no known verb.
  * Keep another person's matching start separate, without inferring delegation.

@@ -40,6 +40,7 @@
     "eval:length": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-length.ts",
     "eval:replies": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-replies.ts",
     "eval:meals": "node packages/model/scripts/interaction-controls/meals.ts",
+    "eval:plans": "node packages/model/scripts/interaction-controls/plans.ts",
     "eval:requests": "node packages/model/scripts/interaction-controls/requests.ts",
     "eval:reuse": "node packages/model/scripts/interaction-controls/reuse.ts",
     "eval:access": "node packages/model/scripts/interaction-controls/access.ts",

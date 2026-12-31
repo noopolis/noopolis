@@ -51,6 +51,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
       missed: names.review.length, bystander: names.review.filter(r => r.others.length).length },
     renewedPickups: review.proposedPickups.renewals.summary,
     proposedPickups: review.proposedPickups.summary,
+    planCoverage: review.planCoverage,
     plansAfterWork: review.plansAfterWork.summary,
     plans: { started: plans.filter(p => p.starts > 0).length, completed: plans.filter(p => p.completions > 0).length,
       interrupted: plans.filter(p => p.interruptions > 0).length, cutShortWithoutStart: plans.filter(p => p.activity && !p.starts && !p.fullWindow).length,

@@ -99,3 +99,16 @@ On the three runs above and V86 on seed 06, the sealed world and setting digests
 - A count over 32 sealed recordings matched all 1,169 accepted go or leave commands and three extra movements within a single decision and tick. Each went to a kitchen table and then to a different room. Other arrivals at a named spot led to seven spoken lines and twelve successful uses in the same tick. Keep those possible. The shared controller now withholds a second movement in that instant. A refusal or companion wait does not consume the move.
 - A requested trip can spend time waiting for another person or be refused by the world. Record submission and result separately. The [trip check](../packages/model/src/measure/trip-results.ts) links one request to one answer per person and session. A confirmed walk can start a travel interval. Boarding, refusal, missing evidence and a new invitation cannot establish departure. Older captures only have the earlier go marker. Confirm arrival independently.
 - The city's actual redirect refusal carried `accepted: false` and `already_travelling`. A log reader had only looked for a status string. The shared controller now sees the refusal and can reconsider at the next opportunity. Denial leaves the previous route intact. The headless observer also uses the same sleep signal as the body recorder for encounters, including naps and wakefulness during scheduled sleep.
+
+### How many possible plans does the reader understand?
+
+Run `pnpm --silent eval:plans --reserved` for aggregate counts on the [CHiME-6 splits](interaction-calibration.md#calibration-design). The same `planCoverage` counts appear in the timeline summary for local speech. Count each line once per column. A broad first-person form includes quoted speech, questions and negation. The narrower rule takes the first qualifying clause. Mapping requires a specific match to a tracked task.
+
+| Ten dinners each | Segments | Broad form | Possible plan | Mapped | Immediate | Deferred | Additional possible with “gonna” |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development | 41,245 | 669 | 250 | 1 | 3 | 33 | 93 |
+| Check | 46,367 | 767 | 297 | 1 | 3 | 38 | 153 |
+
+Expanding “I'm gonna” and “I am gonna” added zero mapped lines. Joining consecutive segments by one speaker in one known room up to six seconds apart changed the possible counts from 50 to 49 and 36 to 36 in the four located dinners. All four had zero mapped lines either way. Keep the informal expansion as a sensitivity check.
+
+These are reused samples of English dinner conversation. They lack labels for intended work and physical completion. The counts expose a narrow task vocabulary and give no success rate for real or simulated promises. Keep the unmapped lines visible for human review.

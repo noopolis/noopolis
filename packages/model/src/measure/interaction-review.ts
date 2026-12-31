@@ -5,7 +5,7 @@ import { conversationAfterMove, outsidePlans } from "./followup-observation.ts";
 import { speechAfterRefusal, pickupHistory } from "./action-dialogue.ts";
 import { taskRepetition } from "./task-repetition.ts";
 import { pickupContext } from "./pickup-context.ts";
-import { planStarts } from "./plan-starts.ts";
+import { planCoverage, planStarts } from "./plan-starts.ts";
 import { taskMentions } from "./task-mentions.ts";
 import type { ActionEvent, BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 
@@ -159,6 +159,7 @@ export function reviewOpportunities(trace: BehaviorTrace) {
   return { visibleText: visibleText(trace.speech, trace.blankOutputs), doors: doorObservation(trace), outsidePlans: outsidePlans(trace), conversationAfterMove: conversationAfterMove(trace),
     speechAfterRefusal: speechAfterRefusal(trace), pickupHistory: pickupHistory(trace), taskRepetition: taskRepetition(trace),
     proposedPickups: pickupContext(trace),
-    taskQuestions: taskQuestions(trace), taskMentions: taskMentions(trace), planStarts: planStarts(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
+    taskQuestions: taskQuestions(trace), taskMentions: taskMentions(trace), planStarts: planStarts(trace),
+    planCoverage: planCoverage(trace.speech.filter(s => s.kind === "say")), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
     textsAfterContact: textsAfterContact(trace), recurringQuestions: recurringQuestions(trace), repeatedPreparation: repeatedPreparation(trace) };
 }
