@@ -228,6 +228,24 @@ it("syncs the initial bedroom and alerts only awake housemates on waking", () =>
   expect(wakes.filter(w => w.includes("just woke up"))).toEqual(["lucia/Diego Ruiz just woke up"]);
 });
 
+it("a silent wake in the bedroom can catch a roommate's attention but cannot signal through the bathroom door", () => {
+  const { view, world, agents } = setup();
+  const wakes: string[] = [];
+  const sleep = createSleepBridge({
+    mind, agents, seed: "test", view, world: () => world, track: p => p, askDream: () => null,
+    onFailed: error => { throw error; }, onSleep: () => {},
+    onWake: (id, why) => { if (why.includes("just woke up")) wakes.push(id); },
+  });
+  sleep.step();
+  world.of("lucia").spot = "bathroom";
+  world.of("alma").spot = "bedroom";
+  sleep.goToSleep("diego", true);
+  sleep.arouse("diego", "natural", 1);
+  expect(world.inSight("lucia", "diego")).toBe(false);
+  expect(world.inSight("alma", "diego")).toBe(true);
+  expect(wakes).toEqual(["alma"]);
+});
+
 it("wakes a waiting resident for meals without a day trip and caps quiet waits", () => {
   const { autonomy, agents, view, world } = setup();
   view.simTimeSec = 0;

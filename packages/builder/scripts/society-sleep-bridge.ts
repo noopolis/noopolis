@@ -9,6 +9,7 @@ import { createSleepSystem } from "./society-sleep.ts";
 export interface SleepBridgeWorld {
   record: readonly Record<string, unknown>[];
   roomOf?(id: string): string | undefined;
+  inSight(id: string, other: string): boolean;
   of(id: string): { spot?: string | undefined };
   placeOf(id: string): { id: string; kind: string } | undefined;
   nameOf(id: string): string;
@@ -82,8 +83,9 @@ export function createSleepBridge(options: SleepBridgeOptions) {
       if (!asleep && home?.kind === "home") {
         w.of(agentId).spot = "bedroom";
         options.onSpot?.(agentId, home.id, "bedroom");
+        // Waking is a visible change. Sounds have their own hearing and arousal paths.
         for (const peer of agents) {
-          if (peer.id !== agentId && peer.body === "llm" && sleep.isAsleep(peer.id) === false && w.placeOf(peer.id)?.id === home.id)
+          if (peer.id !== agentId && peer.body === "llm" && sleep.isAsleep(peer.id) === false && w.inSight(peer.id, agentId))
             options.onWake(peer.id, w.nameOf(agentId) + " just woke up");
         }
       }
