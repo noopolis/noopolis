@@ -8,7 +8,9 @@ import { GROUND_TILE } from "./city-backdrop-index.ts";
 import { Layer } from "./city-ground-layers.ts";
 
 const CELL = 4;
-const TRI_STRIDE = 10; // ax, ay, az, bx, by, bz, cx, cy, cz, invD
+/** Each cell is split so many times along each side: a street has some seventy triangles in a whole one. */
+const FINE = 2, FINE_CELL = CELL / FINE;
+const TRI_STRIDE = 9; // ax, ay, az, bx, by, bz, cx, cy, cz
 
 interface TileSurfaceGrid {
   readonly minX: number;
@@ -19,10 +21,12 @@ interface TileSurfaceGrid {
   readonly rows: number;
   readonly tris: Float32Array;
   readonly offsets: Int32Array;
-  readonly indices: Int32Array;
+  /** The places of the triangles in `tris`, cell after cell. */
+  readonly indices: Uint16Array | Uint32Array;
 }
 
-function buildTileGrid(ground: Float32Array, layers: readonly number[]): TileSurfaceGrid | null {
+/** The triangles of one drawn tile, filed by the ground they cover. */
+export function buildTileGrid(ground: Float32Array, layers: readonly number[]): TileSurfaceGrid | null {
   const totalVerts = layers.at(-1) ?? 0;
   if (!totalVerts || ground.length < totalVerts * 3) return null;
   const stride = ground.length / totalVerts;
@@ -55,9 +59,10 @@ function buildTileGrid(ground: Float32Array, layers: readonly number[]): TileSur
 
   const cols = Math.max(1, Math.floor((maxX - minX) / CELL) + 1);
   const rows = Math.max(1, Math.floor((maxZ - minZ) / CELL) + 1);
-  const cellCount = cols * rows;
+  const cellCount = cols * rows * FINE * FINE;
   const tris = new Float32Array(count * TRI_STRIDE);
-  const counts = new Int32Array(cellCount);
+  const offsets = new Int32Array(cellCount + 1), ends = new Int32Array(count);
+  let taken = new Int32Array(4 * count), all = 0;
 
   let ti = 0;
   for (let layer = 0; layer < maxLayer; layer++) {
@@ -74,56 +79,64 @@ function buildTileGrid(ground: Float32Array, layers: readonly number[]): TileSur
       tris[o] = ax; tris[o + 1] = ay; tris[o + 2] = az;
       tris[o + 3] = bx; tris[o + 4] = by; tris[o + 5] = bz;
       tris[o + 6] = cx; tris[o + 7] = cy; tris[o + 8] = cz;
-      tris[o + 9] = 1 / d;
-      const gx0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) / CELL));
-      const gx1 = Math.min(cols - 1, Math.floor((Math.max(ax, bx, cx) - minX) / CELL));
-      const gz0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) / CELL));
-      const gz1 = Math.min(rows - 1, Math.floor((Math.max(az, bz, cz) - minZ) / CELL));
-      for (let gz = gz0; gz <= gz1; gz++) {
-        const rowOff = gz * cols;
-        for (let gx = gx0; gx <= gx1; gx++) counts[rowOff + gx] = counts[rowOff + gx]! + 1;
-      }
+      const found = cellsOf(ax, az, bx, bz, cx, cz, d, minX, minZ, cols, rows);
+      if (all + found > taken.length) { const more = new Int32Array(2 * (all + found)); more.set(taken); taken = more; }
+      for (let k = 0; k < found; k++) { const cell = cells[k]!; taken[all++] = cell; offsets[cell]!++; }
+      ends[ti] = all;
       ti++;
     }
   }
 
-  const offsets = new Int32Array(cellCount + 1);
-  for (let c = 0; c < cellCount; c++) offsets[c + 1] = offsets[c]! + counts[c]!;
-  const indices = new Int32Array(offsets[cellCount]!);
-  const cursor = offsets.slice(0, cellCount);
-  for (let t = 0; t < count; t++) {
-    const o = t * TRI_STRIDE;
-    const ax = tris[o]!, az = tris[o + 2]!, bx = tris[o + 3]!, bz = tris[o + 5]!, cx = tris[o + 6]!, cz = tris[o + 8]!;
-    const gx0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) / CELL));
-    const gx1 = Math.min(cols - 1, Math.floor((Math.max(ax, bx, cx) - minX) / CELL));
-    const gz0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) / CELL));
-    const gz1 = Math.min(rows - 1, Math.floor((Math.max(az, bz, cz) - minZ) / CELL));
-    for (let gz = gz0; gz <= gz1; gz++) {
-      const rowOff = gz * cols;
-      for (let gx = gx0; gx <= gx1; gx++) {
-        const cell = rowOff + gx;
-        const pos = cursor[cell]!;
-        indices[pos] = o;
-        cursor[cell] = pos + 1;
-      }
-    }
-  }
+  for (let c = 0, sum = 0; c <= cellCount; c++) offsets[c] = sum += offsets[c]!;
+  const indices = new (count > 65536 ? Uint32Array : Uint16Array)(all);
+  // Each cell is filled from its end, which leaves every offset at the start of its cell.
+  for (let t = count - 1, k = all; t >= 0; t--) for (const from = t ? ends[t - 1]! : 0; k > from;) indices[--offsets[taken[--k]!]!] = t;
   return { minX, maxX, minZ, maxZ, cols, rows, tris, offsets, indices };
+}
+
+let cells = new Int32Array(64);
+
+/** Writes to `cells` every small cell in which a point may lie on a triangle, never beyond the whole cells its box touches; how many. */
+function cellsOf(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, d: number, minX: number, minZ: number, cols: number, rows: number): number {
+  const left = Math.min(ax, bx, cx) - minX, right = Math.max(ax, bx, cx) - minX, near = Math.min(az, bz, cz) - minZ, far = Math.max(az, bz, cz) - minZ;
+  // `sampleGrid` takes points a little over an edge as well.
+  const over = 1e-3 + 1e-4 * (right - left + far - near);
+  const gx0 = Math.max(Math.max(0, Math.floor(left / CELL)) * FINE, Math.floor((left - over) / FINE_CELL));
+  const gx1 = Math.min(Math.min(cols - 1, Math.floor(right / CELL)) * FINE + FINE - 1, Math.floor((right + over) / FINE_CELL));
+  const gz0 = Math.max(Math.max(0, Math.floor(near / CELL)) * FINE, Math.floor((near - over) / FINE_CELL));
+  const gz1 = Math.min(Math.min(rows - 1, Math.floor(far / CELL)) * FINE + FINE - 1, Math.floor((far + over) / FINE_CELL));
+  const wide = cols * FINE, most = (gx1 - gx0 + 1) * (gz1 - gz0 + 1), invD = 1 / d;
+  if (most > cells.length) cells = new Int32Array(2 * most);
+  let n = 0;
+  if (gx0 === gx1 || gz0 === gz1) {
+    for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) cells[n++] = gz * wide + gx;
+    return n;
+  }
+  // The shares of the corners over a cell are highest at one of its corners: a cell where one stays under zero is empty.
+  const ux = (bz - cz) * invD, uz = (cx - bx) * invD, wx = (cz - az) * invD, wz = (ax - cx) * invD, vx = -ux - wx, vz = -uz - wz;
+  const half = FINE_CELL / 2 + over, x0 = minX + FINE_CELL / 2 - cx, z0 = minZ + FINE_CELL / 2 - cz;
+  const ru = (Math.abs(ux) + Math.abs(uz)) * half + 1e-3, rw = (Math.abs(wx) + Math.abs(wz)) * half + 1e-3, rv = (Math.abs(vx) + Math.abs(vz)) * half + 1e-3;
+  for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
+    const x = x0 + gx * FINE_CELL, z = z0 + gz * FINE_CELL;
+    if (ux * x + uz * z >= -ru && wx * x + wz * z >= -rw && 1 + vx * x + vz * z >= -rv) cells[n++] = gz * wide + gx;
+  }
+  return n;
 }
 
 function sampleGrid(grid: TileSurfaceGrid, x: number, z: number): number {
   if (x < grid.minX - 1e-4 || x > grid.maxX + 1e-4 || z < grid.minZ - 1e-4 || z > grid.maxZ + 1e-4) return -Infinity;
-  const gx = Math.max(0, Math.min(grid.cols - 1, Math.floor((x - grid.minX) / CELL)));
-  const gz = Math.max(0, Math.min(grid.rows - 1, Math.floor((z - grid.minZ) / CELL)));
-  const cell = gz * grid.cols + gx;
+  const gx = Math.max(0, Math.min(grid.cols * FINE - 1, Math.floor((x - grid.minX) / FINE_CELL)));
+  const gz = Math.max(0, Math.min(grid.rows * FINE - 1, Math.floor((z - grid.minZ) / FINE_CELL)));
+  const cell = gz * grid.cols * FINE + gx;
   const from = grid.offsets[cell]!, to = grid.offsets[cell + 1]!;
   const tris = grid.tris, indices = grid.indices;
   let best = -Infinity;
   for (let k = from; k < to; k++) {
-    const o = indices[k]!;
+    const o = indices[k]! * TRI_STRIDE;
     const ax = tris[o]!, ay = tris[o + 1]!, az = tris[o + 2]!;
     const bx = tris[o + 3]!, by = tris[o + 4]!, bz = tris[o + 5]!;
-    const cx = tris[o + 6]!, cy = tris[o + 7]!, cz = tris[o + 8]!, invD = tris[o + 9]!;
+    const cx = tris[o + 6]!, cy = tris[o + 7]!, cz = tris[o + 8]!;
+    const invD = Math.fround(1 / ((bz - cz) * (ax - cx) + (cx - bx) * (az - cz)));
     const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) * invD;
     if (u < -1e-5 || u > 1 + 1e-5) continue;
     const w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) * invD;
