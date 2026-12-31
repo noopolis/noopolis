@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { setRenderLook } from "../../core/index.ts";
-import { Mesh, RawShaderMaterial, type Object3D, type WebGLRenderer } from "three";
+import { BufferGeometry, Mesh, RawShaderMaterial, type Object3D, type WebGLRenderer } from "three";
 import { bedMotion, linenAt, restSkeleton, type OpenFlat, type PlacedBed } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import { FlatPeople } from "./flat-people.ts";
+import { crowdFragment, crowdVertex } from "./library/shader.ts";
 import { FlatTasks } from "./flat-tasks.ts";
 import { FlatLayer } from "./flat-detail.ts";
 import { poseResident, type ResidentDraw } from "./flat-rig.ts";
 import { diningHeight } from "./flat-furniture.ts";
 import { handProp, makeProp } from "./flat-props.ts";
 import { loadResidentBody } from "./library/index.ts";
+import type { HomeResident } from "./library/split.ts";
 
 vi.mock("./library/index.ts", async importOriginal => ({
   ...await importOriginal<typeof import("./library/index.ts")>(), loadResidentBody: vi.fn(),
@@ -176,4 +179,67 @@ test("when either near body cannot load, the old linen and old bodies stay witho
   }
   vi.restoreAllMocks();
   setRenderLook("current");
+});
+
+test("Berlin pilot residents load their own library bodies on demand and release every body when leaving the home", async () => {
+  setRenderLook("detailed");
+  const ready = new Set<string>(), released = new Set<string>();
+  const load = vi.mocked(loadResidentBody);
+  load.mockReset();
+  load.mockImplementation(async file => ({
+    ready: () => ready.has(file), rows: { mesh: new Mesh() }, dispose: () => released.add(file),
+    metrics: { eyeX: .03, eyeY: 1.64, eyeZ: .09, eyeRx: .027, eyeRy: .018, neckY: 1.5, skullY: 1.65, skullZ: .02, skullR: .097, ratio: 1, ankleX: .19, child: false, hatted: false },
+  } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>));
+  const solo: PlacedBed = { id: "jonas", at: [0, .31, .32], heading: 0, scale: .77,
+    cover: { id: "jonas", edge: 1, length: 1.81, width: 1.35, height: .31, offset: .32 } };
+  const soloPlan = { keeper: solo, berths: [solo], start: 452, replace: 562, habit: "make" as const };
+  const flat: OpenFlat = { beds: [linenAt(soloPlan, 180)], fixtures: [], near: true, lockdown: false, residents: true };
+  const roster = new Map<string, HomeResident>([["jonas", {
+    id: "jonas", child: true, skin: [.74, .56, .45], hair: [.32, .22, .14],
+    choice: { person: { id: "blazer-jeans-child", sex: "m", kind: "c" }, size: 1.1, inks: [0, 0, 0, 0] },
+  } as unknown as HomeResident]]);
+  const layer = new FlatLayer(), base = new RawShaderMaterial(), objects: Object3D[] = [];
+  const step = (r: ReadonlyMap<string, HomeResident> = roster) => layer.prepare(flat, [], { pending: false }, 0, r, []);
+  try {
+    await vi.waitFor(() => assert.ok(step()));
+    const room = step()!;
+    room.emit(objects, base, {} as WebGLRenderer);
+    assert.deepEqual(load.mock.calls.map(args => args[0]), ["blazer-jeans-child"]);
+    assert.equal(room.ready, false);
+    ready.add("blazer-jeans-child");
+    await vi.waitFor(() => assert.ok(step()?.ready));
+    // Floor change removes Jonas from roster -> immediate dispose of resident body.
+    step(new Map());
+    room.emit(objects, base, {} as WebGLRenderer);
+    assert.ok(released.has("blazer-jeans-child"), "removed resident body disposed immediately");
+    // Re-entering loads again and disposing layer releases everything.
+    released.clear();
+    step(roster);
+    room.emit(objects, base, {} as WebGLRenderer);
+    await vi.waitFor(() => assert.ok(step()?.ready));
+    layer.dispose();
+    assert.ok(released.has("blazer-jeans-child"), "closing home releases resident GPU resources");
+  } finally { layer.dispose(); base.dispose(); vi.restoreAllMocks(); setRenderLook("current"); }
+});
+
+test("a resident's eyes really close: the shader of the body gets the shut lids in bed and on a blink, and open eyes after", async () => {
+  const load = vi.mocked(loadResidentBody), made = new Map<string, Mesh<BufferGeometry, RawShaderMaterial>>();
+  load.mockReset();
+  load.mockImplementation(async file => {
+    const mesh = new Mesh(new BufferGeometry(), new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) }));
+    made.set(file, mesh);
+    return { ready: () => true, rows: { mesh, begin() {}, add() {}, send() {} }, dispose() {} } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>;
+  });
+  const people = new FlatPeople(), measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 }, flat: OpenFlat = { beds: [], fixtures: [], near: true, lockdown: true };
+  const lids = (blink: boolean, sleep?: ReturnType<typeof bedMotion>) => {
+    const character = { id: bed.id, character: "almagro/mara", measures, rest: restSkeleton("standing", measures), legs: .385, metre: .709, time: 0, blink, talk: 0 };
+    const item = { id: bed.id, at: [0, .31, 0], turn: [0, 1], scale: 1, roomLight: 4, character } as unknown as TrafficItem;
+    assert.equal(people.update([item], new Map(sleep ? [[bed.id, sleep]] : []), 1, flat).length, 0, "the near body is drawn");
+    return made.get("jumper-white")!.material.uniforms["eyelids"]!.value as number;
+  };
+  try {
+    people.load(new RawShaderMaterial(), {} as WebGLRenderer);
+    await vi.waitFor(() => assert.ok(people.ready));
+    assert.deepEqual([lids(false), lids(true), lids(false), lids(true, bedMotion(bed.cover, bed.id, 180))], [0, 1, 0, 1]);
+  } finally { people.dispose(); for (const mesh of made.values()) { mesh.geometry.dispose(); mesh.material.dispose(); } vi.restoreAllMocks(); }
 });

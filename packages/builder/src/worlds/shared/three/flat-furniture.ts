@@ -1,12 +1,17 @@
 import { BufferAttribute, BufferGeometry, Mesh, type RawShaderMaterial } from "three";
 import type { OpenFlat } from "../layout/index.ts";
-import { linenFrame } from "../layout/index.ts";
+import { linenFrame, MODEL_PER_METRE } from "../layout/index.ts";
 import type { Span } from "./scene-frame.ts";
+
+const metreFixtures = new Set(["cooker-60", "sink-60", "basin", "toilet", "shower", "bathtub"]);
 
 // The room plan is stretched to its footprint. The kit keeps the building's
 // vertical scale. Never infer a resident's stature from the width of a bed.
 export function roomMetre(flat: OpenFlat): number {
-  return flat.fixtures.find(f => f.name === "cooker-60")?.scale[1] ?? linenFrame(flat.beds[0]!.plan.keeper).unit;
+  const fixture = flat.fixtures.find(f => metreFixtures.has(f.name));
+  if (fixture) return fixture.scale[1]!;
+  const keeper = flat.beds[0]!.plan.keeper;
+  return flat.residents ? keeper.cover.height / .31 * MODEL_PER_METRE : linenFrame(keeper).unit;
 }
 
 export const mattressTop = .53;

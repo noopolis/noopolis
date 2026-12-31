@@ -6,9 +6,11 @@ import { rigTargets, type BedMotion, type PartFrame, type PersonCharacterDraw, t
 
 import { mattressTop } from "./flat-furniture.ts";
 import { propFrame, type HandProp } from "./flat-props.ts";
+import type { ResidentMetrics } from "./library/near.ts";
 
 export interface ResidentDraw extends PersonCharacterDraw {
   metre?: number;
+  fittedSeat?: boolean;
   prop?: HandProp | undefined;
   sleep?: BedMotion;
 }
@@ -114,20 +116,37 @@ export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): ResidentD
   return { ...draw, targets, sleep };
 }
 
+const scaleBind = (b: typeof small, r: number) => ({
+  hip: b.hip.clone().multiplyScalar(r), waist: b.waist.clone().multiplyScalar(r), neck: b.neck.clone().multiplyScalar(r),
+  shoulder: b.shoulder.clone().multiplyScalar(r), elbow: b.elbow.clone().multiplyScalar(r), wrist: b.wrist.clone().multiplyScalar(r),
+  knee: b.knee.clone().multiplyScalar(r), heel: b.heel.clone().multiplyScalar(r),
+});
+
 /** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
-export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolean): number {
-  const bind = taller ? tall : small;
+export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics?: ResidentMetrics, bodyScale?: number): number {
+  const ratio = metrics?.ratio ?? 1;
+  const bind = metrics ? scaleBind(taller ? tall : small, ratio) : taller ? tall : small;
   const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces);
   // The incoming look uses a different coordinate system for each posture.
   // Undo that change before placing any joint on the resident's skeleton.
   const metre = draw.metre ?? 1 / 1.2;
-  const scale = metre * (taller ? 1.01 : 1);
+  const scale = metre * (bodyScale ?? (taller ? 1.01 : 1));
   const cushion = targets.sofa !== undefined || targets.front !== undefined;
   const mattress = !cushion && (targets.floor ?? 0) > 0;
   const seat = cushion ? .42 : mattress ? mattressTop : .45;
   const floor = (targets.floor ?? 0) / scale;
   const prop = draw.prop && propFrame(draw.prop, draw.time, seat);
-  const point = (p: Triple) => toBody(p).divideScalar(scale);
+  const sleepRest = draw.sleep && metrics ? 1 - smooth(.08, .55, draw.sleep.exit) : 0;
+  const yFactor = sleepRest ? 1 + (1.42 * scale - 1) * sleepRest : 1;
+  const point = (p: Triple) => {
+    const v = toBody(p).divideScalar(scale);
+    if (sleepRest) {
+      if (draw.sleep!.cover.offset) v.x -= draw.sleep!.side * .125 * (1 - smooth(.43, .69, draw.sleep!.exit)) / scale;
+      v.x *= yFactor;
+      v.y *= yFactor;
+    }
+    return v;
+  };
   const hips = point(targets.pelvis), pelvis = axes(targets.pelvisFrame), chest = axes(targets.chestFrame), head = axes(targets.headFrame);
   const root = joint(0, bind.hip.y, bind.hip.z);
   const leaving = targets.kind === "seated" ? 1 - smooth(.02, .98, targets.settled ?? 1) : 0;
@@ -136,10 +155,10 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   if (targets.kind === "seated") {
     // Heights from the hip joint to the underside of the bent thigh. The
     // support plane is offset from the old seated skeleton on each fixture.
-    const support = cushion ? (taller ? .143 : .115) : mattress ? (taller ? .122 : .091) : (taller ? .134 : .143);
-    hips.y = (draw.metre ? floor + seat * metre / scale : (targets.seat ?? 0) / scale) + support;
+    const support = (cushion ? (taller ? .143 : .115) : mattress ? (taller ? .122 : .091) : (taller ? .134 : .143)) * ratio;
+    hips.y = ((draw.fittedSeat ?? !!draw.metre) ? floor + seat * metre / scale : (targets.seat ?? 0) / scale) + support;
     const front = (targets.front ?? targets.sofa?.front ?? 0) / scale;
-    hips.z = cushion ? front - (taller ? .30 : .286) : mattress ? -.025 : -.095;
+    hips.z = cushion ? front - (taller ? .30 : .286) * ratio : mattress ? -.025 : -.095;
     if (targets.stand && targets.facing) {
       const at = point(targets.stand);
       at.y = (targets.floor ?? 0) / scale + bind.hip.y;
@@ -150,7 +169,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   }
   if (draw.sleep) {
     const rest = 1 - smooth(.08, .55, draw.sleep.exit);
-    hips.z += (taller ? -.252 : -.21) * rest;
+    hips.z += (metrics ? .483 - (metrics.skullY - bind.hip.y) : taller ? -.252 : -.21) * rest;
     hips.y += (.022 + .019 * Math.abs(draw.sleep.roll)) * rest + .047 * (smooth(.34, .58, draw.sleep.exit) - smooth(.83, .98, draw.sleep.exit));
   } else if (targets.kind !== "seated") {
     hips.y += bind.hip.y - .45 / scale;
@@ -176,10 +195,11 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
   if (draw.sleep) {
     const rest = 1 - smooth(.08, .35, draw.sleep.exit);
+    if (metrics && rest > 0) head.multiply(new Quaternion().setFromAxisAngle(xAxis, .15 * rest));
     // Turning changes the direction of the neck. Support the skull on the compressed case.
-    const centre = taller ? joint(0, 1.658, .032) : joint(0, 1.567, .014);
-    const radius = taller ? .097 : .09;
-    const support = draw.metre ? (.12 * metre / scale + radius) - place(centre, bind.neck, head, neck).y
+    const centre = metrics ? joint(0, metrics.skullY, metrics.skullZ) : taller ? joint(0, 1.658, .032) : joint(0, 1.567, .014);
+    const radius = metrics ? metrics.skullR : taller ? .097 : .09;
+    const support = draw.metre ? (((metrics ? .150 : .12) * metre / scale) + radius) - place(centre, bind.neck, head, neck).y
       : taller ? -.036 : .028;
     neck.y += support * rest;
   }
@@ -311,9 +331,10 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       f.y = (targets.kind === "seated" ? (targets.floor ?? leg.sole?.[0][1] ?? 0) / scale : 0)
         + heel.y + (taller ? .003 : 0);
       foot = new Quaternion().slerp(turn, leaving);
-      const direction = f.clone().sub(h), length = direction.length();
-      direction.normalize();
-      const upperLeg = thigh.distanceTo(knee), lowerLeg = knee.distanceTo(heel);
+      const direction = f.clone().sub(h), upperLeg = thigh.distanceTo(knee), lowerLeg = knee.distanceTo(heel);
+      const rawLength = direction.length(), length = Math.min(rawLength, upperLeg + lowerLeg - 1e-3);
+      if (rawLength > 1e-6) direction.divideScalar(rawLength); else direction.set(0, -1, 0);
+      if (rawLength > length) f.copy(h).addScaledVector(direction, length);
       const along = (upperLeg ** 2 - lowerLeg ** 2 + length ** 2) / (2 * length);
       const bend = joint(0, 0, 1).addScaledVector(direction, -direction.z).normalize();
       k.copy(h).addScaledVector(direction, along).addScaledVector(bend, Math.sqrt(Math.max(0, upperLeg ** 2 - along ** 2)));

@@ -76,5 +76,6 @@ export interface OpenFlat {
   fixtures: readonly import("./city-solids.ts").PlacedFixture[];
   near: boolean;
   lockdown?: boolean;
+  residents?: boolean;
   pyjamas?: ReadonlySet<string>;
 }
