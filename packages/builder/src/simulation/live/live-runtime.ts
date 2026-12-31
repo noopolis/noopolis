@@ -9,7 +9,7 @@ import { populationSteps } from "./live-population-seek.ts";
 import { populationDay, shiftBoundary } from "./live-population-day.ts";
 import { openingRiders } from "./opening-riders.ts";
 import { sceneCapture, sendScene } from "./live-scene.ts";
-import { recordRun } from "./live-record.ts";
+import { recordRun, worldRecord } from "./live-record.ts";
 import { openPasses, passOpening, passStart, wholeDay } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts";
@@ -33,7 +33,8 @@ export function playLiveSession(input: SessionInput, engines: BrowserEngines, fr
 export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record: boolean | RecordSink = false,
   replay?: readonly AppliedActs[]): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), record: record || !!settings.sceneDesign, ...(input.inputTape && { inputTape: input.inputTape }) });
+  const capture = record || !!settings.sceneDesign;
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), record: settings.steeredWalking ? !!capture : capture, ...(input.inputTape && { inputTape: input.inputTape }) });
   const options = { sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) };
   const scene = sceneCapture(input, engines.simfileEngine, () => world.record?.(options) ?? []);
   const replayed = replay && new Map(replay.map((entry) => [entry.tick, entry.acts])), applied: AppliedActs[] = [];
@@ -215,7 +216,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     get tick() { return world.tick; }, get done() { return world.done; },
     scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add, appliedActs: () => applied, transmit: list => tx.schedule(list, world.tick),
     ...(scene && { sceneRecord: scene.files }),
-    runRecord: () => world.recordParts?.(options) ?? [] };
+    runRecord: () => worldRecord(world, options) };
 }
 
 const ownTick = (event: SimEvent, tick: number): boolean => event.kind !== "rule.fired" || (event.payload.tick ?? tick) === tick; // a frame shows only the rules of its own tick, not a seek chunk's earlier ones

@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
 import { parse, stringify } from "yaml";
 import { validateSociety, type Society } from "@noopolis/model";
+import { registryDocument } from "../catalog/index.ts";
 import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "../live/live-input.ts";
@@ -29,10 +30,10 @@ await writeFile(moduleFile, String(liveChecks('{"ticks":30,"world":"Simfile"}')[
 const { createSession, playSession, recordSession, recordedTick } = (await import(pathToFileURL(moduleFile).href)) as Engine;
 
 // The download the record worker posts, unzipped.
-async function download(request: RecordRequest): Promise<{ files: Map<string, string> }> {
+async function download(request: RecordRequest, record = recordSession): Promise<{ files: Map<string, string> }> {
   const pieces: Uint8Array[] = [];
   let complete = false;
-  await recordSession(request, (message) => {
+  await record(request, (message) => {
     if (message.bytes) pieces.push(message.bytes);
     complete ||= message.type === "complete";
   });
@@ -120,4 +121,33 @@ test("an open-ended session downloads every tick it played, a record per pass", 
   const ticks = ["world/", "world-2/", "world-3/"].map((folder) => (parse(files.get(folder + "manifest.yaml") ?? "") as { ticks: number }).ticks);
   assert.deepEqual(ticks, [3, 3, 1]);
   assert.match(files.get("world-input-2/acts.json") ?? "", /"at_tick": 1/, "the mind's act lands on its pass's own tick");
+});
+
+test("a pedestrian download preserves a changed mind, the world ledger and its replay inputs", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const source = projectFiles({ ...project, liveSession: { ...project.liveSession, agents: ["tomas", "lucia"],
+    startMinute: 560, simSecondsPerTick: 1, ticks: 50 } });
+  const input = sessionInput(source);
+  assert.equal(input.settings.steeredWalking, true);
+  const file = path.join(dir, "pedestrian.mjs");
+  const module = liveChecks(String(source["live-session.json"]))["preview/engine.mjs"];
+  assert.ok(module);
+  await writeFile(file, module);
+  const walking = await import(pathToFileURL(file).href) as Engine;
+  const live = walking.createSession(input), rows: string[] = [];
+  for (let tick = 0; tick < input.settings.ticks; tick++) {
+    if (tick === 8) live.act([{ actor: "tomas", to: "home-vega", act_id: "mind-visit", with: ["lucia"] }]);
+    if (tick === 25) live.act([{ actor: "tomas", to: "dia-market", act_id: "mind-turn", replan: true }]);
+    rows.push(walking.recordedTick(live.step()));
+  }
+  assert.throws(() => live.runRecord(), /record: true/);
+  const acts = live.appliedActs();
+  assert.deepEqual(acts.map(a => a.tick), [8, 25]);
+  const { files } = await download({ input, acts }, walking.recordSession);
+  assert.equal(files.get("noopolis/session.jsonl"), rows.join(""));
+  assert.equal(files.get("world-input/Simfile"), input.world);
+  assert.deepEqual(JSON.parse(files.get("world-input/acts.json") ?? ""), acts.flatMap(a => a.acts));
+  const ledger = files.get("world/ledger.jsonl") ?? "";
+  for (const id of ["mind-visit", "mind-turn", "presence.rerouted"]) assert.ok(ledger.includes(id), id);
+  assert.equal(parse(files.get("world/manifest.yaml") ?? "")?.ticks, input.settings.ticks);
 });
