@@ -103,3 +103,63 @@ test("an open floor under a low evening sun is sunlit right up to the eye, witho
   expect(floor.error).toBe(0);
   expect(Math.min(...floor.lit), JSON.stringify(floor.lit)).toBeGreaterThan(250);
 });
+
+interface Floor { lit: number; shade: number; foot: number }
+
+// One floor of one grey, a wall that meets it and a roof that keeps the sun off the left half, through the real shadow map and
+// the whole last pass: the contact pass has to find the sun and the shade by itself.
+test("a roof's shadow gets the evening look and a dark wall foot, and the floor beside it keeps its sunlight", { skip: !driver, timeout: 30_000 }, async (t) => {
+  const { build } = await import("esbuild");
+  const bundle = await build({ stdin: { contents: `
+    import { BufferAttribute, BufferGeometry, DoubleSide, GLSL3, Mesh, RawShaderMaterial, Scene, WebGLRenderer } from "three";
+    import { eyeCamera } from "../layout/index.ts";
+    import { AxisCamera } from "./axis-camera.ts";
+    import { DetailedPostPass } from "./detailed-post.ts";
+    import { SunShadowPass } from "./sun-shadow-pass.ts";
+    const W = 640, H = 480, REACH = 64;
+    // Four corners in turn, then the light the surface sends.
+    const plate = (a, b, c, d, light) => {
+      const geometry = new BufferGeometry(), mesh = new Mesh(geometry, new RawShaderMaterial({ glslVersion: GLSL3, side: DoubleSide,
+        vertexShader: "in vec3 position;uniform mat4 projectionMatrix;void main(){gl_Position=projectionMatrix*vec4(position,1.);}",
+        fragmentShader: "precision highp float;out vec4 c;void main(){c=vec4(vec3(" + (light ** (1 / 2.2)).toFixed(4) + "),1.);}" }));
+      geometry.setAttribute("position", new BufferAttribute(new Float32Array([a, b, c, a, c, d].flat()), 3)); mesh.frustumCulled = false;
+      return mesh;
+    };
+    window.eveningFloor = () => {
+      const renderer = new WebGLRenderer({ preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
+      renderer.setSize(W, H, false); renderer.autoClear = false;
+      const view = eyeCamera([0, 1.4, 0], 0, 0, 70, W, H), camera = new AxisCamera(), scene = new Scene();
+      camera.set(view, REACH);
+      const roof = plate([-9, 3, -9], [2.5, 3, -9], [2.5, 3, 9], [-9, 3, 9], .02);
+      scene.add(plate([-9, 0, -3.6], [9, 0, -3.6], [9, 0, 4], [-9, 0, 4], .12), plate([-9, 0, -3.6], [9, 0, -3.6], [9, 9, -3.6], [-9, 9, -3.6], .02), roof);
+      const sun = { direction: [.55, .66, .5], shadowDirection: [.55, .66, .5], color: [1, 1, 1], ambient: [1, 1, 1], skyTint: [1, 1, 1], shadowStrength: 1, golden: 0, blueHour: 0, exposure: 1 };
+      const shadows = new SunShadowPass(renderer);
+      shadows.render(sun, view, REACH, [{ geometry: roof.geometry, instanced: false }], "roof");
+      const draw = (evening) => {
+        const post = new DetailedPostPass(renderer);
+        post.begin(W, H); renderer.render(scene, camera);
+        post.finish(W, H, view.scale, REACH, 0, { view, nightGlow: 0, evening, sun: shadows.uniforms }, camera.projectionMatrixInverse);
+        const gl = renderer.getContext(), at = (x, z) => {
+          const p = view.project([x, 0, z]), px = new Uint8Array(4 * 25);
+          gl.readPixels(Math.round(p.x) - 2, H - Math.round(p.y) - 2, 5, 5, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          return px.reduce((sum, v, i) => i % 4 === 1 ? sum + v : sum, 0) / 25;
+        };
+        const out = { lit: at(1.2, -2.5), shade: at(-1.2, -2.5), foot: at(-1.2, -3.5) };
+        post.dispose();
+        return out;
+      };
+      return { before: draw(0), evening: draw(1), mapped: shadows.uniforms.sunShadowParams.value[0], error: renderer.getContext().getError() };
+    };
+  `, resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "iife", write: false });
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  const floor = await page.evaluate<{ before: Floor; evening: Floor; mapped: number; error: number }>("eveningFloor()"), context = JSON.stringify(floor);
+  expect([floor.mapped, floor.error], context).toEqual([1, 0]);
+  expect(floor.before.shade, context).toBe(floor.before.lit);
+  expect(floor.evening.lit, context).toBe(floor.before.lit);
+  // 157 becomes 136 in the shadow, and 118 where the floor meets the wall.
+  expect(floor.evening.shade, context).toBeLessThan(floor.before.shade - 12);
+  expect(floor.evening.foot, context).toBeLessThan(floor.evening.shade - 10);
+});
