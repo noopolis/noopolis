@@ -6,7 +6,7 @@ import type { AxisView } from "../axis-camera.ts";
 import { phoneTier } from "../quality.ts";
 import type { ShadowCaster } from "../sun-shadow-pass.ts";
 import { LibraryCrowd, sharedCorners } from "./crowd.ts";
-import { sitsIn, sizeOf, type Shown } from "./figure.ts";
+import { parted, sitsIn, sizeOf, type Shown } from "./figure.ts";
 import { holding, type Figure, type Library, type PeopleDraws, type Choice } from "./frame.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import type { Clip, PeopleData } from "./pack.ts";
@@ -14,7 +14,7 @@ import { Rows } from "./rows.ts";
 import { pictureReader, type PictureReader } from "./textures.ts";
 
 /** The first act on one's feet, and the one that leads there and back. */
-const UP = 4, RISE = 6;
+const UP = 4, RISE = 6, SIT = 0, CLAP = 2;
 /** Seconds to stand up or sit down, and to change from one motion to another. */
 const RISE_LONG = 1.1, CHANGE = .35;
 const TALL = 1.75;
@@ -103,12 +103,13 @@ class HouseCrowd implements PeopleDraws {
         close.push(f);
         continue;
       }
-      const left = 1 - (clock - since[i]!) / CHANGE, f = this.at;
+      const left = 1 - (clock - since[i]!) / CHANGE, f = this.at, keys = act[i] === CLAP && was[i] === SIT || act[i] === SIT && was[i] === CLAP ? c.person.clips["part"] : undefined;
       this.show(c, act[i]!, i, seconds, now);
       if (left > 0) this.show(c, was[i]!, i, seconds, before);
+      const rest = left <= 0 ? 0 : keys ? parted(keys, act[i] === CLAP, 1 - left, now, before) : left * left * (3 - 2 * left);
       f.x = at[i * 3]!; f.y = at[i * 3 + 1]! - sunk; f.low = sunk / unit; f.z = at[i * 3 + 2]!; f.ahead = ahead[i * 2]!; f.across = ahead[i * 2 + 1]!; f.unit = unit;
       const [first, corners] = sizeOf(c.person, level as 1 | 2 | 3, sitsIn(ACTS[act[i]!]!, raised[i]!));
-      rows[level - 1]!.add(f, c, c.size, now, left > 0 ? before : now, left > 0 ? left * left * (3 - 2 * left) : 0, first, corners);
+      rows[level - 1]!.add(f, c, c.size, now, left > 0 ? before : now, rest, first, corners);
     }
     if (this.figures.size > 4 * MOST_CLOSE) this.figures.clear();
   }

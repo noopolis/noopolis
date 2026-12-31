@@ -138,6 +138,22 @@ describe("a full house", () => {
     up = 0; wait(300); frame(); expect(inside("rise")).toBe(true);
     crowd.dispose();
   });
+  it("lets the distant part their hands on the way to a clap and back, too", async () => {
+    let does = 0;
+    const { crowd, frame, wait } = await drawn(houseOf(130), {}, () => does), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] };
+    frame();
+    const row = of.rows.find(({ count }) => count)!, { sit, clap, part } = data.persons[0]!.clips, first = part![0], read = (): number[] => [...row.geometry.attributes["personNow"]!.array.slice(0, 4), ...row.geometry.attributes["personThen"]!.array.slice(0, 2)];
+    const within = (frame: number, clip: typeof sit): boolean => frame >= clip![0] && frame < clip![0] + clip![1];
+    // A twelfth of the way is half of one of the six pieces: from the lap to the first pose.
+    does = 2; frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[3]).toBe(1);
+    wait(350 / 12); frame(); expect(read()[0]).toBe(first); expect(within(read()[4]!, sit)).toBe(true); expect(read()[3]).toBeGreaterThan(.4);
+    wait(350 / 6); frame(); expect([read()[0], read()[4]]).toEqual([first + 1, first]); expect(read()[3]).toBeCloseTo(.5);
+    wait(400); frame(); expect(within(read()[0]!, clap)).toBe(true); expect(read()[3]).toBe(0);
+    does = 0; frame(); wait(350 / 4); frame(); expect([read()[0], read()[4]]).toEqual([first + 3, first + 4]);
+    // To raise the arms from the lap is a change as before.
+    wait(400); frame(); does = 3; frame(); wait(100); frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[0]).toBeLessThan(first);
+    crowd.dispose();
+  });
   it("tells every size how much too low a step is, and nobody who stands", async () => {
     let up = 0;
     const far = houseOf(130), near = houseOf(5);

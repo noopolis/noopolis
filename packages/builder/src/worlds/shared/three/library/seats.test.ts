@@ -51,10 +51,10 @@ function grown(at: Float32Array, rest: Float32Array, index?: Uint16Array): numbe
   return most;
 }
 const lowest = (at: Float32Array): number => { let low = 9; for (let i = 1; i < at.length; i += 3) low = Math.min(low, at[i]!); return low; };
-/** Every frame of the five motions of a seat, and how much of the seat is in it. */
-const frames = ({ clips }: LibraryPerson): { act: string; frame: number; sits: number }[] => (["sit", "lean", "clap", "raise", "rise"] as const).flatMap((act) => {
+/** Every frame of the motions of a seat, and how much of the seat is in it. */
+const frames = ({ clips }: LibraryPerson): { act: string; frame: number; sits: number }[] => (["sit", "lean", "clap", "part", "raise", "rise"] as const).flatMap((act) => {
   const [first, count] = clips[act]!;
-  return Array.from({ length: count }, (_, i) => ({ act, frame: first + i, sits: sitsIn(act, i / (count - 1)) }));
+  return Array.from({ length: count }, (_, i) => ({ act, frame: first + i, sits: act === "part" ? 1 : sitsIn(act, i / (count - 1)) }));
 });
 
 describe("clothes on a seat", () => {
