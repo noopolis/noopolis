@@ -46,12 +46,14 @@ test("the shut lids of every library body show its own clean skin, one low line 
     }
     assert.ok(shown > 20, `${id}: only ${shown} corners of the ball under the lids`);
 
-    // The hairs on the upper lid go down with it, on both eyes; the fringe and the glasses stay.
+    // The hairs of the open upper lid go away with it, whole and on both eyes; the fringe and the glasses stay.
     const hairs = upperLashes(face, o), left = hairs.filter((i) => face.places[i * 3]! > 0).length;
     if (process.env.LIDS) console.log(id, hairs.length, left);
     lashed += Number(hairs.length > 0);
     assert.ok(!hairs.length || hairs.length < 240 && left * 2 === hairs.length, `${id}: ${hairs.length} corners of lashes, ${left} on the left`);
 
+    const gone = new Set(hairs);
+    for (let i = 0; i < face.index.length; i += 3) assert.ok([1, 2].every((k) => gone.has(face.index[i]!) === gone.has(face.index[i + k]!)), `${id}: a torn lash`);
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(raw.places, 4, true)); g.setAttribute("uv", new BufferAttribute(raw.uv, 2, true));
     g.setAttribute("joints", new BufferAttribute(raw.joints, 4)); g.setIndex(new BufferAttribute(raw.index, 1));
@@ -60,7 +62,7 @@ test("the shut lids of every library body show its own clean skin, one low line 
     clothes(new Mesh(g, material), { value: 1 }, tall, { value: 0 }, eyelids, undefined, metrics);
     assert.equal(material.uniforms["eyelids"], eyelids);
     assert.equal(g.getAttribute("lid")?.count, raw.places.length / 4, id);
-    for (const part of ["shutLid(j.x,p,lidN);", "body(p,lidN,j,weights,P,N)", "vStrand=lid;"]) assert.ok(material.vertexShader.includes(part), `${id}: ${part}`);
+    for (const part of ["shutLid(j.x,p,lidN);", "body(p,lidN,j,weights,P,N)", "vStrand=lid;", "if(lid.x>.99 && lid.y>.99) p=vec3(0.,"]) assert.ok(material.vertexShader.includes(part), `${id}: ${part}`);
     assert.ok(material.fragmentShader.includes("if(eyelids>.5 && (vKind==0 || vKind==4)") && material.fragmentShader.includes("if(vKind==4) cover=1.;") && material.fragmentShader.includes("c=mix(c,lid*vInk[0],cover);"), id);
     // Hair that takes the place of a cap must leave the lids alone: painted lashes count as hair in the picture.
     assert.ok(material.fragmentShader.includes("skin=max(skin,cover);"), id);

@@ -125,24 +125,24 @@ const num = (v: number): string => v.toFixed(5);
 /** `lidAt`: a place of the face beside the middle of its eye, in radii, with the curves over it (lidCurves). */
 export const lidDeclare = (o: EyeOpening): string => {
   const base = o.low * CORNER, at = (v: number) => `${num(base)}+${num(v - base)}*s`;
-  return `void lidAt(vec3 p,out vec2 e,out float beside,out vec4 k){
+  return `void lidAt(vec3 p,out vec2 e,out float beside,out vec3 k){
     e=vec2(abs(p.x)-${num(o.x)},p.y-${num(o.y)})/${num(o.r)};
     beside=(e.x-${num(o.mid)})/${num(o.half + LASHES.side)};
     float s=sqrt(max(0.,1.-beside*beside));
-    k=vec4(${at(o.top + LASHES.up + SKIN.up)},${at(o.low + EDGE)},${at(o.low - LASHES.down - SKIN.down)},${at(o.top)});
+    k=vec3(${at(o.top + LASHES.up + SKIN.up)},${at(o.low + EDGE)},${at(o.low - LASHES.down - SKIN.down)});
   }`;
 };
 
-/** Lays a smooth lid over the ball and its corners, and takes the lashes down with it. */
+/** Lays a smooth lid over the ball and its corners, and takes the hairs of the open lid away. */
 export const lidVertex = (o: EyeOpening): string => `in vec4 lid; uniform float eyelids;
 ${lidDeclare(o)}
 void shutLid(int bone,inout vec3 p,inout vec3 n){
   if(eyelids<.5 || bone!=54 || p.z<${num(o.z - o.r * 2.5)}) return;
-  vec2 e; float beside; vec4 k; lidAt(p,e,beside,k);
+  vec2 e; float beside; vec3 k; lidAt(p,e,beside,k);
   int what=position.w>.5 ? 4 : kind();
   if(what==1 || what==2){
-    // The roots of the marked hairs come down with the edge of the lid, and their ends point down.
-    if(lid.x>.99 && lid.y>.99) p.y=${num(o.y)}+${num(o.r)}*(k.y-.35*(e.y-k.w));
+    // The marked hairs go into the head: the shut lid has its line of lashes, and from below they look like a dark gap.
+    if(lid.x>.99 && lid.y>.99) p=vec3(0.,${num(o.y)},0.);
     return;
   }
   if(what!=0 && what!=4) return;
@@ -160,7 +160,7 @@ export const lidFragment = (o: EyeOpening): string => `
   vec2 lidX=dFdx(vStrand.xy)*vec2(textureSize(picture,0)),lidY=dFdy(vStrand.xy)*vec2(textureSize(picture,0));
   float lidWide=fwidth(local.y)*1000.;
   if(eyelids>.5 && (vKind==0 || vKind==4) && local.z>${num(o.z - o.r * 2.5)}){
-    vec2 e; float beside; vec4 k; lidAt(local,e,beside,k);
+    vec2 e; float beside; vec3 k; lidAt(local,e,beside,k);
     float cover=min(min(1.-smoothstep(k.x-.06,k.x+.02,e.y),smoothstep(k.z-.02,k.z+.06,e.y)),1.-smoothstep(.93,1.,abs(beside)));
     if(vKind==4) cover=1.;
     if(cover>0.){
