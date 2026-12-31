@@ -1,5 +1,5 @@
 // The sharpness of a street view while its camera moves (dynamic resolution). At rest a picture has the full pixel
-// ratio of the display tier. While the camera moves it may have fewer pixels, at a level this page remembers: a pixel
+// ratio of the display tier. While the camera moves it may have fewer pixels, at a level its view remembers: a pixel
 // budget picks the first one, then the measured frames do. So a gesture starts at the size it can hold, changes it
 // once at most, and the first picture at rest is sharp again. Looks only, like the tiers.
 import type { AxisView } from "../layout/index.ts";
@@ -9,6 +9,9 @@ export const PIXEL_BUDGET = 2_500_000;
 const SLOW_GAP = 23, FAST_GAP = 18.5, CRAWL_GAP = 80, HEAVY_GAP = 40;
 const DECIDE_MS = 300, PROVE_MS = 1200, HEAVY_MS = 1500;
 export const REST_MS = 250;
+/** How long a level that was too heavy waits before it is tried again: three times as long each time, up to minutes. */
+const TRY_MOVING_MS = 20_000, TRY_RESTING_MS = 10_000, TRY_AT_MOST_MS = 300_000;
+const longer = (wait: number): number => Math.min(TRY_AT_MOST_MS, wait * 3);
 
 export interface FrameLevel { readonly moving: boolean; readonly level: number; readonly lowest: boolean }
 
@@ -43,9 +46,9 @@ export class MotionLevel {
   private level = 0;
   private still = 0;
   private changed = false;
-  private wait = 20_000;
+  private wait = TRY_MOVING_MS;
   private shut = -Infinity;
-  private restWait = 10_000;
+  private restWait = TRY_RESTING_MS;
   private restShut = -Infinity;
   private readonly moves = new Samples();
   private readonly rests = new Samples();
@@ -60,6 +63,8 @@ export class MotionLevel {
       const fits = light ? this.ratios.findIndex((ratio) => ratio ** 2 * area <= PIXEL_BUDGET) : 0;
       this.level = fits < 0 ? this.ratios.length - 1 : fits;
       this.still = 0;
+      this.shut = this.restShut = -Infinity;
+      [this.wait, this.restWait] = [TRY_MOVING_MS, TRY_RESTING_MS];
       this.moves.clear(); this.rests.clear();
     }
     if (!moving) { this.changed = false; this.moves.clear(); } else this.rests.clear();
@@ -87,7 +92,7 @@ export class MotionLevel {
       this.level++;
       this.changed = true;
       this.shut = now + this.wait;
-      this.wait *= 3;
+      this.wait = longer(this.wait);
     }
     this.moves.clear();
   }
@@ -100,7 +105,7 @@ export class MotionLevel {
     if (this.rests.lasted(PROVE_MS) && this.rests.smooth) { if (now >= this.shut) this.level = 0; this.rests.clear(); }
     else if (this.rests.lasted(HEAVY_MS)) {
       // A running city that is too heavy to draw sharp runs at the level of motion, and tries again later.
-      if (this.rests.mean > HEAVY_GAP) { this.still = this.level; this.restShut = now + this.restWait; this.restWait *= 3; }
+      if (this.rests.mean > HEAVY_GAP) { this.still = this.level; this.restShut = now + this.restWait; this.restWait = longer(this.restWait); }
       this.rests.clear();
     }
   }

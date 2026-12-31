@@ -87,9 +87,14 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
   vi.stubGlobal("navigator", { webdriver: true });
   vi.stubGlobal("location", { search: "" });
   vi.stubGlobal("devicePixelRatio", density);
-  let next: FrameRequestCallback | undefined, x = 0;
+  let next: FrameRequestCallback | undefined, x = 0, doing: "draw" | "note" | undefined;
+  const later: FrameRequestCallback[] = [];
   const abort = new AbortController(), repaint = vi.fn(), stamp = () => performance.now();
-  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { next = fn; return 1; });
+  // While the city runs, its own picture comes first in each display frame, then what else asked for that frame.
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+    if (doing === "note") next = fn; else if (doing) later.push(fn); else setTimeout(() => fn(stamp()), 16);
+    return 1;
+  });
   t.onTestFinished(() => { abort.abort(); pinLook(null); pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); });
   const ratio = streetPixelRatio(repaint, abort.signal);
   const view = () => ({ w: 1512, h: 982, scale: 1, ox: x, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] }) as const;
@@ -97,12 +102,17 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
     const seen: number[] = [];
     for (const end = stamp() + ms; stamp() < end;) {
       if (moves) x++;
+      doing = "draw";
       const drawn = ratio(view());
+      for (const run of later.splice(0)) run(stamp());
       seen.push(drawn);
+      doing = "note";
       noteFrame(stamp());
+      doing = "draw";
       vi.advanceTimersByTime(cost(drawn));
       next?.(stamp());
     }
+    doing = undefined;
     return seen;
   };
   return { draw, ratio: () => ratio(view()), repaint, abort };
@@ -159,6 +169,44 @@ test("a running city too heavy to draw sharp at rest is softer, once, and sharp 
   vi.advanceTimersByTime(1100);
   assert.equal(repaint.mock.calls.length, 1);
   assert.equal(ratio(), 2);
+});
+
+test("a city that ran softer has its one sharp picture within half a second of its last, paused at rest or after a drag", t => {
+  const { draw, repaint, ratio } = streetMachine(t, ratio => ratio > 1 ? 60 : 16);
+  const painted: number[][] = [];
+  let last = 0;
+  // What the view does when it is asked for a picture: it draws one, which may ask for the next.
+  repaint.mockImplementation(() => { painted.push([performance.now() - last, ratio()]); });
+  const pause = (): number[][] => { last = performance.now(); painted.length = 0; vi.advanceTimersByTime(20_000); return [...painted]; };
+  for (const drag of [false, true]) {
+    assert.equal(draw(40_000, false).at(-1), 1, "it runs soft at rest");
+    if (drag) assert.equal(draw(500, true).at(-1), 1);
+    const [first, ...more] = pause();
+    assert.deepEqual([first?.[1], more.length], [2, 0], "one picture, the sharp one, and none after it");
+    assert.ok(first![0]! <= 500, `sharp after ${first![0]} ms`);
+  }
+  // Moved while paused: again one.
+  draw(500, true);
+  const [first, ...more] = pause();
+  assert.deepEqual([first?.[1], more.length, first![0]! <= 500], [2, 0, true]);
+});
+
+test("a stall in a heavy running city is no pause: it does not turn sharp for it", t => {
+  let n = 0, stalls = false;
+  const { draw, repaint } = streetMachine(t, ratio => ratio > 1 ? 60 : stalls && ++n % 50 === 0 ? 700 : 16);
+  draw(20_000, false); // Well before it is next tried sharp by itself.
+  stalls = true;
+  assert.deepEqual([...new Set(draw(5000, false))], [1]);
+  assert.equal(repaint.mock.calls.length, 0);
+});
+
+test("what one city learned about a slow machine ends with it", t => {
+  const slow = streetMachine(t, ratio => ratio > 1 ? 60 : 16);
+  for (let i = 0; i < 40; i++) { slow.draw(40_000, false); slow.draw(2000, true); }
+  slow.abort.abort();
+  const next = streetMachine(t, () => 16);
+  assert.deepEqual([...new Set(next.draw(3000, false))], [2], "the next city is sharp at rest");
+  assert.deepEqual([...new Set(next.draw(2000, true))], [2], "and in motion once it has shown that it can");
 });
 
 test("Detailed chosen in the menu gives way on a machine that misses frames, a pinned look never does", t => {

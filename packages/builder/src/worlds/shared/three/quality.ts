@@ -168,8 +168,7 @@ const fixedLook = (): boolean => { const look = chosenLook(); return !!look && (
 
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 
-const motion = new MotionLevel();
-let sampledFrame: number | undefined, streetFrame: FrameLevel | undefined;
+let sampledFrame: number | undefined, streetFrame: (FrameLevel & { readonly of: MotionLevel }) | undefined;
 
 /** Measure the display interval after a draw. On-demand scenes can leave healthy display frames idle. */
 export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): void {
@@ -182,8 +181,8 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
     if (gap <= 0 || gap > 2000) return; // A hidden page draws nothing.
     // A kept still city (still-layer.ts) is cheap at rest and says nothing about a moving one.
     if (!street) governor.note(next, gap);
-    else if (street.moving || !stillCity.keeps) motion.note(next, gap, street);
-    else if (street.level) motion.sharpen();
+    else if (street.moving || !stillCity.keeps) street.of.note(next, gap, street);
+    else if (street.level) street.of.sharpen();
     if (!globalThis.location || fixedLook()) return;
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory, phone = compactScreen();
     // Fewer pixels come before less detail. A picture that still has pixels to give says nothing about its detail.
@@ -204,22 +203,25 @@ export function resolutionScale(profile = qualityProfile()): number {
   return scaledRatio(profile, governor.scale) / nativeRatio(profile);
 }
 
-/** The pixel ratio of a street view: full at rest, the level of motion while its camera moves. A paused map draws no
- *  further frames by itself, so it is painted once more when the camera has stopped, or when its still city was kept. */
+/** The pixel ratio of a street view: full at rest, the level of motion while its camera moves. Each view learns its own.
+ *  A paused map draws no further frames by itself, so it is painted once more: sharp, soon after a softer picture, whether
+ *  its camera had moved or the running city was too heavy, or a second after its still city was kept. */
 export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (view: AxisView) => number {
-  const camera = new CameraMotion();
+  const camera = new CameraMotion(), motion = new MotionLevel();
   let settle: ReturnType<typeof setTimeout> | undefined;
-  signal.addEventListener("abort", () => clearTimeout(settle), { once: true });
+  signal.addEventListener("abort", () => { clearTimeout(settle); settle = undefined; }, { once: true });
   return view => {
     if (qualityChoice() !== "auto") return renderRatio();
     const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
     const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed");
-    streetFrame = motion.frame(moving);
+    streetFrame = { ...motion.frame(moving), of: motion };
     clearTimeout(settle);
-    if (!signal.aborted) settle = setTimeout(() => {
-      if (!moving && ratio < native) motion.sharpen();
+    // After a stall a running city draws first in the next display frame, and this wait is no longer the last one.
+    const last = settle = signal.aborted ? undefined : setTimeout(() => requestAnimationFrame(() => {
+      if (settle !== last) return;
+      if (ratio < native) motion.sharpen();
       if (ratio < native || stillCity.stood) repaint();
-    }, moving ? REST_MS + 10 : 1000);
+    }), moving || ratio < native ? REST_MS + 10 : 1000);
     return ratio;
   };
 }

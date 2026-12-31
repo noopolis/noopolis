@@ -69,3 +69,25 @@ test("a city that nearly stands still at rest runs softer and gets a sharp pictu
   level.sharpen();
   assert.equal(level.ratio(false, 2, laptop), 2);
 });
+
+test("a machine that was slow for hours is tried again within minutes, and another screen starts anew", () => {
+  let quick = false;
+  const level = new MotionLevel(), cost = (ratio: number): number => ratio > 1 && !quick ? 60 : 16.7, draw = machine(level, cost);
+  for (let i = 0; i < 400; i++) { draw(30_000, false); draw(2000, true); }
+  quick = true;
+  let waited = 0;
+  while (draw(1000, false).at(-1) !== 2 && waited < 7200) waited++;
+  assert.ok(waited <= 300, `at rest soft for ${waited} s more`);
+  for (waited = 0; draw(500, true).at(-1) !== 2 && waited < 7200;) { draw(10_000, false); waited += 10; }
+  assert.ok(waited <= 300, `in motion soft for ${waited} s more`);
+  quick = false;
+  for (let i = 0; i < 400; i++) { draw(30_000, false); draw(2000, true); }
+  quick = true;
+  const other = machine(level, cost, 2, 1280 * 800);
+  assert.deepEqual([...new Set(other(3000, false))], [2]);
+  assert.deepEqual([...new Set(other(2000, true))], [2]);
+  quick = false;
+  const third = machine(level, cost, 2, 1200 * 800);
+  assert.equal(third(4000, false).at(-1), 1);
+  assert.ok(third(12_000, false).includes(2), "a new screen also begins again with the short wait");
+});
