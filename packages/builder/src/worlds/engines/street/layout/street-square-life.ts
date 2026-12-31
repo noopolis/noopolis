@@ -4,8 +4,8 @@
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
 import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
-import { pointInRing, ringArea } from "./city-map-plane.ts";
-import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { ringArea } from "./city-map-plane.ts";
+import { openSquarePoint, type CrowdPlaceArea } from "./street-crowd-index.ts";
 import { squareSteps, type SquarePose } from "./street-square-apart.ts";
 export type { SquarePose, SquareActivity } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
@@ -60,7 +60,7 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
       const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
       const x = area.x + (nx + jx / cols) * 2 * w;
       const z = area.z + (nz + jz / rows) * 2 * d;
-      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || area.obstructed?.(x, z) || blocked?.(x, z)) continue;
+      if (!openSquarePoint(area, x, z, blocked)) continue;
       slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
     }
   }

@@ -72,6 +72,37 @@ describe("view-only crowd placement", () => {
     assert.deepEqual(walled.filter((_, i) => !inTheatre(...free[i]!)), free.filter(([x, z]) => !inTheatre(x, z)), "whoever stood free stays there");
   });
 
+  it("keeps the same walkers on the path when the square's box includes closed or obstructed ground", () => {
+    const path = [edge(0, 0, 60, 0)];
+    const box = { id: "garden", x: 30, y: 0.33, z: 8, halfW: 20, halfD: 10 };
+    const garden = { ...box, ring: [[10, -2], [50, -2], [50, 18], [10, 18], [10, 12.1], [22, 12.1], [22, 2.9], [10, 2.9]] as const,
+      closed: (x: number, z: number) => x > 41 && z > 3,
+      obstructed: (x: number, z: number) => x > 26 && x < 32 && z > 3 };
+    function positions(places: Parameters<typeof buildCrowdWalkIndex>[1]) {
+      const points = new Map<string, [number, number]>();
+      placeVisibleCrowd({
+        index: buildCrowdWalkIndex(path, places), bounds: [-10, 70, -20, 30], crowd: { at: {}, travelling: 200 },
+        recordedMoving: 0, seed: "garden", renderTick: 10, residentScale: 0.7,
+        emit: (at, _group, id) => points.set(id, [at[0]!, at[2]!]),
+      });
+      return points;
+    }
+    const open = positions([box]), mapped = positions([garden]);
+    const exclusions = [(x: number, z: number) => x < 22 && z > 2.9 && z < 12.1, garden.closed, garden.obstructed];
+    assert.deepEqual([...mapped.keys()], [...open.keys()]);
+    for (const excluded of exclusions) assert.ok([...open.values()].some(([x, z]) => excluded(x, z)));
+    let inside = 0;
+    for (const [id, [x, z]] of open) {
+      const point = mapped.get(id)!;
+      if (exclusions.some(excluded => excluded(x, z))) assert.ok(Math.abs(point[1]) <= 0.2, id);
+      else {
+        assert.deepEqual(point, [x, z]);
+        if (z > 3) inside++;
+      }
+    }
+    assert.ok(inside > 0);
+  });
+
   it("keeps walkers on already-visible streets stable when panning other streets into view", () => {
     const index = buildCrowdWalkIndex([edge(0, 0, 100, 0), edge(300, 0, 400, 0)], []);
     const capture = (bounds: readonly [number, number, number, number]) => {
