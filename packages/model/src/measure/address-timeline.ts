@@ -14,6 +14,11 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
   // The two rules can select different earlier lines for one later line.
   const links = new Map(repeatedWork.rows.map(r => [r.line, r.source]));
   return [
+    ...audit.conversation.futureSequences.rows.map(r => pair(r,
+      r.agents.join(", ") + " · future wording in " + r.turns.length + " consecutive turns · " + r.room
+      + " · " + r.turns.filter(t => t.opening).length + " agreement openings"
+      + " · " + r.shown.filter(x => x !== null).length + "/" + r.shown.length + " clear lines shown before the next speaker"
+      + " · " + r.attempts.length + " physical attempts by participants between turns, " + r.attempts.filter(a => !a.ok).length + " refused")),
     ...audit.actions.immediateRetries.refusals.map(r => pair(r,
       r.agent + " · same refusal · " + r.verb + " with unchanged arguments · events " + r.first + " and " + r.next)),
     ...repeatedWork.rows.map(r => work(r, "brief")),

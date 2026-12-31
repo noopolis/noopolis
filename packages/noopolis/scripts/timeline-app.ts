@@ -67,6 +67,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
       values: (s: Summary) => [s.continuity.immediateRetries.repeatedRefusals, s.continuity.immediateRetries.comparable] },
     { title: "Two personal offers", note: "Different people in the same room each mentioned doing the same job within five minutes. Of lines with an earlier action phrase from someone else. Check if they are helping, correcting or taking over.",
       values: (s: Summary) => [s.continuity.sharedWork.personal, s.continuity.sharedWork.opportunities] },
+    { title: "Future wording across three turns", note: "Adjacent English future or suggestion wording across two changes of speaker in the same room, up to 30 seconds apart. Triples can overlap. Search for future wording to read each sequence together.",
+      values: (s: Summary) => [s.continuity.futureSequences.triples, s.continuity.futureSequences.opportunities] },
     { title: "Repeated action phrases", note: "Same speaker, verb and more complete object within five minutes. Includes coordinated and joint plans. Pairs already listed under own future appear once. These patterns can overlap.",
       values: (s: Summary) => [s.continuity.workPhrase.matches, s.continuity.workPhrase.opportunities] },
     { title: "Lines from the busiest place", note: "Share of located spoken starts from the place with the most lines, including visitors and all its rooms. Select a minute to see counts by place. A busy household can be ordinary.",

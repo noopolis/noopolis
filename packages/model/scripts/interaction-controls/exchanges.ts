@@ -1,3 +1,4 @@
+import { futureCounts } from "../../src/measure/future-sequences.ts";
 import { sharedWorkCounts } from "../../src/measure/shared-work.ts";
 import { ownWorkCounts, type WorkRule } from "../../src/measure/repeated-work.ts";
 import { firstPersonCounts } from "../../src/measure/first-person-reuse.ts";
@@ -217,6 +218,33 @@ function testPairRepetition(lines: readonly ContextLine[]) {
   return { ...pairCounts(lines), joined: pairCounts(joinedContributions(lines)), cases, recovered, changedRoom, changedVoice, afterWindow, oneSide };
 }
 
+// Plant different jobs using the original rooms, speakers and onsets.
+// Change one condition at a time. Only the summary leaves this process.
+function testFutureSequences(lines: readonly ContextLine[]) {
+  const byRoom = new Map<string, ContextLine[]>();
+  let planted = 0, found = 0, wrongRoom = 0, oneSpeaker = 0, tooLate = 0, broken = 0;
+  for (const line of lines) {
+    const prior = byRoom.get(line.room) ?? [];
+    byRoom.set(line.room, [...prior.slice(-1), line]);
+    const [first, middle] = prior;
+    if (!first || !middle || first.speaker === middle.speaker || middle.speaker === line.speaker
+      || middle.start - first.start > 30 || line.start - middle.start > 30) continue;
+    const a = { ...first, text: "I’ll get the key." }, b = { ...middle, text: "Okay, we can carry this." };
+    const c = { ...line, text: "Let's leave together." };
+    planted++;
+    found += futureCounts([a, b, c]).triples;
+    wrongRoom += futureCounts([a, { ...b, room: b.room + "/other" }, c]).triples;
+    oneSpeaker += futureCounts([a, { ...b, speaker: a.speaker }, { ...c, speaker: a.speaker }]).triples;
+    tooLate += futureCounts([a, b, { ...c, start: b.start + 31 }]).triples;
+    broken += futureCounts([a, { ...b, text: "Okay, where?" }, c]).triples;
+  }
+  const raw = futureCounts(lines);
+  assert.equal(planted, raw.opportunities);
+  assert.equal(found, planted);
+  assert.equal(wrongRoom + oneSpeaker + tooLate + broken, 0);
+  return { raw, joined: futureCounts(joinedContributions(lines)), planted, found, wrongRoom, oneSpeaker, tooLate, broken };
+}
+
 function check(id: string, lines: readonly ContextLine[]) {
   const { changes, eligible, answerMatches, links } = repeatedExchanges(lines);
   let planted = 0, found = 0, swapped = 0, alsoFlagged = 0;
@@ -261,7 +289,7 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, sharedWork: otherFutures(lines), own: ownFutures(lines), actionPhrase: ownFutures(lines, "phrase"), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
+  return { id, visible, phrases, futureSequences: testFutureSequences(lines), sharedWork: otherFutures(lines), own: ownFutures(lines), actionPhrase: ownFutures(lines, "phrase"), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
     several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 

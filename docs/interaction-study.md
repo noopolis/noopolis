@@ -120,3 +120,9 @@ Give `first.txt` and `second.txt` to different readers. Keep the key private. As
 - [Later audits](interaction-audit.md) cover device custody, text drafts, handoffs, memory and parallel household activity. A preferred performance can still contain impossible actions.
 
 Keep hard contradictions visible. Keep plausible oddities in the review queue. Add a failing example and an innocent counterexample for every new instrument, then test it on an unseen recording before making a broader claim.
+
+### Read consecutive proposals
+
+In the [timeline](#inspect-one-recording), search for `future wording` to see a sequence of three or more adjacent located turns with that wording. Each change of speaker takes place in the same recorded room within 30 seconds. The [reader](../packages/model/src/measure/future-sequences.ts) counts a few common English forms including “I'll”, “we can” and “let’s”. It separately counts conventional openings such as “Okay” and “Sounds good”. Quoting someone or talking about ability also qualifies. It misses proposals in other languages and many English paraphrases.
+
+The numerator counts overlapping groups of three. An uninterrupted run of five contributes three groups and one review entry. Read the wording, the number of earlier lines shown in full before the next person spoke, and any explicit use, hand, take, move or leave requests by participants between the first and last spoken starts. A command can concern a different job. A tie in onset time does not establish that the second person heard the first. Check the rest of the recording for what happened next. Missing locations and silent participation are outside this comparison.

@@ -227,7 +227,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     sharedWording: sharedEvidence(trace, prompts), speechOverlap: speechOverlap(spoken, wakeByLine),
     repeatedWork: repeatedWork(trace, prompts),
-    repeatedPairs: pairedEvidence(trace, prompts), repeatedPhrases: repeatedPhrases(trace, prompts), ...speechContinuity(trace, linkedInputs), reciprocal: reciprocalTurns(trace),
+    ...pairedEvidence(trace, prompts), repeatedPhrases: repeatedPhrases(trace, prompts), ...speechContinuity(trace, linkedInputs), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
     words: summarizeTiming(spoken.map(s => s.words)), resolutionSec: trace.simSecondsPerTick ?? null, endsRecorded: timed.filter(s => s.endSec !== undefined).length,
     onsetSec: summarizeTiming(switches.map(s => s.onset)), signedGapSec: summarizeTiming(signed),

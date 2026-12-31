@@ -1,3 +1,4 @@
+import { futureSequences } from "./future-sequences.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 import type { ContextLine } from "./reply-pairs.ts";
@@ -70,10 +71,11 @@ export function pairedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof 
     return prompts.rows.find(r => r.status === "verified" && r.line === from.line && r.agent === to.agent &&
       (r.t < to.t || (r.t === to.t && to.seq !== undefined && r.seq !== undefined && r.seq < to.seq)))?.clock ?? null;
   };
-  return { ...counts, lines: lines.length, unlocated: speech.length - lines.length, joined: pairCounts(joinedContributions(lines)),
+  const repeatedPairs = { ...counts, lines: lines.length, unlocated: speech.length - lines.length, joined: pairCounts(joinedContributions(lines)),
     rows: rows.map(({ first: { s: a }, second: { s: b }, again: { s: c }, reply: { s: d }, gap, exact }) => {
       const cues = [shown(a, b), shown(b, c), shown(c, d)];
       return { earlier: a.t, t: c.t, agent: a.agent, other: b.agent, first: a.clock, second: b.clock, clock: c.clock, reply: d.clock,
         gap, exact, cues, allShown: cues.every(v => v !== null) };
     }) };
+  return { repeatedPairs, futureSequences: futureSequences(trace, lines, shown) };
 }

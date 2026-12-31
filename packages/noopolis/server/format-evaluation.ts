@@ -102,6 +102,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       return `    ${b.item} ${b.note} — ${last?.clock} ${last?.kind} at ${last?.place}, ${b.observedAfterSec}s to cutoff`;
     }),
     ...review.drinkReadiness.slice(0, 8).map(r => `    ${r.clock} ${r.agent} · ${r.drink} ${r.wording} · preparation ${r.preparation} · ${r.observedBeforeSec}s observed before line`),
+    `  Future wording in three consecutive turns ${conversation.futureSequences.summary.triples}/${conversation.futureSequences.summary.opportunities} local triples · ${conversation.futureSequences.summary.runs} sequences`,
     `  Both people reused wording ${conversation.repeatedPairs.rows.length}/${conversation.repeatedPairs.opportunities} opportunities · ${conversation.repeatedPairs.rows.filter(r => r.allShown).length} with three clear lines shown in time · ${conversation.repeatedPairs.unlocated} lines outside room or time coverage`,
     `  Same speaker reused six words within five minutes ${conversation.repeatedPhrases.rows.length}/${conversation.repeatedPhrases.opportunities} with earlier opportunity · ${conversation.repeatedPhrases.eligible}/${conversation.repeatedPhrases.lines} lines long enough`,
     ...(review.namedListeners.forms.length ? [`  Spoken address for review ${review.namedListeners.forms.length}/${review.namedListeners.spoken} lines`] : []),
