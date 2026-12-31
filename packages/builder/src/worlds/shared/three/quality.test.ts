@@ -82,7 +82,7 @@ test("an on-demand scene keeps full resolution when its draws reach the next dis
 });
 
 /** A street view drawn on a machine that needs `cost` milliseconds a picture at a ratio, and whether an older city stood in. */
-function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number | readonly [ms: number, stood: boolean], density = 2, h = 982) {
+function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number | readonly [ms: number, stood: boolean], density = 2, h = 982, scale = 1) {
   vi.useFakeTimers();
   vi.stubGlobal("navigator", { webdriver: true });
   vi.stubGlobal("location", { search: "" });
@@ -97,7 +97,7 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
   });
   t.onTestFinished(() => { abort.abort(); pinLook(null); pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); });
   const ratio = streetPixelRatio(repaint, abort.signal);
-  const view = () => ({ w: 1512, h, scale: 1, ox: x, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] }) as const;
+  const view = () => ({ w: 1512, h, scale, ox: x, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] }) as const;
   const draw = (ms: number, moves: boolean): number[] => {
     const seen: number[] = [];
     for (const end = stamp() + ms; stamp() < end;) {
@@ -267,10 +267,10 @@ test("a stall in a heavy running city is no pause: it does not turn sharp for it
 });
 
 test("what one city learned about a slow machine ends with it", t => {
-  const slow = streetMachine(t, ratio => ratio > 1 ? 60 : 16);
+  const STREET = 16, slow = streetMachine(t, ratio => ratio > 1 ? 60 : 16, 2, 982, STREET);
   for (let i = 0; i < 40; i++) { slow.draw(40_000, false); slow.draw(2000, true); }
   slow.abort.abort();
-  const next = streetMachine(t, () => 16);
+  const next = streetMachine(t, () => 16, 2, 982, STREET);
   assert.deepEqual([...new Set(next.draw(3000, false))], [2], "the next city is sharp at rest");
   assert.deepEqual([...new Set(next.draw(2000, true))], [2], "and in motion once it has shown that it can");
 });

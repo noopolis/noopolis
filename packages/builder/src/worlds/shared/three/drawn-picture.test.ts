@@ -188,6 +188,14 @@ test("what is too slow over the whole city says nothing about a street, and is r
   drag(); assert.equal(draw(true).ratio, 1);
 });
 
+test("whole pictures in time at rest let a street move sharp, and not the whole city", () => {
+  const { display, street } = page(), { draw, drag, zoom } = street(926), stop = (): void => { for (let i = 0; i < 100; i++) { draw(true); display(); } };
+  stop(); drag();
+  assert.equal(draw(true).ratio, 1, "the city");
+  zoom(16); stop(); drag();
+  assert.equal(draw(true).ratio, 2, "a street");
+});
+
 test("an older city that stood in before the window changed its size leaves the new one sharp, and its pause gets one whole picture", () => {
   const { display, street } = page(), { draw, repaint, resize } = street();
   for (let i = 0; i < 4; i++) { draw(); display(); }

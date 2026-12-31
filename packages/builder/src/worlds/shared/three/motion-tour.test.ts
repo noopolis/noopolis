@@ -2,7 +2,7 @@
 // played again with a clock of its own. A letter is one picture, the display frames until the next one was ready (base 36).
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { MotionLevel } from "./motion-level.ts";
+import { MotionLevel, WIDE } from "./motion-level.ts";
 
 const FRAME = 1000 / 60, AREA = 1512 * 926;
 /** Frames of the full sharpness, and of one sample for each CSS pixel, in that part of the tour. */
@@ -11,19 +11,21 @@ const NEARER = { sharp: "1122112211121111121111111111111111111211112112111112112
 const NEAR = { sharp: "11112111111121111111111111111111111111111111111211111111121111111112111111111211111111111111211111111111111111111111111111111121111111111211111121111112111111111111111111111111111111121111111111111111112111111111211111111211111111211111111211111111111", soft: "1121111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111" };
 /** Here a tile was uploaded: 167 and 83 milliseconds, once. */
 const UPLOAD = { ...NEARER, sharp: "12111111211111112111111112a115111111113111111111121111111111111111111121111111111112111111111121111111121113111111121111" };
+/** The whole city once its draws were lighter: two dragged tours. A quarter to a third of the sharp frames are late. */
+const LIGHTER = { ...FAR, sharp: "111112222211111111111111211121211212112221111111211211212112212111111111112112112121121111111111111121121211212111111111111112112121121121121111111111112121121121212111111121211211212112111111121121121121121213" + "1111112111111212212221122111112112121221111121112121212212121111111111212121212212212121111211121221212212111111111212122121211111121212121212212122121111112212121221212" };
 const costAt = (scale: number): typeof FAR => scale < 6 ? FAR : scale < 24 ? NEARER : NEAR;
 
-interface Part { ms: number; to?: number; rest?: boolean; frames?: typeof FAR }
+interface Part { ms: number; to?: number; rest?: boolean; whole?: boolean; frames?: typeof FAR }
 interface Seen { sharp: number; far: number; gaps: number[]; ratios: number[] }
 
 function tour(cost = costAt, level = new MotionLevel()) {
   let now = 0, scale = 3.41, n = 0;
-  /** `to`: the wheel turns until that scale. Over the whole city seven of eight pictures at rest are an older one (still-layer.ts). */
-  return ({ ms, to = scale, rest = false, frames }: Part): Seen => {
+  /** `to`: the wheel turns until that scale. Over the whole city seven of eight pictures at rest are an older one (still-layer.ts), unless it is drawn `whole`. */
+  return ({ ms, to = scale, rest = false, whole = false, frames }: Part): Seen => {
     const seen: Seen = { sharp: 0, far: 0, gaps: [], ratios: [] }, begun = now, from = scale;
     for (; now < begun + ms; n++) {
       scale = from * (to / from) ** Math.min(1, (now - begun + FRAME) / ms);
-      const ratio = level.ratio(!rest, 2, AREA, 1, true, scale), frame = level.frame(!rest), far = scale < 6, kept = rest && far;
+      const ratio = level.ratio(!rest, 2, AREA, 1, true, scale, 1512 / scale > WIDE), frame = level.frame(!rest), far = scale < 6, kept = rest && far && !whole;
       const part = frames ?? cost(scale), line = ratio === 2 ? part.sharp : part.soft, gap = (kept ? 1 : parseInt(line[n % line.length]!, 36)) * FRAME;
       seen.gaps.push(gap); seen.ratios.push(ratio);
       if (ratio === 2) { seen.sharp += gap; if (far) seen.far += gap; }
@@ -78,4 +80,19 @@ test("a machine whose sharp street is late too moves soft there", () => {
   const slower = (line: string): string => [...line].map((frame) => Math.ceil(parseInt(frame, 36) * 1.6).toString(36)).join(""), play = tour(() => ({ ...NEARER, sharp: slower(NEARER.sharp) }));
   play({ ms: 1500, to: 11.95 });
   for (let i = 0; i < 5; i++) { play({ ms: 4000, rest: true }); assert.equal(play({ ms: 3000 }).sharp, 0); }
+});
+
+test("a city drawn whole while it opens does not count as one that moves in time", () => {
+  const play = tour((scale) => scale < 6 ? LIGHTER : NEAR);
+  play({ ms: 4000, rest: true, whole: true });
+  assert.equal(share(play({ ms: 1500 })), 0, "a drag while it opens");
+  play({ ms: 2000, rest: true, whole: true }); play({ ms: 6000, rest: true });
+  assert.equal(share(play({ ms: 4500 })), 0, "a drag later on");
+  play({ ms: 3000, rest: true });
+  const wheel = play({ ms: 2400, to: 11.95 });
+  assert.equal(wheel.far, 0, "the first turn of the wheel");
+  assert.ok(changes(wheel) <= 1);
+  play({ ms: 3000, rest: true }); play({ ms: 3450, to: 3.51 }); play({ ms: 800, rest: true });
+  const again = play({ ms: 4500, frames: { ...LIGHTER, sharp: LIGHTER.sharp.slice(207) } });
+  assert.ok(share(again) <= 40 && changes(again) <= 1, `the city again: ${share(again)}% sharp, ${changes(again)} changes`);
 });

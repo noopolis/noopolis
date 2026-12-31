@@ -8,7 +8,7 @@ import {
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
-import { CameraMotion, mayKeep, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
+import { CameraMotion, mayKeep, MotionLevel, REST_MS, WIDE, type FrameLevel } from "./motion-level.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
 
@@ -245,8 +245,8 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
   watchDensity();
   return view => {
     if (qualityChoice() !== "auto") return renderRatio();
-    const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
-    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed", groundScale(view));
+    const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now()), scale = groundScale(view);
+    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed", scale, view.w / scale > WIDE);
     // Until it is painted, the canvas still shows the last one.
     const picture = shown = asked = { ...motion.frame(moving), of: motion, fits: mayKeep(native ** 2 * view.w * view.h), stood: !!shown?.stood };
     clearTimeout(settle);
