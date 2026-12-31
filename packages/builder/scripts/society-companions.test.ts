@@ -266,7 +266,7 @@ describe("setting out as a group", () => {
     expect(new Map(gone)).toEqual(new Map([["diego", undefined], ["lucia", ["alma"]], ["alma", ["lucia"]]]));
   });
 
-  it("waits for all three, then sends them off at once, each with the other two", () => {
+  it("launches a connected trio together without inventing a request between the guests", () => {
     const { go, gone, sync, wakes, world } = block();
     const held = go("lucia", ["diego", "alma"], 100);
     expect(holdNote(held, DIA.name, world.nameOf)).toBe("You wait a moment at the door for Diego Ruiz and Alma Ruiz, then head to Día supermarket.");
@@ -276,7 +276,7 @@ describe("setting out as a group", () => {
     sync.onTurnDone("diego", undefined);
     expect(gone).toEqual([]);
     expect(go("alma", ["lucia"], 108)).toMatchObject({ held: false, synced: true });
-    expect(gone).toEqual([["lucia", ["alma", "diego"]], ["diego", ["alma", "lucia"]], ["alma", ["diego", "lucia"]]]);
+    expect(gone).toEqual([["lucia", ["alma", "diego"]], ["diego", ["lucia"]], ["alma", ["lucia"]]]);
     expect(world.record.filter((entry) => entry.kind === "companion-sync")).toEqual([expect.objectContaining({ agents: ["lucia", "diego", "alma"], to: "dia-market" })]);
   });
 
@@ -288,7 +288,7 @@ describe("setting out as a group", () => {
     expect(wakes.map((why) => why.split(":")[0])).toEqual(["diego", "alma", "mara"]);
     go("mara", "alma", 120);
     expect(gone.map(([id]) => id).sort()).toEqual(["alma", "diego", "lucia", "mara"]);
-    for (const [id, withIds] of gone) expect(withIds).toEqual(Object.keys(PEOPLE).filter((other) => other !== id));
+    expect(Object.fromEntries(gone)).toEqual({ lucia: ["diego"], diego: ["alma", "lucia", "mara"], alma: ["diego", "lucia", "mara"], mara: ["alma"] });
   });
 
   it("goes with whoever came when one declines, runs out of time or is no longer waited for", () => {
@@ -322,10 +322,10 @@ describe("setting out as a group", () => {
     go("diego", "lucia", 103);
     expect(gone).toEqual([]);
     go("mara", "lucia", 106);
-    expect(gone).toEqual([["lucia", ["diego", "mara"]], ["mara", ["diego", "lucia"]]]);
+    expect(gone).toEqual([["lucia", ["diego", "mara"]], ["mara", ["lucia"]]]);
     for (const id of ["lucia", "mara"]) where[id] = { moving: true, from: "f5", to: "dia-market", y: 4.2 };
     sync.flush(115);
-    expect(gone.at(-1)).toEqual(["diego", ["lucia", "mara"]]);
+    expect(gone.at(-1)).toEqual(["diego", ["lucia"]]);
 
     const down = block({ lucia: { place: "f5", moving: false, y: 7.2 }, diego: { place: "f2", moving: false, y: 3.4 }, alma: { place: "f2", moving: false, y: 3.4 } });
     expect(down.go("lucia", ["diego", "alma"], 100).held).toBe(false);
@@ -334,11 +334,11 @@ describe("setting out as a group", () => {
     expect(wakes).toHaveLength(2);
   });
 
-  it("keeps an already-walking companion in with when a waiting pair departs", () => {
+  it("only names the walker ahead for the person who asked to follow", () => {
     const { go, gone } = block({ alma: { moving: true, from: "f2", to: "dia-market" } });
     go("lucia", "diego", 100);
     go("diego", ["lucia", "alma"], 104);
-    expect(new Map(gone)).toEqual(new Map([["lucia", ["alma", "diego"]], ["diego", ["alma", "lucia"]]]));
+    expect(new Map(gone)).toEqual(new Map([["lucia", ["diego"]], ["diego", ["alma", "lucia"]]]));
   });
 });
 
