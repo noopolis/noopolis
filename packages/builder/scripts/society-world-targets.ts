@@ -44,6 +44,7 @@ export function entranceItems(places: readonly (TargetPlace & { kind: string })[
 
 export interface TargetsInput {
   checked?: ReadonlySet<string>;
+  sent?: ReadonlyMap<string, ReadonlySet<number>>;
   approaching?: boolean;
   shelf?: import("./society-pantry.ts").PantryShelf | undefined;
   id: string;
@@ -71,7 +72,13 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
     return handle && other.id !== id ? ["@" + handle] : [];
   });
   const everyone = contacts.slice(0, 8);
-  const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));
+  const sent = new Set<string>();
+  for (const [party, amounts] of input.sent ?? []) {
+    const name = handles.get(party);
+    if (name) for (const amount of amounts) sent.add("transfer " + amount + " to @" + name);
+  }
+  const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap(action =>
+    actionChoices(action.name, everyone).filter(choice => !sent.has(choice)));
   for (const thing of things) {
     const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as TargetPlace)));
     if (open.length) byThing[thing.label] = open;

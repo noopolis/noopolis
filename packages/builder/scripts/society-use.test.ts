@@ -189,6 +189,30 @@ describe("banking in a run", () => {
     expect(options("phone")).toContain("check balance");
   });
 
+  it("posts a given transfer only once in one decision, including retries under a different name", () => {
+    const { world, use, woken } = town({ balance: 200 });
+    const menu = () => world.targets("ana").dependent?.["use.action"]?.options["phone"];
+    world.log("wake", { agent: "ana" });
+    expect(use("phone", "transfer 50 to @max")).toBe("Done: transfer 50 to Max Weber.");
+    expect(menu()).not.toContain("transfer 50 to @max");
+    expect(menu()).toContain("transfer 20 to @max");
+    expect(use("phone", "check balance")).toContain("holds 150");
+    world.log("wake", { agent: "max" });
+    expect(use("phone", "transfer 50 to Max Weber")).toContain("already sent");
+    expect(world.accounts.get("max")?.balance).toBe(50);
+    expect(world.record.filter(e => e.kind === "bank")).toHaveLength(1);
+    expect(woken.filter(note => note.includes("sent you"))).toHaveLength(1);
+    expect(use("phone", "transfer 20 to @max")).toContain("Done:");
+    expect(use("phone", "transfer 50 to @max")).toContain("already sent");
+    world.log("decided", { agent: "ana" });
+    world.log("wake", { agent: "ana" });
+    expect(menu()).toContain("transfer 50 to @max");
+    expect(use("phone", "transfer 50 to @max")).toContain("Done:");
+    expect(world.accounts.get("max")?.balance).toBe(120);
+    expect(world.accounts.get("ana")?.balance).toBe(80);
+    expect(replayAccounts(world.opening, world.record)).toEqual(world.accounts);
+  });
+
   it("banks by phone anywhere: balance, a transfer to a person and paying off the card", () => {
     const { world, where, use, woken } = town();
     where["ana"] = { moving: true, to: "cafe" };

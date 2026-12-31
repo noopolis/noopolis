@@ -1,3 +1,4 @@
+import { sentThisDecision } from "./society-choice-history.ts";
 import { reservationMark } from "./society-shop-checkout.ts";
 // Using a thing (TOOLS_DESIGN.md section 2, docs/banking.md): the one generic `use` every body goes through. An LLM
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
@@ -217,6 +218,9 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
     if (!party || party === agentId) return refused("Nobody called " + (match.person ?? "that") + " to pay in this city.");
     other = world.accounts.get(party);
     if (!other) return refused(world.nameOf(party) + " has no bank account.");
+    if (move.from === "account" && action.name === "transfer {amount} to {person}"
+      && sentThisDecision(world.record, agentId, world.currentTick() ?? 0).get(party)?.has(sum))
+      return refused("You already sent " + sum + " to " + world.nameOf(party) + " in this decision. No second transfer was made.");
   } else if (move.to === "place") {
     if (!placeId) return refused("Pay at a place that takes cards.");
     party = tillOf(placeId);

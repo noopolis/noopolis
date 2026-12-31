@@ -18,6 +18,27 @@ export function checkedBalances(record: readonly WorldEntry[], id: string, tick:
   return checked;
 }
 
+/** An exact retry in an open decision is still the same instruction.
+ * Match the posted recipient id and amount, even if the request used a
+ * different name. Standalone payments and later decisions stay separate. */
+export function sentThisDecision(record: readonly WorldEntry[], id: string, tick: number) {
+  const sent = new Map<string, Set<number>>();
+  for (let i = record.length - 1; i >= 0; i--) {
+    const e = record[i];
+    if (!e || e.tick !== tick || e.kind === "session") break;
+    if (e.agent !== id) continue;
+    if (e.kind === "wake") return sent;
+    if (e.kind === "decided") break;
+    if (e.kind !== "bank" || e.to !== "person" || e.from !== "account" || typeof e.party !== "string"
+      || typeof e.sum !== "number" || typeof e.action !== "string" || !/^transfer \d+ to /iu.test(e.action)) continue;
+    const sums = sent.get(e.party) ?? new Set<number>();
+    sums.add(e.sum);
+    sent.set(e.party, sums);
+  }
+  sent.clear();
+  return sent;
+}
+
 const listed = (field?: string[]) => field?.filter(s => s !== "none") ?? [];
 
 /** An item already extended to one person can still be offered to

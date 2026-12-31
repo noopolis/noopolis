@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { decisionSchema, decisionTools, guidedDecision, readDecision, type DecisionTargets } from "./chat-decision.ts";
-import { addShelfChoices, checkedBalances, openHandChoices } from "./society-choice-history.ts";
+import { addShelfChoices, checkedBalances, openHandChoices, sentThisDecision } from "./society-choice-history.ts";
 import { shopFixture } from "./society-shop-fixture.ts";
 import type { Offer, WorldEntry } from "./society-world-types.ts";
 
@@ -104,4 +104,15 @@ test("the schema and parser offer exactly the available item and destination pai
         expect(allowed(targets, item, to)).toBe(valid.has(item + " " + to));
     }
   }
+});
+
+test("only a posted account transfer in the same open decision suppresses its exact retry", () => {
+  const wake: WorldEntry = { minute: 0, time: "00:00", tick: 5, kind: "wake", agent: "a" };
+  const entry = { ...wake, kind: "bank", party: "b", from: "account", to: "person", sum: 10, action: "transfer 10 to Bob" };
+  const sent = (...rows: WorldEntry[]) => sentThisDecision(rows, "a", 5);
+  expect(sent(wake, entry, { ...entry, party: "c" }, { ...wake, agent: "c" })).toEqual(new Map([["b", new Set([10])], ["c", new Set([10])]]));
+  for (const boundary of ["wake", "session", "decided"]) expect(sent(wake, entry, { ...wake, kind: boundary }).size).toBe(0);
+  for (const patch of [{ tick: 4 }, { agent: "b" }, { action: "wage" }, { from: "cash" }, { kind: "verb" }])
+    expect(sent(wake, { ...entry, ...patch }).size).toBe(0);
+  expect(sent(entry).size).toBe(0);
 });
