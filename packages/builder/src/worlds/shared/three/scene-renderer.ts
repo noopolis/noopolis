@@ -215,7 +215,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const venue = frame.backdrop?.venue ? venues ??= frame.backdrop.venue.open(renderer) : null;
       if (frame.backdrop) for (const tile of frame.backdrop.released) dropTile(tile);
       if (venue?.hold(frame.view)) return;
-      if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
+      if (!surface.resize(frame.view.w, frame.view.h, frame.ratio, renderLook() === "detailed")) return;
       if (renderer.info.autoReset === false) renderer.info.reset();
       noteFrame();
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
@@ -229,7 +229,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.roomWith(frame.layers);
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
-      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
+      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky, surface.share);
       far.begin(frame); bodies.begin(); people.begin(detailedLook || (!isPixel && (cel || cinematicLighting()))); sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;

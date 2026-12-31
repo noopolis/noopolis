@@ -5,14 +5,14 @@
 import {
   AdditiveBlending, BufferGeometry, DepthStencilFormat, DepthTexture, Float32BufferAttribute, GLSL3,
   HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
-  Scene, UnsignedByteType, UnsignedInt248Type, WebGLRenderTarget,
+  Scene, UnsignedByteType, UnsignedInt248Type, Vector2, WebGLRenderTarget,
   type Texture, type WebGLRenderer,
 } from "three";
 import { DAYLIGHT_SHADE, dot, drawnFar } from "../layout/index.ts";
 import { AutoExposurePass, type ExposureContext } from "./auto-exposure.ts";
 import {
   AO_BLUR_FRAGMENT_SHADER, AO_FRAGMENT_SHADER, BRIGHT_FRAGMENT_SHADER, DOWN_FRAGMENT_SHADER,
-  POST_VERTEX_SHADER, TONE_FRAGMENT_SHADER, UP_FRAGMENT_SHADER,
+  POST_VERTEX_SHADER, SPREAD_FRAGMENT_SHADER, TONE_FRAGMENT_SHADER, UP_FRAGMENT_SHADER,
 } from "./detailed-post-shaders.ts";
 
 function passMaterial(
@@ -54,6 +54,7 @@ export class DetailedPostPass {
   private readonly downMat: RawShaderMaterial;
   private readonly upMat: RawShaderMaterial;
   private readonly toneMat: RawShaderMaterial;
+  private readonly spreadMat = passMaterial(SPREAD_FRAGMENT_SHADER, { tSrc: { value: null as Texture | null } });
   private readonly autoExposure: AutoExposurePass;
 
   private sceneRT: WebGLRenderTarget | null = null;
@@ -61,6 +62,9 @@ export class DetailedPostPass {
   private aoRT: WebGLRenderTarget | null = null;
   private aoRT2: WebGLRenderTarget | null = null;
   private bloomRT: WebGLRenderTarget[] = [];
+  /** The finished picture while it is smaller than the canvas, which keeps its size. */
+  private smallRT: WebGLRenderTarget | null = null;
+  private readonly canvas = new Vector2();
   private width = 0;
   private height = 0;
 
@@ -218,15 +222,21 @@ export class DetailedPostPass {
     tu["uDay"]!.value = Math.max(0, 1 - nightGlow);
     tu["uEvening"]!.value = exposure?.evening ?? 0;
     tu["uMarked"]!.value = marked;
+    const smaller = this.renderer.getDrawingBufferSize(this.canvas).x > this.width + 1;
+    if (smaller) {
+      this.smallRT ??= new WebGLRenderTarget(this.width, this.height, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+      this.drawPass(this.toneMat, this.smallRT);
+      this.spreadMat.uniforms["tSrc"]!.value = this.smallRT.texture;
+    }
     this.renderer.setRenderTarget(null);
     this.renderer.clear(true, true, true);
-    this.fsMesh.material = this.toneMat;
+    this.fsMesh.material = smaller ? this.spreadMat : this.toneMat;
     this.renderer.render(this.fsScene, this.fsCam);
   }
 
   /** Materials used by the post-process passes, for async shader compilation during mount. */
   materials(): readonly RawShaderMaterial[] {
-    return [this.aoMat, this.aoBlurMat, this.brightMat, this.downMat, this.upMat, this.toneMat, ...this.autoExposure.materials()];
+    return [this.aoMat, this.aoBlurMat, this.brightMat, this.downMat, this.upMat, this.toneMat, this.spreadMat, ...this.autoExposure.materials()];
   }
 
   dispose(): void {
@@ -240,6 +250,7 @@ export class DetailedPostPass {
     this.downMat.dispose();
     this.upMat.dispose();
     this.toneMat.dispose();
+    this.spreadMat.dispose();
   }
 
   private drawPass(material: RawShaderMaterial, target: WebGLRenderTarget): void {
@@ -291,6 +302,8 @@ export class DetailedPostPass {
     this.aoRT?.dispose();
     this.aoRT2?.dispose();
     for (const rt of this.bloomRT) rt.dispose();
+    this.smallRT?.dispose();
+    this.smallRT = null;
     this.depthTex = null;
     this.sceneRT = null;
     this.aoRT = null;

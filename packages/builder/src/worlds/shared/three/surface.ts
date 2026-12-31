@@ -11,7 +11,11 @@ export interface Surface {
   readonly renderer: WebGLRenderer;
   // Matches the drawing buffer to the canvas size in CSS pixels at a pixel ratio (by default the device's, capped
   // by the display tier and scaled by dynamic resolution); false when there is nothing to draw on.
-  resize(width: number, height: number, ratio?: number): boolean;
+  // With `hold` a smaller ratio leaves the canvas as it is, and the caller lays its smaller picture on it: setting the
+  // size waits until the GPU has drawn all it was given, which shows as a pause in the middle of a gesture.
+  resize(width: number, height: number, ratio?: number, hold?: boolean): boolean;
+  // The width of the picture asked for as a share of the canvas: 1, less while a larger canvas is held.
+  readonly share: number;
   // What is still on the GPU; after dispose, what the scenes failed to hand back.
   memory(): GpuMemory;
   // Disposes the given scenes' geometries and materials, then the renderer and its context.
@@ -75,20 +79,23 @@ export function createSurface(canvas: HTMLCanvasElement, smooth = true): Surface
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
   if (measuringZoom()) renderer.info.autoReset = false;
-  let size = "", released: GpuMemory | null = null;
+  let size = "", canvasRatio = 0, share = 1, released: GpuMemory | null = null;
   const held = (): GpuMemory => ({
     geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
     ...(!renderer.info.autoReset && { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   });
   return {
     renderer,
-    resize(width, height, ratio = renderRatio()) {
+    get share() { return share; },
+    resize(width, height, ratio = renderRatio(), hold = false) {
       if (!width || !height) return false;
-      const key = width + "/" + height + "/" + ratio;
-      if (key !== size) {
+      const key = width + "/" + height;
+      if (key !== size || (hold ? ratio > canvasRatio : ratio !== canvasRatio)) {
         size = key;
+        canvasRatio = ratio;
         renderer.setDrawingBufferSize(width, height, ratio);
       }
+      share = ratio / canvasRatio;
       return true;
     },
     memory: () => released ?? held(),

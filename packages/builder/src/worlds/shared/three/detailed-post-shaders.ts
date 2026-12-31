@@ -14,6 +14,13 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
+/** Lays a finished picture on a larger canvas. */
+export const SPREAD_FRAGMENT_SHADER = `precision highp float;
+in vec2 vUv;
+uniform sampler2D tSrc;
+out vec4 fragColor;
+void main() { fragColor = texture(tSrc, vUv); }`;
+
 export const AO_FRAGMENT_SHADER = `precision highp float;
 uniform highp sampler2D tDepth;
 uniform vec2 uViewSpan;
