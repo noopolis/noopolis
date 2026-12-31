@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { parseRunArgs } from "../bin/noopolis.ts";
 import { objectRow, offlineEndpoint, recordedEndpoint } from "./recorded-endpoint.ts";
+import { decisionOffers } from "./decision-offers.ts";
 import { decisionSample } from "./decision-sample.ts";
 import { checkReplay, replaySource } from "./replay-check.ts";
 
@@ -24,11 +25,12 @@ async function runner(root: string | undefined) {
 async function replay() {
   const string = { type: "string" } as const;
   const { positionals: [run, target, ...extra], values } = parseArgs({ allowPositionals: true, options: {
-    sample: { type: "boolean" }, "engine-root": string, ticks: string, "start-minute": string, "beat-ticks": string, "llm-agents": string, "history-wakes": string, "council-mode": string,
+    offers: { type: "boolean" }, destination: string, sample: { type: "boolean" }, "engine-root": string, ticks: string, "start-minute": string, "beat-ticks": string, "llm-agents": string, "history-wakes": string, "council-mode": string,
     "mind-preset": string, psyche: string, deliberation: string, "sim-latency-ms": string,
   } });
-  if (!run || !target || extra.length) throw Error("Usage: pnpm eval:replay RUN PROJECT [--ticks N] [--sample] [--engine-root CHECKOUT] [original mind and clock options]");
-  const { "engine-root": engine, sample, ...settings } = values;
+  if (!run || !target || extra.length) throw Error("Usage: pnpm eval:replay RUN PROJECT [--ticks N] [--sample] [--offers [--destination ROOM]] [--engine-root CHECKOUT] [original mind and clock options]");
+  const { "engine-root": engine, offers, destination, sample, ...settings } = values;
+  if (destination !== undefined && (!offers || !destination.trim())) throw Error("Use --destination ROOM with --offers.");
   const args = parseRunArgs([target, "--structured-actions", "--endpoint", offlineEndpoint, "--model", "replay",
     ...Object.entries(settings).flatMap(([k, v]) => ["--" + k, v])]);
   const source = await replaySource(run, args.ticks);
@@ -45,6 +47,7 @@ async function replay() {
     const decisions = endpoint.verify();
     const evidence = await checkReplay(source, outDir);
     return { ...evidence, ...decisions,
+      ...(offers && { offers: decisionOffers(source.worldEvents, source.step, source.ticks, endpoint.choices(), destination) }),
       ...(sample && { selection: decisionSample(source.worldEvents, source.step, source.ticks, endpoint.candidates()) }) };
   } catch (err) {
     throw endpoint.error() ?? err;

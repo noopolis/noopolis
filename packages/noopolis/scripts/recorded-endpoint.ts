@@ -1,5 +1,6 @@
 // Offline response source for one structured run. Every request consumes
 // exactly one recorded command. Never infer a missing round from its neighbors.
+import { listedChoices } from "./decision-offers.ts";
 import { structuredActionSeed } from "@noopolis/builder/society";
 
 export const offlineEndpoint = "http://127.0.0.1:1/v1";
@@ -21,7 +22,7 @@ function commands(events: readonly Record<string, unknown>[], seed: string) {
   });
 }
 
-type Command = ReturnType<typeof commands>[number];
+export type Command = ReturnType<typeof commands>[number];
 
 function priorSpeech(message: unknown) {
   if (!objectRow(message) || message.role !== "assistant" || typeof message.content !== "string") return false;
@@ -37,6 +38,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
   if (!order.length) throw Error("No structured commands in this interval.");
   const waiting = new Map(order.map(c => [c.request, c]));
   const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
+  const menus = new Map<number, ReturnType<typeof listedChoices>>();
   const seen: { index: number; priorSpeech: boolean }[] = [];
   let next = 0, failure: Error | undefined, timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -93,6 +95,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
     const command = waiting.get(body.seed);
     if (!command) throw cancel(Error("Unmatched decision after " + next + " delivered commands. No missing response was supplied."));
     waiting.delete(body.seed);
+    menus.set(command.index, listedChoices(body.response_format.json_schema.schema));
     seen.push({ index: command.index, priorSpeech: body.messages.some(priorSpeech) });
     return response(command);
   };
@@ -109,5 +112,9 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
     return order.filter(c => prior.has(c.index) && !(c.action.name === "say" && c.action.arguments.on))
       .map(({ index, agent, tick, request, action }) => ({ index, agent, tick, request, verb: action.name }));
   }
-  return { send, verify, candidates, error: () => failure, close: () => { cancel(Error("Replay closed.")); } };
+  function choices() {
+    verify();
+    return order.map(c => ({ ...c, menu: menus.get(c.index) ?? null }));
+  }
+  return { send, verify, candidates, choices, error: () => failure, close: () => { cancel(Error("Replay closed.")); } };
 }
