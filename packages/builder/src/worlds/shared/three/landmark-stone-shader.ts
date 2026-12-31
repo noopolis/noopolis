@@ -7,7 +7,7 @@ import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { ornamentChunk, ornamentSlot } from "./landmark-ornament.ts";
-import { portraitMaps, portraitSample } from "./landmark-portraits.ts";
+import { castFade, gableFade, portraitMaps, portraitSample } from "./landmark-portraits.ts";
 import { porticoChunk } from "./landmark-portico.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -247,8 +247,9 @@ float floodAt(float h){
   return light;
 }
 void main(){
+  bool hall=floodBands[1].x<25.,gf=vKind.x==RELIEF&&vKind.y==(hall?255:248);
   if(vKind.z<255){
-    float farPart=smoothstep(26.,30.,length(castEye-vOwn));
+    vec2 fade=gf?vec2(${gableFade}):vec2(${castFade}); float farPart=smoothstep(fade.x,fade.y,length(castEye-vOwn));
     float sampleAt=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
     if((vKind.z==254)==(sampleAt<farPart))discard;
   }
@@ -276,7 +277,7 @@ void main(){
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine)*reliefLight;
-  bool hall=floodBands[1].x<25.,hf=hall&&kind==PLASTER&&vKind.y==255,gf=kind==RELIEF&&vKind.y==(hall?255:248),gable=gf||hf;
+  bool hf=hall&&kind==PLASTER&&vKind.y==255,gable=gf||hf;
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
   if(gf){float ao=abs(vCastTangent.w)>.5?clamp(abs(vCastTangent.w)-1.,.25,1.):clamp(vOpen,.25,1.);ink*=mix(.28,1.,smoothstep(.25,.95,ao));}else if(vKind.z==254&&abs(vCastTangent.w)>.5)ink*=clamp(abs(vCastTangent.w)-1.,.26,1.);
   if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85); if(hall&&!niche&&!gable&&kind==RELIEF)ink*=.88;

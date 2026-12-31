@@ -135,11 +135,11 @@ describe("carved people", () => {
     const mesh = (await read("franzoesischer-dom")).scene.children[0] as Mesh;
     const eye = [0, 0, 0, 1], textures: Texture[] = [];
     const mat = new RawShaderMaterial({ uniforms: { castNormal: { value: null } } });
-    mesh.matrixWorld.makeTranslation(50, 0, 0);
+    mesh.matrixWorld.makeTranslation(70, 0, 0);
     const sync = nearbyCarvings(mesh, { viewEye: { value: eye } }, [mat], textures, load)!;
     sync();
     eye[3] = 0;
-    eye[0] = 50;
+    eye[0] = 70;
     sync();
     expect(load).not.toHaveBeenCalled();
     eye[3] = 1;
@@ -201,7 +201,7 @@ describe("carved people", () => {
     sync();
     expect(figures.visible).toBe(false);
     expect(mesh.geometry.drawRange.count).toBe(Infinity);
-    expect(stoneFragmentShader).toContain("smoothstep(26.,30.,length(castEye-vOwn))");
+    expect(stoneFragmentShader).toContain("vec2 fade=gf?vec2(40,48):vec2(26,30);");
     expect((await read("stone-casts", "phone")).bytes.byteLength).toBeLessThan(1_500_000);
   });
 

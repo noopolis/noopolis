@@ -1,8 +1,10 @@
-import { Mesh, MeshStandardMaterial, type BufferGeometry } from "three";
+import { Mesh, MeshStandardMaterial, Vector3, type BufferGeometry } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { expect, it } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
+import { fittedCarvings } from "./landmark-carvings.ts";
+import { gableFade, portrait, portraitSeed } from "./landmark-portraits.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: "noImages", loadMaterial: async () => new MeshStandardMaterial() }));
@@ -65,7 +67,7 @@ it.each([
   expect(near).toBeGreaterThan(.7);
   const others = {
     coarse: seenFromFront(base!.geometry, front, "y", (i) => Math.round(color.getW(i) * 255) === id),
-    middle: level(site + "-middle"), far: level(site + "-far"), phone: level(site, phones),
+    phone: level(site, phones),
   };
   for (const [name, shade] of Object.entries(others)) expect(Math.abs(shade - near), `${name} against near`).toBeLessThan(.012);
 });
@@ -86,4 +88,30 @@ it.each(["deutscher-dom-near", "franzoesischer-dom-near"])("gives the reliefs on
   const walls = [...sites.values()].filter(({ top }) => top > 8.2);
   expect(walls.length).toBeGreaterThan(10);
   for (const { sky } of walls) expect(Math.min(...sky)).toBeGreaterThan(.4);
+});
+
+it.each([
+  { building: "deutscher-dom-near", site: "german-gable", out: [0, 0, -1] },
+  { building: "franzoesischer-dom-near", site: "french-gable", out: [0, 0, 1] },
+  { building: "konzerthaus-near", site: "gable", out: [1, 0, 0] },
+])("changes the shape of the $site only inside a fade on the way from 60 m to 1 m", async ({ building, site, out }) => {
+  const [base] = await meshes(building), casts = base!.userData["casts"] as readonly (readonly [string, ...number[]])[];
+  const place = casts.find(([name]) => name === site)!;
+  const slot = building.startsWith("konzerthaus") ? 255 : 248;
+  const levels = portrait(site, await meshes("portico-" + site)).levels;
+  const { geometry, select } = fittedCarvings(base!.geometry, [...casts], new Map(), new Map([[site, { levels, slot: slot - portraitSeed }]]));
+  const front = new Vector3(place[4], place[12]! + 2, -place[8]!), c = geometry.getAttribute("color");
+  const shape = (metres: number) => {
+    select(front.clone().addScaledVector(new Vector3(...out), metres));
+    let corners = 0;
+    for (let j = 0; j < Math.min(geometry.drawRange.count, geometry.index!.count); j++) if (Math.round(c.getZ(geometry.index!.getX(j)) * 255) === slot) corners++;
+    return corners;
+  };
+  const close = shape(20);
+  expect(close / 3).toBeGreaterThan(5000);
+  for (let metres = 60; metres >= 1; metres--) {
+    // Before the fade starts only the simple shape is drawn, and from there on one and the same close shape.
+    if (metres > gableFade[1] + 1) expect(shape(metres), `${metres} m`).toBe(0);
+    else if (metres < gableFade[1] - 1) expect(shape(metres), `${metres} m`).toBe(close);
+  }
 });

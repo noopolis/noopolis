@@ -85,7 +85,9 @@ it("fits the eight sculptures at every resolution without a second casting on th
           low = Math.min(low, p.getY(k));
         }
       }
-      expect(count, name + distance).toBe(group.levels[i]?.index!.count ?? 0);
+      // A gable keeps its one close shape from far off to the wall.
+      const level = name === "gable" ? 0 : i;
+      expect(count, name + distance).toBe(group.levels[level]?.index!.count ?? 0);
       if (count) expect(low).toBeCloseTo(foot, 2);
     }
   }
@@ -317,7 +319,7 @@ it("binds sculpted gable stone strictly to portrait slots with zero height check
   expect(start).toBeGreaterThan(0);
   expect(end).toBeGreaterThan(start);
   const reliefBlock = stoneFragmentShader.slice(start, end);
-  const gableLine = stoneFragmentShader.split("\n").find((l) => l.includes("bool hall=") && l.includes("gable=")) ?? "";
+  const gableLine = stoneFragmentShader.split("\n").find((l) => l.includes("bool hall=") && l.includes("gf=")) ?? "";
   expect(gableLine.length).toBeGreaterThan(20);
   expect(reliefBlock).not.toMatch(/vOwn\.y\s*[<>]/);
   expect(reliefBlock).toContain("vKind.y==(hall?255:248)");

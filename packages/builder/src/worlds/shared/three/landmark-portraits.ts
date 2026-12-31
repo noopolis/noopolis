@@ -7,6 +7,8 @@ import { phoneTier } from "./quality.ts";
 const names = ["poet", "panther", "lyre", "drama", "tablet", "scroll", "lion", "gable"] as const;
 const towerGroups = { french: ["french-gable"], german: ["german-gable"] } as const;
 export type PortraitGroup = "hall" | keyof typeof towerGroups;
+/** Metres between which a relief turns from its simple shape into its close one. A gable is 23 m wide and needs the room. */
+export const castFade = [26, 30] as const, gableFade = [40, 48] as const;
 export const portraitSeed = 256 - names.length;
 export const portraitMaps = names.map((_, slot) => "portrait" + slot);
 export const portraitSample = portraitMaps.map((map, slot) =>
@@ -54,8 +56,10 @@ function cleanTangents(shape: BufferGeometry): void {
 
 export function portrait(name: string, meshes: Mesh[], normal?: Texture): Portrait {
   const slot = slotOf(name);
-  const levels = ["near", "middle", "far"].map(level => {
-    const shape = meshes.find(m => m.name === name + "-" + level)!.geometry;
+  // The file of a gable holds only its close shape: a second one would change before the eyes of a visitor.
+  const levels = ["near", "middle", "far"].flatMap(level => {
+    const shape = meshes.find(m => m.name === name + "-" + level)?.geometry;
+    if (!shape) return [];
     if (level !== "far") {
       if (!shape.hasAttribute("tangent")) shape.computeTangents();
       cleanTangents(shape);
