@@ -53,8 +53,9 @@ const GOLDEN: Golden = {
   // Re-homing portal-starting cyclists onto compact rack-to-rack all-day round-trip waves trims stranded portal
   // anchors (-174,776 bytes, 2,864,427 bytes), and kerb parking places, street half-widths and bus line metadata
   // (#190) bring the session to 2,909,332 bytes while keeping roadSections, signals, nav.links and nav.openings intact.
-  sessionBytes: 2909332,
-  session: "482b2cee779c5deb",
+  // Riders under way at the opening ride on from racks along their trip (-88 bytes).
+  sessionBytes: 2909244,
+  session: "c81927c17d35fd10",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {
