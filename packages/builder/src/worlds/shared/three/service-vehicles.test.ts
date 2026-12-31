@@ -1,8 +1,8 @@
 import { stat } from "node:fs/promises";
 import { afterEach, expect, it } from "vitest";
 import { pinLook, pinQuality } from "../../core/index.ts";
-import { eyeCamera, MODEL_PER_METRE } from "../layout/index.ts";
-import { cityMesh } from "./city-mesh.ts";
+import { eyeCamera, MODEL_PER_METRE, robotHardware } from "../layout/index.ts";
+import { cityMesh, materialRgb } from "./city-mesh.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { vehicleParts } from "./traffic-rig.ts";
 import { bindFleetPart, loadVehicleFile, vehicleAsset } from "./vehicle-assets.ts";
@@ -165,4 +165,34 @@ it.each(["new-york-ambulance", "flatbed"])("seats both %s light bar mounts on th
     expect(Math.min(...feet)).toBeLessThan(2.222);
     expect(Math.max(...feet)).toBeGreaterThan(2.31);
   }
+});
+
+it.each(["close", "near"] as const)("keeps the %s patrol stripe free of silver ticks", async level => {
+  pinLook("detailed");
+  await loadVehicleFile("service/berlin-police-" + level);
+  const v = vehicleAsset({ name: "berlin-police", section: "body", unit: 1, level }, true)!.body.vertices;
+  const silver = materialRgb("#bdc3c6");
+  let body = 0, ticks = 0;
+  for (let i = 0; i < v.length; i += 6) {
+    if (Math.abs(v[i+2]!) < .84 || Math.abs(v[i]!) > 1.85 || !silver.every((c,k) => v[i+3+k] === c)) continue;
+    body++;
+    if (v[i+1]! > .603 && v[i+1]! < .977) ticks++;
+  }
+  expect(body).toBeGreaterThan(50);
+  expect(ticks).toBe(0);
+});
+
+it("leaves the recovery driver outside while sweeping and keeps the passenger on the right", async () => {
+  pinLook("detailed");
+  pinQuality("high");
+  await loadVehicleFile("service/flatbed-close");
+  const camera = eyeCamera([0,.7,2],0,0,45,1280,800);
+  const mesh = bindFleetPart(cityMesh(), { name: "flatbed", section: "body", unit: 1, amber: true, sweeping: true });
+  mesh.radius = 5;
+  const passenger = { id: "guest", hardware: robotHardware("guest"), posture: "seated" as const, fallbackMesh: cityMesh(),
+    at: [0,0,0], scale: 1, ink: [1,1,1] };
+  const [draw] = vehicleFrame([{ mesh, turn: [1,0], scale: 1, step: 0, ink: [1,1,1], at: [0,0,0], riders: [passenger] }], camera, undefined, plates)!;
+  expect(draw!.riders).toHaveLength(1);
+  expect(draw!.riders![0]).toMatchObject({ id: "guest", fitted: true });
+  expect(draw!.riders![0]!.at[2]).toBeGreaterThan(0);
 });
