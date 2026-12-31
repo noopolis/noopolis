@@ -73,15 +73,15 @@ export function serviceLane(
 }
 
 export interface ServiceMoment { readonly d: number; readonly lane: ServiceLane; readonly moving: boolean; readonly arrived: boolean }
-interface Run { lane: ServiceLane; t: number; m: number; v: number; beforeT: number; beforeM: number; arrived: boolean; missed?: boolean }
+interface Run { lane: ServiceLane; t: number; m: number; v: number; beforeT: number; beforeM: number; arrived: boolean; settled?: string }
 const runs = new WeakMap<RoadDrivers, Map<string, Run>>();
 export const resetServices = (drivers: RoadDrivers): void => { runs.delete(drivers); };
 
-/** True for a vehicle that did not stand at `place` when it was needed there. It stays so, whatever happens afterwards. */
-export function serviceMissed(drivers: RoadDrivers | undefined, id: string, needed: boolean, place: number): boolean {
+/** What the truck does: as planned, or stay behind when it does not stand at `place` as it is needed there. That is settled once, whatever happens afterwards. */
+export function settleService<Plan extends string>(drivers: RoadDrivers | undefined, id: string, needed: boolean, place: number, plan: Plan): Plan | "hold-rear" {
   const run = drivers && runs.get(drivers)?.get(id);
-  if (run && needed && (!run.arrived || Math.abs(run.lane.stop - place) > UNIT)) run.missed = true;
-  return Boolean(run?.missed);
+  if (run && needed) run.settled ??= run.arrived && Math.abs(run.lane.stop - place) <= UNIT ? plan : "hold-rear";
+  return (run?.settled ?? plan) as Plan | "hold-rear";
 }
 
 const metresIn = (lane: ServiceLane, t: number): number => lerp(lane.timetable, t / TICK);

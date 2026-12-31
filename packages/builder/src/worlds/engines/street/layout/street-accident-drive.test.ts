@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
-import { driveService, lanePose, POLICE_BODY, resetServices, serviceGate, serviceLane, serviceMissed, TOW_BODY } from "./street-accident-drive.ts";
+import { driveService, lanePose, POLICE_BODY, resetServices, serviceGate, serviceLane, settleService, TOW_BODY } from "./street-accident-drive.ts";
 import type { ObstacleBox } from "./street-accident-field.ts";
 import type { RoadDrivers } from "./street-drive.ts";
 import type { ViewRoadRoute } from "./street-route-loops.ts";
@@ -56,10 +56,10 @@ test("a new plan never moves it, and a truck that comes too late stays late", ()
   smooth(drive(() => [], t => t < 3 ? first : second));
   const drivers = {} as RoadDrivers, truck = lane(TOW_BODY);
   for (let t = 0; t <= 20; t += .5) driveService(drivers, "tow", truck, 0, t, () => [box(60)], true);
-  expect(serviceMissed(drivers, "tow", false, truck.stop)).toBe(false);
-  expect(serviceMissed(drivers, "tow", true, truck.stop)).toBe(true);
+  expect(settleService(drivers, "tow", false, truck.stop, "pass")).toBe("pass");
+  expect(settleService(drivers, "tow", true, truck.stop, "pass")).toBe("hold-rear");
   for (let t = 20; t <= 80; t += .5) driveService(drivers, "tow", truck, 0, t, () => [], true);
-  expect(serviceMissed(drivers, "tow", false, truck.stop)).toBe(true);
+  expect(settleService(drivers, "tow", false, truck.stop, "pass")).toBe("hold-rear");
 });
 
 test("it waits in its own lane for a car that comes towards it beyond the wreck, and bars the lane behind that car", () => {
@@ -76,9 +76,11 @@ test("it waits in its own lane for a car that comes towards it beyond the wreck,
   expect(serviceGate(near, [{ ...car(11.5), fx: 1 }])).toHaveLength(0);
 });
 
-test("a truck that waits somewhere else when it should load is late too", () => {
+test("a truck that waits somewhere else when it should load is late too, and the first answer stays", () => {
   const drivers = {} as RoadDrivers, truck = lane(TOW_BODY, 60);
-  for (let t = 0; t <= 40; t += .5) driveService(drivers, "tow", truck, 0, t, () => [], true);
-  expect(serviceMissed(drivers, "tow", true, truck.stop)).toBe(false);
-  expect(serviceMissed(drivers, "tow", true, 160 * M)).toBe(true);
+  for (const id of ["near", "far"]) for (let t = 0; t <= 40; t += .5) driveService(drivers, id, truck, 0, t, () => [], true);
+  expect(settleService(drivers, "far", true, 160 * M, "pass")).toBe("hold-rear");
+  expect(settleService(drivers, "near", true, truck.stop, "pass")).toBe("pass");
+  // A bus that stands there later no longer changes the plan of a truck that has loaded.
+  expect(settleService(drivers, "near", true, 160 * M, "hold-rear")).toBe("pass");
 });

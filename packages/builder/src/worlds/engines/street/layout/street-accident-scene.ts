@@ -8,7 +8,7 @@ import { driversOnFoot } from "./street-accident-bystanders.ts";
 export { bystanders } from "./street-accident-bystanders.ts";
 import { terrainDebrisY, terrainRoadY } from "./street-accident-clearance.ts";
 import { UNIT, type ObstacleBox, type TransitLike } from "./street-accident-field.ts";
-import { beside, boxOf, driveService, lanePose, ready, resetServices, roadBodies, serviceGate, serviceMissed } from "./street-accident-drive.ts";
+import { beside, boxOf, driveService, lanePose, ready, resetServices, roadBodies, serviceGate, settleService } from "./street-accident-drive.ts";
 import { approachParkedNudge, planAccidentService } from "./street-accident-service.ts";
 import {
   advanceAccidentDepart, collectDepartReserved, emitAccidentDepart, enterAccidentDepart, hasActiveDepart, isDepartOwned,
@@ -183,7 +183,7 @@ export function accidentScene(
     const inTheWay = (own: string) => () => [...(transit ?? []).map((b): ObstacleBox => ({ kind: "transit", x: b.x, z: b.z, fx: b.cos ?? 1, fz: b.sin ?? 0, hl: b.long, hw: b.wide })),
       ...roadBodies(drivers, a.at), ...poses.filter(p => p.at && p.id !== own && p.tow?.kind !== "triangle").map(boxOf)];
     // A truck that is still held up when it should load leaves empty, and the first car drives away by itself too.
-    const towId = "response/tow/" + a.seed, towMode = towPlan === "hold-rear" || serviceMissed(drivers, towId, t >= TOW_REV0, towTarget) ? "hold-rear" : towPlan;
+    const towId = "response/tow/" + a.seed, towMode = settleService(drivers, towId, t >= TOW_REV0, towTarget, towPlan);
     const towStopD = towMode === "pass" ? dLoad : towTarget;
     const [txLoad, , tzLoad, thLoad] = place(first.route, Math.min(route.length, Math.max(0, towStopD)));
     const cabDoor: readonly [number, number] = [
