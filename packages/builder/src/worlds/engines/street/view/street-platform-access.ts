@@ -3,7 +3,7 @@ import { inFootprint } from "../../../shared/layout/index.ts";
 import type { MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { analyzePlatformHole, platformStairRoute } from "../three/city-platform-openings.ts";
-import { accessStep, platformLanePoint, platformRidePose, type PlatformAccess, type PlatformRide } from "./street-platform-path.ts";
+import { accessStep, platformLanePoint, platformRidePose, rideGround, type PlatformAccess, type PlatformRide } from "./street-platform-path.ts";
 
 type Point = [number, number, number];
 
@@ -78,14 +78,18 @@ function meetOnStairs(a: PlatformAccess, b: PlatformAccess): boolean {
 
 
 function crossesQueue(access: PlatformAccess, others: readonly PlatformRide[]): boolean {
-  const end = access.start + access.length/access.speed;
+  const end = access.start + access.length/access.speed, apart = .70/CITY_UNIT;
+  // Where each of the others can be at all: a pose is worked out only for those within reach of this step.
+  const grounds = others.map(rideGround);
   for (let time = access.start; time <= end; time += .12) {
     const at = accessStep(access,time)?.at;
     if (!at) continue;
-    for (const other of others) {
+    for (const [i, other] of others.entries()) {
+      const [l,r,n,f] = grounds[i]!;
+      if (at[0] < l - apart || at[0] > r + apart || at[2] < n - apart || at[2] > f + apart) continue;
       const pose = platformRidePose(other,time,1), p = pose?.at;
       if (p && pose?.posture !== "seated" && Math.abs(p[1]!-at[1]) < .4
-        && Math.hypot(p[0]!-at[0],p[2]!-at[2]) < .70/CITY_UNIT) return true;
+        && Math.hypot(p[0]!-at[0],p[2]!-at[2]) < apart) return true;
     }
   }
   return false;

@@ -64,6 +64,15 @@ export function platformLanePoint(ride: PlatformRide): Point {
   return world(ride.door, p[0],p[1],p[2]);
 }
 
+/** The ground a passenger's feet can stand on, on the way through the door and on the stairs: left, right, near, far. */
+export function rideGround(ride: PlatformRide): [number, number, number, number] {
+  const ground: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
+  const add = ([x, , z]: Point): void => { ground[0] = Math.min(ground[0], x); ground[1] = Math.max(ground[1], x); ground[2] = Math.min(ground[2], z); ground[3] = Math.max(ground[3], z); };
+  for (const p of ride.path ?? waypoints(ride)) add(world(ride.door, p[0], p[1], p[2]));
+  ride.access?.points.forEach(add);
+  return ground;
+}
+
 function pathLength(points: readonly Point[]): number {
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i]![0] - points[i-1]![0], points[i]![2] - points[i-1]![2]);

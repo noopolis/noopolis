@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { cityMesh } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityStationScreenInstances } from "./station-screens-cities.ts";
 import { clearStationScreenCaches, createScreenCache } from "./station-screens-kit.ts";
-import { overviewBoards } from "../view/station-hall-light.ts";
+import { heldBoards, overviewBoards } from "../view/station-hall-light.ts";
 
 test("createScreenCache bounds LRU entries across ticks and clears on city switch", () => {
   const cache = createScreenCache(160);
@@ -50,4 +50,24 @@ test("overviewBoards skips building and clears cached station screen meshes at a
   assert.equal(cache.size(), 0, "automatic overview must clear cached station board meshes");
   overviewBoards(false, () => { built++; return []; });
   assert.equal(built, 1, "near views still build station board meshes");
+});
+
+test("a phone that picks its own detail makes the boards anew once a second, a computer for each picture", () => {
+  let now = 1000, built = 0;
+  vi.stubGlobal("location", { search: "" }); vi.stubGlobal("innerWidth", 390);
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now), build = () => { built++; return []; };
+  try {
+    const boards = heldBoards();
+    for (let i = 0; i < 60; i++, now += 1000 / 60) boards(false, 100 + i * .06, "street", build);
+    assert.equal(built, 1);
+    now += 100; boards(false, 104, "street", build);
+    assert.equal(built, 2, "the next second shows the next minute");
+    boards(false, 104, "hall", build);
+    assert.equal(built, 3, "another place shows at once");
+    boards(false, 400, "hall", build);
+    assert.equal(built, 4, "a jump of the clock shows at once");
+    vi.stubGlobal("innerWidth", 1440);
+    for (let i = 0; i < 10; i++) boards(false, 400, "hall", build);
+    assert.equal(built, 14);
+  } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
 });

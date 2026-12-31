@@ -1,6 +1,6 @@
 // The light of an authored station hall (Detailed look only): milky daylight on the trains in it, and its lamps on trains and people after dusk.
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import type { TrafficInstance } from "../../../shared/three/index.ts";
+import { automaticPhone, type TrafficInstance } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { BIR_HAKEIM_PLAN } from "../layout/paris-bir-hakeim-plan.ts";
@@ -26,6 +26,19 @@ function inHall(hall: BirHakeimFrame, item: TrafficInstance, low: number, high: 
 export function overviewBoards(overview: boolean, build: () => TrafficInstance[]): TrafficInstance[] {
   if (overview) { clearStationScreenCaches(); return []; }
   return build();
+}
+
+const BOARDS_HOLD = 1000, BOARDS_TICKS = 8;
+/** The live boards of one world. A phone that picks its own detail makes them anew once a second, not for each picture:
+ *  their clocks move with every simulated second. A jump of the clock and another `place` show at once. */
+export function heldBoards() {
+  let kept: { boards: TrafficInstance[]; at: number; tick: number; place: string } | undefined;
+  return (overview: boolean, tick: number, place: string, build: () => TrafficInstance[]): TrafficInstance[] => {
+    if (overview || !automaticPhone()) { kept = undefined; return overviewBoards(overview, build); }
+    const now = performance.now();
+    if (!kept || kept.place !== place || now - kept.at >= BOARDS_HOLD || Math.abs(tick - kept.tick) > BOARDS_TICKS) kept = { boards: build(), at: now, tick, place };
+    return kept.boards;
+  };
 }
 
 /** The live boards to draw: those in the hall come and go with it. */
