@@ -12,7 +12,8 @@ const values = (v: unknown): string[] => {
 export function listedChoices(schema: unknown) {
   if (!object(schema) || !Array.isArray(schema.anyOf) || !schema.anyOf.length) return null;
   const actions = new Set<string>(), destinations = new Set<string>(), take = new Set<string>();
-  let openTake = false;
+  let openTake = false, openPhone = false, openContacts = false;
+  const contacts = new Set<string>();
   const byThing = new Map<string, Set<string>>();
   for (const variant of schema.anyOf as unknown[]) {
     if (!object(variant) || !object(variant.properties)) return null;
@@ -21,6 +22,7 @@ export function listedChoices(schema: unknown) {
     if (verbs.length !== 1 || !object(args) || !object(args.properties)) return null;
     if (verbs[0] === "use") {
       const things = values(args.properties.thing);
+      if (things.includes("phone") && (things.length !== 1 || !values(args.properties.action).length)) openPhone = true;
       for (const action of values(args.properties.action)) {
         actions.add(action);
         if (things.length !== 1 || !things[0]) continue;
@@ -29,6 +31,11 @@ export function listedChoices(schema: unknown) {
         byThing.set(things[0], choices);
       }
     }
+    if (verbs[0] === "say" && values(args.properties.on).includes("phone")) {
+      const people = values(args.properties.to);
+      if (!people.length || people.some(p => !/^@\S+$/u.test(p))) openContacts = true;
+      for (const id of people) contacts.add(id);
+    }
     if (verbs[0] === "take") {
       const items = values(args.properties.item);
       if (!items.length) openTake = true;
@@ -36,10 +43,31 @@ export function listedChoices(schema: unknown) {
     }
     if (verbs[0] === "go") for (const place of values(args.properties.to)) destinations.add(place);
   }
-  return { actions, destinations, take, byThing, openTake };
+  return { actions, destinations, take, byThing, openTake, contacts, openContacts, openPhone };
 }
 
 export type Choice = Command & { menu: ReturnType<typeof listedChoices> };
+
+/** Compare people in two explicit lists in the same decision, without
+ * exporting names, messages or amounts. A listed recipient need not have
+ * an account, accept a payment or even be in the same place. */
+export function transferCoverage(choices: readonly Pick<Choice, "menu">[]) {
+  let comparable = 0, limited = 0, unverified = 0, contacts = 0, absent = 0, additional = 0;
+  for (const { menu } of choices) {
+    if (!menu || menu.openPhone) { unverified++; continue; }
+    const options = [...menu.byThing.get("phone") ?? []].filter(label => /^transfer\b/iu.test(label));
+    if (!options.length) continue;
+    const recipients = new Set(options.map(label => /^transfer [1-9]\d* to (@\S+)$/u.exec(label)?.[1] ?? ""));
+    if (menu.openContacts || !menu.contacts.size || recipients.has("")) { unverified++; continue; }
+    comparable++;
+    const missing = [...menu.contacts].filter(id => !recipients.has(id)).length;
+    if (missing) limited++;
+    contacts += menu.contacts.size;
+    absent += missing;
+    additional += [...recipients].filter(id => !menu.contacts.has(id)).length;
+  }
+  return { commands: choices.length, comparable, limited, unverified, contacts, absent, additional };
+}
 
 // Room and object context is a subset of the input. Do not copy remote
 // contacts, price lists, cash amounts, tool descriptions or free strings.

@@ -1,4 +1,4 @@
-import { listedChoices, visibleChoices } from "./decision-offers.ts";
+import { listedChoices, transferCoverage, visibleChoices } from "./decision-offers.ts";
 import { objectRow, recordedCommands } from "./recorded-endpoint.ts";
 import { pickupOffers } from "./pickup-offers.ts";
 
@@ -45,7 +45,7 @@ export function observeChoices(port: number, model: string, transport = fetch) {
       return { ...c, menu };
     });
     return { requests: menus.size, commands: choices.length, extra: menus.size - choices.length, failed, other,
-      ...(includeChoices && { choices: choices.map(c => ({ command: c.index + 1, listed: visibleChoices(c.menu) })) }),
+      ...(includeChoices && { transfers: transferCoverage(choices), choices: choices.map(c => ({ command: c.index + 1, listed: visibleChoices(c.menu) })) }),
       pickups: pickupOffers(events, step, ticks, choices) };
   }
   return { send, report };

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { decisionOffers, visibleChoices } from "./decision-offers.ts";
+import { decisionOffers, transferCoverage, visibleChoices } from "./decision-offers.ts";
 import { pickupOffers } from "./pickup-offers.ts";
 import { decisionSample } from "./decision-sample.ts";
 import { reconstruct, replayFlags, textFlag } from "./replay-session.ts";
@@ -13,7 +13,7 @@ async function replay() {
   if (destination !== undefined && (!offers || !destination.trim())) throw Error("Use --destination ROOM with --offers.");
   const { source, evidence, choices, candidates } = await reconstruct(run, target, engine, settings);
   return { ...evidence,
-    ...(includeChoices && { choices: choices.map(c => ({ command: c.index + 1, listed: visibleChoices(c.menu) })) }),
+    ...(includeChoices && { transfers: transferCoverage(choices), choices: choices.map(c => ({ command: c.index + 1, listed: visibleChoices(c.menu) })) }),
     ...(pickups && { pickups: pickupOffers(source.worldEvents, source.step, source.ticks, choices) }),
     ...(offers && { offers: decisionOffers(source.worldEvents, source.step, source.ticks, choices, destination) }),
     ...(sample && { selection: decisionSample(source.worldEvents, source.step, source.ticks, candidates) }) };

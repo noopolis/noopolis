@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decisionOffers, listedChoices, visibleChoices, menuNote } from "./decision-offers.ts";
+import { decisionOffers, listedChoices, visibleChoices, menuNote, transferCoverage } from "./decision-offers.ts";
 
 const variant = (verb: string, field: string, value: string) => ({ properties: {
   name: { enum: [verb] }, arguments: { properties: { [field]: { enum: [value] } } },
@@ -54,4 +54,33 @@ test("read aloud only literal object and action pairs the actor could select, pr
   const mixed = { ...move, properties: { ...move.properties, name: { enum: ["go", 5] } } };
   expect(visibleChoices(listedChoices({ anyOf: [mixed] }))).toBeNull();
   expect(menuNote(listedChoices({ anyOf: [variant("say", "text", "private")] }))).toBe("");
+});
+
+test("compare each phone transfer list with that request's explicit phone contacts, once per recipient", () => {
+  const menu = (to: string[], action: string[], thing = "phone") => listedChoices({ anyOf: [
+    { properties: { name: { enum: ["say"] }, arguments: { properties: { on: { enum: ["phone"] }, to: { enum: to } } } } },
+    { properties: { name: { enum: ["use"] }, arguments: { properties: { thing: { enum: [thing] }, action: { enum: action } } } } },
+  ] });
+  const book = ["@alpha", "@beta", "@alpha"];
+  const limited = ["transfer 1234 to @alpha", "transfer 10 to @alpha", "check balance"];
+  const both = [...limited, "transfer 10 to @beta"];
+  const stats = transferCoverage([menu(book, limited), menu(book, both), menu(book, [...both, "transfer 10 to @other"]),
+    menu(book, limited, "cash machine"), menu(book, ["check balance"]), menu([], limited), menu(book, []),
+    menu(["none"], both), menu(book, ["transfer any amount"]), null].map(m => ({ menu: m })));
+  expect(stats).toEqual({ commands: 10, comparable: 3, limited: 1, unverified: 5, contacts: 6, absent: 1, additional: 1 });
+  expect(JSON.stringify(stats)).not.toMatch(/alpha|beta|1234|transfer/);
+});
+
+test("a free form phone option prevents inferring a closed list from a second alternative", () => {
+  const phone = (verb: string, fields: object) => ({ properties: {
+    name: { enum: [verb] }, arguments: { properties: fields },
+  } });
+  const say = phone("say", { on: { enum: ["phone"] }, to: { enum: ["@a", "@b"] } });
+  const use = phone("use", { thing: { enum: ["phone"] }, action: { enum: ["transfer 5 to @a"] } });
+  for (const extra of [phone("say", { on: { enum: ["phone"] } }),
+    phone("use", { thing: { enum: ["phone"] }, action: { pattern: ".*" } }),
+    phone("use", { thing: { enum: ["phone", "bank"] }, action: { enum: ["transfer 10 to @b"] } })]) {
+    const entry = { menu: listedChoices({ anyOf: [say, use, extra] }) };
+    expect(transferCoverage([entry])).toMatchObject({ comparable: 0, limited: 0, unverified: 1 });
+  }
 });
