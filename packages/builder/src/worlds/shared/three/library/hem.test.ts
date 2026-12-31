@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadPeopleFile } from "./files-node.ts";
-import { readNear } from "./pack.ts";
+import { readNear, type NearBody } from "./pack.ts";
 
 describe("the cut edges of the clothes", () => {
   it("run in one curve round the neck and arms of a mantle, standing and seated", async () => {
@@ -24,4 +24,20 @@ describe("the cut edges of the clothes", () => {
       }
     }
   });
+  it("give a toga a round neck, standing and seated", async () => {
+    for (let n = 1; n <= 12; n++) {
+      const body = await readNear((await loadPeopleFile(`roman-toga-${n}`))!);
+      for (const { places, span: [low, reach] } of [body, body.seat!]) {
+        const at = (i: number): number[] => [0, 1, 2].map((k) => low + places[i * 4 + k]! * reach / 65535), key = (i: number): string => places.slice(i * 4, i * 4 + 3).join();
+        const edges = new Map<string, [number, number, number]>();
+        for (let t = 0; t < body.solid; t += 3) for (let k = 0; k < 3; k++) { const a = body.index[t + k]!, b = body.index[t + (k + 1) % 3]!, id = [key(a), key(b)].sort().join("|"); edges.set(id, [a, b, (edges.get(id)?.[2] ?? 0) + 1]); }
+        // The open edge in front of the neck: cut in short pieces, no long straight ones that meet in a corner.
+        const front = [...edges.values()].filter(([a, b, count]) => { const p = at(a), q = at(b); return count === 1 && a !== b && Math.min(p[2]!, q[2]!) > (places === body.places ? .06 : -9) && [a, b].every((i) => { const x = low0(body, i); return x[1]! > 1.415 && x[1]! < 1.47 && Math.abs(x[0]!) < .07 && x[2]! > .06; }); });
+        expect(front.length, `roman-toga-${n}`).toBeGreaterThan(7);
+        expect(Math.max(...front.map(([a, b]) => Math.hypot(...at(a).map((v, k) => v - at(b)[k]!)))), `roman-toga-${n}: a long straight piece`).toBeLessThan(.02);
+      }
+    }
+  });
 });
+/** Where a corner is on the standing body. */
+function low0({ places, span: [low, reach] }: NearBody, i: number): number[] { return [0, 1, 2].map((k) => low + places[i * 4 + k]! * reach / 65535); }
