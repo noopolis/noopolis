@@ -142,6 +142,8 @@ function roomAlong(route: ViewRoadRoute, room: RoadRoom, driveSide: RoadDriveSid
 export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number }
 /** Warm-up and external-obstacle hook passed from road placement when drivers are active. */
 export interface FlowWarmUp {
+  /** The clock stands still and the view grows: what is driven in the known area stays as it is. */
+  readonly widens?: boolean | undefined;
   readonly jumped?: boolean | undefined;
   readonly room?: RoadRoom | undefined;
   readonly block?: ((includeStatic: boolean, includeMoving: boolean, roadTick: number, fresh: boolean) => void) | undefined;
@@ -351,7 +353,8 @@ export function visibleFlowVehicles(
     const target = roadTarget(renderTick), sim = drivers.atTick(), cov = drivers.bounds();
     const disjoint = Boolean(cov && (maxX < cov[0] || minX > cov[1] || maxZ < cov[2] || minZ > cov[3]));
     const fresh = warm?.jumped || sim === undefined || target < sim - 1e-9 || target - sim > 3 || disjoint || turnedPast(drivers, renderTick, bounds);
-    if (fresh && sim !== undefined) drivers.clear();
+    const join = fresh && warm?.widens ? drivers.widen() : undefined;
+    if (fresh && !join && sim !== undefined) drivers.clear();
     if (fresh || target > sim! + 1e-9) {
       const start = fresh ? (target <= 0 ? 0 : Math.max(0, target - WARMUP_TICKS)) : sim! + SIM_STEP;
       for (let t = start; t <= target + 1e-9; t += SIM_STEP) {
@@ -360,6 +363,7 @@ export function visibleFlowVehicles(
         warm?.block?.(first, !fresh || atTick >= target - 4 - 1e-9, atTick, fresh);
         stepAt(atTick, false, fresh);
       }
+      join?.();
       drivers.cover(bounds);
     }
     drivers.interp(renderTick);

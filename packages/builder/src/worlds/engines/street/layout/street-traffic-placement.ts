@@ -264,7 +264,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   architecture: string,
 ): (T | RoadTrafficPose)[] {
   // Default and Pixel keep the exact view: their pictures stay as they are.
-  const bounds = snapshot.library && snapshot.drivers && turnedPast(snapshot.drivers, renderTick, seen) ? roomToTurn(seen) : seen;
+  const widens = Boolean(snapshot.library && snapshot.drivers && turnedPast(snapshot.drivers, renderTick, seen)), bounds = widens ? roomToTurn(seen) : seen;
   const recordedByMode: Record<string, number> = { car: 0, van: 0, taxi: 0 };
   for (const p of base) {
     if (p.parked || p.offstage || !p.mode) continue;
@@ -300,7 +300,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const transit = prepareRoadTransit(base, drivers, view.driveSide, renderTick, snapshot.sessionTick ?? renderTick, pace, snapshot.tickSeconds ?? 1, scale, reset, view.busRoomAt, view.busLines);
     const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
-      jumped: snapshot.jumped || modeChanged, room: view.roomAt,
+      jumped: snapshot.jumped || modeChanged, widens: widens && !reset, room: view.roomAt,
       block: (includeStatic, includeMoving, roadTick, fresh) => {
         if (includeStatic) {
           for (let i = 0; i < parked.length; i++) {
@@ -329,7 +329,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             });
           }
         }
-        transit.step(roadTick, fresh, includeMoving, drivers);
+        transit.step(roadTick, fresh, includeMoving, drivers, widens && !reset);
       },
     };
     flows = visibleFlowVehicles(

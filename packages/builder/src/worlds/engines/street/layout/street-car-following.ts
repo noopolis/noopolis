@@ -1,9 +1,10 @@
 // How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, roomToBend, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
-import type { Drive, DrivenCar, RoadSpot, RouteHop } from "./street-drive.ts";
+import type { Drive, DrivenCar, RoadDrivers, RoadSpot, RouteHop } from "./street-drive.ts";
 import { betweenSteps } from "./street-road-curves.ts";
-export type { Drive, DrivenCar, GridBody, RoadSpot, RouteHop };
+import { joinRuns } from "./street-road-widen.ts";
+export type { Drive, DrivenCar, GridBody, RoadDrivers, RoadSpot, RouteHop };
 interface Body extends GridBody {
   x: number; z: number; prevX: number; prevZ: number; cos: number; sin: number; prevCos: number; prevSin: number;
   long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; mark: number; at: number;
@@ -12,19 +13,6 @@ interface Body extends GridBody {
 interface Seen extends DrivenCar, Body {
   place: number; stuck: number; avoid: number; routeIdx: number; prevRouteIdx: number;
   prevDist: number; prevTravel: number; prevSwerve: number; prevHidden: boolean;
-}
-export interface RoadDrivers {
-  atTick(): number | undefined; renderAt(): number | undefined; interpAlpha?(): number;
-  bounds(): readonly [number, number, number, number] | undefined;
-  cover(b: readonly [number, number, number, number]): void;
-  begin(road: number, keepStatic?: boolean, warmup?: boolean): void; interp(road: number): void; clear(): void;
-  block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number, prev?: readonly [number, number, number]): void;
-  near?(x: number, z: number, reach: number): readonly GridBody[];
-  routeOf?(id: string): number | undefined;
-  drive(car: Drive): DrivenCar | undefined; has(id: string): boolean;
-  read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
-  free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
-  enter(car: Drive, dist: number, hidden: boolean): DrivenCar;
 }
 
 /** A step of the clock longer than this (ticks) is a jump to another moment. */
@@ -129,6 +117,7 @@ export function roadDrivers(): RoadDrivers {
     return Object.assign(interpPose, { dist: d, travel: car.prevTravel + stepDist, speed: car.speed, accel: car.accel, swerve: sw, x: ix, z: iz, heading: ih, hidden: false });
   };
 
+  const clear = (): void => { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; };
   return {
     atTick: () => road, renderAt: () => lastRender, interpAlpha: () => alpha, bounds: () => cov,
     cover(b) { cov = [b[0], b[1], b[2], b[3]]; },
@@ -142,7 +131,11 @@ export function roadDrivers(): RoadDrivers {
       }
     },
     interp(now) { stepping = false; lastRender = now; const span = road !== undefined ? road - prevRoad : 0; alpha = span > 1e-9 ? Math.max(0, Math.min(1, (now - prevRoad) / span)) : 1; },
-    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
+    clear,
+    widen() {
+      const before = new Map(seen), known = cov; clear();
+      return () => { if (known) joinRuns<Seen>(seen, before, known, removeFromGrid, addToGrid, (car) => hitsAny(car, car.x, car.z, car.cos, car.sin, car.long, car.wide, 0)); };
+    },
     block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0, prev) {
       if (isStatic) hasStatBlock = true; else hasDynBlock = true;
       const c = Math.cos(heading), s = Math.sin(heading), pc = prev ? Math.cos(prev[2]) : c, ps = prev ? Math.sin(prev[2]) : s;
