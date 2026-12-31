@@ -1,6 +1,6 @@
 // Named residents can change rooms while the session still records them at the same address.
 import { smooth } from "../../../core/index.ts";
-import { isMindControlled, mindHomeAction, bedMotion, bedside, carried, chairAt, chairHeight, chairSitPose, CHAIR_STRETCH, MODEL_PER_METRE, robotPillowOffset, robotSeatedBack, robotSeatHeight, settledStep,
+import { isMindControlled, isMindTyping, mindHomeAction, bedMotion, bedside, carried, chairAt, chairHeight, chairSitPose, CHAIR_STRETCH, MODEL_PER_METRE, robotPillowOffset, robotSeatedBack, robotSeatHeight, settledStep,
   settledWalk, sitsOnLegs, walkGaitScale, type BedCover, type SettledWalk, type SitMotion } from "../../../shared/layout/index.ts";
 import type { Anchor, HomeActivity, HouseRoutineSpot, IndoorFoot, Placed, WalkPoint } from "../../../shared/layout/index.ts";
 import type { StreetAgent, StreetLocate, StreetPose } from "../three/street-movement.ts";
@@ -60,6 +60,7 @@ const activityAt = (id: string) => isMindControlled(id) ? mindHomeAction(id, und
 
 interface Stop {
   action: ReturnType<typeof activityAt>;
+  typing: boolean;
   place: string | undefined;
   phase: HomeActivity;
   pose: StreetPose;
@@ -127,7 +128,7 @@ export class HomeWalks {
     const stop = this.stops.get(id);
     if (!stop) return undefined;
     // Sitting down or standing up turns back as soon as the request changes (arrive); a walk or a bed finishes first.
-    const asked = stop.place === place && stop.phase === phase && stop.action === activityAt(id);
+    const asked = stop.place === place && stop.phase === phase && stop.action === activityAt(id) && stop.typing === isMindTyping(id);
     const turning = stop.rise || !stop.walk && stop.seat && stop.seat.settled < 1;
     return asked || !turning && (stop.walk || stop.transition || stop.rise) ? this.sample(stop) : undefined;
   }
@@ -155,7 +156,7 @@ export class HomeWalks {
       seated: false, posture: spot.posture, rest: spot.rest,
       ...(spot.balconyDoor && { balconyPassage: { door: spot.balconyDoor, open: 1 } }) } : base;
     const point = home && this.walkPoint(home, spot, this.robot(base.id) ? 1 : 0);
-    const stop: Stop = { place, phase, action: activityAt(base.id), pose: spot?.chair ? this.onChair(pose, spot, base.id) : pose, point, ...(office && { office: true }) };
+    const stop: Stop = { place, phase, action: activityAt(base.id), typing: isMindTyping(base.id), pose: spot?.chair ? this.onChair(pose, spot, base.id) : pose, point, ...(office && { office: true }) };
     if (spot?.balconyDoor) stop.balconyDoor = spot.balconyDoor;
     if (spot?.cover) {
       stop.cover = spot.cover;

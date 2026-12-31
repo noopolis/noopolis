@@ -35,7 +35,7 @@ export * from "./footprint-overlap.ts";
 export * from "./footprint-plan.ts";
 export * from "./frontage-spots.ts";
 export * from "./house-routines.ts";
-export { isMindControlled, noteMindControlled, noteMindHomeAction, mindHomeAction, noteMindSimTime, type MindHomeAction,
+export { isMindControlled, isMindTyping, noteMindTyping, onMindTyping, noteMindControlled, noteMindHomeAction, mindHomeAction, noteMindSimTime, type MindHomeAction,
   clearMindHomeSpots, mindHomeRoom, mindHomeTransition, mindSleepOverride, mindEntrance, mindVenueSpot, noteMindHomeSpot, noteMindSleep, toHouseRoomType, type MindHouseRoom } from "./mind-home-spots.ts";
 export * from "./venue-browse-spot.ts";
 export * from "./indoor-walk.ts";

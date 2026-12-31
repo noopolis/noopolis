@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, type Person, type Society } from "@noopolis/model";
-import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot, phoneActivity, phoneScreen, screenPictureKey, type PhoneScreen } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot, noteMindTyping, phoneActivity, phoneScreen, screenPictureKey, type PhoneScreen } from "../../../shared/layout/index.ts";
 import { phonePicture } from "../../../shared/three/index.ts";
 import { streetPhones } from "./street-phones.ts";
 
@@ -66,6 +66,14 @@ test("an autonomous resident in the kitchen is not in a scheduled phone call", (
     const activity = phoneActivity(s, person.id, "flat", minute);
     assert.equal(activity, "kitchen");
     assert.equal(phoneScreen(s, person, activity, minute).hold, "pocket");
+    const phones = streetPhones(s);
+    phones.note(person.id, activity);
+    const drawn = () => phones.motion({ ...motion, minute })?.phone?.(person.id);
+    noteMindTyping(person.id, true);
+    assert.deepEqual(drawn(), phoneScreen(s, person, activity, minute, true));
+    assert.equal(phoneScreen(s, person, activity, minute, true).hold, "hand");
+    noteMindTyping(person.id, false);
+    assert.deepEqual(drawn(), phoneScreen(s, person, activity, minute));
   } finally { clearMindHomeSpots(); }
   assert.equal(phoneActivity(s, person.id, "flat", minute), "call");
 });

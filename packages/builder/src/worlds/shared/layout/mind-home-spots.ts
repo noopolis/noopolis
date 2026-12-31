@@ -10,10 +10,25 @@ interface VenueSpotEntry { place: string; spot: string }
 export interface MindHomeAction extends HomeSpotEntry { prop: string; action: string; untilMs?: number; startedSec?: number; untilSec?: number }
 
 let mindControlled = new Set<string>();
+const typing = new Set<string>();
+const typingObservers = new Set<() => void>();
+export function onMindTyping(listener: () => void) {
+  typingObservers.add(listener);
+  return () => { typingObservers.delete(listener); };
+}
+export const isMindTyping = (agent: string) => mindControlled.has(agent) && typing.has(agent);
+export function noteMindTyping(agent: string, active: boolean): void {
+  const next = active && mindControlled.has(agent);
+  if (typing.has(agent) === next) return;
+  if (next) typing.add(agent);
+  else typing.delete(agent);
+  for (const notify of typingObservers) notify();
+}
 let currentSimSec: number | undefined;
 const homeActions = new Map<string, MindHomeAction>();
 export function noteMindControlled(agents: readonly string[]): void {
   mindControlled = new Set(agents);
+  for (const id of typing) if (!mindControlled.has(id)) noteMindTyping(id, false);
 }
 export function isMindControlled(agent: string): boolean {
   return mindControlled.has(agent);
@@ -93,6 +108,7 @@ export function noteMindSleep(agent: string, asleep: boolean, homePlace?: string
   if (!agent) return;
   sleepOverrides.set(agent, asleep);
   if (asleep) {
+    noteMindTyping(agent, false);
     homeActions.delete(agent);
     homeSpots.delete(agent);
     venueSpots.delete(agent);
@@ -107,12 +123,14 @@ export const mindSleepOverride = (agent: string): boolean | undefined => sleepOv
 /** Clears one agent's chosen indoor spot (e.g. on sleep/departure) or all agents (including sleep overrides) on reset/stop. */
 export function clearMindHomeSpots(agent?: string): void {
   if (agent) {
+    noteMindTyping(agent, false);
     homeActions.delete(agent);
     homeSpots.delete(agent);
     venueSpots.delete(agent);
   } else {
     homeActions.clear();
     mindControlled.clear();
+    for (const id of typing) noteMindTyping(id, false);
     currentSimSec = undefined;
     homeSpots.clear();
     venueSpots.clear();

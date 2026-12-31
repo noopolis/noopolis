@@ -4,7 +4,7 @@ import type { LocatedSite } from "./live-anchor-types.ts";
 import type { WalkFloor } from "./indoor-walk.ts";
 import {
   clearMindHomeSpots, isMindControlled, mindEntrance, mindHomeAction, mindHomeRoom, mindHomeTransition, noteMindSimTime, mindSleepOverride,
-  noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep,
+  noteMindControlled, noteMindTyping, isMindTyping, onMindTyping, noteMindHomeAction, noteMindHomeSpot, noteMindSleep,
 } from "./mind-home-spots.ts";
 
 afterEach(() => { clearMindHomeSpots(); vi.useRealTimers(); });
@@ -61,6 +61,11 @@ test("physical tasks select the stove, a reading seat or the living room window"
   expect(spot()?.at).toEqual([2, 0, 0]);
   noteMindHomeAction("a", "flat", "living room", "sofa", "rest");
   expect(spot()?.rest?.act).toBeUndefined();
+  const sofa = spot();
+  noteMindTyping("a", true);
+  expect(spot()?.rest?.act).toBe("scroll");
+  noteMindTyping("a", false);
+  expect(spot()).toEqual(sofa);
   noteMindHomeAction("a", "flat", "living room", "sofa", "read");
   expect(spot()).toMatchObject({ room: "living", rest: { act: "read" } });
   noteMindHomeAction("a", "flat", "living room", "window", "look outside");
@@ -80,7 +85,9 @@ test("a same-room action preserves the original change time and origin", () => {
   noteMindHomeAction("a", "flat", "kitchen", "sink", "wash hands");
   expect(mindHomeTransition("a", "flat")).toEqual({ place: "flat", prevRoom: "bedroom", room: "kitchen", changedAtMin: 451.05 });
   expect(mindHomeTransition("a", "other")).toBeUndefined();
+  noteMindTyping("a", true);
   noteMindSleep("a", true);
+  expect(isMindTyping("a")).toBe(false);
   expect(mindHomeTransition("a", "flat")).toBeUndefined();
 });
 
@@ -93,4 +100,20 @@ test("an exit uses the actual building door without corrupting the seat needed a
   expect(mindEntrance("a", "office", indoor)).toBe(indoor);
   noteMindHomeSpot("a", "flat", "living room");
   expect(mindEntrance("a", "flat", indoor)).toBe(indoor);
+});
+
+test("a change of typing updates the phone between city frames and ends when the run stops", () => {
+  const seen: boolean[] = [];
+  noteMindControlled(["a"]);
+  const off = onMindTyping(() => seen.push(isMindTyping("a")));
+  try {
+    noteMindTyping("other", true);
+    noteMindTyping("a", true);
+    noteMindTyping("a", true);
+    clearMindHomeSpots();
+    expect(seen).toEqual([true, false]);
+  } finally { off(); }
+  noteMindControlled(["a"]);
+  noteMindTyping("a", true);
+  expect(seen).toEqual([true, false]);
 });

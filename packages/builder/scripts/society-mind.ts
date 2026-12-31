@@ -26,7 +26,7 @@ import { createAutonomy } from "./society-autonomy.ts";
 import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
 import { observeTaskEnd, type HomeActionEvent } from "./society-tasks.ts";
 import { logWake, sensedSituation, turnOutcome } from "./society-turn-evidence.ts";
-import { hasPhone, textComposer, type TextObserver } from "./society-phone.ts";
+import { hasPhone, textComposer, type TextObserver, type TypingEvent } from "./society-phone.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -40,7 +40,7 @@ import { liveMoney } from "./branch-live-money.ts";
 import { trackHoldings } from "./society-loadout.ts";
 import type { Transit } from "./society-transit.ts";
 export type SocietyEvent =
-  | HomeActionEvent
+  | HomeActionEvent | TypingEvent
   | { kind: "cognition"; agent: string; time: string; tick: number; entry: CognitionFeedEntry }
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number; time: string }
@@ -134,7 +134,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, agent => autonomy.tasks.current(agent)?.action ?? view.where(agent).activity);
   const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
-  const writing = textComposer(world, options.seed, flight.track, error => state(scrub(error)), autonomy.tasks);
+  const writing = textComposer(world, options.seed, flight.track, error => state(scrub(error)), autonomy.tasks,
+    event => { if (!stopped) post(event); });
   const sawText: TextObserver = (from, to, text) => { cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); cognition.onPhone(to, text); };
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);

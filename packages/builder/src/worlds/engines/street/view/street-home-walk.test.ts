@@ -5,7 +5,7 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindSimTime, fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindSimTime, noteMindTyping, fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
 import { HomeWalks } from "./street-home-walk.ts";
 
 function flight(speed: number) {
@@ -235,5 +235,13 @@ test("the same kitchen can change from stove to fridge and then idle while the a
     assert.deepEqual(current()?.at, fridge.at);
     noteMindSimTime(71);
     assert.equal(current(), undefined, "a finished action must release the fridge");
+    walks.arrive("flat", "kitchen", base, anchor, fridge);
+    assert.ok(current());
+    noteMindTyping("ada", true);
+    assert.equal(current(), undefined, "a draft changes the hands in the same room");
+    walks.arrive("flat", "kitchen", base, anchor, { ...fridge, rest: { kind: "stand", act: "scroll" } });
+    assert.equal(current()?.rest?.act, "scroll");
+    noteMindTyping("ada", false);
+    assert.equal(current(), undefined, "sending the draft releases the phone pose");
   } finally { clearMindHomeSpots(); }
 });

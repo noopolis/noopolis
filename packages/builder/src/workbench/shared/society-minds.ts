@@ -5,7 +5,7 @@ import {
   dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, socialContacts, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
-import { calendarPlace, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
+import { calendarPlace, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep, noteMindTyping } from "../../worlds/contract/index.ts";
 import type { TravelReceipt } from "../../simulation/live/index.ts";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
@@ -141,6 +141,11 @@ export function mindWorker(projectId: string): Worker {
       }
       if (data.kind === "home-action") { if (isHomeAction(data)) noteMindHomeAction(data.agent, data.place, data.room, data.prop, data.action, data.durationSec); return; }
       if (data.kind === "cognition") { if (isCognition(data)) noteCognition(projectId, data.agent, data.time, data.tick, data.entry); return; }
+      if (data.kind === "typing") {
+        const ev = data as { agent?: unknown; active?: unknown };
+        if (typeof ev.agent === "string" && typeof ev.active === "boolean") noteMindTyping(ev.agent, ev.active);
+        return;
+      }
       if (data.kind === "sleep") {
         const ev = data as { agent?: unknown; asleep?: unknown; place?: unknown };
         if (typeof ev.agent === "string" && typeof ev.asleep === "boolean") noteMindSleep(ev.agent, ev.asleep, typeof ev.place === "string" ? ev.place : undefined);

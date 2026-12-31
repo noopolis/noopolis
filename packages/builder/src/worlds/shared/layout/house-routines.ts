@@ -3,7 +3,7 @@ import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts"
 import type { HomeAct } from "./home-acts.ts";
 import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
-import { clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindHomeTransition, mindSleepOverride } from "./mind-home-spots.ts";
+import { clearMindHomeSpots, isMindControlled, isMindTyping, mindHomeAction, mindHomeRoom, mindHomeTransition, mindSleepOverride } from "./mind-home-spots.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -291,16 +291,16 @@ export function houseRoutineSpot(
     const previous = before > 1e-8 && before <= 1 ? transition : undefined;
     const room = previous?.prevRoom ?? mindHomeRoom(personId, site.id) ?? "bedroom";
     const use = previous ? previous.prevAction : mindHomeAction(personId, site.id);
-    const prop = use?.prop;
+    const prop = use?.prop, typing = !previous && isMindTyping(personId);
     if (prop === "window" && room === "living") {
-      const pose = use?.action === "applaud" ? "applaud" : "window";
+      const pose = typing ? "scroll" : use?.action === "applaud" ? "applaud" : "window";
       const window = windowSpot(site, personId, readFloor, pose);
       if (window?.room === room) return window;
       return houseRoomSpot(site, personId, room, readFloor, undefined, pose);
     }
     const task = prop === "desk" ? "work" : prop === "kettle" || prop === "stove" ? "stove"
       : prop === "fridge" || (prop === "sink" && room === "kitchen") ? prop : undefined;
-    const act = prop === "tv" ? "tv" : prop === "book" || use?.action === "read" ? "read"
+    const act = typing ? "scroll" : prop === "tv" ? "tv" : prop === "book" || use?.action === "read" ? "read"
       : prop === "sewing table" || prop === "pencils" ? "tinker" : undefined;
     return houseRoomSpot(site, personId, room, readFloor, task, act) ?? houseRoomSpot(site, personId, "living", readFloor);
   }

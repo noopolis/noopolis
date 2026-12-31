@@ -96,6 +96,9 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
   return lines;
 }
 
+// Only the physical activity is public. A draft does not expose a
+// recipient or the words being composed to the view.
+export interface TypingEvent { kind: "typing"; agent: string; active: boolean }
 type Dispatch = (id: string) => Promise<void>;
 export type ComposeText = (from: string, to: string, text: string, send: Dispatch) => string;
 type Draft = { from: string; to: string; due: number; at: number; id: string; send: Dispatch; sending: boolean; deferred: boolean };
@@ -104,7 +107,7 @@ type Draft = { from: string; to: string; due: number; at: number; id: string; se
  * recipient's memory cannot see the words before the sender finishes. This
  * uses simulation time and never locks the mind or stalls the engine. */
 export function textComposer(world: World, seed: string, track: (p: Promise<void>) => Promise<void>, failed: (e: unknown) => void,
-  tasks: Pick<ReturnType<typeof createTasks>, "interrupt" | "occupied">) {
+  tasks: Pick<ReturnType<typeof createTasks>, "interrupt" | "occupied">, pose?: (event: TypingEvent) => void) {
   const drafts = new Map<string, Draft>();
   const status = (from: string) => {
     const d = drafts.get(from);
@@ -132,17 +135,20 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     const deferred = !!task && requiresBothHands(task.prop, task.action);
     if (deferred) tasks.interrupt(from, "typing a text");
     drafts.set(from, { deferred, from, to, send, id, at, due: at + durationSec, sending: false });
+    pose?.({ kind: "typing", agent: from, active: true });
     world.log("phone-draft", { agent: from, to, messageId: id, characters, typingWpm, durationSec });
     const pause = task && deferred ? "You stop what you were doing at the " + task.prop + ". " : "";
     return pause + "You start typing to " + world.nameOf(to) + ". It has not been sent yet. It will send in " + durationSec + "s if you stay awake and keep your phone" + TEXT_ONLY + ".";
   };
   function cancel(d: Draft, reason: string) {
     drafts.delete(d.from);
+    if (!d.sending) pose?.({ kind: "typing", agent: d.from, active: false });
     world.log("phone-cancel", { agent: d.from, to: d.to, messageId: d.id, reason });
     if (!world.sleeping(d.from)) world.notify(d.from, "Your text to " + world.nameOf(d.to) + " was not sent.");
   }
   async function finish(d: Draft) {
     d.sending = true;
+    pose?.({ kind: "typing", agent: d.from, active: false });
     if (d.deferred) world.notify(d.from, "Finished typing.");
     try {
       await d.send(d.id);

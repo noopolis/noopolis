@@ -13,6 +13,7 @@ const HOLDS: Readonly<Record<PhoneScreen["hold"], string>> = { hand: "In hand", 
 /** What the person does with the phone, in a line. */
 export function phoneLine(now: PhoneNow): string {
   if (now.inboxOnly) return "Phone use unknown";
+  if (now.screen.typing) return "Typing a message";
   const { screen, inbox } = now, room = inbox.rooms.find((r) => r.id === screen.room);
   if (screen.hold === "ear") return "On a call with " + (room?.name ?? "someone");
   if (screen.hold === "show") return "Showing a meme";
@@ -89,7 +90,8 @@ export function PhoneMirror({ society, person, now }: { society: Society; person
       <div className="phone-frame">
         <div className="phone-status"><span>{clock(now.minute)}</span><MoltnetMark label={screen.view !== "call"} /></div>
         <div className="phone-screen">
-          {now.inboxOnly ? <Chats s={society} inbox={inbox} /> : screen.view === "call" ? <Call inbox={inbox} screen={screen} />
+          {screen.typing && !now.inboxOnly ? <div className="phone-screen-title">Typing a message…</div>
+            : now.inboxOnly ? <Chats s={society} inbox={inbox} /> : screen.view === "call" ? <Call inbox={inbox} screen={screen} />
             : screen.view === "agora" ? <Post s={society} inbox={inbox} screen={screen} />
               : screen.view === "thread" && screen.room ? <Thread s={society} inbox={inbox} room={screen.room} self={person.id} />
                 : <Chats s={society} inbox={inbox} />}

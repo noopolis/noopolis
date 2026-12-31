@@ -25,7 +25,8 @@ function messaging(step = 1) {
     send: async () => { messages.push({ from: { id: "lucia" }, parts: [{ text: words }] }); },
   };
   const flight = inFlight();
-  const composer = textComposer(world, "test", flight.track, e => errors.push(e), autonomy.tasks);
+  const poses: unknown[] = [];
+  const composer = textComposer(world, "test", flight.track, e => errors.push(e), autonomy.tasks, event => poses.push(event));
   const tick = (n: number) => { advance(n); composer.advance(); };
   const toolsFor = (id: string) => verbTools({
     mind, world, transport, networks: [], phoneRoom, compose: composer.start,
@@ -42,7 +43,7 @@ function messaging(step = 1) {
   const read = () => receiveTexts(world, transport, "diego", { via: "read" });
   const trace = () => buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: step, durationSec: world.seconds() + step });
   const draft = () => world.record.find(e => e.kind === "phone-draft");
-  return { advance, tick, text, world, toolsFor, where, notices, trace, read, errors, messages, composer, flight, draft, transport };
+  return { poses, advance, tick, text, world, toolsFor, where, notices, trace, read, errors, messages, composer, flight, draft, transport };
 }
 
 it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leaking draft content or delaying other work", async step => {
@@ -63,12 +64,14 @@ it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leakin
   expect(await m.read()).toEqual([]);
   expect(m.messages).toEqual([]);
   expect(m.notices).toEqual([]);
+  expect(m.poses).toEqual([{ kind: "typing", agent: "lucia", active: true }]);
   expect(renderScreenplay(m.trace(), { observableOnly: true })).not.toContain(words);
   expect(auditBehavior(m.trace()).texts.timing.drafts).toMatchObject([{ status: "cutoff" }]);
   m.tick(last);
   m.tick(last);
   await m.flight.idle();
   expect(m.errors).toEqual([]);
+  expect(m.poses).toEqual([expect.objectContaining({ active: true }), { kind: "typing", agent: "lucia", active: false }]);
   expect(m.notices.filter(r => /diego (buzz|sent|a message)/.test(r))).toHaveLength(3);
   expect(m.composer.status("lucia")).toBe("");
   expect(m.messages).toHaveLength(1);
@@ -89,6 +92,7 @@ it.each(["sleep", "lost phone", "rewind"])("does not send a draft interrupted by
   if (why === "sleep") m.where["lucia"] = { place: "flat", moving: false, sleeping: true };
   if (why === "lost phone") m.world.of("lucia").items = [];
   m.tick(why === "rewind" ? 5 : 11);
+  expect(m.poses).toEqual([expect.objectContaining({ active: true }), { kind: "typing", agent: "lucia", active: false }]);
   m.tick(100);
   await m.flight.idle();
   expect(m.messages).toHaveLength(0);
@@ -186,6 +190,7 @@ it("links a second sender whose message arrived during another mailbox lookup", 
 it.each([false, true])("delivers both texts in the live driver and allows a turn while typing (structured %s)", async structured => {
   const requests: { model: string; body: string; tick: number }[] = [];
   const reply = "See you then.", typed = new Set<string>();
+  const typing: { tick: number; agent: string; active: boolean }[] = [];
   let tick = 0;
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     const body = String(init.body), { model } = JSON.parse(body) as { model: string };
@@ -212,7 +217,8 @@ it.each([false, true])("delivers both texts in the live driver and allows a turn
       agents: ids.map(id => ({ id, name: id, body: "llm", rules: "deterministic", voice: false,
         items: [{ id: id + "-phone", kind: "tool", label: "phone", count: 1 }], home: "flat", day: [{ at: 540, to: "shop" }] })),
       places: [{ id: "flat", name: "Home", kind: "home" }, { id: "shop", name: "Market", kind: "shop" }],
-      models: { lucia: model("lucia"), diego: model("diego") }, beatMs: 0, local: null, narrator: null, seed: "phone", post() {},
+      models: { lucia: model("lucia"), diego: model("diego") }, beatMs: 0, local: null, narrator: null, seed: "phone",
+      post(event) { if (event.kind === "typing") typing.push({ ...event, tick }); },
     });
     try {
       for (; tick < 125; tick++) {
@@ -237,6 +243,10 @@ it.each([false, true])("delivers both texts in the live driver and allows a turn
       if (!sent) throw Error("No text in world record");
       const at = sent.t - 32400;
       const start = (a.texts.timing.drafts[0]?.t ?? 32400) - 32400;
+      expect(typing.filter(e => e.agent === "lucia")).toEqual([
+        { kind: "typing", agent: "lucia", active: true, tick: start },
+        { kind: "typing", agent: "lucia", active: false, tick: at },
+      ]);
       expect(requests.some(r => r.model === "diego" && r.tick >= start && r.tick < at)).toBe(true);
       expect(requests.some(r => r.model === "diego" && r.body.includes(words))).toBe(true);
       expect(requests.filter(r => r.model === "diego" && r.body.includes(words)).every(r => r.tick > at)).toBe(true);

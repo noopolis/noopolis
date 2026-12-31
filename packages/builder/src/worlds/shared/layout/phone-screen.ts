@@ -15,6 +15,7 @@ export interface PhoneScreen {
   /** What the person does now, as the street view reads it; undefined while away from home. */
   activity: HomeActivity | undefined;
   hold: PhoneHold;
+  typing?: true;
   view: PhoneView;
   /** The room a thread or a call shows. */
   room?: string | undefined;
@@ -84,11 +85,13 @@ export function screenOf(inbox: MoltnetInbox, person: string, activity: HomeActi
 const kept = new Map<string, PhoneScreen>();
 
 /** A person's phone screen at `minute`, given what they do now. Kept per minute: the view asks it every frame. */
-export function phoneScreen(s: Society, person: Person, activity: HomeActivity | undefined, minute: number): PhoneScreen {
-  const at = Math.floor(minute), key = `${s.id}|${person.id}|${activity}|${at}`;
+export function phoneScreen(s: Society, person: Person, activity: HomeActivity | undefined, minute: number, typing = false): PhoneScreen {
+  const at = Math.floor(minute), key = `${s.id}|${person.id}|${activity}|${at}|${typing}`;
   const found = kept.get(key);
   if (found) return found;
-  const screen = screenOf(phoneInbox(s, person, at), person.id, activity, at);
+  const screen: PhoneScreen = typing
+    ? { person: person.id, activity, hold: "hand", typing: true, view: "chats", tone: toneOf(person.id), pattern: patternOf(person.id), minute: at }
+    : screenOf(phoneInbox(s, person, at), person.id, activity, at);
   if (kept.size > 512) kept.clear();
   kept.set(key, screen);
   return screen;

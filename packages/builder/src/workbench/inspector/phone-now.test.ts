@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { phoneRoom, teamFields, type Person, type Society } from "@noopolis/model";
-import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot, phoneActivity, phoneScreen } from "../../worlds/contract/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot, noteMindTyping, phoneActivity, phoneScreen } from "../../worlds/contract/index.ts";
 import { chatMessages, noteMessage, setReplayTick } from "../shared/index.ts";
 import { povMoment, recordLiveFrame, resetAgentPov, showProfileReplay } from "./agent-pov.ts";
 import { phoneNow } from "./phone-now.ts";
@@ -68,8 +68,14 @@ test("replay keeps messages but cannot borrow a later room or a timetable for an
     assert.equal(now(ada).screen.activity, "kitchen");
     assert.ok(now(ada).inboxOnly);
     assert.equal(now(mara).inboxOnly, false);
+    noteMindTyping("ada", true);
+    assert.equal(now(ada).inboxOnly, false);
+    assert.equal(now(ada).screen.hold, "hand");
+    assert.ok(now(ada).screen.typing);
     noteMindHomeSpot("ada", "flat", "bedroom");
     showProfileReplay(morning);
+    assert.equal(now(ada).screen.typing, undefined);
+    assert.ok(now(ada).inboxOnly);
     assert.equal(now(ada).screen.activity, undefined);
     clearMindHomeSpots();
     assert.equal(now(ada).screen.activity, undefined);

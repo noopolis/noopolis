@@ -43,4 +43,9 @@ test("a missing phone pose shows the inbox without attributing a call or pocket 
   assert.match(html, /data-hold="unknown"/u);
   assert.match(html, /Inbox preview/u);
   assert.doesNotMatch(html, /On a call|in a pocket|At the ear|data-screen=|phone-call/iu);
+  const typing = { ...now, inboxOnly: false, replaying: false, screen: phoneScreen(s, who, "living", 650, true) };
+  const busy = renderToStaticMarkup(createElement(PhoneMirror, { society: s, person: who, now: typing }));
+  assert.match(busy, /data-hold="hand"/u);
+  assert.match(busy, /Typing a message/u);
+  assert.doesNotMatch(busy, /On a call|Showing a meme|in a pocket|phone-call/iu);
 });
