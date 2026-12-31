@@ -151,10 +151,11 @@ export class StillLayer {
     const target = this.renderer.getRenderTarget(), before = this.last;
     const fits = !!exact && target instanceof WebGLRenderTarget && !!target.depthTexture && target.width * target.height <= MOST_PIXELS;
     Object.assign(stillCity, { keeps: fits, stood: false });
-    if (!fits) { this.release(); paint(list); return; }
+    if (!fits) { this.shown = this.last = null; paint(list); return; }
     const { still, moving } = parted(list, count), now = shownBy([target.width, target.height, ...camera.projectionMatrix.elements, ...camera.eyeDepth.value, ...exact], still);
-    // A picture of another place or light goes at once: while the camera moves none is held.
-    if (!before || !stands(before, now)) { this.release(); this.last = now; paint(list); return; }
+    // A picture of another place or light is forgotten at once. Its memory stays for the next one until FREE_MS without
+    // use: a running city changes something about once a second.
+    if (!before || !stands(before, now)) { this.shown = null; this.last = now; paint(list); return; }
     this.last = now;
     if (this.kept && this.shown && at - this.keptAt < REFRESH_MS && stands(this.shown, now)) {
       this.copy(this.kept, target);

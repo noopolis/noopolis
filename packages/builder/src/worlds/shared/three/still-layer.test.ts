@@ -45,11 +45,16 @@ test("a resting camera draws only what moves, and the still city again within ha
   assert.equal(frame(), 1);
 });
 
-test("every movement of the camera is drawn whole at once and holds no picture", (t) => {
+test("every movement of the camera is drawn whole at once, and the memory of the picture waits for the next one", (t) => {
   const { frame, pan, made } = stage(t);
   frame(); frame(); frame();
-  assert.equal(made.size, 1);
-  for (let i = 0; i < 5; i++) { pan(); assert.equal(frame(), 3); assert.equal(made.size, 0); }
+  const [kept] = made;
+  assert.ok(kept);
+  for (let i = 0; i < 5; i++) { pan(); assert.equal(frame(), 3); assert.ok(!stillCity.stood); }
+  assert.deepEqual([frame(), frame()], [3, 1]);
+  assert.deepEqual([...made], [kept], "no second one was made");
+  pan(); frame(); vi.advanceTimersByTime(FREE_MS);
+  assert.equal(made.size, 0, "a long movement gives it back");
 });
 
 test("a jump of the light, a new map, another object or another shape draws the city anew at once", (t) => {
@@ -116,20 +121,20 @@ test("the kept picture goes without use, with the context, over its size limit a
   const rest = () => { frame(); frame(); frame(); assert.equal(made.size, 1); };
   rest(); vi.advanceTimersByTime(FREE_MS); assert.equal(made.size, 0);
   rest(); listeners.get("webglcontextlost")!(); assert.equal(made.size, 0); assert.equal(frame(), 3);
-  rest(); assert.equal(frame(16, false), 3); assert.equal(made.size, 0);
+  rest(); assert.equal(frame(16, false), 3); assert.deepEqual([frame(), frame(), frame()], [3, 3, 1], "nothing of before is shown again");
   rest(); layer.dispose(); assert.equal(made.size, 0);
   const large = stage(t, 3456, 2122);
   assert.deepEqual([large.frame(), large.frame(), large.frame(), large.made.size, stillCity.keeps], [3, 3, 3, 0, false]);
 });
 
 test("the light of a patrol at night is never kept on a wall, nor missing from one", (t) => {
-  const { lit, frame, made } = stage(t), beacons = new Float32Array(16), night = { glow: .8, beacons };
+  const { lit, frame } = stage(t), beacons = new Float32Array(16), night = { glow: .8, beacons };
   const flash = (x: number): void => { beacons.set([x, .7, 40, .05, 0, .1, .9, 0]); };
   frame(); frame(); assert.equal(frame(), 1);
-  // It drives along and flashes: every picture is drawn whole, as one without a kept city, and nothing is held.
-  for (let i = 0; i < 8; i++) { flash(10 + i); assert.equal(lit(night), 3); assert.equal(made.size, 0); }
+  // It drives along and flashes: every picture is drawn whole, as one without a kept city.
+  for (let i = 0; i < 8; i++) { flash(10 + i); assert.equal(lit(night), 3); assert.ok(!stillCity.stood); }
   // Dark between two pulses, with the same array set to nothing.
-  for (let i = 0; i < 4; i++) { beacons.fill(0); assert.equal(lit(night), 3); assert.equal(made.size, 0); }
+  for (let i = 0; i < 4; i++) { beacons.fill(0); assert.equal(lit(night), 3); assert.ok(!stillCity.stood); }
   flash(22); assert.equal(lit(night), 3);
   // It leaves: first drawn whole and dark, then kept so.
   beacons.fill(0);
@@ -137,7 +142,7 @@ test("the light of a patrol at night is never kept on a wall, nor missing from o
   while (lit(night) === 3) assert.ok(++whole * 16 <= DARK_MS + 48, "kept again soon");
   assert.ok(whole * 16 >= DARK_MS - 16);
   // The next one comes while a dark city is kept.
-  flash(3); assert.equal(lit(night), 3); assert.equal(made.size, 0);
+  flash(3); assert.equal(lit(night), 3); assert.ok(!stillCity.stood);
   // By day the light falls on nothing.
   for (let i = 0; i < 3; i++) lit({ glow: 0, beacons }, DARK_MS);
   flash(5); assert.equal(lit({ glow: 0, beacons }), 1);
