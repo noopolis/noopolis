@@ -4,12 +4,12 @@
 // (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
-  NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
+  AlwaysDepth, AlwaysStencilFunc, ConstantAlphaFactor, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
+  NoBlending, NotEqualStencilFunc, OneFactor, OneMinusConstantAlphaFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor, ZeroFactor,
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
 import { ancientTexture } from "./ancient-texture.ts"; import { POMPEII_DETAILED } from "./ancient-ground-chunks.ts";
-import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import { FallenLeaves } from "./fallen-leaves.ts"; import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
   groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
@@ -23,15 +23,12 @@ import { sceneFragmentShader } from "./shader-chunks.ts";
 import { vertexShader } from "./scene-vertex.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
 import { OpenWindowTexture } from "./open-window-texture.ts";
-import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
-import { WAKES } from "./water-chunks.ts";
+import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts"; import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
-import { anchorLod } from "./lod-mask.ts";
-import { FadedMaterialPool } from "./faded-material-pool.ts";
+import { anchorLod } from "./lod-mask.ts"; import { FadedMaterialPool } from "./faded-material-pool.ts";
 import { qualityProfile } from "./quality.ts";
 import type { LightTexture } from "./lamp-field.ts";
-import { cinematicLighting } from "../../core/index.ts";
-
+import { cinematicLighting } from "../../core/index.ts"; import { lamplight } from "../layout/index.ts";
 // How strongly a ghost's faces and contour show and blend: over what is drawn, writing no depth.
 const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
 const GHOST_BLEND = {
@@ -41,7 +38,7 @@ const GHOST_BLEND = {
 
 // A model at full opacity, its depth alone, or its colour blended over the depth it laid down.
 export type ModelPass = "solid" | "depth" | "blend";
-export type IndoorMode = boolean | "enclosed";
+export type IndoorMode = boolean | "enclosed" | "grounds";
 interface Uniform<T> { value: T }
 // The sky's uniforms (sky-draws.ts), shared by every material that draws a lit surface.
 export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
@@ -72,11 +69,10 @@ export class SceneMaterials {
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
-  private readonly surfaceBlends: RawShaderMaterial[] = [];
-  private usedSurfaces = 0;
+  private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
-  private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
-  groundPatch: ((source: string) => string) | undefined;
+  private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null; private roofPhotoActive = false;
+  villaWindow: string | undefined; roofTiles: string | undefined; groundPatch: ((source: string) => string) | undefined;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
@@ -86,10 +82,10 @@ export class SceneMaterials {
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
     ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
-    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, streetNight: { value: 0 },
+    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, nightLamp: { value: [...lamplight] as number[] }, streetNight: { value: 0 },
   };
-  private readonly detail = {
-    detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
+  readonly fallen = new FallenLeaves(); private readonly detail = {
+    detailAmount: { value: 0 }, detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] }, ...this.fallen.uniforms,
   };
 
   constructor(sky: SkyUniforms = {}) {
@@ -118,10 +114,9 @@ export class SceneMaterials {
     this.fadedPool.begin();
   }
 
-  // Binds procedural texture arrays for the detailed look, or clears them when unused.
-  detailWith(textures: DetailedTextures | null): void {
-    this.detail.detailAlb.value = textures?.albedo ?? null; this.light.closeLook.value = textures ? 1 : 0;
-    this.detail.detailNrm.value = textures?.normal ?? null;
+  detailWith(textures: DetailedTextures | null, amount: number, detailed: boolean): void {
+    this.detail.detailAlb.value = textures?.albedo ?? null; this.light.closeLook.value = detailed ? 1 : 0;
+    this.detail.detailNrm.value = textures?.normal ?? null; this.detail.detailAmount.value = amount;
   }
 
   // The water's clock and the boats whose wakes it draws (none when the frame has no water).
@@ -140,9 +135,8 @@ export class SceneMaterials {
     this.light.lampField.value = light?.lamps?.texture ?? null; this.light.streetNight.value = light?.lamps && !light.rise ? 1 : 0;
     if (light?.lamps) this.light.lampFrame.value = light.lamps.frame.map((n, i) => i < 2 ? n : 1 / n);
     if (!light) return;
-    const [left, near, width, depth] = light.frame;
-    lightFrame.value = [left, near, 1 / width, 1 / depth];
-    lightFloor.value = light.floor; this.light.lightRise.value = light.rise ?? 0; this.light.lampRise.value = light.lamps?.rise ?? 0;
+    lightFrame.value = light.frame.map((n, i) => i < 2 ? n : 1 / n);
+    lightFloor.value = light.floor; this.light.lightRise.value = light.rise ?? 0; this.light.lampRise.value = light.lamps?.rise ?? 0; this.light.nightLamp.value = [...(light.lamp ?? lamplight)];
     lightSources.value = [...light.sources];
     lightAccent.value = [...(light.accent ?? [1, 0.07, 0.16])];
   }
@@ -194,8 +188,10 @@ export class SceneMaterials {
       side: DoubleSide, transparent: false, blending: NoBlending, stencilWrite: true, ...state,
     });
   }
-  groundTerrain(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground-terrain/detailed" + this.night(true) : "ground-terrain", () => new RawShaderMaterial({
+  /** Water of a pool: the ground's own, with `seen` (0 to 1) of what was drawn under it left to see. */
+  pool(detailed: boolean, seen: number): RawShaderMaterial { return Object.assign(this.groundTerrain(detailed, "/pool"), { blending: CustomBlending, blendSrc: ConstantAlphaFactor, blendDst: OneMinusConstantAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, blendAlpha: 1 - seen }); }
+  groundTerrain(detailed = false, use = ""): RawShaderMaterial {
+    return this.cached((detailed ? "ground-terrain/detailed" + this.night(true) : "ground-terrain") + use, () => new RawShaderMaterial({
       vertexShader: groundTerrainVertexShader,
       fragmentShader: detailed ? groundTerrainDetailedFragmentShader : groundTerrainFragmentShader,
       glslVersion: GLSL3, defines: this.defines(detailed),
@@ -227,6 +223,7 @@ export class SceneMaterials {
     this.light.amsterdamWater.value = active ? 1 : 0;
     this.light.seasonGreen.value = active ? seasonGreenOf(day) : 1;
   }
+  setRoofPhotos(active: boolean): void { this.roofPhotoActive = active; }
   setSceneMode(ancient: boolean): void {
     const define = this.cityDefine = ancient ? "ANCIENT_ONLY" : "MODERN_ONLY";
     for (const [key, material] of this.fixed) {
@@ -236,13 +233,13 @@ export class SceneMaterials {
   warmAncient(renderer: WebGLRenderer): void { renderer.initTexture(this.light.ancientTile.value ??= ancientTexture()); }
   model(traffic: boolean, pass: ModelPass, alpha = 1, indoor: IndoorMode = false, skin = false): RawShaderMaterial {
     if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
-    const mode = indoor === "enclosed" ? "/enclosed" : indoor ? "/indoor" : "";
-    const still = !traffic && pass === "solid" && !indoor;
-    return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : "") + this.night(still), () => {
+    const mode = indoor === "grounds" ? "/grounds" : indoor === "enclosed" ? "/enclosed" : indoor ? "/indoor" : "";
+    const still = !traffic && pass === "solid" && (!indoor || indoor === "grounds");
+    return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : "") + this.night(still) + this.roofPhotos(still), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
-      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1 };
+      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1, ...(indoor === "grounds" && { RESORT_GROUNDS: 1, ...(this.roofTiles && { ROOF_TILES: this.roofTiles }) }), ...(this.roofPhotoActive && { ROOF_PHOTOS: 1 }) };
       if (traffic && pass === "solid" && !skin) material.defines = { ...material.defines, UNSKINNED: 1 };
-      this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor ? 1 : 0 });
+      this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor === true ? 1 : 0 });
       return material;
     });
   }
@@ -307,11 +304,10 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
-  // as a ghost.
-  facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : ""), () => new RawShaderMaterial({
-      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}) },
+  // Backdrop walls with their windows drawn by the shader, under daylight and night glow: solid, or a faint ghost.
+  facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : "") + (detailed && this.villaWindow ? "/villa" : ""), () => new RawShaderMaterial({
+      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}), ...(detailed && this.villaWindow && { VILLA_WINDOW: this.villaWindow }) },
       vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },
@@ -355,7 +351,7 @@ export class SceneMaterials {
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
     this.fadedPool.dispose();
-    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose();
+    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose(); this.fallen.dispose();
     this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }
@@ -367,21 +363,20 @@ export class SceneMaterials {
       blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
     }));
     material.depthFunc = depthFunc;
-    this.set(material, { trafficPass: traffic, opacity: alpha, indoorPass: indoor === "enclosed" ? -1 : indoor ? 1 : 0 });
+    this.set(material, { trafficPass: traffic, opacity: alpha, indoorPass: indoor === "enclosed" ? -1 : indoor === true ? 1 : 0 });
     return material;
   }
 
   // The Detailed look draws its night with programs of its own, once the lamps' field is there (lamp-field.ts).
   private night(detailed: boolean): "" | "/night" { return detailed && this.light.lampField.value ? "/night" : ""; }
+  private roofPhotos(still: boolean): "" | "/roof-photos" { return still && this.roofPhotoActive ? "/roof-photos" : ""; }
   private defines(detailed: boolean): Record<string, number> { return { ...(this.cityDefine && { [this.cityDefine]: 1 }), ...(this.night(detailed) && { NIGHT_LAMPS: 1 }) }; }
   private cached(key: string, make: () => RawShaderMaterial): RawShaderMaterial {
     let m = this.fixed.get(key); if (!m) this.fixed.set(key, (m = make())); return m;
   }
-
   private set(material: RawShaderMaterial, values: Readonly<Record<string, number | boolean>>): void {
     for (const [name, value] of Object.entries(values)) { const u = material.uniforms[name]; if (u) u.value = value; }
   }
-
   private create(state: Partial<Pick<RawShaderMaterial, "depthFunc" | "blending" | "blendSrc" | "blendDst" | "blendSrcAlpha" |
     "blendDstAlpha" | "colorWrite" | "depthWrite" | "side">>): RawShaderMaterial {
     const material = new RawShaderMaterial({
@@ -395,7 +390,6 @@ export class SceneMaterials {
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });
     Object.assign(material, state);
-    // Plain models and bodies read no weather coverage.
     Object.assign(material.defaultAttributeValues, { particleAlpha: [1] });
     return material;
   }

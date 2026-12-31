@@ -2,12 +2,16 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
+import type { Camera, Object3D, RawShaderMaterial, WebGLRenderer } from "three";
 import type { CityPlates } from "@noopolis/model";
+import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
+import type { OwnDraw } from "./carved-stone.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeFrame } from "./tree-field.ts";
+import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
@@ -55,12 +59,18 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
+  // Throws no sun shadow.
+  shadeless?: boolean;
+  // Changes when the model is another one, so the sun's shadows are drawn again.
+  version?: number;
 }
 
 export interface BodyBatch {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
 }
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
@@ -98,7 +108,17 @@ export interface Atmosphere {
   sky?: SkyFrame | null | undefined;
 }
 
+/** Light a vehicle throws on the road: from its room or its lamps. It stands from `from` to `to` along its way, in units, `side` to each hand. */
+/** A lit lamp itself, white before a vehicle and red behind it: `at` is its middle and `turn` the way it shines. */
+export type LampKind = "front" | "rear";
+export interface RoadGlow {
+  readonly at: readonly number[]; readonly turn: readonly number[]; readonly from: number; readonly to: number; readonly side: number;
+  readonly kind: "cabin" | "head" | "tail" | LampKind; readonly power?: number;
+}
+
 export interface SceneLighting {
+  // What the vehicles of the frame throw on the road after dusk, in the Detailed look (road-glow.ts).
+  glows?: RoadGlow[];
   // Two nearest light bars. Each has xyz, inverse radius squared, RGB and a spare channel.
   beacons?: Float32Array;
   gain: Vec3;
@@ -165,6 +185,7 @@ export interface BackdropDraw {
   facadeMode?: number;
   ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
@@ -180,9 +201,36 @@ export interface BackdropDraw {
   groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
   shopFronts?: ShopFrontSpec;
+  // The finished models of its venues, and the building that stands open.
+  venue?: VenueSpec & { readonly opened: string | null };
+  roofPhotos?: RoofPhotoSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
+
+/** The finished models of a city's venues: opened once per renderer. `spans` holds the vertices of each plain venue in the
+ *  scene's own mesh by its map building, for the models that take its place. */
+export interface VenueSpec {
+  readonly open: (renderer: WebGLRenderer) => VenueScene;
+  spans?: ReadonlyMap<number, Span> | undefined;
+}
+/** What a frame still draws of the plain city where the finished models stand. `bare`: none of its trees and street things. */
+export interface PlainRest { readonly tiles: readonly TileDraw[]; readonly base: LayerDraw | null | undefined; readonly bare: boolean }
+/** Draws the finished models (doral-scene.ts), loaded with their city only. */
+export interface VenueScene {
+  readonly roofTiles?: string;
+  readonly villaWindow?: string;
+  hold(view: AxisView): boolean;
+  begin(frame: SceneFrame): PlainRest;
+  /** Adds the models lit by the scene; answers with everything that holds street cars. */
+  emit(frame: SceneFrame, list: Object3D[]): readonly CarHolder[];
+  drawSky(frame: SceneFrame, view: AxisView): void;
+  draw(frame: SceneFrame, view: AxisView, cars: ReadonlySet<StreetCarPlacement> | undefined): void;
+  pending(): boolean;
+  dispose(): void;
+}
+/** Anything that holds street cars: a map tile, or a venue that places its own. */
+export interface CarHolder { readonly tile: { readonly cars?: readonly StreetCarPlacement[] } }
 
 // Per-house measured wall and trim colours loaded lazily in Detailed look (house-colors.ts).
 export interface HouseColorSpec {
@@ -197,6 +245,11 @@ export interface HouseColorSpec {
 export interface ShopFrontSpec {
   readonly city: string;
   readonly bounds: readonly [number, number, number, number];
+}
+
+// Streamed aerial roof photos and 3D roof bodies loaded lazily in Detailed look (roof-photos.ts).
+export interface RoofPhotoSpec {
+  readonly city: string;
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.
@@ -224,7 +277,10 @@ export interface SunkenWater {
 export interface GroundCut {
   cavity: Vertices;
   cap?: Vertices | null | undefined;
+  pool?: Pool | undefined;
 }
+/** Water in a hole of the ground: a sheet in the corners of a hilly ground, how far it is moved up or down, and how much of its bed an eye straight above sees (0 to 1). */
+export interface Pool { readonly vertices: Vertices; readonly lift: number; readonly clear?: number }
 
 // What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
 // each (x, z and the way it heads, x and z), whose wakes it draws.
@@ -248,6 +304,11 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
+  flat?: {
+    mask(id: string, holder: Object3D): void;
+    emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;
+    prime?(renderer: WebGLRenderer, camera: Camera): void;
+  } | undefined;
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
   reach: number;
@@ -261,8 +322,12 @@ export interface SceneFrame {
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
   dots?: DotDraw | null | undefined;
+  // People drawn from the library (library/crowd.ts), and the clock of their small movements in seconds.
+  people?: { readonly library: Library; readonly figures: readonly Figure[]; readonly seconds: number; moving?: boolean } | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
   landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
+  // Draws itself in the city's light, such as carved stones (carved-stone.ts).
+  own?: OwnDraw | undefined;
 }

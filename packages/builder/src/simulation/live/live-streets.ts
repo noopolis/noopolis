@@ -36,7 +36,7 @@ export type LiveStreets = LiveStreetParts & StreetContext & NavigationStreets & 
 export type LiveStreetsReader = () => LiveStreets | undefined;
 
 // The engine builds the full street context; the contract names only the parts its own callers use.
-export function liveStreets(project: Society): LiveStreetsReader {
-  const read = streetContext(project);
+export function liveStreets(project: Society, oldStops?: boolean): LiveStreetsReader {
+  const read = streetContext(project, oldStops);
   return () => (read() as LiveStreets | null) ?? undefined;
 }

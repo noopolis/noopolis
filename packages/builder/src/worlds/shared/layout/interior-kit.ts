@@ -116,6 +116,8 @@ export interface FixtureOptions {
   colors?: Readonly<Record<string, string>>;
   // The figure the faces belong to, so a view can hide them (a fridge door while it stands open).
   figure?: string;
+  // The resident whose mattress and linen the open floor can show separately.
+  bedding?: string;
   // Raises everything over `to` (in the model's metres) by `by` and stretches what lies between `from` and `to` to
   // follow, so a chair's gas lift rises at its column and the rest keeps its shape.
   lift?: { from: number; to: number; by: number };
@@ -191,9 +193,29 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     const y = p[i * 3 + 1]!, raised = lift ? y + lift.by * Math.min(1, Math.max(0, (y - lift.from) / (lift.to - lift.from))) : y;
     return [at[0] + x * cosine - z * sine, at[1] + height(sheet, raised, scale[1]), at[2] + x * sine + z * cosine];
   };
-  if (options.figure !== undefined) m.figure(options.figure);
+  const close = options.id && (name === "basin" || name === "sink-60" || name === "cooker-60") ? options.id + "/trim" : undefined;
+  // These fixed pieces share a span label so the close kitchen and bathroom can replace them together.
+  const fixed = options.figure ?? (/^(base-60|wall-60|sink-60|kettle|plates|basin|toilet|fridge)$/.test(name) ? "galley/fitted"
+    : /^(shower|cooker-60|hood-60|rug|coffee-table|tv-unit|books|bed)$/.test(name) ? "galley/room" : undefined);
+  let figure = fixed;
+  if (figure !== undefined) m.figure(figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
+    if (close) {
+      // The worked fixtures replace just these faces. Never stack a second glass pane or a water plane.
+      const part = mesh.parts[partOf[a]!], y = p[a * 3 + 1]!;
+      const trim = name === "basin" ? part === "porcelain" || part === "water" || part === "carcass" || part === "glass" || part === "chrome" && y > .81
+        : name === "sink-60" ? part === "chrome" || part === "carcass" && y > .84 && p[b * 3 + 1]! > .84 && p[c * 3 + 1]! > .84
+        : part === "oven-glass" || part === "handle" && y > .76;
+      const next = trim ? close : fixed;
+      if (next !== figure) { m.figure(next ?? null); figure = next; }
+    }
+    if (options.bedding) {
+      const part = mesh.parts[partOf[a]!];
+      const layer = part === "duvet" || part === "sheet" ? "sheet" : part === "mattress" || part === "pillow" ? "pad" : undefined;
+      const next = layer ? `bedding/${options.bedding}/${layer}` : fixed;
+      if (next !== figure) { m.figure(next ?? null); figure = next; }
+    }
     if (sheet.smooth) {
       m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, 1, [fields[a * 4]!, fields[b * 4]!, fields[c * 4]!]);
       continue;
@@ -203,7 +225,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, Math.round(f * 16) / 16);
   }
   if (options.image) drawImage(m, sheet, options.image, at, heading, scale);
-  if (options.figure !== undefined) m.figure(null);
+  if (figure !== undefined) m.figure(null);
   return true;
 }
 

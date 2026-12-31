@@ -193,6 +193,7 @@ const BAKED_DISTRICTS: readonly { plans: readonly string[]; places: string }[] =
   { plans: ["plans-aventine-hills.json", "plans-aventine-emporium.json"], places: "places-aventine.json" },
   { plans: ["plans-caelian.json"], places: "places-caelian.json" },
   { plans: ["plans-esquiline.json", "plans-esquiline-b.json"], places: "places-esquiline.json" },
+  { plans: ["plans-quirinal.json"], places: "places-quirinal.json" },
 ];
 
 function checkBakedLabels(): string[] {

@@ -2,6 +2,7 @@
 // bins, bike racks with a few bicycles, dark red-brown Amsterdammertjes, zebra crossings and traffic lights; fences,
 // railings, walls and kerbs along the mapped barriers; and the low stone quay edge along every canal, with
 // bollards where a street runs along it.
+import { realDoral } from "./doral-look.ts";
 import { citySolids, illuminated } from "../../../shared/layout/index.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
@@ -45,7 +46,8 @@ const BERLIN_BOLLARD = rgb("#3a4b46"), BERLIN_BOLLARD_CAP = rgb("#4e605a");
 const BIN = rgb("#34493c"), BIN_LID = rgb("#25302a"), BERLIN_BIN = rgb("#e85d1a"), BERLIN_BIN_LID = rgb("#3a3e42"), HOOP = rgb("#a3a7a6");
 const FENCE = rgb("#2b302d"), RAILING = rgb("#3e4542"), WALL = rgb("#7c4c3b"), FLORENCE_WALL = rgb("#a87e55"), PARIS_WALL = rgb("#a69684"), BERLIN_WALL = rgb("#a69c8c"), WALL_CAP = rgb("#9e988e"), KERB = rgb("#a7a39a");
 const COPING = rgb("#8f8a81"), FLORENCE_COPING = rgb("#a49784"), PARIS_COPING = rgb("#a69b8a"), BERLIN_COPING = rgb("#9e998e"), QUAY_WALL = rgb("#4b3930"), FLORENCE_QUAY_WALL = rgb("#8a755c"), PARIS_QUAY_WALL = rgb("#847a69"), BERLIN_QUAY_WALL = rgb("#7a7368");
-const COPING_Y = WALK_Y + 0.004;
+// The worn bluestone of the canal photos, for the look that has the real street.
+const QUAY_STONE = rgb("#514f4c"), COPING_Y = WALK_Y + 0.004;
 const LANTERN_SCALE = 0.56;
 
 // The nearest way of a kind to a point, and its heading.
@@ -224,7 +226,7 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
 function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[], d: DetailPalette): void {
   const line: Line = index.quayLines[n]!, water = index.quayWater[n]!, city = index.map.city;
   const florence = city === "florence", paris = city === "paris", berlin = city === "berlin", themed = d.style === "tokyo" || d.style === "classical";
-  const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
+  const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : streetDataEnabled(city) ? QUAY_STONE : COPING;
   const quayWall = themed ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
   // Water sunk below the street has its brick wall drawn with the ground (city-quay-walls.ts): the face here only
@@ -255,7 +257,8 @@ export function drawDetailFurniture(
 ): void {
   const d = cityPalette(index.map.city).detail;
   for (const { line, segments } of items.quays) quay(sink, index, line, segments, d);
-  for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
+  // The air picture of the real Doral shows its fences and hedges.
+  if (!realDoral(index.map.city)) for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
   for (const item of items.furniture)
     drawHbfMarked(spans, sink, hbfReplacesFurniture(index.map, item.at[0], item.at[1]), () => furniture(sink, ground, index, item, d));
 }

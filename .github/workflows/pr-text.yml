@@ -5,9 +5,6 @@ on:
   merge_group:
 permissions:
   contents: read
-concurrency:
-  group: pr-text-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   pr-text:
     runs-on: ubuntu-24.04

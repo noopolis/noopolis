@@ -104,6 +104,18 @@
       "browser": "./src/worlds/shared/three/person-files-browser.ts",
       "default": "./src/worlds/shared/three/person-files-node.ts"
     },
+    "#venue-models": {
+      "browser": "./src/worlds/shared/three/venue-files-browser.ts",
+      "default": "./src/worlds/shared/three/venue-files-node.ts"
+    },
+    "#library-people": {
+      "browser": "./src/worlds/shared/three/library/files-browser.ts",
+      "default": "./src/worlds/shared/three/library/files-node.ts"
+    },
+    "#colosseum-stones": {
+      "browser": "./src/worlds/engines/street/three/stone-files-browser.ts",
+      "default": "./src/worlds/engines/street/three/stone-files-node.ts"
+    },
     "#landmark-models": {
       "browser": "./src/worlds/shared/three/landmark-files-browser.ts",
       "default": "./src/worlds/shared/three/landmark-files-node.ts"

@@ -16,8 +16,8 @@ import type { DetailIndex } from "./city-detail-index.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { outwardYaw } from "./ancient-props.ts";
 
-const CLAY = rgb("#b98261"), PALE_CLAY = rgb("#c9a57f"), WICKER = rgb("#9a7a4c"), TIMBER = rgb("#6a4c33"), STONE = rgb("#bdb19a");
-const LINEN = [rgb("#d8c7a2"), rgb("#c99a5b"), rgb("#a9563c"), rgb("#cfc2ab")];
+const CLAY = rgb("#b98261"), PALE_CLAY = rgb("#c9a57f"), WICKER = rgb("#9a7a4c"), TIMBER = rgb("#6a4c33"), STONE = rgb("#bdb19a"), KERB = rgb("#eae0cc");
+export const LINEN = [rgb("#d8c7a2"), rgb("#c99a5b"), rgb("#a9563c"), rgb("#cfc2ab")];
 /** How far the pieces on the ground reach out from the wall. */
 export const DRESSING_DEPTH = 0.2;
 
@@ -72,6 +72,27 @@ const awning = (cloth: number): Float32Array => model("awning" + cloth, (s) => {
   for (const x of [-.48, .48]) { beam(s, [x, -.12, 0], [x, 0, out - .01], .02, TIMBER); beam(s, [x, .2, 0], [x, 0, out - .01], .014, TIMBER); }
 });
 
+/** How high the threshold of a street door lies over the floor line of its house, as the facade shader draws it. */
+export const SILL = .06;
+const RISER = .115, TREAD = .125;
+/** Worn blocks before a door, one tread less than there are risers. Unit width and height. */
+const steps = (treads: number): Float32Array => model("steps" + treads, (s) => {
+  // On a slope the lowest reaches down into the ground. Their paint is that of the kerbs, which the shader wears and stains.
+  for (let k = 0; k < treads; k++) block(s, 0, k ? k / (treads + 1) : -1, (treads - k) * TREAD / 2, 1 - .05 * k, k ? 1 / (treads + 1) : 1 + 1 / (treads + 1), (treads - k) * TREAD, KERB);
+});
+/** How many treads lead from the walk up to a door, or 0 where none are needed or they would run out into the street. */
+export function treadsTo(rise: number): number {
+  const treads = Math.ceil(rise / RISER) - 1;
+  return treads > 0 && treads < 4 ? treads : 0;
+}
+
+/** Whether column `col` on the ground floor of a street wall has a door or a shop, open or closed. */
+export function streetDoor(seed: number, col: number, style: number): boolean {
+  const s = seed & 511, use = facadeRand(s, col, 91);
+  if (style > 0.5 && style < 2.5) return true;
+  return style > 2.5 && style < 3.5 && (use < .16 || use < .42 + .38 * facadeRand(s, 3, 77));
+}
+
 /** Whether column `col` on the ground floor of a street wall is an open shop, as the facade shader draws it. */
 export function openShop(seed: number, col: number, style: number): boolean {
   const s = seed & 511;
@@ -104,13 +125,15 @@ export function drawRomanFronts(sink: BackdropSink, map: CityMap, index: DetailI
         if (onGround && (index.nearest(x, z, .3, (items) => items.barriers, index.barrierLines) || standing.some((s) => Math.hypot(s[0] - x, s[1] - z) < .45))) return false;
         return !map.buildingsNear(x, z).some((o) => o !== b && !o.outline && !o.hidden && inFootprint([x, z], o.rings));
       });
-      const put = (vertices: Float32Array, u: number, y: number, width = 1): void => {
+      const put = (vertices: Float32Array, u: number, y: number, width = 1, heightScale = 1): void => {
         const [x, z] = at(u);
-        const prop: TileProp = { near: vertices, far: vertices, at: [x, y, z], scale: 1, yaw, building: b.index, look: "detailed", masonry: { length: width, riseX: 0, riseZ: 0, heightScale: 1 } };
+        const prop: TileProp = { near: vertices, far: vertices, at: [x, y, z], scale: 1, yaw, building: b.index, look: "detailed", masonry: { length: width, riseX: 0, riseZ: 0, heightScale } };
         sink.props.push(prop);
       };
       for (let col = 0; col * bay < length - .5 * bay; col++) {
         const pick = hashOf(shell.seed * 131 + i * 17 + col), middle = (col + .5) * bay, shop = openShop(shell.seed, col, shell.style);
+        const walk = WALK_Y + ground(at(middle, .1)) + (map.hasTerrain ? terrainLayerLift(Layer.sidewalk) : 0), rise = shell.floor + SILL - walk, treads = treadsTo(rise);
+        if (treads && streetDoor(shell.seed, col, shell.style) && free(middle, .3, treads * TREAD, true)) put(steps(treads), middle, walk, Math.min(bay * .82, .98), rise);
         const doorstep = Math.abs(shell.floor - .3 - ground(at(middle))) < .12;
         if (!doorstep) continue;
         if (shop && pick % 100 < 38 && free(middle, bay * .45, .38, false)) put(awning((pick >>> 7) % LINEN.length), middle, shell.floor + 1.2, bay * .94);
@@ -122,7 +145,7 @@ export function drawRomanFronts(sink: BackdropSink, map: CityMap, index: DetailI
           put(model(kind, MODELS[kind]), pier, WALK_Y + ground(at(pier, .1)) + (map.hasTerrain ? terrainLayerLift(Layer.sidewalk) : 0));
         else if (!shop && shell.style === FacadeStyle.block && facadeRand(shell.seed & 511, col, 91) >= .16 && piece > 72 && free(middle, .34, DRESSING_DEPTH, true)) {
           const flat = piece > 88 ? "board" : "bench";
-          put(model(flat, MODELS[flat]), middle, WALK_Y + ground(at(middle, .1)) + (map.hasTerrain ? terrainLayerLift(Layer.sidewalk) : 0));
+          put(model(flat, MODELS[flat]), middle, walk);
         }
       }
     }

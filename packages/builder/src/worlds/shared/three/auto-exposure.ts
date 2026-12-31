@@ -9,6 +9,7 @@ import {
   type BufferGeometry, type Texture, type WebGLRenderer,
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
+import type { SunShadowPass } from "./sun-shadow-pass.ts";
 import { POST_VERTEX_SHADER } from "./detailed-post-shaders.ts";
 import {
   AUTO_EXPOSURE_BINS, AUTO_EXPOSURE_LOCAL_H, AUTO_EXPOSURE_LOCAL_W,
@@ -43,6 +44,10 @@ export interface ExposureContext {
   readonly indoor?: boolean | undefined;
   readonly clock?: number | undefined;
   readonly sunElevation?: number | undefined;
+  /** How far the evening shade has set in (EVENING_SHADE), 0..1. */
+  readonly evening?: number | undefined;
+  /** The sun and its shadow map, for what is told from shade in the evening. */
+  readonly sun?: Pick<SunShadowPass["uniforms"], "sunDir" | "sunGrade" | "sunLightMatrix" | "sunShadowMap" | "sunShadowParams"> | undefined;
   readonly captureMode?: boolean | undefined;
   readonly nowMs?: number | undefined;
 }

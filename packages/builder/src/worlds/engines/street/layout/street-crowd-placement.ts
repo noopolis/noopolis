@@ -1,7 +1,6 @@
 // Pure, view-only, deterministic crowd placement for drawing unrecorded Simfile cohort members
 // inside the current camera frustum. Never imports simulation, runtime, ledger, DOM or three.js,
 // so camera moves can never influence simulation outcomes or session digests.
-import { STROLL_BANDS, STROLL_SPREAD, type StrollRoom } from "./street-stroll.ts";
 import { inGroundView, outOfGroundView, type GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
@@ -9,7 +8,12 @@ import {
 } from "./street-crowd-index.ts";
 import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { groupFormationOffset } from "./street-group-formation.ts";
-import { unitsPerCrowdStep } from "./street-walk-pace.ts";
+import { CROWD_REACH, placeLanes, spreadLoads, type CrowdTour } from "./street-crowd-lanes.ts";
+import { COMPANY } from "./street-crowd-places.ts";
+import { othersAlong, type Standing } from "./street-crowd-others.ts";
+import { crowdId, draw, hashString, increment, mixSeed } from "./street-crowd-random.ts";
+import type { CrowdRoom } from "./street-crowd-room.ts";
+import { busyAt, unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 export { buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor };
 export type { CorridorBounds, CrowdDistrict, CrowdGroupBand, CrowdPlaceArea, CrowdSnapshot, CrowdWalkIndex, WalkPolyline };
@@ -32,8 +36,14 @@ export interface VisibleCrowdInput {
   readonly openCutaway?: CrowdPlaceArea | undefined;
   /** Where a building stands: nobody spreads over a square, or across a path, into its walls. */
   readonly wallBlocked?: ((x: number, z: number) => boolean) | undefined;
-  /** The crowd of a city where people stroll, with the room its walks leave (street-stroll.ts). */
-  readonly stroll?: StrollRoom | undefined;
+  /** The free ground of a real city's walks (street-crowd-room.ts): people use all of it, each on a line of their own. */
+  readonly room?: CrowdRoom | undefined;
+  /** Everyone else in the street: the crowd gives them room. */
+  readonly others?: readonly Standing[] | undefined;
+  /** The minute of the day: a busy street is not equally full at every hour. */
+  readonly minute?: number | undefined;
+  /** Where the viewer stands: the ground round it is worked out first. */
+  readonly eye?: ArrayLike<number> | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
   /**
@@ -51,6 +61,8 @@ export interface VisibleCrowdInput {
   ) => void;
 }
 
+/** How far round the viewer, in scene units, the ground is worked out before the rest. */
+const FIRST = 25;
 const DEFAULT_MAX_TOTAL = 5000;
 const DEFAULT_MAX_PER_PLACE = 240;
 const DEFAULT_GROUP_BANDS: readonly CrowdGroupBand[] = [
@@ -58,26 +70,6 @@ const DEFAULT_GROUP_BANDS: readonly CrowdGroupBand[] = [
   { kind: "family", weight: 0.12, minSize: 3, maxSize: 5 },
   { kind: "friends", weight: 0.10, minSize: 2, maxSize: 4 },
 ];
-
-function hashString(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-function mixSeed(a: number, b: number, c: number): number {
-  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b);
-  h = Math.imul((h ^ b) ^ (h >>> 13), 0xc2b2ae35);
-  h = Math.imul((h ^ c) ^ (h >>> 16), 0x27d4eb2d);
-  return (h ^ (h >>> 15)) >>> 0;
-}
-
-const increment = 0x6d2b79f5;
-function draw(state: number): number {
-  let t = Math.imul(state ^ (state >>> 15), 1 | state);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
 
 function seededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -149,15 +141,6 @@ function samplePolyline(poly: WalkPolyline, flat: Float64Array, distance: number
   return sampled;
 }
 
-// Each path's walker ids, built once: a fresh string per walker per frame was thousands of them, and a kept string also
-// keeps its hash for the maps keyed by id downstream.
-const crowdIds = new Map<number | string, string[]>();
-function crowdId(path: number | string, slot: number): string {
-  let ids = crowdIds.get(path);
-  if (!ids) crowdIds.set(path, ids = []);
-  return ids[slot] ??= `crowd.${path}.${slot}`;
-}
-
 // The open squares each path's bounds touch, in the index's order, so a walker asks only those for the square
 // it crosses. Kept per index.
 const squaresByPath = new WeakMap<CrowdWalkIndex, (readonly CrowdPlaceArea[])[]>();
@@ -180,8 +163,8 @@ function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
  * from the run seed and immutable crowd counts. Returns the number of emitted walkers.
  */
 export function placeVisibleCrowd(input: VisibleCrowdInput): number {
-  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, stroll: strolling, emit } = input;
-  strolling?.begin();
+  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, room, emit } = input;
+  room?.begin();
   const maxTotal = input.maxTotal ?? DEFAULT_MAX_TOTAL;
   const maxPerPlace = input.maxPerPlace ?? DEFAULT_MAX_PER_PLACE;
   if (maxTotal <= 0) return 0;
@@ -198,10 +181,11 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
   if (unrecorded > 0 && index.totalWeight > 0) {
     const bands = index.groupBands?.length ? index.groupBands : DEFAULT_GROUP_BANDS;
     const tourBands = bands.filter((b) => b.kind === "tour" && b.weight > 0);
-    const smallBands = strolling ? STROLL_BANDS : bands.filter((b) => b.kind !== "tour" && b.weight > 0);
+    const smallBands = bands.filter((b) => b.kind !== "tour" && b.weight > 0);
     const baseSpeed = unitsPerCrowdStep(residentScale);
 
     let tourBudget = 0;
+    const tours = room && new Map<WalkPolyline, CrowdTour>();
     if (tourBands.length && unrecorded >= 60) {
       const tourWeight = tourBands.reduce((acc, b) => acc + b.weight, 0);
       const tourSpec = tourBands[0]!;
@@ -221,7 +205,15 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const speed = baseSpeed * 0.86;
           const lateral = (rand() - 0.5) * Math.min(0.35 * residentScale, poly.halfWidth * 0.6);
           const travel = renderTick * speed;
-          const inBounds = !(poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ)
+          if (tours) {
+            // One walk carries one tour.
+            const from = longPolys.indexOf(poly);
+            for (let k = 0; k < longPolys.length; k++) {
+              const walk = longPolys[(from + k) % longPolys.length]!;
+              if (!tours.has(walk)) { tours.set(walk, { number: tourIdx, size, phase, dir }); break; }
+            }
+          }
+          const inBounds = !tours && !(poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ)
             && !(view && outOfGroundView(view, poly.minX, poly.maxX, poly.minZ, poly.maxZ));
           if (inBounds) {
             for (let m = 0; m < size; m++) {
@@ -230,9 +222,9 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const dist = ((phase * poly.length + dir * (travel + along * residentScale)) % poly.length + poly.length) % poly.length;
               const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
               const at = samplePolyline(poly, segmentFlatLengths(poly), dist, dir, lat);
-              const x = at[0]!, y = at[1]!, z = at[2]!, heading = at[3]!;
+              const x = at[0]!, z = at[2]!, heading = at[3]!;
               if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
-                emit(pose(x, y, z, heading, travel), "blue", id, true, size, m === 0, false);
+                emit(pose(x, room?.groundY(x, z) ?? at[1]!, z, heading, travel), "blue", id, true, size, m === 0, false);
                 placed++;
               }
             }
@@ -256,8 +248,23 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const onRoutes = Math.min(budget, coreLoad);
     const routeShare = coreLoad > 0 ? onRoutes / coreLoad : 0;
     const density = (budget - onRoutes) / index.totalWeight;
+    if (room) {
+      const loads = spreadLoads(index, route.loads);
+      if (input.eye) {
+        const x = input.eye[0]!, z = input.eye[2]!;
+        for (const poly of index.polylines) if (poly.minX < x + FIRST && poly.maxX > x - FIRST && poly.minZ < z + FIRST && poly.maxZ > z - FIRST) room.of(poly);
+      }
+      const lanes = { room, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
+      for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
+        const poly = index.polylines[p]!;
+        if (poly.maxX < minX - CROWD_REACH || poly.minX > maxX + CROWD_REACH || poly.maxZ < minZ - CROWD_REACH || poly.minZ > maxZ + CROWD_REACH) continue;
+        if (view && outOfGroundView(view, poly.minX - CROWD_REACH, poly.maxX + CROWD_REACH, poly.minZ - CROWD_REACH, poly.maxZ + CROWD_REACH)) continue;
+        const expected = density * poly.weight + (p < coreEnd ? routeShare : 1) * loads[p]!, tour = tours?.get(poly);
+        if (expected > 0 || tour) placed += placeLanes(lanes, poly, expected, tour, maxTotal - placed);
+      }
+    }
     const squares = pathSquares(index);
-    for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
+    for (let p = room ? index.polylines.length : 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
       if (view && outOfGroundView(view, poly.minX, poly.maxX, poly.minZ, poly.maxZ)) continue;
@@ -289,8 +296,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, size) : 1;
         // Stop together on broad pedestrian paths. Integrate moving time instead of
         // multiplying the clock by a changing speed, so a pause never skips distance.
-        const broad = (!!strolling || poly.halfWidth >= 1) && len >= 6;
-        const jog = !strolling && broad && cluster === 1 && phase < .12;
+        const broad = poly.halfWidth >= 1 && len >= 6;
+        const jog = broad && cluster === 1 && phase < .12;
         const stroll = broad && phase >= .25;
         const cycle = renderTick + phase * 24;
         const lap = Math.floor(cycle / 24), part = cycle - lap * 24;
@@ -298,8 +305,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const travel = stroll ? (lap * 16 + Math.min(16, part)) * speed * .74 : renderTick * speed * (jog ? 1.85 : 1);
         const body = Math.max(0.32, 0.42 * residentScale);
         // As many walk abreast as the path is wide; the rest follow behind.
-        const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2 + (strolling ? STROLL_SPREAD : 0)) / body) + 1));
-        const abreast = (perRow - 1) * body, reach = strolling ? poly.halfWidth + STROLL_SPREAD : poly.halfWidth;
+        const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2) / body) + 1));
+        const abreast = (perRow - 1) * body, reach = poly.halfWidth;
         const center = (stream[next++]! - 0.5) * 2 * Math.max(0, reach * 0.92 - abreast / 2);
         for (let m = 0; m < cluster; m++) {
           const row = Math.floor(m / perRow), col = m % perRow;
@@ -307,8 +314,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const along = (col - (rowSize - 1) / 2) * 0.15 - row * (body / residentScale);
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
-          let lat = Math.max(-reach, Math.min(reach, center + (col - (rowSize - 1) / 2) * body));
-          if (strolling) lat = strolling.clamp(poly, flat, dist, lat, samplePolyline);
+          const lat = Math.max(-reach, Math.min(reach, center + (col - (rowSize - 1) / 2) * body));
           const at = samplePolyline(poly, flat, dist, dir, 0);
           const cx = at[0]!, y = at[1]!, cz = at[2]!, heading = at[3]!;
           let area: CrowdPlaceArea | undefined;
@@ -338,7 +344,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
             const facing = resting ? heading + (cluster > 1 ? (col ? -1 : 1) : Math.sign(lat)) * Math.PI / 2 : heading;
-            emit(pose(x, y, z, facing, resting ? 0 : travel), group, crowdId(poly.key ?? poly.index, i + m), !resting, cluster, false, isChild);
+            emit(pose(x, room?.groundY(x, z) ?? y, z, facing, resting ? 0 : travel), group, crowdId(poly.key ?? poly.index, i + m), !resting, cluster, false, isChild);
             placed++;
           }
         }

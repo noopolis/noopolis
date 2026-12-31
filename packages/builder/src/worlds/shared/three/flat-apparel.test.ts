@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { BufferAttribute, Mesh, RawShaderMaterial, type Object3D } from "three";
+import { clothes, Spectacles } from "./flat-apparel.ts";
+
+test("sleepwear reads the same bone indices in both solid and hair-edge passes, leaving the crowd alone", () => {
+  const basis = new RawShaderMaterial({ vertexShader: "void main(){ivec4 j=bones();}", fragmentShader: "void main(){  fragColor=vec4(cityLight(toScreen(c),N,vRoom),1.);}" });
+  const a = basis.clone(), b = basis.clone(), actor = new Mesh(undefined, [a, b]), sleeping = { value: 0 };
+  const foam = { value: .65 };
+  const eyelids = { value: 1 };
+  clothes(actor, sleeping, true, foam, eyelids);
+  sleeping.value = 1;
+  for (const material of actor.material) {
+    assert.equal(material.uniforms["inBed"]!.value, 1);
+    assert.ok(material.vertexShader.includes("garment=vec4"));
+    assert.equal(material.uniforms["lather"], foam);
+    assert.equal(material.uniforms["eyelids"], eyelids);
+    assert.ok(material.fragmentShader.includes("roomLight(skyWorld,N) : indoorLight(N,false)"));
+    assert.ok(!material.fragmentShader.includes("cityLight(toScreen(c)"));
+    assert.ok(material.vertexShader.includes("j.x>=10 && j.x<30"));
+    assert.ok(material.vertexShader.includes("j.x>=34 && j.x<54"));
+    assert.ok(material.fragmentShader.includes("lather*smoothstep"));
+    assert.ok(material.fragmentShader.includes("*417."));
+    assert.ok(material.fragmentShader.includes("stubble"));
+    material.dispose();
+  }
+  assert.equal(basis.uniforms["inBed"], undefined);
+  actor.geometry.dispose(); basis.dispose();
+});
+
+test("reading glasses move with the head joint, reuse one mesh and release it", () => {
+  const glasses = new Spectacles(), material = new RawShaderMaterial(), objects: Object3D[] = [];
+  const data = new Int16Array(67 * 8), head = 54 * 8;
+  data[head + 3] = 32767;
+  const item = { at: [2, 0, 0], turn: [1, 0] } as const;
+  glasses.show(objects, material, item, data, .5);
+  const old = objects[0]!.matrixWorld.clone();
+  data[head + 5] = 1000;
+  glasses.show(objects, material, item, data, .5);
+  assert.equal(objects[0], objects[1]);
+  assert.ok(Math.abs(objects[0]!.matrixWorld.elements[13]! - old.elements[13]! - 2000 / 32767) < .0001);
+  let freed = false;
+  (objects[0] as Mesh).geometry.addEventListener("dispose", () => { freed = true; });
+  glasses.dispose();
+  assert.ok(freed);
+  material.dispose();
+});
+
+test("foam breaks into knuckle, web and wrist patches with clear skin between them", () => {
+  const material = new RawShaderMaterial({ uniforms: { nearSpan: { value: [0, 1] } } });
+  const actor = new Mesh(undefined, material), geometry = actor.geometry;
+  const samples = [
+    [.438, 1.001, .152, 10], [.48, .949, .221, 12], [.486, .94, .182, 16],
+    [.46, .988, .157, 10], [.49, .91, .245, 14], [.438, 1.001, .152, 8],
+  ];
+  for (const sign of [-1, 1]) {
+    const xyz = samples.flatMap(([x, y, z]) => [sign * x!, y!, z!, 1]);
+    const joints = samples.flatMap(([, , , j]) => [j! + (sign < 0 ? 24 : 0), 0, 0, 0]);
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 4));
+    geometry.setAttribute("joints", new BufferAttribute(new Uint8Array(joints), 4));
+    clothes(actor, { value: 0 }, false);
+    const mask = geometry.getAttribute("foam");
+    for (const i of [0, 1, 2]) assert.ok(mask.getX(i) > .25, "missing patch " + i);
+    for (const i of [3, 4, 5]) assert.equal(mask.getX(i), 0);
+    geometry.deleteAttribute("foam");
+  }
+  geometry.dispose(); material.dispose();
+});
+
+test("the dressed resident takes light from the same windows and lamps as the room", async () => {
+  const { crowdFragment, crowdVertex } = await import("./library/shader.ts");
+  const material = new RawShaderMaterial({
+    uniforms: { homeField: { value: null } }, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true),
+  });
+  const actor = new Mesh(undefined, material);
+  clothes(actor, { value: 1 }, false);
+  assert.ok(material.fragmentShader.includes("homeLightAt(skyWorld,N)"));
+  assert.ok(!material.fragmentShader.includes("fragColor=vec4(cityLight"));
+  actor.geometry.dispose(); material.dispose();
+});
+
+test("Berlin resident style keeps exact street clothes awake, puts plain cotton nightwear and bare head in bed", async () => {
+  const { crowdFragment, crowdVertex } = await import("./library/shader.ts");
+  const make = (hatted: boolean, child: boolean) => {
+    const material = new RawShaderMaterial({
+      uniforms: { homeField: { value: null } }, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true),
+    });
+    const actor = new Mesh(undefined, material);
+    clothes(actor, { value: 1 }, !child, { value: 0 }, { value: 1 }, {
+      metrics: {
+        eyeX: .031, eyeY: child ? 1.56 : 1.64, eyeZ: .09, eyeRx: .028, eyeRy: .019,
+        neckY: child ? 1.43 : 1.5, skullY: 1.65, skullZ: .02, skullR: .098, ratio: 1, ankleX: .18, child, hatted,
+      },
+      hair: [.16, .12, .1], shirt: [.42, .48, .54], pant: [.24, .28, .35],
+    });
+    return { actor, material };
+  };
+  const hatted = make(true, false), child = make(false, true);
+  try {
+    for (const { material } of [hatted, child]) {
+      assert.ok(material.vertexShader.includes("if(inBed>.5 && (j.x==61 || j.x==64)){"), "awake shoes untouched");
+      assert.ok(material.fragmentShader.includes("if(inBed>.5){"), "awake trousers/skirt untouched");
+      assert.ok(!material.fragmentShader.includes("c.b>c.r*1.12"), "no Almagro Mara jeans override");
+      assert.ok(!material.fragmentShader.includes("stubble"), "no Almagro Julian stubble override");
+    }
+    assert.ok(hatted.material.vertexShader.includes("float domeZ="), "hatted resident retracts cap brim in bed");
+    assert.ok(hatted.material.fragmentShader.includes("vec3(0.160,0.120,0.100)*strand"), "hatted resident replaces cap with hair in bed");
+    assert.ok(!child.material.vertexShader.includes("float domeZ="), "unhatted child needs no cap retraction");
+  } finally {
+    hatted.actor.geometry.dispose(); hatted.material.dispose();
+    child.actor.geometry.dispose(); child.material.dispose();
+  }
+});

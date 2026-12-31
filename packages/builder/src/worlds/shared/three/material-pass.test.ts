@@ -33,6 +33,9 @@ test("SceneMaterials wires materialPass uniform to scene, facade, and ground sha
 test("material pass shader chunks are gated by materialPass and use filtered derivatives", () => {
   assert.match(sceneFragmentShader, /uniform float materialPass;/);
   assert.match(sceneFragmentShader, /roofMaterialResponse\(/);
+  // Amsterdam's roofs keep one tone from the street to the far blocks, which have lost their covers.
+  assert.match(sceneFragmentShader, /if\(cover<5\.5\)base=cityRoof\(base\);/);
+  assert.match(facadeFragmentShader, /vec3 tiles=cityRoof\(albedo\)/);
   assert.match(facadeFragmentShader, /uniform float materialPass;/);
   assert.match(facadeFragmentShader, /facadeGlassResponse\(/);
   assert.match(facadeFragmentShader, /facadeContactFactor\(/);

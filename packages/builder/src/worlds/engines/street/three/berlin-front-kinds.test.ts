@@ -9,10 +9,10 @@ import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
 import { frontStyle } from "../layout/facade-bays.ts";
-import { Front, frontOf, frontSeed, hasPart, shaderHeight } from "../layout/surveyed-fronts.ts";
+import { Front, frontOf, frontSeed, hasPart, Pane, paneOf, shaderHeight, withPane } from "../layout/surveyed-fronts.ts";
 import { drawAltbauFront } from "./city-backdrop-altbau.ts";
 import { pilasterRuns } from "./city-backdrop-palace.ts";
-import { shellOf } from "./city-backdrop-buildings.ts";
+import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import type { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { piece } from "./city-backdrop-wall-pieces.ts";
@@ -46,6 +46,37 @@ describe("Berlin fronts a street photo has shown", () => {
     expect(frontOf(slab.front!)).toBe(Front.slab);
     expect(map.buildings.some((b) => b.front !== undefined)).toBe(false);
     expect(shellOf(old, old, "berlin").style).toBe(frontStyle(old.front!));
+  });
+
+  it("meets the surveyed cornices and storeys on the four sides of the Gendarmenmarkt", () => {
+    // At the nearest corner of each street wall, in metres above the pavement. Rear additions keep their own roofs.
+    // Ring edges along the street. Measure recessed fronts too, not just the nearest corner.
+    const fronts = [
+      [3230, 21.3, 6, [6, 7]], [3254, 21.1, 6, [2]], [3256, 21.05, 6, [1, 2]],
+      [3259, 20.55, 5, [7, 10, 11, 13, 14, 15]], [3294, 18.8, 5, [14, 15, 17]], [3307, 19.5, 5, [5, 6, 7]],
+      [3654, 21.05, 6, [20, 29]], [3655, 19.3, 5, [0, 1, 2, 3]], [3659, 20.7, 6, [1, 2, 3, 4]],
+      [3271, 20, 6, [0]], [3273, 20.7, 5, [2]], [3276, 20.45, 5, [2, 4]], [3280, 22.1, 6, [18, 19]],
+      [3652, 20.7, 6, [20]],
+    ] as const;
+    for (const [index, eave, floors, edges] of fronts) {
+      const house = roofed.buildings[index]!, shell = shellOf(house, house, "berlin"), ring = house.rings[0]!;
+      for (const j of edges) {
+        const [x, z] = ring[j]!, [u, v] = ring[(j + 1) % ring.length]!;
+        const steps = Math.ceil(Math.hypot(u - x, v - z) * CITY_UNIT);
+        for (let k = 0; k <= steps; k++) {
+          const height = (heightAt(shell, x + (u - x) * k / steps, z + (v - z) * k / steps) - shell.floor) * CITY_UNIT;
+          expect(Math.abs(height - eave), `${index} edge ${j} at ${k}/${steps}`).toBeLessThan(.3);
+        }
+      }
+      // Three west and south houses already have a roof across one or two courts.
+      const covered = index === 3655 ? 1 : index === 3652 || index === 3654 ? 2 : 0;
+      expect(house.rings).toEqual(map.buildings[index]!.rings.filter((_, i) => i === 0 || i > covered));
+      expect(map.buildings[index]!.grid).toBeUndefined();
+      expect(shell.grid).toEqual(house.grid);
+      const { ground, storey } = shell.grid!;
+      expect(Math.abs((ground + (floors - 1) * storey) * CITY_UNIT - eave), String(index)).toBeLessThan(.16);
+    }
+    expect(frontOf(roofed.buildings[3294]!.front!)).toBe(Front.palace);
   });
 
   it("draws no balconies where the photo shows none", () => {
@@ -186,6 +217,31 @@ describe("Berlin fronts a street photo has shown", () => {
     const [r, g] = named("Friedrichswerdersche Kirche"), [stoneR, stoneG] = named("Deutscher Dom");
     expect(r! / g!).toBeGreaterThan(least);
     expect(stoneR! / stoneG!).toBeLessThan(least);
+  });
+
+  it("carries the window of a photo beside the kind and the parts of its front", () => {
+    const pane = Pane.panes * 3 + Pane.wide * 5 + Pane.round + Pane.cornice, front = withPane(Front.plain | Front.shops, pane), house = altbau();
+    expect([frontOf(front), hasPart(front, Front.shops), hasPart(front, Front.balconies), paneOf(front)]).toEqual([Front.plain, true, false, pane]);
+    expect(frontSeed(3, front)).toBe(frontSeed(3, Front.plain | Front.shops));
+    expect(shellOf({ ...house, front }, { ...house, front }, "berlin")).toHaveProperty("pane", pane);
+    expect(shellOf({ ...house, front: Front.plain }, { ...house, front: Front.plain }, "berlin")).not.toHaveProperty("pane");
+    expect(out(dress(front).parts)).toBeCloseTo(0.16, 5);
+    expect(facadeDetailedFragmentShader).toContain("frontPanes");
+    expect(facadeFragmentShader).not.toContain("frontPanes");
+  });
+
+  it("hangs balconies on the wall, the columns and the floors of the photo", () => {
+    const hung = (floors: number, edgeIndex = 0): number[] => {
+      const heights: number[] = [], building = { ...altbau(), balconies: [{ edge: edgeIndex, columns: 1, floors }] };
+      const sink = { quad: (...a: unknown[]) => { for (const p of a.slice(0, 4) as P3[]) if (p[2] < -0.3) heights.push(p[1]); } } as unknown as BackdropSink;
+      const shell = { ...shellOf(building, building, "berlin"), building, floor: 0, top: 11, area: 300, gable: undefined, front: Front.plain };
+      drawAltbauFront(sink, "berlin", shell as unknown as Parameters<typeof drawAltbauFront>[2], edge, 9);
+      return heights;
+    };
+    expect(hung(1).length).toBeGreaterThan(0);
+    expect(hung(3).length).toBe(2 * hung(1).length);
+    expect(Math.min(...hung(2)) - Math.min(...hung(1))).toBeCloseTo(1.3, 5);
+    expect(hung(1, 4)).toEqual([]);
   });
 
   it("tells the shader of the Detailed look, and only that one", () => {

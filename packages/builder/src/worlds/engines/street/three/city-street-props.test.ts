@@ -138,7 +138,7 @@ test("Detailed look loads tiled street props, material flags, and real-world dim
     const decoded = provideStreetTile("amsterdam", 0, 0, tileFile);
     const sink = new BackdropSink(1024, "amsterdam");
     const fakeMap = { city: "amsterdam", bounds: cityMap("amsterdam").bounds, hasTerrain: false, ways: [], cover: [], water: [], buildings: [], trees: [[25, -20]], furniture: [] } as unknown as CityMap;
-    drawAmsterdamStreetItems(sink, fakeMap, decoded.houseboats, decoded.boats, decoded.cars, decoded.bikes, decoded.furniture, [0]);
+    drawAmsterdamStreetItems(sink, fakeMap, decoded.houseboats, decoded.boats, decoded.cars, decoded.bikes, decoded.furniture);
     assert.equal(sink.props.length, 4);
     assert.equal(sink.cars.length, 1, "parked cars emit as shared PBR StreetCarPlacement");
     assert.equal(sink.cars[0]!.moving, false, "parked cars stay dark at night (moving=false)");
@@ -201,7 +201,7 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
   let bikeTreeFaults = 0, bikeRoadFaults = 0, bikeCarFaults = 0, bikeStopFaults = 0, bgtFurnCarFaults = 0;
   const allBoats: { at: readonly [number, number] }[] = [];
   const allHb: { x: number; z: number; yaw: number; l: number; w: number }[] = [];
-  const allCars: { id: string; x: number; z: number; yaw: number; l: number; w: number }[] = [];
+  const allCars: { id: string; paint: number; inBay: boolean; x: number; z: number; yaw: number; l: number; w: number }[] = [];
   const allBikes: [number, number][] = [];
   const allBgtFurn: [number, number][] = [];
   const carBuckets = new Map<string, (typeof allCars)[number][]>();
@@ -235,10 +235,10 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
     const placedInTile: StreetCarPlacement[] = [];
     for (const car of tile.cars) {
       totalCars++;
-      const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], placedInTile, CITY_UNIT);
+      const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], placedInTile, CITY_UNIT, car.y !== undefined, car.paint);
       const spec = STREET_CAR_SPECS[id];
       placedInTile.push({ id, at: [car.at[0], 0.33, car.at[1]], yaw: car.yaw, paintHex, scale: 1 / CITY_UNIT, moving: false });
-      const rec = { id, x: car.at[0], z: car.at[1], yaw: car.yaw, l: spec.lengthM, w: spec.widthM };
+      const rec = { id, paint: paintHex, inBay: car.paint !== undefined, x: car.at[0], z: car.at[1], yaw: car.yaw, l: spec.lengthM, w: spec.widthM };
       allCars.push(rec);
       const ck = `${Math.floor(rec.x / 6)}_${Math.floor(rec.z / 6)}`;
       let cList = carBuckets.get(ck);
@@ -278,7 +278,11 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
         if (o !== c && o.x >= c.x && carOverlapsCar(c.x, c.z, c.yaw, c.l, c.w, o.x, o.z, o.yaw, o.l, o.w, 0.05, CITY_UNIT)) overlapFaults++;
     let same = idBuckets.get(c.id);
     if (!same) idBuckets.set(c.id, (same = []));
-    for (const o of same) if (Math.hypot(c.x - o.x, c.z - o.z) * CITY_UNIT < 40) dup40Faults++;
+    for (const o of same) {
+      // With 8 models a full row of canal bays (84 percent on the pilot quay) cannot keep 40 m: there one model keeps 14 m, and 40 m in one paint.
+      const canal = c.inBay && o.inBay, far = Math.hypot(c.x - o.x, c.z - o.z) * CITY_UNIT;
+      if (far < (canal && c.paint !== o.paint ? 14 : 40)) dup40Faults++;
+    }
     same.push(c);
   }
   for (let i = 0; i < allHb.length; i++) for (let j = i + 1; j < allHb.length; j++) {
@@ -310,7 +314,7 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
   assert.equal(obstacleFaults, 0, `0 cars within 0.30 m of tree pits, lamps, posts, bollards, or benches, got ${obstacleFaults}`);
   assert.equal(bgtFurnCarFaults, 0, `0 BGT lamps/bollards/furniture within 0.40 m of any car, got ${bgtFurnCarFaults}`);
   assert.equal(overlapFaults, 0, `0 overlapping parked cars, got ${overlapFaults}`);
-  assert.equal(dup40Faults, 0, `0 same-model car pairs within 40 m across all tiles, got ${dup40Faults}`);
+  assert.equal(dup40Faults, 0, `0 same-model car pairs within 40 m (14 m between two canal bays when the paint differs), got ${dup40Faults}`);
   assert.equal(hbCornerFaults, 0, `0 houseboat corners outside map.water, got ${hbCornerFaults}`);
   assert.equal(hbOverlapFaults, 0, `0 overlapping houseboat rectangles, got ${hbOverlapFaults}`);
   assert.equal(bikeTreeFaults, 0, `0 bikes inside tree trunks, got ${bikeTreeFaults}`);
@@ -333,11 +337,11 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
   assert.equal(overlaps, 0, "moored canal boats stay clear of moving canal boat routes");
 });
 
-test("all 8 shared street cars have named materials (0 default white), <= 400 KB near, <= 5 MB total, and >= 40 m spacing", async () => {
+test("all 13 shared street cars have named materials (0 default white), <= 400 KB near, <= 5 MB total, and >= 40 m spacing", async () => {
   pinLook("detailed");
   try {
     await preloadAmsterdamStreetAssets();
-    assert.equal(STREET_CAR_IDS.length, 8, "8 clean shared European street vehicle models");
+    assert.equal(STREET_CAR_IDS.length, 13, "13 clean shared street vehicle models");
     const carsDir = fileURLToPath(new URL("../../../shared/three/street-cars/", import.meta.url));
     const neutralNodeRe = /^(car_mesh(\.\d+)?|street_car|root|Scene)?$/;
     const validMats = new Set(["car_paint", "car_glass", "car_tyre", "car_rim", "car_chrome", "car_trim", "car_interior", "car_headlight", "car_taillight", "car_plate_yellow", "car_plate_blue"]);
@@ -368,7 +372,7 @@ test("all 8 shared street cars have named materials (0 default white), <= 400 KB
     const sink = new BackdropSink(1024, "amsterdam");
     const fakeMap = { city: "amsterdam", hasTerrain: false, ways: [], cover: [], water: [], buildings: [], trees: [[10, 10]], furniture: [] } as unknown as CityMap;
     const rowCars = [0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0].map((d) => ({ kind: "car-city-a" as const, at: [10, 10 + d] as [number, number], yaw: 0 }));
-    drawAmsterdamStreetItems(sink, fakeMap, [], [], rowCars, [], [{ kind: "street-bollard", at: [10, 10], yaw: 0 }], [0]);
+    drawAmsterdamStreetItems(sink, fakeMap, [], [], rowCars, [], [{ kind: "street-bollard", at: [10, 10], yaw: 0 }]);
     assert.ok(sink.cars.length >= 6, "emits full parked row");
     for (let i = 0; i < sink.cars.length; i++) {
       const a = sink.cars[i]!;

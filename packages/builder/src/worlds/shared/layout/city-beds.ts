@@ -14,7 +14,8 @@ const foldThickness = .014;
 const sleeper = { width: .74, pillowToAntenna: .32, pillowToToes: .96 };
 
 // A berth belongs to its bedroom's original resident, even if they work in a different room by day.
-export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, width: number, bedding: Bedding, kitted = false): Bed[] {
+// `aside`: someone alone in a double bed keeps to its open side, beside a second pillow.
+export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, width: number, bedding: Bedding, kitted = false, aside = false): Bed[] {
   const { depth, mattress, quilt, pillowInset, pillowDepth, pillowColor, foldColor } = bedding, pillowZ = z - pillowInset;
   // The foot of the duvet stays on the bed when the last person gets up. The moving
   // cloth covers this fold as the sheet is drawn up over the sleepers.
@@ -25,12 +26,18 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
   }
   const people = room.sleepers ?? room.people;
   const count = Math.max(1, people.length);
-  const lane = count === 2 ? Math.min(.74, width / count) : width / count;
+  const doubleSolo = aside && count === 1 && width >= 1.2;
+  const lane = count === 2 ? Math.min(.74, width / count) : doubleSolo ? Math.max(.74, width / 2) : width / count;
   const beds: Bed[] = [];
+  if (!kitted && doubleSolo) {
+    const off = Math.min(.37, width * .238), p = people[0], scale = room.child ? .77 : p ? bodyScaleOf(p) : 1;
+    for (const sx of [-1, 1]) mesh.box(x + sx * off, mattress, pillowZ, Math.min(.74, width / 2 - .06), quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
+  }
   for (let i = 0; i < count; i++) {
     const p = people[i], scale = room.child ? .77 : p ? bodyScaleOf(p) : 1;
-    const px = x + (i + .5 - count / 2) * lane;
-    if (!kitted) mesh.box(px, mattress, pillowZ, count > 1 ? Math.min(.74, lane - .06) : .86, quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
+    const side = x > 0 ? -1 : 1;
+    const px = doubleSolo ? x + side * Math.min(.37, width * .238) : x + (i + .5 - count / 2) * lane;
+    if (!kitted && !doubleSolo) mesh.box(px, mattress, pillowZ, count > 1 ? Math.min(.74, lane - .06) : .86, quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
     if (p) beds.push({ id: p.id, at: [px, quilt, pillowZ + robotPillowOffset * scale],
       cover: { edge: Math.sign(px - x) || 1, id: people[0]!.id, width, offset: px - x, length: depth / 2 + pillowInset, height: quilt - .14, ...(foldColor !== modernBedding.foldColor && { color: foldColor }) },
       heading: -Math.PI / 2, scale, lane, headroom: pillowZ - (z - depth / 2), footroom: z + depth / 2 - pillowZ });

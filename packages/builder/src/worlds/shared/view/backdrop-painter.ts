@@ -5,10 +5,10 @@
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
 // planted once its tiles in view are built, and count as pending until then. A house with a photo front stands in two
 // tiles, as built and as photographed: the built one draws until the picture is on the graphics card.
-import { frameWork, renderLook } from "../../core/index.ts";
+import { chosenLook, frameWork, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
@@ -56,23 +56,34 @@ export function backdropPainter(): BackdropPainter {
   let idle: number | undefined;
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
+  let refining: Backdrop | null = null, settle = false;
   return {
     frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = []) {
+      settle = false;
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
       if (source !== backdrop || photos !== withPhotos) {
+        const refines = Boolean(tiles && backdrop?.refines === tiles.source && photos === withPhotos);
         photos = withPhotos;
-        photoReady = new Set();
-        trees = picked = null;
-        plant = backdrop?.trees ? backdrop : null;
-        if (tiles) released.push(...tiles.clear());
+        if (refines) {
+          plant = backdrop?.trees ? backdrop : null;
+          refining = backdrop ?? null;
+          tiles!.refine(backdrop!.tiles);
+        } else {
+          photoReady = new Set();
+          trees = picked = null;
+          plant = backdrop?.trees ? backdrop : null;
+          refining = null;
+          if (tiles) released.push(...tiles.clear());
+          tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
+        }
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
         ghostKey = askedKey = "";
         lines = null;
       }
       shown = show;
-      const stream = tiles, drawn = stream && show
-        ? frameWork("tiles", ms => stream.frame(view, ms, sun))
+      const stream = tiles, district = !stream || zoomDetail(stream, view) >= 1;
+      const drawn = stream && show
+        ? frameWork("tiles", ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook()))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {
@@ -131,6 +142,13 @@ export function backdropPainter(): BackdropPainter {
         trees = backdrop.trees?.() ?? null;
         plant = null;
       }
+      if (refining === backdrop && tiles && !tiles.pending) {
+        refining = null;
+        if (backdrop.onRefined) {
+          backdrop.onRefined();
+          settle = true;
+        }
+      }
       if (trees) {
         // A tree's span in the tiles is keyed -(index + 1).
         const hiddenTrees = new Set<number>();
@@ -142,7 +160,7 @@ export function backdropPainter(): BackdropPainter {
         ghostKey = key;
         lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
       }
-      const photoFacades = backdrop.photoFacades?.();
+      const photoFacades = district ? backdrop.photoFacades?.() : undefined;
       return {
         ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, leftOut(tile)) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
@@ -150,27 +168,38 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.sunken && { sunken: backdrop.sunken }),
         ...(backdrop.streetSurface && { streetSurface: backdrop.streetSurface }),
+        ...(backdrop.trafficCity && { trafficCity: backdrop.trafficCity }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.ancientMaterial && { ancientMaterial: backdrop.ancientMaterial }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(backdrop.paintings && { paintings: backdrop.paintings }),
         ...(backdrop.amsterdamSurface && { amsterdamSurface: true }),
+        ...(backdrop.venue && { venue: { ...backdrop.venue, opened: opened ?? null } }),
         ...(backdrop.plates && { plates: backdrop.plates }),
         ...(photoFacades && { photoFacades, photoReady }),
         groundPatch: backdrop.groundPatch?.(),
         ...(backdrop.houseColors && { houseColors: backdrop.houseColors }),
         ...(backdrop.shopFronts && { shopFronts: backdrop.shopFronts }),
+        ...(backdrop.roofPhotos && { roofPhotos: backdrop.roofPhotos }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
     hidden: () => left,
-    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
+    stats: () => {
+      if (!tiles) return null;
+      const base = tiles.stats();
+      if (!shown) return { ...base, pending: 0 };
+      const sync = base.pending + (plant || refining || settle || picked?.fading ? 1 : 0);
+      const asyncTrees = !!(picked && treeAssetsPending());
+      return { ...base, pending: sync + (asyncTrees ? 1 : 0), ...(sync === 0 && asyncTrees && { asyncOnly: true }) };
+    },
     clear() {
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();
-      tiles = source = trees = picked = plant = null;
+      tiles = source = trees = picked = plant = refining = null;
+      settle = false;
     },
   };
 }

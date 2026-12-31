@@ -3,10 +3,11 @@
 // furniture, barriers and quays as solids, the furniture of open red-light window rooms, and the paint on the roads in
 // the ground's top layer.
 import { drawAncientSites } from "./ancient-street-detail.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import type { MapBox } from "../layout/city-map-data.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
-import { hasAmsterdamStreetAssets, preloadAmsterdamStreetAssets, type TileBox, type TileData, type TileLevel, type TileSpan } from "../../../shared/three/index.ts";
+import { amsterdamStreetAssetMask, hasAmsterdamStreetAssets, preloadAmsterdamStreetAssets, type TileBox, type TileData, type TileLevel, type TileSpan } from "../../../shared/three/index.ts";
 import { requestStreetTile, streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
@@ -64,6 +65,7 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   }
   for (const cover of items.platforms) amsterdamStationPaving(ground, detail.map, cover, RAILWAY_PLATFORM_Y);
   drawAncientSites(sink, detail, items);
+  doralDrawing(detail.map.city)?.detail(sink, ground, detail, items, spans);
   if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
   yield;
   if (extra) {
@@ -82,10 +84,10 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
 }
 
 /** The detail level over an index of the map, which `index` hands over once built. */
-export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: DetailExtra): TileLevel {
+export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: DetailExtra, from = DETAIL_FROM): TileLevel {
   return {
     size: TILE,
-    from: DETAIL_FROM,
+    from,
     floor: Math.min(GROUND_Y, WATER_Y, extra?.floor ?? Infinity),
     ceiling: Math.max(ceiling, extra?.ceiling ?? -Infinity),
     box(column, row) {
@@ -99,8 +101,14 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
     pending(column, row) {
       const city = index().map.city;
       if (!streetDataEnabled(city)) return surveyPending(city, column, row);
-      if (!hasAmsterdamStreetAssets()) { void preloadAmsterdamStreetAssets(); return true; }
-      return requestStreetTile(city, column, row);
+      const hasAssets = hasAmsterdamStreetAssets();
+      if (!hasAssets) void preloadAmsterdamStreetAssets();
+      const tilePending = requestStreetTile(city, column, row);
+      return !hasAssets || tilePending;
+    },
+    drawnFrom() {
+      const city = index().map.city;
+      return streetDataEnabled(city) ? amsterdamStreetAssetMask() : undefined;
     },
   };
 }

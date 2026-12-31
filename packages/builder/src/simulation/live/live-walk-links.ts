@@ -32,11 +32,16 @@ export function walkLinkRows(flows: FlowSample | undefined, nodes: readonly numb
   return rows.length ? rows : undefined;
 }
 
+const CYCLE_LINKS_SYM = Symbol.for("noopolis.cycleLinks");
+
 /** The frame with its walk and cycle links placed, when the simulation reported loads per link. */
 export function withWalkLinks<T extends LiveFrame>(
   frame: T, nodes: readonly number[] | undefined, settings?: Pick<SessionSettings, "trafficCycle" | "trafficSignals">,
 ): T {
   const walkLinks = walkLinkRows(frame.flows, nodes);
   const cycleLinks = cycleLinkRows(frame.flows, nodes, frame.tick, settings?.trafficCycle, settings?.trafficSignals);
+  if (cycleLinks && frame.flows) {
+    Object.defineProperty(frame.flows, CYCLE_LINKS_SYM, { value: cycleLinks, configurable: true, writable: true });
+  }
   return walkLinks || cycleLinks ? { ...frame, ...(walkLinks && { walkLinks }), ...(cycleLinks && { cycleLinks }) } : frame;
 }

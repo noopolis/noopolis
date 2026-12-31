@@ -3,6 +3,8 @@
 // nightlife and 05:00 early starters before outings became population data (4.2% out at 05:00).
 import { afterAll, test } from "vitest";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { Worker } from "node:worker_threads";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,10 +13,10 @@ import { compileProject, parseProjectWorld, validatePopulation, validateSociety 
 import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety, romeSociety } from "../cities/index.ts";
 import { liveSessionFiles } from "../live/live-design.ts";
-import { engineModule } from "../live/live-engine.ts";
+import { engineModule, worldWorkerSource } from "../live/live-engine.ts";
 import { sessionInput } from "../live/live-input.ts";
 import type { LiveSession } from "../live/live-runtime.ts";
-import type { SessionInput } from "../live/live-types.ts";
+import type { SessionInput, WorkerCommand } from "../live/live-types.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 
@@ -25,7 +27,8 @@ const { createSession } = (await import(pathToFileURL(path.join(dir, "engine.mjs
 
 test("cities declare their own outings; Rome's keep to the hours of light and early evening", () => {
   const outings = (files: Record<string, unknown>) => parseProjectWorld(files, "preview/Simfile").world.navigation?.outings ?? [];
-  const rome = outings(compileProject(validateSociety(romeSociety()), liveSessionFiles)).map((outing) => outing.id);
+  // A later opening writes an outing that is under way as two.
+  const rome = outings(compileProject(validateSociety({ ...romeSociety(), liveSession: { simSecondsPerTick: 30, startMinute: 300 } }), liveSessionFiles)).map((outing) => outing.id);
   assert.deepEqual(rome, ["salutatio", "market", "prandium", "errands", "cena", "taverns"]);
   const amsterdam = outings(compileProject(validateSociety(amsterdamSociety()), liveSessionFiles)).map((outing) => outing.id);
   assert.ok(amsterdam.includes("nightlife") && amsterdam.includes("lunch"), `Amsterdam keeps its own rhythm (${amsterdam.join(", ")})`);
@@ -62,3 +65,33 @@ test("Imperial Rome is busy all day, and dark and still at 05:00 but for carters
   assert.ok(night > 0 && night <= carters, `only the ${carters} carters are out between 01:00 and 03:00 (${night})`);
   assert.equal(quiet, 0, "nobody is out while the carters unload");
 }, 180_000);
+
+test("Imperial Rome can jump through the evening rush on a small worker stack", { timeout: 300_000 }, async () => {
+  const input = sessionInput(compileProject(validateSociety(romeSociety()), liveSessionFiles));
+  const minutesPerTick = input.minutesPerTick;
+  assert.ok(minutesPerTick);
+  // A normal server stack can hide an oversized argument list when the crowd finishes its walks.
+  const source = `
+    const { parentPort } = require("node:worker_threads");
+    globalThis.WorkerGlobalScope = class {};
+    globalThis.self = new WorkerGlobalScope();
+    self.postMessage = message => { if (message.type !== "seek-progress") parentPort.postMessage(message); };
+    parentPort.on("message", data => self.onmessage({ data }));
+  ` + worldWorkerSource();
+  const worker = new Worker(source, { eval: true, resourceLimits: { stackSizeMb: 0.5 } });
+  async function land(command: WorkerCommand, minute: number) {
+    const reply = once(worker, "message");
+    worker.postMessage(command);
+    const result = (await reply)[0] as { type: string; localMinute?: number; message?: string };
+    assert.equal(result.type, "frame", result.message);
+    assert.equal(result.localMinute, minute);
+  }
+  try {
+    await land({ type: "open", input }, input.settings.startMinute);
+    for (const minute of [18 * 60, 19 * 60 + 30, 22 * 60 + 10]) {
+      const tick = (minute - input.settings.startMinute) / minutesPerTick;
+      await land({ type: "seek", tick, fidelity: "coarse" }, minute);
+    }
+    await land({ type: "step" }, 22 * 60 + 10 + minutesPerTick);
+  } finally { await worker.terminate(); }
+});

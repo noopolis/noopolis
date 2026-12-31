@@ -19,9 +19,13 @@ export interface LandmarkDressing {
   readonly shadows: readonly LandmarkShadow[];
   /** Sets its light for the hour; the building stands turned by `yaw`. */
   readonly sync: (lighting: SceneLighting, yaw: number) => void;
+  /** Releases close-range detail when the building leaves the active draw list. */
+  readonly away?: () => void;
   /** Pictures that no material holds. */
   readonly textures?: readonly Texture[];
   readonly envs?: readonly WebGLRenderTarget[];
+  /** Its shader takes the city's own light and needs no lamps of this layer. */
+  readonly ownLight?: boolean;
 }
 
 export interface LandmarkEnvs {

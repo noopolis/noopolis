@@ -14,6 +14,7 @@ import { files as newYork } from "./city-map-files-new-york.ts";
 import { files as berlinZehlendorf } from "./city-map-files-berlin-zehlendorf.ts";
 import { files as amsterdamNdsm } from "./city-map-files-amsterdam-ndsm.ts";
 import { files as buenosAiresAlmagro } from "./city-map-files-buenos-aires-almagro.ts";
+import { cityFolder } from "./city-data-choice.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
 export { loadCityOverviewFile, loadCityPageFiles, loadCityRoofFaces, pagedText, providePagedText } from "./city-page-files-node.ts";
@@ -24,11 +25,11 @@ const files: Record<string, CityMapFiles> = {
   "buenos-aires-almagro": buenosAiresAlmagro,
 };
 
-export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
+export const cityMapFiles = (id: string): CityMapFiles | undefined => files[cityFolder(id)];
 export const offlineCityMapText: (id: string) => string | null = () => null;
 export const provideCityMapFiles: (id: string, text: string) => void = () => {};
 export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
-  const found = files[id];
+  const found = cityMapFiles(id);
   return found ? Promise.resolve(found) : Promise.reject(Error("No baked map for " + id + "."));
 }
 
@@ -36,3 +37,6 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
 export function setCityMapFiles(id: string, joined: CityMapFiles): void {
   files[id] = joined;
 }
+
+/** Node keeps statically imported maps resident; browser release is a no-op here. */
+export const releaseCityMapFiles: (keepId?: string) => void = () => {};

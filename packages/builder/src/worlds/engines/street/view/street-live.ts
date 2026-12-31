@@ -2,21 +2,21 @@ import { nightStreetLife, venueStands } from "./night-street-life.ts";
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
+import { linenView } from "./street-linen-view.ts";
 import { streetPhones } from "./street-phones.ts";
-import { streetLocator, housePhase, mindEntrance, mindVenueSpot, type HousePhase, type HomeActivity, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
-import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
+import { streetLocator, housePhase, mindEntrance, mindVenueSpot, type HousePhase, type HomeActivity, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams, type Anchor, type ResolveSite, type UndergroundCutSpec, type SceneCamera, type CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
-import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { chosenLook, liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { hallBoards, hallOpen, lightHalls } from "./station-hall-light.ts";
+import { hallBoards, hallOpen, heldBoards, lightHalls } from "./station-hall-light.ts";
 import { onSurveyedStreet, prepareTransitCars, stationHallTrains, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
-import { appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
+import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import { ancientStreetTraffic } from "../three/ancient-street-traffic.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
@@ -30,7 +30,7 @@ import { createPlatformFlows } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { clearOfOpenHall, hbfLampLit, hbfOpenAir, hbfUnderStreet } from "../three/berlin-hbf-platforms.ts";
-import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
+import { libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, wearsRomans, zoomDetail, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -79,10 +79,9 @@ export interface StreetLive {
   dispose(): void;
 }
 export { countRecordedCohortWalkers };
-
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity), !!city.mapCity), lookup = streetLocator(city, project, resolve, deferred);
-  const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
+  const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project), linen = linenView(project, lookup);
   let pendingGuests: Promise<void> | null = null;
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
@@ -90,7 +89,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
   const definition = city.mapCity ? cityById(city.mapCity).definition : undefined;
   const roadVehicles = withCarLook(definition?.traffic?.vehicles, project);
-  const looks = liveBodyLooks(project);
+  const looks = liveBodyLooks(project, undefined, city.mapCity);
   let lastSessionTraffic: unknown, roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {
     if (!canHaveRoadTraffic || !traffic || traffic === lastSessionTraffic) return;
@@ -119,7 +118,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const walkGait = createWalkGaitTracker(), sentimentTracker = createSentimentTracker(), gaitOf = (id: string, pose: StreetPose, step: number) =>
     ({ step: pose.step ?? step, groundDistance: walkGait.distanceOf(id), passing: pose.passing ?? walkGait.passingOf(id) });
   let cachedSentimentFrame: unknown = null, cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
-  const scale = drawScale(city), street = city.residentScale ?? 1;
+  const scale = drawScale(city), street = city.residentScale ?? 1, roadMoment = roadClock();
   const responses = emergencyTraffic(project.id, scale, sirens);
   const driveSide = cityDriveSide(city.mapCity);
   const streetLamps = streetLampPools(city);
@@ -140,7 +139,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
   let drawnVehicles: readonly TrafficPose[] = [];
-  const departureBoards = createStationDepartureBoards(city.mapCity, project), cityStationScreens = createCityStationScreens(city.mapCity, project);
+  const departureBoards = createStationDepartureBoards(city.mapCity, project), cityStationScreens = createCityStationScreens(city.mapCity, project), boards = heldBoards();
   let terraceTables: TrafficPose[] = [], cafeProps: StreetPose[] = [];
   const cafes = createCafeServices(project), applause = streetApplause(city, project, scale);
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
@@ -192,7 +191,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
         const venueSpot = !home && still && agent.place ? mindVenueSpot(agent.id, agent.place) : undefined;
-        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : (venueSpot ?? "day") as HomeActivity;
+        const phase = home ? phones.note(agent.id, linen.routine.housePhase(home, minute, agent.id)) : (venueSpot ?? "day") as HomeActivity;
         const pending = anchor?.offstage && anchor.pending;
         const previous = still && !pending && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
@@ -209,11 +208,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (anchor && !pending) {
-          const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute)
+          const spot = home && !agent.place?.includes("/") ? linen.routine.houseSpot(home, agent.id, minute)
             : venueSpot && agent.place ? lookup.venueSpot(agent.place, agent.id, venueSpot) ?? officeSeatSpot(anchor, pose.scale ?? scale)
               : officeSeatSpot(anchor, pose.scale ?? scale);
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot, home && minute !== undefined && tick !== undefined
-            ? homeRequest(lookup, home, agent.id, agent.place, minute, tick, layer.frame?.tickSeconds ?? 60, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1)
+            ? homeRequest(linen.routine, home, agent.id, agent.place, minute, tick, layer.frame?.tickSeconds ?? 60, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1)
             : officeTripRequest(agent, locate, scale));
         }
         const step = walkGait.sample(agent.id, pose, tick);
@@ -332,24 +331,26 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return undergroundStationRiders(underground, poses, vehicleTraffic, scale, layer.frame?.renderTick ?? 0, maxDepthMetres).length;
     },
     traffic(overlay, camera, selectedId, stationStands = true) {
-      const floor = overlay?.inside?.index;
-      const openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
+      const floor = overlay?.inside?.index, openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
       const maxDepthMetres = openUnderground && overlay?.inside?.base !== undefined
         ? (openUnderground.surfaceY - overlay.inside.base) * CITY_UNIT + 0.8
         : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
+      linen.open(overlay, camera, layer.frame, interior);
       visitors?.(interior, layer.frame, (overlay?.amount ?? 0) > .5 ? overlay?.id : undefined, floor);
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
-      const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5;
+      const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
-      const roadBodies = roadView && layer.frame
+      const people = wearsLibrary(city.mapCity, canvas, camera) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
+      const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, looks.periodOutfit?.(id))) };
+      const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,
           parkedAt: layer.frame.parkedAt,
           flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id, tickSeconds: layer.frame.tickSeconds,
-        }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
+          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, library: !!library, ...road,
+        }, visibleGroundBounds(camera, ROAD_Y, 16), road.tick, scale, architecture)
         : vehicleTraffic;
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame), map);
@@ -361,13 +362,13 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       drawnVehicles = exchange.vehicles;
       const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
-      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, stands = venueStands(map, layer.motion?.minute ?? layer.frame?.daylight?.minute, camera, overlay, city.buildings);
+      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings);
       const prepared = walkers.prepare({
-        camera, hidden, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
+        camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
-        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId,
+        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId, library, looks,
       });
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...clearOfOpenHall(prepared.vehicles, hidden), ...interior, ...props, ...stationRiders]
@@ -376,9 +377,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const extraCount = interior.length + stationRiders.length, lampLit = (cars: readonly TrafficInstance[]) => hbfLampLit(map, clearOfOpenHall(cars, hidden), layer.lighting.glow);
       return {
         items: lightHalls(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(lampLit(transit.cars)), map, layer.lighting.glow).concat(lampLit(trains),
-          lightHalls(departureBoards.instances(map, renderTick, tickSec), map, layer.lighting.glow), hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), map, camera), boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
-          applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
-        crowd: stands.items, dots: prepared.dots, drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
+          boards(!chosenLook() && !overlay && zoomDetail(canvas, camera) === 0, renderTick, `${overlay?.id}/${floor}`, () => lightHalls(departureBoards.instances(map, renderTick, tickSec), map, layer.lighting.glow).concat(hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), map, camera))),
+          boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots), applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
+        crowd: stands.items, dots: prepared.dots, ...(people && { people: { ...people, far: prepared.far ?? [] } }), drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.

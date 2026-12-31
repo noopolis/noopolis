@@ -8,6 +8,7 @@ import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, re
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
 import { walkingDemand } from "./walking-demand.ts";
 import { railBoardPlaces } from "./rail-board-places.ts";
+import { DAY_START } from "./opening-trips.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -229,11 +230,16 @@ export function installPopulationCohorts(
   world: LiveWorld,
   session: SessionSettings,
   getStreets: LiveStreetsReader,
+  legacyOpening = false,
 ): ReadonlyMap<string, string> | undefined {
   if (!project.population && !project.populationSettings) return;
   const streets = getStreets();
   const settings = projectPopulation(project, (slug, version) => {
-    const preset = populations.preset(slug, version);
+    const raw = populations.preset(slug, version);
+    const preset = legacyOpening && slug === "amsterdam-centre" && raw?.groups
+      ? { ...raw, groups: raw.groups.map((group) => group.routine?.activities ? { ...group, routine: { ...group.routine,
+        activities: group.routine.activities.map((a) => a.id === "depart" && "giveUpMinutes" in a && a.giveUpMinutes === 480 ? { ...a, giveUpMinutes: undefined } : a) } } : group) }
+      : raw;
     if (!preset?.groups || slug !== "amsterdam-centre" || streets?.city.mapCity === "amsterdam") return preset;
     const venues = new Set([...project.teams, ...(project.outdoorPlaces ?? [])].map(place => place.id));
     return { ...preset, groups: preset.groups.map(group => ({ ...group,
@@ -301,9 +307,10 @@ export function installPopulationCohorts(
     railBoardPlaces: boards, assignedPlaces,
     seed: settings.seed ?? world.clock.seed ?? project.id,
     availableModes: availableWorldModes(world),
-    startMinute: session.startMinute,
+    startMinute: DAY_START, wholeDay: true, // openCrowdDay moves the day to the session's opening
     walkSpeedScale: speedScale,
     staggerWakeMinutes: 20,
+    ...(legacyOpening && { legacyOpening: true }),
   });
   if (!compiled.memberCount) return;
   for (const address of addresses) bakedById.set(address.id, address);

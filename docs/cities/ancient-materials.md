@@ -34,16 +34,21 @@ All textures are procedurally synthesized in `packages/builder/src/worlds/shared
 
 #### Rome in the detailed look
 
-Sizes and tones were measured on photographs of the Via Appia, the Via Sacra, the streets of Ostia and standing garden walls
-(sRGB, in open shade or thin sun). The other looks keep the table above.
+Sizes and tones were measured on 52 photographs of standing Roman remains and of rebuilt Roman roofs and gardens. One
+fit over all of them takes the light of each day out, so the tones below (sRGB) are those of one common light. Lightness
+of two surfaces is compared inside one picture. The other looks keep the table above.
 
-| Part | Measured | Drawn (`rome-ground-chunks.ts`, `rome-wall-chunks.ts`) |
+| Part | Measured | Drawn (`rome-roofs.ts`, `rome-roof-chunks.ts`, `rome-ground-chunks.ts`, `rome-wall-chunks.ts`) |
 |---|---|---|
-| Basalt street | Blocks of 45 to 65 cm, joints of 2 to 3 cm filled with dust, mean tone about 110, 103, 91 | One rounded polygon a block, slightly domed and worn, dark dusty joints, two pale wheel tracks, wet shine only in rain |
-| Kerbs and walks | Travertine and trodden earth, about 143, 135, 121 | Kerb blocks of 0.6 to 1.1 m, slabs with wide joints |
-| Open ground | Trodden pozzolana, about 172, 164, 148 | Paths, cart tracks, stones, damp and grass at wall feet; no single flat tone |
+| Roofs | Flat tiles of 46 by 60 cm under round cover tiles, mean tone 184, 140, 108, each tile another ochre, red or brown | A house the map gives no pitch gets a tiled roof of 21 degrees: hipped, or round a court two slopes with the larger one into the court. One in ten stays a terrace of lime and crushed tile. The rows lie as the vertex colour says, so they do not shake |
+| Basalt street | Blocks of 45 to 65 cm, joints of 2 to 3 cm, mean tone 121, 120, 117 | One rounded polygon a block, domed and worn, no two alike. Swept: earth fills the joints and buries a few low blocks. Two dark, polished wheel tracks, wet shine only in rain |
+| Kerbs and walks | Old travertine, 116, 112, 105: 0.3 to 1.2 times as light as the basalt beside it | Kerb blocks of 0.9 m, slabs with wide joints, earth over parts of them, moss in the joints |
+| Open ground | Trodden earth, 135, 126, 113: dry and in the sun; paler than basalt | Paths, stones with their own small shade, damp, and dry grass only where nobody walks |
+| Brick | 168, 139, 113; courses under 6 cm that go at about 20 m; stains and repairs of 1 to 5 m carry the picture | Courses with sunk dark joints near by, repairs, rain runs, soot under the eaves and dirt at the foot. Runs and damp are half as strong on houses people live in. No white band in every storey |
 | Garden walls | Plaster over brick and tufa under a tile coping | One of three builds a wall (plaster, tufa net work, brick) with a socle, stains and places where the plaster fell |
-| Plain house fronts | Brick, tufa and brick bands, or plaster with a red socle | Open shops or doors in long blank walls, slit windows, frames of brick, timber or stone |
+| Plain house fronts | Walls of the House of Diana 0.90 to 1.00 m thick; doors stand 40 to 60 cm deep; jambs and lintels of travertine about 30 cm wide (Via Biberatica); thresholds with a long groove for upright planks and a door hole on the right; a small window over the shop door lights a loft; arches of upright brick | The eye is followed into every opening (`rome-front-chunks.ts`): jamb, head, threshold, planks or room, with the sun followed back out. Travertine frames on two brick houses of three, a timber beam under a brick arch on the rest, timber frames on plaster. Shops keep a counter on the left, shelves, a ladder to the loft and a back door |
+| Doorsteps and balconies | Worn blocks before the shops of Ostia; brick vaults on travertine corbels in the Via Biberatica and on the corner house at Ostia, timber beams elsewhere | Steps wherever a threshold lies 28 cm to 1.1 m over the walk and three treads are enough. Vaults on some first floor balconies without a shop roof below, greyed timber on the others |
+| Squares | Colosseum: travertine 17 m wide up to boundary stones, a road of large blocks outside. Trajan's Forum: white marble. Forum Romanum: travertine | The same three, and travertine on the level ground between the fora. The size of the marble slabs is a guess, and so is the paving between the squares |
 
 Awnings, jars, benches and boards before the shops are instanced (`rome-street-dressing.ts`) and stand where the front
 shader opens a shop (`openShop` mirrors it).
@@ -75,6 +80,7 @@ One scene unit is 2.4 m. The existing city map supplies the roads, plots, buildi
 | Floors | The Forum district material records distinguish *cocciopesto* at the Basilica and Lupanar, small stone cubes in the baths and *opus sectile* in temple interiors. | Crushed clay flecks in lime, tesserae about 11.5 mm wide, or lozenges with diagonals about 38 and 56 cm. These are sample patterns. Specific compositions and room placement belong to the building and floor plans. |
 | Fired roof clay | The Roman pan and cover system documented above. | About 40 by 54 cm, with curved *imbrices* over seams between *tegulae*, overlap shading and kiln variation. Pitch comes from the model. |
 | Timber, bronze and bare ground | Roman joinery, fittings and unpaved areas described by Mau. | Wavy wood fibres around 11 cm per group, mottled bronze with local oxidation, and dusty volcanic earth with fine grit at street distance. Grain, patina and soil colours are inferred. |
+| The town in the Detailed look | Tones measured on photographs of the Via dell'Abbondanza, Via di Mercurio, Via Stabiana and the roofs over the Villa of the Mysteries, with the light of each picture taken out: lava 136 136 127, beaten walks 154 153 144, kerbs 164 161 154 (sRGB). Roof clay as measured for Rome. | Lava blocks of about 65 cm with the two grooves, kerbs partly of lava and partly of tuff, walks of lime or crushed tile. The map lays one level deck over a house; the shader draws it as roofs with two slopes 7 m wide, ridges, gutters and tiles of many tones. That division is a guess, and so are the box hedges and beds in the gardens, the chips and runs on the plaster, and the mix of dry grass and brown soil outside the walls. |
 
 The 25 source profiles in `scripts/pompeii-sources/forum-district-materials.json` are transcribed into `skin-pompeii-materials.ts`. They combine Pompeii Linked Open Data (P-LOD, CC BY), OpenStreetMap contributors (ODbL) and published facts. The reference register in `material-references.json` identifies 17 public domain, CC0 and CC BY comparison images. These include later ruins, comparative sites and illustrations. No pixels were reused. The profile describes a representative finish per part. It does not imply that every surveyed room or fitting exists in the current mesh.
 

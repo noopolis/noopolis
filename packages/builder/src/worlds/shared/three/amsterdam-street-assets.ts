@@ -4,16 +4,19 @@
 import { loadModelFile } from "#body-models";
 import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
+import { quayPropMesh, quayPropSize } from "./quay-prop-models.ts";
 
 export type StreetLod = "far" | "mid" | "near";
 
 const packs = new Map<StreetLod, GlbModels>();
 const pending = new Map<StreetLod, Promise<void>>();
 const vertexCache = new Map<string, Float32Array>();
+let loadingPacks = 0;
 
 function loadPack(lod: StreetLod): Promise<void> {
   const existing = pending.get(lod);
   if (existing) return existing;
+  loadingPacks++;
   const job = Promise.all([
     loadModelFile("street-props/amsterdam-street-" + lod),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
@@ -25,7 +28,8 @@ function loadPack(lod: StreetLod): Promise<void> {
     .catch((error: unknown) => {
       pending.delete(lod);
       console.error("Street prop pack failed to load:", lod, error);
-    });
+    })
+    .finally(() => { loadingPacks--; });
   pending.set(lod, job);
   return job;
 }
@@ -38,6 +42,12 @@ export function preloadAmsterdamStreetAssets(): Promise<void> {
 
 export const hasAmsterdamStreetAssets = (): boolean =>
   renderLook() === "detailed" && (packs.has("far") || packs.has("near"));
+
+export const amsterdamStreetAssetMask = (): number =>
+  renderLook() !== "detailed" ? 0 : (packs.has("far") ? 1 : 0) | (packs.has("mid") ? 2 : 0) | (packs.has("near") ? 4 : 0);
+
+export const amsterdamStreetAssetsPending = (): boolean =>
+  renderLook() === "detailed" && loadingPacks > 0;
 
 /** Unpacks a GlbMesh with baked RGB + material flag (a=0 matte, 0.35 clearcoat, 0.65 glass, 1.0 night glow). */
 function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonly [number, number, number]): Float32Array {
@@ -94,8 +104,8 @@ function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonl
 const LAMP_POST = { x: 0.173, from: 0.9, to: 3.36, colour: [0.12, 0.18, 0.15] } as const;
 const POST_RADIUS: Readonly<Record<StreetLod, number>> = { near: 0.023, mid: 0.025, far: 0.031 };
 
-function withPost(mesh: Float32Array, lod: StreetLod): Float32Array {
-  const { x, from, to, colour } = LAMP_POST, sides = lod === "near" ? 10 : 6, r = POST_RADIUS[lod], post: number[] = [];
+function withPost(mesh: Float32Array, r: number, sides: number): Float32Array {
+  const { x, from, to, colour } = LAMP_POST, post: number[] = [];
   const at = (i: number, y: number): readonly number[] => [x + Math.cos(i / sides * 2 * Math.PI) * r, y, Math.sin(i / sides * 2 * Math.PI) * r, ...colour];
   for (let i = 0; i < sides; i++) for (const corner of [at(i + 1, from), at(i, from), at(i, to), at(i + 1, from), at(i, to), at(i + 1, to)]) post.push(...corner);
   const out = new Float32Array(mesh.length + post.length);
@@ -118,8 +128,13 @@ function baseSlugOf(slug: string): string {
   return slug;
 }
 
+/** The name of the model this code builds itself instead of reading it from the pack. */
+const ownModel = (slug: string): string | undefined => slug === "street-bollard" ? "quay-bollard" : slug.startsWith("quay-") ? slug : undefined;
+
 /** Nominal [length, width, height] in metres recorded in the pack's extras, if loaded. */
 export function amsterdamStreetSize(slug: string): readonly [number, number, number] | undefined {
+  const own = ownModel(slug);
+  if (own) return quayPropSize(own);
   const pack = packs.get("near") ?? packs.get("mid") ?? packs.get("far");
   const sizes = pack?.extras["sizes"] as Record<string, readonly [number, number, number]> | undefined;
   return sizes?.[baseSlugOf(slug)];
@@ -127,6 +142,8 @@ export function amsterdamStreetSize(slug: string): readonly [number, number, num
 
 /** Returns cached six-float vertices for `slug` at `lod` (falling back to any loaded lod), or undefined before load. */
 export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): Float32Array | undefined {
+  const own = ownModel(slug);
+  if (own) return quayPropMesh(own, lod);
   // The coarsest lantern has no post and hardly a lamp: far away stands the middle one with a wider post.
   const lamp = slug === "street-lamp", pack = packs.get(lamp && lod === "far" ? "mid" : lod) ?? packs.get("mid") ?? packs.get("far") ?? packs.get("near");
   const mesh = pack?.meshes.get(baseSlugOf(slug));
@@ -136,8 +153,23 @@ export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): F
   let buf = vertexCache.get(key);
   if (!buf) {
     buf = unpackMesh(mesh, lit, lamp, BIKE_TINTS[slug]);
-    if (lamp) buf = withPost(buf, lod);
+    if (lamp) buf = withPost(buf, POST_RADIUS[lod], lod === "near" ? 10 : 6);
     vertexCache.set(key, buf);
   }
   return buf;
+}
+
+/** Releases unpacked Amsterdam street prop packs and vertex caches when leaving Amsterdam. */
+export function releaseAmsterdamStreetAssets(): void {
+  packs.clear();
+  pending.clear();
+  vertexCache.clear();
+}
+
+/** The shape a slim post takes beyond about 80 m, or undefined for what is wide enough: a pixel spans 10 to 25 cm there. */
+export function amsterdamDistantMesh(slug: string): Float32Array | undefined {
+  if (slug === "quay-lantern") return quayPropMesh("quay-lantern-distant", "far");
+  const mesh = slug === "street-lamp" ? packs.get("mid")?.meshes.get(slug) : undefined, key = `${slug}/distant`;
+  if (mesh && !vertexCache.has(key)) vertexCache.set(key, withPost(unpackMesh(mesh, true, true), 0.075, 6));
+  return vertexCache.get(key);
 }

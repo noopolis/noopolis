@@ -1,0 +1,148 @@
+import { simulationSource, type SimWorld, type Society } from "@noopolis/model";
+import { parse } from "yaml";
+import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
+  type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
+import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
+import type { StreetPose } from "../three/street-movement.ts";
+import type { StreetCut } from "./street-playback-types.ts";
+
+type Schedule = Pick<ReturnType<typeof streetLocator>, "houseSpot" | "housePhase" | "bed">;
+
+// The first awake minute from the actual household schedule, including people who go out to work.
+function wake(schedule: Schedule, home: string, id: string): number {
+  let lo = 0, hi = 720;
+  while (hi > lo) {
+    const mid = (lo + hi) >> 1;
+    if (schedule.housePhase(home, mid, id) === "sleep") lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export function streetLinen(project: Society, schedule: Schedule) {
+  const modern = modernHome(project);
+  const lockdown = coupleFlat(project);
+  const homes = new Map<string, string>();
+  let near = false;
+  let previous: readonly PlacedBed[] | undefined, previousDay = -1, seed: string | undefined;
+  let plans: LinenPlan[] = [];
+  const hands = new Map<string, LinenPlan>();
+  function planFloor(beds: readonly PlacedBed[], day: number): void {
+    seed ??= project.worldFiles?.Simfile ? (parse(simulationSource(project)) as SimWorld).clock.seed : project.id;
+    const groups = new Map<string, Sleeper[]>();
+    homes.clear();
+    for (const bed of beds) {
+      const person = project.people.find(p => p.id === bed.id);
+      const home = person?.teamIds.find(id => project.teams.some(t => t.id === id && t.groupType === "Household"));
+      if (!person || !home) continue;
+      homes.set(person.id, home);
+      const group = groups.get(bed.cover.id) ?? [];
+      group.push({ bed, person, wake: wake(schedule, home, person.id) });
+      groups.set(bed.cover.id, group);
+    }
+    plans = Array.from(groups.values(), group => linenPlan(group, seed!, day, minute =>
+      group.some(({ bed }) => {
+        const phase = schedule.housePhase(homes.get(bed.id)!, minute, bed.id);
+        return phase === "sleep" || phase === "nap";
+      })));
+    previous = beds;
+    previousDay = day;
+  }
+
+  function open(cut: StreetCut | undefined, camera: SceneCamera, frame: NormalizedLiveFrame | null | undefined,
+    interior?: readonly Pick<StreetPose, "id">[]): void {
+    hands.clear();
+    const beds = cut?.inside?.beds, minute = frame?.daylight?.minute ?? frame?.localMinute;
+    if (!modern || !cut || !beds?.length || minute === undefined || !frame || (cut.amount ?? 1) < .99) {
+      if (cut) delete cut.flat;
+      near = false; homes.clear();
+      previous = undefined; plans = [];
+      return;
+    }
+    const elapsed = frame.renderTick * (frame.tickSeconds ?? 60) / 60;
+    const day = Math.round(((project.liveSession?.startMinute ?? 0) + elapsed - minute) / 1440);
+    if (previous !== beds || day !== previousDay) planFloor(beds, day);
+    if (!plans.length) { delete cut.flat; return; }
+    const fixtures = cut.inside?.fixtures ?? [];
+    const residents = realHome(project, cut.id);
+    near = nearHome(cut, camera, lockdown || residents, near);
+    const preload = near || preloadHome(cut, camera, lockdown || residents);
+    const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);
+    const states = plans.map(plan => {
+      const state = linenAt(plan, minute);
+      if (plan.habit === "leave") return state;
+      // The usual keeper may have left for work. Only a resident of this
+      // bed still in the room can move its sheet.
+      const keeper = present(plan.keeper) ? plan.keeper : plan.berths.find(present);
+      if (near && keeper) hands.set(keeper.id, plan);
+      if (state.stage !== "making" && state.stage !== "stripping" && state.stage !== "fresh") return state;
+      if (!keeper) return linenAt(plan, (state.stage === "fresh" ? plan.replace : plan.start) - .1);
+      if (keeper !== plan.keeper) state.plan = { ...plan, keeper };
+      return state;
+    });
+    cut.flat = { beds: states, fixtures, near, preload, lockdown, ...(residents && { residents: true }), floor: cut.inside, eye: camera.perspective?.eye };
+    if ((lockdown || residents) && near) {
+      const night = new Set<string>();
+      for (const [id, home] of homes) if (minute < wake(schedule, home, id) + 6) night.add(id);
+      cut.flat.pyjamas = night;
+    }
+  }
+
+  const chore = (id: string, minute?: number): LinenPlan | undefined => {
+    const plan = hands.get(id);
+    if (!plan || minute === undefined) return;
+    // Remain by the bed for the last pat, before starting the next walk.
+    const end = (plan.habit === "wash" && minute >= plan.replace ? plan.replace : plan.start) + LINEN_MINUTES;
+    if (minute >= end && minute < end + .1) return plan;
+    const { stage } = linenAt(plan, minute);
+    return stage === "making" || stage === "stripping" || stage === "fresh" ? plan : undefined;
+  };
+  function houseSpot(home: string, id: string, minute: number | undefined): HouseRoutineSpot | undefined {
+    const plan = chore(id, minute), bed = plan && schedule.bed(home, id);
+    if (!bed) {
+      const spot = schedule.houseSpot(home, id, minute);
+      if (!spot || !near || !lockdown || homes.get(id) !== home) return spot;
+      if (spot.cover) return { ...spot, cover: { ...spot.cover, clearance: .265 } };
+      if (spot.posture !== "seated" || !spot.rest) return spot;
+      const berth = schedule.bed(home, id);
+      if (!berth) return spot;
+      const floor = spot.at[1] + robotSeatHeight * spot.scale - (berth.at[1] - berth.cover.height);
+      const seat = { ...spot, rest: { ...spot.rest, floor } };
+      if (spot.rest.kind === "sofa" || spot.rest.kind === "chair") {
+        const step = spot.scale * .55;
+        seat.stand = [spot.at[0] + Math.cos(spot.heading) * step, spot.floorY, spot.at[2] + Math.sin(spot.heading) * step];
+      }
+      return seat;
+    }
+    const { unit, width, point } = linenFrame(bed), edge = bed.cover.edge, floor = -bed.cover.height / unit;
+    const at = edge ? point(edge * (width / 2 + .256), floor, .72) : point(bed.cover.offset / unit, floor, 2.08);
+    return { at, floorY: at[1] - .14 * bed.scale, heading: bed.heading - edge * Math.PI / 2, scale: bed.scale,
+      posture: "standing", room: "bedroom", inside: bed.inside, rest: { kind: "stand", act: "linen", top: bed.cover.height } };
+  }
+  return {
+    open, houseSpot,
+    housePhase(home: string, minute: number | undefined, id: string) {
+      return chore(id, minute) ? "linen" as const : schedule.housePhase(home, minute, id);
+    },
+    // The street pose can predate the first view of this floor. A seek into a
+    // chore must use the same standing anchor as the walk to the mattress.
+    place(pose: StreetPose, minute?: number): StreetPose {
+      const home = homes.get(pose.id);
+      if (!home || minute === undefined) return pose;
+      let spot: HouseRoutineSpot | undefined;
+      if (chore(pose.id, minute)) spot = houseSpot(home, pose.id, minute);
+      else if (lockdown && pose.moving && pose.at) {
+        const before = houseSpot(home, pose.id, Math.floor(minute) - 1);
+        if (before?.posture === "seated" && Math.hypot(pose.at[0]! - before.at[0], pose.at[2]! - before.at[2]) < .24 * before.scale)
+          spot = before;
+      }
+      if (!spot) return pose;
+      const placed: StreetPose = { ...pose, ...spot, moving: false, seated: false };
+      if (spot.rest?.act === "linen") delete placed["activity"];
+    delete placed.sit;
+      delete placed.bed;
+      return placed;
+    },
+  };
+}

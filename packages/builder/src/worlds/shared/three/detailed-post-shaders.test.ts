@@ -41,3 +41,17 @@ test("night paving cools the lamps' light but keeps a red-light window's glow re
     assert.ok(aside >= 0 && cool > aside && back > cool, "the accent glow is set aside before the cooling and added back after it");
   }
 });
+
+test("evening shade grounds feet and keeps joints apart, and every other hour runs the code it ran before", () => {
+  // Contact is found at real distances only when an eye looks at the evening.
+  assert.match(AO_FRAGMENT_SHADER, /float evening = uEye\.w == 0\.0 \? 0\.0 : uEvening;[\s\S]*if \(evening > 0\.0\) \{ fromEye = true;/);
+  // Each line of the tone curve that reads uEvening asks first if it is evening, or stands in a block that did.
+  let open = false, uses = 0;
+  for (const line of TONE_FRAGMENT_SHADER.split("\n")) {
+    const asks = line.includes("uEvening > 0.0");
+    if (line.includes("uEvening") && !line.startsWith("uniform")) { uses++; assert.ok(asks || open, `not behind the evening: ${line}`); }
+    if (asks && line.trimEnd().endsWith("{")) open = true;
+    else if (open && line.startsWith("  }")) open = false;
+  }
+  assert.ok(uses >= 5);
+});

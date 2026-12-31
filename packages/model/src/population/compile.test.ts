@@ -153,6 +153,9 @@ test("shifts goal clock times by startMinute so cohort routines align with sessi
   // A morning window shortly before startMinute clamps to 00:00 instead of wrapping to late night (23:xx).
   const lateStart = compilePopulation({ settings, places, startMinute: 570 }); // 09:30, after 08:00-09:00 window
   assert.equal(lateStart.cohorts["office-planner"]?.goals?.[0]?.by, "00:00");
+  // A whole day's list keeps that window at the end of its day.
+  const wholeDay = compilePopulation({ settings, places, startMinute: 570, wholeDay: true });
+  assert.deepEqual(wholeDay.cohorts["office-planner"]?.goals?.[0]?.by, { uniform: ["22:30", "23:30"] });
 });
 
 test("staggerWakeMinutes prepends a deterministic zero-stay home wake gate before the first trip", () => {
@@ -265,5 +268,23 @@ test("habitual rail visits keep weekday connections, venue times and the return 
     { at: "city-station", not_before: "17:00", days: visitingDays },
     { at: "home", days: visitingDays },
     { at: "home", not_before: "17:00", days: { every: 7, on: [1, 2, 3, 4, 5] } },
+  ]);
+});
+
+test("habitual rail connections keep giveUpMinutes on the connecting station leg", () => {
+  const origin = { portal: "west", board: "edge", hub: "station", lines: ["regional"] };
+  const compiled = compilePopulation({
+    places, railBoardPlaces: [{ origin, at: [0, 0, 0], connection: { place: "city-station", headwayMinutes: 15 } }],
+    settings: { groups: [{
+      id: "visitors", label: "Visitors", size: { count: 10 }, railOrigin: origin,
+      work: { affordance: "work", kinds: ["city-hall"] }, routine: { activities: [
+        { id: "visit", at: "work", need: "work", start: "10:00", stay: 60 },
+        { id: "depart", at: "home", need: "home", start: "18:00", notBefore: "17:00", giveUpMinutes: 480, stay: 0 },
+      ] },
+    }] },
+  });
+  assert.deepEqual(compiled.cohorts.visitors?.goals?.slice(-2), [
+    { at: "city-station", not_before: "17:00", give_up: "8h" },
+    { at: "home", give_up: "8h" },
   ]);
 });

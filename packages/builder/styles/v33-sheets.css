@@ -288,6 +288,9 @@ button.v33-spec-row:hover { background: var(--soft); }
   min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-sm);
   background: var(--v33-place-veil); color: var(--v33-photo-ink); font: var(--weight-medium) var(--text-sm) / 1 var(--sans); cursor: pointer;
 }
+.v33-place-photo .v33-place-awning { top: calc(var(--space-2) * 2 + 32px); }
+.v33-place-photo .v33-place-ships { top: calc(var(--space-2) * 3 + 64px); }
+.v33-place-known { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
 .v33-place-photo .v33-place-inside .icon { width: 14px; height: 14px; }
 .v33-place-photo .v33-place-inside:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .v33-place-photo[data-place-art="home"] { background: linear-gradient(transparent, var(--v33-place-veil)), url("../src/assets/build-home-de-vries.webp") center / cover; }

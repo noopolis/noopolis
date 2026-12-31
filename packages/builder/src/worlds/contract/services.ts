@@ -1,7 +1,7 @@
 // The DOM-free services the live session, the world builder and the CLI use from the street engine.
 import type { Society } from "@noopolis/model";
 import {
-  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetDrawnProject as drawnProject, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, cityPersonalTransport, cityDefaultTransport, cityPersonalVehicles, cityVehicleDefaults, cityOfProject, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
+  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetDrawnProject as drawnProject, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, isOldStopsProject, OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, cityPersonalTransport, cityDefaultTransport, cityPersonalVehicles, cityVehicleDefaults, cityOfProject, cityFolder, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
 } from "../engines/street/layout/index.ts";
 import type {
   StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, SessionTrafficCycleMeta, TransitCapacity, OfflineStreetData,
@@ -20,7 +20,8 @@ export const createStreetRouter: typeof router = router;
 export const metropolisScene: SceneBuilder = metropolis;
 export const neighborhoodScene: SceneBuilder = neighborhood;
 export const streetSceneModel: (skin: string) => SceneBuilder | undefined = sceneModel;
-export const streetContext: (project: Society) => StreetContextReader = context;
+export const streetContext: (project: Society, oldStops?: boolean) => StreetContextReader = context;
+export { isOldStopsProject, OLD_STOPS_EVENT, sessionUsesOldStops, setOldStopsProject };
 /** The areas a society can be laid onto on a layout's real city (its districts and neighbourhoods), or none. */
 export const mapAreas = (layout: string | undefined): { id: string; name: string }[] =>
   (cityOfLayout(layout)?.areas ?? []).filter((area) => area.role === "district" || area.role === "neighbourhood")
@@ -41,9 +42,9 @@ export const streetOnMap: (project: Society) => boolean = onMap;
 // A real-map world drawn as one city: districts take the city's layout and skin.
 export const streetDrawnProject: (project: Society) => Society = drawnProject;
 // A real-map layout is worked out on a worker in parts the page keeps (after loadStreetData on both sides).
-export const streetLayoutHeavy: (project: Society) => boolean = layoutHeavy;
-export const streetLayoutParts: (project: Society) => Iterable<StreetLayoutPart> = layoutParts;
-export const adoptStreetLayoutPart: (project: Society, part: StreetLayoutPart) => void = adoptPart;
+export const streetLayoutHeavy: (project: Society, oldStops?: boolean) => boolean = layoutHeavy;
+export const streetLayoutParts: (project: Society, oldStops?: boolean) => Iterable<StreetLayoutPart> = layoutParts;
+export const adoptStreetLayoutPart: (project: Society, part: StreetLayoutPart, oldStops?: boolean) => void = adoptPart;
 export const transitCapacity: (project: Society, streets?: StreetContext | null) => TransitCapacity = capacity;
 export const cityTransitLineSpecs: typeof cityTransitSpecs = cityTransitSpecs;
 export const hasCityTransitLines = (project: Society): boolean => !!resolveCityTransit(project);
@@ -54,6 +55,12 @@ export const personalTransportOf: typeof cityPersonalTransport = cityPersonalTra
 export const defaultTransportOf: typeof cityDefaultTransport = cityDefaultTransport;
 export const personalVehiclesOf: typeof cityPersonalVehicles = cityPersonalVehicles;
 export const vehicleDefaultsOf: typeof cityVehicleDefaults = cityVehicleDefaults;
+export { chooseCityData, detailedCityData } from "../engines/street/layout/index.ts";
+/** Names the second data set of a city a design is laid out from (the measured Doral of the detailed look), else "". */
+export const cityDataSet = (project: Society): string => {
+  const id = cityOfProject(project)?.id, folder = id && cityFolder(id);
+  return folder && folder !== id ? folder + "\n" : "";
+};
 export const onRealMap = (project: Society): boolean => !!cityOfProject(project);
 // A real-map city's public coordinates (latitude, longitude of its map's origin); null off the map.
 export const cityCoordinates = (project: Society): readonly [number, number] | null => cityOfProject(project)?.definition.map.origin ?? null;

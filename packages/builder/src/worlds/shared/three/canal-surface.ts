@@ -4,14 +4,16 @@ import {
   Camera, Color, DepthTexture, Matrix4, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
   type BufferGeometry, type InstancedBufferGeometry, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import type { RenderLook } from "../../core/index.ts";
+import { chosenLook, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { Bounds3, Occlusion } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
-import { qualityProfile } from "./quality.ts";
+import { phoneTier, qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
+import { createRoofPhotoUniforms } from "./roof-photo-models.ts";
+import type { RoofPhotoSurface, RoofPhotoUniforms } from "./roof-photos.ts";
 import { ShopSurface } from "./shop-surface.ts";
 import type { TileProps } from "./tile-props.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
@@ -36,6 +38,7 @@ export interface BeginMirrorOptions {
   readonly waterInView?: () => boolean;
   readonly defer?: boolean;
   readonly nowMs?: number;
+  readonly renderer?: WebGLRenderer;
 }
 
 /** Invert clip Y too, so screen derivatives still yield the wall's outward normal. */
@@ -64,6 +67,38 @@ function viewFocusXZ(view: AxisView): readonly [number, number] {
   return [(u * d[2] - v * r[2]) / det, (r[0] * v - d[0] * u) / det];
 }
 
+const EMPTY_BODIES: readonly BufferGeometry[] = [];
+
+class LazyRoofPhotos {
+  readonly uniforms: RoofPhotoUniforms = createRoofPhotoUniforms<Texture>();
+  private surface: RoofPhotoSurface | null = null;
+  private loading = false;
+  private failed = false;
+  private disposed = false;
+
+  get generation(): number { return this.surface?.generation ?? 0; }
+  bodyFade(): number { return this.surface?.bodyFade() ?? 0; }
+  bodies(): readonly BufferGeometry[] { return this.surface?.bodies() ?? EMPTY_BODIES; }
+  pending(): boolean { return this.loading || !!this.surface?.pending(); }
+  active(frame: SceneFrame, look: RenderLook): boolean { return !this.failed && !this.disposed && look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" && !!frame.backdrop?.roofPhotos; }
+
+  update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
+    if (this.surface) { this.surface.update(frame, look, renderer); return; }
+    if (this.loading || !this.active(frame, look)) return;
+    this.loading = true;
+    void import("./roof-photos.ts")
+      .then(({ RoofPhotoSurface }) => {
+        if (this.disposed) return;
+        this.surface = new RoofPhotoSurface(this.uniforms);
+        this.surface.update(frame, look, renderer);
+      })
+      .catch(() => { this.failed = true; })
+      .finally(() => { this.loading = false; });
+  }
+
+  dispose(): void { this.disposed = true; this.surface?.dispose(); this.surface = null; }
+}
+
 export class CanalSurface {
   private readonly trees = new TreeDraws();
   readonly water = new WaterSeen();
@@ -74,6 +109,7 @@ export class CanalSurface {
   private target = new WebGLRenderTarget(384, 240);
   private readonly houseColors = new HouseColorSurface();
   private readonly shops = new ShopSurface();
+  readonly roofPhotos = new LazyRoofPhotos();
   readonly uniforms = {
     streetTile: { value: null as Texture | null },
     streetFinish: { value: false },
@@ -91,6 +127,7 @@ export class CanalSurface {
     mirrorStrength: { value: 0 },
     ...this.houseColors.uniforms,
     ...this.shops.uniforms,
+    ...this.roofPhotos.uniforms,
   };
 
   private level = 0;
@@ -169,6 +206,7 @@ export class CanalSurface {
   begin(frame: SceneFrame, look: RenderLook, options?: BeginMirrorOptions): boolean {
     this.houseColors.update(frame, look);
     this.shops.update(frame, look);
+    if (options?.renderer) this.roofPhotos.update(frame, look, options.renderer);
     const { streetTile, streetFinish, canalMirror, mirrorStrength, planarWater, waterNormal } = this.uniforms;
     const rawSurface = frame.backdrop?.streetSurface;
     const wantPlanar = look === "detailed" && !!rawSurface?.planarWater;
@@ -214,7 +252,7 @@ export class CanalSurface {
       // rays reflect alike from everywhere, so a flat view keeps its mirror while it pans.
       const stale = !(Math.hypot(fx - this.renderFx, fy - this.renderFy, fz - this.renderFz) <= (perspective ? EYE_REST : 10))
         || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < (perspective ? EYE_TURN : 0.85);
-      const isPhone = tier === "low";
+      const isPhone = tier === "low" || (!chosenLook() && phoneTier());
       const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));
       const resized = width !== this.target.width || height !== this.target.height || !this.target.depthTexture;
@@ -334,12 +372,13 @@ export class CanalSurface {
   }
 
   pending(): boolean {
-    return this.houseColors.pending() || this.shops.pending();
+    return this.houseColors.pending() || this.shops.pending() || this.roofPhotos.pending();
   }
 
   dispose(): void {
     this.houseColors.dispose();
     this.shops.dispose();
+    this.roofPhotos.dispose();
     this.drawing = false;
     this.planarReady = false;
     this.lastBeginMs = 0;

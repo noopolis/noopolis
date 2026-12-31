@@ -1,9 +1,9 @@
 // Social force model (Helbing and Molnar). Keep right, repel approaching discs and enforce
 // a hard contact limit by queuing along the incoming path. The camera never advances a journey.
-import { CITY_UNIT, memberTask, memberDraws, seededDraw, type PopulationDay, type PopulationWalk } from "@noopolis/model";
+import { CITY_UNIT, memberDraws, type PopulationDay, type PopulationWalk } from "@noopolis/model";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
-import { pointInRing } from "./city-map-plane.ts";
+import { ringCandidates, squareVisit } from "./street-square-visitors.ts";
 import type { RoadSection } from "./street-path-types.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 
@@ -153,13 +153,17 @@ class Neighbours {
       const other = this.points[n]!;
       const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
       if (d2 < CLEARANCE * CLEARANCE) { this.lastContact[cell] = n; return GAP; }
-      if (braking || d2 >= REACH * REACH) continue;
-      const ahead = u * dx + v * dz, d = Math.sqrt(d2);
+      if (d2 >= REACH * REACH || (!dx && !dz)) continue;
+      const ahead = u * dx + v * dz;
+      // After a correction only a neighbour directly ahead can still block this lane.
+      if (braking && (ahead <= 0 || ahead >= 1 / CITY_UNIT || Math.abs(u * dz - v * dx) >= CLEARANCE)) continue;
+      const d = Math.sqrt(d2);
       // Keep breathing room between unrelated walkers in the same stream. A pair
       // can stay abreast, and everyone still has to pass the hard contact check.
       if (other !== partner && other.heading !== undefined && dx * Math.cos(other.heading) + dz * Math.sin(other.heading) > 0.86) {
+        if (braking) return GAP;
         force += ahead / d * (REACH - d);
-      } else if (ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
+      } else if (!braking && ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
     }
     return Math.max(-0.9 * GAP, Math.min(force, 0.9 * GAP));
   }
@@ -205,7 +209,7 @@ const availableGrids: Neighbours[] = [];
 
 function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours,
   room: ReturnType<typeof pavementRoom> | undefined, emit: (p: PersonPosition) => void,
-  wallBlocked?: (x: number, z: number) => boolean) {
+  wallBlocked?: (x: number, z: number) => boolean, groundAt?: (x: number, z: number) => number) {
   const { walk, segments, length } = group;
   let previousDistance = 0, previous: Obstacle | undefined;
   for (let i = 0; i < walk.members.length; i++) {
@@ -237,7 +241,8 @@ function queue(group: ReturnType<typeof route>, amount: number, time: number, sp
         braking = true;
         continue;
       }
-      const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
+      const px = u - s.dz * lane, pz = v + s.dx * lane;
+      const pose = { x: px, z: pz, y: groundAt ? groundAt(px, pz) : WALK_Y, id: person.id, to: walk.to,
         stride: length ? distance : 0, heading: s.heading, moving: length > 0, activity: length ? "walking" : "waiting" };
       previous = pose;
       space.add(pose);
@@ -308,42 +313,21 @@ export function occupants(day: PopulationDay, place: string, capacity: number): 
 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = [],
-  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean) {
+  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean,
+  groundAt?: (x: number, z: number) => number) {
   const space = availableGrids.pop() ?? new Neighbours();
   try {
-    placePeople(space, day, amount, bounds, areas, emit, blocked, tickSeconds, reserved, counts, room, wallBlocked);
+    placePeople(space, day, amount, bounds, areas, emit, blocked, tickSeconds, reserved, counts, room, wallBlocked, groundAt);
   } finally {
     space.reset();
     availableGrids.push(space);
   }
 }
 
-type BlockFn = ((x: number, z: number) => boolean) | undefined;
-type RingCache = { seed: string; park: boolean; blocked: BlockFn; wallBlocked: BlockFn; spots: readonly { x: number; z: number }[] };
-const ringSpotCache = new WeakMap<CrowdPlaceArea, RingCache>();
-
-function ringCandidates(area: CrowdPlaceArea, seed: string, park: boolean, blocked: BlockFn, wallBlocked: BlockFn): readonly { x: number; z: number }[] {
-  const hit = ringSpotCache.get(area);
-  if (hit && hit.seed === seed && hit.park === park && hit.blocked === blocked && hit.wallBlocked === wallBlocked) return hit.spots;
-  const ring = area.ring!, pitch = 1.6;
-  const cols = Math.max(1, Math.floor((2 * area.halfW) / pitch)), rows = Math.max(1, Math.floor((2 * area.halfD) / pitch));
-  const raw: { x: number; z: number; rank: number }[] = [];
-  for (let slot = 0; slot < cols * rows; slot++) {
-    const jx = (seededDraw(seed, `${area.id}:jx:${slot}`) - 0.5) * pitch * 0.7;
-    const jz = (seededDraw(seed, `${area.id}:jz:${slot}`) - 0.5) * pitch * 0.7;
-    const x = area.x + ((slot % cols) - (cols - 1) / 2) * pitch + jx, z = area.z + (Math.floor(slot / cols) - (rows - 1) / 2) * pitch + jz;
-    if (!pointInRing([x, z], ring) || (park && blocked?.(x, z)) || wallBlocked?.(x, z)) continue;
-    raw.push({ x, z, rank: seededDraw(seed, `${area.id}:rank:${slot}`) });
-  }
-  raw.sort((a, b) => a.rank - b.rank);
-  const spots = raw.map(({ x, z }) => ({ x, z }));
-  ringSpotCache.set(area, { seed, park, blocked, wallBlocked, spots });
-  return spots;
-}
-
 function placePeople(space: Neighbours, day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked: ((x: number, z: number) => boolean) | undefined, tickSeconds: number, reserved: readonly Obstacle[],
-  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean) {
+  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean,
+  groundAt?: (x: number, z: number) => number) {
   const [left, right, top, bottom] = bounds;
   for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
@@ -352,7 +336,7 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
   for (const packet of index.nearby(left, right, top, bottom)) {
     if (!index.intersects(packet, left, right, top, bottom)) continue;
     const group = packet.group ??= route(packet.walk, day.clock?.seed ?? "");
-    queue(group, progress, phase, space, room, emit, wallBlocked);
+    queue(group, progress, phase, space, room, emit, wallBlocked, groundAt);
   }
   for (const area of areas) {
     if (area.x + area.halfW < left || area.x - area.halfW > right || area.z + area.halfD < top || area.z - area.halfD > bottom) continue;
@@ -360,7 +344,7 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
     const park = day.clock?.uses[area.id] === "park";
     const minute = (day.clock?.minute ?? 0) + Math.min(progress * tickSeconds, Math.max(0, tickSeconds - 5)) / 60;
     if (area.ring) {
-      // Scatter open ancient plaza occupants organically across the cached walkable ring instead of a row-0 wall.
+      // Scatter open plaza occupants organically across the cached walkable ring instead of a row-0 wall.
       const seed = day.clock?.seed ?? "";
       const candidates = ringCandidates(area, seed, park, blocked, wallBlocked);
       const ids = occupants(day, area.id, candidates.length);
@@ -369,9 +353,9 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
         if (next >= ids.length) break;
         if (space.brake(spot.x, spot.z, 0, 0)) continue;
         const id = ids[next++]!;
-        const { activity, phase: actPhase } = memberTask(day, id, minute);
-        const heading = seededDraw(seed, id + ":head") * Math.PI * 2 + (actPhase - 1.5) * 0.12;
-        const person = { id, to: area.id, x: spot.x, z: spot.z, y: area.y, heading, moving: false, activity };
+        const { activity, phase: actPhase, heading: direction } = squareVisit(day, id, minute);
+        const heading = direction + (actPhase - 1.5) * 0.12;
+        const person = { id, to: area.id, x: spot.x, z: spot.z, y: area.y + (area.rise?.(spot.x, spot.z) ?? 0), heading, moving: false, activity };
         space.add(person);
         emit(person);
       }
@@ -388,7 +372,7 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
       const z = spot?.[2] ?? area.z + (Math.floor(grid / cols) - (rows - 1) / 2) * pitch;
       if ((park && blocked?.(x, z)) || space.brake(x, z, 0, 0)) continue;
       const id = ids[next++]!;
-      const { activity, phase } = memberTask(day, id, minute);
+      const { activity, phase } = squareVisit(day, id, minute);
       const person = { id, to: area.id, x, z, y: spot?.[1] ?? area.y, heading: (slot % 2 ? Math.PI : 0) + (phase - 1.5) * 0.18, moving: false, activity };
       space.add(person);
       emit(person);

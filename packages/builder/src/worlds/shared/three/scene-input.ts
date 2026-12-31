@@ -1,6 +1,7 @@
 // What a street or building view hands the scene painter: the built meshes, cutaway layers at an opacity,
 // traffic bodies and the street's district titles. The three.js and software painters both read these.
-import type { Palette, PersonCharacterDraw, Point, VehicleRig } from "../layout/index.ts";
+import type { OpenFlat, Palette, PersonCharacterDraw, Point, VehicleRig } from "../layout/index.ts";
+import type { Pool } from "./scene-frame.ts";
 import type { BackdropFocus, CityMesh, MeshFace } from "./city-mesh.ts";
 
 export type SceneMesh = CityMesh;
@@ -46,11 +47,12 @@ export interface TrafficItem {
 // The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`), that building's
 // vertex span of the base model, and its open floor, which the backdrop's buildings in front of it leave visible.
 export interface Overlay {
+  flat?: OpenFlat | undefined;
   replaceAll?: boolean; layers: MeshLayer[]; hidden?: ReadonlySet<string> | null; id?: string | null | undefined; first?: number; end?: number;
   ghostSpans?: readonly (readonly [number, number])[] | undefined;
   ghostIds?: ReadonlySet<string> | undefined;
   focus?: BackdropFocus | null | undefined;
-  groundCut?: { cavity: SceneMesh; cap?: SceneMesh | null | undefined } | null | undefined;
+  groundCut?: { cavity: SceneMesh; cap?: SceneMesh | null | undefined; pool?: Pool | undefined } | null | undefined;
 }
 
 // Street district names and the hovered district's outline, as the street's district view prepares them.

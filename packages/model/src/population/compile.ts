@@ -52,10 +52,14 @@ export interface CompilePopulationOptions {
   availableModes?: readonly string[] | undefined;
   /** Session start clock offset in minutes from midnight (default 0). */
   startMinute?: number | undefined;
+  /** The goals are a whole day's list from `startMinute` on, not what a session that starts then still has to come. */
+  wholeDay?: boolean | undefined;
   /** Scene units per metre (default 1 for 1 m/unit standalone worlds). */
   walkSpeedScale?: number | undefined;
   /** Deterministic morning wake-up spread in minutes so cohorts do not all plan on tick 0. */
   staggerWakeMinutes?: number | undefined;
+  /** Compatibility mode for pre-transfer saved runs without a stored session input. */
+  legacyOpening?: boolean | undefined;
 }
 
 export interface CompiledPopulation {
@@ -213,7 +217,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
       const policyId = registerPolicy(policySpec, bucket.usePlanner ? "crowd-planner" : "crowd-habit");
 
       const loweredGoals = activities.map((activity) => {
-        const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, allPlaces, avgLikes, avgAversion, startMinute);
+        const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, allPlaces, avgLikes, avgAversion, startMinute, options.wholeDay);
         trackPlaces(lowered.at as string | Record<string, number>);
         if (Array.isArray(lowered.through)) {
           for (const entry of lowered.through) trackPlaces(typeof entry === "string" ? entry : String((entry as { at: string }).at));
@@ -224,7 +228,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
         ? staggerWakeGoal(homeAnchor, loweredGoals[0], options.staggerWakeMinutes)
         : undefined;
       const itinerary = !bucket.usePlanner && (homeRail || workRail)
-        ? railGoals(activities, loweredGoals, homeRail, workRail, startMinute) : loweredGoals;
+        ? railGoals(activities, loweredGoals, homeRail, workRail, startMinute, !options.legacyOpening) : loweredGoals;
       const goals = wakeGoal ? [wakeGoal, ...itinerary] : itinerary;
 
       const params: Record<string, unknown> = {

@@ -30,7 +30,10 @@ const ENTRY_POINTS = [
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
   `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
+  `${SRC}worlds/shared/three/venue-files-browser\\.ts$`, // #venue-models under the browser condition
+  `${SRC}worlds/shared/three/library/files-browser\\.ts$`, // #library-people under the browser condition
   `${SRC}worlds/shared/three/landmark-files-browser\\.ts$`, // #landmark-models under the browser condition
+  `${SRC}worlds/engines/street/three/stone-files-browser\\.ts$`, // #colosseum-stones under the browser condition
   `${SRC}.+/[a-z0-9-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
@@ -42,6 +45,7 @@ const ENTRY_POINTS = [
   "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
+  "^packages/builder/blender/.+\\.mjs$", // offline Blender asset texture generators
   "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills|pages-release-marker|ci-plan|ci-ffmpeg|commit-policy|summarize-nightly|run-nightly-shard|vitest-software-gl)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
   "^packages/model/scripts/interaction-controls/(access|turns|middle|reuse|rhythm|requests|pace|meals|handling|exchanges|details|wording|question-access|speech-places)\\.ts$", // commands for the interaction reference samples
   "^packages/noopolis/scripts/interaction-(timeline|review|history|length|replies|mutations|texts|overheard|groceries|audience)\\.ts$", // local recording review commands
@@ -62,7 +66,7 @@ const WORLDS = `${SRC}worlds/`;
 // the roof bake (scripts/city-roofs-*.ts) fits the 3D roof model to it, and the city verifier
 // (scripts/city-verify-checks.ts) measures what the layout makes of it. The drift checks
 // also need the exact per-house buffers, which are private to the renderer.
-const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle(-pages)?|map-overview|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|roofs-[a-z.-]+|facades-[a-z.-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-checks|drift-(mesh(\\.test)?|scan|walls))|crowd-flow-shots)\\.ts$";
+const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle(-pages)?|map-overview|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|roofs-[a-z.-]+|facades-[a-z.-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-(checks|data-diff)|drift-(mesh(\\.test)?|scan|walls))|crowd-flow-shots)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 // The folders inside worlds/, and their facades: each one's index.ts, and for an engine also layout/index.ts, so code
 // that reads an engine's geometry never loads its meshes.

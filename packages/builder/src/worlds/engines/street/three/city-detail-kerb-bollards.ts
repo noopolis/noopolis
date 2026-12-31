@@ -3,6 +3,7 @@
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { lerp2 } from "./city-detail-parts.ts";
+import { emitAmsterdamStreetProp } from "./city-street-props.ts";
 import { streetProp } from "./street-kit.ts";
 
 // About 3 m apart and 25 cm in from the kerb's edge; a run shorter than one gap gets none.
@@ -31,6 +32,7 @@ export function kerbBollards(sink: BackdropSink, a: Point2, b: Point2, inward: P
   for (let j = 0; j < count; j++) {
     const p = lerp2(a, b, (j + 0.5) / count), x = p[0] + nx, z = p[1] + nz;
     if ([[0, 0], [CLEAR, 0], [-CLEAR, 0], [0, CLEAR], [0, -CLEAR]].some(([ox, oz]) => walled(x + ox!, z + oz!))) continue;
+    if (emitAmsterdamStreetProp(sink, "street-bollard", x, y, z, yaw)) continue;
     if (!streetProp(sink, "bollard", x, y, z, yaw, HEIGHT / .84)) post(sink, x, y, z, Math.cos(yaw), Math.sin(yaw), body, cap);
   }
   return count;

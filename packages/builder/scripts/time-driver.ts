@@ -152,9 +152,16 @@ export async function playToTick(page: Page, tick: number, stepMs = 650, { passi
 // Runs `ms` of the page's timers and animation frames at once, then lets time flow again. Every timer the page
 // scheduled in that window has fired when it returns. The page must have installed the clock before it loaded
 // (`page.clock.install()`), which leaves time flowing normally until this call.
-export async function idleFor(page: Page, ms: number): Promise<void> {
+// `passing: "undrawn"` skips WebGL draw calls during the window while running every timer, frame callback and
+// DOM update, for checks that verify no tour or state transition fires over several seconds on software graphics.
+export async function idleFor(page: Page, ms: number, { passing = "drawn" }: { passing?: "drawn" | "undrawn" } = {}): Promise<void> {
   await freeze(page);
-  await page.clock.runFor(ms);
+  if (passing === "undrawn") await drawWorld(page, false);
+  try {
+    await page.clock.runFor(ms);
+  } finally {
+    if (passing === "undrawn") await drawWorld(page, true);
+  }
   await drawn(page);
   await page.clock.resume();
 }

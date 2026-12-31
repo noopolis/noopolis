@@ -75,18 +75,18 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.locator("#inspector [data-needs-model]").waitFor();
   // Minds wake whenever the session plays, so pause first: the run under test is the one after the reload.
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await page.locator("#mind-model").selectOption("faux/faux-1");
-  await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
-  // The choices are saved in the project: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
+  // Leave the thinker unconfigured while the narrator speaks, so the trip cannot finish offscreen.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   // The saved session opens paused.
   await page.getByRole("button", { name: "Play live simulation" }).waitFor();
-  // Follow Tomas before his first change of activity. His voice speaks on a change,
-  // and his last bubble can expire before Mina finishes her walk to the market.
+  // The narrator speaks only when the action changes. Follow before the first wake so a slow
+  // visit to the market cannot outlast the line or leave us waiting through the same long trip.
   await profile(page, narrated.id, narrated.name);
+  await page.locator(".mind-profile[data-mind-voice='narrator']").waitFor();
   await openTab(page, "overview");
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
+  await page.locator(`.orbit-pane[data-following="${narrated.id}"][data-follow-at]:not([data-camera-transition])`).waitFor();
   await page.getByRole("button", { name: "Play live simulation" }).click();
   const bubble = page.locator(".city-speech-bubble:not(.is-sign)[data-speech-agent='" + narrated.id + "'] .city-speech-text");
   await bubble.first().waitFor({ timeout: 60000 });
@@ -102,6 +102,25 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.screenshot({ path: shot("mind-city-narrator-1280.png"), animations: "disabled" });
 
   await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.locator('.live-dock[aria-busy="false"]').getByRole("button", { name: "Play live simulation" }).waitFor();
+
+  // Reset the session before the thinker’s first decision so the whole walk is visible.
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("button", { name: "Reset session", exact: true }).click();
+  await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
+  await page.locator('.orbit-pane[data-live-tick="0"]').waitFor({ timeout: 30000 });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  await page.getByRole("button", { name: "Close session panel" }).click();
+
+  await profile(page, thinker.id, thinker.name);
+  await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
+  await page.locator("#mind-model").selectOption("faux/faux-1");
+  await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
+  // Reload the saved choice before the first decision.
+  await page.reload();
+  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+  // The saved session opens paused.
+  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   await openTab(page, "live");
@@ -145,9 +164,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   assert.ok(after > before, before + " -> " + after);
 
   // A memory edited in the profile goes through Daimon's memory tools into Mneme's IndexedDB ledger.
-  await profile(page, thinker.id, thinker.name);
   const edited = "Asked " + plain.name + " to meet at North Bakery.";
-  await openTab(page, "memories");
   await page.getByRole("button", { name: "Edit memory: " + noted }).click();
   await page.getByRole("textbox", { name: "Edit memory: " + noted }).fill(edited);
   await page.getByRole("button", { name: "Save", exact: true }).click();

@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { compileProject } from "../export/project-export.ts";
 import type { ProjectFiles, Society } from "./schema.ts";
-import { demo, speakerColor, teamSnapshot, useSnapshot } from "./model.ts";
+import { demo, speakerColor, teamSnapshot, uid, useSnapshot } from "./model.ts";
 import { validateSociety } from "./validation.ts";
 import { setAgentMind } from "./agent-body.ts";
 
@@ -93,4 +93,10 @@ test("people of one group each talk in a speaker colour of their own, kept acros
   for (const colour of colours) assert.match(colour, /^speaker-[1-6]$/);
   assert.deepEqual(structuredClone(s).people.map((p) => speakerColor(s, p.id)), colours);
   assert.match(speakerColor(s, "a-stranger"), /^speaker-[1-6]$/);
+});
+
+test("an id cut in the middle of a long name never holds two dashes in a row", () => {
+  assert.match(uid("G20 Summit, Trump National Doral 2"), /^g20-summit-trump-national-doral-[0-9a-f]{8}$/);
+  assert.match(uid(" Berlin "), /^berlin-[0-9a-f]{8}$/);
+  assert.match(uid("---"), /^node-[0-9a-f]{8}$/);
 });

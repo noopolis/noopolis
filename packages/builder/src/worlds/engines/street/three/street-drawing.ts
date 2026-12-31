@@ -21,6 +21,7 @@ import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { streetFamily, type StreetDressing } from "../layout/street-dressing.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
@@ -35,6 +36,7 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   venueMeshes?: DrawnVenueMeshes;
   // The backdrop under the map's surveyed roofs (street-real-roofs.ts).
   roofed?: RoofedScene["roofed"];
+  plainBackdrop?: RoofedScene["plainBackdrop"];
   monuments?: RoofedScene["monuments"];
   // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
   refresh?: () => void;
@@ -65,7 +67,10 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       ? pagedBackdrop(base, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : base;
     const backdrop = cityBackdrop(map, skip, options);
-    if (!overview) drawn.roofed = function* (file) {
+    if (backdrop.venue) backdrop.venue.spans = doralDrawing(city)?.venueSpans(drawn.buildings, [...skip].map((index) => map.buildings[index]!));
+    if (!overview) {
+      drawn.plainBackdrop = () => around(cityBackdrop(map, skip, options));
+      drawn.roofed = function* (file) {
       const roofed = yield* withRealRoofsInSteps(map, file);
       yield;
       // The churches and public buildings of the scene stand in their surveyed form too: the map draws them.
@@ -74,7 +79,8 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       const surveyed = new Set(own.flatMap(([, { index }]) => [index, ...roofed.buildings[index]!.parts ?? []]));
       return cityBackdrop(roofed, new Set([...skip].filter((index) => !surveyed.has(index))),
         { ...options, interiors: new Map([...drawn.mapInteriors ?? [], ...own.map(([id, { index }]) => [id, index] as const)]) });
-    };
+      };
+    }
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
     else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
@@ -191,7 +197,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     scene.dressed = inventory;
     // The agents' clothes are looks only: the session never builds with them.
     scene.mesh.outfits = societyOutfits(project, skin.characters);
-    scene.mesh.looks = liveBodyLooks(project);
+    scene.mesh.looks = liveBodyLooks(project, undefined, scene.mapCity);
     return scene;
   }
   const model: DrawnSceneBuilder = (project, furniture, includeDistricts) => finishSteps(inSteps(project, furniture, includeDistricts));

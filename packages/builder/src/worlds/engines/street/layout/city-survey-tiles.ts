@@ -25,10 +25,12 @@ async function read<T>(relative: string): Promise<T | undefined> {
   return response.ok ? await response.json() as T : undefined;
 }
 
+let changes = 0;
 const keep = (key: string, tile: CitySurveyTile): void => {
   const now = performance.now();
   if (tiles.size >= KEEP) for (const [old, { used }] of tiles) if (now - used > IDLE) tiles.delete(old);
   tiles.set(key, { tile, since: now, used: now, drawn: false });
+  changes++;
 };
 
 // Runs one load at a time per key; one that fails twice leaves the tile as the map alone draws it.
@@ -110,6 +112,15 @@ export function surveyShift(city: string, field: ShiftField, x: number, z: numbe
   out[1] = read2[1] * share / index.unit;
 }
 
+/** How often a tile came in or went. */
+export const surveyChanges = (): number => changes;
+/** The tile of the survey at a point, if it is in; and in `out` the step its walkers draw at once the tile has settled. */
+export function surveyAt(city: string, x: number, z: number, out?: [number, number]): CitySurveyTile | undefined {
+  if (out) surveyShift(city, "walkShift", x, z, out, performance.now() + EASE);
+  const index = indexes.get(city);
+  return index ? tiles.get(tileKey(city, Math.floor((x - index.origin[0]) / index.tileSize), Math.floor((z - index.origin[1]) / index.tileSize)))?.tile : undefined;
+}
+
 /** Hands over files already read (tests, plain Node). */
 export function provideSurvey(city: string, file: CitySurveyIndexFile, parts: Readonly<Record<string, CitySurveyTileFile>>): void {
   const index = decodeSurveyIndex(file);
@@ -118,6 +129,20 @@ export function provideSurvey(city: string, file: CitySurveyIndexFile, parts: Re
     const far = name.startsWith(FAR), [column = 0, row = 0] = name.slice(far ? FAR.length : 0).split("_").map(Number);
     keep(tileKey(city, column, row, far), decode(part, index, column, row, far));
   }
+}
+
+/** Drops survey tiles idle for at least `idleMs` (used when resting at city overview). */
+export function sweepSurveyTiles(idleMs = 12_000, now = performance.now()): number {
+  let dropped = 0;
+  for (const [key, { used }] of tiles) if (now - used >= idleMs) { tiles.delete(key); dropped++; }
+  return dropped;
+}
+
+/** Drops cached survey index and tiles for every city other than `keepCity`. */
+export function releaseSurveyCity(keepCity?: string): void {
+  for (const key of [...indexes.keys()]) if (key !== keepCity) indexes.delete(key);
+  const prefix = keepCity ? keepCity + ":" : "";
+  for (const key of [...tiles.keys()]) if (!prefix || !key.startsWith(prefix)) tiles.delete(key);
 }
 
 /** Forgets every city's survey (tests). */

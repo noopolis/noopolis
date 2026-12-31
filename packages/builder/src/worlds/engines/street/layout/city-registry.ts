@@ -35,6 +35,7 @@ import buenosAiresAlmagroCity from "@noopolis/registry/cities/buenos-aires-almag
 import buenosAiresAlmagroAreas from "@noopolis/registry/cities/buenos-aires-almagro/areas.geo.json" with { type: "json" };
 import buenosAiresCity from "@noopolis/registry/cities/buenos-aires/city.json" with { type: "json" };
 import buenosAiresAreas from "@noopolis/registry/cities/buenos-aires/areas.geo.json" with { type: "json" };
+import { cityFolder, measuredCity } from "./city-data-choice.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown]>> = {
@@ -78,9 +79,9 @@ for (const [id, [config]] of Object.entries(sources)) {
 }
 
 function load(id: string): City | undefined {
-  const cached = parsed.get(id);
+  const measured = measuredCity(id), key = measured ? cityFolder(id) : id, cached = parsed.get(key);
   if (cached) return cached;
-  const source = sources[id];
+  const source = measured ? [measured.config, measured.areas] as const : sources[id];
   if (!source) return undefined;
   const [config, areas] = source;
   const own = parseCityDefinition(config, id), projection = cityProjection(own.map.origin);
@@ -100,7 +101,7 @@ function load(id: string): City | undefined {
     quarters: definition.quarters.map((point) => projection.point(point)),
     skipLabel: new RegExp(definition.labels.skip, "i"),
   };
-  parsed.set(id, city);
+  parsed.set(key, city);
   return city;
 }
 

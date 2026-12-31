@@ -6,7 +6,7 @@ import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.t
 import type { CityPlates, OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { AncientMaterial, HorizonDraw, HouseColorSpec, ShopFrontSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, HorizonDraw, HouseColorSpec, RoofPhotoSpec, ShopFrontSpec, StreetSurface, SunkenWater, VenueSpec } from "./scene-frame.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeSource } from "./tree-field.ts";
@@ -25,6 +25,8 @@ export interface CityMesh extends CitySolids {
   deriveVertices(faces: number, packed?: boolean): boolean;
   // A floor prepared for display can go straight into its GPU format.
   readonly packedVertices?: Float32Array | undefined;
+  // The models it joins as they are, so their bounds are its own.
+  readonly joins?: readonly CityMesh[] | undefined;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
   radius?: number;
   // How a body look's model moves (body-gait.ts); unset for robots and vehicles.
@@ -66,6 +68,9 @@ export interface BuildingSection { building: BuildingPrism; height: number }
 export interface Backdrop {
   nearbyBuildings?(box: BuildingPrism["box"]): readonly BuildingPrism[];
   readonly tiles: TileSource;
+  readonly refines?: TileSource;
+  /** Runs once the tiles of a refining backdrop have finished streaming over the previous ones. */
+  readonly onRefined?: () => void;
   // The L1 radius around the origin that holds all of it.
   readonly reach: number;
   // The ground (left, right, near, far) it draws past the world, when the view may zoom out to all of it (a paged city).
@@ -74,6 +79,8 @@ export interface Backdrop {
   readonly land: Float32Array;
   // The map buildings (by index) a view building takes, left out of the tiles while the view opens it.
   buildingsOf(id: string): readonly number[];
+  // A map building with every part it draws it by, the ones a survey added too.
+  partsOf?(building: number): readonly number[];
   // The buildings standing between the camera and an open floor, other than the `opened` ones.
   ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
   // Their contours as line segments in six-float vertices.
@@ -88,6 +95,7 @@ export interface Backdrop {
   readonly facadeMode?: number;
   readonly ancientMaterial?: AncientMaterial;
   readonly streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
   horizon?(): HorizonDraw | null;
   // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
@@ -96,6 +104,8 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  // The finished models that stand in it and what draws them, in a city that has such a scene (Doral).
+  readonly venue?: VenueSpec;
   // The number plates its vehicles wear in the Detailed look; without them they keep the models' yellow ones.
   readonly plates?: CityPlates | undefined;
   // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
@@ -104,6 +114,7 @@ export interface Backdrop {
   readonly groundPatch?: () => ((source: string) => string) | undefined;
   readonly houseColors?: HouseColorSpec;
   readonly shopFronts?: ShopFrontSpec;
+  readonly roofPhotos?: RoofPhotoSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.
@@ -140,11 +151,13 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         figures.set(figure, spans);
       }
       if (!faceCorners(points)) continue;
-      const [red, g, b] = face.paint.rgb, r = finishInk(red, face.paint.finish);
+      const [red, g, b] = face.paint.rgb, { way } = face.paint, r = finishInk(red, face.paint.finish);
+      // The way of a grain goes with green and blue as the lay of a roof does (roof-cover-chunks.ts).
+      const round = way === undefined ? 0 : 2 * way, lies = way === undefined ? 0 : 2;
       // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
-      const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b;
+      const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b + lies;
       // A negative green marks a window's view out (an outlook), lit by the daylight outside.
-      const green = face.paint.outlook ? -1 - g : g;
+      const green = face.paint.outlook ? -1 - g : g + round;
       const first = points[0];
       if (!first) continue;
       // A fan of triangles from the first corner, written straight in without per-face closures.
@@ -155,11 +168,11 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         for (let i = 1; i + 1 < points.length; i++) {
           const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
           target[offset++] = fx; target[offset++] = fy; target[offset++] = fz;
-          target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0; target[offset++] = blue * s0;
+          target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0 + round; target[offset++] = b * s0 + lies;
           target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0;
-          target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1; target[offset++] = blue * s1;
+          target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1 + round; target[offset++] = b * s1 + lies;
           target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0;
-          target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2; target[offset++] = blue * s2;
+          target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2 + round; target[offset++] = b * s2 + lies;
         }
         continue;
       }

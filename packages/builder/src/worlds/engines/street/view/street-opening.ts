@@ -1,15 +1,21 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
-import { liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
-import { loadStreetIndex } from "../layout/city-street-tiles.ts";
+import { bodyCrowns, cutawayBuilder, phoneTier, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, releaseLibrary, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { releaseCityMaps } from "../layout/city-map-data.ts";
+import { releaseMapLayout } from "../layout/city-map-layout.ts";
+import { loadStreetIndex, releaseStreetTiles } from "../layout/city-street-tiles.ts";
+import { releasePhotoFacades } from "../three/city-photo-state.ts";
+import { releaseSurvey } from "../three/city-survey.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import { WATER_Y } from "../layout/city-map-levels.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
+import { loadDoralDrawing } from "../three/doral-parts.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { loadYardLook } from "../three/city-yards-late.ts";
 import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -24,10 +30,13 @@ import type { StreetUi } from "./street-view-types.ts";
 // Amsterdam's Detailed street props and tiled index load strictly in Detailed look (0 bytes in Default look).
 export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
   const family = streetFamily(layout) || streetFamily(artSet);
-  if (!family) return undefined;
-  return family === "amsterdam" && renderLook() === "detailed"
-    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
-    : preloadStreetKit();
+  if (!family) return loadDoralDrawing(layout);
+  if (family === "amsterdam" && renderLook() === "detailed") {
+    const loads: Promise<unknown>[] = [preloadStreetKit(), loadYardLook()];
+    if (chosenLook() === "detailed") loads.push(preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam"));
+    return Promise.all(loads).then(() => {});
+  }
+  return preloadStreetKit();
 };
 
 // Opening zoom for real-map cities on portrait viewports so buildings fill the phone screen instead of a narrow band.
@@ -75,9 +84,22 @@ function warmHintsFor(project: Society): WarmHints | undefined {
   return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false, amsterdam: city.id === "amsterdam" };
 }
 
+/** Releases cached map, layout, survey, street, photo and prop data for departed cities. */
+export function releaseCityData(keepCity?: string): void {
+  releaseMapLayout(keepCity);
+  releaseCityMaps(keepCity);
+  releaseSurvey(keepCity);
+  releaseStreetTiles(keepCity);
+  releasePhotoFacades(keepCity);
+  releaseDetailLooks(false);
+  if (!chosenLook() && phoneTier()) releaseLibrary();
+  if (keepCity !== "amsterdam") releaseAmsterdamStreetAssets();
+}
+
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
+  releaseCityData(sceneLayout(project));
   const painter = scenePainter(canvas);
   const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
@@ -85,7 +107,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
     const warm = painter.warm(warmHintsFor(project));
-    const faces = roofs.load();
+    const faces = chosenLook() ? roofs.load() : undefined;
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
     if (faces) yield* roofs.dressInSteps(city);

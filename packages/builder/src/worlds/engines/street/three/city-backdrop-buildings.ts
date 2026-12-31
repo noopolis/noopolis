@@ -27,10 +27,13 @@ import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from ".
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
-import { frontStyle } from "../layout/facade-bays.ts";
-import { frontSeed, partFront, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import type { FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
+import { isOpenFront } from "./city-backdrop-open-front.ts";
+import { doralDrawing } from "./doral-parts.ts";
+import { wearFront } from "./city-backdrop-worn-front.ts";
+import { detailedRome, drawRomanRoof } from "./rome-roofs.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import {
@@ -49,7 +52,6 @@ import { drawHull } from "./city-houseboat-hull.ts";
 import { domeOf, drawDome, TOWER_STONE, type Dome } from "./city-backdrop-domes.ts";
 import { laidAs, plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
 import { FacadeStyle, LEDGE, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
-
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; dome?: Dome; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
@@ -133,8 +135,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
   const paint = outline.paint ?? building.paint;
   if (paint) shell.wall = paint;
-  const worn = partFront(outline, building);
-  if (worn) Object.assign(shell, { ...worn, style: frontStyle(worn.front), seed: frontSeed(shell.seed, worn.front) });
+  wearFront(shell, outline, building);
+  doralDrawing(city)?.villaFinish(shell);
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -155,7 +157,6 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   return { ...real, model, ...(plots && { plots }), top: GROUND_Y + roofRange(model, building.rings)[1],
     roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof, shell.roof, laid?.cover) };
 }
-
 function guessedShell(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
   const seed = hashOf(outline.index), boat = building.use === "houseboat", part = outline !== building;
   const floor = boat ? cabinFloor(city) : GROUND_Y + building.base, capped = maxTop !== undefined && !boat && building.top > maxTop;
@@ -355,7 +356,9 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
           if (!neighbour) {
             exposed = true;
             const wall = onLedge(shell, p, r, Math.max(hp, hr)) ? { ...face.wall, code: face.wall.code + LEDGE } : face.wall;
-            piece(sink, shell, { ...face, wall }, p, r, shell.floor, shell.floor, hp, hr);
+            // Under its eave an open front is built (city-backdrop-open-front.ts).
+            const foot = ri === 0 && exposedEdges && isOpenFront(shell) ? eaveOver(shell, { a, b }) : shell.floor;
+            piece(sink, shell, { ...face, wall }, p, r, Math.min(foot, hp), Math.min(foot, hr), hp, hr);
             continue;
           }
           // What the neighbour does not cover: under its raised floor, and above its roof line.
@@ -390,6 +393,7 @@ function* roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOut
     }
     return;
   }
+  if (!shell.gable && detailedRome(sink.city) && drawRomanRoof(sink, shell)) return;
   if (!shell.gable) return void sink.polygon(shell.building.rings, shell.top, shell.roof);
   drawRidges(sink, shell.building.rings, shell.gable, shell.roof);
 }

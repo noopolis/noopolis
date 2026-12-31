@@ -4,8 +4,10 @@
 // later layer covers the earlier: a crossing street's carriageway cuts through the sidewalks, and the kerbs run on
 // round the corner. The outer corner where two ways meet at an angle is filled with a mitre, its sidewalk and kerb
 // with it.
+import { doralDrawing } from "./doral-parts.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";
+import { RAISED_KERB_EXTRA, RAISED_KERB_SCALE, RAISED_SIDEWALK_LIFT } from "../layout/city-ground-level.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/city-map-format.ts";
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";
 import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
@@ -37,6 +39,9 @@ function resolvedWayLook(wayIndex: number, kind: MapWay["kind"], palette: Ground
   if (code === "t") return palette.sidewalk;
   if (code === "c") return CONCRETE_PAVERS;
   return carriageLook(palette)[kind]!;
+}
+export function applyWaySurfaces(junctions: readonly Junction[], palette: GroundPalette, waySurfaces: string): void {
+  for (const j of junctions) for (const arm of j.arms) if (arm.wayIndex !== undefined && arm.wayKind) arm.look = resolvedWayLook(arm.wayIndex, arm.wayKind, palette, waySurfaces);
 }
 const pathLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   footway: palette.footway, steps: palette.steps, cycleway: palette.cycle,
@@ -88,7 +93,7 @@ export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalett
         node.ways.add(way);
         const [left, right] = profile.kerbs;
         node.arms.push({ heading: [dx / length, dz / length], angle: Math.atan2(dz, dx), profile, effectiveHalf, segLen: length,
-          ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, forward, setback: endAdj?.setback ?? 0, layer, look });
+          ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, forward, setback: endAdj?.setback ?? 0, layer, look, wayIndex: index, wayKind: way.kind as Arm["wayKind"] });
       }
     });
   }
@@ -243,6 +248,11 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   map?: CityMap, adj?: WayAdjustment): void {
   const wayIndex = detail.map.ways.indexOf(way);
   const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, streetIndex(detail.map.city)?.waySurfaces), { half, y } = profile;
+  const approaches = way.kind === "service" && doralDrawing(detail.map.city)?.lagoonRoad(sink, way.points, half, y, look.color);
+  if (approaches) {
+    for (const points of approaches) carriageway(sink, detail, { ...way, points }, coverAt, palette, map);
+    return;
+  }
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
@@ -306,9 +316,9 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
       const x = (a[0] + b[0]) / 2 - (dz / length) * reach, z = (a[1] + b[1]) / 2 + (dx / length) * reach;
       return !detail.nearQuay(x, z, 0.9);
     };
-    const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
-    const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
-    const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+    const walkY = palette.raisedSidewalks ? SIDEWALK_Y + RAISED_SIDEWALK_LIFT : SIDEWALK_Y;
+    const kerbW = palette.raisedSidewalks ? KERB_WIDTH * RAISED_KERB_SCALE : KERB_WIDTH;
+    const kerbY = walkY + (palette.raisedSidewalks ? RAISED_KERB_EXTRA : 0);
     // A raised crepido can cover the basalt even when the carriageway draws last.
     // End the walk only at kerbed returns and crossing carriageways, matching kerbFaces and ancientKerbs.
     const trim = !bridge && palette.raisedSidewalks && palette.clinker.cartGauge;

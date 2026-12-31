@@ -11,6 +11,10 @@ export type MapBox = [left: number, right: number, near: number, far: number];
 export interface TowerLevel { height: number; half: number; made: (typeof TOWER_MADE)[number] }
 export const TOWER_MADE = ["stone", "open", "copper", "gilt"] as const;
 
+/** The opening of a passage under a building, as street photos show it: the middle of each of its two mouths, how wide it
+ *  is, and the heights over the street where its arch starts and ends. */
+export interface PassageArch { mouths: readonly Point2[]; width: number; spring: number; crown: number }
+
 export interface MapBuilding {
   index: number;
   // The outer ring counter-clockwise in x/z, then its courtyards.
@@ -43,7 +47,12 @@ export interface MapBuilding {
   tower?: readonly TowerLevel[];
   // What a street photo shows of its front (surveyed-fronts.ts).
   front?: number;
+  stucco?: number;
+  arch?: PassageArch;
   grid?: FrontGrid;
+  /** Where a photo shows balconies, wall by wall: the edge of its first ring, and as bits the window columns from that edge's first corner
+   *  and the floors from the first floor up. */
+  balconies?: readonly { edge: number; columns: number; floors: number }[];
   // The colour of its walls in that photo.
   paint?: readonly [number, number, number];
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).

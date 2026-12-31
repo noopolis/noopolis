@@ -12,7 +12,7 @@ export function facadeInteriorChunkFor(detailed: boolean): string {
   return `
 uniform vec4 viewEye;
 uniform vec2 viewAway;
-uniform float viewTilt;${detailed ? "\nuniform float amsterdamWater;" : ""}
+uniform float viewTilt;${detailed ? "\nuniform float amsterdamWater;\n#ifdef NIGHT_LAMPS\n#define SHOP_ROOM shop&&!classical?1.7:\n#else\n#define SHOP_ROOM\n#endif" : ""}
 
 // Tangent frame aligned with +along (T) and +up (B) on a vertical or gabled wall.
 mat3 wallFrame(vec3 N, vec3 p, float along) {
@@ -88,16 +88,20 @@ vec3 interiorWindow(
   vec2 q=vec2(x,y-(lo+hi)*.5);
   vec2 hf=max(vec2(hw-f,(hi-lo)*.5-f),vec2(.03));
   vec3 vt=vec3(dot(V,frame[0]),dot(V,frame[1]),max(dot(V,N),.12));
-  float recess=classical?.14:(style>6.5?.025:.095);
+#ifdef VILLA_WINDOW
+  VILLA_WINDOW
+#endif
+  ${detailed ? `bool rome=classical&&ancientMaterial<1.5;
+  float recess=rome?.21:classical?.14:(style>6.5?.025:.095);` : `float recess=classical?.14:(style>6.5?.025:.095);`}
   vec2 pin=q-(vt.xy/vt.z)*recess;
   // The jamb, sill and lintel of the reveal.
-  if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
+  ${detailed ? `if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return (rome?dayGlass*vec3(4.8,5.3,5.5)*(.86+.28*texture(ancientTile,vec2(pin.x+pin.y*.3,y)*.9).g):wallBase)*(rome?(pin.y<-hf.y?.92:pin.y>hf.y?.42:pin.x*dot(sunDir,frame[0])>0.?.52:.76):pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));` : `if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));`}
   if (ancientMaterial > 2.5${detailed ? " || (ancientMaterial > .5 && ancientMaterial < 1.5)" : ""}) {
     vec3 rd = -vt;
     rd.x = abs(rd.x)<1e-4 ? 1e-4 : rd.x;
     rd.y = abs(rd.y)<1e-4 ? 1e-4 : rd.y;
     bool shop = k<.5 && style>1.5 && style<2.5;
-    return pompeianInterior(vec3(pin.x,pin.y+(hi+lo)*.5,0.),rd,max(bay*.48,hf.x+.04),h,shop,lit,warm);
+    return pompeianInterior(vec3(pin.x,pin.y+(hi+lo)*.5,0.),rd,max(bay*.48,hf.x+.04),h,shop,lit,warm)${detailed ? "*(rome?mix(.86,1.,nightGlow):1.)" : ""};
   }
   float h2=rand(seed,col,k+19.),h3=rand(seed,col,k+43.),h4=rand(seed,col,k+67.);
   float kind=redLit?0.:roomKind(seed,col,k,style);
@@ -208,7 +212,7 @@ vec3 interiorWindow(
   // Lit rooms stay readable: the light is shaped, then rolled off before it reaches white.
   vec3 litRoom=rc*roomTint*(.38+1.05*lamp)*(k<.5?1.1:1.);
   litRoom=litRoom/(1.+.55*litRoom);
-  vec3 nightRoom=(lit||redLit)?litRoom*(kind>3.5?.9:1.3):rc*(.04+.12/(1.+.8*depth))+vec3(.01,.014,.024);
+  vec3 nightRoom=(lit||redLit)?litRoom*(${detailed ? "SHOP_ROOM " : ""}kind>3.5?.9:1.3):rc*(.04+.12/(1.+.8*depth))+vec3(.01,.014,.024);
 
   // What hangs in the window: side curtains, a blind part way down, or a net over the lower half.
   if(!classical&&kind<3.5){

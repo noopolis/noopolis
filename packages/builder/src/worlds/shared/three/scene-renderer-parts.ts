@@ -1,4 +1,4 @@
-import type { BackdropDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
+import type { DistrictDraw, Vertices, BackdropDraw, LayerDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
@@ -9,8 +9,9 @@ export { paintingLayout } from "./painting-shader.ts";
 export { photoFacadeLayout } from "./photo-facade-shader.ts";
 import { photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, Matrix4, type Object3D, Scene, Texture, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
+import { automaticPhone } from "./quality.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
 import type { LightTexture } from "./lamp-field.ts";
 import { facadeLayout } from "./facade-shader.ts";
@@ -20,12 +21,17 @@ export const modelLayout: VertexLayout = [["position", 3], ["color", 3]];
 
 // Lamps that came in later laid into the night light a frame.
 const LATE_LAMPS = 4;
-// Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s.
-const WARM_GAP = 20;
+// Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s. A jump into the night
+// (glow) skips them: there the light changes at once, and a held frame shows less than walls without their lamps.
+const WARM_GAP = 20, JUMP_GLOW = 0.5;
+// Frames of daylight after which a lamp-lit city links its night programs, so that a jump need not wait for them.
+const DAY_FRAMES = 90;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 
-export function lightTexture({ data, width, height }: LightMap): DataTexture {
+const NO_LIGHT = { data: new Uint8Array(4), width: 1, height: 1 };
+
+export function lightTexture({ data, width, height }: Pick<LightMap, "data" | "width" | "height">): DataTexture {
   const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
   texture.magFilter = texture.minFilter = LinearFilter;
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
@@ -41,13 +47,18 @@ export function fresh<T extends Object3D>(object: T): T {
 
 export class NightLight {
   private readonly lamps = new LampFieldTexture();
-  private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean } | null = null;
+  private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean; resting: boolean } | null = null;
   // The night programs of the Detailed look, and the field that waits for them.
   private programs: "none" | "linking" | "warming" | "linked" = "none";
   private readonly probes: { material: Material; ranges: VertexRanges; drawn: boolean }[] = [];
   private wait = 0;
   private waiting: LightTexture["lamps"];
+  private stand: Texture | null = null;
   private photo: Material | null = null;
+  // Whether the night came at once (a jump, a page opened at night) and not through a dusk.
+  private jumped = false;
+  private dark = false;
+  private days = 0;
 
   pending(): boolean {
     const { light } = this;
@@ -68,12 +79,17 @@ export class NightLight {
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
   // The Detailed look lights its walls by the field of single lamps too, and by lamps that only it has.
-  apply(materials: SceneMaterials, source: LightMap | null | undefined, detailed = false, night = false): void {
-    const map = source && detailed && night ? this.lamps.light(source) : source;
+  apply(materials: SceneMaterials, source: LightMap | null | undefined, detailed = false, night = false, glow = 0): void {
+    const lit = detailed && night;
+    if (lit && !this.dark) this.jumped = glow > JUMP_GLOW;
+    this.dark = lit;
+    const map = source && lit ? this.lamps.light(source, this.jumped) : source;
     let light = this.light;
-    if (light?.map !== map) {
+    const resting = !night && automaticPhone(); // By day nothing reads the map: a phone keeps its memory for what it shows.
+    if (light?.map !== map || light && light.resting !== resting) {
       light?.texture.dispose();
-      light = map ? { map, texture: lightTexture(map), rows: 0, laid: 0, late: false } : null;
+      light = map ? { map, texture: lightTexture(resting ? NO_LIGHT : map), rows: resting ? map.height : 0, laid: 0, late: false, resting } : null;
+      if (light && resting) light.texture.needsUpdate = true;
     }
     if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
       const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));
@@ -83,18 +99,20 @@ export class NightLight {
       light.texture.needsUpdate = true;
     }
     this.light = light;
-    const lamps = detailed && night && source ? this.lamps.of(source) : undefined;
+    const lamps = lit && source ? this.lamps.of(source, this.jumped) : undefined;
     if (light) this.layLate(light, detailed, night);
-    this.waiting = this.programs === "none" ? lamps : undefined;
+    // The programs link while the field is still worked out: they only need to know that there will be one.
+    const early = !lit && detailed && !!source?.lamp && ++this.days > DAY_FRAMES;
+    this.waiting = this.programs === "none" && (lit || early) && source?.lamps ? lamps ?? { texture: (this.stand ??= new Texture()), frame: [0, 0, 1, 1] } : undefined;
     this.give(materials, this.programs === "linked" ? lamps : undefined);
   }
 
-  // Links the night programs beside the frames, once the field is there. Then each draws one triangle without a size, with
+  // Links the night programs beside the frames. Then, at dusk, each draws one triangle without a size, with
   // frames between them: the card builds the second part of a program at its first draw, for that vertex layout and target.
   // The walls take the lamps' light only after the last of them. Called when the frame is laid out.
   link(materials: SceneMaterials, backdrop: Pick<BackdropDraw, "hasTerrain" | "horizon" | "sunken" | "photoFacades">, compile: (list: readonly Material[]) => Promise<unknown>, draw: (geometry: BufferGeometry, material: Material) => void): void {
     if (this.programs === "warming" && this.light?.late && --this.wait < 0) {
-      const probe = this.probes.find(({ drawn }) => !drawn);
+      const probe = this.jumped ? undefined : this.probes.find(({ drawn }) => !drawn);
       if (probe) {
         draw(probe.ranges.range(0, 3), probe.material);
         probe.drawn = true;
@@ -129,7 +147,7 @@ export class NightLight {
   private give(materials: SceneMaterials, lamps: LightTexture["lamps"]): void {
     const { light } = this;
     materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps,
-      ...(light.map.accent && { accent: light.map.accent }), ...(light.map.rise && { rise: light.map.rise }) });
+      ...(light.map.accent && { accent: light.map.accent }), ...(light.map.lamp && { lamp: light.map.lamp }), ...(light.map.rise && { rise: light.map.rise }) });
   }
 
   // The pools of the lamps that came in later go into a copy of the baked light, which the other looks never see.
@@ -270,6 +288,9 @@ export function layerSpanSig(spans: readonly Span[] | undefined, shadowSpans: re
   return h;
 }
 
+/** The layers as the shadow maps know them: how many, and which models stand in them. */
+export const layersSig = (layers: readonly LayerDraw[]): string => layers.reduce((sig, { version }) => (version === undefined ? sig : `${sig}.${version}`), String(layers.length));
+
 // A building tile outside the camera needs only the solid spans in the depth pass.
 export function castTile(draw: TileDraw, [plain, walls]: TileRanges,
   visibility: TileOcclusion, casters: ShadowCaster[]): void {
@@ -345,4 +366,22 @@ export function renderList(renderer: WebGLRenderer, camera: Camera, scene: Scene
   const children = scene.children;
   scene.children = objects;
   try { renderer.render(scene, camera); } finally { scene.children = children; }
+}
+
+export function districtPainter(materials: SceneMaterials, whole: (v: Vertices) => BufferGeometry,
+  emit: (g: BufferGeometry, m: Material, line?: boolean) => void,
+  emitTo: (list: Object3D[], g: BufferGeometry, m: Material, line: boolean, place: Matrix4) => void) {
+  // The hovered district's wash blends over the ground, its line and every title draw solid.
+  const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
+  return function districts({ highlight, titles }: DistrictDraw, titlesTarget: Object3D[]): void {
+    if (highlight) { emit(whole(highlight.wash), materials.wash(highlight.alpha)); emit(whole(highlight.line), materials.model(false, "solid")); }
+    titles.forEach((title, i) => {
+      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
+      for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
+        const material = materials.model(false, pass, alpha);
+        emitTo(titlesTarget, whole(title.letters), material, false, place);
+        if (title.accent) emitTo(titlesTarget, whole(title.accent), material, false, place);
+      }
+    });
+  };
 }

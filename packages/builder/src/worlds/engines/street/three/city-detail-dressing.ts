@@ -42,8 +42,10 @@ function highestRoof(buildings: readonly MapBuilding[]): number {
 /** The detail's buildings' dressing over the backdrop's index, after the city's own (`first`), reaching down to `floor`. */
 export function detailDressing(map: CityMap, index: BackdropIndex, floor: number, first?: Draw): DetailExtra {
   const hulls = canalDrop(map.city) > 0, kept = new Map<number, MapBuilding[]>();
+  let bagHouseboats = index.hasBagHouseboats;
   const dressed = (b: MapBuilding): boolean => (hulls && b.use === "houseboat") || !!b.roofModel;
   const buildingsAt = (column: number, row: number): MapBuilding[] => {
+    if (bagHouseboats !== index.hasBagHouseboats) { bagHouseboats = index.hasBagHouseboats; kept.clear(); }
     let list = kept.get(row * 65536 + column);
     if (!list) {
       const x0 = index.left + column * TILE, z0 = index.near + row * TILE, x1 = x0 + TILE, z1 = z0 + TILE;
@@ -81,8 +83,7 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
       }
       if (streetDataEnabled(map.city)) {
         const st = streetTile(map.city, column, row);
-        const pits = index.streetTreePits.get(yardKey) ?? [];
-        if (st || pits.length) {
+        if (st) {
           drawAmsterdamStreetItems(
             sink,
             map,
@@ -91,7 +92,6 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
             st?.cars ?? [],
             st?.bikes ?? [],
             st?.furniture ?? [],
-            pits,
           );
           yield;
         }

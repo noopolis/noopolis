@@ -11,6 +11,7 @@ import { cityAssetUrl } from "./city-page-files-browser.ts";
 const CITIES_WITH_STREET = new Set(["amsterdam"]);
 const indexes = new Map<string, CityStreetIndex>();
 const pendingIndex = new Map<string, Promise<CityStreetIndex | undefined>>();
+const loadingIndexes = new Set<string>();
 const tileCache = new Map<string, CityStreetTile>();
 const pendingTiles = new Map<string, Promise<void>>();
 
@@ -24,12 +25,18 @@ export const streetDataEnabled = (city: string): boolean =>
 export const streetIndex = (city: string): CityStreetIndex | undefined =>
   streetDataEnabled(city) ? indexes.get(city) : undefined;
 
+export const streetIndexPending = (city: string): boolean =>
+  streetDataEnabled(city) && loadingIndexes.has(city);
+
 /** Loaded street placements for detail tile `(col, row)` when Detailed look is active, else undefined. */
 export const streetTile = (city: string, col: number, row: number): CityStreetTile | undefined =>
   streetDataEnabled(city) ? tileCache.get(tileKey(city, col, row)) : undefined;
 
 /** The tiles that are in, by city and place, when the city's Detailed look is on. */
 export const streetTilesIn = (city: string): Iterable<readonly [string, CityStreetTile]> => streetDataEnabled(city) ? tileCache : [];
+
+/** How many tiles are in: it changes when one arrives. */
+export const streetTileCount = (city: string): number => streetDataEnabled(city) ? tileCache.size : 0;
 
 /** Loads the tiny street.json index on demand in Detailed look. Does nothing (0 bytes) in Default look. */
 export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefined> {
@@ -40,6 +47,7 @@ export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefin
   if (inflight) return inflight;
   const url = cityAssetUrl(`cities/${city}/street.json`);
   if (!url) return Promise.resolve(undefined);
+  loadingIndexes.add(city);
   const job = fetch(url)
     .then(async (res) => {
       if (!res.ok) return undefined;
@@ -50,7 +58,8 @@ export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefin
     .catch(() => {
       pendingIndex.delete(city);
       return undefined;
-    });
+    })
+    .finally(() => { loadingIndexes.delete(city); });
   pendingIndex.set(city, job);
   return job;
 }
@@ -113,10 +122,20 @@ export function provideStreetTile(city: string, col: number, row: number, file: 
   return decoded;
 }
 
+/** Drops cached street index and tiles for every city other than `keepCity`. */
+export function releaseStreetTiles(keepCity?: string): void {
+  for (const key of [...indexes.keys()]) if (key !== keepCity) indexes.delete(key);
+  for (const key of [...pendingIndex.keys()]) if (key !== keepCity) pendingIndex.delete(key);
+  const prefix = keepCity ? keepCity + ":" : "";
+  for (const key of [...tileCache.keys()]) if (!prefix || !key.startsWith(prefix)) tileCache.delete(key);
+  for (const key of [...pendingTiles.keys()]) if (!prefix || !key.startsWith(prefix)) pendingTiles.delete(key);
+}
+
 /** Clears cached street index and tiles (used by tests). */
 export function resetStreetTiles(): void {
   indexes.clear();
   pendingIndex.clear();
+  loadingIndexes.clear();
   tileCache.clear();
   pendingTiles.clear();
 }

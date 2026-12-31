@@ -12,8 +12,9 @@ import { amsterdamFile, drawUntil, streetThingsFirst } from "./city-photo-test-s
 beforeEach(() => pinLook("detailed"));
 afterEach(() => { pinLook(null); vi.unstubAllGlobals(); resetStreetTiles(); });
 
-// The trees wait for their models, which a test has none of: what stays pending once every tile stands.
-const HOUSE_LEVEL = 2, TREES_WAIT = 2;
+// The trees wait for their models, which a test has none of: what stays pending once every tile stands. While the trees
+// fade, one more is pending; to stop there would take a tile still to build for the fade.
+const HOUSE_LEVEL = 2, TREES_WAIT = 1;
 
 it("builds the city while the list of its fronts is on its way, and fits the houses beside the fronts once it is there", async () => {
   const list = amsterdamFile("facades/manifest.json");

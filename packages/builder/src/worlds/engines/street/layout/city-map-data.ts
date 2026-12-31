@@ -1,7 +1,7 @@
 // A real city's baked map, decoded once into shapes in scene units. Browsers fetch each city's file as a lazy chunk:
 // await loadCityMap(id) before laying out a world on it; in Node it is there at once.
 import { decodeSteps } from "../../../core/index.ts";
-import { cityMapFiles, loadCityMapFiles } from "#city-maps";
+import { cityMapFiles, loadCityMapFiles, releaseCityMapFiles } from "#city-maps";
 import {
   CITY_UNIT, BARRIER_KINDS, BUILDING_STATUSES, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
   eachRingGroup, eachRun,
@@ -23,6 +23,7 @@ import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 import { decodeYardsInSteps, type CityYards, type CityYardsFile } from "./city-map-yards.ts";
 import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 import { patchPompeiiHinterlandTrees } from "./pompeii-hinterland.ts";
+import { patchRomeAreaColossei } from "./rome-area-colossei.ts";
 
 export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -284,6 +285,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
     return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));
   }, 8)).flat();
+  if (id === "rome") patchRomeAreaColossei(cover);
   liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
@@ -390,6 +392,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
   return map as CityMap;
 }
 
+export const releaseCityMaps = (keepId?: string): void => { for (const k of [...decoded.keys()]) if (k !== keepId) decoded.delete(k); releaseCityMapFiles(keepId); };
 /** A baked map's tree kinds by name (an unknown name is an unknown tree) and heights. */
 function treeColumns({ names, kind, height }: NonNullable<CityMapFile["treeSpecies"]>): PropertyDescriptorMap {
   const known = names.map((name): TreeKind => TREE_KINDS.find((k) => k === name) ?? "unknown");

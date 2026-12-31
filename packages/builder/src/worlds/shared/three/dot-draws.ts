@@ -3,13 +3,17 @@
 import {
   CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer,
   InterleavedBufferAttribute, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
-  SrcAlphaFactor, Uint16BufferAttribute, Float32BufferAttribute,
+  SrcAlphaFactor, Uint16BufferAttribute, Float32BufferAttribute, type IUniform,
 } from "three";
 import type { AxisCamera, AxisView } from "./axis-camera.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
+import { lightChunk } from "./light-chunks.ts";
 import type { Occlusion } from "./occlusion.ts";
 import type { DotDraw, SceneLighting } from "./scene-frame.ts";
 import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/index.ts";
+
+// A body's sides and limbs fall darker than its enamel.
+const NIGHT_BODY = 0.72;
 
 const dotVertexShader = `attribute vec2 corner;
 attribute vec4 dotPosSize;
@@ -24,6 +28,10 @@ varying float vRadiusPx;
 varying vec3 vColor;
 varying float vAlpha;
 varying vec2 vShapeRing;
+varying vec4 vOldNight;
+uniform mediump vec3 daylightGain;
+uniform float nightGlow;
+${lightChunk(false)}
 void main(){
   float r=dotPosSize.w*0.5;
   float pad=r+1.25;
@@ -36,6 +44,12 @@ void main(){
   vColor=dotColorAlpha.rgb;
   vAlpha=dotColorAlpha.a;
   vShapeRing=dotShapeRing;
+  // At night in an old city on hills someone is as dark as the street there, and warm by a lamp (as their body is).
+  vOldNight=vec4(0.);
+  if(lightRise>0.&&nightGlow>0.){
+    vec3 ink=vColor*${NIGHT_BODY};
+    vOldNight=vec4(oldLampKnee(oldNight(ink*daylightGain,ink,nightGlow)+ink*lampLight(lightAt(dotPosSize.xyz))*nightGlow,nightGlow),nightGlow);
+  }
 }`;
 
 const dotFragmentShader = `precision mediump float;
@@ -45,6 +59,7 @@ varying float vRadiusPx;
 varying vec3 vColor;
 varying float vAlpha;
 varying vec2 vShapeRing;
+varying vec4 vOldNight;
 float markerDistance(vec2 p, float r, float shape){
   if (shape < 0.5) {
     return length(p) - r;
@@ -97,6 +112,8 @@ void main(){
     float fillMix = 1.0 - smoothstep(-0.05, 0.35, d);
     rgb = mix(darkRim, fill, fillMix);
   }
+  // The rim and the ring of a mark darken with it.
+  if (vOldNight.a > 0.0) rgb = mix(rgb, vOldNight.rgb * (vShapeRing.y > 1.5 ? 1.0 : clamp(1.0 - d * 0.6, 0.5, 1.0)), vOldNight.a);
   gl_FragColor = vec4(rgb, alpha);
 }`;
 
@@ -111,7 +128,8 @@ export class DotDraws {
   private readonly material: RawShaderMaterial;
   private readonly mesh: Mesh;
 
-  constructor(eyeDepth: AxisCamera["eyeDepth"] = { value: [1, 0, 0] }) {
+  /** `city`: the scene's own light, which people in the dark of an old city take. */
+  constructor(eyeDepth: AxisCamera["eyeDepth"] = { value: [1, 0, 0] }, city: Readonly<Record<string, IUniform>> = {}) {
     this.capacity = INITIAL_CAPACITY;
     this.stream = makeStream(this.capacity);
     this.geometry = makeGeometry(this.stream);
@@ -120,6 +138,7 @@ export class DotDraws {
       vertexShader: dotVertexShader,
       fragmentShader: dotFragmentShader,
       uniforms: {
+        ...city,
         eyeDepth,
         viewportCss: { value: [1, 1] },
         viewFront: { value: [0, 0, 1] },

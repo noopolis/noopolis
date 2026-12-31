@@ -20,6 +20,8 @@ export interface CameraFlight {
   flyTo(state: FlightState, from: SceneCamera, to: SceneCamera, baseFit: number, draw: () => void, options?: FlyToOptions): TransitionPlan;
   cancel(): void;
   readonly active: boolean;
+  /** Destination camera of the active `flyTo`, or null when idle. */
+  readonly target: SceneCamera | null;
 }
 
 // Rebase the displayed view onto the destination's pivot without moving it on screen.
@@ -75,7 +77,7 @@ function defaultPlan(reduced: boolean): TransitionPlan {
 
 export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFlight {
   const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  let frame = 0, arrive: (() => void) | null = null, veil: HTMLDivElement | null = null;
+  let frame = 0, arrive: (() => void) | null = null, veil: HTMLDivElement | null = null, target: SceneCamera | null = null;
 
   function ensureVeil(): HTMLDivElement | null {
     if (!host) return null;
@@ -106,6 +108,7 @@ export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFli
     cancelAnimationFrame(frame);
     frame = 0;
     arrive = null;
+    target = null;
     clearVisuals();
   }
 
@@ -135,7 +138,7 @@ export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFli
         const raw = Math.max(0, (now - began) / plan.durationMs);
         if (raw >= 1 && swapped) return finish();
         // A slow frame still passes through the veil peak so the camera swaps behind the curtain instead of hard-cutting.
-        const progress = raw >= 1 ? CUT_SWAP_T : raw;
+        const progress = swapped ? raw : Math.min(raw, CUT_SWAP_T);
         const { opacity, swapped: shouldSwap } = cutVeil(progress);
         if (curtain) {
           curtain.hidden = false;
@@ -197,6 +200,7 @@ export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFli
     // Keep camera state consistent with `from` immediately so any concurrent live draw before rAF never jumps.
     pose(0);
     start(t => { pose(t); draw(); }, options.done, plan);
+    if (arrive) target = to;
     return plan;
   }
 
@@ -207,5 +211,5 @@ export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFli
     veil = null;
     if (host) delete host.dataset["cameraTransitionLast"];
   }, { once: true });
-  return { start, flyTo, cancel, get active() { return !!arrive; } };
+  return { start, flyTo, cancel, get active() { return !!arrive; }, get target() { return target; } };
 }

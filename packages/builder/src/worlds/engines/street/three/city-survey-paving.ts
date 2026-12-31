@@ -1,13 +1,15 @@
 // The paving of surveyed streets at its true size, added to the detailed ground shader (ground-shader.ts) only where a
 // city draws its survey: asphalt with trench repairs, sealed cracks and wheel wear, mosaic, small and large setts,
 // concrete slabs laid corner to corner, granite slabs, kerb stones, cast iron and worn paint. Sizes are in metres.
+import { settChunk, SettRoad } from "./berlin-setts.ts";
+import { squareChunk } from "./berlin-square-paving.ts";
 
 /** Surface codes past the shader's own (Surface in ground-shader.ts). */
 export const SurveySurface = {
   asphalt: 24, concrete: 25, mosaic: 26, smallSett: 27, largeSett: 28, slabs: 29, stoneSlabs: 30, pavers: 31, kerb: 32, iron: 33, grate: 34, paint: 35, rail: 36,
 } as const;
 
-const chunk = `
+const chunk = settChunk + squareChunk + `
 // A stone's rounded shoulder: how far it falls away at a point l (-.5 to .5) of a cell this big, rounded over r metres.
 vec2 shoulder(vec2 l,vec2 size,float r){
   vec2 e=(.5-abs(l))*size;
@@ -18,7 +20,11 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
   float w=px*2.4,seen=1.-smoothstep(.004,.03,w),grit=mix(.5,hash(floor(g*260.)),1.-smoothstep(.002,.008,w));
   float broad=noise(g*.11)*.6+noise(g*.43)*.4,soil=noise(g*1.7),fine=mix(.5,noise(g*14.),1.-smoothstep(.03,.12,w));
   rough=.9;
-  if(code<24.5){
+  vec2 square=onSquare(p);
+  if(((code>24.9&&code<32.)||code>36.5)&&inSquare(square)){
+    c=squarePaving(square,w,grit,seen,broad,soil,tilt,rough);
+    along=vec2(squareTurn.x,-squareTurn.y);
+  }else if(code<24.5){
     // Rolled asphalt: worn stone chips, wheel tracks, repairs with ragged edges and a few cracks, some sealed.
     float dust=smoothstep(.018,.055,c.r-c.b),lane=noise(vec2(m.x*.05,m.y*.9)),stain=noise(g*.55+17.);
     c*=.90+.16*broad+.05*(soil-.5)+.10*(lane-.5)+.04*(fine-.5);
@@ -65,7 +71,7 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
     float d=(.5-abs(fract(q.x)-.5))*5.;
     c*=.92+.12*broad+.07*(soil-.5)+.08*(fine-.5)+(.12*grit-.06)*seen;
     c*=1.-.4*joint(d,.008,max(w,.006))*sharp(.12,w);
-  }else if(code<26.5){
+  }else if(code<26.5||(code==29.&&operaMosaic(p))){
     // Broken stones of five to six centimetres, dark ones among pale, with sand between.
     float near=sharp(.075,w);
     vec3 b=basoli(g+.02*noise(g*4.),.066);
@@ -74,29 +80,25 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
     c*=mix(vec3(1.),mix(vec3(.93,.97,1.05),vec3(1.05,1.,.93),hash(floor(b.xy)+8.)),near*.8);
     c*=body*(.90+.14*broad+.10*(soil-.5));
     float gap=joint(b.z,.006,max(w,.004))*near;
-    c=mix(c,vec3(.40,.37,.32)*(.7+.4*soil),gap*.62);
+    c=mix(c,vec3(.27,.25,.21)*(.7+.4*soil),gap*.72);
     vec2 to=vec2(hash(floor(b.xy)+61.),hash(floor(b.xy)+67.))-.5;
     tilt=to*.34*near;
-  }else if(code<28.5){
-    // Setts in courses across the way: small ones of nine centimetres, large ones of sixteen by eighteen to twenty-two.
-    bool big=code>27.5;
-    vec2 size=big?vec2(.172,.205):vec2(.094,.098);
-    vec2 q=m+(big?.016:.012)*(vec2(noise(m*2.3),noise(m*2.3+5.))-.5)*2.;
-    float course=floor(q.x/size.x),shift=hash(vec2(course,big?3.:9.));
-    vec2 k=vec2(q.x/size.x,q.y/size.y+shift+.08*sin(q.y*3.+course)),id=vec2(course,floor(k.y)),l=fract(k)-.5;
-    float near=sharp(size.x*1.05,w),tone=hash(id+3.),r=big?.055:.03;
-    vec2 e=(.5-abs(l))*size;
-    float d=min(e.x,e.y),corner=length(max(vec2(r)-e,0.));
-    d=corner>0.&&min(e.x,e.y)<r?r-corner:d;
-    c*=mix(.93,.76+.40*tone,near)*(.88+.18*broad+.12*(soil-.5));
-    c*=mix(vec3(1.),mix(vec3(.94,.97,1.04),vec3(1.08,.99,.91),hash(id*1.7+13.)),near*.7);
-    c*=1.+(.16*grit-.08)*seen;
-    float gap=joint(d,big?.010:.007,max(w,.004))*near;
-    vec3 fill=mix(vec3(.27,.25,.21),vec3(.25,.28,.17),smoothstep(.5,.75,noise(g*.7+3.))*.6);
-    c=mix(c,fill*(.75+.5*soil),gap*(big?.8:.66));
-    c*=1.-.24*(1.-smoothstep(0.,big?.05:.026,d))*near;
-    tilt=shoulder(l,size,big?.075:.036)*(big?.62:.45)*near;
-    rough=.74;
+  }else if(code<28.5||code>36.5){
+    // Row directions relative to a line across the street. The two steep diagonals run in opposite directions.
+    bool across=code==28.||code==${SettRoad.across}.||code>=${SettRoad.short}.,arch=code==${SettRoad.arch}.,cube=code==${SettRoad.cube}.;
+    vec2 size=code==28.?vec2(.172,.205):across?vec2(.235,.29):cube?vec2(.205,.228):arch?vec2(.105,.117):vec2(.105,.113);
+    // The median of the five measured runs is 29 cm. Other streets vary slightly with their bearing.
+    if(code==${SettRoad.short}.)size=vec2(.146,.179);
+    else if(code==${SettRoad.long}.)size=vec2(.289,.397);
+    else if(code==${SettRoad.across}.)size*=1.+.06*(along.x*along.x-.75);
+    vec2 axis=across?vec2(1.,0.):arch?vec2(.891007,.453990):cube?vec2(.601815,.798636):vec2(.70710678);
+    c=settCourses(c,m,size,axis,code>36.5,w,soil,fine,grit,tilt,rough);
+    // Fine pale dust fills the joints of the sheltered passage, thinning where the track is polished.
+    if(arch){
+      float dust=.67+.16*soil-.09*max(0.,.68-rough);
+      c=mix(c,vec3(.359,.351,.342)*(.91+.12*broad+.06*fine),dust);
+      tilt*=1.-dust*.86;
+    }
   }else if(code<29.5){
     // Concrete slabs of 35 cm laid corner to corner.
     vec2 q=vec2(m.x+m.y,m.y-m.x)*.70710678/.35,id=floor(q),l=fract(q)-.5;
@@ -175,6 +177,7 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
 const unsurveyed = `
   code=given();
   if(code<.5&&distance(albedo,vec3(.553,.549,.533))<.03){code=26.;c=vec3(.427,.416,.396);}
+  else if(code==6.){code=27.;c=vec3(.39,.38,.36);}
   else if(code>=8.&&code<10.){code=24.;c=vec3(.251,.247,.239);}
   else if((code>=6.&&code<7.)||(code>=10.&&code<12.)||(code>=14.&&code<15.))c*=mix(1.,.62,smoothstep(.5,.7,dot(c,vec3(.3,.6,.1))));`;
 
@@ -183,10 +186,27 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   ["  vec3 c=albedo;", "  vec3 c=albedo;" + unsurveyed],
   // The paving's own function, before the shader's body.
   ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
+  ["  float px=max(length(fwidth(p)),1e-4);", "  float px=max(length(fwidth(p)),1e-4);\n  squareWide=fwidth(onSquare(p));"],
+  ["  fragColor=vec4(skyTint(lit),1.);", `  if(nightGlow>0.&&code!=1.)lit=squareSpill(lit,c,onSquare(p),nightGlow,lamp.x);
+  fragColor=vec4(skyTint(lit),1.);`],
   // Surveyed codes skip the older patterns and their normal maps.
   ["  if(code<.5){\n    c*=.94", "  bool surveyed=code>23.5;\n  if(surveyed){\n  }else if(code<.5){\n    c*=.94"],
   ["if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);",
     "if(surveyed)c=surveyPaving(c,u,p,px,grain,surfN,surfRough);\n  else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);"],
+  // A polished granite crown reflects some sky light at grazing angles, particularly in the wheel paths.
+  ["  vec2 lamp=lightAt(world);", `  if(code>36.5&&viewEye.w>.5){
+    float glance=1.-smoothstep(.10,.64,normalize(viewEye.xyz-world).y);
+    float polish=1.-smoothstep(.48,.82,surfRough);
+    vec3 shine=(code==${SettRoad.across}.||code>=${SettRoad.short}.)?vec3(.075):vec3(.11,.18,.27);
+    lit+=c*shine*glance*polish*obs*(1.-nightGlow);
+  }
+  vec2 lamp=lightAt(world);`],
+  // The street granite is nearly neutral, including in the shade. Keep the lamp colour on lit stones.
+  ["  fragColor=vec4(skyTint(lit),1.);", `  if(code==${SettRoad.across}.||code>=${SettRoad.short}.){
+    float value=dot(lit,vec3(.299,.587,.114));
+    lit=mix(lit,value*vec3(1.014,1.,.992),.94*(1.-nightGlow));
+  }
+  fragColor=vec4(skyTint(lit),1.);`],
   ["if((code>22.5||", "if(((code>22.5&&!surveyed)||"],
   ["code==14.||code==17.)){\n    // Keep", "code==14.||code==17.||surveyed)){\n    // Keep"],
 ];

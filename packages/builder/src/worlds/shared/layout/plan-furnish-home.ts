@@ -36,22 +36,32 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (roman && (place.kind !== "house" || !ROMAN_HOME.has(room.type ?? "") || romanShopRoom)) return undefined;
   const { m, w, back, front } = area, deep = front - back;
   if (roman) return furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: back + deep / 2, rw: w, far: back, outerRight: w / 2, roman });
+  // Size the dining table for the residents of this flat, independent of other homes in the same building.
+  const familyTable = () => (place.plan.floors[slot.index] ?? []).reduce(
+    (n, r) => n + (r.type === "bedroom" ? (r.sleepers ?? r.people).length : 0), 0) >= 3;
   if (slot.balcony && room.set === "galley") {
     const homePlaces = kitchenWork(m, sink => {
       const length = Math.min(3, w - 1.8), left = -w / 2 + .75;
       fridge(sink, left + .35, back + .06, .7, 1.7, .7);
       kitchenRun(sink, { x: left + .8 + length / 2, back: back + .06, length, sink: true, hob: true, carcass: "#85a39a", worktop: "#eddfc5" });
       const z = area.d / 2 - .72;
+      sink.figure("galley/table");
       table(sink, 0, z, .84, .85, .77, "#bc936c");
+      sink.figure("galley/setting");
       tableThings(sink, 0, z, .77, slot.index);
+      sink.figure(null);
       const chairs = [-1, 1].map(side => {
         const seat = side * .72, facing = side > 0 ? Math.PI : 0;
+        sink.figure("galley/chairs");
         diningChair(sink, seat, z, facing, "#7a5236", "#b5875b");
+        sink.figure(null);
         return homeSeat(seat, .52, z, facing, .22, seat, { kind: "table" });
       });
       // Add a third chair on the aisle side of the table for three-person family meals.
-      if (z - .68 > back + .95) {
+      if (familyTable() && z - .68 > back + .95) {
+        sink.figure("galley/chairs");
         diningChair(sink, 0, z - .68, Math.PI / 2, "#7a5236", "#b5875b");
+        sink.figure(null);
         chairs.push(homeSeat(0, .52, z - .68, Math.PI / 2, .22, 0, { kind: "table" }));
       }
       return chairs;
@@ -61,9 +71,11 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   }
   if (slot.balcony && room.type === "living" && w >= 6) {
     const x = -.5, z = -.16, aisleX = x + .8;
+    m.figure("lounge/sofa");
     const homePlaces = sofa(m, x, z, 1.95, .54, 0).map(p => ({
       ...p, aisleX, approach: [[aisleX, FLOOR, p.at[2]] as Point3],
     }));
+    m.figure(null);
     rug(m, x + 1, z, 1.85, 2.15, "#91aaa0");
     table(m, x + 1.65, z, .54, .98, .44, "#aa855f");
     books(m, x + 1.5, x + 1.72, .44, z - .18, .2, .05, 2);
@@ -105,7 +117,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
       if (room.type === "apartment" && w >= 8.5) counter(m, w / 2 - .5, back + .2, Math.min(deep - .6, 3.2), true);
       break;
     case "kitchen":
-      homePlaces = kitchenWork(m, (sink) => w >= 4.5 && deep >= 3.3 ? kitchen(sink, .12, back + 2.02) : cooking({ ...area, m: sink }));
+      homePlaces = kitchenWork(m, (sink) => w >= 4.5 && deep >= 3.3 ? kitchen(sink, .12, back + 2.02) : cooking({ ...area, m: sink }, familyTable()));
       // A gas water heater on the side wall away from the door, where the city has them.
       if (place.finish?.calefon && w >= 3) {
         const s = (slot.walk?.door[0] ?? 0) > 0 ? -1 : 1;
@@ -152,7 +164,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     }
   }
   // The kit's bed carries its own bedding; the pillows' places still come from the bedding's measures.
-  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
+  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt, (room.sleepers ?? room.people)[0]?.id);
   if (!balcony) kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
   if (!kitted) {
     legs(m, x, z, frame, 2.29, .14, .09, .07, "#7d5a44", .02);
@@ -160,7 +172,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     m.box(x, .32, z, bw, modernBedding.mattress - .32, modernBedding.depth, "#f1dfbc");
     bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
   }
-  const beds = bedPillows(m, room, x, z, bw, modernBedding, kitted);
+  const beds = bedPillows(m, room, x, z, bw, modernBedding, kitted, true);
   for (const { cover } of beds) if ((w - frame) / 2 - x * cover.edge < .31) cover.edge = 0;
   if (!kitted) {
     for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");
@@ -232,7 +244,7 @@ function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
 }
 
 // A counter along the back wall with the fridge at its end, and a small table with two chairs where there is room.
-function cooking({ m, w, back, front }: Area): HomePlace[] {
+function cooking({ m, w, back, front }: Area, family: boolean): HomePlace[] {
   // A sink and a hob need two modules: a narrow kitchen trims its margins and takes a slimmer fridge.
   const roomy = w - 1.6 >= 1.2, fw = roomy ? .8 : .6, run = roomy ? w - 1.6 : Math.max(1.2, w - fw - .4), left = roomy ? -w / 2 + .3 : -w / 2 + .12;
   kitchenRun(m, { x: left + run / 2, back: back + .04, length: run, depth: .8, carcass: "#85a39a", worktop: "#eddfc5", sink: true, hob: true });
@@ -249,7 +261,7 @@ function cooking({ m, w, back, front }: Area): HomePlace[] {
     diningChair(m, side * reach, z, facing, "#9a7c5c", "#cf9c6e");
     return homeSeat(side * reach, .65, z, facing, .31, side * reach, { kind: "table" });
   });
-  if (front - z >= .58) {
+  if (family && front - z >= .58) {
     diningChair(m, 0, z + .52, -Math.PI / 2, "#9a7c5c", "#cf9c6e");
     chairs.push(homeSeat(0, .65, z + .52, -Math.PI / 2, .31, 0, { kind: "table" }));
   }

@@ -4,9 +4,12 @@
 // Everything lies under where walkers (WALK_Y) and vehicles ride.
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { ancientKerbs } from "./ancient-street-detail.ts";
-import { BRIDGE_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { BRIDGE_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import {
-  WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
+  KERB_WIDTH, SIDEWALK_Y, WAY_SURFACE, WAY_SURFACE_LIFT, WAY_SURFACE_STEP,
+} from "../layout/city-ground-level.ts";
+import {
+  WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT,
 } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
 import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../layout/city-map-way-width.ts";
@@ -24,6 +27,7 @@ import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
 import { onTramBed } from "./city-tram-beds.ts";
 import { kerbBollards, linesKerbs } from "./city-detail-kerb-bollards.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { postHitsAmsterdamCar } from "./city-street-props.ts";
 
 export interface WayProfile {
@@ -42,15 +46,11 @@ export interface WayProfile {
   drivable: boolean;
 }
 
-// Each kind's carriageway a hair over the last, so the raised parts stand on the highest.
-const LIFT: Record<WayKind, number> = { main: 0, busway: 1, street: 2, service: 3, pedestrian: 4, cycleway: 5, footway: 6, steps: 7 };
-export { SIDEWALK_WIDTH };
-export const KERB_WIDTH = 0.07;
+export { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y };
 const LINE = 0.028;
-const SURFACE = 0.006, SURFACE_STEP = 0.0003, PAINT_Y = 0.0105;
+const PAINT_Y = 0.0105;
 // How finely a kerb's face is cut where it crosses another carriageway.
 const KERB_PIECE = 0.4;
-export const SIDEWALK_Y = WALK_Y - 0.001;
 
 
 /** How the detail draws a way: width, height, sidewalks, cycle lanes and lanes. */
@@ -58,11 +58,11 @@ export function wayProfile(way: MapWay, city?: string): WayProfile {
   const { kind, flags } = way, bridge = !!(flags & WAY_BRIDGE), oneway = !!(flags & WAY_ONEWAY), drivable = DRIVABLE.has(kind);
   const lanes = way.lanes ?? (kind === "main" ? 2 : kind === "busway" && !oneway ? 2 : 1);
   const cycle = drivable && flags & WAY_CYCLE_LANE ? CYCLE_LANE_WIDTH : 0;
-  const half = wayHalfWidth(way), width = half * 2;
+  const half = doralDrawing(city)?.halfWidth(way) ?? wayHalfWidth(way), width = half * 2;
   const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT), base = bridge ? BRIDGE_Y : WAY_Y;
   const footStreet = city && !bridge && kind === "pedestrian" && way.name && ancientFinishes(city)?.lavaFootStreets?.includes(way.name);
   const kerbs = footStreet ? [true, true] as const : waySidewalkKerbs(way);
-  return { half, y: base + SURFACE + SURFACE_STEP * LIFT[kind], paint: base + PAINT_Y, kerbs, mapped: !!sides,
+  return { half, y: base + WAY_SURFACE + WAY_SURFACE_STEP * WAY_SURFACE_LIFT[kind], paint: base + PAINT_Y, kerbs, mapped: !!sides,
     cycle: width > 2 * cycle + 0.8 ? cycle : 0, lanes, oneway, drivable };
 }
 
@@ -138,6 +138,9 @@ function markings(sink: GroundSink, index: DetailIndex, wayIndex: number, way: M
   elev?: (x: number, z: number) => number): void {
   const { half, cycle, paint, lanes, oneway } = profile;
   if (cycle) for (const side of [1, -1]) paintLine(sink, index, wayIndex, half, line, segments, side * (half - cycle), paint, look, 0.5, elev);
+  const doral = doralDrawing(index.map.city);
+  if (doral) return doral.markings(way, profile, (offset, colour, dash) =>
+    paintLine(sink, index, wayIndex, half, line, segments, offset, paint, colour ? { color: colour, surface: PAINT.surface } : look, dash, elev));
   if (way.kind !== "main" && way.kind !== "busway") return;
   if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, index, wayIndex, half, line, segments, side * (half - 0.12), paint, look, 0, elev);
   const inner = half - cycle;

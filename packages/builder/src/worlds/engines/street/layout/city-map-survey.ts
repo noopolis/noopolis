@@ -141,8 +141,10 @@ function* yardTrees({ origin, tileSize, yardTrees: packed = [] }: CitySurveyInde
   }
 }
 
+// A recording of an older build may have a shelter where a post stands now, or the other way round: the same stop.
+const otherForm = (key: string): string => key.startsWith("@stop/") ? key.replace("@stop/", "@station/") : key.replace("@station/", "@stop/");
 export const decodeSurveyIndex = (file: CitySurveyIndexFile): CitySurveyIndex =>
-  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops), names: file.names ?? [], yardTrees: [...yardTrees(file)],
+  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops?.flatMap((key) => [key, otherForm(key)])), names: file.names ?? [], yardTrees: [...yardTrees(file)],
     trees: new Map((file.trees ?? []).map(([tree = 0, x, z]) => [tree, x === undefined || z === undefined ? null
       : [file.origin[0] + x / (file.unit * 100), file.origin[1] + z / (file.unit * 100)]])) });
 

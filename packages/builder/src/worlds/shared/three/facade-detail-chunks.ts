@@ -3,10 +3,17 @@
 // windows are facade-interior-chunks.ts, in every look. Plain strings: no three.js import.
 
 export const facadeDetailChunk = `
+uniform float detailAmount;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
-bool houseWallKnown=false; // The colour of this wall is measured (house-color-chunks.ts).
+#ifdef BLOCK_ROOFS
+#define DUTCH_WALL false
+#else
+uniform bool planarWater;
+#define DUTCH_WALL planarWater
+#endif
+bool houseWallKnown=false;
 
 // Samples procedural masonry/stone/plaster relief near the camera; returns perturbed normal and cavity/roughness.
 vec3 sampleWallSurface(
@@ -16,6 +23,7 @@ vec3 sampleWallSurface(
   outN = N;
   outRough = 0.84;
   outCavity = 1.0;
+  obs *= detailAmount;
   if (obs <= 0.001 || (style > 6.5 && !frontKnown)) return baseAlbedo;
   float pick = rand(seed, 3.0, 11.0);
   float layer = 3.0;
@@ -42,17 +50,38 @@ vec3 sampleWallSurface(
   // plaster, so a brown red is brick there already.
   if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) {
     bool church = style > 3.5 && style < 4.5;
-    bool brick = !frontStone && baseAlbedo.r > (church || frontPalace ? 1.15 : 1.42) * baseAlbedo.g && baseAlbedo.r < 0.75;
+    bool brick = frontSeen ? frontBrick : !frontStone && baseAlbedo.r > (church || frontPalace ? 1.15 : 1.42) * baseAlbedo.g && baseAlbedo.r < 0.75;
     bool cut = (frontStone && !frontPalace) || (!brick && church);
     layer = cut ? 1.0 : (brick ? 2.0 : 3.0); tile = cut ? 1.9 : (brick ? 1.45 : 2.4); bump = 0.36;
   }
+  if (DUTCH_WALL && (style < 3.5 || style > 4.5)) {
+    bool pale = dot(baseAlbedo, vec3(.299, .587, .114)) > 0.45;
+    if (!pale) { layer = 2.0; tile = 0.75; bump = 0.24; }
+    else if (style < 2.5 || style > 4.5) { layer = 3.0; tile = 2.4; bump = 0.3; }
+  }
+  // Resort houses use rendered plaster, including garden-facing walls.
+#ifdef VILLA_WINDOW
+  if (facadeMode < -0.5) {
+    // A lime finish over the render. Only the fine sand catches the light.
+    vec2 coat = vec2(along * bay, up) * 2.6;
+    vec2 sand = texture(detailNrm, vec3(coat, 3.)).xy - .5;
+    outN = normalize(frame * vec3(sand * .068 * obs, 1.));
+    outRough = .93;
+    return baseAlbedo * (1. + .034 * sand.x * obs);
+  }
+#else
+  if (facadeMode < -0.5) { layer = 3.0; tile = 2.4; bump = 0.26; }
+#endif
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
+  // The colour of a photo is that of its bricks and stones already: they give light and dark, stones a thin joint.
+  bool seenStone = frontSeen && frontStone && !frontBrick;
+  if (frontBrick || seenStone) modAlb = vec3(mix(1.0, dot(modAlb, vec3(0.3, 0.59, 0.11)), seenStone ? 0.4 : 1.0));
   vec4 nrm = texture(detailNrm, vec3(uv, layer));
   vec2 nxy = (nrm.xy * 2.0 - 1.0) * bump * obs;
   outN = normalize(frame * vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.12))));
-  outRough = nrm.z;
-  outCavity = mix(1.0, nrm.w, 0.58 * obs);
+  outRough = mix(outRough, nrm.z, detailAmount);
+  outCavity = mix(1.0, nrm.w, (seenStone ? 0.2 : 0.58) * obs);
   float baseWeather = mix(0.84, 1.0, smoothstep(0.0, 1.35, up));
   return baseAlbedo * mix(vec3(1.0), modAlb, 0.62 * obs) * outCavity * mix(1.0, baseWeather, obs);
 }
@@ -61,9 +90,9 @@ vec3 sampleWallSurface(
 // Only the distant merged blocks have a plain roof in the facade stream.
 export const blockRoofChunk = `#ifdef BLOCK_ROOFS
   if(style<0.){
-    vec3 roofLight=sunShade(albedo,N,false,shadowVis);
-    if(materialPass>0.) roofLight=blockRoofMaterialResponse(roofLight,albedo,point,N,shadowVis);
-    if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    vec3 tiles=cityRoof(albedo),roofLight=sunShade(tiles,N,false,shadowVis);
+    if(materialPass>0.) roofLight=blockRoofMaterialResponse(roofLight,tiles,point,N,shadowVis);
+    if(nightGlow>0.) roofLight+=tiles*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
     fragColor=vec4(skyTint(roofLight),opacity);
     return;
   }

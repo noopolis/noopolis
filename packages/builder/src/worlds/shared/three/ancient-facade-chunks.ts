@@ -13,7 +13,8 @@
 // - Exterior domestic pigment saturation in Classical Athens is poorly preserved; dado washes stay muted earth tones.
 
 import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
-export { romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./rome-wall-chunks.ts";
+export { romeEdgeChunk, romeFrontChunk, romeHoleChunk, romeLookChunk, romeOpeningsChunk, romeTrimChunk } from "./rome-front-chunks.ts";
+export { romeWallChunk } from "./rome-wall-chunks.ts";
 
 export const ancientFacadeChunk = `
 // Offset IDs keep negative diagonal courses distinct in rand's unsigned input.

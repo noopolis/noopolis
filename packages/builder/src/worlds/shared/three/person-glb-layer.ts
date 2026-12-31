@@ -27,8 +27,8 @@ interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
 type Shape = typeof shapes[number];
-// Frames a person may go unseen before its clone is let go.
-const idleFrames = 240;
+// Frames a person may go unseen before its clone is let go, and milliseconds before idle characters release on quiet views.
+const idleFrames = 240, IDLE_MS = 12_000;
 
 /** Fetches a character's bytes by id (#person-characters; undefined where the page carries none, quietly), and links
  * its programs, lit as `lights` light it, before its first draw (WebGLRenderer.compileAsync). */
@@ -73,6 +73,7 @@ export class PersonLayer {
   private shown = 0;
   private prepared = false;
   private disposed = false;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly source: CharacterSource;
   // What the materials compile with in the look drawn now: the city's light, or three.js's own when unset.
@@ -147,7 +148,7 @@ export class PersonLayer {
       worn.holder.position.set(item.at[0] ?? 0, item.at[1] ?? 0, item.at[2] ?? 0);
       worn.holder.rotation.set(0, Math.atan2(item.turn[0] ?? 1, item.turn[1] ?? 0), 0);
       worn.holder.scale.setScalar(scale);
-      const targets = rigTargets(draw.rest, draw.pose, draw.surfaces), standing = draw.standing;
+      const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces), standing = draw.standing;
       if (draw.grip) targets.grip = draw.grip;
       if (draw.held) targets.held = draw.held;
       if (standing && targets.settled !== undefined && targets.settled < 1) targets.from = { targets: rigTargets(standing.rest, standing.pose), ratio: standing.ratio };
@@ -160,9 +161,10 @@ export class PersonLayer {
   }
 
   /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
-  emit(target: Object3D[], lighting: SceneLighting, exposure = 1): void {
+  emit(target: Object3D[], lighting: SceneLighting, exposure = 1, room?: { mask(id: string, holder: Object3D): void }, dropIdle = false): void {
     this.prepare();
     this.shown = this.posed.length;
+    if (room) for (const [id, worn] of this.worn) if (worn.used === this.frame) room.mask(id, worn.holder);
     const cinematic = cinematicLighting();
     const contactAlpha = cinematic ? Math.max(0, 0.36 * (1 - lighting.glow * 0.9)) : 0;
     this.contactMat.uniforms["uAlpha"]!.value = contactAlpha;
@@ -178,10 +180,26 @@ export class PersonLayer {
       target.push(holder);
     }
     if (this.draws.size) {
+      clearTimeout(this.idleTimer); this.idleTimer = undefined;
       light(this.sky, this.sun, lighting, cinematic, exposure);
       target.push(this.sky, this.sun);
+    } else if (this.worn.size || this.loaded.size) {
+      if (dropIdle) {
+        clearTimeout(this.idleTimer); this.idleTimer = undefined;
+        this.releaseIdle();
+      } else if (this.idleTimer === undefined) {
+        this.idleTimer = setTimeout(() => {
+          this.idleTimer = undefined;
+          if (!this.disposed && !this.draws.size) this.releaseIdle();
+        }, IDLE_MS);
+      }
     }
     for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.forget(id, worn);
+  }
+
+  private releaseIdle(): void {
+    for (const [id, worn] of this.worn) this.forget(id, worn);
+    for (const [id, loaded] of this.loaded) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); this.loaded.delete(id); }
   }
 
   /** How many people the last frame drew as their characters. */
@@ -192,6 +210,7 @@ export class PersonLayer {
   /** Lets go of every character and the GPU resources they hold. */
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.idleTimer); this.idleTimer = undefined;
     for (const loaded of this.loaded.values()) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); }
     this.loaded.clear();
     for (const [id, worn] of this.worn) this.forget(id, worn);

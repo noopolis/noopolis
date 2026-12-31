@@ -27,6 +27,7 @@ export interface RouteSignalStop {
 
 export interface QueueRoute {
   readonly length: number;
+  readonly open?: boolean | undefined;
   readonly signals: readonly RouteSignalStop[];
 }
 
@@ -52,14 +53,14 @@ const launchRun = (t: number, launch: number): number => t <= 0 ? 0 : t - launch
  * gone before the slot is half a route past the line.
  */
 export function queuedDistance(rawDist: number, route: QueueRoute, signals: readonly RoadSignalTiming[], renderTick: number,
-  speed: number, scale: number, density = 0, tickSeconds = 1): QueuedPosition {
+  speed: number, scale: number, density = 0, tickSeconds = 1, strictAmber = false): QueuedPosition {
   const len = route.length, raw = wrap(rawDist, len);
   if (!route.signals.length || speed <= 1e-4) return { dist: raw, waiting: false };
   const metre = scale * METRE_UNITS, seconds = 1 / Math.max(1e-3, tickSeconds);
   const brake = BRAKE_MPS2 * metre / (seconds * seconds);
   const width = Math.max(2 * metre, speed * speed / (2 * brake)), gap = metres(VEHICLE_SIZES.van.length + QUEUE_GAP_M) * scale;
   const pack = Math.min(.92, Math.max(0, density * gap)), reaction = REACTION_S * seconds, launch = LAUNCH_S * seconds;
-  const stopMargin = 1.45 * scale, caughtBy = len / 2 - width;
+  const stopMargin = 1.45 * scale + (strictAmber ? .02 : 0), caughtBy = len / 2 - width, cut = strictAmber ? speed * AMBER_TICKS : width;
   let lag = 0, waiting = false;
   for (const stop of route.signals) {
     const sig = signals[stop.signalIdx];
@@ -71,10 +72,10 @@ export function queuedDistance(rawDist: number, route: QueueRoute, signals: read
     // The amber before the slot crosses the line, and where the slot ran then: within its stopping distance it goes on.
     const crossing = renderTick - s / speed, sinceAmber = wrap(crossing - sig.offsetTicks - amberAt, cycle);
     const atAmber = -speed * sinceAmber;
-    if (atAmber >= -width) continue;
+    if (atAmber >= -cut) continue;
     // The first car held stood one stopping distance short at amber, so a car's place in the queue is how far its
     // own slot ran behind that one's then, packed from the free spacing down to the stopped spacing.
-    const rest = pack * (atAmber + width);
+    const rest = pack * (atAmber + cut);
     // On the green after that amber the queue leaves from the front: this slot starts a reaction time per car ahead.
     const greenFor = renderTick - (crossing - sinceAmber + cycle - amberAt), starts = reaction * (-rest / gap);
     // Released, it pulls away from rest and then eases back onto its slot (its lag falls smoothly to nothing), a little
@@ -97,4 +98,39 @@ export function queuedDistance(rawDist: number, route: QueueRoute, signals: read
     }
   }
   return { dist: wrap(raw - lag, len), waiting };
+}
+
+/** The way from `dist` to the next stop line of a route whose signal holds a car travelling at `speed`. */
+export function redAhead(route: QueueRoute, signals: readonly RoadSignalTiming[], dist: number, renderTick: number, scale: number, speed = 0): number {
+  let way = Infinity;
+  const margin = 1.45 * scale + .02;
+  for (const stop of route.signals) {
+    const signal = signals[stop.signalIdx];
+    let left = stop.dist - margin - dist;
+    if (route.open === false && left < -.2) left += route.length;
+    // A car standing right on the line is held by it.
+    if (!signal || left < -.2 || left >= way) continue;
+    const cycle = Math.max(2, signal.cycleTicks), open = Math.max(1, Math.min(cycle - 1, signal.openTicks));
+    const phase = wrap(renderTick - signal.offsetTicks, cycle);
+    if (phase < Math.max(1, open - AMBER_TICKS)) continue;
+    // On amber alone, a moving car that will cross the line before red clears it.
+    if (phase < open && speed > 0 && left <= speed * (open - phase)) continue;
+    way = Math.max(0, left);
+  }
+  return way;
+}
+
+/** Pulls a newly entering car behind a stop line if it would otherwise appear right on a red light. */
+export function behindRed(route: QueueRoute, signals: readonly RoadSignalTiming[], dist: number, renderTick: number, scale: number): number {
+  const margin = 1.45 * scale + .02;
+  for (const stop of route.signals) {
+    const signal = signals[stop.signalIdx], line = stop.dist - margin;
+    if (!signal) continue;
+    let ahead = dist - line;
+    if (route.open === false && ahead < -route.length / 2) ahead += route.length;
+    if (ahead <= 0 || ahead > .25) continue;
+    const cycle = Math.max(2, signal.cycleTicks), open = Math.max(1, Math.min(cycle - 1, signal.openTicks));
+    if (wrap(renderTick - signal.offsetTicks, cycle) >= open) return route.open === false ? wrap(line, route.length) : Math.max(0, line);
+  }
+  return dist;
 }

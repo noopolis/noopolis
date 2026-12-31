@@ -37,6 +37,7 @@ import type { CityMapFiles, SettledBuilding, SettledMap } from "../src/worlds/en
 import { isPaged, loadWorkingMap } from "../src/worlds/engines/street/layout/city-paged.ts";
 import { decodeOverview, type CityOverviewFile } from "../src/worlds/engines/street/layout/city-overview-format.ts";
 import { pageAt, pageBox, pagesInBox } from "../src/worlds/engines/street/layout/city-pages.ts";
+import { compareCityDataWithMain } from "./city-verify-data-diff.ts";
 
 export type CheckStatus = "pass" | "fail" | "human" | "browser";
 export interface Check { section: string; label: string; status: CheckStatus; detail?: string }
@@ -330,6 +331,8 @@ function transport(city: City, map: CityMap, project: Society | undefined, check
       (audit.total > 0 || ferryOnly) && audit.violations.length === 0,
       audit.violations.length ? `${audit.violations.length}/${audit.total} violations: ${sample}` : `${audit.total} stops, 0 violations`);
   }
+  const diff = compareCityDataWithMain(city.id);
+  check("Transport", "baked traffic and transit files lose no links, nodes, lanes, lines or stops vs main", diff.ok, diff.detail);
   const skin = parseRegistryIndex(registry).entries.find((e) => e.kind === "skin" && e.slug === city.definition.skin);
   const dressed = skin?.kind === "skin" ? skin.transport : {};
   check("Transport", "the skin names its trams and buses", (!config.tram || !!dressed.tram) && (!config.bus || !!dressed.bus));

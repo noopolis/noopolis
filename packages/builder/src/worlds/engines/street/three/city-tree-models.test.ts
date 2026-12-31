@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { afterEach, test } from "vitest";
+import { pinLook } from "../../../core/index.ts";
 import { TREE_KINDS, TREE_FORMS } from "../layout/city-tree-species.ts";
 import { TREE_VARIANTS } from "../layout/city-tree-plan.ts";
 import { loadTreeAsset, treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
 import { treeModel } from "./city-tree-models.ts";
+
+afterEach(() => pinLook(null));
 
 test("every drawable register kind has distinct branching variants inside the cell budget", async () => {
   for (const kind of TREE_KINDS) {
@@ -46,5 +49,20 @@ test("every drawable register kind has distinct branching variants inside the ce
     }
     assert.equal(outlines.size, TREE_VARIANTS, kind);
     assert.equal(treeModel(kind, "full", "far", 0), TREE_CARD);
+  }
+});
+
+test("a street ginkgo has a bole of true thickness, and keeps its crown", async () => {
+  await loadTreeAsset("ginkgo");
+  const { heightM } = TREE_FORMS.ginkgo;
+  for (let v = 0; v < TREE_VARIANTS; v++) {
+    pinLook("current");
+    const wide = treeModel("ginkgo", "bare", "near", v);
+    pinLook("detailed");
+    const slim = treeModel("ginkgo", "bare", "near", v);
+    const foot = (mesh: Float32Array): number => { let r = 0; for (let i = 0; i < mesh.length; i += 6) if (mesh[i + 1]! > .06 && mesh[i + 1]! < .1) r = Math.max(r, Math.hypot(mesh[i]!, mesh[i + 2]!)); return 2 * r * heightM; };
+    assert.ok(foot(wide) > 1.2 * foot(slim) && foot(slim) > .35 && foot(slim) < .55, `${foot(wide)} ${foot(slim)}`);
+    const reach = (mesh: Float32Array): number[] => { const most = [0, 0, 0]; for (let i = 0; i < mesh.length; i += 6) if (mesh[i + 1]! > .42) most.forEach((v, a) => { most[a] = Math.max(v, Math.abs(mesh[i + a]!)); }); return most; };
+    reach(slim).forEach((v, a) => assert.ok(Math.abs(v - reach(wide)[a]!) < .02, `${reach(slim)} ${reach(wide)}`));
   }
 });

@@ -9,16 +9,18 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
-import { boundsRound, lampFieldInSteps, LAMP_SPAN, type LampField, type LampSource, type LightMap } from "../../../shared/three/index.ts";
+import { boundsRound, FIELD_TEXEL, lampFieldInSteps, LAMP_SPAN, type FieldGround, type LampField, type LampSource, type LightMap, type LitFront } from "../../../shared/three/index.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { cityPalette } from "./city-palettes.ts";
-import { splatCityStreetLight } from "./city-street-light.ts";
+import { litByLamps, withFronts } from "./city-shop-light.ts";
+import { splatCityStreetLight, unmappedLamps } from "./city-street-light.ts";
 import { sodiumLamp } from "./city-detail-parts.ts";
 import { byCaminito } from "./city-caminito.ts";
-import { streetTilesIn } from "../layout/city-street-tiles.ts";
-import { surveyedTiles } from "./city-survey.ts";
+import { streetDataEnabled, streetTilesIn } from "../layout/city-street-tiles.ts";
+import { isSurveyed, surveyedTiles } from "./city-survey.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { quayEdges } from "./city-quay-walls.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { ancientNight, ancientNightInSteps } from "./ancient-night.ts";
 import { hasAncientNight } from "./ancient-props.ts";
 
@@ -158,6 +160,10 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       }
     if (++quays % 200 === 0) yield;
   }
+  doralDrawing(map.city)?.nightGlows((x, z, reach, peak) => {
+    splat(x, z, reach, peak, 0);
+    splat(x, z, SOURCE_REACH * 1.4, LAMP_SOURCE, 2);
+  });
   const nightCfg = (() => {
     try { return cityById(map.city).definition.night; } catch { return undefined; }
   })();
@@ -182,12 +188,14 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
     width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
     sources: [mixedLamps ? 3.035 : LAMP_HEAD, RED_WINDOW],
     ...(accent && { accent }),
-    ...(SINGLE_LAMPS.has(map.city) && { lamps: lampSource(map, splatOn) }),
+    ...(litByLamps(map.city) && { lamp: LAMP_COLOR[map.city] ?? LAMP_COLOR["other"]!, lamps: lampSource(map, splatOn) }),
   };
 }
 
-// Cities whose night is lit by street lamps alone, each standing in the map.
-const SINGLE_LAMPS = new Set(["amsterdam", "berlin"]);
+// The light of the lamps of a city on its pale paving, as street photographs at night show it.
+const LAMP_COLOR: Record<string, readonly [number, number, number]> = {
+  berlin: [1, 0.82, 0.55], amsterdam: [1, 0.80, 0.58], paris: [1, 0.80, 0.52], "new-york": [1, 0.86, 0.66], tokyo: [1, 0.93, 0.82], other: [1, 0.81, 0.54],
+};
 
 interface LateLamps { readonly lamps: readonly Point2[]; readonly instead?: (lamp: Point2) => boolean }
 
@@ -208,13 +216,20 @@ function* lateLamps(city: string, seen: Set<string>): Generator<LateLamps> {
 
 /** A map's street lamps: those it holds, and those of its tiles as they load. */
 function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSource {
-  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []), seen = new Set<string>();
-  let standing = own, late: Point2[] = [];
+  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []);
+  doralDrawing(map.city)?.nightGlows((x, z) => own.push([x, z]));
+  const seen = new Set<string>(), ground = fieldGround(map);
+  let standing: readonly Point2[] = own, late: Point2[] = [], lit: readonly LitFront[] = [];
   return {
     all() {
       seen.clear(); standing = own; late = [];
-      return lampField(map, map.bounds, own);
+      return withFronts(map, function* (fronts) {
+        lit = fronts;
+        return yield* lampField(map, map.bounds, standing = [...own, ...yield* unmappedLamps(map, own)], ground, fronts);
+      });
     },
+    // Lamps come in later only with the tiles of a surveyed city.
+    fixed: () => !streetDataEnabled(map.city) && !isSurveyed(map.city),
     more() {
       for (const { lamps, instead } of lateLamps(map.city, seen)) {
         const gone = new Set(instead ? own.filter(instead) : []);
@@ -222,7 +237,9 @@ function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSo
         late.push(...lamps);
         standing = [...standing.filter((lamp) => !gone.has(lamp)), ...lamps];
         const box = boundsRound(map.bounds, [...lamps, ...gone]), [l, r, n, f] = box;
-        return lampField(map, box, standing.filter(([x, z]) => x > l - LAMP_SPAN && x < r + LAMP_SPAN && z > n - LAMP_SPAN && z < f + LAMP_SPAN));
+        const near = (a: Point2, b: Point2): boolean => Math.max(a[0], b[0]) > l - LAMP_SPAN && Math.min(a[0], b[0]) < r + LAMP_SPAN
+          && Math.max(a[1], b[1]) > n - LAMP_SPAN && Math.min(a[1], b[1]) < f + LAMP_SPAN;
+        return lampField(map, box, standing.filter((lamp) => near(lamp, lamp)), ground, lit.filter(([a, b]) => near(a, b)));
       }
       return undefined;
     },
@@ -235,16 +252,29 @@ function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSo
 }
 
 /** The field of some street lamps, no light passing through the map's houses. */
-function lampField(map: CityMap, bounds: CityMap["bounds"], lamps: readonly Point2[], hills?: Parameters<typeof lampFieldInSteps>[3]): Generator<void, LampField> {
+function lampField(map: CityMap, bounds: CityMap["bounds"], lamps: readonly Point2[], ground?: FieldGround, fronts?: readonly LitFront[]): Generator<void, LampField> {
   return lampFieldInSteps(bounds, lamps, ([x, z], reach) => map.buildingsNear(x, z, reach).flatMap((house) => {
     if (house.hidden || !house.rings[0]) return [];
     const walls = house.rings.flatMap((ring) => ring.map((a, i): readonly [Point2, Point2] => [a, ring[(i + 1) % ring.length]!]));
     // A lamp under a roof (an arcade, a gate) shines out of the side it stands at, not through the rooms behind it.
     const away = ([a, b]: readonly [Point2, Point2]): number => projectOnSegment([x, z], a, b).distance;
     const open = inFootprint([x, z], house.rings) ? walls.reduce((near, wall) => away(wall) < away(near) ? wall : near) : undefined;
-    return walls.filter((wall) => wall !== open).filter(([a, b]) => Math.max(a[0], b[0]) > x - reach && Math.min(a[0], b[0]) < x + reach
+    // Its other walls stand nearer to it here, so that what the field lays behind a wall ends inside the house.
+    const inward = ([px, pz]: Point2): Point2 => [x + (px - x) * 0.35, z + (pz - z) * 0.35];
+    const shut = open ? walls.filter((wall) => wall !== open).map(([a, b]): readonly [Point2, Point2] => [inward(a), inward(b)]) : walls;
+    return shut.filter(([a, b]) => Math.max(a[0], b[0]) > x - reach && Math.min(a[0], b[0]) < x + reach
       && Math.max(a[1], b[1]) > z - reach && Math.min(a[1], b[1]) < z + reach);
-  }), hills);
+  }), ground, fronts);
+}
+
+/** What a map's field knows of the ground: its hills, or the roofs of its stations. */
+function fieldGround(map: CityMap): FieldGround {
+  if (map.hasTerrain) return { hills: { rise: Math.max(1, map.maxGroundOffset), at: map.groundOffset } };
+  const roofs = shedFrames(map).map(({ building }) => building);
+  // One texel of eaves: a vault stands with its feet on the outline, where the grid would tell roof and sky by turns.
+  const m = FIELD_TEXEL, about: readonly Point2[] = [[0, 0], [m, m], [m, -m], [-m, m], [-m, -m]];
+  return { roofed: (x, z) => roofs.some(({ box: [l, r, n, f], rings }) => x >= l - m && x <= r + m && z >= n - m && z <= f + m
+    && about.some(([dx, dz]) => inFootprint([x + dx, z + dz], rings))) };
 }
 
 // The light of a lit shop on the street before it: warm, wide and low.
@@ -252,9 +282,9 @@ const SHOP_REACH = 2, SHOP_PEAK = 70, SHOP_LIGHT: readonly [number, number, numb
 
 /** The oil lamps, torches and fire baskets of Rome and Pompeii, with a baked light of their own that knows the hills. */
 function ancientSource(map: CityMap, plain: () => LightMap, corner: Point2, texel: number): LampSource {
-  const { lamps, shops } = ancientNight(map), hills = { rise: Math.max(1, map.maxGroundOffset), at: map.groundOffset };
+  const { lamps, shops } = ancientNight(map), hills = { rise: Math.max(1, map.maxGroundOffset), at: map.groundOffset, old: true };
   return {
-    all: () => lampField(map, map.bounds, lamps.map(({ at }) => at), hills),
+    all: () => lampField(map, map.bounds, lamps.map(({ at }) => at), { hills }),
     more: () => undefined,
     later: () => [],
     lay: () => [],

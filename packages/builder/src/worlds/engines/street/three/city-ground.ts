@@ -25,6 +25,7 @@ import { drawCoversOnLandInSteps } from "./city-ground-covers.ts";
 import { cutWalksInSteps, type RoadCover } from "./city-ground-walk-cut.ts";
 import { drawYardGroundInSteps } from "./city-yards-draw.ts";
 import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
+import { realDoral } from "./doral-look.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const QUAY_SHADOW_WIDTH = 0.4, COPING_WIDTH = 0.26, PIT_HALF = 0.32;
@@ -85,7 +86,7 @@ function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPal
       // The left of a ring with positive area is its inside; water is inside the outline and outside its islands.
       const inward = (signedArea(ring) > 0) === (i === 0) ? 1 : -1;
       band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, level, palette.quayShadow, true, undefined, bank);
-      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true, elev,
+      if (!realDoral(map.city)) band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true, elev,
         level < WATER_Y ? (a, b) => exposedBank(map, a, b, inward) : bank);
     });
   }
@@ -170,8 +171,28 @@ export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: Gro
   const sink = new GroundSink(LAYERS, 1 << 14, map.hasTerrain ? map.groundNormal : undefined);
   const palette = groundPalette(map.city), elev = cityRailElevation(map);
   if (parts.terrainBox) {
+    let wayBoxes: [number, number, number, number][] | undefined;
+    if (!parts.roads && parts.ways.length) {
+      wayBoxes = [];
+      for (const wi of parts.ways) {
+        const w = map.ways[wi]!;
+        if (w.flags & WAY_TUNNEL) continue;
+        const pad = (w.width ?? 3) / 2 + 1.5;
+        for (let k = 0; k + 1 < w.points.length; k++) {
+          const a = w.points[k]!, b = w.points[k + 1]!;
+          wayBoxes.push([Math.min(a[0], b[0]) - pad, Math.max(a[0], b[0]) + pad, Math.min(a[1], b[1]) - pad, Math.max(a[1], b[1]) + pad]);
+        }
+      }
+    }
+    const onStreet = (box: [number, number, number, number]): boolean =>
+      !!parts.roads?.meets(box) || (!!wayBoxes && wayBoxes.some((wb) => boxesOverlap(wb, box)));
+    const onSquare = parts.coversOnLand
+      ? (box: [number, number, number, number]): boolean =>
+        parts.cover.some((i) => (map.cover[i]!.kind === "square" || !!map.cover[i]!.name) && boxesOverlap(map.cover[i]!.box, box))
+      : undefined;
     yield* drawTerrainLandInSteps(sink, Layer.land, map, parts.terrainBox, palette.land, undefined,
-      (box) => !!parts.roads?.meets(box) || !!parts.coversOnLand && parts.cover.some((i) => boxesOverlap(map.cover[i]!.box, box)));
+      (box) => onStreet(box) || (!!parts.coversOnLand && parts.cover.some((i) => boxesOverlap(map.cover[i]!.box, box))),
+      (box) => onStreet(box) || !!onSquare?.(box));
   } else if (parts.outline) {
     if (map.hasTerrain) yield* drawTerrainLandInSteps(sink, Layer.land, map, map.bounds, palette.land);
     else sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
@@ -196,6 +217,6 @@ export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: Gro
   if (parts.roads) yield* cutWalksInSteps(sink, parts.roads);
   if (map.hasTerrain) yield* drapeInSteps(sink, [Layer.quay, Layer.path, Layer.sidewalk, Layer.kerb, Layer.minor, Layer.main], map);
   rails(sink, map, parts.rails, palette);
-  pits(sink, map, parts.trees, coverAt, detail, palette);
+  if (!realDoral(map.city)) pits(sink, map, parts.trees, coverAt, detail, palette);
   return sink.result();
 }

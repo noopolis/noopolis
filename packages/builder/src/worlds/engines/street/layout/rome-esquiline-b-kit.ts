@@ -27,7 +27,8 @@ export const romePaints = () => ({
   trav: ancientPaint("limestone", ROME_BRICK_LOOK.trim), rough: ancientPaint("limestone", ROME_TRAVERTINE_LOOK.stone),
   marble: ancientPaint("whiteMarble", ROME_MARBLE_LOOK.marble), tufa: ancientPaint("greyTuff", ROME_TUFF_LOOK.wall),
   stucco: ancientPaint("plaster", ROME_STONES.stucco), red: ancientPaint("plaster", ROME_STONES.pompeianRed),
-  porphyry: ancientPaint("colouredMarble", ROME_STONES.porphyry), giallo: ancientPaint("colouredMarble", ROME_STONES.gialloAntico),
+  // A shaft, a slab or a basin is one stone: the coloured marble finish is a wall of many stones.
+  porphyry: ancientPaint("whiteMarble", ROME_STONES.porphyry), giallo: ancientPaint("whiteMarble", ROME_STONES.gialloAntico),
   granite: ancientPaint("limestone", ROME_STONES.greyGranite), pink: ancientPaint("limestone", ROME_STONES.pinkGranite),
   gilt: ancientPaint("bronze", ROME_STONES.giltBronze), bronze: ancientPaint("bronze", ROME_STONES.bronze),
   coccio: ancientPaint("cocciopesto", "#bc7f66"), floor: ancientPaint("tesserae", "#d9cfb8"), hedge: "#4f7340",

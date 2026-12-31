@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode } from "../layout/index.ts";
+import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode, shopNight } from "../layout/index.ts";
 import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import type { SceneFrame } from "./scene-frame.ts";
-import { shopCells, ShopSurface } from "./shop-surface.ts";
+import { SHOP_PAGE, shopCells, shopFrontsOf, shopPages, ShopSurface } from "./shop-surface.ts";
 
 const { fronts } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../registry/cities/berlin/shops.json"), "utf8")) as { fronts: number[] };
 const rows = Array.from({ length: fronts.length / 5 }, (_, i) => fronts.slice(i * 5, i * 5 + 5) as [number, number, number, number, number]);
@@ -53,5 +53,57 @@ test("only the Detailed look knows shops", () => {
     surface.update(frame, "detailed");
     assert.equal(asked.length, 1);
     assert.match(asked[0]!, /cities\/berlin\/shops\.json$/);
+    // The lamps of the night ask for the same file: one request for both.
+    assert.ok(shopFrontsOf("berlin"));
+    assert.equal(asked.length, 1);
   } finally { globalThis.fetch = real; }
+});
+
+test("a shop window keeps the hours of its kind after dusk, with no two of a kind apart", () => {
+  const at = (kind: Parameters<typeof shopCode>[0], minute: number): number[] => [...new Set(Array.from({ length: SHOP_VARIANTS }, (_, i) => shopNight(shopCode(kind, i), minute)))];
+  assert.deepEqual(at("clothes", 20 * 60), [1]);
+  assert.deepEqual(at("restaurant", 22 * 60 + 10), [1]);
+  assert.deepEqual(at("bar", 60), [1]);
+  assert.deepEqual(at("vacant", 20 * 60), [0]);
+  // Shut, its display stays softly lit, and burns lower in the small hours.
+  const [late] = at("clothes", 22 * 60 + 10), [small] = at("clothes", 3 * 60);
+  assert.ok(late! > .1 && late! < .9 && small! < late!);
+  // Most shops of the city still show light at ten in the evening.
+  const lit = rows.filter(([code]) => shopNight(code & 255, 22 * 60) > .1);
+  assert.ok(lit.length > rows.length * .9);
+});
+
+test("the shader reads the clock by night alone: the program of the day knows no hours, no boards and no new shop light", () => {
+  const surface = new ShopSurface();
+  surface.update({ backdrop: {}, lighting: { glow: 1, minute: 1330 } } as unknown as SceneFrame, "detailed");
+  assert.equal(surface.uniforms.shopClock.value, 1330);
+  // The night's own text goes; what follows its #else stays.
+  const day = facadeDetailedFragmentShader.replace(/#ifdef NIGHT_LAMPS\n((?:(?!#(?:else|endif|if))[^])*)(?:#else\n?((?:(?!#(?:endif|if))[^])*))?#endif/g, (_, _night: string, other = "") => other);
+  for (const own of ["shopClock", "SHOP_HOURS", "signNight", "1.7:", "smoothstep(.1,.9,open)"]) {
+    assert.ok(facadeDetailedFragmentShader.includes(own), own);
+    assert.ok(!day.includes(own), own);
+  }
+  assert.match(day, /draw<\.68\?\.42/);
+});
+
+test("the pages hold every cell of Berlin's shops in an eighth of the memory", () => {
+  const cells = shopCells(fronts, [-700, 700, -520, 520]), { data, width, height } = shopPages(cells), across = Math.ceil(cells.width / SHOP_PAGE);
+  const first = Math.ceil(across * Math.ceil(cells.depth / SHOP_PAGE) / width);
+  // As the shader looks it up (shop-front-chunks.ts).
+  const read = (x: number, z: number): number[] => {
+    const own = (Math.floor(z / SHOP_PAGE) * across + Math.floor(x / SHOP_PAGE)) * 4, page = data[own]! + data[own + 1]! * 256 - 1;
+    if (page < 0) return [0, 0, 0, 0];
+    const at = ((first + Math.floor(page / across) * SHOP_PAGE + z % SHOP_PAGE) * width + page % across * SHOP_PAGE + x % SHOP_PAGE) * 4;
+    return [...data.subarray(at, at + 4)];
+  };
+  let shops = 0, wrong = 0;
+  for (let z = 0; z < cells.depth; z++) for (let x = 0; x < cells.width; x++) {
+    const at = (z * cells.width + x) * 4, was = cells.data.subarray(at, at + 4);
+    if (was[0]) shops++;
+    if (read(x, z).some((v, i) => v !== was[i])) wrong++;
+  }
+  assert.ok(shops > 10_000);
+  assert.equal(wrong, 0);
+  assert.equal(data.length, width * height * 4);
+  assert.ok(data.length < cells.data.length / 8);
 });

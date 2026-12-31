@@ -16,7 +16,7 @@ import {
 } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { SURVEY_LAYERS } from "./city-map-bake-survey-fetch.ts";
-import { AreaIndex, cutArea, cutLine, drawnArea, joinLines, ringsArea, runOf, type Grid, type Rings } from "./city-map-bake-survey-geometry.ts";
+import { AreaIndex, boxOf, cutArea, cutLine, drawnArea, joinLines, pointInArea, ringsArea, runOf, type Grid, type Rings } from "./city-map-bake-survey-geometry.ts";
 import { farTiles } from "./city-map-bake-survey-far.ts";
 import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { cityMapFiles } from "#city-maps";
@@ -26,6 +26,7 @@ import { bearsName } from "./city-map-bake-survey-signs.ts";
 import markShapes from "./city-map-marks.json" with { type: "json" };
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { shiftGrids, shiftRoads, shiftTracks, shiftWalks, type Sample } from "./city-map-bake-survey-shift.ts";
+import { pavedLanes, repaved, type PavedLine, type Square } from "./city-map-bake-survey-surfaces.ts";
 import tracedStreets from "./city-map-traced.json" with { type: "json" };
 import { packYardTrees, yardGround } from "./city-map-bake-survey-yards.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
@@ -87,10 +88,23 @@ const tileAt = (column: number, row: number): Tile => {
   return tile;
 };
 
+// What the open map says streets and squares are paved with, and squares read off the orthophoto by eye.
+const streetLines: PavedLine[] = [], serviceStreets: PavedLine[] = [], squares: Square[] = [];
+for (const feature of await features("map_surfaces")) {
+  const material = String(feature.properties.material) as SurveyMaterial;
+  if (feature.geometry.type === "LineString") (feature.properties.service ? serviceStreets : streetLines).push({ line: ringOf(feature.geometry.coordinates as number[][]), material });
+  else for (const rings of polygonsOf(feature)) squares.push({ rings, material });
+}
+for (const { material, outlines } of (rebuilt["squares"] ?? []) as { material: SurveyMaterial; outlines: number[][][] }[])
+  for (const outline of outlines) squares.push({ rings: [ringOf(outline)], material });
+const repavedAs = repaved(streetLines);
+
 const covered = new AreaIndex<SurveyUse>(), surveyed: { rings: Rings; use: SurveyUse }[] = [];
 for (const [layer, use] of Object.entries(AREAS)) for (const feature of await features(layer)) for (const rings of polygonsOf(feature)) {
   const code = feature.properties.material, given = typeof code === "string" ? MATERIAL[code] : undefined;
-  const material = given ?? (use === "green" ? "green" : use === "tram" ? "asphalt" : "mixed");
+  const newer = use === "road" && given === "asphalt" ? repavedAs((p) => pointInArea(p, rings), boxOf(rings[0]!)) : undefined;
+  if (newer) count("square metres of asphalt that are " + newer + " today", ringsArea(rings));
+  const material = newer ?? given ?? (use === "green" ? "green" : use === "tram" ? "asphalt" : "mixed");
   covered.add(rings, use);
   surveyed.push({ rings, use });
   count(use + " areas");
@@ -131,10 +145,12 @@ for (const [rise, lines] of byRise) for (const line of joinLines(lines)) {
 
 const inMetres = (all: readonly Point2[][][]): Rings[] => all.map((rings) => rings.map((ring) => ring.map(metres)));
 const built = inMetres(map.buildings.filter(({ hidden, outline }) => !hidden && !outline).map(({ rings }) => rings));
+const carriageways = map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && isCarriageway(way)).map((way) => ({
+  service: way.kind === "service", line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 }));
 const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water), trees: map.trees.map(metres), kerbs,
-  driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: surveyed.filter(({ use }) => !DRIVEN.has(use)).map(({ rings }) => rings),
-  lanes: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && isCarriageway(way)).map((way) => ({
-    line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 })) });
+  driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: [...surveyed.filter(({ use }) => !DRIVEN.has(use)), ...squares].map(({ rings }) => rings), lanes: carriageways,
+  // A yard entrance can run beside a main road. Only the service lane itself takes the yard's stones.
+  paved: [...pavedLanes(carriageways, streetLines), ...pavedLanes(carriageways.filter((lane) => lane.service), serviceStreets)] });
 
 // The simulated walk and tram lines beside the real pavement and rails: how far the detailed look moves what it draws.
 const moved = (samples: readonly Sample[], drawn: (sample: Sample) => boolean = () => true): Point2[][] => samples.flatMap((s, i) => s.near.filter((k) => k > i && drawn(s) && drawn(samples[k]!))
@@ -291,18 +307,22 @@ for (const object of [...placed, ...parked.cars, ...fields]) {
 }
 
 // The filled streets lie under the survey's own, so they come first in their tiles.
-const under = new Map<string, number[][][]>();
-for (const [use, material, all] of [["walk", "slabs", gaps.walk], ["road", "asphalt", gaps.road]] as const) for (const rings of all) {
-  count("square metres of " + use + " filled in", ringsArea(rings));
+const under = new Map<string, number[][][]>(), over: typeof under = new Map(), filled = (use: SurveyUse, material: SurveyMaterial, all: readonly Rings[]) => all.map((rings) => ({ use, material, rings }));
+for (const { use, material, rings } of [...filled("walk", "slabs", gaps.walk), ...filled("road", "asphalt", gaps.road), ...gaps.paved.map((area) => ({ use: "road" as const, ...area })), ...squares.map((area) => ({ use: "square" as const, ...area }))]) {
+  count("square metres of " + use + " filled in with " + material, ringsArea(rings));
+  // Tile edges cannot determine the direction of a street. Measure the continuous stretch before clipping.
+  const course = use === "road" && material.endsWith("sett") ? runOf(rings[0]!) : undefined;
   cutArea(rings, grid, (column, row, cut) => {
-    const key = column + "_" + row, list = under.get(key) ?? [];
-    list.push([[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round(runOf(cut[0]!) * 1000))], ...cut.map(packLine)]);
-    under.set(key, list);
+    // Rows of slabs lie in the setts of the survey too.
+    const key = column + "_" + row, layer = material === "stone-slabs" ? over : under, list = layer.get(key) ?? [];
+    if (use === "square" && !tiles.get(key)?.a.length) return;
+    list.push([[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round((course ?? runOf(cut[0]!)) * 1000))], ...cut.map(packLine)]);
+    layer.set(key, list);
   });
 }
-for (const [key, list] of under) {
-  const [column = 0, row = 0] = key.split("_").map(Number);
-  tileAt(column, row).a.unshift(...list);
+for (const layer of [under, over]) for (const [key, list] of layer) {
+  const [column = 0, row = 0] = key.split("_").map(Number), { a } = tileAt(column, row);
+  if (layer === under) a.unshift(...list); else a.push(...list);
 }
 for (const line of gaps.kerbs) {
   if (line.every((p) => stones.near(p, 1.2))) continue;

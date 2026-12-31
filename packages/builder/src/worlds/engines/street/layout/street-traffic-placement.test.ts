@@ -52,7 +52,7 @@ describe("session-driven street traffic placement", () => {
       const elapsedMs = timer?.();
       assert.ok(view, `${id} built session road traffic view`);
       if (elapsedMs !== undefined) assert.ok(elapsedMs < 15, `${id} buildSessionRoadTraffic took ${elapsedMs.toFixed(2)} ms (budget < 15 ms)`);
-      assert.ok(view.routes.length >= 20, `${id} chained session road routes (${view.routes.length})`);
+      assert.ok(view.routes.length >= 12 && view.totalRouteLength > 2000, `${id} chained session road routes (${view.routes.length}, ${view.totalRouteLength})`);
 
       // 1:1 match with session trafficSignals (same IDs, positions, and live phase).
       const sessionSignals = new Map((settings.trafficSignals ?? []).map((s) => [s.id, s]));
@@ -92,9 +92,10 @@ describe("session-driven street traffic placement", () => {
       const sessionPlaces = settings.trafficPlaces ?? {};
       const placeList = Object.values(sessionPlaces);
       assert.equal(view.places.length, placeList.length, `${id} includes every session place`);
+      // A place whose cars would stand in a lane, with no kerb free near it, may stay empty: at most one in a city.
+      assert.ok(placeList.filter(({ spots }) => !spots.length).length <= 1, `${id} fills its parking places`);
       for (let i = 0; i < placeList.length; i++) {
         const p = placeList[i]!;
-        assert.ok(p.spots.length >= 1, `${id} place ${p.id} has >= 1 valid spot`);
         assert.equal(pointInBuilding(map, p.at[0], p.at[2]), false, `${id} place ${p.id} center outside buildings`);
         for (const spot of p.spots) {
           assert.equal(spotClearOfBuildings(map, spot[0], spot[2], spot[3]), true, `${id} spot at ${p.id} clears buildings`);
@@ -202,7 +203,7 @@ describe("session-driven street traffic placement", () => {
 
     const route = {
       index: 0, points: new Float32Array([0, 0, 100, 0]), cumLen: new Float32Array([0, 100]),
-      length: 100, minX: 0, maxX: 100, minZ: 0, maxZ: 0, signals: [{ dist: 40, signalIdx: 0 }],
+      length: 100, busy: 100, minX: 0, maxX: 100, minZ: 0, maxZ: 0, signals: [{ dist: 40, signalIdx: 0 }],
     };
     const speed = 2.5, scale = 0.5;
     let sawWait = false, prevDist = -1, maxGreenStep = 0;

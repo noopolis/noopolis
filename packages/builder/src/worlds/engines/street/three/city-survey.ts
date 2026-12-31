@@ -50,12 +50,26 @@ export function surveyStep(city: string, field: ShiftField, x: number, z: number
   return step;
 }
 
+/** The survey's tile at a point, if it is in; and in `out` how far beside a simulated point its walkers draw. */
+export function surveyGround(city: string, x: number, z: number, out?: [number, number]): CitySurveyTile | undefined {
+  if (out) out[0] = out[1] = 0;
+  return tiles && wanted(city) ? tiles.surveyAt(city, x, z, out) : undefined;
+}
+
+export const surveyChanges = (): number => tiles?.surveyChanges() ?? 0;
+
 /** Where the trees stand that the map alone has in a real lane, once the survey is in; null for one left out. */
 export const surveyedTrees = (city: string): CitySurveyIndex["trees"] | undefined => wanted(city) ? tiles?.surveyTrees(city) : undefined;
 
 /** The trees of yards and parks the map does not have, once the survey is in. */
 export const surveyedYardTrees = (city: string): CitySurveyIndex["yardTrees"] | undefined => wanted(city) ? tiles?.surveyYardTrees(city) : undefined;
 export const isSurveyed = (city: string): boolean => SURVEYED.has(city);
+
+/** Releases survey tiles idle for `idleMs` when the camera rests at overview. */
+export const sweepSurvey = (idleMs = 12_000): number => tiles?.sweepSurveyTiles(idleMs) ?? 0;
+
+/** Releases cached survey data for departed cities when switching cities. */
+export const releaseSurvey = (keepCity?: string): void => { tiles?.releaseSurveyCity(keepCity); };
 
 /** What the ground's shader adds for surveyed paving, once a survey draws. */
 export const surveyGroundPatch = (city: string): ((source: string) => string) | undefined => wanted(city) ? drawing?.surveyGround : undefined;

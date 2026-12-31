@@ -2,6 +2,7 @@
 // (packages/registry/cities/<city>/street.json index + street/<col>_<row>.json per-tile files).
 // Tile coordinates are stored as tile-local integer centimetres (0..11520 cm inside each 48-unit tile).
 import { GROUND_Y } from "./city-map-levels.ts";
+import type { CityYardsFile } from "./city-map-yards.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export const STREET_ASSET_KINDS = [
@@ -36,6 +37,18 @@ export const STREET_ASSET_KINDS = [
   "bike-omafiets-red",
   "bike-vintage-blue",
   "bike-road-cream",
+  "quay-stoep",
+  "quay-steps-left",
+  "quay-steps-right",
+  "quay-steps-front",
+  "quay-bench",
+  "quay-bench-teak",
+  "quay-pots",
+  "quay-tubs",
+  "quay-shrub",
+  "quay-charger",
+  "quay-parking-machine",
+  "quay-lantern",
 ] as const;
 
 export type StreetAssetKind = (typeof STREET_ASSET_KINDS)[number];
@@ -51,7 +64,12 @@ export interface CityStreetIndexFile {
   readonly sources: readonly string[];
   /** Run-length encoded BGT road surface code per map.ways index (a=asphalt, b=brick, t=tiles, c=concrete, .=default). */
   readonly waySurfaces?: string;
+  /** What the yards of the Detailed look have over the city's own file; their plants lie in the tiles. */
+  readonly yards?: { readonly more: CityYardsFile; readonly houses: readonly HouseShape[] };
 }
+
+/** A house whose real outline and top differ from the map's: in units, the top over the ground. */
+export interface HouseShape { readonly index: number; readonly ring: readonly Point2[]; readonly top: number }
 
 /** Per-tile centimetre-quantized file written to packages/registry/cities/<city>/street/<col>_<row>.json. */
 export interface CityStreetTileFile {
@@ -59,7 +77,7 @@ export interface CityStreetTileFile {
   readonly h?: readonly (readonly number[])[];
   /** Moored boats: [kindIdx, xCm, zCm, yawMrad] */
   readonly b?: readonly (readonly number[])[];
-  /** Parked cars/vans: [kindIdx, xCm, zCm, yawMrad, groundMm] */
+  /** Parked cars/vans: [kindIdx, xCm, zCm, yawMrad, groundMm, paintIdx?] */
   readonly c?: readonly (readonly number[])[];
   /** Bicycles: [kindIdx, xCm, zCm, yawMrad, groundMm] */
   readonly k?: readonly (readonly number[])[];
@@ -67,7 +85,11 @@ export interface CityStreetTileFile {
   readonly f?: readonly (readonly number[])[];
   /** Racks, benches and bins of the map that stand in the way of a moving vehicle, so they are not drawn: [xCm, zCm] */
   readonly x?: readonly (readonly number[])[];
+  /** Trees and bushes of the yards, packed (city-yard-codes.ts) */
+  readonly y?: YardPlantCodes;
 }
+
+export type YardPlantCodes = readonly [trees: string, bushes: string];
 
 export interface StreetHouseboat {
   readonly kind: StreetAssetKind;
@@ -84,6 +106,8 @@ export interface StreetPlacement {
   readonly yaw: number;
   /** The height of the drawn ground it stands on, where the bake measured it. */
   readonly y?: number;
+  /** Which of its kind's paints a car has, where the bake chose it. */
+  readonly paint?: number;
 }
 
 export interface CityStreetTile {
@@ -94,6 +118,7 @@ export interface CityStreetTile {
   readonly furniture: readonly StreetPlacement[];
   /** Where the map's own racks, benches and bins are left out. */
   readonly cleared: readonly Point2[];
+  readonly yard?: YardPlantCodes;
 }
 
 export interface CityStreetIndex {
@@ -102,6 +127,7 @@ export interface CityStreetIndex {
   readonly origin: readonly [number, number];
   readonly tiles: ReadonlySet<string>;
   readonly waySurfaces?: string;
+  readonly yards?: CityStreetIndexFile["yards"];
 }
 
 function kindOf(idx: number): StreetAssetKind {
@@ -146,6 +172,7 @@ export function decodeStreetIndex(file: CityStreetIndexFile): CityStreetIndex {
     origin: file.origin,
     tiles: new Set(file.tiles),
     ...(waySurfaces && { waySurfaces }),
+    ...(file.yards && { yards: file.yards }),
   };
 }
 
@@ -162,11 +189,11 @@ export function decodeStreetTile(
   const x0 = origin[0] + col * tileSize;
   const z0 = origin[1] + row * tileSize;
   const decodeList = (rows?: readonly (readonly number[])[]): StreetPlacement[] =>
-    (rows ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, groundMm]) => ({
+    (rows ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, groundMm, paint]) => ({
       kind: kindOf(k),
       at: [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit],
       yaw: yaw / 1000,
-      ...(groundMm !== undefined && { y: GROUND_Y + groundMm * cmToUnit / 10 }),
+      ...(groundMm !== undefined && { y: GROUND_Y + groundMm * cmToUnit / 10 }), ...(paint !== undefined && { paint }),
     }));
   return {
     houseboats: (file.h ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, lenCm = 1600, widCm = 420, lit = 0]) => ({
@@ -182,6 +209,7 @@ export function decodeStreetTile(
     bikes: decodeList(file.k),
     furniture: decodeList(file.f),
     cleared: (file.x ?? []).map(([xCm = 0, zCm = 0]) => [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit]),
+    ...(file.y && { yard: file.y }),
   };
 }
 

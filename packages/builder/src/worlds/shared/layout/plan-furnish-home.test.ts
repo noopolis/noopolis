@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
+import { bedPillows, modernBedding } from "./city-beds.ts";
 import { citySolids } from "./city-solids.ts";
 import type { InteriorPlace, PlanRoom } from "./interior-types.ts";
 import { furnishHome } from "./plan-furnish-home.ts";
@@ -45,4 +46,22 @@ test("a double bed keeps partners close on one mattress with two pillows", () =>
   assert.equal(a.cover.id, b.cover.id);
   assert.ok(a.cover.width > 1.8);
   assert.ok(Math.abs((a.at[0] - a.cover.offset) - (b.at[0] - b.cover.offset)) < 1e-8);
+});
+
+test("a solo sleeper in a modern double bed lies on the open side with two pillows", () => {
+  const place: InteriorPlace = { id: "home", kind: "house", use: "house", unitSites: [], plan: { floors: [] } };
+  const room: PlanRoom = { type: "bedroom", name: "Bedroom", people: [sleeper("jonas")] };
+  const m = citySolids();
+  const result = furnishHome({ m, w: 3.4, d: 3.4, back: -1.7, front: 1.2 }, place, room, { index: 0, i: 0, width: 3.4, depth: 3.4, front: 1.2 });
+  assert.ok(result?.beds?.length === 1);
+  const bed = result.beds[0]!;
+  assert.ok(bed.cover.width >= 1.2, "modern solo bedroom gets a double bed");
+  assert.ok(Math.abs(bed.cover.offset) > .25, `solo sleeper lies on one side, not centered (offset=${bed.cover.offset})`);
+  assert.equal(bed.cover.edge, Math.sign(bed.cover.offset));
+  // Unkitted double bed also draws both pillows on opposite sides of the bed center.
+  const plain = citySolids();
+  bedPillows(plain, room, 0, 0, 1.35, modernBedding, false, true);
+  const pillowFaces = plain.faces.filter(f => f.points.every(p => p[2]! < -.4));
+  assert.ok(pillowFaces.some(f => f.points.every(p => p[0]! < 0)), "left pillow present");
+  assert.ok(pillowFaces.some(f => f.points.every(p => p[0]! > 0)), "right pillow present");
 });

@@ -16,6 +16,7 @@ export type TileSpan = readonly [number, number, number, number];
 // tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
   block?: boolean;
+  castsShadow?: boolean;
   landmarks?: readonly { start: number; model: Float32Array }[];
   props?: readonly TileProp[];
   cars?: readonly StreetCarPlacement[];
@@ -34,6 +35,8 @@ export interface TileStats {
   vertices: number;
   // Tiles in view still to build or not yet drawn: draw again while any are.
   pending: number;
+  // True when only async asset decoding (trees, painting atlases) is pending, so no per-rAF redraw is needed.
+  asyncOnly?: boolean;
   built: number;
   // The longest single tile build or preparation step so far, in milliseconds.
   slowest: number;
@@ -55,6 +58,7 @@ export class MapTile {
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
   readonly mergedBlock: boolean;
+  readonly castsShadow: boolean;
   readonly landmarks: NonNullable<TileData["landmarks"]>;
   readonly props: readonly TileProp[];
   readonly cars: readonly StreetCarPlacement[];
@@ -63,6 +67,7 @@ export class MapTile {
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7, indoor = false) {
     [this.level, this.column, this.row] = [level, column, row];
     this.mergedBlock = !!(data.block && data.facades?.length && data.flats.length);
+    this.castsShadow = !!data.castsShadow;
     if (this.mergedBlock) data = mergeBlock(data, data.facades!);
     this.data = data;
     this.landmarks = data.landmarks ?? [];
@@ -101,7 +106,7 @@ export class MapTile {
   }
 }
 
-type StepLevel = { build(column: number, row: number): TileData; buildInSteps?(column: number, row: number): WorkSteps<TileData> };
+type StepLevel = { build(column: number, row: number): TileData; buildInSteps?(column: number, row: number): WorkSteps<TileData>; buildFastInSteps?(column: number, row: number): WorkSteps<TileData> };
 
 /** A level's tile in its own steps, or in one when it builds a tile at once. */
 export const levelSteps = (level: StepLevel, column: number, row: number): WorkSteps<TileData> =>
@@ -133,15 +138,16 @@ export class TileBuilds {
   endSlice(): void { this.partial = undefined; }
 
   // The tile's drawing, or undefined when `spent` turns true before its last step (it goes on next time).
-  build(key: number, level: StepLevel, column: number, row: number, spent: () => boolean): TileData | undefined {
+  build(key: number, level: StepLevel, column: number, row: number, spent: () => boolean, fast = false): TileData | undefined {
     if (this.finished?.key === key) {
       const { data } = this.finished;
       this.finished = undefined;
       return data;
     }
-    if (!level.buildInSteps) return level.build(column, row);
+    const stepFn = fast && level.buildFastInSteps ? level.buildFastInSteps : level.buildInSteps;
+    if (!stepFn) return level.build(column, row);
     let steps = this.running.get(key);
-    if (!steps) this.running.set(key, steps = level.buildInSteps(column, row));
+    if (!steps) this.running.set(key, steps = stepFn.call(level, column, row));
     for (;;) {
       const next = steps.next();
       if (next.done) {
@@ -197,21 +203,24 @@ function mergeBlock(data: TileData, walls: Float32Array): TileData {
 export class Resident {
   readonly tile: MapTile;
   used: number;
+  usedAt: number;
   readonly from: unknown;
   private readonly until: number;
   private block?: TileData;
   private overview?: MapTile;
 
-  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false, from?: unknown) {
+  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false, from?: unknown, now = 0) {
     this.used = frame;
+    this.usedAt = now;
     this.from = from;
     this.until = until;
     if (data.block && data.facades?.length && data.flats.length) this.block = data;
     this.tile = new MapTile(level, column, row, this.block ? { ...data, block: false } : data, 10, groundFloats, indoor);
   }
 
-  use(frame: number, distant: boolean, scale: number): MapTile {
+  use(frame: number, distant: boolean, scale: number, now = 0): MapTile {
     this.used = frame;
+    this.usedAt = now;
     const { tile } = this;
     if (!distant || scale >= this.until) return tile;
     if (this.block) {

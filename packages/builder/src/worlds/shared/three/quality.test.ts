@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { pinQuality, qualityProfiles } from "../../core/index.ts";
-import { detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
+import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
+import { StreetPeople } from "./library/gate.ts";
+import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -131,4 +132,62 @@ test("street paints stay legible through slow frames, then repaint once at nativ
     vi.advanceTimersByTime(500);
     assert.equal(repaint.mock.calls.length, 1, "no delayed paint after disposal");
   } finally { pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+test("the automatic phone profile limits the shadow map and defers the near pack without changing saved styles", (t) => {
+  vi.stubGlobal("navigator", { webdriver: true, maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8 });
+  vi.stubGlobal("innerWidth", 390);
+  t.onTestFinished(() => { vi.unstubAllGlobals(); pinLook(null); });
+  const canvas = {};
+  assert.equal(zoomDetail(canvas, 8), 0);
+  assert.equal(zoomDetail(canvas, 12), 1);
+  assert.equal(zoomDetail(canvas, 17), 2);
+  assert.equal(zoomVertices(), 1_500_000);
+  pinLook("detailed");
+  assert.equal(zoomDetail(canvas, 1), 2);
+  pinLook("pixel");
+  assert.equal(zoomVertices(), 3_500_000);
+});
+
+test("perspective flights use altitude above local ground, even with a fixed focal length", t => {
+  pinQuality("high");
+  t.onTestFinished(() => pinQuality(null));
+  const canvas = {};
+  const view = (y: number) => ({ scale: 50, perspective: { eye: [0, y, 0], groundY: 10, focal: 900, near: .08, far: 500 } });
+  assert.equal(zoomDetail(canvas, view(310)), 0);
+  assert.equal(zoomDetail(canvas, view(160)), 1);
+  assert.equal(zoomDetail(canvas, view(120)), 2);
+  assert.equal(zoomDetail(canvas, view(12)), 2);
+});
+
+test("the same near pack survives a quick return, then releases once while idle or on a look change", t => {
+  vi.useFakeTimers();
+  t.onTestFinished(() => { vi.useRealTimers(); });
+  const held = new StreetPeople(), dispose = vi.fn(), load = vi.fn(() => ({ emit: () => false, dispose }));
+  const original = held.use(load);
+  held.away(true);
+  vi.advanceTimersByTime(6000);
+  assert.equal(held.use(load), original);
+  vi.advanceTimersByTime(6000);
+  assert.equal(load.mock.calls.length, 1);
+  assert.equal(dispose.mock.calls.length, 0);
+  held.away(true);
+  vi.advanceTimersByTime(12000);
+  assert.equal(dispose.mock.calls.length, 1);
+  assert.notEqual(held.use(load), original);
+  held.away(false);
+  held.dispose();
+  assert.equal(dispose.mock.calls.length, 2);
+});
+
+test("a strained phone drops what only an eye close by sees, then the street, also at eye height", (t) => {
+  vi.stubGlobal("navigator", { webdriver: true, maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8 });
+  vi.stubGlobal("innerWidth", 390);
+  t.onTestFinished(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); pinLook(null); });
+  const canvas = {}, strain = vi.spyOn(detailPressure, "strain", "get");
+  const atEye = { scale: 56, perspective: { eye: [0, 1, 0], groundY: 0, focal: 900, near: .08, far: 500 } } as never;
+  const levels = [0, 1, 2].map((step) => { strain.mockReturnValue(step); return [strained(), zoomDetail(canvas, atEye)]; });
+  assert.deepEqual(levels, [[false, 2], [true, 2], [true, 1]]);
+  pinLook("detailed");
+  assert.deepEqual([strained(), zoomDetail(canvas, atEye)], [false, 2], "a chosen look keeps everything");
 });

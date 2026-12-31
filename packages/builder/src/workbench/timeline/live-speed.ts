@@ -168,3 +168,4 @@ export function targetTickForTime(params: {
   return { tick: maxTick, restart: false, clamped: true };
 }
 
+export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -20,6 +20,7 @@ const districtNames = {
   aventine: "Regiones XII-XIII Aventine, Emporium & Piscina Publica",
   caelian: "Regiones I-II Caelian & Porta Capena",
   esquiline: "Regio V Esquiliae & Sessorium",
+  quirinal: "Regiones VI-VII Alta Semita & Via Lata",
 };
 
 interface Compiled { simfile: string; warnings: string[] }
@@ -40,14 +41,14 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
-test("Rome AD 320 declares nine districts of Augustan regiones, 98 places, 38 households, 136 Romans and no coordinates", () => {
+test("Rome AD 320 declares ten districts of Augustan regiones, 131 places, 42 households, 174 Romans and no coordinates", () => {
   const s = validateSociety(romeSociety());
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
-  assert.equal(homes.length, 38);
-  assert.equal(sites.length, 85);
-  assert.equal((s.outdoorPlaces ?? []).length, 13);
-  assert.equal(s.people.length, 136);
+  assert.equal(homes.length, 42);
+  assert.equal(sites.length, 116);
+  assert.equal((s.outdoorPlaces ?? []).length, 15);
+  assert.equal(s.people.length, 174);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
@@ -59,7 +60,7 @@ test("Rome AD 320 declares nine districts of Augustan regiones, 98 places, 38 ho
   assert.equal(s.worldLayout, "rome");
   assert.equal(s.sceneRenderer, "rome");
   assert.equal(s.behavior, "behavior/historical-rome");
-  assert.equal(s.liveSession?.startMinute, 375);
+  assert.equal(s.liveSession?.startMinute, 630);
   assert.deepEqual(s.liveWeather, { mode: "climate", preset: "rome" });
   const districts = s.teams.filter((t) => !t.parentId);
   assert.ok(districts.every((d) => d.localRoomServers === true && (d.networks?.[0]?.rooms?.length ?? 0) >= 8), "each regio declares Moltnet rooms");
@@ -80,7 +81,7 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
   // Dawn salutatio visits to patron domus between 06:00 and 07:30, and all 6 domus expose the salutatio affordance.
   assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) >= minuteOf("06:15") && minuteOf(trip.departure) < minuteOf("07:00")));
   const salutatioPlaces = s.teams.filter((t) => (t.affordances ?? []).some((a) => a.kind === "salutatio"));
-  assert.equal(salutatioPlaces.length, 14, "all 14 senatorial/priestly domus host morning salutatio");
+  assert.equal(salutatioPlaces.length, 15, "all 15 senatorial/priestly domus host morning salutatio");
   // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.

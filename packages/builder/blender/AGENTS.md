@@ -193,6 +193,16 @@ selects one permitted colour per service.
 | US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
 | US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
 
+## Street cars
+
+- `build_cars.py` makes the close file of a street car: the measured body of its near file at its true width, with a cabin
+  (`car_seats.py`, `car_dash.py`, `car_trim.py`), lamps behind lenses and wheels with brakes (`car_outside.py`). All
+  measures live in `car_specs.py` and `car_fleet.py`, in metres along the left, up and forward axes.
+  `car_cockpit.py` fits the dash to the screen and seat tracks. `car_shell.py` separates the glass, lamps and body skin.
+- Light is worked out for each corner by rays against the whole car and saved with the corner. The build stops when a part
+  cuts into another that does not hold it: name every part and list what may meet it in `car_fit.py`.
+- The commands are in `src/worlds/shared/three/street-cars/AGENTS.md`.
+
 ## Landmarks
 
 Run from `packages/builder`, then pack with `pack-landmark-glb.ts` (deduplicates textures and adds `EXT_meshopt_compression`):
@@ -276,4 +286,53 @@ node --conditions=noopolis-source scripts/city-map-bake-alexanderplatz.ts /tmp/a
 ALEXANDERPLATZ_SHAPES=/tmp/alexanderplatz.json blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_alexanderplatz.py
 node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_alexanderplatz_bake/berlin-alexanderplatz-raw.glb \
   src/worlds/shared/three/landmarks/berlin-alexanderplatz-near.glb
+```
+
+## Stone landmarks
+
+Buildings of cut stone in the Detailed look: one mesh each and no picture. A corner holds a finish number, the open sky it
+sees, a seed and an optional index into a list of posed figures. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
+light. Run from `packages/builder`, then pack. Names after `--` build only those.
+
+```sh
+blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/stone_cast.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-raw.glb src/worlds/shared/three/landmarks/stone-casts-near.glb
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-mobile.glb src/worlds/shared/three/landmarks/stone-casts-phone.glb
+blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/build_gendarmenmarkt.py
+for name in franzoesischer-dom deutscher-dom konzerthaus; do
+  node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/gendarmenmarkt/$name-raw.glb src/worlds/shared/three/landmarks/$name-near.glb
+done
+```
+
+Commit the GLBs with the scripts. The finish names must match `STONE_FINISHES` in number and order. Where people stand, and
+the ground a model covers, is repeated in `berlin-stone-models.ts`: change both together.
+
+| File | Holds |
+|---|---|
+| `build_gendarmenmarkt.py` | The entry: open sky at each corner, the export, each building's stone tone and floodlights. |
+| `gendarmenmarkt_dome.py` | The Französischer Dom and the Deutscher Dom: one design, two sets of measures. |
+| `gendarmenmarkt_theatre.py`, `gendarmenmarkt_monument.py` | The Konzerthaus with its porch and great stairs; the monument before it. |
+| `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
+| `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
+| `../scripts/stone-people.ts`, `stone_hair.npz`, `stone_pose.py` | Read the people library and pose the hands, heads and bodies. The hair file holds the adult oval head’s long and curly waves and full beard, with split corners. |
+| `stone_drapery.py`, `stone_cast.py`, `stone_library.py` | Fit the robes, bake the normals and pack the desktop and phone versions. Only the matching file loads near a figure. |
+| `stone_poet.py`, `stone_beasts.py` | Fit the poet, seated figures, riders and chariot to the square. |
+| `masonry_figures.py` | Fit the reduced shadows and record the scale and location of each full casting. |
+| `masonry_carving.py` | Carved faces, robes and reclining figures in the east porch of the French tower. |
+
+## Carved stones of the Colosseum
+
+`build_colosseum_stones.py` makes the capital, the griffin, the dolphin, the scroll and the tendrils of the balustrades:
+the shapes of four levels, and one map of the fine cuts for each stone. `scripts/pack-stones.mjs` lays them in the one file
+that the street engine fetches near the building. No materials: the page's own stone shader paints them.
+
+| File | Makes |
+|---|---|
+| `stone_field.py` | Solids as distance fields: tubes, eggs and boxes that melt together, and patterns on their skin. Needs numpy only. |
+| `stone_sculpt.py` | Skins, thinning, the map of the cuts, the light that reaches each corner, and the packed numbers. |
+| `colosseum_capital.py`, `colosseum_griffin.py`, `colosseum_ends.py` | The capital; the griffin; dolphin, scroll and tendrils. |
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_colosseum_stones.py -- --out=<folder> [--only=griffin] [--look]
+SHARP=<path of sharp> node scripts/pack-stones.mjs <folder> src/worlds/engines/street/three/stones/colosseum.bin
 ```

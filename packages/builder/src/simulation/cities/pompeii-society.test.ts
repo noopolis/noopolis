@@ -111,7 +111,7 @@ test("Pompeii binds every household to its real P-LOD address and includes every
 });
 
 test("Pompeii AD 79 society compiles under 1 MB and has believable day and night walkers (08:00, 13:00, 19:00, 22:30)", { timeout: 180000 }, () => {
-  const society = validateSociety(pompeiiSociety());
+  const society = validateSociety({ ...pompeiiSociety(), liveSession: { simSecondsPerTick: 30, startMinute: 375 } });
   assert.equal(society.worldLayout, "pompeii");
   assert.equal(society.sceneRenderer, "pompeii");
   assert.equal(society.behavior, "behavior/pompeii-ad79");

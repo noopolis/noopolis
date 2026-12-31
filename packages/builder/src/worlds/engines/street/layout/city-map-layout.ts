@@ -16,6 +16,7 @@ import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { groundSurfaceY } from "./city-ground-level.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { windowColumns } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
@@ -29,7 +30,7 @@ import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
 import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
-import { adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops, type RealTransitPlacement, type RealTransitPlacementData } from "./city-stop-real.ts";
+import { adoptRealTransitStops, isOldStopsProject, packRealTransitStops, resolveRealTransitStops, type RealTransitPlacement, type RealTransitPlacementData } from "./city-stop-real.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import { resolveCityTransit, routedHubIds } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
@@ -42,20 +43,10 @@ const drivable = new Set(["main", "street", "service"]);
 
 // A place's spot on the map: its site, door, curb and ride, and its floors, planned on first read.
 export interface PlacedSite {
-  site: MapSite;
-  flats?: Flat[] | undefined;
-  centre: Point2;
-  face: { at: Point2; normal: Point2 };
-  entrance: Point3;
-  curb: Point2;
-  ride?: Point2 | undefined;
-  stay?: Point2 | undefined;
-  // An open place's standing spots around its stay (city-map-square-spots.ts).
-  rest?: Point3[] | undefined;
-  plan: StreetBuilding["plan"];
-  footprint?: LazyFootprint<StreetRoom> | undefined;
-  // What a home's interior is dressed in.
-  finish?: InteriorFinish | undefined;
+  site: MapSite; flats?: Flat[] | undefined; centre: Point2; face: { at: Point2; normal: Point2 };
+  entrance: Point3; curb: Point2; ride?: Point2 | undefined; stay?: Point2 | undefined;
+  rest?: Point3[] | undefined; plan: StreetBuilding["plan"];
+  footprint?: LazyFootprint<StreetRoom> | undefined; finish?: InteriorFinish | undefined;
 }
 
 // Everything a design's map layout works out that no drawing changes: the sites, doors, networks and floors.
@@ -86,14 +77,12 @@ export interface MapLayoutData {
 // What a worker hands the page: the layout, then each building's planned floors by place.
 export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string, FootprintPlan> };
 
-// One layout per design on each thread: the layout preview, the drawn view and anything else on the page share it,
-// and with it each building's floors, planned once. The data it was assembled from stays as it was worked out.
 let kept: { key: string; data: MapLayoutData; layout: MapLayout } | undefined;
-// Nothing in a layout reads how a design's people run, so the session's seating (every body on the browser runtime)
-// keeps the layout the page laid out.
-const keyOf = (project: Society): string => JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
-const keptFor = (project: Society): typeof kept =>
-  kept?.key === keyOf(project) && kept.layout.map === projectMap(project).map ? kept : undefined;
+export const releaseMapLayout = (keepCity?: string): void => { if (kept && (!keepCity || kept.layout.map.city !== keepCity)) kept = undefined; };
+const keyOf = (project: Society, oldStops = isOldStopsProject(project.id)): string =>
+  (oldStops ? "old:" : "") + JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
+const keptFor = (project: Society, oldStops = isOldStopsProject(project.id)): typeof kept =>
+  kept?.key === keyOf(project, oldStops) && kept.layout.map === projectMap(project).map ? kept : undefined;
 
 /** The city a design runs on and its decoded map; throws for a design that is not on a real map. */
 export function projectMap(project: Society): { city: City; map: CityMap } {
@@ -101,17 +90,17 @@ export function projectMap(project: Society): { city: City; map: CityMap } {
   if (!city) throw Error(project.id + " is not laid out on a real city.");
   return { city, map: cityMapFor(city.id, project.mapArea) };
 }
-function laidOut(project: Society): NonNullable<typeof kept> {
-  const known = keptFor(project);
+function laidOut(project: Society, oldStops = isOldStopsProject(project.id)): NonNullable<typeof kept> {
+  const known = keptFor(project, oldStops);
   if (known) return known;
-  const { city, map } = projectMap(project), data = layOutMap(project, city, map);
-  return kept = { key: keyOf(project), data, layout: assemble(project, city, map, structuredClone(data)) };
+  const { city, map } = projectMap(project), data = layOutMap(project, city, map, oldStops);
+  return kept = { key: keyOf(project, oldStops), data, layout: assemble(project, city, map, structuredClone(data)) };
 }
 
 /** A design's layout: the one kept for it, or worked out here. */
-export const cityMapLayout = (project: Society): MapLayout => laidOut(project).layout;
+export const cityMapLayout = (project: Society, oldStops = isOldStopsProject(project.id)): MapLayout => laidOut(project, oldStops).layout;
 /** Whether this thread holds a design's layout, so building its scene lays nothing out. */
-export const cityMapLaidOut = (project: Society): boolean => !!keptFor(project);
+export const cityMapLaidOut = (project: Society, oldStops = isOldStopsProject(project.id)): boolean => !!keptFor(project, oldStops);
 const laidOutListeners = new Set<() => void>();
 /** Calls `listener` each time a worker's layout arrives; returns what stops it. */
 export function onMapLaidOut(listener: () => void): () => void {
@@ -120,31 +109,30 @@ export function onMapLaidOut(listener: () => void): () => void {
 }
 
 /** The parts of a design's layout as a worker hands them over: the layout, then the floors it takes longer to plan. */
-export function* cityMapLayoutParts(project: Society): Generator<MapLayoutPart> {
-  const { data, layout } = laidOut(project);
+export function* cityMapLayoutParts(project: Society, oldStops = isOldStopsProject(project.id)): Generator<MapLayoutPart> {
+  const { data, layout } = laidOut(project, oldStops);
   yield { layout: data };
   yield { floors: Object.fromEntries(layout.placed.flatMap(({ site, footprint }) => footprint ? [[site.place.id, footprint.plan()]] : [])) };
 }
 
 /** Keeps a part a worker worked out for a design: the layout, or its floors where nothing has planned them yet. */
-export function adoptMapLayoutPart(project: Society, part: MapLayoutPart): void {
+export function adoptMapLayoutPart(project: Society, part: MapLayoutPart, oldStops = isOldStopsProject(project.id)): void {
   if ("layout" in part) {
-    if (keptFor(project)) return;
-    // Its floors follow from the same worker: nothing plans them here meanwhile unless it must (opening a building),
-    // or they are long in coming.
+    if (keptFor(project, oldStops)) return;
     let arrived = (): void => {};
     const coming = new Promise<void>((done) => { arrived = done; setTimeout(done, FLOORS_WAIT); });
-    floorsComing = { key: keyOf(project), coming, arrived };
+    const k = keyOf(project, oldStops);
+    floorsComing = { key: k, coming, arrived };
     const { city, map } = projectMap(project);
-    kept = { key: keyOf(project), data: part.layout, layout: assemble(project, city, map, part.layout) };
+    kept = { key: k, data: part.layout, layout: assemble(project, city, map, part.layout) };
     for (const listener of laidOutListeners) listener();
     return;
   }
-  for (const { site, footprint } of keptFor(project)?.layout.placed ?? []) {
+  for (const { site, footprint } of keptFor(project, oldStops)?.layout.placed ?? []) {
     const plan = part.floors[site.place.id];
     if (plan) footprint?.adopt(plan);
   }
-  if (floorsComing?.key === keyOf(project)) {
+  if (floorsComing?.key === keyOf(project, oldStops)) {
     floorsComing.arrived();
     floorsComing = undefined;
   }
@@ -220,8 +208,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
 const greatHall = (room: StreetRoom, ancient = false): StreetRoom =>
   room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: ancient ? "Curia Hall" : "Burgerzaal", share: 3 } : room;
 
-// The heavy part: sites, doors and networks, worked out from the map.
-function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
+function layOutMap(project: Society, city: City, map: CityMap, oldStops = false): MapLayoutData {
   const { places, flats } = mapHouseholds(project, city);
   const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea,
     (place) => place.group?.mapBuilding, (place) => place.group?.mapAt);
@@ -276,14 +263,16 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const face = nearestOnRing(service?.door ?? houseDoor ?? (customRing ? entry : undefined) ?? curb.at, customRing ?? ring);
     const outward = site.cover ? -1 : 1;
     const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
-    const doorLift = !map.hasTerrain ? 0 : (landmark?.raisedDoor ? Math.max(site.building!.base, map.groundOffset(doorAt[0], doorAt[1])) : map.groundOffset(doorAt[0], doorAt[1])) + 0.06;
-    const entrance: Point3 = [doorAt[0], WALK_Y + doorLift, doorAt[1]];
+    const doorY = !map.hasTerrain ? WALK_Y
+      : landmark?.raisedDoor ? WALK_Y + Math.max(site.building!.base, map.groundOffset(doorAt[0], doorAt[1])) + 0.06
+      : groundSurfaceY(map, doorAt[0], doorAt[1]);
+    const entrance: Point3 = [doorAt[0], doorY, doorAt[1]];
     const courtyard = site.building?.rings[1];
     const stay = service?.stand ?? (place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined);
-    const lift = (at: Point2): number => (map.hasTerrain ? map.groundOffset(at[0], at[1]) + 0.06 : 0);
-    const stayLift = service ? site.building!.base + service.sill + .01 : stay ? lift(stay) : 0;
+    const groundY = (at: Point2): number => (map.hasTerrain ? groundSurfaceY(map, at[0], at[1]) : WALK_Y);
+    const stayY = service ? WALK_Y + site.building!.base + service.sill + .01 : stay ? groundY(stay) : WALK_Y;
     const spots = stay && !service ? openGroundSpots(courtyard ?? ring, stay, doorAt, PEOPLE_SCALE) : [];
-    const rest = spots.map((at): Point3 => [at[0], WALK_Y + lift(at), at[1]]);
+    const rest = spots.map((at): Point3 => [at[0], groundY(at), at[1]]);
     const ride = pinRoad(curb.at);
     if (site.building) {
       skip.push(site.building.index, ...site.building.parts ?? []);
@@ -292,7 +281,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     }
     const grid = site.building && homeSite(place) ? footprintGrid(homeShape(site.building, place.kind, face.at, map)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(rest.length && { rest }), ...(grid && { grid }) });
-    for (const unit of [place, ...flats.get(place.id)?.map(f => f.place) ?? []]) doors.push({ id: unit.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
+    for (const unit of [place, ...flats.get(place.id)?.map(f => f.place) ?? []]) doors.push({ id: unit.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3 }),
       ...(rest.length && { rest }) });
   }
 
@@ -310,8 +299,8 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     for (const hub of realTransit.hubs) if (activeHubs.has(hub.id)) pinWalk(hub.at);
     // A ferry pier is a walk terminal of its own: on a shore with no other door the pruned network still reaches it.
     for (const seed of ferrySeeds) { const pier = pinWalk(seed); if (pier) piers.push(pier.at); }
-    // Solve stop furniture and sidewalk waiting poses once here (on the worker) and pass them to the page.
-    realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE));
+    const placeDoors: Point2[] = placed.map((p) => [p.entrance[0], p.entrance[2]]);
+    realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE, oldStops, false, oldStops ? [] : placeDoors), oldStops);
   } else {
     trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
     const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];
@@ -343,8 +332,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     });
   }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
-  const gateLift = map.hasTerrain ? map.groundOffset(gateCurb.at[0], gateCurb.at[1]) + 0.06 : 0;
-  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y + gateLift, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
+  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], map.hasTerrain ? groundSurfaceY(map, gateCurb.at[0], gateCurb.at[1]) : WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const network = mapNetwork({
     id: project.id, ways, rideWays, doors, stops, piers, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }), ...(transport.drive && { driveBetweenDoors: true }),
     ...(map.hasTerrain && { elevAt: map.groundOffset }),

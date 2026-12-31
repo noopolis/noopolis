@@ -32,6 +32,8 @@ export const drawnFar = ({ far, skyline }: EyeProjection): number => Math.max(fa
 
 export interface AxisView {
   perspective?: EyeProjection | undefined;
+  /** Destination camera while a flight is underway, so map tiles warm coarse coverage ahead of arrival. */
+  headingTo?: AxisView | undefined;
   right: Vec3;
   down: Vec3;
   front: Vec3;

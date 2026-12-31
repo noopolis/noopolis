@@ -14,6 +14,9 @@ export interface SunLight {
   buildingLight?: number;
   /** Photo-calibrated daylight shade factor (0..1) active only in the Detailed look during daylight. */
   detailedShade?: number;
+  /** How far evening shade (EVENING_SHADE) has set in, 0..1, and the sky's own colour against it, for sunlit surfaces. */
+  evening?: number;
+  eveningSky?: Vec3;
   /** Unit vector toward the sun (+X east, +Y up, +Z south). */
   direction: Vec3;
   /** Unit vector used for shadow projection (elevation clamped to avoid infinite grazing shadows). */
@@ -49,6 +52,8 @@ export interface MoonLight {
   shadowStrength: number;
   illuminated: number;
   brightLimb: number;
+  /** Toward the sky's north pole, which the moon's own north stays near. */
+  north?: Vec3;
   visible: boolean;
 }
 
@@ -101,6 +106,31 @@ export const DAYLIGHT_SHADE = {
   dayAoStrength: 0.40,
   dayShadowToeBlend: 0.18,
 } as const;
+
+/** Evening shade in the Detailed look, as street photos show it under a sun 2 to 20 degrees high: walls near grey, floors a
+ * little cooler, stones and joints apart. It sets in after four o'clock with the low sun and ends with the dusk. A closed
+ * sky has none of it: that light is grey already. */
+export const EVENING_SHADE = {
+  clock: [960, 1065], lowSun: [16, 46], dusk: [1080, 1140],
+  /** White balance of open shade, and what a floor adds to it from the sky overhead. */
+  hue: [0.953, 0.983, 1.078] as Vec3,
+  floorTint: [0.95, 1.0, 1.06] as Vec3,
+  /** The brightness range (log2) over which the eye's gain fades from dark stone and joints to pale walls, and what is left of
+   * it there: a gain that goes on falling takes the stones out of a pale wall. */
+  dark: -5.2, pale: -1.5, rest: 0.4,
+  /** More stops for the darkest tones, faded over the brightness range below, so asphalt and dark brick stay readable. */
+  lift: 0.9, black: -8, dim: -3.4,
+  /** In far views, from here on a surface counts as sunlit and keeps the day's curve. Near views ask the shadow map. */
+  sunlit: [0.2, 0.34],
+  /** The dark at feet and wall foots: its strength, and its reach in map units. */
+  contact: 1, reach: 0.45,
+  /** How much wider and darker the soft spot under a person's feet gets. */
+  spot: [0.9, 0.6],
+} as const;
+
+/** The night of a lamp-lit city in the Detailed look: its own light, thrown back by the air and the walls, is near grey,
+ * and the moon hardly adds to it. A city whose air holds no such glow (city.json `air.glowLevel`) keeps the moon's blue. */
+export const CITY_NIGHT = { ambient: [0.43, 0.42, 0.41] as Vec3, blueHour: [0.36, 0.495, 0.62] as Vec3, moon: 0.15, from: 0.1, full: 0.3 } as const;
 const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const scaled = (c: Vec3, k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -199,8 +229,11 @@ export function cityLighting(
 
   // Ambient / shadow fill: deep night and blue hour stay untouched; in Detailed daylight, camera white balance
   // keeps clear shade and overcast light neutral grey instead of deep blue.
-  const nightAmbient: Vec3 = [0.36, 0.45, 0.66];
-  const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
+  const lampLit = detailed ? smoothstep(CITY_NIGHT.from, CITY_NIGHT.full, sunContext.air?.glowLevel ?? 0) : 0;
+  // The street turns grey through the whole dusk. The sky over it darkens last, when its own fall has slowed down.
+  const cityGlow = lampLit * smoothstep(2, -8, el), skyGlow = lampLit * smoothstep(-5.5, -8.5, el);
+  const nightAmbient = mix3([0.36, 0.45, 0.66], CITY_NIGHT.ambient, cityGlow);
+  const blueAmbient = mix3([0.35, 0.48, 0.79], CITY_NIGHT.blueHour, lampLit);
   const goldenShadow: Vec3 = detailed
     ? (cinematic ? DAYLIGHT_SHADE.goldenShadowCinematic : DAYLIGHT_SHADE.goldenShadowInteractive)
     : (cinematic ? [0.31, 0.39, 0.57] : [0.37, 0.43, 0.60]);
@@ -277,14 +310,14 @@ export function cityLighting(
   const moonVisible = moonUp > 0.04 && moonLit > 0.04;
   const moonPower = nightSky * moonUp * moonLit * clearness;
   const moonHue: Vec3 = [0.52, 0.58, 0.78];
-  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation));
+  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation)) * mix(1, CITY_NIGHT.moon, cityGlow);
   const moonColor: Vec3 = [
     moonHue[0] * moonPower * moonAltBoost * 0.22,
     moonHue[1] * moonPower * moonAltBoost * 0.22,
     moonHue[2] * moonPower * moonAltBoost * 0.22,
   ];
   const moonShadowStrength = moonVisible ? moonPower * 0.4 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
-  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air), { mirror, high } = sky.tones;
+  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air, skyGlow), { mirror, high } = sky.tones;
   sun.skyTint = [mirror[0], mirror[1], mirror[2]];
   const byte = (c: Vec3): Vec3 => [c[0] * 255, c[1] * 255, c[2] * 255];
   const moonAmbientLift: Vec3 = [
@@ -298,6 +331,15 @@ export function cityLighting(
     ambient[2] + moonAmbientLift[2],
   ];
   sun.ambient = ambientWithMoon;
+  const { clock, lowSun, dusk, hue } = EVENING_SHADE;
+  const evening = detailed
+    ? smoothstep(clock[0], clock[1], daylight.minute) * (1 - smoothstep(lowSun[0], lowSun[1], el)) * (1 - smoothstep(dusk[0], dusk[1], daylight.minute)) * clearness
+    : 0;
+  if (evening > 0) {
+    sun.evening = evening;
+    sun.ambient = mix3(ambientWithMoon, scaled(hue, luma(ambientWithMoon) / luma(hue)), evening);
+    sun.eveningSky = [ambientWithMoon[0] / sun.ambient[0], ambientWithMoon[1] / sun.ambient[1], ambientWithMoon[2] / sun.ambient[2]];
+  }
   const gainWithMoon: Vec3 = [
     clamp((ambientWithMoon[0] + sunColor[0] * avgSun + moonColor[0]) * exposure, 0.25, 1.15),
     clamp((ambientWithMoon[1] + sunColor[1] * avgSun + moonColor[1]) * exposure, 0.25, 1.15),
@@ -312,6 +354,7 @@ export function cityLighting(
     shadowStrength: moonShadowStrength,
     illuminated: moonLit,
     brightLimb: moonPos.brightLimb,
+    north: [0, Math.sin(sunContext.lat * Math.PI / 180), -Math.cos(sunContext.lat * Math.PI / 180)],
     visible: true,
   } : undefined;
 

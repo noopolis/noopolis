@@ -1,7 +1,7 @@
 // Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
 // delivery depots, taxi ranks, Simfile 0.2 movement_profiles (walk, car, van, taxi, tram, bike) and the cycle network onto the world.
 import {
-  openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
+  CITY_UNIT, openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
@@ -19,18 +19,18 @@ import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
-import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
+import { noteBusLines } from "./city-bus-lines.ts";
+import { kerbSpots } from "./city-parked-kerb.ts";
+import { packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
+export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
+import { buildLegacyRoadRoutes, buildRoadRoutes } from "./street-traffic-routes.ts";
+import { vehiclesByHour } from "./through-traffic.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export interface SessionTrafficRoadMeta {
-  readonly nodes: string; readonly links: string; readonly offsets?: string | undefined;
-  readonly kerbRadiusU?: number | undefined; readonly mergeTaperRatio?: number | undefined;
-  readonly signalNodes?: Readonly<Record<number, number>> | undefined;
-}
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
-  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly [number, number, number, number][];
+  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly (readonly [number, number, number, number])[];
 }
 
 export interface SessionTrafficSignalMeta {
@@ -63,7 +63,7 @@ interface LowerTrafficWorld {
 interface LowerTrafficSession {
   startMinute: number; anchors?: Record<string, string>;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>; trafficSignals?: SessionTrafficSignalMeta[];
-  trafficRoad?: SessionTrafficRoadMeta; trafficDriveSide?: "left" | "right"; trafficCycle?: SessionTrafficCycleMeta; [key: string]: unknown;
+  trafficRoad?: SessionTrafficRoadMeta; trafficDriveSide?: "left" | "right"; trafficCycle?: SessionTrafficCycleMeta; vehiclesByHour?: Record<string, number[]>; [key: string]: unknown;
 }
 
 interface TrafficLocate {
@@ -113,7 +113,7 @@ function bindMissingPlaces(world: LowerTrafficWorld, session: LowerTrafficSessio
 export function installCityRoadTraffic(
   project: Society, world: LowerTrafficWorld, session: LowerTrafficSession,
   behavior: BehaviorSettings | undefined, residentScale: number, streets?: TrafficLocate,
-  gatewayAliases?: ReadonlyMap<string, string>,
+  gatewayAliases?: ReadonlyMap<string, string>, legacy = false,
 ): boolean {
   const city = cityOfProject(project);
   // The personal transport package decides which private vehicles run and how; vans and taxis always do.
@@ -228,6 +228,11 @@ export function installCityRoadTraffic(
   const { kerbRadiusU, mergeTaperRatio } = cityRoadNorms(city.id);
   session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
+  // Through traffic does not follow what the residents choose, but a city without cars has none.
+  // Their number follows the streets one by one, not how the routes join them.
+  const { routes } = buildRoadRoutes(session.trafficRoad, plan.profile.driveSide);
+  const busy = buildLegacyRoadRoutes(session.trafficRoad, plan.profile.driveSide).routes.reduce((sum, route) => sum + route.busy, 0);
+  if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),
@@ -280,6 +285,15 @@ export function installCityRoadTraffic(
   for (const tp of plan.depots) if (registerTrafficPlace(tp) !== undefined) depotIds.push(tp.id);
   for (const tp of plan.taxiRanks) if (registerTrafficPlace(tp) !== undefined) rankIds.push(tp.id);
   if (!parkingIds.length) return false;
+  const doors = [...placeCoords, ...[...streets?.city.buildings?.values() ?? []].flatMap(({ entrance: at }): Point2[] => at && at.length > 2 ? [[at[0]!, at[2]!]] : [])];
+  // A run saved before the kerb places and street widths keeps the input it was recorded with.
+  if (legacy) delete session.trafficRoad.halves;
+  else {
+    const places = Object.values(session.trafficPlaces);
+    const busPaths = noteBusLines(map, world.services ?? {}, session.trafficRoad, plan.profile.driveSide);
+    const kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places, busPaths);
+    places.forEach((place, i) => { session.trafficPlaces![place.id] = { ...place, spots: kerbside[i]! }; });
+  }
 
   // 7. Declare Simfile 0.2 movement_profiles, access sets, policies and demand.
   const speedScale = worldUnitsPerMeter(residentScale);

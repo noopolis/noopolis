@@ -6,10 +6,12 @@ import type { Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { citySolids, type PlaceFrame, type SolidSpan } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
+import { isOldStopsProject } from "./city-stop-real.ts";
 import { homeSite } from "./city-map-home-shape.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { groundSurfaceY } from "./city-ground-level.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 import { drawAncientDoor, drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
@@ -26,14 +28,14 @@ import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBounds, StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "./street-scene.ts";
 import { furnishTransitInSteps } from "./street-transit-world.ts";
 
-export function cityMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true): StreetScene {
-  return finishSteps(cityMapSceneInSteps(project, furniture, includeDistricts, dressing, buildMesh));
+export function cityMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true, oldStops = isOldStopsProject(project.id)): StreetScene {
+  return finishSteps(cityMapSceneInSteps(project, furniture, includeDistricts, dressing, buildMesh, oldStops));
 }
 
 // The same scene in steps of a few places each, then the districts, then the transit furniture.
-export function* cityMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true):
+export function* cityMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true, oldStops = isOldStopsProject(project.id)):
   WorkSteps<StreetScene> {
-  const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project);
+  const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project, oldStops);
   const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const culledSpans: SolidSpan[] = [];
@@ -74,15 +76,16 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const at = stay ?? centre;
     const service = servicePlace(map.city,site.building,place.id);
     const staffStop = service && site.building ? pompeiiHouse(site.building)?.place?.staff : undefined;
-    const stayY = service ? shellBase + service.sill : WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
+    const stayY = service ? shellBase + service.sill : stay && map.hasTerrain ? groundSurfaceY(map, stay[0], stay[1]) : WALK_Y;
     const serviceStops = service && staffStop
       ? { stand: [service.stand[0], stayY, service.stand[1]] as Point3, staff: [staffStop[0], stayY, staffStop[1]] as Point3 }
       : undefined;
-    const openRing = !site.building && place.kind === "park" && map.city === "pompeii"
+    // A park in a house occupies its courtyard, the same ring used for its resting places.
+    const openRing = place.kind === "park" && (!site.building || !ancientCity)
       ? (place.id === "forum-pompeii"
         // Open travertine civic piazza between Capitolium steps (v = -16) and south forecourt/pedestals (v = 28..66.5).
         ? [forumPoint(-14.5, -16), forumPoint(9.5, -16), forumPoint(9.5, 28), forumPoint(-14.5, 28)]
-        : ring)
+        : site.building ? site.building.rings[1] : ring)
       : undefined;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
@@ -116,6 +119,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         culledSpans.push({
           box: [minX - pad, maxX + pad, minZ - pad, maxZ + pad],
           floor: minY - pad, ceiling: maxY + pad, first, end: building.shell.end,
+          ...(!site.building && map.hasTerrain && { hidden: true }),
           ...(place.district && { district: place.district }), ...(site.building && mapLandmark(map, site.building)?.seenFar && { skyline: true }),
         });
       }
@@ -179,7 +183,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   if (includeDistricts) city.districtFootprints = footprints;
   if (!furniture) return city;
   yield;
-  return yield* furnishTransitInSteps(city, project, dressing, realStops, legacyStops);
+  return yield* furnishTransitInSteps(city, project, dressing, realStops, legacyStops, oldStops);
 }
 
 // A place up inside a landmark (a café in a tower's sphere) is named where it is: at the middle of its guests' floor.

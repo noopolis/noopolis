@@ -1,7 +1,9 @@
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { GROUND_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { groundSurfaceY } from "../layout/city-ground-level.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { nearestOnRing } from "../layout/city-map-plane.ts";
+import { stoneFloor } from "../three/berlin-stone-models.ts";
 import { surveyStep } from "../three/city-survey.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
@@ -17,9 +19,10 @@ export function groundStreetPoses(poses: StreetPose[], map: CityMap): void {
       if (dx || dz) pose.at = [pose.at[0]! + dx, pose.at[1]!, pose.at[2]! + dz];
     }
     const [x = 0, y = 0, z = 0] = pose.at;
-    if (map.hasTerrain) {
-      const ground = WALK_Y + .08 + map.groundOffset(x, z);
-      if (y < ground - .02 || Math.abs(y - WALK_Y) < .08) pose.at = [x, Math.max(y, ground), z];
+    if (map.hasTerrain && !pose.vehicleId && !pose["onboard"] && pose.posture !== "seated") {
+      const ground = groundSurfaceY(map, x, z);
+      // Keep stationary people on raised porches, stages or counters (>0.35 u above the drawn street).
+      if (pose.moving || y - ground <= 0.35) pose.at = [x, ground, z];
     }
     if (pose.mode !== "walk" || !pose.moving || pose.vehicleId || pose["onboard"]) continue;
     const radius = .43 * (pose.scale ?? 1);
@@ -36,8 +39,14 @@ export function groundStreetPoses(poses: StreetPose[], map: CityMap): void {
         point = [edge.at[0] + nx * radius, edge.at[1] + nz * radius];
       }
       if (point[0] === x && point[1] === z) continue;
-      pose.at = [point[0], pose.at[1]!, point[1]];
+      pose.at = [point[0], map.hasTerrain ? groundSurfaceY(map, point[0], point[1]) : pose.at[1]!, point[1]];
       break;
     }
+  }
+  // Whoever crosses a stone landmark's porch or stairs stands on them, not in them.
+  if (map.city === "berlin") for (const pose of poses) {
+    if (pose.offstage || pose.inside || !pose.at || pose["placed"] === true || pose.vehicleId || pose["onboard"]) continue;
+    const [x = 0, y = 0, z = 0] = pose.at, floor = stoneFloor(map.city, [x, z]);
+    if (floor) pose.at = [x, y + floor, z];
   }
 }
