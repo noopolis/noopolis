@@ -3,7 +3,7 @@ import { test, vi } from "vitest";
 import { readDesign, validateSociety, writeDesign } from "@noopolis/model";
 import { projectFromTemplate, registryDocument, registryTemplate } from "../../../../simulation/catalog/index.ts";
 import { realHome, setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
-import { eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { streetLive } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -11,6 +11,35 @@ import { coupleFlat } from "./street-home-range.ts";
 import { linenView } from "./street-linen-view.ts";
 import { streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+
+test("looking into a flat cannot pull a mind-controlled cook back to make a bed", async ({ onTestFinished }) => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city, home = city.places.get("home-mara-julian");
+  assert.ok(home && home.floor !== undefined);
+  const schedule = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const { beds, fixtures } = floorInWorld(home.building, home.floor);
+  const bed = beds[0];
+  assert.ok(bed);
+  const cut: StreetCut = { layers: [], inside: { index: home.floor, beds, fixtures } };
+  const camera = eyeCamera(bed.at, 0, .45, 54, 640, 480), observer = streetLinen(project, schedule);
+  const frame = { localMinute: 455, tickSeconds: 60, renderTick: 35 } as NormalizedLiveFrame;
+  onTestFinished(() => { clearMindHomeSpots(); setRenderLook("current"); });
+  setRenderLook("detailed");
+  observer.open(cut, camera, frame);
+  assert.equal(observer.housePhase(home.id, 455, "mara"), "linen");
+  noteMindControlled(["mara", "julian"]);
+  noteMindHomeAction("mara", home.id, "kitchen", "kettle", "boil water");
+  observer.open(cut, camera, frame);
+  assert.equal(observer.housePhase(home.id, 455, "mara"), "kitchen");
+  assert.equal(observer.houseSpot(home.id, "mara", 455)?.room, "kitchen");
+  assert.notEqual(observer.housePhase(home.id, 455, "julian"), "linen");
+  assert.notEqual(cut.flat?.beds[0]?.stage, "making");
+  noteMindControlled(["mara"]);
+  observer.open(cut, camera, frame);
+  assert.equal(observer.housePhase(home.id, 455, "julian"), "linen");
+  assert.equal(observer.housePhase(home.id, 455, "mara"), "kitchen");
+});
 
 test("the couple share one clock, keeper and basket across visits, observers and looks", async () => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));

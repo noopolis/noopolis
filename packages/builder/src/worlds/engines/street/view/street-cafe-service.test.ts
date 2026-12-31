@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, type Person, type Society } from "@noopolis/model";
-import type { Anchor, IndoorFoot, Placed, Point3 } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, type Anchor, type IndoorFoot, type Placed, type Point3 } from "../../../shared/layout/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { counterCafes, createCafeServices } from "./street-cafe-service.ts";
 
@@ -47,6 +47,29 @@ test("only a cafe with a stationary maker and a walking runner runs a counter se
   assert.deepEqual(counterCafes(society(crew)), [{ place: "cafe", maker: "crema", runner: "max" }]);
   assert.deepEqual(counterCafes(society([person("kiosk", ["desk"], { stationary: true }), person("clerk", ["desk"])])), [], "a desk is no cafe");
   assert.deepEqual(counterCafes(society([crew[0]!, crew[2]!])), [], "nobody walks the room");
+});
+
+test("a mind directs its own shift and a seated mind does not automatically order coffee", ({ onTestFinished }) => {
+  onTestFinished(() => { clearMindHomeSpots(); });
+  const ids = crew.map(p => p.id), agents = ids.map(id => ({ id, place: "cafe" }));
+  const service = createCafeServices(society(crew));
+  for (const id of ["crema", "max"]) {
+    noteMindControlled([id]);
+    const body = ids.map(pose);
+    const props = service.frame(agents, body, 0, locate);
+    assert.deepEqual(body, ids.map(pose), "no scripted shift when " + id + " is making their own choices");
+    assert.ok(props.every(p => p.vehicleModel === "till"));
+  }
+  noteMindControlled([]);
+  service.frame(agents, ids.map(pose), 1, locate);
+  noteMindControlled(["gus"]);
+  for (let second = 2; second <= 90; second++) {
+    const body = ids.map(pose);
+    const props = service.frame(agents, body, second, locate);
+    assert.ok(props.every(p => p.vehicleModel === "till"));
+    assert.equal(body.find(p => p.id === "crema")?.["task"], 0);
+    assert.ok(!body.find(p => p.id === "max")?.tray);
+  }
 });
 
 test("the maker never leaves its post while it makes the drink, and the runner carries it to the table", () => {

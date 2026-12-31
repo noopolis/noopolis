@@ -1,7 +1,7 @@
 import { simulationSource, type SimWorld, type Society } from "@noopolis/model";
 import { parse } from "yaml";
 import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
-import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
+import { isMindControlled, linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
 import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
@@ -68,13 +68,15 @@ export function streetLinen(project: Society, schedule: Schedule) {
     const residents = realHome(project, cut.id);
     near = nearHome(cut, camera, lockdown || residents, near);
     const preload = near || preloadHome(cut, camera, lockdown || residents);
-    const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);
+    // A view can suggest a chore only to a scheduled resident. A mind already has its own activity.
+    const available = (bed: PlacedBed) => !isMindControlled(bed.id) && (!interior || interior.some(p => p.id === bed.id));
     const states = plans.map(plan => {
       const state = linenAt(plan, minute);
-      if (plan.habit === "leave") return state;
+      if (plan.habit === "leave" || state.stage === "sleep") return state;
+      if (plan.berths.every(bed => isMindControlled(bed.id))) return linenAt({ ...plan, habit: "leave" }, minute);
       // The usual keeper may have left for work. Only a resident of this
       // bed still in the room can move its sheet.
-      const keeper = present(plan.keeper) ? plan.keeper : plan.berths.find(present);
+      const keeper = available(plan.keeper) ? plan.keeper : plan.berths.find(available);
       if (near && keeper) hands.set(keeper.id, plan);
       if (state.stage !== "making" && state.stage !== "stripping" && state.stage !== "fresh") return state;
       if (!keeper) return linenAt(plan, (state.stage === "fresh" ? plan.replace : plan.start) - .1);
@@ -91,7 +93,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
 
   const chore = (id: string, minute?: number): LinenPlan | undefined => {
     const plan = hands.get(id);
-    if (!plan || minute === undefined) return;
+    if (!plan || minute === undefined || isMindControlled(id)) return;
     // Remain by the bed for the last pat, before starting the next walk.
     const end = (plan.habit === "wash" && minute >= plan.replace ? plan.replace : plan.start) + LINEN_MINUTES;
     if (minute >= end && minute < end + .1) return plan;
@@ -129,7 +131,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
     // chore must use the same standing anchor as the walk to the mattress.
     place(pose: StreetPose, minute?: number): StreetPose {
       const home = homes.get(pose.id);
-      if (!home || minute === undefined) return pose;
+      if (!home || minute === undefined || isMindControlled(pose.id)) return pose;
       let spot: HouseRoutineSpot | undefined;
       if (chore(pose.id, minute)) spot = houseSpot(home, pose.id, minute);
       else if (lockdown && pose.moving && pose.at) {
@@ -140,7 +142,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (!spot) return pose;
       const placed: StreetPose = { ...pose, ...spot, moving: false, seated: false };
       if (spot.rest?.act === "linen") delete placed["activity"];
-    delete placed.sit;
+      delete placed.sit;
       delete placed.bed;
       return placed;
     },
