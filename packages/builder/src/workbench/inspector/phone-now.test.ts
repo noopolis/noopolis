@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { phoneRoom, teamFields, type Person, type Society } from "@noopolis/model";
-import { phoneActivity, phoneScreen } from "../../worlds/contract/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot, phoneActivity, phoneScreen } from "../../worlds/contract/index.ts";
 import { chatMessages, noteMessage, setReplayTick } from "../shared/index.ts";
 import { povMoment, recordLiveFrame, resetAgentPov, showProfileReplay } from "./agent-pov.ts";
 import { phoneNow } from "./phone-now.ts";
@@ -56,4 +56,23 @@ test("without a running world the phone sits in a pocket at the session's start"
   const idle = now(mara);
   assert.equal(idle.live, false);
   assert.equal(idle.screen.hold, "pocket");
+});
+
+test("replay keeps messages but cannot borrow a later room or a timetable for an autonomous phone", () => {
+  resetAgentPov();
+  const morning = frame(60, 9 * 60);
+  noteMindControlled(["ada"]);
+  noteMindHomeSpot("ada", "flat", "kitchen");
+  try {
+    recordLiveFrame(morning, society, { places: {}, settings: {} });
+    assert.equal(now(ada).screen.activity, "kitchen");
+    assert.ok(now(ada).inboxOnly);
+    assert.equal(now(mara).inboxOnly, false);
+    noteMindHomeSpot("ada", "flat", "bedroom");
+    showProfileReplay(morning);
+    assert.equal(now(ada).screen.activity, undefined);
+    clearMindHomeSpots();
+    assert.equal(now(ada).screen.activity, undefined);
+    assert.ok(now(ada).inboxOnly);
+  } finally { showProfileReplay(null); clearMindHomeSpots(); resetAgentPov(); }
 });

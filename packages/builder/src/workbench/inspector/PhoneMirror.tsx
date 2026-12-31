@@ -12,6 +12,7 @@ const HOLDS: Readonly<Record<PhoneScreen["hold"], string>> = { hand: "In hand", 
 
 /** What the person does with the phone, in a line. */
 export function phoneLine(now: PhoneNow): string {
+  if (now.inboxOnly) return "Phone use unknown";
   const { screen, inbox } = now, room = inbox.rooms.find((r) => r.id === screen.room);
   if (screen.hold === "ear") return "On a call with " + (room?.name ?? "someone");
   if (screen.hold === "show") return "Showing a meme";
@@ -80,19 +81,21 @@ function Call({ inbox, screen }: { inbox: MoltnetInbox; screen: PhoneScreen }): 
 
 export function PhoneMirror({ society, person, now }: { society: Society; person: Person; now: PhoneNow }): React.JSX.Element {
   const { screen, inbox } = now;
+  const hold = now.inboxOnly ? "unknown" : screen.hold;
   return (
-    <figure className="phone-mirror" aria-label={person.name + "'s phone screen"} data-screen={screenPictureKey(screen)} data-view={screen.view}
-      data-hold={screen.hold} data-room={screen.room ?? ""} data-tick={now.tick} data-minute={Math.floor(now.minute)}>
+    <figure className="phone-mirror" aria-label={person.name + (now.inboxOnly ? "'s inbox preview" : "'s phone screen")}
+      data-screen={now.inboxOnly ? undefined : screenPictureKey(screen)} data-view={now.inboxOnly ? "chats" : screen.view}
+      data-hold={hold} data-room={now.inboxOnly ? "" : screen.room ?? ""} data-tick={now.tick} data-minute={Math.floor(now.minute)}>
       <div className="phone-frame">
         <div className="phone-status"><span>{clock(now.minute)}</span><MoltnetMark label={screen.view !== "call"} /></div>
         <div className="phone-screen">
-          {screen.view === "call" ? <Call inbox={inbox} screen={screen} />
+          {now.inboxOnly ? <Chats s={society} inbox={inbox} /> : screen.view === "call" ? <Call inbox={inbox} screen={screen} />
             : screen.view === "agora" ? <Post s={society} inbox={inbox} screen={screen} />
               : screen.view === "thread" && screen.room ? <Thread s={society} inbox={inbox} room={screen.room} self={person.id} />
                 : <Chats s={society} inbox={inbox} />}
         </div>
       </div>
-      <figcaption><span className="phone-hold" data-hold={screen.hold}>{HOLDS[screen.hold]}</span>{phoneLine(now)}</figcaption>
+      <figcaption><span className="phone-hold" data-hold={hold}>{now.inboxOnly ? "Inbox preview" : HOLDS[screen.hold]}</span>{phoneLine(now)}</figcaption>
       <PhoneBulletins society={society} person={person} />
     </figure>
   );

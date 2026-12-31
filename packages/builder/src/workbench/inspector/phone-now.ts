@@ -2,19 +2,22 @@
 // replay's tick) and everything on their Moltnet then. The screen comes from the same reading the street view draws
 // the phone in a hand with (phone-screen.ts); the messages are their seeded day plus the run's own, cut at the tick.
 import * as React from "react";
-import { phoneInbox, type ChatMessage, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
-import { phoneActivity, phoneScreen, type PhoneScreen } from "../../worlds/contract/index.ts";
+import { agentBody, phoneInbox, type ChatMessage, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
+import { isMindControlled, phoneActivity, phoneScreen, type PhoneScreen } from "../../worlds/contract/index.ts";
 import { chatMessages, onChat, onLiveFrame, onReplayTick } from "../shared/index.ts";
 import { povMoment, subscribeAgentPov } from "./agent-pov.ts";
 
-export interface PhoneNow { live: boolean; replaying: boolean; tick: number; minute: number; screen: PhoneScreen; inbox: MoltnetInbox }
+export interface PhoneNow { inboxOnly?: boolean; live: boolean; replaying: boolean; tick: number; minute: number; screen: PhoneScreen; inbox: MoltnetInbox }
 type Moment = ReturnType<typeof povMoment>;
 
 /** The phone at `moment`, given the run's messages up to it. */
 export function phoneNow(s: Society, person: Person, moment: Moment, chat: readonly ChatMessage[]): PhoneNow {
   const where = moment.agent, still = where?.place !== undefined && !where.offstage;
-  const activity = moment.live && still ? phoneActivity(s, person.id, where.place?.split("/")[0], moment.minute) : undefined;
-  return { live: moment.live, replaying: moment.replaying, tick: moment.tick, minute: moment.minute,
+  // Historical frames do not contain the autonomous phone pose. Never
+  // borrow a current room or a scheduled call to fill that gap.
+  const inboxOnly = moment.live && (isMindControlled(person.id) || (moment.replaying && agentBody(s, person) === "llm"));
+  const activity = moment.live && still && !(inboxOnly && moment.replaying) ? phoneActivity(s, person.id, where.place?.split("/")[0], moment.minute) : undefined;
+  return { inboxOnly, live: moment.live, replaying: moment.replaying, tick: moment.tick, minute: moment.minute,
     screen: phoneScreen(s, person, activity, moment.minute), inbox: phoneInbox(s, person, moment.minute, chat) };
 }
 

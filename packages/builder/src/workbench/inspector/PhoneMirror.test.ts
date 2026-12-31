@@ -32,3 +32,15 @@ test("the tab draws the very screen the phone in the hand is painted from, view 
   }
   assert.deepEqual([...seen].sort(), ["agora", "call", "chats", "thread"]);
 });
+
+test("a missing phone pose shows the inbox without attributing a call or pocket to the person", () => {
+  const who = s.people[0];
+  assert.ok(who);
+  const screen = phoneScreen(s, who, "call", 650);
+  assert.equal(screen.hold, "ear");
+  const now = { inboxOnly: true, live: true, replaying: true, tick: 6, minute: 650, screen, inbox: phoneInbox(s, who, 650) };
+  const html = renderToStaticMarkup(createElement(PhoneMirror, { society: s, person: who, now }));
+  assert.match(html, /data-hold="unknown"/u);
+  assert.match(html, /Inbox preview/u);
+  assert.doesNotMatch(html, /On a call|in a pocket|At the ear|data-screen=|phone-call/iu);
+});

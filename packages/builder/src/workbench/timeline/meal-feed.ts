@@ -1,7 +1,8 @@
-// Home meals in the Feed: when a household's breakfast or dinner starts (home-meals.ts), the people at home then sit
-// down together in the kitchen, whatever body they run on. A household with nobody home says nothing.
+// Only the scheduled routine seats people for a meal. Autonomous diners
+// report what they do through their actions, even in a mixed household.
 import * as React from "react";
 import { householdMeals, type HouseholdMeals, type Society } from "@noopolis/model";
+import { isMindControlled } from "../../worlds/contract/index.ts";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, type FeedPart } from "../shared/index.ts";
 import { joined } from "./civic-feed-parts.ts";
@@ -25,7 +26,7 @@ export function createMealFeed() {
       for (const meal of [breakfast, dinner]) {
         const key = day + "/" + home + "/" + meal.kind;
         if (minute < meal.start || minute >= meal.end || told.has(key)) continue;
-        const atHome = agents.filter((agent) => !agent.moving && agent.place?.split("/")[0] === home);
+        const atHome = agents.filter((agent) => !agent.moving && !isMindControlled(agent.id) && agent.place?.split("/")[0] === home);
         if (!atHome.length) continue;
         told.add(key);
         const names = atHome.map((agent) => resolver.resolveActor(agent.id) ?? agent.id);

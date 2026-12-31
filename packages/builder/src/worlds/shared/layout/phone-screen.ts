@@ -1,8 +1,9 @@
 // What is on a person's phone at a minute: whether it is in their hand, at their ear, held out to show someone or in a
 // pocket, and which part of Moltnet it shows (the chats, one thread, a post in the Agora or a call). It is worked out from what
 // the person does at home (home-day.ts, the same reading the street view acts on) and their seeded Moltnet, so the
-// phone drawn in a hand and the sidebar's Phone tab read one state. Pure: the same person and minute give one screen.
+// phone drawn in a hand and the sidebar's Phone tab read one state. Autonomous residents have no scripted calls.
 import { cardOf, householdMeals, phoneInbox, seededDraw, type AgoraCard, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
+import { isMindControlled, mindSleepOverride, observedHomeRoom } from "./mind-home-spots.ts";
 import { cityPlaces } from "./city-layout.ts";
 import { homeActivity, type HomeActivity } from "./house-routines.ts";
 import { cardLight } from "./moltnet-card.ts";
@@ -44,6 +45,7 @@ export function phoneActivity(s: Society, personId: string, place: string | unde
   if (!byId) places.set(s, byId = cityPlaces(s).places);
   const site = byId.get(place);
   if (site?.kind !== "house" || !site.members.some((p) => p.id === personId)) return undefined;
+  if (isMindControlled(personId)) return mindSleepOverride(personId) ? "sleep" : observedHomeRoom(personId, place);
   let byHome = meals.get(s);
   if (!byHome) meals.set(s, byHome = householdMeals(s));
   return homeActivity(site, personId, minute, byHome.get(place), s.teams.find((t) => t.id === place)?.homeDay?.moments ?? []);

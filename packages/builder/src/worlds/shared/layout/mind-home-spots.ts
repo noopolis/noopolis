@@ -120,6 +120,12 @@ export function clearMindHomeSpots(agent?: string): void {
   }
 }
 
+// Inspecting a frame must not clear a newer spot or a task in progress.
+export function observedHomeRoom(agent: string, place: string) {
+  const entry = homeSpots.get(agent);
+  return entry?.place === place ? entry.room : undefined;
+}
+
 /** The agent's active LLM-chosen room inside home `place`, clearing stale entries once the agent leaves home. */
 export function mindHomeRoom(agent: string, place: string | undefined): MindHouseRoom | undefined {
   const entry = homeSpots.get(agent);
