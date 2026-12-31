@@ -1,18 +1,10 @@
-import type { BehaviorTrace, BodyRecord } from "./behavior-types.ts";
+import type { BehaviorTrace, BodyRecord, WalkingPair } from "./behavior-types.ts";
 import { outsideEncounter, walkingPoint } from "./passing-hearing.ts";
 import { tripIndex, type TripRow } from "./trip-results.ts";
 
 type Raw = Record<string, unknown>;
 type Leg = { trip: TripRow; to: string };
 type Start = { tick: number; agent: string; leg?: Leg };
-export interface WalkingPair {
-  agent: string; peer: string;
-  /** Event numbers of the two submitted requests, in actor order. */
-  first: number; next: number;
-  firstTick: number; lastTick: number; firstOutsideTick: number | null;
-  overlap: number; measured: number; outside: number;
-  minM: number | null; maxM: number | null; longestOutsideFrames: number;
-}
 
 /** Only two confirmed walks to the same destination can create a sample. Refusals
  * preserve the old trip. Ambiguous changes end attribution until a new

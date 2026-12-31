@@ -1,5 +1,4 @@
-import type { ActionEvent, BehaviorTrace } from "./behavior-types.ts";
-import type { HandlingStep } from "./handling-rounds.ts";
+import type { ActionEvent, BehaviorTrace, HandlingStep } from "./behavior-types.ts";
 
 // A later response can read the very same display after the clock advances.
 // Compare consecutive commands from one decision. Keep the amounts private.

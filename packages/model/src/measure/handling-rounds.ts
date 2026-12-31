@@ -1,13 +1,7 @@
-import type { BehaviorTrace } from "./behavior-types.ts";
+import type { BehaviorTrace, HandlingMoment, HandlingStep } from "./behavior-types.ts";
 import type { MeasureWorldEvent } from "./measure-types.ts";
 
-type Moment = { seq: number; t: number; clock: string; agent: string };
-type Kind = "take" | "hand" | "leave-item" | "balance" | "transfer";
-
-export type HandlingStep = Moment & {
-  kind: Kind; tick: number; session: number; wake: number | null;
-  round: number | null; command: number; item: string;
-};
+type Kind = HandlingStep["kind"];
 
 function effect(e: MeasureWorldEvent): Kind | undefined {
   if (e.kind === "hand" || e.kind === "take" || e.kind === "leave-item" || e.kind === "balance") return e.kind;
@@ -32,7 +26,7 @@ export function handlingIndex() {
   const wakes = new Map<string, number>();
   let session = 0, previous = -1;
 
-  function observe(e: MeasureWorldEvent, m: Moment) {
+  function observe(e: MeasureWorldEvent, m: HandlingMoment) {
     const { agent, seq } = m;
     const tick = typeof e.tick === "number" && Number.isSafeInteger(e.tick) && e.tick >= 0 ? e.tick : undefined;
     if (e.kind === "session" || (tick !== undefined && tick < previous)) {

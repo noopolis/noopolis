@@ -1,9 +1,24 @@
-import type { HandlingStep } from "./handling-rounds.ts";
 import type { BedRise } from "./bed-rises.ts";
-import type { WalkingPair } from "./walking-pairs.ts";
 import type { TripRow } from "./trip-results.ts";
 import type { CounterNotice } from "../bundles/counter-notice.ts";
 import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
+
+export type HandlingMoment = { seq: number; t: number; clock: string; agent: string };
+type HandlingKind = "take" | "hand" | "leave-item" | "balance" | "transfer";
+
+export type HandlingStep = HandlingMoment & {
+  kind: HandlingKind; tick: number; session: number; wake: number | null;
+  round: number | null; command: number; item: string;
+};
+
+export interface WalkingPair {
+  agent: string; peer: string;
+  /** Event numbers of the two submitted requests, in actor order. */
+  first: number; next: number;
+  firstTick: number; lastTick: number; firstOutsideTick: number | null;
+  overlap: number; measured: number; outside: number;
+  minM: number | null; maxM: number | null; longestOutsideFrames: number;
+}
 
 export interface BodySpan {
   zone?: string;
