@@ -247,7 +247,7 @@ Both full readings preferred V98. Both speech readings preferred V97. All four h
 
 Each had one refusal and one spoken line without a recorded listener. All responses were present. Repeating reconstruction twice through 284 frames recovered 472 events and 97 commands for V97, 445 and 89 for V98. Each stops before a private reflection.
 
-The old handling count reported zero extra effects in one second in all three. It covered 51, 57 and 44 confirmed effects respectively. It missed that the shelf return and the next pickup at 284 came from separate responses inside a single second.
+The old handling count reported zero extra effects in one second in all three. It covered 51, 57 and 44 confirmed effects respectively. It missed that the shelf return and the next pickup at 284 came from separate responses inside a single second. [The audit](../packages/model/src/measure/handling-rounds.ts) now includes shelf pickups and returns. On the same recordings it confirms 52, 62 and 50 effects, with one extra effect in V98 at 284 and none in the other two. The controller now gives [each shelf action its own second](../packages/builder/scripts/society-handling-pace.test.ts). No recording has been made with that change yet.
 
 ### How many things can someone be holding out?
 
@@ -259,7 +259,7 @@ V99 assumes a resident can extend two distinct objects at once. The same object 
 
 ### Still to test
 
-Compare V98 (`0710b0a5a`) with V99 (`bafd1415e`) on case 06 before changing how the options are described. Inspect both participants' views, completed transfers, repeated activity, and what actually followed their spoken commitments. Include shelf returns and selections in the handling audit. Neither a pause between two commands nor the disappearance of an offer establishes better conversation.
+Compare V98 (`0710b0a5a`) with V99 (`bafd1415e`) on case 06 before changing how the options are described. Inspect both participants' views, completed transfers, repeated activity, and what actually followed their spoken commitments. Neither a pause between two commands nor the disappearance of an offer establishes better conversation.
 
 Separately compare the same 220 distinct requests containing an offer option using the existing hand command and three explicit commands for an offer, a deposit or a return. Keep the available item and destination pairs, history and sampling fixed. Alternate presentation order within opening decisions and follow-ups. Exclude a pair from attribution if its control fails to reproduce. Report such misses and invalid replies. Check for losses of speech that someone heard, completed handoffs and new personal payments. Only the original choices have actual outcomes.
 

@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { structuredActionSeed } from "./society-action-format.ts";
 import { startSociety, WORLD_RECORD } from "./society-mind.ts";
-import { buildBehaviorTrace } from "@noopolis/model";
+import { auditBehavior, buildBehaviorTrace } from "@noopolis/model";
+import type { AgentMindSpec } from "./society-bodies.ts";
 import { inFlight } from "./society-talk-bridge.ts";
 import { bodyTurns, completedHandling, paceHandling } from "./society-handling-pace.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
@@ -16,7 +17,7 @@ function home() {
   const act = (kind: string, ok = true, extra?: string) => {
     const start = world.record.length;
     if (ok) world.log(kind, { agent, ...(kind === "bank" && { to: "person", party: "a", action: "transfer 10 to Paul" }) });
-    const verb = kind === "take" ? "take" : kind === "hand" || kind === "leave-item" ? "hand" : "use";
+    const verb = kind === "take" || kind === "pick" ? "take" : kind === "hand" || kind === "leave-item" || kind === "return-item" ? "hand" : "use";
     world.log("verb", { agent, verb, ok, round: 1 });
     if (extra) world.log(extra, { agent });
     autonomy.recordTurn(agent, view.simTimeSec ?? 0, world.record.slice(start), undefined, false);
@@ -72,7 +73,7 @@ it("discards a pending continuation on stop or rewind and releases a failed turn
 });
 
 it("does not add an extra decision after a completed action", () => {
-  for (const kind of ["hand", "take", "leave-item", "bank", "balance"]) {
+  for (const kind of ["hand", "take", "leave-item", "pick", "return-item", "bank", "balance"]) {
     const { act, ready } = home();
     act(kind);
     expect(ready(4)).toBeUndefined();
@@ -132,42 +133,66 @@ it("keeps failed attempts and delayed receipts out of the completion signal", ()
   expect(completedHandling(world.record.filter(e => e.agent === agent))).toBe(false);
 });
 
-it("preserves the same decision and request numbers while putting down a book and picking it back up", async () => {
+type Call = { name: string; arguments: Record<string, string> };
+type Place = Parameters<typeof startSociety>[1]["places"][number];
+
+/** Runs one resident on a clock of one second per tick, answering each model request with the next call. */
+async function live(calls: readonly Call[], place: string, places: Place[], items: NonNullable<AgentMindSpec["items"]>) {
   const seeds: number[] = [];
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     seeds.push((JSON.parse(String(init.body)) as { seed: number }).seed);
-    const content = JSON.stringify(seeds.length === 1
-      ? { name: "hand", arguments: { item: "book", to: "here" } }
-      : { name: "take", arguments: { item: "book" } });
+    const content = JSON.stringify(calls[Math.min(seeds.length, calls.length) - 1]);
     return Response.json({ choices: [{ message: { role: "assistant", content } }] });
   });
   const memory = { ...mind, openBrowserMemory: (opts: Parameters<typeof mind.openBrowserMemory>[0]) =>
     mind.openBrowserMemory({ ...opts, ledger: "memory" }) };
   try {
     const run = await startSociety(memory, {
-      agents: [{ id: "p", name: "Pat", body: "llm", rules: "deterministic", voice: false, home: "flat", day: [{ at: 540, to: "shop" }],
-        items: [{ id: "book", label: "book", kind: "tool", count: 1 }] }],
-      places: [{ id: "flat", name: "Home", kind: "home" }, { id: "shop", name: "Market", kind: "shop" }],
+      agents: [{ id: "p", name: "Pat", body: "llm", rules: "deterministic", voice: false, home: "flat", day: [{ at: 540, to: "shop" }], items }],
+      places,
       models: { p: { source: "endpoint", ref: "test", provider: "local", model: "test", baseUrl: "https://example.invalid",
         key: "", structuredActions: { seed: "case" } } },
       narrator: null, local: null, seed: "case", beatMs: 0, post() {},
     });
     try {
-      for (let tick = 0; tick < 60 && seeds.length < 2; tick++) {
-        run.observe({ time: "09:00", minute: 540, day: 0, tick, simTimeSec: 32400 + tick, agents: [{ id: "p", place: "flat", moving: false }] });
+      for (let tick = 0; tick < 600 && seeds.length < calls.length; tick++) {
+        run.observe({ time: "09:00", minute: 540, day: 0, tick, simTimeSec: 32400 + tick, simSecondsPerTick: 1, agents: [{ id: "p", place, moving: false }] });
         if (tick) run.step();
         await run.idle();
       }
       await run.idle(true);
       const log = (await run.files()).find(f => f.path === WORLD_RECORD)?.text ?? "";
-      const rows = log.trim().split("\n").map(line => JSON.parse(line) as { kind: string; tick: number; round: number });
-      const acts = rows.filter(e => e.kind === "verb");
-      expect(acts).toMatchObject([{ verb: "hand", ok: true }, { verb: "take", ok: true }]);
-      expect(rows.filter(e => e.kind === "wake")).toHaveLength(1);
-      expect(rows.filter(e => e.kind === "decided")).toHaveLength(1);
-      expect(acts[1]?.tick).toBe((acts[0]?.tick ?? Infinity) + 1);
-      expect(acts.map(e => structuredActionSeed("case/p", e.round))).toEqual(seeds);
-      expect(acts.map(e => run.holding("p", e.tick)?.holding.items.some(i => i.label === "book"))).toEqual([false, true]);
+      const rows = log.trim().split("\n").map(line => JSON.parse(line) as { kind: string; tick: number; round: number; item?: string });
+      const holds = (label: string) => rows.filter(e => e.kind === "verb").map(e => run.holding("p", e.tick)?.holding.items.some(i => i.label === label));
+      return { rows, seeds, holds };
     } finally { run.stop(); }
   } finally { vi.unstubAllGlobals(); }
+}
+const flat: Place = { id: "flat", name: "Home", kind: "home" };
+
+it("preserves the same decision and request numbers while putting down a book and picking it back up", async () => {
+  const { rows, seeds, holds } = await live([{ name: "hand", arguments: { item: "book", to: "here" } }, { name: "take", arguments: { item: "book" } }],
+    "flat", [flat, { id: "shop", name: "Market", kind: "shop" }], [{ id: "book", label: "book", kind: "tool", count: 1 }]);
+  const acts = rows.filter(e => e.kind === "verb");
+  expect(acts).toMatchObject([{ verb: "hand", ok: true }, { verb: "take", ok: true }]);
+  expect(rows.filter(e => e.kind === "wake")).toHaveLength(1);
+  expect(rows.filter(e => e.kind === "decided")).toHaveLength(1);
+  expect(acts[1]?.tick).toBe((acts[0]?.tick ?? Infinity) + 1);
+  expect(acts.map(e => structuredActionSeed("case/p", e.round))).toEqual(seeds);
+  expect(holds("book")).toEqual([false, true]);
+}, 30_000);
+
+it("takes a second to swap one carton for another at the shelf", async () => {
+  const milk = "La Serenísima whole milk", other = "Día house milk";
+  const { rows } = await live([
+    // Walking leaves only talk or wait. Taking a product ends a decision, so the swap is the next one.
+    { name: "go", arguments: { to: "dairy cold case" } }, { name: "wait", arguments: {} }, { name: "take", arguments: { item: milk } },
+    { name: "hand", arguments: { item: milk, to: "shelf" } }, { name: "take", arguments: { item: other } },
+  ], "shop", [flat, { id: "shop", name: "Market", kind: "shop", label: "grocery" }], []);
+  const shelf = rows.filter(e => e.kind === "pick" || e.kind === "return-item");
+  expect(shelf).toMatchObject([{ kind: "pick", item: milk }, { kind: "return-item", item: milk }, { kind: "pick", item: other }]);
+  expect(shelf[2]?.tick).toBe((shelf[1]?.tick ?? Infinity) + 1);
+  expect(rows.slice(rows.findIndex(e => e.kind === "return-item")).filter(e => e.kind === "wake")).toEqual([]);
+  const { summary } = auditBehavior(buildBehaviorTrace({ worldEvents: rows, simSecondsPerTick: 1 })).actions.handlingRounds;
+  expect(summary).toMatchObject({ confirmed: 3, multiple: 0 });
 }, 30_000);

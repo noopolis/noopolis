@@ -4,7 +4,7 @@ import type { World, WorldEntry } from "./society-world.ts";
 export { bodyTurns } from "./society-body-turns.ts";
 
 function handled(e: WorldEntry) {
-  return e.kind === "hand" || e.kind === "leave-item" || e.kind === "take" || e.kind === "balance"
+  return e.kind === "hand" || e.kind === "leave-item" || e.kind === "take" || e.kind === "pick" || e.kind === "return-item" || e.kind === "balance"
     || e.kind === "bank" && e.to === "person" && typeof e.action === "string" && /^transfer\s/iu.test(e.action);
 }
 
@@ -16,8 +16,9 @@ export function completedHandling(own: readonly WorldEntry[]) {
     if (handled(e)) effect = e;
     if (e.kind !== "verb") continue;
     if (effect && e.ok === true && e.tick === effect.tick) {
-      const expected = effect.kind === "take" ? "take" : effect.kind === "hand" || effect.kind === "leave-item" ? "hand" : "use";
-      if (e.verb === expected) return true;
+      const expected = effect.kind === "take" ? ["take"] : effect.kind === "pick" ? ["take", "use"]
+        : effect.kind === "hand" || effect.kind === "leave-item" || effect.kind === "return-item" ? ["hand"] : ["use"];
+      if (typeof e.verb === "string" && expected.includes(e.verb)) return true;
     }
     effect = undefined;
   }
