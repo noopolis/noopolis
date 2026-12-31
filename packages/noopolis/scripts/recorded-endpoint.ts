@@ -89,7 +89,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
     head.release();
     if (next < order.length && order[next]?.tick === current?.tick) {
       timer = setTimeout(() => { timer = undefined; advance(); }, 125);
-    } else if (queued.size) queueMicrotask(advance);
+    } else if (queued.size) setImmediate(advance);
   }
 
   function response(c: Command) {
@@ -106,7 +106,9 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
             message: { role: "assistant", content: JSON.stringify(c.action) } }] }));
         },
       });
-      advance();
+      // A real request returns on a later event-loop turn. Let local
+      // completions (including another body's last tool) run first.
+      setImmediate(advance);
     });
   }
 

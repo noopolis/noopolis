@@ -109,3 +109,25 @@ test("reports the actual missing first request when it blocks an earlier turn", 
   await expect(api.send(url, request("anne"))).rejects.toThrow("command 2");
   expect(api.verify).toThrow("command 2");
 });
+
+test("a local decision finishing after the last item settles before another person's reply", async t => {
+  const api = recordedEndpoint([
+    { tick: 1, kind: "wake", agent: "anne" },
+    { ...a, tick: 1, verb: "hand", params: { item: "phone", to: "here" } },
+    { tick: 2, kind: "wake", agent: "ben" },
+    { tick: 2, kind: "decided", agent: "anne" }, b,
+  ], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  await api.send(url, request("anne"));
+  // Finishing the previous turn takes a chain of local promises, with
+  // no request on this tick. A provider response crosses an I/O boundary.
+  const order: string[] = [];
+  const ben = api.send(url, request("ben")).then(() => { order.push("ben moves"); });
+  const finish = async () => {
+    for (let step = 0; step < 12; step++) await Promise.resolve();
+    order.push("anne finishes");
+  };
+  await Promise.all([ben, finish()]);
+  expect(order).toEqual(["anne finishes", "ben moves"]);
+  expect(api.verify().commands).toBe(2);
+});
