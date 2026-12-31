@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode, shopNight } from "../layout/index.ts";
 import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import type { SceneFrame } from "./scene-frame.ts";
-import { shopCells, shopFrontsOf, ShopSurface } from "./shop-surface.ts";
+import { SHOP_PAGE, shopCells, shopFrontsOf, shopPages, ShopSurface } from "./shop-surface.ts";
 
 const { fronts } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../registry/cities/berlin/shops.json"), "utf8")) as { fronts: number[] };
 const rows = Array.from({ length: fronts.length / 5 }, (_, i) => fronts.slice(i * 5, i * 5 + 5) as [number, number, number, number, number]);
@@ -84,4 +84,26 @@ test("the shader reads the clock by night alone: the program of the day knows no
     assert.ok(!day.includes(own), own);
   }
   assert.match(day, /draw<\.68\?\.42/);
+});
+
+test("the pages hold every cell of Berlin's shops in an eighth of the memory", () => {
+  const cells = shopCells(fronts, [-700, 700, -520, 520]), { data, width, height } = shopPages(cells), across = Math.ceil(cells.width / SHOP_PAGE);
+  const first = Math.ceil(across * Math.ceil(cells.depth / SHOP_PAGE) / width);
+  // As the shader looks it up (shop-front-chunks.ts).
+  const read = (x: number, z: number): number[] => {
+    const own = (Math.floor(z / SHOP_PAGE) * across + Math.floor(x / SHOP_PAGE)) * 4, page = data[own]! + data[own + 1]! * 256 - 1;
+    if (page < 0) return [0, 0, 0, 0];
+    const at = ((first + Math.floor(page / across) * SHOP_PAGE + z % SHOP_PAGE) * width + page % across * SHOP_PAGE + x % SHOP_PAGE) * 4;
+    return [...data.subarray(at, at + 4)];
+  };
+  let shops = 0, wrong = 0;
+  for (let z = 0; z < cells.depth; z++) for (let x = 0; x < cells.width; x++) {
+    const at = (z * cells.width + x) * 4, was = cells.data.subarray(at, at + 4);
+    if (was[0]) shops++;
+    if (read(x, z).some((v, i) => v !== was[i])) wrong++;
+  }
+  assert.ok(shops > 10_000);
+  assert.equal(wrong, 0);
+  assert.equal(data.length, width * height * 4);
+  assert.ok(data.length < cells.data.length / 8);
 });

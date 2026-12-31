@@ -26,8 +26,9 @@ export function uid(label = "node"): string {
       .toLowerCase()
       .normalize("NFKD")
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 32) || "node";
+      .replace(/^-/, "")
+      .slice(0, 32)
+      .replace(/-$/, "") || "node"; // Trimmed after the cut: a run refuses a name with two dashes in a row.
   return prefix + "-" + crypto.randomUUID().slice(0, 8);
 }
 

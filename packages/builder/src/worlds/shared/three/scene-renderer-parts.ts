@@ -11,6 +11,7 @@ import { photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader }
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
 import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, Matrix4, type Object3D, Scene, Texture, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
+import { automaticPhone } from "./quality.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
 import type { LightTexture } from "./lamp-field.ts";
 import { facadeLayout } from "./facade-shader.ts";
@@ -28,7 +29,9 @@ const DAY_FRAMES = 90;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 
-export function lightTexture({ data, width, height }: LightMap): DataTexture {
+const NO_LIGHT = { data: new Uint8Array(4), width: 1, height: 1 };
+
+export function lightTexture({ data, width, height }: Pick<LightMap, "data" | "width" | "height">): DataTexture {
   const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
   texture.magFilter = texture.minFilter = LinearFilter;
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
@@ -44,7 +47,7 @@ export function fresh<T extends Object3D>(object: T): T {
 
 export class NightLight {
   private readonly lamps = new LampFieldTexture();
-  private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean } | null = null;
+  private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean; resting: boolean } | null = null;
   // The night programs of the Detailed look, and the field that waits for them.
   private programs: "none" | "linking" | "warming" | "linked" = "none";
   private readonly probes: { material: Material; ranges: VertexRanges; drawn: boolean }[] = [];
@@ -82,9 +85,11 @@ export class NightLight {
     this.dark = lit;
     const map = source && lit ? this.lamps.light(source, this.jumped) : source;
     let light = this.light;
-    if (light?.map !== map) {
+    const resting = !night && automaticPhone(); // By day nothing reads the map: a phone keeps its memory for what it shows.
+    if (light?.map !== map || light && light.resting !== resting) {
       light?.texture.dispose();
-      light = map ? { map, texture: lightTexture(map), rows: 0, laid: 0, late: false } : null;
+      light = map ? { map, texture: lightTexture(resting ? NO_LIGHT : map), rows: resting ? map.height : 0, laid: 0, late: false, resting } : null;
+      if (light && resting) light.texture.needsUpdate = true;
     }
     if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
       const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));

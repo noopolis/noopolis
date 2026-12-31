@@ -116,3 +116,10 @@ export function setCityMapFiles(id: string, files: CityMapFiles): void {
   loaded.set(id, files);
   pending.set(id, Promise.resolve(files));
 }
+
+/** Drops cached browser map files for departed cities so switching cities frees raw JSON heaps. */
+export function releaseCityMapFiles(keepId?: string): void {
+  const kept = keepId && cityFolder(keepId);
+  for (const key of [...loaded.keys()]) if (key !== kept) loaded.delete(key);
+  for (const key of [...pending.keys()]) if (key !== kept) pending.delete(key);
+}

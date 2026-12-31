@@ -36,6 +36,14 @@ test("draw one card per distant tree, skip off-screen and subpixel cells, and ne
   assert.equal(pickTrees(source, view(.5), new Set(), 100, null).groups.length, 0);
 });
 
+test("asks a source for its cells once a frame, however many it has", () => {
+  const base = field(), near = base.cells[0]!, cells = [near, ...Array.from({ length: 500 }, () => ({ ...near, trees: [] }))];
+  let asked = 0;
+  const source: TreeSource = { ...base, get cells() { asked++; return cells; } };
+  assert.ok(pickTrees(source, view(40), new Set(), 100, null).groups.length);
+  assert.equal(asked, 1);
+});
+
 test("a frame that picks what the last did is the last frame, so nothing is uploaded again", () => {
   const source = field();
   const first = pickTrees(source, view(4), new Set(), 100, null);

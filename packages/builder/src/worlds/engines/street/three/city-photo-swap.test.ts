@@ -15,7 +15,7 @@ beforeEach(() => pinLook("detailed"));
 afterEach(() => { pinLook(null); setPhotoFacadesManifest("amsterdam", null); resetStreetTiles(); });
 
 // The trees wait for their models, which a test has none of: what stays pending once every tile stands.
-const HOUSE_LEVEL = 2, TREES_WAIT = 2;
+const HOUSE_LEVEL = 2, TREES_WAIT = 1;
 
 /** Whether a tile draws a building's vertices: it has some, and they are not left out. */
 function draws({ tile, flats, facades }: TileDraw, building: number): boolean {

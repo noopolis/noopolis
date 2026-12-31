@@ -3,6 +3,7 @@
 // windows are facade-interior-chunks.ts, in every look. Plain strings: no three.js import.
 
 export const facadeDetailChunk = `
+uniform float detailAmount;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
@@ -22,6 +23,7 @@ vec3 sampleWallSurface(
   outN = N;
   outRough = 0.84;
   outCavity = 1.0;
+  obs *= detailAmount;
   if (obs <= 0.001 || (style > 6.5 && !frontKnown)) return baseAlbedo;
   float pick = rand(seed, 3.0, 11.0);
   float layer = 3.0;
@@ -78,7 +80,7 @@ vec3 sampleWallSurface(
   vec4 nrm = texture(detailNrm, vec3(uv, layer));
   vec2 nxy = (nrm.xy * 2.0 - 1.0) * bump * obs;
   outN = normalize(frame * vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.12))));
-  outRough = nrm.z;
+  outRough = mix(outRough, nrm.z, detailAmount);
   outCavity = mix(1.0, nrm.w, (seenStone ? 0.2 : 0.58) * obs);
   float baseWeather = mix(0.84, 1.0, smoothstep(0.0, 1.35, up));
   return baseAlbedo * mix(vec3(1.0), modAlb, 0.62 * obs) * outCavity * mix(1.0, baseWeather, obs);

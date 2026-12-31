@@ -104,3 +104,17 @@ it("batches 10-float terrain ground tiles with normals into one multi-draw run",
   batches.dispose();
   terrainMat.dispose();
 });
+
+it("disposes an empty batch page immediately when all its tiles are dropped", () => {
+  const batches = new GroundBatches({ getExtension: () => null } as unknown as WebGLRenderingContext, 6, 2);
+  const a = tile(6), b = tile(6);
+  expect(batches.store(a, new Float32Array(42))).toBe(true);
+  expect(batches.store(b, new Float32Array(42))).toBe(true);
+  const disposed = vi.spyOn(BufferGeometry.prototype, "dispose");
+  batches.drop(a);
+  expect(disposed).toHaveBeenCalledTimes(1);
+  batches.drop(b);
+  expect(disposed).toHaveBeenCalledTimes(2);
+  batches.dispose();
+  disposed.mockRestore();
+});

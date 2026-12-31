@@ -65,6 +65,7 @@ uniform vec2 viewAway;
 uniform float viewTilt;
 uniform vec3 viewFront;
 uniform sampler2D photoAtlas;
+uniform float detailAmount;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 out vec4 fragColor;
@@ -282,7 +283,7 @@ void main(){
 
   vec2 wallM=vMeta.xy;
   float wx=fwidth(wallM.x)+1e-4, wy=fwidth(wallM.y)+1e-4;
-  float obs=1.-smoothstep(.045,.18,max(wx,wy));
+  float obs=detailAmount*(1.-smoothstep(.045,.18,max(wx,wy)));
 
   if(mode>0.5&&mode<1.5){
     // Mode 1: row-matched fallback fronts & side/rear walls tinted from real row neighbours + Dutch sash windows

@@ -109,3 +109,64 @@ test("current, detailed and pixel looks render cleanly and release all GPU memor
   assert.ok(result.detailedMem.textures > result.currentMem.textures, "detailed look lazily allocates textures/targets");
   assert.deepEqual(result.afterDispose, { geometries: 0, textures: 0 }, "all look GPU resources released on dispose");
 });
+
+test("a view that opens detailed has a canvas without smoothing, and still smooths its edges in the current look", {
+  skip: !driver,
+  timeout: 30_000,
+}, async (t) => {
+  const bundle = await build({
+    stdin: {
+      contents: `
+        import { sceneRenderer } from "./scene-renderer.ts";
+        import { pinLook } from "../../core/look.ts";
+        window.__openIn = (look) => {
+          pinLook(look);
+          const canvas = document.createElement("canvas"), renderer = sceneRenderer(canvas);
+          if (!renderer) throw new Error("No WebGL context");
+          const gl = canvas.getContext("webgl2"), smooth = gl.getContextAttributes().antialias;
+          // A slanted edge against the empty, transparent canvas.
+          const vertices = new Float32Array([-8, 0, -8, .7, .6, .5, 8, 0, -5, .7, .6, .5, 7, 0, 8, .7, .6, .5]);
+          const view = { right: [1, 0, 0], down: [0, -0.7, 0.7], front: [0, 0.7, 0.7], scale: 12, ox: 120, oy: 80, w: 240, h: 160 };
+          const edge = (next) => {
+            pinLook(next);
+            renderer.paint({ view, reach: 64, ratio: 1, lighting: { gain: [1, 1, 1], glow: 0 }, backdrop: null,
+              base: { vertices, spans: [[0, 3]], alpha: 1, bodies: [] }, districts: null, traffic: [], layers: [], atmosphere: null });
+            const px = new Uint8Array(240 * 160 * 4);
+            gl.readPixels(0, 0, 240, 160, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            let full = 0, soft = 0;
+            for (let i = 3; i < px.length; i += 4) { if (px[i] > 250) full++; else if (px[i] > 4) soft++; }
+            return { full, soft };
+          };
+          const current = edge("current"), detailed = edge("detailed"), again = edge("current");
+          pinLook(null);
+          renderer.dispose();
+          return { smooth, current, detailed, again, left: renderer.memory() };
+        };
+      `,
+      resolveDir: new URL(".", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "iife",
+    write: false,
+  });
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent("<!doctype html><html><body></body></html>");
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  interface Edge { full: number; soft: number }
+  const open = (look: string) => page.evaluate((name) => (window as unknown as {
+    __openIn(look: string): { smooth: boolean; current: Edge; detailed: Edge; again: Edge; left: { geometries: number; textures: number } };
+  }).__openIn(name), look);
+
+  const detailed = await open("detailed"), current = await open("current");
+  assert.equal(detailed.smooth, false, "the finished picture is laid on whole, so the canvas smooths nothing");
+  assert.equal(current.smooth, true);
+  for (const opened of [detailed, current]) for (const { full, soft } of [opened.current, opened.again]) {
+    assert.ok(full > 5000, `the ground stands (${full} pixels)`);
+    assert.ok(soft > 100, `its edges are soft (${soft} pixels)`);
+  }
+  assert.ok(detailed.detailed.full > 5000);
+  assert.deepEqual(detailed.left, { geometries: 0, textures: 0 });
+});

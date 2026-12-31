@@ -37,3 +37,6 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
 export function setCityMapFiles(id: string, joined: CityMapFiles): void {
   files[id] = joined;
 }
+
+/** Node keeps statically imported maps resident; browser release is a no-op here. */
+export const releaseCityMapFiles: (keepId?: string) => void = () => {};

@@ -40,6 +40,9 @@ function resolvedWayLook(wayIndex: number, kind: MapWay["kind"], palette: Ground
   if (code === "c") return CONCRETE_PAVERS;
   return carriageLook(palette)[kind]!;
 }
+export function applyWaySurfaces(junctions: readonly Junction[], palette: GroundPalette, waySurfaces: string): void {
+  for (const j of junctions) for (const arm of j.arms) if (arm.wayIndex !== undefined && arm.wayKind) arm.look = resolvedWayLook(arm.wayIndex, arm.wayKind, palette, waySurfaces);
+}
 const pathLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   footway: palette.footway, steps: palette.steps, cycleway: palette.cycle,
 });
@@ -90,7 +93,7 @@ export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalett
         node.ways.add(way);
         const [left, right] = profile.kerbs;
         node.arms.push({ heading: [dx / length, dz / length], angle: Math.atan2(dz, dx), profile, effectiveHalf, segLen: length,
-          ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, forward, setback: endAdj?.setback ?? 0, layer, look });
+          ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, forward, setback: endAdj?.setback ?? 0, layer, look, wayIndex: index, wayKind: way.kind as Arm["wayKind"] });
       }
     });
   }
