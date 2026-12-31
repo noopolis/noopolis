@@ -54,8 +54,9 @@ const GOLDEN: Golden = {
   // anchors (-174,776 bytes, 2,864,427 bytes), and kerb parking places, street half-widths and bus line metadata
   // (#190) bring the session to 2,909,332 bytes while keeping roadSections, signals, nav.links and nav.openings intact.
   // Riders under way at the opening ride on from racks along their trip (-88 bytes).
-  sessionBytes: 2909244,
-  session: "c81927c17d35fd10",
+  // Changes from main since then, last the moved bus stops and waiting places of #216 (+13 bytes in all).
+  sessionBytes: 2909257,
+  session: "252a0fdbac455d5b",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {
