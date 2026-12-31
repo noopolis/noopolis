@@ -206,7 +206,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     });
     const seatedPose = targets.kind !== "standing" || seat !== undefined || desk !== undefined || targets.sofa !== undefined
       || (toCharacter(targets.legs[0]!.middle, scale).z - toCharacter(targets.legs[0]!.root, scale).z) > .18 * rig.legLength;
-    const needCloth = seatedPose && rig.cloth.length > 0;
+    const needCloth = seatedPose && rig.cloth.length > 0 && !(targets.held?.[0] && targets.held[1]); // held hands never move off the cloth
     clothCache = undefined;
     if (needCloth) {
       sides.forEach((side, i) => {

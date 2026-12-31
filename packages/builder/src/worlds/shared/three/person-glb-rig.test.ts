@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { Bone, Group, type Object3D } from "three";
+import { Bone, Group, SkinnedMesh, type Object3D } from "three";
 import { test } from "vitest";
 import { loadCharacterFile } from "#person-characters";
 import { act, bedMotion, poseFloats, restLegLength, rigTargets, seatSurfaces, skinMatrices, sleeperMatrices, sofaMeasures, type MeshSkin, type RestPlace, type SeatSurfaces } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
+import { carRider } from "./car-riders.ts";
 import { glbJson } from "./person-glb.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
 import { peopleMotion } from "./people-motion.ts";
@@ -108,4 +109,17 @@ test("a room that measures no floor under its seat seats a character as before, 
         for (const [name, at] of posed(rig, id, seated, pose, given)) assert.ok(distance(at, plain.get(name)!) < 1e-12, `${id} ${place.kind} ${name}`);
     }
   }
+});
+test("a driver with both hands on the wheel is posed without measuring the clothes", async () => {
+  const { rig } = await skeleton("almagro/julian"), targets = carRider("hatch-compact-b", "driver");
+  assert.ok(targets);
+  let read = 0;
+  const mesh = new SkinnedMesh();
+  mesh.getVertexPosition = (_, at) => { read++; return at.set(0, 0, 0); };
+  const dressed: PersonRig = { ...rig, cloth: [{ mesh, upper: false, verts: new Int32Array(1), tris: new Uint32Array() }] };
+  const bare = [...poseRig(rig, targets, 1)].map(([name, at]) => [name, at.toArray()]);
+  assert.deepEqual([...poseRig(dressed, targets, 1)].map(([name, at]) => [name, at.toArray()]), bare);
+  assert.equal(read, 0);
+  poseRig(dressed, { ...targets, held: [true, false] }, 1);
+  assert.ok(read > 0, "a free hand still clears the clothes");
 });
