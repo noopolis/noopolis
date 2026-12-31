@@ -97,7 +97,7 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 const OBSERVABLE_HEALTH_NEWS = new Set(["prodrome", "symptoms", "cough", "triage", "recovered", "call_107"]);
 
 /** What happened at a place after minute `since` (monotonic total minutes or day-wrapped) that talk there would pick up:
- * drinks and dishes made, ready, served or handed over, activities, and observable health events. `placeOf` finds where
+ * drinks and dishes made, ready, served, offered or taken, activities, and observable health events. `placeOf` finds where
  * an entry's agent is when the entry names no place. Pass monotonic `now` on multi-day runs to resolve midnight wraps. */
 export function placeNews(
   record: readonly WorldEntry[],
@@ -142,7 +142,8 @@ export function placeNews(
     if (!who || (at !== place && at.split("/")[0] !== place)) continue;
     if (entry.kind === "served") out.push(who + " served a " + text(entry["item"]));
     else if (entry.kind === "ready") out.push(who + "'s " + text(entry["item"]) + " is ready");
-    else if (entry.kind === "hand") out.push(who + " handed over a " + text(entry["item"]) + " to " + nameOf(text(entry["to"])));
+    else if (entry.kind === "hand") out.push(who + " offered " + text(entry["item"]) + " to " + nameOf(text(entry["to"])));
+    else if (entry.kind === "take" && text(entry["from"])) out.push(who + " took " + text(entry["item"]) + " from " + nameOf(text(entry["from"])));
     else if (entry.kind === "used" && entry["thing"]) out.push(who + " used the " + text(entry["thing"]) + ": " + text(entry["action"]));
     else if (entry.kind === "activity" && text(entry["text"])) out.push(text(entry["text"]));
     else if (entry.kind === "health" && OBSERVABLE_HEALTH_NEWS.has(text(entry["event"])) && text(entry["text"])) out.push(text(entry["text"]));

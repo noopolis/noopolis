@@ -46,6 +46,8 @@ const ACTION_KINDS = new Set(["arrive", "go", "used", "hand", "take", "bank", "a
 function actionText(event: Record<string, unknown>): string {
   const kind = typeof event.kind === "string" ? event.kind : "";
   const text = typeof event.text === "string" ? event.text.trim() : "";
+  if (kind === "hand") return "offers " + String(event.item ?? "") + (event.to ? " to " + String(event.to) : "");
+  if (kind === "take") return "takes " + String(event.item ?? "") + (event.from ? " from " + String(event.from) : "");
   if (text) return text;
   if (kind === "arrive") return "arrives";
   if (kind === "go") return "heads to " + String(event.place ?? "");
@@ -54,9 +56,13 @@ function actionText(event: Record<string, unknown>): string {
     const act = typeof event.action === "string" ? event.action.trim() : "";
     return subject ? "uses " + subject + (act ? ": " + act : "") : act ? "does: " + act : "";
   }
-  if (kind === "hand") return "hands " + String(event.item ?? "") + " to " + String(event.to ?? "");
-  if (kind === "take") return "takes " + String(event.item ?? "");
-  if (kind === "bank") return "pays for " + String(event.item ?? "");
+  if (kind === "bank") {
+    const action = typeof event.action === "string" ? event.action : "";
+    if (/^transfer\b/iu.test(action)) return "transfers money";
+    if (action === "wage") return "pays wages";
+    if (/^pay basket\b/iu.test(action)) return "pays for basket";
+    return event.item ? "pays for " + String(event.item) : "account transaction";
+  }
   return "";
 }
 

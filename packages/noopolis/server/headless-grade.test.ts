@@ -13,6 +13,9 @@ async function fixture(ctx: TestContext) {
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "world.jsonl"), [
     { kind: "say", tick: 1, agent: "a", place: "shop", text: "Ready?" },
+    { kind: "hand", tick: 2, agent: "a", place: "shop", item: "milk", to: "b" },
+    { kind: "take", tick: 2, agent: "b", place: "shop", item: "milk", from: "a" },
+    { kind: "bank", tick: 3, agent: "a", place: "shop", action: "transfer 45 to @b" },
     { kind: "say", tick: 3, agent: "b", place: "shop", text: "Almost." },
     { kind: "post", tick: 4, agent: "b", text: "Open today" },
   ].map((row) => JSON.stringify(row)).join("\n"));
@@ -62,6 +65,10 @@ test("HTTP judge receives public windows only and fenced scores are validated", 
   expect(path).toBe("/v1/chat/completions");
   expect(auth).toBe("Bearer test");
   expect(body).toContain("Ready?");
+  expect(body).toContain("offers milk to b");
+  expect(body).toContain("takes milk from a");
+  expect(body).toContain("transfers money");
+  expect(body).not.toContain("pays for ");
   expect(body).toContain("Open today");
   expect(body).not.toContain("secret thought");
   verdict.embodiedBelief = 6;

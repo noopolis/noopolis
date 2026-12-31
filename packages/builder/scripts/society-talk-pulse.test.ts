@@ -36,6 +36,17 @@ describe("a room's pulse", () => {
     expect(pulse.news("cafe")).toEqual(["Dev came in"]);
   });
 
+  it("reports an open offer as such until the other person takes the item", () => {
+    const record: WorldEntry[] = [
+      { minute: 451, time: "07:31", tick: 1, kind: "hand", agent: "Ana", place: "cafe", item: "tea", to: "Bo" },
+      { minute: 452, time: "07:32", tick: 2, kind: "take", agent: "Bo", place: "cafe", item: "book" },
+      { minute: 453, time: "07:33", tick: 3, kind: "take", agent: "Bo", place: "cafe", item: "tea", from: "Ana" },
+    ];
+    const news = (n: number) => placeNews(record.slice(0, n), "cafe", 450, id => id, () => "cafe");
+    expect(news(2)).toEqual(["Ana offered tea to Bo"]);
+    expect(news(3)).toEqual(["Ana offered tea to Bo", "Bo took tea from Ana"]);
+  });
+
   it("reads orders made, ready and served at the place from the world record", () => {
     const record: WorldEntry[] = [
       { minute: 440, time: "07:20", tick: 1, kind: "served", agent: "max", place: "cafe", item: "espresso" },

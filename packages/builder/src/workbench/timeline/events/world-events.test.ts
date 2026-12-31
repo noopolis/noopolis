@@ -6,6 +6,11 @@ const name = (id: string): string => names.get(id) ?? id;
 const entry = (kind: string, fields: Record<string, unknown> = {}) => ({ minute: 480, time: "08:00", tick: 12, kind, agent: "ada", ...fields });
 
 describe("world record events", () => {
+  it("separates offering an item and taking it", () => {
+    expect(worldRow(entry("hand", { to: "bo", item: "tea" }), 0, name).text).toBe("Ada offers tea to Bo");
+    expect(worldRow(entry("take", { agent: "bo", from: "ada", item: "tea" }), 1, name).text).toBe("Bo takes tea from Ada");
+  });
+
   it("types each kind the world record holds", () => {
     expect(worldType(entry("verb"))).toBe("action");
     expect(worldType(entry("model"))).toBe("model");
