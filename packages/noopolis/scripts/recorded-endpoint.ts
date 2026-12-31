@@ -32,10 +32,37 @@ function priorSpeech(message: unknown) {
   } catch { return false; }
 }
 
+// An earlier turn can resume on the tick another person first observes
+// the room. A local response must not overtake a wake that was already
+// logged before its effect. Wait only for the first recorded request in
+// that wake, only within the same tick. Never generate a missing request.
+function priorWakes(events: readonly Record<string, unknown>[], order: Command[]) {
+  const open = new Map<string, { tick: number; next: number }>();
+  const required = new Map<number, number[]>();
+  let index = 0;
+  for (const e of events) {
+    if (e.kind === "session") open.clear();
+    if (typeof e.agent !== "string") continue;
+    if (e.kind === "wake" && typeof e.tick === "number") open.set(e.agent, { tick: e.tick, next: index });
+    if (e.kind === "decided") open.delete(e.agent);
+    if (e.kind !== "verb") continue;
+    const wake = open.get(e.agent);
+    open.delete(e.agent);
+    if (wake && wake.next < index && wake.tick === e.tick && order[wake.next]?.tick === e.tick) {
+      const group = required.get(wake.next) ?? [];
+      group.push(index);
+      required.set(wake.next, group);
+    }
+    index++;
+  }
+  return required;
+}
+
 export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
   temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void) {
   const order = recordedCommands(events, seed);
   if (!order.length) throw Error("No structured commands in this interval.");
+  const required = priorWakes(events, order);
   const waiting = new Map(order.map(c => [c.request, c]));
   const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
   const menus = new Map<number, ReturnType<typeof listedChoices>>();
@@ -56,7 +83,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
   function advance() {
     if (timer || failure) return;
     const head = queued.get(next);
-    if (!head) return;
+    if (!head || required.get(next)?.some(i => !queued.has(i))) return;
     const current = order[next];
     queued.delete(next++);
     head.release();
@@ -67,7 +94,10 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
 
   function response(c: Command) {
     return new Promise<Response>((resolve, reject) => {
-      const deadline = setTimeout(() => cancel(Error("No matching request for command " + (next + 1))), timeoutMs);
+      const deadline = setTimeout(() => {
+        const missing = queued.has(next) ? required.get(next)?.find(i => !queued.has(i)) : undefined;
+        cancel(Error("No matching request for command " + ((missing ?? next) + 1)));
+      }, timeoutMs);
       queued.set(c.index, {
         reject: cause => { clearTimeout(deadline); reject(cause); },
         release() {

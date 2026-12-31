@@ -74,3 +74,38 @@ test("sample one-based command numbers, preserving sparse groups and prioritizin
   ] });
   expect(decisionSample([...events, { ...say, tick: 11, line: "3" }], 1, 26, candidates).selected).toBe(3);
 });
+
+test("a continuing turn waits for a same-tick wake recorded before its effect", async t => {
+  const api = recordedEndpoint([
+    { tick: 1, kind: "wake", agent: "anne" },
+    { tick: 2, kind: "wake", agent: "ben" }, { tick: 2, kind: "wake", agent: "charlie" },
+    a, b, { ...b, agent: "charlie" },
+  ], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  const delivered: string[] = [];
+  const ask = (id: string) => api.send(url, request(id)).then(() => { delivered.push(id); });
+  const first = ask("anne"), last = ask("charlie");
+  await new Promise<void>(resolve => setImmediate(resolve));
+  const premature = [...delivered];
+  await Promise.all([first, ask("ben"), last]);
+  expect(premature).toEqual([]);
+  expect(delivered).toEqual(["anne", "ben", "charlie"]);
+  expect(api.verify().commands).toBe(3);
+});
+
+test("does not block a prior response on a later wake, an empty turn or another tick", async t => {
+  const api = recordedEndpoint([
+    { tick: 2, kind: "wake", agent: "ben" }, { tick: 2, kind: "decided", agent: "ben", outcome: "empty" },
+    { tick: 2, kind: "wake", agent: "charlie" }, a,
+    { tick: 2, kind: "wake", agent: "ben" }, b, { ...b, agent: "charlie", tick: 3 },
+  ], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  for (const person of ["anne", "ben", "charlie"]) await api.send(url, request(person));
+  expect(api.verify().commands).toBe(3);
+});
+
+test("reports the actual missing first request when it blocks an earlier turn", async () => {
+  const api = recordedEndpoint([{ tick: 2, kind: "wake", agent: "ben" }, a, b], "seed", "local", 0, 15);
+  await expect(api.send(url, request("anne"))).rejects.toThrow("command 2");
+  expect(api.verify).toThrow("command 2");
+});
