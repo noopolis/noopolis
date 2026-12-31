@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, parseProjectWorld, utf8ByteLength, validateSociety } from "@noopolis/model";
+import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, parseProjectWorld, type SimWorld, utf8ByteLength, validateSociety } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { streetContext } from "./street-paths-context.ts";
+
+function checkStationAccess(world: SimWorld, doors: readonly string[]) {
+  const links = world.navigation?.links ?? [];
+  for (const id of doors) {
+    const door = world.places?.[id]?.at;
+    assert.ok(typeof door === "number" && links.some(([a, b, section]) =>
+      (door === a || door === b) && section === "walk/doorway/" + id), id + " keeps its own doorway");
+  }
+  const streets = new Set(links.flatMap(([a, b, section]) => typeof section === "string" && section.startsWith("walk/")
+    && !/^walk\/(entry|doorway|entrance|park-path|door|stairs|threshold)\//.test(section) ? [a, b] : []));
+  for (const [id, place] of Object.entries(world.places ?? {})) {
+    if (id.startsWith("hub-")) assert.ok(streets.has(place.at), id + " has public street access");
+  }
+}
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
@@ -205,7 +219,9 @@ test("Paris crowd rides multiple real lines at 08:00 rush hour", () => {
   const session = JSON.parse(String(files["live-session.json"])) as {
     transitLines?: Record<string, { ref: string; mode: string }>;
   };
-  const { places } = parseProjectWorld(files, "preview/Simfile").world;
+  const { world } = parseProjectWorld(files, "preview/Simfile");
+  checkStationAccess(world, ["tour-eiffel"]);
+  const { places } = world;
   assert.ok(typeof places?.["tour-eiffel"]?.at === "number" && typeof places["hub-passy"]?.at === "number");
   assert.notEqual(places["tour-eiffel"].at, places["hub-passy"].at, "Passy station is a separate walk from the tower entrance");
   const input = sessionInput(files);
@@ -336,6 +352,7 @@ test("Tokyo crowd and residents ride real JR and subway lines across 08:00 rush 
 test("people from beyond Florence's map enter at its real stops, never by car, and ride the trams by 08:00", () => {
   const files = compileProject(validateSociety(florenceSociety()), liveSessionFiles);
   const world = parseProjectWorld(files, "preview/Simfile").world;
+  checkStationAccess(world, ["home-marchetti", "home-ferrari", "basilica-santa-croce"]);
   for (const portal of ["map-portal-smn-rail", "map-portal-careggi", "map-portal-novoli"]) {
     assert.equal(typeof world.places?.[portal]?.at, "number", `${portal} is bound to a walk node`);
   }

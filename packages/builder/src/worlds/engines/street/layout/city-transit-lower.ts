@@ -198,7 +198,7 @@ export function installCityTransitLines(
   const navNodes = Array.isArray(world.navigation?.nodes) ? (world.navigation.nodes as number[][]) : undefined;
   const navLinks = world.navigation?.links;
   const ferries = network.lines.filter((line) => line.mode === "ferry").map((line) => line.stops.map((stop) => stop.at));
-  const walkComponent = navNodes?.length && navLinks?.length ? walkReach(navNodes, navLinks, ferries) : [];
+  const walkComponent = navNodes?.length && navLinks?.length ? walkReach(navNodes, navLinks, ferries, { streetsOnly: true }) : [];
 
   world.places ??= {};
   world.services ??= {};

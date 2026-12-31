@@ -22,15 +22,19 @@ export function ferryPiers(services: Readonly<Record<string, unknown>> | undefin
 
 /** The nodes of the largest walk network and of every network a ferry line joins to it, each network in
  *  breadth-first order from its first linked node. `entries: false` leaves out the links from a place into its
- *  building (`walk/entry/`). */
+ *  building (`walk/entry/`). For transit stops, `streetsOnly` also excludes the paths from
+ *  the curb to a particular entrance or a visitor's standing spot. */
 export function walkReach(
   nodes: readonly (readonly number[])[], links: readonly unknown[][],
-  ferries: readonly (readonly Xz[])[] = [], { entries = true }: { entries?: boolean } = {},
+  ferries: readonly (readonly Xz[])[] = [],
+  { entries = true, streetsOnly = false }: { entries?: boolean; streetsOnly?: boolean } = {},
 ): number[] {
   const adjacency: number[][] = Array.from({ length: nodes.length }, () => []), touched: number[] = [];
   for (const [from, to, section] of links) {
     if (typeof from !== "number" || typeof to !== "number" || from < 0 || to < 0 || from >= nodes.length || to >= nodes.length) continue;
-    if (typeof section !== "string" || !section.startsWith("walk/") || (!entries && section.startsWith("walk/entry/"))) continue;
+    if (typeof section !== "string" || !section.startsWith("walk/")) continue;
+    if ((!entries || streetsOnly) && section.startsWith("walk/entry/")) continue;
+    if (streetsOnly && /^walk\/(entrance|doorway|park-path)\//.test(section)) continue;
     if (/^walk\/(stairs|door|threshold)\//.test(section)) continue;
     for (const [a, b] of [[from, to], [to, from]] as const) {
       if (!adjacency[a]!.length) touched.push(a);
