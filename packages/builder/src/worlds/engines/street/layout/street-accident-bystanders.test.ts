@@ -61,6 +61,35 @@ test("drivers clear concrete barriers, bridge parapets, and wide roads onto off-
   assert.ok(Math.abs(waiting.at[2]! - 6.2) > .7 || waiting.at[0]! < -1.2 || waiting.at[0]! > 6.2);
 });
 
+test("on a street walled in on both sides the driver waits at the edge of the road, found once", () => {
+  const town = cityMap("berlin");
+  let asked = 0;
+  const walls = [2.6, 5.4].map(z => ({ kind: "wall" as const, points: [[-40, z], [40, z]] as [number, number][] }));
+  const map = { ...town, ways: [{ kind: "main" as const, flags: 0, layer: 0, lanes: 2, points: [[-40, 4], [40, 4]] as [number, number][] }],
+    barriers: walls, water: [], rails: [], cover: [], trees: [], furniture: [], buildingsNear: () => (asked++, []) };
+  const damage = { right: false, dents: { crush: new Float32Array(1), way: new Float32Array(1), high: new Float32Array(1), broken: [], seed: 1 }, driver: { id: "driver/walled", elapsed: 30 } };
+  const look = () => bystanders([{ at: [3, .316, 4], mode: "car", heading: 0, damage }], map)!.drivers;
+  const [waiting] = look();
+  assert.ok(waiting && !waiting.moving);
+  const off = Math.abs(waiting.at[2]! - 4);
+  assert.ok(off > .7 && off < 1.4, `stands ${off} from the middle of the road`);
+  const once = asked;
+  assert.deepEqual(look(), [waiting]);
+  assert.equal(asked, once);
+});
+
+test("the driver takes the far door of the cab when a wall shuts the near one, and never walks through the truck", () => {
+  const town = cityMap("berlin");
+  const walls = [3.15, 5].map(z => ({ kind: "wall" as const, points: [[-40, z], [40, z]] as [number, number][] }));
+  const map = { ...town, ways: [{ kind: "main" as const, flags: 0, layer: 0, lanes: 2, points: [[-40, 4], [40, 4]] as [number, number][] }],
+    barriers: walls, water: [], rails: [], cover: [], trees: [], furniture: [], buildingsNear: () => [] };
+  const truck = { id: "response/tow/1", at: [6.6, .316, 4.3], mode: "van", heading: 0, tow: { kind: "flatbed" as const, wheels: 0 } };
+  const steps = Array.from({ length: 40 }, (_, k) => bystanders([{ id: "car", at: [3, .316, 4.3], mode: "car", heading: 0,
+    damage: { right: false, driver: { id: "driver/door", elapsed: 90, board: { at: [8.2, 4.9], in: .1 + k * .25 } } } }, truck], map)!.drivers[0]!);
+  assert.ok(steps[0]!.moving);
+  for (const { at } of steps) assert.ok(Math.abs(at[0]! - 6.6) > 4.5 / CITY_UNIT || Math.abs(at[2]! - 4.3) > 1.12 / CITY_UNIT, `walks through the truck at ${at}`);
+});
+
 test("car 0 driver boards the tow truck cab and terrain maps lift drivers to ground height", () => {
   const town = cityMap("berlin");
   const hilly = { ...town, hasTerrain: true, groundOffset: () => 16.5, ways: [], barriers: [], water: [], rails: [], cover: [], trees: [], furniture: [], buildingsNear: () => [] };

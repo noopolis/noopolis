@@ -7,10 +7,10 @@ import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor, croppedMapInfo } from "../layout/city-map-crop.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
-import { emergencyRoutes } from "../layout/emergency-routes.ts";
+import { emergencyRoutes, type PatrolRoute } from "../layout/emergency-routes.ts";
 import { sampleSmoothedLaneCurve } from "../layout/street-road-curves.ts";
 import { emergencyTraffic, patrolPose, yieldToPatrols } from "./emergency-traffic.ts";
-import { boxOverlap } from "../layout/street-box-overlap.ts";
+import { patrolGuide } from "./emergency-guide.ts";
 
 const almagro = "buenos-aires-almagro";
 const map = (city: string) => ({ city, buildings: [], groundOffset: () => 0 }) as unknown as CityMap;
@@ -180,19 +180,34 @@ it("oncoming drivers clear the centre before the unit passes and return to their
   expect(pass(24)[0]).toBe(car);
 });
 
-it("stops an ambient ambulance behind an accident queue instead of clipping queued or crashed cars", () => {
-  const scale = 1 / metres(1);
-  const crash: TrafficPose = { id: "crash", mode: "car", at: [20, 0, 0], heading: 0, waiting: true, moving: false, damage: {} as TrafficPose["damage"] };
+it("an ambulance brakes behind an accident queue, never jumps, and catches up with its timetable afterwards", () => {
+  const scale = 1 / metres(1), length = 1200;
+  const route = { model: "new-york-ambulance", start: 0, length, signals: [], timing: [], open: true as const,
+    curve: { points: Float32Array.of(-200, 0, 1000, 0), cumLen: Float32Array.of(0, length), headings: new Float32Array(2) } } as unknown as PatrolRoute;
+  const atlas = map("new-york"), damage = {} as NonNullable<TrafficPose["damage"]>, guide = patrolGuide(scale);
+  const crash: TrafficPose = { id: "crash", mode: "car", at: [20, 0, 0], heading: 0, waiting: true, moving: false, damage };
   const queued: TrafficPose = { id: "queued", mode: "car", at: [12, 0, 0], heading: 0, waiting: true, moving: false };
-  const parked: TrafficPose = { id: "parked", mode: "car", at: [12, 0, 2.2], heading: 0, parked: true };
-  // Siren-on ambulance approaches the stopped accident queue at x=9.5 (right behind the Mini Cooper at x=12).
-  const out = yieldToPatrols([crash, queued, parked], [{
-    id: "amb", mode: "van", at: [9.5, 0, 0], heading: 0, response: { model: "new-york-ambulance", siren: true, flash: "port" },
-  }], "right", scale);
-  const amb = out.find(p => p.id === "amb")!;
-  const qOut = out.find(p => p.id === "queued")!;
-  const ovQueued = boxOverlap(amb.at![0]!, amb.at![2]!, 1, 0, 2.95, 1.0, qOut.at![0]!, qOut.at![2]!, 1, 0, 2.35, 0.92);
-  const ovParked = boxOverlap(qOut.at![0]!, qOut.at![2]!, 1, 0, 2.35, 0.92, parked.at![0]!, parked.at![2]!, 1, 0, 2.35, 0.92);
-  expect(ovQueued).toBe(0);
-  expect(ovParked).toBe(0);
+  let before: number | undefined, speed = 0, stood = false;
+  for (let k = 0; k <= 1100; k++) {
+    const t = k / 10, x = -150 + t * 10;
+    const pose: TrafficPose = { id: "amb", mode: "van", at: [x, 0, 0], heading: 0, moving: true, response: { model: route.model, siren: true, flash: null } };
+    const { units, guided } = guide([{ pose, route, travel: x + 200 }], t < 40 ? [crash, queued] : [], t, 1, atlas);
+    guide.drawn(units);
+    const [shown] = [...units, ...guided], at = shown!.at![0]!;
+    if (t < 40) expect(at + 2.95).toBeLessThan(12 - 2.35);
+    if (before !== undefined) {
+      const now = (at - before) * 10;
+      expect(now).toBeGreaterThan(-.01);
+      expect(Math.abs(now - speed)).toBeLessThan(1.2);
+      stood ||= now < .01;
+      speed = now;
+    } else speed = 10;
+    before = at;
+  }
+  expect(stood).toBe(true);
+  // It is back on its timetable before the end.
+  expect(guide.held()).toHaveLength(0);
+  // Without an accident the timetable is drawn as it is.
+  const free = patrolGuide(scale)([{ pose: queued, route, travel: 0 }], [], 0, 1, atlas);
+  expect([free.units[0], free.guided.length, free.calm]).toEqual([queued, 0, undefined]);
 });

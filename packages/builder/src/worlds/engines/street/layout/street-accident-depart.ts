@@ -4,6 +4,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { CityMap } from "./city-map-data.ts";
 import { SIM_STEP, type Drive, type RoadDrivers } from "./street-car-following.ts";
 import { routeEndFade } from "./street-flow-slots.ts";
+import { keepClear } from "./street-keep-clear.ts";
 import { redAhead, type RoadSignalTiming } from "./street-signal-queue.ts";
 import { terrainRoadY } from "./street-accident-clearance.ts";
 import { parkedClearNudge } from "./street-accident-field.ts";
@@ -29,6 +30,8 @@ export interface DepartUnitSpec {
   readonly railSeats?: readonly (string | null)[];
   readonly tow?: RecoveryGear;
   readonly damage?: CrashAppearance;
+  /** How far beside its lane, and turned from it, the vehicle stands when it sets off. */
+  readonly offset?: readonly [x: number, z: number, heading: number];
   readonly cargo?: { readonly id: string; readonly mode: string; readonly scale: number; readonly damage: CrashAppearance };
 }
 
@@ -50,6 +53,12 @@ interface ActiveDepart {
   readonly wide: number;
   readonly at: (d: number) => [number, number, number, number];
   lastDist: number;
+  beside: number;
+  seenAt: number;
+  /** The way aside at a crossing as it is shown, and where and when that was. */
+  swerve: number;
+  shownAt: number;
+  shownSec: number;
   done: boolean;
 }
 
@@ -116,6 +125,14 @@ function hideFlowCar(
   }, 0, true);
 }
 
+/** How far each vehicle may go before a light or a crossing it cannot clear. */
+const stopping = (drivers: RoadDrivers, view: ViewRoadTraffic, signals: readonly RoadSignalTiming[], roadTick: number, tickSeconds: number, scale: number) =>
+  (route: ViewRoadRoute, long: number, at: ActiveDepart["at"]) => (d: number, speed: number): number => Math.min(
+    redAhead(route, signals, d, roadTick, scale, speed),
+    redAhead(route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, speed),
+    keepClear(drivers, route, view.routes, d, long, at, metres(1) * scale, scale, tickSeconds),
+  );
+
 /** Enters newly released queue cars and departing police/tow/car1 into RoadDrivers at exact stopped positions. */
 export function enterAccidentDepart(
   drivers: RoadDrivers,
@@ -132,7 +149,7 @@ export function enterAccidentDepart(
   const state = stateOf(drivers);
   if (firstStep && roadTick <= state.lastTick + 1e-6) resetAccidentDepart(drivers);
   state.lastTick = roadTick;
-  const dm = metres(1) * scale;
+  const dm = metres(1) * scale, stops = stopping(drivers, view, signals, roadTick, tickSeconds, scale);
 
   for (const q of queues) {
     if (state.handedQueue.has(q.id)) { reserved.delete(q.id); continue; }
@@ -141,10 +158,7 @@ export function enterAccidentDepart(
     const size = VEHICLE_SIZES[q.mode === "car" ? "sedan" : q.mode];
     const open = route.open ?? true;
     const at = (d: number) => sampleRoadRoute(route, d, view.driveSide, scale);
-    const red = (d: number, spd: number) => Math.min(
-      redAhead(route, signals, d, roadTick, scale, spd),
-      redAhead(route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, spd),
-    );
+    const red = stops(route, size.length * dm, at);
     const drive: Drive = {
       id: q.id, place: q.place, length: route.length, pace: q.pace, routeIdx: q.routeIndex,
       long: size.length * dm, wide: size.width * dm, metre: dm, tickSeconds, open, at, red,
@@ -164,10 +178,7 @@ export function enterAccidentDepart(
     const at = (d: number) => sampleRoadRoute(route, d, view.driveSide, scale);
     const pace = (spec.paceMps / 8.8) * 5.24 * scale;
     const long = spec.lengthM * dm, wide = spec.widthM * dm;
-    const red = (d: number, spd: number) => Math.min(
-      redAhead(route, signals, d, roadTick, scale, spd),
-      redAhead(route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, spd),
-    );
+    const red = stops(route, long, at);
     const drive: Drive = { id: spec.id, place: spec.startDist, length: route.length, pace, routeIdx: spec.routeIndex, long, wide, metre: dm, tickSeconds, open: true, at, red };
     // At high fast-forward (60x), sim seconds outpace roadTick; clear an earlier car1 if tow would spawn on top of it.
     if (spec.kind === "tow") {
@@ -184,8 +195,19 @@ export function enterAccidentDepart(
     if (drivers.has(spec.id)) drivers.drop(spec.id);
     drivers.hideOverlapping(spot[0], spot[2], spot[3], long, wide, 0.1 * dm);
     drivers.enter(drive, spec.startDist, false, 0, true);
-    state.units.set(spec.id, { spec, route, pace, long, wide, at, lastDist: spec.startDist, done: false });
+    state.units.set(spec.id, { spec, route, pace, long, wide, at, lastDist: spec.startDist, beside: 0, seenAt: spec.startDist, swerve: 0, shownAt: spec.startDist, shownSec: Infinity, done: false });
   }
+}
+
+/** The speed a vehicle may have here to take the bends ahead at a real pace, scene units a tick. */
+function bendPace(unit: ActiveDepart, dm: number, tickSeconds: number): number {
+  let slow = Infinity, before = unit.at(unit.lastDist)[3];
+  for (let m = 2; m <= 24; m += 2) {
+    const h = unit.at(Math.min(unit.route.length - .1, unit.lastDist + m * dm))[3], turn = Math.abs(Math.atan2(Math.sin(h - before), Math.cos(h - before)));
+    if (turn > .02) slow = Math.min(slow, Math.sqrt(Math.max(1.8, 1.8 / turn) ** 2 + 5 * Math.max(0, m - 4)));
+    before = h;
+  }
+  return Math.min(unit.pace, slow * dm * tickSeconds);
 }
 
 /** Advances active departing units in RoadDrivers after buses and cyclists are registered. */
@@ -198,18 +220,17 @@ export function advanceAccidentDepart(
   scale: number,
 ): void {
   const state = stateOf(drivers);
-  const dm = metres(1) * scale;
+  const dm = metres(1) * scale, stops = stopping(drivers, view, signals, roadTick, tickSeconds, scale);
   for (const [id, unit] of state.units) {
     if (unit.done) continue;
-    const red = (d: number, spd: number) => Math.min(
-      redAhead(unit.route, signals, d, roadTick, scale, spd),
-      redAhead(unit.route, signals, d, Math.max(0, roadTick - SIM_STEP + 1e-4), scale, spd),
-    );
-    const lead = Math.min(unit.pace * 1.5, unit.route.length * 0.25);
+    const red = stops(unit.route, unit.long, unit.at);
+    const pace = bendPace(unit, dm, tickSeconds) / 1.32, lead = Math.min(pace * 1.5, unit.route.length * 0.25);
     const place = (unit.lastDist + lead) % unit.route.length;
     const car = drivers.drive({
-      id, place, length: unit.route.length, pace: unit.pace, routeIdx: unit.spec.routeIndex,
+      id, place, length: unit.route.length, pace: Math.min(unit.pace, pace * 1.32), routeIdx: unit.spec.routeIndex,
       long: unit.long, wide: unit.wide, metre: dm, tickSeconds, open: true, at: unit.at, red,
+      // A heavy truck and a police car keep to their lane. Only locked at a crossing they make a little room.
+      ...(unit.spec.kind !== "car1" && { room: () => [0, 0, -2.4 * dm, 2.4 * dm] as const }),
     });
     if (!car || car.hidden || car.dist >= unit.route.length - 0.35 || car.dist < unit.lastDist - 4) {
       unit.done = true;
@@ -225,15 +246,6 @@ export function advanceAccidentDepart(
       unit.lastDist = car.dist;
     }
   }
-}
-
-export function stepAccidentDepart(
-  drivers: RoadDrivers, view: ViewRoadTraffic, signals: readonly RoadSignalTiming[], roadTick: number,
-  tickSeconds: number, scale: number, units: readonly DepartUnitSpec[], queues: readonly QueueHandoffSpec[],
-  reserved: Set<string>, firstStep: boolean,
-): void {
-  enterAccidentDepart(drivers, view, signals, roadTick, tickSeconds, scale, units, queues, reserved, firstStep);
-  advanceAccidentDepart(drivers, view, signals, roadTick, tickSeconds, scale);
 }
 
 /** Emits interpolated poses for all departing police, tow trucks (+ loaded Car 0), and Car 1 still driving to route end. */
@@ -254,15 +266,35 @@ export function emitAccidentDepart(
     const alpha = routeEndFade(unit.route, car.dist, unit.pace);
     if (alpha <= 0) continue;
     if (car.x < minX - 10 || car.x > maxX + 10 || car.z < minZ - 10 || car.z > maxZ + 10) continue;
-    const nudge = unit.spec.kind === "tow" || unit.spec.kind === "police"
-      ? parkedClearNudge(car.x, car.z, car.heading, unit.spec.lengthM * .5, unit.spec.widthM * .5, unit.spec.tow?.right ? 1 : -1, map) : 0;
-    const ux = car.x - Math.sin(car.heading) * nudge, uz = car.z + Math.cos(car.heading) * nudge;
+    // It makes room for a parked car over some metres, and leaves the place of the crash as slowly aside as it drives.
+    if (unit.spec.kind !== "car1") {
+      const kerb = unit.spec.tow?.kind === "flatbed" && unit.spec.tow.right ? 1 : -1, room = (d: number) => {
+        const [x, , z, h] = d === car.dist ? [car.x, 0, car.z, car.heading] as const : unit.at(Math.min(unit.route.length - .1, d));
+        return parkedClearNudge(x, z, h, unit.spec.lengthM * .5, unit.spec.widthM * .5, kerb, map);
+      };
+      const wide = [room(car.dist), room(car.dist + 4 / U)].reduce((p, q) => Math.abs(q) > Math.abs(p) ? q : p), most = Math.max(0, car.dist - unit.seenAt) * .2;
+      unit.beside += Math.max(-most, Math.min(most, wide - unit.beside));
+      unit.seenAt = car.dist;
+    }
+    // Locked at a crossing it is moved aside at once; it is seen to go there only as it rolls.
+    let aside = 0;
+    if (unit.spec.kind !== "car1") {
+      const [rx, , rz, rh] = unit.at(car.dist), swerve = (car.z - rz) * Math.cos(rh) - (car.x - rx) * Math.sin(rh);
+      const most = Math.max(0, car.dist - unit.shownAt) * .3 + Math.max(0, Math.min(.5, tSec - unit.shownSec)) * .3 / U;
+      unit.swerve += Math.max(-most, Math.min(most, swerve - unit.swerve));
+      unit.shownAt = car.dist; unit.shownSec = tSec;
+      aside = unit.swerve - swerve;
+    }
+    const rolled = Math.min(1, Math.max(0, (car.dist - unit.spec.startDist) * U / 7)), still = 1 - rolled * rolled * (3 - 2 * rolled);
+    const [ox, oz, oh] = unit.spec.offset ?? [0, 0, 0], heading = car.heading + oh * still;
+    const across = unit.beside + aside;
+    const ux = car.x - Math.sin(car.heading) * across + ox * still, uz = car.z + Math.cos(car.heading) * across + oz * still;
     const y = terrainRoadY(map, ux, uz), moving = car.speed > 0.05 * unit.pace;
     const tow = unit.spec.tow?.kind === "flatbed" ? { ...unit.spec.tow, amber: tSec % 0.82 < 0.38 } : unit.spec.tow;
     const response = unit.spec.response ? { ...unit.spec.response, siren: false, flash: null } : undefined;
     out.push({
       id: unit.spec.id, vehicleId: unit.spec.id, mode: unit.spec.mode,
-      at: [ux, y, uz], heading: car.heading, scale: unit.spec.scale,
+      at: [ux, y, uz], heading, scale: unit.spec.scale,
       moving, waiting: !moving, ...(alpha < 1 && { alpha }),
       ...(unit.spec.driver && { driver: unit.spec.driver }),
       ...(unit.spec.riderCount && { riderCount: unit.spec.riderCount }),

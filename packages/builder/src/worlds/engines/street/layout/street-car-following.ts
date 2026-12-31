@@ -25,7 +25,7 @@ const HOPS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1.5, 0], 
 
 export function roadDrivers(): RoadDrivers {
   const seen = new Map<string, Seen>();
-  let road: number | undefined, lastRender: number | undefined, prevRoad = 0, alpha = 1, stepping = true, warming = false;
+  let road: number | undefined, lastRender: number | undefined, closed: number | undefined, prevRoad = 0, alpha = 1, stepping = true, warming = false;
   let cov: [number, number, number, number] | undefined, hasDynBlock = false, hasStatBlock = false, hasIncident = false, stamp = 0;
   const grid = new Map<number, Body[]>(), claims = new Map<string, Claim>();
   const cell = (v: number): number => Math.floor(v / CELL), key = (x: number, z: number): number => x * 0x100000 + z;
@@ -121,7 +121,7 @@ export function roadDrivers(): RoadDrivers {
   };
 
   return {
-    atTick: () => road, renderAt: () => lastRender, interpAlpha: () => alpha, bounds: () => cov,
+    atTick: () => road, renderAt: () => lastRender, interpAlpha: () => alpha, bounds: () => cov, closedAt: () => closed,
     cover(b) { cov = [b[0], b[1], b[2], b[3]]; },
     begin(now, keepStatic = false, warmup = false) {
       stepping = true; alpha = 1; warming = warmup; clearBlocked(keepStatic);
@@ -133,9 +133,9 @@ export function roadDrivers(): RoadDrivers {
       }
     },
     interp(now) { stepping = false; lastRender = now; const span = road !== undefined ? road - prevRoad : 0; alpha = span > 1e-9 ? Math.max(0, Math.min(1, (now - prevRoad) / span)) : 1; },
-    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; hasIncident = false; road = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
+    clear() { seen.clear(); claims.clear(); grid.clear(); cov = undefined; hasDynBlock = false; hasStatBlock = false; hasIncident = false; road = undefined; closed = undefined; lastRender = undefined; prevRoad = 0; alpha = 1; stepping = true; },
     block(x, z, heading, length, width, passable = false, isStatic = false, speed = 0, prev, incident = false) {
-      if (isStatic) hasStatBlock = true; else hasDynBlock = true; if (incident) hasIncident = true;
+      if (isStatic) hasStatBlock = true; else hasDynBlock = true; if (incident) { hasIncident = true; closed = road; }
       const c = Math.cos(heading), s = Math.sin(heading), pc = prev ? Math.cos(prev[2]) : c, ps = prev ? Math.sin(prev[2]) : s;
       addToGrid({ x, z, prevX: prev ? prev[0] : x, prevZ: prev ? prev[1] : z, cos: c, sin: s, prevCos: pc, prevSin: ps,
         long: length / 2, wide: (width ?? length / 2) / 2, speed, hidden: false, turn: isStatic ? -1 : -2, passable, incident, mark: 0, at: road ?? 0,

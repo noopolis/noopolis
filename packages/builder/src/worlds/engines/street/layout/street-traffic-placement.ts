@@ -49,6 +49,8 @@ export interface RoadTrafficSnapshot {
   readonly residentScale?: number | undefined;
   readonly library?: boolean | undefined;
   readonly jumped?: boolean | undefined;
+  /** Patrols that drive by sight near an accident: the other cars keep off them. */
+  readonly patrols?: readonly RoadTrafficPose[] | undefined;
 }
 
 export interface SessionTrafficInput {
@@ -314,6 +316,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, true, true, spd);
           }
         }
+        for (const { at, mode, heading = 0, moving } of snapshot.patrols ?? []) drivers.block(at![0]!, at![2]!, heading, vehicleBox(mode).length * dm, vehicleBox(mode).width * dm, false, false, moving ? 1 : 0);
         acc?.block(roadTick, includeStatic, transit.bodies());
         transit.step(roadTick, fresh, includeMoving, drivers);
         if (includeMoving && snapshot.cycleLinks) {

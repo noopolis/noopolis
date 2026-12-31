@@ -136,6 +136,14 @@ export const terrainDebrisY = (map: CityMap | undefined, x: number, z: number): 
 export const terrainWalkY = (map: CityMap | undefined, x: number, z: number): number =>
   WALK_Y + (map?.hasTerrain ? 0.08 + map.groundOffset(x, z) : 0);
 
+export interface PassingCorridor {
+  readonly shift: number;
+  readonly in0: number;
+  readonly in1: number;
+  readonly out0: number;
+  readonly out1: number;
+}
+
 /** C1-smooth lateral passing trajectory around a blocked stretch, plus d(lat)/dd for steering yaw. */
 export function lateralAt(d: number, in0: number, in1: number, out0: number, out1: number, shift: number): { lat: number; slope: number } {
   if (!shift || d <= in0 || d >= out1) return { lat: 0, slope: 0 };

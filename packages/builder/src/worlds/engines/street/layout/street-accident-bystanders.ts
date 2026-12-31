@@ -8,7 +8,7 @@ import {
 } from "./street-accident-field.ts";
 
 interface Exit { readonly path: readonly Spot[]; readonly length: number }
-interface CachedWalk { sig: string; exit: Exit; boardKey?: string; board?: Exit }
+interface CachedWalk { sig: string; exit: Exit | undefined; boardKey?: string; board?: Exit }
 interface CachedSweep { sig: string; legs: readonly [Exit, Exit, Exit] }
 
 const destinations = new WeakMap<object, CachedWalk>(), sweeps = new WeakMap<object, CachedSweep>();
@@ -42,15 +42,16 @@ function flatbedBoxOf(car: ObstacleVehicle, vehicles: readonly ObstacleVehicle[]
 }
 
 /** Stop furniture needs far more room than a person. Check the actual walk against the unified
- * obstacle field (parked cars, trunks, posts, barriers, bridge parapets) and destination against walls and lanes. */
-function wayOut(x: number, z: number, c: number, s: number, side: number, field: AccidentObstacles): Exit | undefined {
+ * obstacle field (parked cars, trunks, posts, barriers, bridge parapets) and destination against walls and lanes.
+ * With `edge`, for a street walled in on both sides, the free spot farthest from its middle will do. */
+function wayOut(x: number, z: number, c: number, s: number, side: number, field: AccidentObstacles, edge = false): Exit | undefined {
   const { ground, barriers, bridge } = field;
-  let bridgeEdge: Exit | undefined;
+  let bridgeEdge: Exit | undefined, reach = 0;
   const shifts = [0, -.7, .7, -1.5, 1.5, -3, 3, -5.5, 5.5, -9, 9];
   for (const exitSide of [side, -side]) {
     const rawDoor: Spot = [x - s * exitSide * 1.7 * UNIT, z + c * exitSide * 1.7 * UNIT];
     const doorBase = field.pointBlocked(rawDoor) ? clearSpot(rawDoor, c, s, field) : rawDoor;
-    for (let n = 0; n <= 44; n++) {
+    for (let n = 0; n <= (edge ? 8 : 44); n++) {
       const d = (1.75 + n * .5) * UNIT * exitSide;
       for (const shiftM of shifts) {
         const shift = shiftM * UNIT, a = x - s * d + c * shift, b = z + c * d + s * shift;
@@ -60,7 +61,7 @@ function wayOut(x: number, z: number, c: number, s: number, side: number, field:
         const nearRoad = ground?.nearestRoad(a, b);
         if (blocked.includes("water") && (!nearRoad || nearRoad.dist > nearRoad.half + .4)) continue;
         const onRoad = blocked.includes("road") || Boolean(nearRoad && nearRoad.dist < nearRoad.half + .08);
-        if (onRoad && !bridge) continue;
+        if (edge ? !nearRoad || nearRoad.dist < reach + .05 : onRoad && !bridge) continue;
         const pavement: Spot = [a, b];
         if (field.pointBlocked(pavement)) continue;
         const doorCand: Spot = [doorBase[0] + c * (Math.abs(shiftM) <= 1.5 ? shift * .5 : 0),
@@ -76,8 +77,9 @@ function wayOut(x: number, z: number, c: number, s: number, side: number, field:
         if (!path) continue;
         const len = pathLength(path);
         if (len < 1e-4) continue;
-        if (!onRoad && n >= 2) return { path, length: len };
-        if (bridge && (!bridgeEdge || (nearRoad && nearRoad.dist >= nearRoad.half - .12))) bridgeEdge = { path, length: len };
+        if (!edge && !onRoad && n >= 2) return { path, length: len };
+        if (edge) { bridgeEdge = { path, length: len }; reach = nearRoad!.dist; }
+        else if (bridge && (!bridgeEdge || (nearRoad && nearRoad.dist >= nearRoad.half - .12))) bridgeEdge = { path, length: len };
       }
     }
   }
@@ -97,21 +99,29 @@ function stepOut(car: ObstacleVehicle, map: CityMap | undefined, vehicles: reado
   let field: AccidentObstacles | undefined;
   if (!entry || entry.sig !== sig) {
     field = collectAccidentObstacles(x, z, map, vehicles);
-    const exit = wayOut(x, z, c, s, side, field);
-    if (!exit) return [];
-    entry = { sig, exit };
+    entry = { sig, exit: wayOut(x, z, c, s, side, field) ?? wayOut(x, z, c, s, side, field, true) };
     if (map && key) destinations.set(key, entry);
   }
   const { exit } = entry;
+  if (!exit) return [];
   const walkSpeed = 1.25 * UNIT, end = exit.path[exit.path.length - 1]!;
   if (state.board) {
     if (state.board.in <= 0) return [];
     const target: Spot = [state.board.at[0], state.board.at[1]];
     const towBox = flatbedBoxOf(car, vehicles);
+    // The wreck slides from its place onto the truck meanwhile, so the walk leads round both and the gap between them.
+    if (towBox) {
+      const { nose, tail } = car.damage?.body ?? { nose: 2.4, tail: -2.4 }, u = (x - towBox.x) * towBox.fx + (z - towBox.z) * towBox.fz;
+      const lo = Math.min(-towBox.hl, u + tail * UNIT), hi = Math.max(towBox.hl, u + nose * UNIT), mid = (lo + hi) / 2;
+      Object.assign(towBox, { x: towBox.x + towBox.fx * mid, z: towBox.z + towBox.fz * mid, hl: (hi - lo) / 2 });
+    }
     const bKey = `${Math.round(target[0] * 100)},${Math.round(target[1] * 100)},${towBox ? `${Math.round(towBox.x * 20)},${Math.round(towBox.z * 20)}` : ""}`;
     if (!entry.board || entry.boardKey !== bKey) {
       const bf = towBox ? collectAccidentObstacles(x, z, map, vehicles.filter(v => v.id !== car.id && v.id !== towBox.id), { includeDynamic: true, boxes: [towBox] }) : (field ??= collectAccidentObstacles(x, z, map, vehicles));
-      const routed = routeAroundObstacles(end, target, c, s, bf, true);
+      // A wall may shut the near door of the cab: then it is the door on the other side.
+      const across = towBox ? 2 * ((towBox.z - target[1]) * towBox.fx - (towBox.x - target[0]) * towBox.fz) : 0;
+      const routed = routeAroundObstacles(end, target, c, s, bf, true)
+        ?? (towBox && routeAroundObstacles(end, [target[0] - towBox.fz * across, target[1] + towBox.fx * across], c, s, bf, true));
       const boardPath = routed ?? (() => {
         const rev = exit.path.slice().reverse();
         const tail = routeAroundObstacles(rev[rev.length - 1]!, target, c, s, bf, true);
@@ -121,7 +131,7 @@ function stepOut(car: ObstacleVehicle, map: CityMap | undefined, vehicles: reado
       entry.board = { path: boardPath, length: pathLength(boardPath) };
     }
     const { path: boardPath, length: boardLen } = entry.board;
-    const speed = Math.max(walkSpeed, boardLen / 6.0);
+    const speed = Math.max(walkSpeed, boardLen / 18);
     const boardSec = Math.max(1.2, boardLen / speed);
     if (state.board.in < boardSec) {
       const walked = (boardSec - state.board.in) * speed;

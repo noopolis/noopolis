@@ -45,6 +45,8 @@ export interface ObstacleVehicle {
 export interface TransitLike {
   readonly x: number; readonly z: number; readonly long: number; readonly wide: number;
   readonly h?: number | undefined; readonly cos?: number | undefined; readonly sin?: number | undefined;
+  /** An ordinary car that waits: it lengthens the queue in its own lane and is otherwise left to the drivers. */
+  readonly waits?: boolean;
 }
 
 export interface ObstacleExtra {
@@ -155,19 +157,6 @@ function buildObstacleField(
     ignoreKinds?: ReadonlySet<ObstacleBoxKind>, ignoreIds?: ReadonlySet<string>, t?: number,
   ): boolean => {
     const c = Math.cos(heading), s = Math.sin(heading), hl = hlM * UNIT, hw = hwM * UNIT, pad = padM * UNIT;
-    if (ground) {
-      if (ground.inGroundBuilding(cx, cz)) return false;
-      if (!bridge && ground.inWater(cx, cz, hw)) return false;
-      const corners: Point2D[] = [
-        [cx + c * hl - s * hw, cz + s * hl + c * hw], [cx + c * hl + s * hw, cz + s * hl - c * hw],
-        [cx - c * hl + s * hw, cz - s * hl - c * hw], [cx - c * hl - s * hw, cz - s * hl + c * hw],
-      ];
-      for (let i = 0; i < 4; i++) {
-        const a = corners[i]!, b = corners[(i + 1) % 4]!;
-        if (ground.inGroundBuilding(a[0], a[1]) || ground.segmentHitsBuilding(a, b)) return false;
-        if (barriers && (barriers.pointBlocked(a[0], a[1], .02, false) || barriers.segmentBlocked(a, b, .02, false))) return false;
-      }
-    }
     for (const b of boxes) {
       if (ignoreKinds?.has(b.kind) || (b.id && ignoreIds?.has(b.id)) || !activeAt(b.t0, b.t1, t)) continue;
       if (Math.abs(b.x - cx) > hl + b.hl + hw + b.hw + pad + 1 || Math.abs(b.z - cz) > hl + b.hl + hw + b.hw + pad + 1) continue;
@@ -180,6 +169,19 @@ function buildObstacleField(
       const dx = o.x - cx, dz = o.z - cz;
       const ox = Math.max(0, Math.abs(dx * c + dz * s) - hl), oz = Math.max(0, Math.abs(-dx * s + dz * c) - hw);
       if (Math.hypot(ox, oz) < o.vehR + (o.kind === "driver" || o.kind === "bystander" ? pad : 0)) return false;
+    }
+    if (ground) {
+      if (ground.inGroundBuilding(cx, cz)) return false;
+      if (!bridge && ground.inWater(cx, cz, hw)) return false;
+      const corners: Point2D[] = [
+        [cx + c * hl - s * hw, cz + s * hl + c * hw], [cx + c * hl + s * hw, cz + s * hl - c * hw],
+        [cx - c * hl + s * hw, cz - s * hl - c * hw], [cx - c * hl - s * hw, cz - s * hl + c * hw],
+      ];
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i]!, b = corners[(i + 1) % 4]!;
+        if (ground.inGroundBuilding(a[0], a[1]) || ground.segmentHitsBuilding(a, b)) return false;
+        if (barriers && (barriers.pointBlocked(a[0], a[1], .02, false) || barriers.segmentBlocked(a, b, .02, false))) return false;
+      }
     }
     return true;
   };

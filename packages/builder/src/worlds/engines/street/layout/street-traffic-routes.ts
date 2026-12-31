@@ -2,6 +2,7 @@
 // Mirrors `street-crowd-placement.ts` for road vehicles: builds directed road routes from the live
 // session's road links, places only the unrecorded count (`flows.byProfile[mode] - recorded[mode]`),
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
+import { keepClear } from "./street-keep-clear.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { sampleSmoothedLaneCurve } from "./street-road-curves.ts";
@@ -297,7 +298,7 @@ export function visibleFlowVehicles(
         const drive: Drive | undefined = drivers && {
           id, place: baseDist, length: active.length, pace: speed, long, wide, metre: driverMetre, tickSeconds, open: activeOpen,
           routeIdx: active.index, freeFlow: hopped, at: activeAt, hop: hopOf(active), room: roomOf(active),
-          red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd)),
+          red: (d, spd) => Math.min(redAhead(active, signals, d, tick, scale, spd), redAhead(active, signals, d, Math.max(0, tick - SIM_STEP + 1e-4), scale, spd), keepClear(drivers, active, routes, d, long, activeAt, driverMetre, scale, tickSeconds)),
         };
         let car = drive && drivers!.drive(drive);
         if (passer >= 0 && !hopped) {

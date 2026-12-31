@@ -56,3 +56,19 @@ export function readMotion(data: string) {
   });
   return { made, queue };
 }
+
+/** Until the mistake all of them drive as fast as the first car. So many seconds before it each one starts to change to
+ * its own speed, as gently as the car in front leaves room for. */
+export function settling(a: RoadAccident): Map<string, number> {
+  const first = a.cars[0]!, times = new Map<string, number>();
+  const row = [...a.cars, ...a.queue].sort((p, q) => q.distance - p.distance);
+  let front = Infinity;
+  for (const car of row) {
+    const slower = first.speed - car.speed, half = roadVehicleSize(car.mode).length / 2, sameRoad = !("route" in car) || car.route === first.route;
+    const room = sameRoad ? (front - car.distance) * CITY_UNIT - half - 1.2 : Infinity;
+    const wish = Math.min(5, Math.abs(slower) / 3.4), T = Math.max(.25, slower > 0 ? Math.min(wish, 2 * Math.max(0, room) / slower) : wish);
+    times.set(car.id, T);
+    if (sameRoad) front = car.distance + (slower * T / 2 - half) / CITY_UNIT;
+  }
+  return times;
+}

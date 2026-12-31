@@ -6,16 +6,17 @@ import { crashPose, debrisSweepPlan, metres, roadVehicleSize, VEHICLE_SIZES, typ
 import type { CityMap } from "./city-map-data.ts";
 import { driversOnFoot } from "./street-accident-bystanders.ts";
 export { bystanders } from "./street-accident-bystanders.ts";
-import { lateralAt, rearTransitLimit, terrainDebrisY, terrainRoadY, type TransitBox } from "./street-accident-clearance.ts";
-import { UNIT, type ObstacleBox } from "./street-accident-field.ts";
-import { approachParkedNudge, dynamicHoldOnCurve, planAccidentService } from "./street-accident-service.ts";
+import { terrainDebrisY, terrainRoadY } from "./street-accident-clearance.ts";
+import { UNIT, type ObstacleBox, type TransitLike } from "./street-accident-field.ts";
+import { beside, boxOf, driveService, lanePose, ready, resetServices, roadBodies, serviceGate, serviceMissed } from "./street-accident-drive.ts";
+import { approachParkedNudge, planAccidentService } from "./street-accident-service.ts";
 import {
   advanceAccidentDepart, collectDepartReserved, emitAccidentDepart, enterAccidentDepart, hasActiveDepart, isDepartOwned,
-  resetAccidentDepart, stepAccidentDepart,
+  resetAccidentDepart,
   type DepartUnitSpec, type QueueHandoffSpec,
 } from "./street-accident-depart.ts";
 import { roadCarBody } from "./street-accident-body.ts";
-import { readMotion } from "./street-accident-record.ts";
+import { readMotion, settling } from "./street-accident-record.ts";
 import type { RoadDrivers } from "./street-car-following.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { flowPace, hashString, sampleRoadRoute } from "./street-traffic-routes.ts";
@@ -27,16 +28,12 @@ const U = CITY_UNIT;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const run = (s: number, speed: number) => Math.max(0, s) * speed * Math.min(.5, Math.max(0, s) / 8) + Math.max(0, s - 4) * speed / 2;
-const approachDist = (remSec: number, cruise: number) => {
-  const r = Math.max(0, remSec), decel = Math.min(r, 4);
-  return (decel * decel / 8 + Math.max(0, r - 4)) * cruise;
-};
 const turn = (a: number, b: number, f: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 const wrap = (v: number, mod: number) => ((v % mod) + mod) % mod;
 type Car = RoadAccident["cars"][number];
 
 function tracks(a: RoadAccident) {
-  return { ...readMotion(a.motion), bodies: a.cars.map(car => roadCarBody(car.mode)) };
+  return { ...readMotion(a.motion), bodies: a.cars.map(car => roadCarBody(car.mode)), settle: settling(a) };
 }
 
 const recent = new Map<string, ReturnType<typeof tracks>>();
@@ -117,16 +114,18 @@ export interface AccidentScene {
   readonly reserved: Set<string>;
   readonly departUnits: DepartUnitSpec[];
   readonly queueHandoffs: QueueHandoffSpec[];
+  /** Short bars across the oncoming lane while a service vehicle has to pass there. */
+  readonly gates: ObstacleBox[];
+  /** The vehicles that stand at a crash that nobody has left yet. */
+  readonly standing: RoadTrafficPose[];
 }
 
-const rearCaps = new WeakMap<RoadDrivers, Map<number, number>>();
-const approachHigh = new WeakMap<RoadDrivers, Map<string, number>>();
 export function accidentScene(
   view: ViewRoadTraffic, road: NonNullable<ThroughFlow["road"]>, tick: number, seconds: number, scale: number,
-  map?: CityMap, drivers?: RoadDrivers, roadTick?: number, transit?: readonly TransitBox[], parked?: readonly RoadTrafficPose[],
+  map?: CityMap, drivers?: RoadDrivers, roadTick?: number, transit?: readonly TransitLike[], parked?: readonly RoadTrafficPose[],
 ): AccidentScene {
   const poses: RoadTrafficPose[] = [], reserved = new Set<string>();
-  const departUnits: DepartUnitSpec[] = [], queueHandoffs: QueueHandoffSpec[] = [];
+  const departUnits: DepartUnitSpec[] = [], queueHandoffs: QueueHandoffSpec[] = [], gates: ObstacleBox[] = [], standing: RoadTrafficPose[] = [];
   const seedHash = hashString(road.seed || "noopolis");
   const kerbSign = view.driveSide === "left" ? -1 : 1;
   const city = road.city.replace(/-(ndsm|zehlendorf|almagro)$/, "");
@@ -134,7 +133,7 @@ export function accidentScene(
   for (const a of road.accidents) {
     const t = (tick - road.start - a.tick) * seconds;
     if (tick - road.start >= a.clear) continue;
-    const { made, bodies, queue } = replay(a), first = a.cars[0]!, route = view.routes[first.route]!;
+    const { made, bodies, queue, settle } = replay(a), first = a.cars[0]!, route = view.routes[first.route]!;
     const place = (routeIdx: number, distance: number, lat = 0, slope = 0) => {
       const [bx, , bz, bh] = sampleRoadRoute(view.routes[routeIdx]!, distance, view.driveSide, scale);
       const x = bx - Math.sin(bh) * lat, z = bz + Math.cos(bh) * lat;
@@ -147,8 +146,10 @@ export function accidentScene(
       if (alpha <= 0) return;
       poses.push({ id, vehicleId: id, mode, at: [x, y, z], heading, scale, moving, waiting: !moving, ...(alpha < 1 && { alpha }), ...extra });
     };
-    const approach = (car: { distance: number; speed: number }) =>
-      car.distance + (first.speed * t + (car.speed - first.speed) * Math.max(-.25, t)) / U;
+    const approach = (car: { id: string; distance: number; speed: number }) => {
+      const T = settle.get(car.id) ?? .25, late = Math.max(-T, t);
+      return car.distance + (first.speed * t + (car.speed - first.speed) * (late + late * late / (2 * T))) / U;
+    };
     const stop = (car: Car, i: number) => {
       const p = crashPose(made, i, made.rest), dx = p.x - car.at[0], dz = p.z - car.at[1];
       return car.distance + (dx * Math.sin(car.heading) + dz * Math.cos(car.heading)) / U;
@@ -173,18 +174,23 @@ export function accidentScene(
       return { id: qc.id, kind: "queue", x: qx, z: qz, fx: Math.cos(qh), fz: Math.sin(qh), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT, t0: 0, t1: RELEASE };
     });
     const policeId = "response/police/" + a.seed, policeLeaveBehind = RELEASE + 1;
-    const { baseObs, towObs, effQTail, policeCor, policeBehind, policeIn, polApp, towCor, towMode, towTarget, towIn, towApp, policeStop: basePolStop } = planAccidentService({
+    const { policeBehind, policeIn, policeLane, towMode: towPlan, towTarget, towIn, towLane } = planAccidentService({
       seed: String(a.seed), at: a.at, impact: a.impact, route, driveSide: view.driveSide, scale, map, restCars, queueBoxes,
       driver0Id, policeId, d0, ahead, qTail, dLoad, dLoadRear, dPull, queueCount: a.queue.length, wreckHalf: Math.max(...bodies.map(b => b.half), .86), car0Half: bodies[0]!.half,
-      policeT: POLICE, policeLeaveAhead: POLICE_LEAVE, policeLeaveBehind, leaveT: LEAVE, towPullT: TOW_PULL, transit, parked,
+      policeT: POLICE, policeLeaveAhead: POLICE_LEAVE, policeLeaveBehind, leaveT: LEAVE, towPullT: TOW_PULL, parked,
+      transit: transit && t > 0 && t < TOW_PULL ? [...transit, ...roadBodies(drivers, a.at, true).map(b => ({ x: b.x, z: b.z, long: b.hl, wide: b.hw, cos: b.fx, sin: b.fz, waits: true }))] : transit,
     });
+    const inTheWay = (own: string) => () => [...(transit ?? []).map((b): ObstacleBox => ({ kind: "transit", x: b.x, z: b.z, fx: b.cos ?? 1, fz: b.sin ?? 0, hl: b.long, hw: b.wide })),
+      ...roadBodies(drivers, a.at), ...poses.filter(p => p.at && p.id !== own && p.tow?.kind !== "triangle").map(boxOf)];
+    // A truck that is still held up when it should load leaves empty, and the first car drives away by itself too.
+    const towId = "response/tow/" + a.seed, towMode = towPlan === "hold-rear" || serviceMissed(drivers, towId, t >= TOW_REV0, towTarget) ? "hold-rear" : towPlan;
     const towStopD = towMode === "pass" ? dLoad : towTarget;
     const [txLoad, , tzLoad, thLoad] = place(first.route, Math.min(route.length, Math.max(0, towStopD)));
     const cabDoor: readonly [number, number] = [
       txLoad + Math.cos(thLoad) * 1.65 / U - Math.sin(thLoad) * kerbSign * 1.45 / U,
       tzLoad + Math.sin(thLoad) * 1.65 / U + Math.cos(thLoad) * kerbSign * 1.45 / U,
     ];
-    const car0Boarded = t >= TOW - 0.8;
+    const alone = towMode === "hold-rear", car0Boarded = !alone && t >= TOW - 0.8;
 
     const start = poses.length;
     for (const [i, car] of a.cars.entries()) {
@@ -194,24 +200,25 @@ export function accidentScene(
       const p = crashPose(made, i, t);
       const dents = made.cars[i]!.wreck, elapsed = t - made.rest - 4 - i * 1.2;
       const debrisY = terrainDebrisY(map, a.at[0], a.at[1]);
-      const sweep = !i && t >= HOOK && t < TOW ? debrisSweepPlan(made, bodies, thLoad, kerbSign, HOOK + 7, HOOK + 12.5, (txLoad - a.at[0]) * U - Math.cos(thLoad) * 5, (tzLoad - a.at[1]) * U - Math.sin(thLoad) * 5) : undefined;
+      const sweep = !i && t >= HOOK && t < TOW ? debrisSweepPlan(made, bodies, thLoad, kerbSign, HOOK + 9, HOOK + 12.5, (txLoad - a.at[0]) * U - Math.cos(thLoad) * 5, (tzLoad - a.at[1]) * U - Math.sin(thLoad) * 5) : undefined;
       const damage: CrashAppearance = {
         crashId: a.seed, pose: p, body: bodies[i]!, dents, right: view.driveSide === "left",
         ...(i && elapsed >= 0 && t < LEAVE - 2 && { driver: { id: "driver/" + dents.seed, elapsed, returningIn: LEAVE - 2 - t } }),
-        ...(!i && elapsed >= 0 && !car0Boarded && {
-          driver: { id: driver0Id, elapsed, ...(t >= HOOK + 10 && { board: { at: cabDoor, in: TOW - 0.8 - t } }) },
+        ...(!i && elapsed >= 0 && !car0Boarded && (!alone || t < TOW - 2) && {
+          driver: { id: driver0Id, elapsed, ...(alone ? { returningIn: TOW - 2 - t } : t >= HOOK + 1 && { board: { at: cabDoor, in: TOW - 0.8 - t } }) },
         }),
         ...(!i && car0Boarded && { driver: "gone" as const }),
         ...(!i && t >= made.contact && t < TOW && { debris: { crash: made, bodies, at: a.at, y: debrisY, time: t, ...(sweep && { sweep }) } }),
       };
-      if (((i === 1 && t >= LEAVE) || (i === 0 && towMode === "hold-rear" && t >= TOW)) && drivers) {
-        const restPose = { ...crashPose(made, i, made.rest), blink: false };
+      if (((i === 1 && t >= LEAVE) || (i === 0 && alone && t >= TOW)) && drivers) {
+        const restPose = { ...crashPose(made, i, made.rest), blink: false }, [lx, , lz, lh] = place(car.route, stop(car, i));
+        const restAt = restCars[i]!, aside = restAt.heading - lh;
         const sz = roadVehicleSize(car.mode);
         departUnits.push({
           id: car.id, kind: "car1", routeIndex: car.route, startDist: stop(car, i),
           mode: car.mode, scale: scale * (damage.body.nose - damage.body.tail) / sz.length,
-          paceMps: i ? 7.2 : 5.5, lengthM: sz.length, widthM: sz.width,
-          damage: { crashId: a.seed, pose: restPose, body: bodies[i]!, dents, right: view.driveSide === "left", ...(!i && { driver: "gone" as const }) },
+          offset: [restAt.at[0]! - lx, restAt.at[2]! - lz, Math.atan2(Math.sin(aside), Math.cos(aside))], paceMps: i ? 7.2 : 5.5, lengthM: sz.length, widthM: sz.width,
+          damage: { crashId: a.seed, pose: restPose, body: bodies[i]!, dents, right: view.driveSide === "left", },
         });
         if (owned) continue;
       }
@@ -258,70 +265,49 @@ export function accidentScene(
       last = distance;
     }
 
-    let policeStop = basePolStop;
-    const highs = drivers ? (approachHigh.get(drivers) ?? (approachHigh.set(drivers, new Map()), approachHigh.get(drivers)!)) : undefined;
-    if (policeBehind && t >= policeIn) {
-      const caps = drivers ? (rearCaps.get(drivers) ?? (rearCaps.set(drivers, new Map()), rearCaps.get(drivers)!)) : undefined;
-      const baseStop = caps?.get(a.seed) ?? policeStop;
-      const rawD = t < POLICE ? baseStop - approachDist(POLICE - t, polApp.cruiseMps) / U : baseStop;
-      policeStop = rearTransitLimit(route, effQTail, baseStop, rawD, t < POLICE, view.driveSide, scale, transit);
-      caps?.set(a.seed, policeStop);
-    }
-    const policeLeave = policeBehind ? policeLeaveBehind : POLICE_LEAVE;
+    if (t > made.rest && t < LEAVE) standing.push(...poses.slice(start));
+    const police = driveService(drivers, policeId, policeLane, policeIn, t, inTheWay(policeId), Boolean(transit));
+    // Held up by a bus head-on it stays where it is, and turns into its own lane once the second car has left that free.
+    const policeLeave = policeBehind ? policeLeaveBehind : POLICE_LEAVE, policeGoes = t >= policeLeave && Boolean(police && (ready(police) || (t >= LEAVE + 6 && police.d > d0 + 7 / U)) && (police.arrived || !police.moving));
     const policeCrew = { driver: policeId + "/driver", riderCount: 2, railSeats: [policeId + "/driver", null, policeId + "/officer", null] as const };
-    const triD = Math.max(0, last - 9 / U), polRawNow = t < POLICE ? policeStop - approachDist(POLICE - t, polApp.cruiseMps) / U : policeStop;
-    if (t >= 14 && t < POLICE && (t < policeIn || polRawNow < triD - 4 / U)) onLane("response/triangle/" + a.seed, "signal", first.route, triD, false, 0, 0, { tow: { kind: "triangle" } });
-    if (t >= policeIn) {
-      if (t >= policeLeave && drivers) departUnits.push({ id: policeId, kind: "police", routeIndex: first.route, startDist: policeStop, mode: "drive", scale, paceMps: 8.2, lengthM: 4.7, widthM: 1.9, ...policeCrew, response: { model: city + "-police", siren: false, flash: null } });
-      if (!isDepartOwned(drivers, policeId) && (t < policeLeave || !drivers)) {
-        const polLat = (dd: number) => !policeBehind && t < POLICE ? lateralAt(dd, policeCor.in0, policeCor.in1, policeCor.out0, policeCor.out1, policeCor.shift) : { lat: 0, slope: 0 };
-        const rawD = t < POLICE ? policeStop - approachDist(POLICE - t, polApp.cruiseMps) / U : t < policeLeave ? policeStop : policeStop + run(t - policeLeave, 8.0) / U;
-        const minD = t < POLICE ? (highs?.get(policeId) ?? -1) : -1;
-        const liveQueue: ObstacleBox[] | undefined = t < POLICE && a.queue.length ? poses.filter(p => p.at && a.queue.some(q => q.id === p.id)).map(p => { const sz = roadVehicleSize(p.mode), ph = p.heading ?? 0; return { id: p.id, kind: "queue", x: p.at![0]!, z: p.at![2]!, fx: Math.cos(ph), fz: Math.sin(ph), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT }; }) : undefined;
-        const d = t < POLICE && (transit?.length || liveQueue?.length) ? dynamicHoldOnCurve(route, rawD, polLat, 2.35, .95, view.driveSide, scale, baseObs, t, minD, liveQueue) : rawD;
-        if (t < POLICE && d > minD) highs?.set(policeId, d);
-        const { lat: rawLat, slope } = polLat(d), lat = approachParkedNudge(route, d, rawLat, slope, 2.35, .95, view.driveSide, scale, map, parked);
-        onLane(policeId, "drive", first.route, d, (t < POLICE && d === rawD) || t >= policeLeave, lat, slope, {
-          ...policeCrew, response: { model: city + "-police", siren: t < POLICE, flash: t < policeLeave && t % .64 < .32 ? "port" : t < policeLeave ? "starboard" : null },
+    const triD = Math.max(0, last - 9 / U);
+    if (t >= 14 && t < POLICE && (!police || police.d < triD - 4 / U)) onLane("response/triangle/" + a.seed, "signal", first.route, triD, false, 0, 0, { tow: { kind: "triangle" } });
+    if (police && drivers) gates.push(...serviceGate(police, roadBodies(drivers, a.at)));
+    if (police) {
+      if (policeGoes && drivers) departUnits.push({ id: policeId, kind: "police", routeIndex: first.route, startDist: police.d, offset: beside(police), mode: "drive", scale, paceMps: 8.2, lengthM: 4.7, widthM: 1.9, ...policeCrew, response: { model: city + "-police", siren: false, flash: null } });
+      if (!isDepartOwned(drivers, policeId) && !(policeGoes && drivers)) {
+        const d = police.d + run(t - policeLeave, policeGoes ? 8 : 0) / U, { lat, slope } = lanePose(police.lane, d);
+        onLane(policeId, "drive", first.route, d, police.moving || policeGoes, lat, slope, {
+          ...policeCrew, response: { model: city + "-police", siren: !police.arrived, flash: t < policeLeave && t % .64 < .32 ? "port" : t < policeLeave ? "starboard" : null },
         });
       }
     }
-    const towId = "response/tow/" + a.seed, towLeave = towMode === "hold-rear" ? RELEASE + 3 : TOW;
+    const tow = driveService(drivers, towId, towLane, towIn, t, inTheWay(towId), Boolean(transit));
+    const towGoes = t >= TOW && (!alone || t >= RELEASE + 3 || Boolean(tow?.arrived && towPlan === "pass")) && Boolean(tow && ready(tow) && (tow.arrived || !tow.moving));
     const towGearBase = { kind: "flatbed" as const, right: view.driveSide === "left", ...(car0Boarded && { passenger: driver0Id }), ...(towMode === "pass" && t >= HOOK + .5 && t < HOOK + 19 && { sweeping: true }) };
-    if (t >= towIn && towStopD >= 0 && towStopD <= route.length) {
-      if (t >= towLeave && drivers) {
+    if (tow && drivers) gates.push(...serviceGate(tow, roadBodies(drivers, a.at)));
+    if (tow) {
+      const startDist = alone || towMode === "rear-load" ? tow.d : dLoad;
+      if (towGoes && drivers) {
         const restCar0: CrashAppearance = { pose: { ...crashPose(made, 0, made.rest), blink: false }, body: bodies[0]!, dents: made.cars[0]!.wreck, right: view.driveSide === "left", driver: "gone" };
         departUnits.push({
-          id: towId, kind: "tow", routeIndex: first.route, startDist: towStopD, mode: "van", scale, paceMps: 6.2, lengthM: 9.0, widthM: 2.3,
-          tow: { ...towGearBase, amber: true, loaded: towMode !== "hold-rear", reach: 0, height: towMode !== "hold-rear" ? .96 : 0 },
-          ...(towMode !== "hold-rear" && { cargo: { id: first.id, mode: first.mode, scale: scale * (bodies[0]!.nose - bodies[0]!.tail) / roadVehicleSize(first.mode).length, damage: restCar0 } }),
+          id: towId, kind: "tow", routeIndex: first.route, startDist, ...(startDist === tow.d && { offset: beside(tow) }), mode: "van", scale, paceMps: 6.2, lengthM: 9.0, widthM: 2.3,
+          tow: { ...towGearBase, amber: true, loaded: !alone, reach: 0, height: alone ? 0 : .96 },
+          ...(!alone && { cargo: { id: first.id, mode: first.mode, scale: scale * (bodies[0]!.nose - bodies[0]!.tail) / roadVehicleSize(first.mode).length, damage: restCar0 } }),
         });
       }
-      if (!isDepartOwned(drivers, towId) && (t < towLeave || !drivers)) {
-        const towLat = (dd: number) => towMode === "pass" && t < TOW_PULL ? lateralAt(dd, towCor.in0, towCor.in1, towCor.out0, towCor.out1, towCor.shift) : { lat: 0, slope: 0 };
-        let d = towStopD, lat = 0, slope = 0, moving = false;
-        const depBoxes: ObstacleBox[] | undefined = t < TOW_PULL && drivers ? emitAccidentDepart(drivers, [a.at[0] - 80, a.at[0] + 80, a.at[1] - 80, a.at[1] + 80], map, t)
-          .map(p => { const sz = roadVehicleSize(p.mode), ph = p.heading ?? 0; return { id: p.id, kind: "flow", x: p.at![0]!, z: p.at![2]!, fx: Math.cos(ph), fz: Math.sin(ph), hl: sz.length * .5 * UNIT, hw: sz.width * .5 * UNIT }; }) : undefined;
-        if (towMode !== "pass") {
-          const rawD = t < TOW_PULL ? towTarget - approachDist(TOW_PULL - t, towApp.cruiseMps) / U : t < towLeave ? towTarget : towTarget + run(t - towLeave, 5.5) / U;
-          const minD = t < TOW_PULL ? (highs?.get(towId) ?? -1) : -1;
-          d = t < TOW_PULL ? dynamicHoldOnCurve(route, rawD, towLat, 4.5, 1.15, view.driveSide, scale, towObs, t, minD, depBoxes) : rawD;
-          if (t < TOW_PULL && d > minD) highs?.set(towId, d);
-          lat = approachParkedNudge(route, d, 0, 0, 4.5, 1.15, view.driveSide, scale, map, parked);
-          moving = (t < TOW_PULL && d === rawD) || t >= towLeave;
-        } else if (t < TOW_PULL) {
-          const rawD = dPull - approachDist(TOW_PULL - t, towApp.cruiseMps) / U, minD = highs?.get(towId) ?? -1;
-          d = transit?.length || depBoxes?.length ? dynamicHoldOnCurve(route, rawD, towLat, 4.5, 1.15, view.driveSide, scale, towObs, t, minD, depBoxes) : rawD;
-          if (d > minD) highs?.set(towId, d);
-          const l = towLat(d); slope = l.slope; lat = approachParkedNudge(route, d, l.lat, slope, 4.5, 1.15, view.driveSide, scale, map, parked); moving = d === rawD;
-        } else if (t < TOW_REV0) { d = dPull; } else if (t < TOW_REV1) { d = dPull + (dLoad - dPull) * ease((t - TOW_REV0) / (TOW_REV1 - TOW_REV0)); moving = true; }
-        else if (t < TOW) { d = dLoad; } else { d = dLoad + run(t - TOW, 5.5) / U; moving = true; }
+      if (!isDepartOwned(drivers, towId) && !(towGoes && drivers)) {
+        let d = towGoes ? startDist + run(t - (alone ? RELEASE + 3 : TOW), 5.5) / U : tow.d, moving = tow.moving || towGoes;
+        if (towMode === "pass" && t >= TOW_REV0 && !towGoes) { d = dPull + (dLoad - dPull) * ease((t - TOW_REV0) / (TOW_REV1 - TOW_REV0)); moving = t < TOW_REV1; }
+        // It backs up along its own lane, not along the way it came past the wreck.
+        const backing = towMode === "pass" && t >= TOW_REV0, stood = lanePose(tow.lane, backing ? dPull : d), still = backing ? 1 - ease((t - TOW_REV0) / (TOW_REV1 - TOW_REV0)) : 1;
+        const lat = stood.lat * still, slope = stood.slope * still;
         if (d >= 0 && d <= route.length) {
           const [x, y, z, h] = place(first.route, d, lat, slope), wreck = poses.find(p => p.id === first.id);
-          const lift = towMode !== "hold-rear" ? ease((t - HOOK) / 4) : 0, slide = towMode !== "hold-rear" ? ease((t - HOOK - 4) / 11) : 0;
+          const lift = !alone ? ease((t - HOOK) / 4) : 0, slide = !alone ? ease((t - HOOK - 4) / 11) : 0;
           const height = 1.06 * lift - .1 * ease((t - HOOK - 15) / 3), bed = towMode === "rear-load" ? -1.25 : 1.25;
-          const reach = towMode !== "hold-rear" ? (gap - 1.25) * ease((t - HOOK + 3) / 3) * (1 - slide) : 0;
-          if (wreck?.at && t >= HOOK && towMode !== "hold-rear") {
+          const reach = !alone ? (gap - 1.25) * ease((t - HOOK + 3) / 3) * (1 - slide) : 0;
+          if (wreck?.at && t >= HOOK && !alone) {
             const [px, , pz] = wreck.at;
             const wx = px! + (x - Math.cos(h) * bed / U - px!) * slide;
             const wz = pz! + (z - Math.sin(h) * bed / U - pz!) * slide;
@@ -333,14 +319,14 @@ export function accidentScene(
           onLane(towId, "van", first.route, d, moving, lat, slope, {
             tow: { ...towGearBase, amber: t % .82 < .38, loaded: slide === 1, reach, height },
           });
-        } else if (t >= TOW && towMode !== "hold-rear") {
+        } else if (t >= TOW && !alone) {
           const index = poses.findIndex(p => p.id === first.id);
           if (index >= 0) poses.splice(index, 1);
         }
       }
     }
   }
-  return { poses, reserved, departUnits, queueHandoffs };
+  return { poses, reserved, departUnits, queueHandoffs, gates, standing };
 }
 
 export function syncReserved(reserved: Set<string>, drivers: RoadDrivers, sceneReserved?: ReadonlySet<string>): void {
@@ -359,7 +345,7 @@ export function prepareAccidents(
   const dtSec = drive ? drive.seconds ?? drive.pace * tickSeconds : 1, hasAcc = Boolean(drive && road?.accidents.length), reserved = new Set<string>();
   if (drivers) {
     const sim = drivers.atTick();
-    if (jumped || sim === undefined || targetTick < sim - 1e-9 || targetTick - sim > 3) { resetAccidentDepart(drivers); rearCaps.delete(drivers); approachHigh.delete(drivers); }
+    if (jumped || sim === undefined || targetTick < sim - 1e-9 || targetTick - sim > 3) { resetAccidentDepart(drivers); resetServices(drivers); }
   }
   const initial = hasAcc ? accidentScene(view, road!, drive!.tick, dtSec, scale, map, drivers, renderTick, undefined, parked) : undefined;
   if (initial) for (const id of initial.reserved) reserved.add(id);
@@ -367,14 +353,20 @@ export function prepareAccidents(
   let lastScene: AccidentScene | undefined;
   return {
     reserved, initialReserved: initial?.reserved,
-    block(roadTick: number, firstStep: boolean, transit?: readonly TransitBox[]) {
+    block(roadTick: number, firstStep: boolean, transit?: readonly TransitLike[]) {
       lastScene = undefined;
       if (!drivers || (!hasAcc && !hasActiveDepart(drivers))) return;
       const stepTick = drive ? drive.tick - (renderTick - roadTick) / drive.pace : roadTick;
       lastScene = hasAcc ? accidentScene(view, road!, stepTick, dtSec, scale, map, drivers, roadTick, transit, parked) : undefined;
       if (lastScene) {
+        // A car that was caught under them is gone for good, it never comes out from under a wreck.
+        for (const p of lastScene.standing) {
+          const { length, width } = roadVehicleSize(p.mode);
+          drivers.hideOverlapping(p.at![0]!, p.at![2]!, p.heading!, length * metres(1) * scale, width * metres(1) * scale, 0);
+        }
         const handoff = new Set([...lastScene.departUnits.map(u => u.id), ...lastScene.queueHandoffs.map(q => q.id)]);
         blockAccident(drivers, handoff.size ? lastScene.poses.filter(p => !p.id || !handoff.has(p.id)) : lastScene.poses, scale);
+        for (const g of lastScene.gates) drivers.block(g.x, g.z, Math.atan2(g.fz, g.fx), g.hl * 2, g.hw * 2, false, false, 0, undefined, true);
       }
       enterAccidentDepart(drivers, view, view.signals, roadTick, tickSeconds, scale, lastScene?.departUnits ?? [], lastScene?.queueHandoffs ?? [], reserved, firstStep);
     },
@@ -383,7 +375,7 @@ export function prepareAccidents(
       advanceAccidentDepart(drivers, view, view.signals, roadTick, tickSeconds, scale);
       syncReserved(reserved, drivers, lastScene?.reserved);
     },
-    finish(bounds: readonly [number, number, number, number], flows: readonly { at: [number, number, number] }[], transit?: readonly TransitBox[]) {
+    finish(bounds: readonly [number, number, number, number], flows: readonly { at: [number, number, number] }[], transit?: readonly TransitLike[]) {
       if (road && map?.hasTerrain) for (const f of flows) f.at[1] = terrainRoadY(map, f.at[0], f.at[2]);
       const live = hasAcc ? accidentScene(view, road!, drive!.tick, dtSec, scale, map, drivers, renderTick, transit, parked) : undefined;
       const departed = emitAccidentDepart(drivers, bounds, map, drive ? (drive.tick - (road?.start ?? 0)) * dtSec : renderTick * tickSeconds);
@@ -394,4 +386,4 @@ export function prepareAccidents(
   };
 }
 
-export { collectDepartReserved, emitAccidentDepart, hasActiveDepart, isDepartOwned, resetAccidentDepart, stepAccidentDepart, terrainRoadY };
+export { collectDepartReserved, emitAccidentDepart, hasActiveDepart, isDepartOwned, resetAccidentDepart, terrainRoadY };

@@ -5,61 +5,45 @@
 import { CITY_UNIT } from "@noopolis/model";
 import { roadVehicleSize } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
-import { lateralAt, rearTransitLimit, terrainRoadY } from "./street-accident-clearance.ts";
+import { lateralAt, rearTransitLimit, terrainRoadY, type PassingCorridor } from "./street-accident-clearance.ts";
 import { driversOnFoot } from "./street-accident-bystanders.ts";
 import {
   collectAccidentObstacles, extendObstacles, obstacleSignature, parkedClearNudge, UNIT,
   type AccidentObstacles, type ObstacleBox, type ObstacleVehicle, type TransitLike,
 } from "./street-accident-field.ts";
+import { POLICE_BODY, serviceLane, TOW_BODY, type ServiceLane } from "./street-accident-drive.ts";
 import { boxOverlap } from "./street-box-overlap.ts";
 import type { RoadDriveSide } from "./street-route-loops.ts";
 import { sampleRoadRoute, type ViewRoadRoute } from "./street-traffic-routes.ts";
 import type { RoadTrafficPose } from "./street-traffic-types.ts";
 
-export interface PassingCorridor {
-  readonly shift: number;
-  readonly in0: number;
-  readonly in1: number;
-  readonly out0: number;
-  readonly out1: number;
-}
-
-export interface ApproachSpec {
-  readonly startD: number;
-  readonly spanM: number;
-  readonly cruiseMps: number;
-  readonly travelSec: number;
-}
-
 /** Walks back along `route` from `targetD` until straight-line distance from `impact` >= `minLineM` or `d === 0`. */
 export function approachStartDist(
   route: ViewRoadRoute, targetD: number, impact: readonly [number, number],
-  driveSide: RoadDriveSide, scale: number, maxSec: number, minRouteM = 160, minLineM = 155,
-): ApproachSpec {
+  driveSide: RoadDriveSide, scale: number, minRouteM = 160, minLineM = 155,
+): number {
   let d = Math.max(0, targetD - minRouteM * UNIT);
   while (d > 0) {
     const [x, , z] = sampleRoadRoute(route, d, driveSide, scale);
     if (Math.hypot(x - impact[0], z - impact[1]) * CITY_UNIT >= minLineM) break;
     d = Math.max(0, d - 12 * UNIT);
   }
-  const spanM = Math.max(0, (targetD - d) * CITY_UNIT);
-  const cruiseMps = Math.max(8, Math.min(22, spanM / Math.max(6, maxSec - 2)));
-  const travelSec = spanM >= 2 * cruiseMps ? spanM / cruiseMps + 2 : Math.sqrt(8 * spanM / cruiseMps);
-  return { startD: d, spanM, cruiseMps, travelSec };
+  return d;
 }
 
-/** Extends `qTail` rearward past any bus or tram queued in the same lane within 85 m behind `qTail`. */
+/** Extends `qTail` rearward past any bus or tram queued in the same lane within 85 m behind it, and past the cars that joined. */
 export function queuedTransitTail(
   route: ViewRoadRoute, qTail: number, driveSide: RoadDriveSide, scale: number, transit: readonly TransitLike[] | undefined,
 ): number {
   if (!transit?.length) return qTail;
   let rear = qTail;
-  const lo = Math.max(0, qTail - 85 * UNIT), hi = Math.min(route.length, qTail + 6 * UNIT);
-  for (let pass = 0; pass < 3; pass++) {
+  const hi = Math.min(route.length, qTail + 6 * UNIT);
+  for (let pass = 0; pass < transit.length + 2; pass++) {
     let changed = false;
     for (const tb of transit) {
       let bestD = -1, bestDist = Infinity;
-      for (let s = Math.max(lo, rear - 32 * UNIT); s <= hi; s += 1.5 * UNIT) {
+      const lo = Math.max(0, qTail - (tb.waits ? 190 : 85) * UNIT);
+      for (let s = Math.max(lo, rear - (tb.waits ? 14 : 32) * UNIT); s <= hi; s += 1.5 * UNIT) {
         const [sx, , sz] = sampleRoadRoute(route, s, driveSide, scale);
         const dist = Math.hypot(tb.x - sx, tb.z - sz);
         if (dist < bestDist) { bestDist = dist; bestD = s; }
@@ -101,52 +85,25 @@ export function passingCorridor(
     const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat;
     return obstacles.vehicleClear(cx, cz, bh + Math.atan2(slope, 1), vehicleHalfLenM, vehicleHalfM, .14, undefined, ignoreIds, atTime);
   };
+  let tight = -1;
   for (const rampM of [10, 16, 26]) {
     const in1 = Math.max(0, blockStart - (vehicleHalfLenM + 1.2) * UNIT), in0 = Math.max(0, in1 - rampM * UNIT);
     const start = Math.max(0, in0), end = Math.min(route.length, outEnd);
     for (const shift of shifts) {
-      let ok = true;
-      for (let d = start; d <= end; d += step) {
+      const open = (d: number): boolean => {
         const { lat, slope } = lateralAt(d, in0, in1, out0, outEnd, shift);
-        if (Math.abs(lat) > .05 && !clearAt(d, lat, slope)) { ok = false; break; }
-      }
-      if (ok) {
-        const { lat, slope } = lateralAt(end, in0, in1, out0, outEnd, shift);
-        if (Math.abs(lat) <= .05 || clearAt(end, lat, slope)) return { shift, in0, in1, out0, out1: outEnd };
-      }
+        if (Math.abs(lat) <= .05 || clearAt(d, lat, slope)) return true;
+        tight = d;
+        return false;
+      };
+      // Where the last try got stuck, the next one most likely does too.
+      if (tight > start && tight < end && !open(start + Math.round((tight - start) / step) * step)) continue;
+      let ok = true;
+      for (let d = start; ok && d <= end; d += step) ok = open(d);
+      if (ok && open(end)) return { shift, in0, in1, out0, out1: outEnd };
     }
   }
   return { shift: 0, in0: blockStart, in1: blockStart, out0, out1: outEnd };
-}
-
-/** Pulls an approaching service vehicle smoothly behind any live transit or braking queue vehicle blocking its curve, never reversing past `minD`. */
-export function dynamicHoldOnCurve(
-  route: ViewRoadRoute, rawD: number, latAt: (d: number) => { lat: number; slope: number },
-  hlM: number, hwM: number, driveSide: RoadDriveSide, scale: number, obstacles: AccidentObstacles, atTime: number,
-  minD = 0, extraBoxes?: readonly ObstacleBox[], ignoreIds?: ReadonlySet<string>,
-): number {
-  const hl = hlM * UNIT, hw = hwM * UNIT, pad = .14 * UNIT;
-  const check = (d: number): boolean => {
-    if (d < 0 || d > route.length) return true;
-    const { lat, slope } = latAt(d);
-    const [x0, , z0, bh] = sampleRoadRoute(route, d, driveSide, scale);
-    const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat, h = bh + Math.atan2(slope, 1), c = Math.cos(h), s = Math.sin(h);
-    if (!obstacles.vehicleClear(cx, cz, h, hlM, hwM, .12, new Set(["parked"]), ignoreIds, atTime)) return false;
-    if (extraBoxes) for (const b of extraBoxes) {
-      if (b.id && ignoreIds?.has(b.id)) continue;
-      if (Math.abs(b.x - cx) > hl + b.hl + hw + b.hw + 1 || Math.abs(b.z - cz) > hl + b.hl + hw + b.hw + 1) continue;
-      if (boxOverlap(cx, cz, c, s, hl, hw, b.x, b.z, b.fx, b.fz, b.hl, b.hw, pad) > 0) return false;
-    }
-    return true;
-  };
-  if (check(rawD)) return rawD;
-  for (let back = 1.5; back <= 55; back += 1.5) {
-    const cand = rawD - back * UNIT;
-    if (cand < 0) return -1;
-    if (cand < minD) return minD;
-    if (check(cand)) return cand;
-  }
-  return minD;
 }
 
 /** Slight lateral nudge when a wide service or queued vehicle glides past a kerb-parked car on the straight lane. */
@@ -167,12 +124,12 @@ export interface ServicePlan {
   readonly policeBehind: boolean;
   readonly policeStop: number;
   readonly policeIn: number;
-  readonly polApp: ApproachSpec;
+  readonly policeLane: ServiceLane;
   readonly towCor: PassingCorridor;
   readonly towMode: "pass" | "rear-load" | "hold-rear";
   readonly towTarget: number;
   readonly towIn: number;
-  readonly towApp: ApproachSpec;
+  readonly towLane: ServiceLane;
 }
 
 export interface ServicePlanInput {
@@ -241,13 +198,14 @@ function buildPlan(
   inp: ServicePlanInput, baseObs: AccidentObstacles, towBaseObs: AccidentObstacles,
   effQTail: number, transit: readonly TransitLike[] | undefined,
 ): { plan: ServicePlan; policeBox: ObstacleBox } {
-  const { route, driveSide, scale, impact, policeId, d0, ahead, dLoad, dLoadRear, dPull, queueCount, wreckHalf, car0Half, policeT, policeLeaveAhead, policeLeaveBehind, leaveT, towPullT } = inp;
+  const { route, driveSide, scale, map, parked, impact, policeId, d0, ahead, dLoad, dLoadRear, dPull, queueCount, wreckHalf, car0Half, policeT, policeLeaveAhead, policeLeaveBehind, towPullT } = inp;
   const policeStopAhead = Math.min(route.length - 5 * UNIT, ahead + 13 * UNIT);
   const policeCor = passingCorridor(route, Math.min(effQTail, d0 - 2.5 * UNIT), ahead + 5.2 * UNIT, policeStopAhead, wreckHalf, .95, 2.35, driveSide, scale, baseObs, policeT - 4);
   const policeBehind = policeCor.shift === 0;
   const policeStop = policeBehind ? rearTransitLimit(route, effQTail, Math.max(2 * UNIT, effQTail - 7.5 * UNIT), 0, true, driveSide, scale, transit) : policeStopAhead;
-  const polApp = approachStartDist(route, policeStop, impact, driveSide, scale, policeT - 1);
-  const policeIn = Math.max(.5, policeT - polApp.travelSec);
+  // Both set out early enough to lose some seconds behind a bus.
+  const policeLane = serviceLane(route, approachStartDist(route, policeStop, impact, driveSide, scale), policeStop, policeCor, POLICE_BODY, driveSide, scale, map, parked);
+  const policeIn = Math.max(.5, policeT - 5 - policeLane.seconds);
   const [pxP, , pzP, phP] = sampleRoadRoute(route, policeStop, driveSide, scale);
   const policeBox: ObstacleBox = { id: policeId, kind: "police", x: pxP, z: pzP, fx: Math.cos(phP), fz: Math.sin(phP), hl: 2.35 * UNIT, hw: .95 * UNIT, t0: policeIn, t1: policeBehind ? policeLeaveBehind : policeLeaveAhead };
   const towObs = extendObstacles(towBaseObs, [policeBox]);
@@ -262,9 +220,10 @@ function buildPlan(
       towTarget = dLoadRear;
     }
   }
-  const towApp = approachStartDist(route, towTarget, impact, driveSide, scale, towPullT - leaveT);
-  const towIn = Math.max(50, towPullT - towApp.travelSec);
-  return { plan: { baseObs, towObs, effQTail, policeCor, policeBehind, policeStop, policeIn, polApp, towCor, towMode, towTarget, towIn, towApp }, policeBox };
+  const towLane = serviceLane(route, approachStartDist(route, towTarget, impact, driveSide, scale), towTarget, towCor, TOW_BODY, driveSide, scale, map, parked);
+  // The longer the way beside a queue, the longer the oncoming lane takes to empty.
+  const towIn = Math.max(50, towPullT - 7 - towLane.seconds - (towCor.shift ? (towCor.out1 - Math.max(towLane.start, towCor.in0)) * CITY_UNIT / 15 : 0));
+  return { plan: { baseObs, towObs, effQTail, policeCor, policeBehind, policeStop, policeIn, policeLane, towCor, towMode, towTarget, towIn, towLane }, policeBox };
 }
 
 /** Plans both police and flatbed approaches against ONE unified obstacle list, caching static scans and only re-planning when local transit intrudes. */
@@ -290,13 +249,13 @@ export function planAccidentService(inp: ServicePlanInput): ServicePlan {
     if (planCache.size > 128) planCache.delete(planCache.keys().next().value!);
     planCache.set(cacheKey, entry);
   }
-  const allTransit = transit?.length ? transit.filter(tb => Math.abs(tb.x - at[0]) <= 130 && Math.abs(tb.z - at[1]) <= 130) : undefined;
-  const near = allTransit?.filter(tb => Math.abs(tb.x - at[0]) <= 52 && Math.abs(tb.z - at[1]) <= 52);
-  if (!allTransit?.length) return entry.plan;
-  const effQTail = near?.length ? queuedTransitTail(route, qTail, driveSide, scale, near) : qTail;
-  const needsReplan = Boolean(near?.length) && (Math.abs(effQTail - qTail) > .5 * UNIT
-    || corridorHitsTransit(route, entry.plan.policeCor, 2.35, .95, driveSide, scale, near!)
-    || corridorHitsTransit(route, entry.plan.towCor, 4.5, 1.15, driveSide, scale, near!));
+  if (!transit?.length) return entry.plan;
+  const close = (tb: TransitLike, reach: number) => Math.abs(tb.x - at[0]) <= reach && Math.abs(tb.z - at[1]) <= reach;
+  const allTransit = transit.filter(tb => !tb.waits && close(tb, 130)), near = allTransit.filter(tb => close(tb, 52));
+  const effQTail = queuedTransitTail(route, qTail, driveSide, scale, transit.filter(tb => close(tb, tb.waits ? 80 : 52)));
+  const needsReplan = Math.abs(effQTail - qTail) > .5 * UNIT
+    || corridorHitsTransit(route, entry.plan.policeCor, 2.35, .95, driveSide, scale, near)
+    || corridorHitsTransit(route, entry.plan.towCor, 4.5, 1.15, driveSide, scale, near);
   if (!needsReplan) {
     return {
       ...entry.plan,
@@ -304,9 +263,9 @@ export function planAccidentService(inp: ServicePlanInput): ServicePlan {
       towObs: extendObstacles(entry.staticTowField, [entry.policeBox], allTransit),
     };
   }
-  const tSig = `${Math.round(effQTail * 2)}${near!.map(tb => `|${Math.round(tb.x)},${Math.round(tb.z)}`).join("")}`;
+  const tSig = `${Math.round(effQTail * 2)}${near.map(tb => `|${Math.round(tb.x)},${Math.round(tb.z)}`).join("")}`;
   if (entry.transitSig === tSig && entry.transitPlan) {
-    return allTransit.length > near!.length
+    return allTransit.length > near.length
       ? { ...entry.transitPlan, baseObs: extendObstacles(entry.transitPlan.baseObs, undefined, allTransit), towObs: extendObstacles(entry.transitPlan.towObs, undefined, allTransit) }
       : entry.transitPlan;
   }

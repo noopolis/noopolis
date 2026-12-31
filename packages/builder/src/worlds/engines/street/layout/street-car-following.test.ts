@@ -183,8 +183,8 @@ test("delayed cars merged side by side unlock once the incident clears", () => {
   const b = drivers.enter(carB, 9.7, false, 0, true);
   for (let t = 1; t <= 25; t++) {
     drivers.begin(t);
-    drivers.drive({ ...carA, place: 10 + t, room: () => [-.1, .1, -.1, .1, -.1, .1] });
-    drivers.drive({ ...carB, place: 9.7 + t, room: () => [-.1, .1, -.1, .1, -.1, .1] });
+    drivers.drive({ ...carA, place: 10 + t, room: () => [-.1, .1, -.1, .1] });
+    drivers.drive({ ...carB, place: 9.7 + t, room: () => [-.1, .1, -.1, .1] });
   }
   assert.ok(a.dist > 12 && b.dist > 11, `expected side-by-side delayed cars to unlock after incident ends, got a=${a.dist.toFixed(1)} b=${b.dist.toFixed(1)}`);
 });

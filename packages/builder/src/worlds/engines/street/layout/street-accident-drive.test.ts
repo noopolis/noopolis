@@ -1,0 +1,84 @@
+import { expect, test } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
+import { driveService, lanePose, POLICE_BODY, resetServices, serviceGate, serviceLane, serviceMissed, TOW_BODY } from "./street-accident-drive.ts";
+import type { ObstacleBox } from "./street-accident-field.ts";
+import type { RoadDrivers } from "./street-drive.ts";
+import type { ViewRoadRoute } from "./street-route-loops.ts";
+
+const M = 1 / CITY_UNIT;
+const route: ViewRoadRoute = {
+  index: 0, points: Float32Array.of(0, 0, 400 * M, 0), cumLen: Float32Array.of(0, 400 * M), length: 400 * M, busy: 1, open: true, signals: [], minX: 0, maxX: 400 * M, minZ: 0, maxZ: 0,
+};
+const corridor = { shift: -3 * M, in0: 100 * M, in1: 112 * M, out0: 140 * M, out1: 156 * M };
+const lane = (body = POLICE_BODY, stop = 160) => serviceLane(route, 0, stop * M, corridor, body, "right", .2, undefined, undefined);
+const box = (metre: number, half = 6, side = 0): ObstacleBox => {
+  const p = lanePose({ ...lane(), lateral: new Float32Array(161) }, metre * M);
+  return { kind: "transit", x: p.x, z: p.z + side * M, fx: 1, fz: 0, hl: half * M, hw: 1.25 * M };
+};
+/** Its place along the lane, metres, each tenth of a second. */
+function drive(boxes: (t: number) => ObstacleBox[], plan: (t: number) => ReturnType<typeof lane>, seconds = 90) {
+  const drivers = {} as RoadDrivers, places: number[] = [];
+  for (let k = 0; k <= seconds * 10; k++) {
+    const t = k / 10, now = driveService(drivers, "police", plan(t), 0, t, () => boxes(t), true)!;
+    places.push(now.d * CITY_UNIT);
+  }
+  resetServices(drivers);
+  return places;
+}
+const smooth = (places: number[]) => {
+  let speed = (places[1]! - places[0]!) * 10;
+  for (let k = 1; k < places.length; k++) {
+    const now = (places[k]! - places[k - 1]!) * 10;
+    expect(now).toBeGreaterThanOrEqual(0);
+    expect(now - speed).toBeLessThan(.5);
+    expect(speed - now).toBeLessThan(1);
+    speed = now;
+  }
+};
+
+test("a police car brakes behind a waiting bus, keeps room to swing out, goes on when the bus has gone and arrives", () => {
+  const free = lane(), places = drive(t => t < 40 ? [box(80)] : [], () => free);
+  smooth(places);
+  expect(places[390]!).toBeLessThan(80 - 6 - 2.35 - 10);
+  expect(places[390]!).toBeGreaterThan(40);
+  expect(places.at(-1)!).toBeCloseTo(160, 1);
+});
+
+test("a car on the oncoming side holds it before it leaves its own lane", () => {
+  const free = lane(), places = drive(t => t < 40 ? [box(130, 2.35, -3)] : [], () => free);
+  smooth(places);
+  expect(places[390]!).toBeLessThan(101);
+  expect(places.at(-1)!).toBeCloseTo(160, 1);
+});
+
+test("a new plan never moves it, and a truck that comes too late stays late", () => {
+  const first = lane(), second = serviceLane(route, 10 * M, 160 * M, { ...corridor, in0: 60 * M, in1: 72 * M }, POLICE_BODY, "right", .2, undefined, undefined);
+  smooth(drive(() => [], t => t < 3 ? first : second));
+  const drivers = {} as RoadDrivers, truck = lane(TOW_BODY);
+  for (let t = 0; t <= 20; t += .5) driveService(drivers, "tow", truck, 0, t, () => [box(60)], true);
+  expect(serviceMissed(drivers, "tow", false, truck.stop)).toBe(false);
+  expect(serviceMissed(drivers, "tow", true, truck.stop)).toBe(true);
+  for (let t = 20; t <= 80; t += .5) driveService(drivers, "tow", truck, 0, t, () => [], true);
+  expect(serviceMissed(drivers, "tow", false, truck.stop)).toBe(true);
+});
+
+test("it waits in its own lane for a car that comes towards it beyond the wreck, and bars the lane behind that car", () => {
+  const free = lane(), car = (t: number): ObstacleBox => ({ kind: "flow", x: (216 - 8 * t) * M, z: -3 * M, fx: -1, fz: 0, hl: 2.35 * M, hw: .95 * M });
+  const places = drive(t => [car(t)], () => free);
+  const met = places.findIndex((d, k) => Math.abs(d - (216 - .8 * k)) < 5);
+  expect(met).toBeGreaterThan(0);
+  expect(places[met]!).toBeLessThan(101);
+  expect(places.at(-1)!).toBeCloseTo(160, 1);
+  const near = { d: 60 * M, lane: free, moving: true, arrived: false };
+  expect(serviceGate(near, [car(12)])).toHaveLength(1);
+  // Cars that wait in its own lane beside the borrowed one are no second lane.
+  expect(serviceGate(near, [{ ...car(11.5), z: -.1 * M, fx: 1 }])).toHaveLength(1);
+  expect(serviceGate(near, [{ ...car(11.5), fx: 1 }])).toHaveLength(0);
+});
+
+test("a truck that waits somewhere else when it should load is late too", () => {
+  const drivers = {} as RoadDrivers, truck = lane(TOW_BODY, 60);
+  for (let t = 0; t <= 40; t += .5) driveService(drivers, "tow", truck, 0, t, () => [], true);
+  expect(serviceMissed(drivers, "tow", true, truck.stop)).toBe(false);
+  expect(serviceMissed(drivers, "tow", true, 160 * M)).toBe(true);
+});
