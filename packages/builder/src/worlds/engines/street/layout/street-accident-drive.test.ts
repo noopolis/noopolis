@@ -84,3 +84,11 @@ test("a truck that waits somewhere else when it should load is late too, and the
   // A bus that stands there later no longer changes the plan of a truck that has loaded.
   expect(settleService(drivers, "near", true, 160 * M, "hold-rear")).toBe("pass");
 });
+
+test("a truck that stands ready keeps its plan when a tram passes before it is needed", () => {
+  const drivers = {} as RoadDrivers, truck = lane(TOW_BODY);
+  for (let t = 0; t <= 60; t += .5) driveService(drivers, "tow", truck, 0, t, () => [], true);
+  expect(settleService(drivers, "tow", false, truck.stop, "pass")).toBe("pass");
+  expect(settleService(drivers, "tow", false, 100 * M, "hold-rear")).toBe("pass");
+  expect(settleService(drivers, "tow", true, 100 * M, "hold-rear")).toBe("pass");
+});

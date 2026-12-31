@@ -184,7 +184,7 @@ export function accidentScene(
       ...roadBodies(drivers, a.at), ...poses.filter(p => p.at && p.id !== own && p.tow?.kind !== "triangle").map(boxOf)];
     // A truck that is still held up when it should load leaves empty, and the first car drives away by itself too.
     const towId = "response/tow/" + a.seed, towMode = settleService(drivers, towId, t >= TOW_REV0, towTarget, towPlan);
-    const towStopD = towMode === "pass" ? dLoad : towTarget;
+    const towStopD = towMode === "pass" ? dLoad : towMode === "rear-load" ? dLoadRear : towTarget;
     const [txLoad, , tzLoad, thLoad] = place(first.route, Math.min(route.length, Math.max(0, towStopD)));
     const cabDoor: readonly [number, number] = [
       txLoad + Math.cos(thLoad) * 1.65 / U - Math.sin(thLoad) * kerbSign * 1.45 / U,

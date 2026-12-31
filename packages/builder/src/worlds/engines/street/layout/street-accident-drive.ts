@@ -77,10 +77,12 @@ interface Run { lane: ServiceLane; t: number; m: number; v: number; beforeT: num
 const runs = new WeakMap<RoadDrivers, Map<string, Run>>();
 export const resetServices = (drivers: RoadDrivers): void => { runs.delete(drivers); };
 
-/** What the truck does: as planned, or stay behind when it does not stand at `place` as it is needed there. That is settled once, whatever happens afterwards. */
+/** What the truck does: as planned, or stay behind when it does not stand at `place` as it is needed there. That is settled once,
+ * as soon as it stands ready there and at the latest when it is needed, whatever passes by afterwards. */
 export function settleService<Plan extends string>(drivers: RoadDrivers | undefined, id: string, needed: boolean, place: number, plan: Plan): Plan | "hold-rear" {
   const run = drivers && runs.get(drivers)?.get(id);
-  if (run && needed) run.settled ??= run.arrived && Math.abs(run.lane.stop - place) <= UNIT ? plan : "hold-rear";
+  if (run?.arrived && Math.abs(run.lane.stop - place) <= UNIT && (needed || plan !== "hold-rear")) run.settled ??= plan;
+  else if (run && needed) run.settled ??= "hold-rear";
   return (run?.settled ?? plan) as Plan | "hold-rear";
 }
 
