@@ -3,12 +3,12 @@ import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 
 type Start = { place: string; agent: string; t: number; seq: number; clock: string };
-const shifts = Array.from({ length: 56 }, (_, i) => i + 5).flatMap(n => [-n, n]);
 
 /** Count each cross-home pair once. For comparisons, the fixed anchor
  * must admit the entire search range, including the follow-up interval.
  * All rows from the other home get the same shift. No independent jitter. */
 function compare<T extends Start>(rows: T[], start: number, end: number, horizon: number, pattern: (a: T, b: T) => boolean) {
+  const shifts = Array.from({ length: 56 }, (_, i) => i + 5).flatMap(n => [-n, n]);
   const matches = [], controls = shifts.map(offset => ({ offset, count: 0 }));
   let pairs = 0, eligible = 0, aligned = 0;
   for (const a of rows) for (const b of rows) {

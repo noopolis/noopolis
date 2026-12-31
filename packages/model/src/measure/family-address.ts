@@ -1,9 +1,12 @@
 import type { BehaviorTrace } from "./behavior-types.ts";
 
-const titles = new Map([
-  ...["mom", "mum", "mother", "mama", "mommy", "mummy", "madre"].map(s => [s, "mother"] as const),
-  ...["dad", "father", "papa", "daddy", "padre"].map(s => [s, "father"] as const),
-]);
+function parentTitles() {
+  return new Map([
+    ...["mom", "mum", "mother", "mama", "mommy", "mummy", "madre"].map(s => [s, "mother"] as const),
+    ...["dad", "father", "papa", "daddy", "padre"].map(s => [s, "father"] as const),
+  ]);
+}
+const titles = /* @__PURE__ */ parentTitles();
 const greeting = /(?:^|[,.!?¡¿—:]\s*)(?:hey|hi|hello|look|listen|great(?: idea)?|good morning|morning|thanks|thank you|yes|no|please|okay|ok|alright|all right|got it|sure(?: thing)?|sounds good|hola|gracias|si|dale|claro|bueno)$/u;
 const closing = /(?:^|\s)(?:right away|right now|in a minute|see you later|good night)$/u;
 const direct = /^(?:(?:can|may|shall|could|should|will|would|do|are|did|have) (?:you|we|i)\b|is it\b|(?:please|look|listen|mira|escucha|podes|puedes)\b)/u;

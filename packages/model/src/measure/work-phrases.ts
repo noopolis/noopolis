@@ -1,16 +1,19 @@
 import { workVerbs } from "./first-person-reuse.ts";
-import { phraseTokens } from "./phrase-reuse.ts";
+import { phraseTokens, wordSet } from "./phrase-reuse.ts";
 
 // A second, deliberately narrow English cue for manual review. Preserve
 // modifiers and the subject of a coordinated clause. Never infer an
 // object from a pronoun, or an assigned job from another person's words.
 const subject = /\b(?:i'll|i will|i'm going to|we'll|we will|we can|let's|(?:before|after|while|once) (?:we|i))\s+/gu;
 const article = new Set(["the", "some", "a", "an", "those", "these", "another", "this", "that", "our", "more"]);
-const boundary = new Set(("and then before while after when once until or but so if as in into out off for with of to by at from up on around " +
+const boundary = /* @__PURE__ */ wordSet("and then before while after when once until or but so if as in into out off for with of to by at from up on around " +
   "through over about later right now first next again soon tomorrow today together too here there please just quickly already instead " +
-  "i you he she it we they him her them me us my your his their its a an the ill well hell shell youll theyll lets not never").split(" "));
-const vague = new Set("all anything everything something nothing what whats whether how maybe sure care see ready dont wont".split(" "));
-const progressive = new Map([...workVerbs].map(v => [(v === "put" || v === "cut" || v === "get" ? v + v.slice(-1) : v.replace(/e$/u, "")) + "ing", v]));
+  "i you he she it we they him her them me us my your his their its a an the ill well hell shell youll theyll lets not never");
+const vague = /* @__PURE__ */ wordSet("all anything everything something nothing what whats whether how maybe sure care see ready dont wont");
+function progressiveForms() {
+  return new Map([...workVerbs].map(v => [(v === "put" || v === "cut" || v === "get" ? v + v.slice(-1) : v.replace(/e$/u, "")) + "ing", v]));
+}
+const progressive = /* @__PURE__ */ progressiveForms();
 
 // Keep the original verb for pick up and check on. Treat starting
 // a named action as a mention of that action, never as evidence of progress.

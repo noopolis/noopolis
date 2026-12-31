@@ -1,11 +1,11 @@
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace } from "./behavior-types.ts";
-import { phraseTokens } from "./phrase-reuse.ts";
+import { phraseTokens, wordSet } from "./phrase-reuse.ts";
 
 const starts = /\bi(?:'ll| will|'m going to| am going to) (?:(?:just|also|then|quickly) ){0,2}(?:go (?:and )?)?(grab|fetch|get|pick up|retrieve|collect|buy) ([^,.!?…;:—\n]+)/gu;
-const end = new Set("we you i he she they it ill youll well after before first later when while as once too then now for from at on to into if until with so but because that who which tomorrow today tonight together here there by instead again next".split(" "));
-const otherAction = new Set("ask be bring call check clean come cook do draw eat find get give go grab have head help keep leave let look make open pick prepare put read see set show start take talk tell try turn use wait walk wash watch work write".split(" "));
-const vague = new Set("all another any anything attention away back better bite busy changed dressed enough everything going her him home inside involved it little lot me more moving myself none nothing off one ones out outside over ready rid right something started stuck sure that them there these this those time up us used worse you yourself".split(" "));
+const end = /* @__PURE__ */ wordSet("we you i he she they it ill youll well after before first later when while as once too then now for from at on to into if until with so but because that who which tomorrow today tonight together here there by instead again next");
+const otherAction = /* @__PURE__ */ wordSet("ask be bring call check clean come cook do draw eat find get give go grab have head help keep leave let look make open pick prepare put read see set show start take talk tell try turn use wait walk wash watch work write");
+const vague = /* @__PURE__ */ wordSet("all another any anything attention away back better bite busy changed dressed enough everything going her him home inside involved it little lot me more moving myself none nothing off one ones out outside over ready rid right something started stuck sure that them there these this those time up us used worse you yourself");
 
 function named(part: string, second: boolean) {
   const stripped = part.trim().replace(/^(?:me|us|you) (?=(?:the|a|an|some|my|your|our|those|these|that|this) )/u, "")

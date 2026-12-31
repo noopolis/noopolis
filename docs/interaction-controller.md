@@ -76,7 +76,15 @@ At the merge with Noopolis `20420359b`, the city's packaged adapter sent only th
 
 The compiler therefore selects the walking build for generated, mind-steered pedestrian sessions without real transit, road traffic, cohorts, group flows or external inputs. Ordinary city sessions keep the upstream package. The selection travels in `live-session.json` and keys the worker, exports, recording and headless runs. The two builds share the controller. This is a compatibility limit. Coordinated walks and redirects are **not validated in a city with crowd flows**.
 
-To rebuild the pedestrian package, compile Simfile `4d71b177` and Spawnfile `eada7080`, then from the Noopolis root run `node packages/builder/scripts/build-browser-engines.ts --walking ../simfile ../spawnfile`. Both packages declare their own versions, hashes and licenses. The default build command still targets the city package. Retire the extra build when a single source revision passes both the group and redirect checks and the city cases. The city package pins Simfile `92867c00`, which its Git remote did not serve during this check.
+To rebuild the pedestrian package, compile Simfile `4d71b177` and Spawnfile `eada7080`. Build the model from current sources before bundling the worker. From the Noopolis root run
+
+```sh
+pnpm --filter @noopolis/model build
+node packages/builder/scripts/build-browser-engines.ts --walking ../simfile ../spawnfile
+git diff --exit-code -- packages/builder/src/simulation/live/browser-walking-payload.json
+```
+
+Both packages declare their own versions, hashes and licenses. The default build command still targets the city package. Retire the extra build when a single source revision passes both the group and redirect checks and the city cases. The city package pins Simfile `92867c00`, which its Git remote did not serve during this check.
 
 ### What the city actually shows
 

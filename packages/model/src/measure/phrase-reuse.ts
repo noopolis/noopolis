@@ -3,6 +3,9 @@ import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 import type { ContextLine } from "./reply-pairs.ts";
 
+// Mark calls on literal lists as pure so the walking worker can omit the evaluator's vocabulary.
+export const wordSet = (words: string): ReadonlySet<string> => new Set(words.split(" "));
+
 export const phraseTokens = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’']/gu, "").match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
 const contains = (text: string, phrase: string) => (" " + phraseTokens(text).join(" ") + " ").includes(" " + phrase + " ");
 
