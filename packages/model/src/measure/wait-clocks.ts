@@ -1,3 +1,4 @@
+import { rangeNotice } from "./audience-context.ts";
 import { waitDurationSec } from "../bundles/wait-duration.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SenseEvent } from "./behavior-types.ts";
@@ -14,7 +15,7 @@ const after = (a: Stamp, b: Stamp) => a.agent === b.agent && (a.t > b.t || a.t =
 // inside a quote or a memory. New recordings put the reminder last.
 function reminder(text: string, legacy: boolean) {
   const rows = text.split("\n");
-  if (legacy && /^Now at .+\. (?:Awake and in sight within speaking range: .+\.|No one awake in sight within speaking range\. Distant contacts need a message\.)(?: (?:Voices overlap|Someone is still talking)\. You can wait to listen, interject briefly, or carry on\.)?$/u.test(rows.at(-1) ?? "")) {
+  if (legacy && rangeNotice(rows.at(-1) ?? "") !== "unknown") {
     rows.pop();
     if (/^Actions here include (?:use \(thing → action\)|go →|take →) .+\.$/u.test(rows.at(-1) ?? "")) rows.pop();
   }

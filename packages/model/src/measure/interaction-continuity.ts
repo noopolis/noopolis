@@ -1,5 +1,5 @@
 import { pantryPickups, storageEvidence } from "./storage-evidence.ts";
-import { audienceContext, normalSpeechHearing } from "./audience-context.ts";
+import { audienceContext, normalSpeechHearing, speakerObservation } from "./audience-context.ts";
 import { requiresBothHands } from "../bundles/home-equipment.ts";
 import { handlingEvidence } from "./handling-time.ts";
 import { cashEvidence } from "./cash-evidence.ts";
@@ -90,6 +90,7 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
   const last = new Map<string, SpeechEvent>(), prior = new Map<string, SpeechEvent>();
   const repetitions = [], simultaneous = [], unintelligible = [], sameSpeakerIntervals = [];
   const normalHearing = { clear: 0, partialOnly: 0, voiceOnly: 0, unheard: 0, unknown: 0 };
+  const speakerRange = { nearby: { ...normalHearing }, none: { ...normalHearing }, unknown: { ...normalHearing } };
   const noWords = [], unfinished = [];
   for (const line of trace.speech) {
     if (line.kind !== "say") continue;
@@ -98,8 +99,10 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
     if (band === "unfinished") unfinished.push({ agent, clock, t, place });
     else if (band) {
       normalHearing[band]++;
+      const notice = speakerObservation(trace, line);
+      speakerRange[notice][band]++;
       if (band === "voiceOnly" || band === "unheard") noWords.push({ agent, clock, t, place, band, to: to ?? null,
-        faint: line.heardGist, line: line.line, ...audienceContext(trace, line, links) });
+        faint: line.heardGist, line: line.line, notice, ...audienceContext(trace, line, links, notice) });
     }
     const previous = last.get(agent);
     if (previous) {
@@ -116,7 +119,7 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
     const heard = line.heardBy?.[to];
     if (heard !== "clear" && heard !== "partial" && heard !== "pending") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
   }
-  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, noWords, unfinished };
+  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, speakerRange, noWords, unfinished };
 }
 
 

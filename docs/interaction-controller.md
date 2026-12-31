@@ -128,3 +128,23 @@ Both activity readers preferred V86 with moderate confidence. Both speech reader
 In **Review together** search for `ready` and `heading home`. The [reader](../packages/model/src/measure/situation-claims.ts) checks explicit English phrasing. Inspect prior preparations in the same place over at most 15 minutes, the latest prepared balance less explicit reservations, and which work was shown at that decision. A missing balance is unknown. The registered home comes from the matched scene. Someone could have another home or be describing a later leg.
 
 Across 34 related structured recordings through V86 there were 1,916 lines of local speech. Each of the two new cues found only its motivating example. Of 751 possible plans only 69 mapped to a tracked task. These recordings overlap and include earlier controller designs. Use this pass to check the new readers, never as an independent validation of realism.
+
+### When nobody is visible, who actually hears?
+
+A speaker may be told nobody awake is visible within normal speaking range. A person through a doorway can still catch words. Use `continuity.speakerRange` in [the timeline summary](interaction-study.md) to compare the final orientation shown on the speaker's decision tick with the strongest recorded hearing for each normal-volume line. A missing orientation is unknown. Review the separate unfinished count before drawing conclusions. The original gate stays unchanged.
+
+| What the prompt listed | Clear | Partial only | Voice alone | No listener |
+| --- | ---: | ---: | ---: | ---: |
+| At least one person | 960 | 9 | 0 | 0 |
+| Nobody in sight within range | 1 | 166 | 24 | 47 |
+| Unavailable | 587 | 80 | 12 | 27 |
+
+A second pass over the source wakes agreed with these counts on 35 related recordings through V87 seed 06. Thirteen receipts were still pending. In 167 of 238 resolved cases where the speaker saw nobody in range, someone caught words. All 167 occurred at homes. Blocking speech whenever this message appears would prevent many cross-room exchanges. Among the 47 unheard lines, 22 were Rosa at home, 17 Nico at the market and eight Elena at the health post. Read the actual line before interpreting self-talk or an attempt to get someone's attention.
+
+### All contacts visible on Llama, seed 06
+
+V87 restored all 12 transfer contacts on 158 of 158 comparable menus. V86 omitted four on 148 of 148. The saved choices matched both recordings, including 387 commands in total. Neither recording showed a phone transfer attempt. At 09:27:46 Tomás offered Inés physical cash in V87. She took it two seconds later. Count that separately from a phone payment.
+
+The first 96 events and 46 frames agree. At 09:20:46 Alma's and Julián's actions were recorded in opposite orders in separate homes. At 09:22:00 Tomás updated his plan in V86 before choosing a coat. In V87 his prompt still had the original plan, and he got a snack. The new option list alone cannot explain the subsequent differences. Both runs had ten lines of local speech. Both failed the word-level check when Nico greeted the empty checkout at 09:23:22.
+
+Both activity readers and both speech readers preferred V86. Three reported low confidence and one moderate. The ballot check verified 22 excerpts. In V86 Tomás read for three minutes before leaving. In V87 he checked the fridge three times in a row, then twice more after leaving the kitchen and returning. Alma asked about dinner at 09:29:32. More complete options restored access with no evidence of improved realism in this pair.

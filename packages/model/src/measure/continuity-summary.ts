@@ -38,6 +38,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     pairs: { eligible: pairs.eligible, opportunities: pairs.opportunities, hits: pairs.rows.length, unlocated: pairs.unlocated,
       exact: pairs.rows.filter(r => r.exact).length, shown: pairs.rows.filter(r => r.allShown).length, joined: pairs.joined,
       afterMinute: pairs.afterMinute, afterMinuteHits: pairs.rows.filter(r => (r.gap ?? 0) >= 60).length },
+    speakerRange: conversation.speakerRange,
     overlap: { recorded: overlap.recorded, modeled: overlap.modeled, cues: overlap.cues.totals, unknown: overlap.cues.unknown },
     afterHearing: { eligible: shared.heard.eligible, opportunities: shared.heard.opportunities, hits: shared.heard.hits,
       identical: shared.heard.identical, across: shared.heard.across, thirdParty: shared.heard.thirdParty },

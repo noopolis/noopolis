@@ -14,10 +14,26 @@ export function normalSpeechHearing(s: SpeechEvent) {
 type At = { t: number; seq?: number };
 const before = (a: At, b: At) => a.t < b.t || (a.t === b.t && a.seq !== undefined && b.seq !== undefined && a.seq < b.seq);
 
+// The final orientation is the speaker's observation, not proof of anyone's
+// hearing. Use only the structured suffix, never dialogue or a missing list.
+export function rangeNotice(row: string) {
+  const m = /^Now at .+?\. (Awake and in sight within speaking range: .+\.|No one awake in sight within speaking range\. Distant contacts need a message\.)(?: (?:Voices overlap|Someone is still talking)\. You can wait to listen, interject briefly, or carry on\.)?$/u.exec(row);
+  return m?.[1] ? m[1].startsWith("No one") ? "none" : "nearby" : "unknown";
+}
+
+export function speakerObservation(trace: BehaviorTrace, s: SpeechEvent) {
+  const wake = trace.sense.findLast(w => w.agent === s.agent && w.t === s.t && before(w, s));
+  if (!wake?.promptRecorded) return "unknown";
+  const rows = wake.text.split("\n");
+  if (wake.waitClock && /^Earlier you chose to wait (?:until \d\d:\d\d(?: tomorrow)?\.|for \d+s\. (?:\d+s left|Time is up)\.)$/u.test(rows.at(-1) ?? "")) rows.pop();
+  return rangeNotice(rows.at(-1) ?? "");
+}
+
 /** Context for reviewing a failed word-level contact. Only link the opposite
  * direction if that listener actually spoke to the speaker and the speaker
  * received the words in the prompt. Do not infer intent, attention or success. */
-export function audienceContext(trace: BehaviorTrace, s: SpeechEvent, links: ReadonlyMap<string, readonly string[]>) {
+export function audienceContext(trace: BehaviorTrace, s: SpeechEvent, links: ReadonlyMap<string, readonly string[]>,
+  notice: ReturnType<typeof speakerObservation>) {
   const to = s.to, inputs = s.line && links.get(s.line);
   const prior = to && inputs && trace.speech.findLast(e => e.kind === "say" && e.agent === to && e.to === s.agent
     && !!e.place && s.place === e.place && !!e.line && inputs.includes(e.line)
@@ -33,6 +49,7 @@ export function audienceContext(trace: BehaviorTrace, s: SpeechEvent, links: Rea
   const earlier = Math.min(s.t, prior ? prior.t : s.t, encounter ? encounter.t : s.t, ...moves.map(e => e.t));
   const heard = to ? s.heardBy?.[to] ?? null : null;
   const context = [
+    notice === "none" ? "prompt showed nobody in range" : notice === "nearby" && "prompt listed someone in range",
     prior && "heard a direct line from " + to + " " + (s.t - prior.t) + "s earlier",
     encounter && "encounter with " + to + " " + (s.t - encounter.t) + "s earlier",
     ...moves.map(e => e.agent + " " + (e.kind === "spot" ? "moved to " + e.spot : e.kind === "arrive" ? "arrived" : "left")),

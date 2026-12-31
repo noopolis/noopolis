@@ -44,3 +44,24 @@ it("separates a recent encounter with the addressed person from a bystander or u
   expect(trace(reply, pending).speech.map(normalSpeechHearing)).toEqual(["unfinished"]);
   expect(trace(reply, faint, { ...heard, tick: 4, agent: "other", line: "2" }).speech.map(normalSpeechHearing)).toEqual(["clear"]);
 });
+
+it("separates the speaker's current warning from actual word access, including a reply during a wait", () => {
+  const none = "Now at shop / desk. No one awake in sight within speaking range. Distant contacts need a message.";
+  const near = "Now at shop / aisle. Awake and in sight within speaking range: Anita.";
+  const event = { ...wake, text: none };
+  const cases = [
+    [event, reply],
+    [event, reply, faint],
+    [event, reply, { ...faint, band: "clear" }],
+    [{ ...wake, text: near, sightIds: [] }, reply, faint],
+    [{ ...wake, text: near + "\nEarlier you chose to wait until 07:30.", waitClock: "07:30" }, reply],
+  ];
+  expect(cases.map(row => context(...row)?.notice)).toEqual(["none", "none", undefined, "nearby", "nearby"]);
+  expect(inspect(event, reply, { ...faint, band: "clear" }).speakerRange.none.clear).toBe(1);
+  expect(inspect(event, reply, { ...faint, kind: "listening" }).speakerRange.none.unknown).toBe(0);
+  expect(context(event, reply, faint)?.context).toContain("prompt showed nobody in range");
+  for (const cue of [{ ...event, tick: 3 }, { ...event, agent: "c" }, { ...event, text: "Someone said “" + none + "”" },
+    { ...event, text: none + "\nOther news" }, { ...event, text: "At home.", sightIds: [] }])
+    expect(context(cue, reply)?.notice).toBe("unknown");
+  expect(context(reply, event)?.notice).toBe("unknown");
+});
