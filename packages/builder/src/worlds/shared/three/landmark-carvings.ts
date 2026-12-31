@@ -7,13 +7,16 @@ import {
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { sharedIonicCapital, type CapitalPlace, type SharedCapitals } from "./landmark-ionic.ts";
-import { portraitMaps, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
+import { castFade, gableFade, portraitMaps, portraitSeed, readPortraits, type Portrait, type PortraitGroup } from "./landmark-portraits.ts";
 import { phoneTier } from "./quality.ts";
 
 type Placement = readonly [name: string, ...transform: number[]];
 interface Casts { poses: Map<string, BufferGeometry>; normal: Texture; portraits?: Map<string, Portrait> }
 
-const LOAD_METRES = 32, EVICT_METRES = 80;
+const EVICT_METRES = 80;
+const isGable = (name: string): boolean => name === "gable" || name === "french-gable" || name === "german-gable";
+// A visitor beside a gable is up to 12 m farther from its middle than from its end.
+const loadMetres = (name: string): number => isGable(name) ? gableFade[1] + 12 : 32;
 let shared: (Casts & { phone: boolean }) | undefined, sharedUses = 0;
 let loading: Promise<(Casts & { phone: boolean }) | undefined> | undefined;
 
@@ -44,8 +47,15 @@ function sharedCasts(): Promise<(Casts & { phone: boolean }) | undefined> {
   return loading ??= readCasts(phone).finally(() => { loading = undefined; });
 }
 
-async function casts(hall: boolean): Promise<Casts | undefined> {
-  const [kit, portraits] = await Promise.all([sharedCasts(), hall ? readPortraits() : undefined]);
+function portraitGroup(name: string): PortraitGroup | undefined {
+  if (name === "Stone_konzerthaus") return "hall";
+  if (name === "Stone_franzoesischer-dom") return "french";
+  if (name === "Stone_deutscher-dom") return "german";
+  return undefined;
+}
+
+async function casts(group: PortraitGroup | undefined): Promise<Casts | undefined> {
+  const [kit, portraits] = await Promise.all([sharedCasts(), group ? readPortraits(phoneTier(), group) : undefined]);
   return kit && portraits ? { ...kit, portraits } : kit;
 }
 
@@ -68,7 +78,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   const siteOf = (k: number) => castIds[k]!;
   const hasIonic = sites.some(([name]) => name === "ionic");
   const parts = sites.map(([name]) => ({
-    ionic: name === "ionic", bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][],
+    ionic: name === "ionic", fade: isGable(name) ? gableFade : castFade, bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][],
     state: -1, level: -1, capital: undefined as CapitalPlace | undefined,
   }));
   let stop = 0, total = 0, corners = 0;
@@ -130,13 +140,13 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       total += pose.getAttribute("position").count;
       corners += pose.index!.count;
     }
-    return { levels, place: frame(m), slot: replacement?.slot };
+    return { levels, place: frame(m), slot: replacement?.slot, gable: isGable(name) };
   });
   const pos = new Float32Array(total * 3), norm = new Int8Array(total * 3), tangent = new Uint16Array(total * 4);
   const uv = new Uint16Array(total * 2), tint = new Uint8Array(total * 4), index = new Uint32Array(corners);
   const v = new Vector3(), n = new Vector3(), t = new Vector3();
   let first = 0, next = 0;
-  for (const [id, { levels, place, slot }] of groups.entries()) {
+  for (const [id, { levels, place, slot, gable }] of groups.entries()) {
     const part = parts[id]!;
     if (part.ionic) continue;
     const rotation = new Matrix3().getNormalMatrix(place);
@@ -167,7 +177,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
           uv[k * 2 + 1] = packUint16(tex.getY(i));
         }
         tint[k * 4] = finish;
-        tint[k * 4 + 1] = Math.round(skyOf(id, v.y) * 255);
+        tint[k * 4 + 1] = Math.round((gable ? (light ? light.getX(i) : 1) : skyOf(id, v.y) * (!tan && light ? light.getX(i) : 1)) * 255);
         tint[k * 4 + 2] = seed;
         tint[k * 4 + 3] = 254;
       }
@@ -209,8 +219,8 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       const box = part.bounds;
       if (!part.ranges.length && !part.capital) continue;
       const gap = eye ? box.distanceToPoint(eye) : Infinity;
-      const state = part.ionic ? (gap < 6 ? 2 : 0) : gap >= 30 ? 0 :
-        box.getCenter(centre).distanceTo(eye!) + centre.distanceTo(box.max) < 26 ? 2 : 1;
+      const state = part.ionic ? (gap < 6 ? 2 : 0) : gap >= part.fade[1] ? 0 :
+        box.getCenter(centre).distanceTo(eye!) + centre.distanceTo(box.max) < part.fade[0] ? 2 : 1;
       const distance = state && part.ranges.length > 1 ? gap : 0;
       const level = distance < 10 ? 0 : distance < 25 ? 1 : 2;
       if (part.state !== state || part.level !== level) changed = true;
@@ -306,7 +316,7 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
 
   const put = async () => {
     const ticket = ++epoch;
-    const kit = await load(building.name === "Stone_konzerthaus");
+    const kit = await load(portraitGroup(building.name));
     if (!kit) { pending = false; return; }
     if (disposed || ticket !== epoch) {
       if (useShared) {
@@ -320,8 +330,9 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
       return;
     }
     const fitted = fittedCarvings(base, sites, kit.poses, kit.portraits);
-    for (const { normal, slot } of kit.portraits?.values() ?? []) {
-      if (!normal) continue;
+    const used = new Set(sites.map(([name]) => name));
+    for (const [name, { normal, slot }] of kit.portraits ?? []) {
+      if (!normal || !used.has(name)) continue;
       ownedTextures.push(normal);
       textures.push(normal);
       for (const mat of materials) mat.uniforms[portraitMaps[slot]!] = { value: normal };
@@ -359,7 +370,7 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
     const eye = city["viewEye"]?.value as number[] | undefined;
     if (eye?.[3]) local.fromArray(eye).applyMatrix4(inverse.copy(building.matrixWorld).invert());
     else local.set(0, -1000, 0);
-    const near = !!eye?.[3] && centres.some((point) => point.distanceToSquared(local) < LOAD_METRES ** 2);
+    const near = !!eye?.[3] && centres.some((point, i) => point.distanceToSquared(local) < loadMetres(sites[i]![0]) ** 2);
     const far = !eye?.[3] || centres.every((point) => point.distanceToSquared(local) > EVICT_METRES ** 2);
     if (close && select) {
       if (far) { release(); return; }
