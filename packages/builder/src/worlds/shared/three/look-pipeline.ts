@@ -12,10 +12,11 @@ import { CelPostPass } from "./cel-post.ts";
 import { CinematicPostPass } from "./cinematic-post.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
-import { zoomDetail, type ZoomView } from "./quality.ts";
+import { qualityProfile, zoomDetail, type ZoomView } from "./quality.ts";
 import { glowStrength, NightGlowPass } from "./night-glow.ts";
 import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
 import type { SceneMaterials } from "./scene-material.ts";
+import { SmoothScene } from "./smooth-scene.ts";
 
 export interface LookFrameState {
   readonly look: RenderLook;
@@ -42,6 +43,7 @@ export class LookPipeline {
   private glow: NightGlowPass | null = null;
   private cel: CelPostPass | null = null;
   private cinematic: CinematicPostPass | null = null;
+  private smooth: SmoothScene | null = null;
   private readonly buffer = new Vector2();
 
   constructor(renderer: WebGLRenderer) {
@@ -122,6 +124,7 @@ export class LookPipeline {
   beginScene(look: RenderLook, view: AxisView, ratio: number, cel = false): LookFrameState {
     if (look === "detailed") {
       this.detailed ??= new DetailedPostPass(this.renderer);
+      this.smooth?.release();
       this.detailed.begin(view.w * ratio, view.h * ratio);
       return { look, cel: false, cinematic: false, ratio, snapped: null };
     }
@@ -143,8 +146,12 @@ export class LookPipeline {
       return { look, cel: false, cinematic: true, ratio, snapped: null };
     }
     this.cinematic?.release();
-    this.renderer.setRenderTarget(null);
-    this.renderer.clear();
+    if (qualityProfile().antialias && !this.renderer.getContextAttributes()?.antialias) (this.smooth ??= new SmoothScene(this.renderer)).begin();
+    else {
+      this.smooth?.release();
+      this.renderer.setRenderTarget(null);
+      this.renderer.clear();
+    }
     return { look, cel, cinematic: false, ratio, snapped: null };
   }
 
@@ -157,6 +164,7 @@ export class LookPipeline {
     } else if (state.look === "current") {
       if (state.cel) this.cel?.finish(view, state.ratio, reach, nightGlow);
       else if (state.cinematic && projInv) this.cinematic?.finish(view, reach, nightGlow, projInv);
+      else this.smooth?.finish();
       if (!glowStrength(nightGlow)) return;
       this.glow ??= new NightGlowPass(this.renderer);
       const size = this.renderer.getDrawingBufferSize(this.buffer);
@@ -172,6 +180,8 @@ export class LookPipeline {
     this.glow?.dispose();
     this.cel?.dispose();
     this.cinematic?.dispose();
+    this.smooth?.dispose();
+    this.smooth = null;
     this.glow = null;
     this.cel = null;
     this.cinematic = null;

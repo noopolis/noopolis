@@ -18,8 +18,10 @@ export interface Surface {
   dispose(...scenes: Object3D[]): void;
 }
 
-// Null when the browser gives no WebGL context; the engine then draws only its DOM layer.
-export function createSurface(canvas: HTMLCanvasElement): Surface | null {
+// Null when the browser gives no WebGL context; the engine then draws only its DOM layer. `smooth` asks the canvas to
+// smooth edges itself. Leave it out when finished pictures are laid on it whole: it smooths nothing then, takes four
+// times the memory, and some drivers let its clearing land after the picture, so the view stays empty until the next paint.
+export function createSurface(canvas: HTMLCanvasElement, smooth = true): Surface | null {
   let renderer: WebGLRenderer;
   const internalTextures: WebGLTexture[] = [];
   const internalFramebuffers: WebGLFramebuffer[] = [];
@@ -56,7 +58,7 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
     return ctx;
   } as typeof canvas.getContext;
   try {
-    renderer = webglRenderer({ canvas, antialias: qualityProfile().antialias, alpha: true, stencil: true });
+    renderer = webglRenderer({ canvas, antialias: smooth && qualityProfile().antialias, alpha: true, stencil: true });
   } catch {
     return null;
   } finally {

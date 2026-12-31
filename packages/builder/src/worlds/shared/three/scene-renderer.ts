@@ -62,7 +62,7 @@ const insideHall = ({ view, landmarkModels }: SceneFrame): boolean => {
 };
 // Null when the browser gives no WebGL context.
 export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
-  const surface = createSurface(canvas);
+  const surface = createSurface(canvas, renderLook() !== "detailed");
   if (!surface) return null;
   const { renderer } = surface; renderer.sortObjects = false;
   const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
