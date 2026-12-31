@@ -154,3 +154,28 @@ it("retains specified waits without revealing their words, and distinguishes inc
     expect(observed(spanTrace(spans, ...paid, atTill, wait, delayed))).toEqual([]);
   }
 });
+
+it("distinguishes who put an item in a basket even when the bill balances", () => {
+  const take = at(1, "verb", { verb: "take", params: { item: "bread" }, ok: true, result: "You put bread ($3) in your basket (basket total: $3)." });
+  const release = at(2, "verb", { agent: "max", verb: "use", ok: true,
+    params: { thing: "checkout till", action: "release reserved milk to Lee" },
+    result: "You hand reserved milk to Lee at checkout ($8 basket total)." });
+  const run = record(bread, take, milk, release, bill, pay);
+  const result = auditBehavior(run).checkout;
+  expect(result.attempts[0]?.status).toBe("verified");
+  expect(result.selections).toMatchObject([
+    { agent: "lee", item: "bread", by: "lee", source: "shopper" },
+    { agent: "lee", item: "milk", by: "max", source: "release" },
+  ]);
+  const timeline = observerTimeline(run);
+  expect(timeline.summary.continuity.basketSelections).toMatchObject({ shopper: 1, release: 1, unknown: 0 });
+  expect(timeline.pairs.some(p => p.label.includes("max added milk to lee"))).toBe(true);
+  const collect = at(2, "verb", { verb: "use", ok: true, params: { thing: "checkout till", action: "collect reserved milk" },
+    result: "You put reserved milk in your basket ($5 total)." });
+  expect(auditBehavior(record(milk, collect)).checkout.selections[0]?.source).toBe("shopper");
+  for (const fields of [{ ok: false }, { ok: undefined }, { agent: "max" }, { place: "different" }, { tick: 3 },
+    { result: "You put reserved milk chocolate in your basket ($5 total)." }, { verb: "read" }]) {
+    expect(auditBehavior(record(milk, { ...collect, ...fields })).checkout.selections[0]?.source).toBe("unknown");
+  }
+  expect(auditBehavior(record(milk, at(2, "wake"), collect)).checkout.selections[0]?.source).toBe("unknown");
+});

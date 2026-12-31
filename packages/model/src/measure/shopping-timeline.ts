@@ -3,6 +3,9 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function shoppingTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string) => T) {
   const { review } = audit;
   return [
+    ...audit.checkout.selections.filter(s => s.source !== "shopper").map(s => pair(s, s.source === "release"
+      ? s.by + " added " + s.item + " to " + s.agent + "’s basket by releasing a reservation"
+      : s.agent + " · " + s.item + " in basket · choosing person unverified")),
     ...review.repeatShopping.rows.map(r => pair(r, r.buyer + " · picks " + r.item + " again after " + r.storedBy
       + " put it away · " + (r.paid ? "later purchase recorded" : "no later purchase recorded"))),
     ...audit.storage.withdrawals.map(r => pair(r, r.agent + " · takes " + r.item + " from pantry · " + (r.valid ? "verified" : "conflict"))),

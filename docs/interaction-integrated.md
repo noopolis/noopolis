@@ -87,3 +87,9 @@ On 06 in V95 (`960cdccaf`) the first reconstruction differed at event 274. Alma 
 The [offline response source](../packages/noopolis/scripts/recorded-endpoint.ts) now checks for other people whose wake preceded a response and who issued a first command on the same tick. Those requests must arrive before the response is released. This changes only the ordering of recorded replies. The replay still rejects missing commands, unexpected prompts for private reflection and any differing world or frame bytes.
 
 A repeated reconstruction now reproduced 296 events and 124 frames with identical requests for all 59 commands. It stopped before the first private reflection. V92 on 06 also reproduced 274 events and 120 frames, and V92 on 02 reproduced 82 events and 39 frames. A full offline reconstruction of V94 on 06 had stopped when a private reply was unavailable. The live observations include the full six minutes in each case.
+
+### Who chose the contents of a basket?
+
+A staff member could release a reservation at checkout and put goods in another person's basket. In a controlled test Nico released a bottle of milk. The shop attributed a pickup worth $62 to Rosa before she acted. The bill could still balance.
+
+The [checkout audit](../packages/model/src/measure/checkout-evidence.ts) reports `basketSelections` in the timeline summary. Look at the event immediately after the pickup. Check for a successful command at the same time and place and an item-specific result. Distinguish a shopper's own choice from a historical clerk release. Leave incomplete or inconsistent evidence unresolved. This check remains separate from accounting. In 54 development recordings through V94, ten selections had a take receipt and one had the shopper's own collection at checkout. An independent pass through the raw events agreed. The clerk case comes from the controlled test.

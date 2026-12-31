@@ -22,6 +22,33 @@ function sameGoods(picks: ActionEvent[], goods: GoodsChange[], priced: boolean, 
   return [...counts.values()].every(n => n === 0);
 }
 
+// A historical staff release could write a pickup for a customer. Link
+// only the very next logged event, with a successful, item-specific result.
+// An unpaired selection is not evidence of who intended to buy anything.
+function basketSelections(actions: readonly ActionEvent[]) {
+  type Selection = Pick<ActionEvent, "agent" | "place" | "t" | "item"> & {
+    earlier: number; seq: number | undefined; by: string | null; source: "unknown" | "shopper" | "release";
+  };
+  return actions.flatMap<Selection>((pick, i) => {
+    if (pick.verb !== "pick" || !pick.ok) return [];
+    const { agent, place, t, item, seq } = pick, next = actions[i + 1];
+    const row = { agent, place, t, earlier: t, item, seq };
+    const unknown: Selection = { ...row, by: null, source: "unknown" };
+    if (!next?.ok || next.outcomeSource !== "explicit" || seq === undefined || next.seq !== seq + 1
+      || !item || !place || next.t !== t || next.place !== place) return [unknown];
+    const reserved = pick.result.startsWith("collected reserved ");
+    const own = reserved ? "You put reserved " + item + " in your basket (" : "You put " + item + " ($" + pick.amount + ") in your basket (";
+    const till = next.verb === "use" && /till|checkout|register/iu.test(next.item);
+    const collect = till && reserved && /collect|reserved|put by|set aside/iu.test(next.requestedAction ?? "");
+    if (next.agent === agent && (next.verb === "take" || collect) && next.result.startsWith(own))
+      return [{ ...row, by: agent, source: "shopper" }];
+    if (next.agent !== agent && reserved && till && /^(?:release|hand|give)\s/iu.test(next.requestedAction ?? "")
+      && next.result.startsWith("You hand reserved " + item + " to ") && next.result.includes(" at checkout ("))
+      return [{ ...row, by: next.agent, source: "release" }];
+    return [unknown];
+  });
+}
+
 /** Reconstruct the unpaid basket independently of the payment. A cash purchase
  * needs no bank account. Refusals keep the basket available for a later attempt. */
 export function checkoutEvidence(trace: BehaviorTrace) {
@@ -98,5 +125,5 @@ export function checkoutEvidence(trace: BehaviorTrace) {
   for (const a of attempts) {
     if (a.ok && errors.some(e => a.agent === e.agent && a.place === e.place && a.t === e.t)) a.status = "conflict";
   }
-  return { openingAccounts: trace.openingAccountIds?.length ?? null, attempts, errors };
+  return { selections: basketSelections(trace.action), openingAccounts: trace.openingAccountIds?.length ?? null, attempts, errors };
 }
