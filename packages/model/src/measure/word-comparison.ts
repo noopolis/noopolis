@@ -6,6 +6,7 @@ import { phraseTokens } from "./phrase-reuse.ts";
 
 export interface SpeechLink {
   agent: string;
+  from?: string;
   earlier: number;
   t: number;
   source: string | null;
@@ -64,7 +65,9 @@ function compareWording(r: SpeechLink, sources: ReadonlyMap<string | undefined, 
   if (!r.source || !r.line || r.source === r.line) return;
   const earlier = sources.get(r.source), later = sources.get(r.line);
   if (!earlier || !later || earlier.kind !== "say" || later.kind !== "say" || earlier.t !== r.earlier || later.t !== r.t
-    || earlier.agent !== r.agent || later.agent !== r.agent) return;
+    || earlier.agent !== (r.from ?? r.agent) || later.agent !== r.agent) return;
+  if (r.from !== undefined && (r.future !== "phrase" || !r.from || r.from === r.agent || !earlier.room
+    || earlier.room !== later.room || !earlier.place || earlier.place !== later.place)) return;
   const a = parts(earlier.text), b = parts(later.text);
   if (!a || !b) return;
   const first = r.future ? futureHighlight(r.future, r.source, a, b.text) : highlight(r.source, a, new Set(b.windows));

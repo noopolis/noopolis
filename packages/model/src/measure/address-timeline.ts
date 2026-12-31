@@ -16,6 +16,11 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
   return [
     ...repeatedWork.rows.map(r => work(r, "brief")),
     ...repeatedWork.phrase.rows.filter(r => !r.line || !r.source || links.get(r.line) !== r.source).map(r => work(r, "phrase")),
+    ...audit.conversation.sharedWording.actionPhrase.rows.filter(r => r.personal).map(r => pair(r,
+      r.from + " then " + r.agent + " · two personal offers · "
+      + (r.shown ? "earlier phrase shown" : "no verified earlier phrase")
+      + (r.prior ? " · second speaker had already mentioned this job" : ""),
+    { ...r, future: "phrase" })),
     ...audit.conversation.sharedWording.sameWork.rows.map(r => pair(r, r.agent + " · same verb and object word as "
       + [...new Set(r.sources.map(s => s.agent))].join(", ") + (r.fresh ? " · new for speaker in window" : " · also used earlier")
       + (r.whole ? " · earlier wording shown" : " · no verified complete phrase"))),

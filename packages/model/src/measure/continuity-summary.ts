@@ -18,6 +18,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     several: shared.several.summary,
     firstPerson: shared.firstPerson.summary,
     sameWork: shared.sameWork.summary,
+    sharedWork: shared.actionPhrase.summary,
     repeatedWork: conversation.repeatedWork.summary,
     workPhrase: conversation.repeatedWork.phrase.summary,
     locations: phrases.locations.summary,

@@ -312,6 +312,8 @@ test("compares two spoken lines and picks the exact utterance even at a simultan
   const report: TimelineRun = { ...observerTimeline(buildBehaviorTrace({ durationSec: 90, simSecondsPerTick: 1, worldEvents: [
     say(1, "q", "t1", "What about water?"), say(1, "p", "s1", words + ", if we find them."),
     say(6, "p", "s3", "I’ll check on the kettle."), say(48, "p", "s4", "I will check that kettle later."),
+    { ...say(52, "p", "s5", "I’ll fetch the newspaper."), room: "den" },
+    { ...say(60, "q", "t3", "I will fetch a newspaper too."), room: "den" },
     say(65, "q", "t2", "Okay."), say(65, "p", "s2", "Found them! " + words + " <b>now</b>."),
   ] })), name: "day", passed: true, packId: "check", failedGates: [], missingEvidence: [],
     coverage: { noEvidence: [], checkedRules: 1, totalRules: 1, ratio: 1 } };
@@ -330,6 +332,12 @@ test("compares two spoken lines and picks the exact utterance even at a simultan
   expect(await wording.locator("mark").allTextContents()).toEqual(["I’ll check on the kettle", "I will check that kettle"]);
   await page.locator("#last").click();
   expect(await page.locator("#events .marked").allTextContents()).toEqual([expect.stringContaining("kettle later")]);
+  await query.fill("two personal offers");
+  expect(await wording.locator("mark").allTextContents()).toEqual(["I’ll fetch the newspaper", "I will fetch a newspaper"]);
+  await page.locator("#first").click();
+  expect(await page.locator("#events .marked").allTextContents()).toEqual([expect.stringContaining("fetch the newspaper")]);
+  await page.locator("#last").click();
+  expect(await page.locator("#events .marked").allTextContents()).toEqual([expect.stringContaining("newspaper too")]);
   await query.fill("nothing here");
   expect(await wording.isVisible()).toBe(false);
   expect(await wording.textContent()).toBe("");

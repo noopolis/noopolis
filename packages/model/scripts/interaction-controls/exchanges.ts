@@ -1,3 +1,4 @@
+import { sharedWorkCounts } from "../../src/measure/shared-work.ts";
 import { ownWorkCounts, type WorkRule } from "../../src/measure/repeated-work.ts";
 import { firstPersonCounts } from "../../src/measure/first-person-reuse.ts";
 // Aggregate only. CHiME has speakers, not addressees, comprehension or labels for forgetfulness.
@@ -153,6 +154,29 @@ function ownFutures(lines: readonly ContextLine[], rule: WorkRule = "brief") {
   return { pairs, caught, literal, changed, negated, another, ambiguous, natural: count(lines) };
 }
 
+// Keep real speaker changes, rooms and times. Only the wording in each
+// isolated pair is artificial. Separate joint proposals from two offers.
+function otherFutures(lines: readonly ContextLine[]) {
+  const last = new Map<string, ContextLine>();
+  let pairs = 0, offers = 0, together = 0, different = 0, alone = 0, negated = 0;
+  for (const line of lines) {
+    const previous = last.get(line.room);
+    last.set(line.room, line);
+    if (!previous || previous.speaker === line.speaker || line.start <= previous.start || line.start - previous.start > 300) continue;
+    const a = { ...previous, text: "I’ll get some bread and check on the kettle." };
+    const b = { ...line, text: "I will check that kettle now." };
+    pairs++;
+    offers += sharedWorkCounts([a, b]).personal;
+    const joint = sharedWorkCounts([a, { ...b, text: "Let's check the kettle." }]);
+    together += joint.matches - joint.personal;
+    different += sharedWorkCounts([a, { ...b, text: "I'll check the kettle switch." }]).personal;
+    alone += sharedWorkCounts([a, { ...b, speaker: a.speaker }]).personal;
+    negated += sharedWorkCounts([a, { ...b, text: "I will not check the kettle." }]).personal;
+  }
+  assert(pairs > 0 && pairs === offers && pairs === together && !different && !alone && !negated);
+  return { pairs, offers, together, different, alone, negated, natural: sharedWorkCounts(lines), joined: sharedWorkCounts(joinedContributions(lines)) };
+}
+
 function testShared(lines: readonly ContextLine[]) {
   let recovered = 0, identical = 0, sameSpeaker = 0, otherRoom = 0, late = 0, tied = 0;
   for (const line of lines) {
@@ -237,7 +261,7 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, own: ownFutures(lines), actionPhrase: ownFutures(lines, "phrase"), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
+  return { id, visible, phrases, sharedWork: otherFutures(lines), own: ownFutures(lines), actionPhrase: ownFutures(lines, "phrase"), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
     several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
