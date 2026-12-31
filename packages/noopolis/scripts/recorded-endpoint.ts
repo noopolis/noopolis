@@ -1,6 +1,6 @@
 // Offline response source for one structured run. Every request consumes
 // exactly one recorded command. Never infer a missing round from its neighbors.
-import { listedChoices } from "./decision-offers.ts";
+import { listedChoices } from "./decision-menu.ts";
 import { structuredActionSeed } from "@noopolis/builder/society";
 
 export const offlineEndpoint = "http://127.0.0.1:1/v1";
