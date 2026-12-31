@@ -39,6 +39,7 @@ describe("the house of the amphitheatre", () => {
     }
     expect(found).toBeGreaterThan(house.who.length * .9);
   });
+  it("asks for fewer full figures than the Colosseum", () => { expect(houseAt(905)!.house.most).toEqual([160, 700]); });
   it("shows few togas", () => {
     const { house, there } = houseAt(905)!, men = [...house.who].filter((_, i) => there[i]), toga = men.filter(({ person }) => person.id.startsWith("roman-toga-")).length / men.length;
     expect(toga).toBeGreaterThan(.02); expect(toga).toBeLessThan(.2);

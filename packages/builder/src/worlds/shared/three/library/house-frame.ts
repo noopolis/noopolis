@@ -9,6 +9,8 @@ export interface House {
   readonly sink?: Float32Array;
   /** World units a metre. */
   readonly unit: number;
+  /** The most of them drawn as single figures and in the light body, where fewer than usual do. */
+  readonly most?: readonly [close: number, next: number];
   readonly who: readonly Choice[];
   readonly blocks: readonly { readonly first: number; readonly count: number }[];
 }

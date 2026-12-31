@@ -21,6 +21,8 @@ import { inView } from "./colosseum-romans.ts";
 
 /** One in so many men above the first rows keeps the toga his place would allow. */
 const TOGA = .25;
+/** Fewer full figures than in the Colosseum: beside the painted stone of these stands the picture stays the same, and a frame is a fifth shorter. */
+const MOST = [160, 700] as const;
 
 interface Seated {
   readonly house: House; readonly blocks: readonly SeatBlock[]; readonly there: Uint8Array; readonly calm: Uint8Array;
@@ -48,7 +50,7 @@ function seatedOf(map: CityMap, b: MapBuilding): Seated {
   });
   let first = 0;
   const runs = blocks.map(({ places }) => { const run = { first, count: places.length }; first += places.length; return run; });
-  houses.set(b, made = { house: { at, ahead, sink, unit: 1 / M, who, blocks: runs }, blocks, there: new Uint8Array(n), calm: Uint8Array.from(order, (i) => seats[i]!.row ? 0 : 1), place });
+  houses.set(b, made = { house: { at, ahead, sink, most: MOST, unit: 1 / M, who, blocks: runs }, blocks, there: new Uint8Array(n), calm: Uint8Array.from(order, (i) => seats[i]!.row ? 0 : 1), place });
   return made;
 }
 
