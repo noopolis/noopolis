@@ -71,3 +71,9 @@ The V80 repetition comes largely from two places. The Vegas account for 30/46 an
 ### Observer check after review
 
 The new location view in `0a0307369` is for inspecting what a person said or did. No frame was added to any ballot, prompt or evaluation rule. Against 12 development recordings and this first reserved pair, all 2,493 event clocks and 29,393 person positions in 2,261 sampled frames matched the raw recordings. The measurement summaries were byte-identical to their earlier versions. Automated tests also cover unknown positions, conflicting records, indoor timers, midnight, keyboard access, small screens and quoted names.
+
+### Do the repeated words matter?
+
+In V80 at 09:26:42 Alma uses six words from 26 seconds earlier to suggest adding cookies instead of bread. Those six words are “Maybe we could also get some”. At 09:26:49 Lucía repeats her entire earlier flour and bread sentence, then adds a suggestion about cookies. Both are hits. Their significance depends on the conversation.
+
+The [comparison view](interaction-study.md#inspect-one-recording) preserves the original spelling and marks only the matching passages. Across twelve pilot recordings and the first reserved pair all 380 linked pairs matched the original speaker, time and two utterances. There were 158 whole-line matches after normalization. Independently checking each of the 10,318 word positions in the two-line displays found 8,274 covered by a shared passage, all marked as expected. A line in more than one pair counts more than once here. The 14 summary records were byte-identical to the earlier summaries. The first reserved reports also match a clean install of the selected evaluator at `4c22133f0` apart from the path to the pack.

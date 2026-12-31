@@ -20,6 +20,8 @@ Open `minutes.html`. Follow one pair from the first minute to the last, includin
 
 Select an underlined time to compare the previous body frame with the event tick for everyone in the recording. A recorded move on that tick can follow the words. A location marked “Towards” is a destination on a timer. A missing frame stays blank or says “No frame”. This is the observer's view. To check the speaker's access, switch on **Show spoken words in the speaker’s prompt** and look at earlier receipts separately. Mentioning someone does not put that person in the room.
 
+In **Review together**, search for `repeated` and a person's name, or words from a line. For a repetition with two identifiable spoken lines, the view marks every passage of six or more consecutive words common to those lines. Punctuation and accents stay visible. Use **Earlier** or **Later** to go to that exact line even if someone else spoke at the same second. The marker compares spoken words. Read the receipt beside each listener before attributing a misunderstanding.
+
 | Observation | First thing to check |
 | --- | --- |
 | A long silence | Body coverage, an ongoing task, sleep, travel, a chosen wait or a missing decision |

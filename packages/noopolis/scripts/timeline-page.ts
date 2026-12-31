@@ -1,3 +1,4 @@
+import { reviewPairs } from "./timeline-pairs.ts";
 import { timelineApp, type TimelineRun } from "./timeline-app.ts";
 export type { TimelineRun } from "./timeline-app.ts";
 
@@ -61,6 +62,8 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #partners[hidden],#seek[hidden],#pairs[hidden],#first[hidden],#last[hidden]{display:none}
 #scrub{flex:1;min-width:60px;margin:0;accent-color:var(--speech);cursor:pointer}
 #query{font-size:12px;min-width:0;max-width:100%;width:142px}#found{font-size:12px;color:var(--soft);white-space:nowrap}
+#wording{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}#wording p{margin:5px 0}
+#wording time{color:var(--soft);font-variant-numeric:tabular-nums}#wording mark{color:inherit;background:light-dark(#ffedaa,#715122)}
 #lead{font-size:13px;overflow-wrap:anywhere;margin-top:6px}#pairs button{font-size:12px;font-variant-numeric:tabular-nums}#events .marked{box-shadow:inset 3px 0 var(--walk);padding-left:9px}
 #partners{font-size:13px;display:flex;align-items:center;gap:8px;margin:8px 0}#household{min-width:0}
 details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
@@ -80,6 +83,7 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <input type="search" id="query" placeholder="Name, topic or time" aria-label="Find related moments">
 <span id="found" aria-live="polite"></span><select id="pair" aria-label="Related moments" aria-describedby="lead"></select>
 <button id="first"></button><button id="last"></button></div><p id="lead" aria-live="polite"></p>
+<div id="wording" role="group" aria-label="Shared passages of at least six words" hidden></div>
 <p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
 <details id="searchbox"><summary>Search all events and opening tools</summary>
 <div class="row"><input type="search" id="events-query" placeholder="Item, place, phrase or time" aria-label="Find any public event" aria-describedby="find-note">
@@ -98,5 +102,5 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <p id="event-text"></p><p class="guide">The event tick can include a later move. A timer shows an intended destination. Neither frame establishes who heard the words.</p>
 <table aria-label="People in the prior frame and event tick"><thead><tr><th scope="col">Person</th><th scope="col" id="prior"></th><th scope="col" id="same"></th></tr></thead>
 <tbody id="positions"></tbody></table></dialog>
-<script type="application/json" id="records">${json}</script><script>(${timelineApp.toString()})();</script></body></html>`;
+<script type="application/json" id="records">${json}</script><script>(${timelineApp.toString()})(${reviewPairs.toString()});</script></body></html>`;
 }

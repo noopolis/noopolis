@@ -298,3 +298,30 @@ test("a spoken claim can be compared with observed locations even when filtering
   expect(own).toContain("b seen, no activity shown");
   expect(own).not.toContain("B is here.");
 });
+
+test("compares two spoken lines and picks the exact utterance even at a simultaneous start", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 335, height: 700 } });
+  const say = (tick: number, agent: string, line: string, text: string) => ({ tick, agent, line, kind: "say", place: "home", text });
+  const words = "I can bring the blue tea cups";
+  const report: TimelineRun = { ...observerTimeline(buildBehaviorTrace({ durationSec: 90, simSecondsPerTick: 1, worldEvents: [
+    say(1, "q", "t1", "What about water?"), say(1, "p", "s1", words + ", if we find them."),
+    say(65, "q", "t2", "Okay."), say(65, "p", "s2", "Found them! " + words + " <b>now</b>."),
+  ] })), name: "day", passed: true, packId: "check", failedGates: [], missingEvidence: [],
+    coverage: { noEvidence: [], checkedRules: 1, totalRules: 1, ratio: 1 } };
+  await page.setContent(timelineHtml([report]));
+  const query = page.locator("#query"), wording = page.locator("#wording");
+  await query.fill("blue found");
+  expect(await wording.locator("mark").allTextContents()).toEqual([words, words]);
+  expect(await wording.textContent()).toContain(" <b>now</b>.");
+  expect(await wording.locator("b").count()).toBe(0);
+  expect(await wording.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.locator("#first").click();
+  expect(await page.locator("#events .marked").allTextContents()).toEqual([expect.stringContaining("if we find")]);
+  await page.locator("#last").click();
+  expect(await page.locator("#events .marked").allTextContents()).toEqual([expect.stringContaining("Found them!")]);
+  await query.fill("nothing here");
+  expect(await wording.isVisible()).toBe(false);
+  expect(await wording.textContent()).toBe("");
+});

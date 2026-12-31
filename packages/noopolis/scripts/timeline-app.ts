@@ -1,10 +1,11 @@
+import type { reviewPairs } from "./timeline-pairs.ts";
 import type { BehaviorEvalReport, ObserverTimeline } from "@noopolis/model";
 
 export type TimelineRun = ObserverTimeline & { name: string } &
   Pick<BehaviorEvalReport, "packId" | "passed" | "coverage" | "failedGates" | "missingEvidence">;
 
-// Serialized as one isolated function for offline review. Keep all dependencies inside.
-export function timelineApp() {
+// Serialized for offline review. Pass other embedded functions explicitly.
+export function timelineApp(pairs: typeof reviewPairs) {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => {
     const e = document.getElementById(id);
     if (!e) throw Error("Missing " + id);
@@ -146,7 +147,7 @@ export function timelineApp() {
   };
   const inputs = get<HTMLInputElement>("inputs");
   let current = 0, priorRun: TimelineRun | undefined;
-  const scrub = get<HTMLInputElement>("scrub"), query = get<HTMLInputElement>("query");
+  const scrub = get<HTMLInputElement>("scrub");
   type Event = TimelineRun["minutes"][number]["events"][number];
   const locate = (event: Event) => {
     const { frame } = event;
@@ -286,8 +287,6 @@ export function timelineApp() {
     get("issue").hidden = !r.minutes.some(m => conflicts(m).length);
     get("issue").textContent = m.storage.errors ? m.bodyErrors ? "Next conflict" : "Next pantry conflict" : "Next body conflict";
     get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
-    const selector = get<HTMLSelectElement>("pair");
-    get("pairs").hidden = !r.pairs.length;
     const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     // Search all public rows, including words outside any detected pair.
     // Keep the opening list separate from the trajectory, and never count
@@ -327,32 +326,7 @@ export function timelineApp() {
     };
     search.oninput = () => { searchRows(); show(current); };
     searchRows();
-    const link = () => {
-      const row = selector.value ? r.pairs[Number(selector.value)] : undefined;
-      for (const key of ["first", "last"]) get(key).hidden = !row;
-      if (!row) { get("lead").textContent = "No matching moments in this recording."; return; }
-      get("lead").textContent = row.label;
-      for (const which of ["first", "last"] as const) {
-        const point = row[which], button = get(which);
-        button.textContent = (which === "first" ? "Earlier " : "Later ") + point.clock;
-        button.onclick = () => { person.selectedIndex = 0; show(point.index, false, point.clock); };
-      }
-    };
-    const filter = () => {
-      const terms = normalize(query.value).trim().split(/\s+/u);
-      selector.replaceChildren();
-      r.pairs.forEach((row, j) => {
-        const title = row.first.clock + " · " + row.label;
-        const matchText = normalize(title + " " + row.last.clock);
-        if (terms.every(word => matchText.includes(word))) selector.add(new Option(title, String(j)));
-      });
-      selector.disabled = !selector.length;
-      get("found").textContent = selector.length + " of " + r.pairs.length;
-      link();
-    };
-    selector.onchange = link;
-    query.oninput = filter;
-    filter();
+    pairs(r, normalize, get, (index, mark) => { person.selectedIndex = 0; show(index, false, mark); });
     get("stock").hidden = !m.itemHistory.length;
     items.replaceChildren();
     for (const line of m.itemHistory) {

@@ -1,6 +1,7 @@
+import type { SpeechLink } from "./word-comparison.ts";
 import type { auditBehavior } from "./behavior-audit.ts";
 
-export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string) => T) {
+export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string, link?: SpeechLink) => T) {
   const { review } = audit;
   return [
     ...audit.conversation.sharedWording.sameWork.rows.map(r => pair(r, r.agent + " · same verb and object word as "
@@ -28,7 +29,7 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + " · " + r.cues.filter(Boolean).length + "/3 clear lines shown before the next turn")),
     ...audit.conversation.repeatedPhrases.rows.map(r => pair(r, r.agent + (r.identical ? " repeated a line" : " repeated six words")
       + " after " + r.afterSec + "s" + r.audience.map(a => " · " + a.id + " " + a.initial + " → " + a.later
-        + (a.shown ? " · earlier cue " + a.shown : "") + (a.returned ? " · intervening speech shown to speaker from " + a.returned : "")).join(""))),
+        + (a.shown ? " · earlier cue " + a.shown : "") + (a.returned ? " · intervening speech shown to speaker from " + a.returned : "")).join(""), r)),
     ...review.namedListeners.forms.map(r => pair(r, r.agent + (r.self ? " addressed own name" : "") + (r.handle ? " used spoken @handle" : "") + " · review")),
     ...review.namedListeners.review.map(r => pair(r, r.agent + " named " + r.listener
       + " · " + r.band + " · " + r.position + (r.others.length ? " · others heard words" : ""))),

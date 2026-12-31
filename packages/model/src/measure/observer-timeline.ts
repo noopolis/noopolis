@@ -1,6 +1,7 @@
 import { observerFrames, type FramePair } from "./observer-frames.ts";
 import { fixtureTimeline } from "./fixture-timeline.ts";
 import { continuitySummary } from "./continuity-summary.ts";
+import { timelinePair } from "./word-comparison.ts";
 import { addressTimeline } from "./address-timeline.ts";
 import { shoppingTimeline } from "./shopping-timeline.ts";
 import { bodyCoverage, showsActivity } from "./body-intervals.ts";
@@ -11,6 +12,7 @@ import type { BehaviorTrace } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
 
 interface PublicEvent {
+  spokenId?: string | undefined;
   frame?: FramePair | undefined;
   text: string;
   participants: string[];
@@ -79,8 +81,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     if (!action.ok) row.refusals++;
     if (action.verb === "wait" && action.ok) row.waits++;
   }
-  const context = observerFrames(trace, cast, audit.review.indoorWalks.approaches);
-  const c = audit.conversation;
+  const context = observerFrames(trace, cast, audit.review.indoorWalks.approaches), c = audit.conversation;
   const sources = new Map(trace.speech.filter(s => s.kind === "say" && s.line).map(s => [s.line, s]));
   const prompts = new Map(c.promptLinks.map(row => [row.seq, row]));
   for (const e of observableRows(trace)) {
@@ -92,7 +93,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       const words = band === "clear" ? s.text : band === "partial" ? s.receipts?.[prompt.agent]?.words : undefined;
       return words ? [{ clock: s.clock, agent: s.agent, partial: band === "partial", text: words }] : [];
     });
-    minutes[minute(e.t)]?.events.push({ frame: context.pair(e.t), text: e.text, participants: e.participants.filter(Boolean), ...(received && { received }) });
+    minutes[minute(e.t)]?.events.push({ frame: context.pair(e.t), spokenId: e.spokenId, text: e.text, participants: e.participants.filter(Boolean), ...(received && { received }) });
   }
   for (const issue of [...audit.embodiment.errors].sort((a, b) => a.t - b.t)) {
     minutes[minute(issue.t)]?.bodyConflicts.push({ clock: issue.clock, agent: issue.agent, explanation: issue.summary });
@@ -143,10 +144,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null && a.status !== "conflict").length,
     attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
   };
-  const pair = (row: { earlier: number; t: number }, label: string) => ({
-    label, first: { index: minute(row.earlier), clock: formatClock(row.earlier) },
-    last: { index: minute(row.t), clock: formatClock(row.t) },
-  });
+  const pair = timelinePair(sources, minute);
   const review = audit.review;
   const pairs = [
     ...audit.conversation.answerContext.retention.review.map(r =>
