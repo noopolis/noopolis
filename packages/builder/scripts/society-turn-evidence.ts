@@ -1,3 +1,4 @@
+import { RECENT } from "./society-recap-history.ts";
 import { walkingSecondsLeft } from "./society-home-rooms.ts";
 import { addressCue } from "./society-speech-delivery.ts";
 import { clockReceipt } from "./society-wait-clock.ts";
@@ -80,7 +81,7 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
     : "Nothing is laid out or held out for you to take.") : "";
   const paused = atHome ? world.workProgress.describe(id, world.placeOf(id)?.id ?? "", world.roomOf(id) ?? "", world.seconds()) : [];
   const ongoing = world.speech.inProgress(id).length ? SPEECH_UNDERWAY : "";
-  const context = [physicalContext(world, id, view), ...briefEntries(world, id).map(e => e.note), applauseInRange(view, world, id) ? APPLAUSE_CUE : "", ongoing, pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words. Check these against older plans. " + past : ""].filter(Boolean);
+  const context = [physicalContext(world, id, view), ...briefEntries(world, id).map(e => e.note), applauseInRange(view, world, id) ? APPLAUSE_CUE : "", ongoing, pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? RECENT + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...finished, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? (walking ? "Visible ahead: " : "Available here: ") + parts.things.join(", ") + "." : "",

@@ -1,3 +1,4 @@
+import { recapHistory } from "./society-recap-history.ts";
 import type { InputWording } from "@noopolis/model";
 import { decisionMessages, type ChatMessage, type ChatTool } from "./chat-adapter.ts";
 import { decisionPrompt, decisionSchema, decisionTools, readDecision, type DecisionTargets } from "./chat-decision.ts";
@@ -15,7 +16,7 @@ export interface StructuredActions {
  * belongs with its correction. Do not promote free text to an action. */
 function observedHistory(messages: readonly ChatMessage[]): ChatMessage[] {
   const current = messages.findLastIndex(m => m.role === "user");
-  return messages.map((m, i) => {
+  return recapHistory(messages).map((m, i) => {
     if (m.role === "user") return { role: "user", content: (i === current ? "\nCurrent observation\n" : "\nEarlier observation\n") + m.content };
     if (m.role !== "assistant") return m;
     const next = messages[i + 1], first = m.tool_calls?.[0];

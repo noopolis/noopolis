@@ -187,3 +187,34 @@ it("keeps a historical action with its result and leaves unmatched attempts visi
     expect(unmatched.at(-1)?.content).toContain("You tried go");
   }
 });
+
+it("drops only dated reminders duplicated in later retained observations, preserving speech, actions and the latest recap", () => {
+  const heading = "Recent actions and words. Check these against older plans. ";
+  const words = "I can bring the bag and the scissors.";
+  const quote = "10:00 you said “" + words + "”", first = "09:48 you said “" + words + "”", failed = "09:59 unsuccessful take book";
+  const old = "10:00.\nNew: Pat said “" + words + "” " + heading + [failed, quote, first].join(" | ");
+  const same = "10:01.\nPat said “" + words + "”\n" + heading + quote;
+  const latest = "10:01.\n" + heading + [quote, quote].join(" | ");
+  const raw: ChatMessage[] = [
+    { role: "system", content: heading + quote },
+    { role: "user", content: old }, ...messages.slice(2, 4), { role: "user", content: same },
+    ...messages.slice(2, 4), { role: "user", content: latest },
+  ];
+  const original = structuredClone(raw);
+  const result = actionFormat(config, tools, raw, 3)?.request.messages;
+  expect(raw).toEqual(original);
+  expect(result?.[0]?.content).toContain(heading + quote);
+  expect(result?.[1]?.content).toContain(old.replace(quote + " | ", ""));
+  expect(result?.[3]?.content).toContain("Pat said “" + words + "”");
+  expect(result?.[3]?.content).not.toContain(heading);
+  expect(result?.at(-1)?.content).toContain(latest);
+});
+
+it("keeps quoted delimiters, undated memories and different reminders intact across turns", () => {
+  const heading = "Recent actions and words. Check these against older plans. ";
+  const before = "10:00 you said “bread | flour” | 10:00 you said “tea” | earlier visit";
+  const after = "10:00 you said “bread | milk” | 10:00 you said “water” | earlier visit";
+  const input: ChatMessage[] = [{ role: "user", content: heading + before }, ...messages.slice(2, 4),
+    { role: "user", content: heading + after }];
+  expect(actionFormat(config, tools, input, 2)?.request.messages[1]?.content).toContain(before);
+});
