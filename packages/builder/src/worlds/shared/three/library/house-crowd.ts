@@ -1,10 +1,11 @@
 // Draws a full house: tens of thousands on their seats. Those nearest the eye go to the library's own crowd as single
-// figures with every body size it has; all others are rows of the three small bodies here, three draws for all of them.
+// figures with every body size it has; all others are rows of the four small bodies here, four draws for all of them.
 // Everybody keeps one state, so nobody changes what they do when their body does.
 import type { Camera, IUniform, Material, Object3D, WebGLRenderer } from "three";
 import type { AxisView } from "../axis-camera.ts";
 import type { ShadowCaster } from "../sun-shadow-pass.ts";
 import { LibraryCrowd, sharedCorners } from "./crowd.ts";
+import { FAR_CORNERS, FAR_GROWN } from "./far-body.ts";
 import { sitsIn, sizeOf, type Shown } from "./figure.ts";
 import { holding, type Figure, type Library, type PeopleDraws, type Choice } from "./frame.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
@@ -19,16 +20,17 @@ const RISE_LONG = 1.1, CHANGE = .35;
 const TALL = 1.75;
 /** Milliseconds to the next look while a body is still loading. */
 const AGAIN = 60;
-/** The most drawn as single figures, from how many pixels on; the most after them in the light body; and from how many pixels the larger of the two smallest. */
-export const MOST_CLOSE = 420, CLOSE_PX = 16, MOST_NEXT = 1800, SMALL_PX = 8.5;
+/** The most drawn as single figures, from how many pixels on; the most after them in the light body; from how many pixels the
+ *  larger of the two small ones; and from how many the smaller. Below that a body of a dozen triangles gives the same few pixels. */
+export const MOST_CLOSE = 420, CLOSE_PX = 16, MOST_NEXT = 1800, SMALL_PX = 8.5, FAR_PX = 3;
 /** So many files and people right at the eye: everybody beside it sits still, shoulder to shoulder. */
 const CLOSE_BY = [12, 20] as const;
 const STEPS = 160;
 /** The size of whoever is drawn as a single figure; the others have the number of their body. */
-const SINGLE = 4;
+const SINGLE = 5;
 
 class HouseCrowd implements PeopleDraws {
-  private readonly crowd: LibraryCrowd; private readonly rows: readonly [Rows, Rows, Rows]; private readonly clips = new Map<object, readonly Clip[]>();
+  private readonly crowd: LibraryCrowd; private readonly rows: readonly Rows[]; private readonly clips = new Map<object, readonly Clip[]>();
   private readonly data: PeopleData; private readonly canvas: object; private readonly told: (holds: boolean) => void;
   private raised = new Float32Array(0); private since = new Float64Array(0); private last = new Float64Array(0); private act = new Uint8Array(0); private was = new Uint8Array(0); private size = new Uint8Array(0);
   private picked = new Int32Array(0); private tall = new Float32Array(0); private readonly steps = new Int32Array(STEPS + 1);
@@ -41,7 +43,7 @@ class HouseCrowd implements PeopleDraws {
     // A crowd that claps and raises its arms changes motion far: along a screw nothing swells on the way (shader.ts).
     this.crowd = new LibraryCrowd(data, { ...city, screw: { value: 1 } }, renderer, camera, reader, CLOSE_BY);
     const solid = this.crowd.sizes[2]!.mesh.material as Material, rows = (level: 1 | 2 | 3): Rows => { const most = Math.max(...data.persons.map((p) => p.levels[level][1])); return new Rows(most, solid, sharedCorners(data, level, most)); };
-    this.rows = [rows(1), rows(2), rows(3)];
+    this.rows = [rows(1), rows(2), rows(3), new Rows(FAR_CORNERS, solid)];
   }
 
   emit(walkers: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: ShadowCaster[] | null): boolean {
@@ -90,7 +92,9 @@ class HouseCrowd implements PeopleDraws {
         if (shows !== act[i]) { was[i] = act[i]!; act[i] = shows; since[i] = clock; }
       }
       // Whoever has a size keeps it a step longer, so nobody flickers between two.
-      const big = px >= CLOSE_PX ? step(px) : -9, size = this.size[i]!, level = big >= line - (size === SINGLE ? 1 : 0) ? SINGLE : big >= next - (size === 1 ? 1 : 0) ? 1 : px >= SMALL_PX * (size === 2 ? .95 : 1) ? 2 : 3;
+      const big = px >= CLOSE_PX ? step(px) : -9, size = this.size[i]!, level = big >= line - (size === SINGLE ? 1 : 0) ? SINGLE : big >= next - (size === 1 ? 1 : 0) ? 1 : px >= SMALL_PX * (size === 2 ? .95 : 1) ? 2
+        // By their own height, so that not all of a stand change in the same picture.
+        : !c.person.far || px * c.size >= FAR_PX * (size === 3 ? .95 : 1) ? 3 : 4;
       this.size[i] = level;
       if (level === SINGLE) {
         let f = this.figures.get(i);
@@ -103,8 +107,8 @@ class HouseCrowd implements PeopleDraws {
       this.show(c, act[i]!, i, seconds, now);
       if (left > 0) this.show(c, was[i]!, i, seconds, before);
       f.x = at[i * 3]!; f.y = at[i * 3 + 1]!; f.z = at[i * 3 + 2]!; f.ahead = ahead[i * 2]!; f.across = ahead[i * 2 + 1]!; f.unit = unit;
-      const [first, corners] = sizeOf(c.person, level as 1 | 2 | 3, sitsIn(ACTS[act[i]!]!, raised[i]!));
-      rows[level - 1]!.add(f, c, c.size, now, left > 0 ? before : now, left > 0 ? left * left * (3 - 2 * left) : 0, first, corners);
+      const [first, corners] = sizeOf(c.person, level, sitsIn(ACTS[act[i]!]!, raised[i]!));
+      rows[level - 1]!.add(f, c, level === 4 ? c.size * FAR_GROWN : c.size, now, left > 0 ? before : now, left > 0 ? left * left * (3 - 2 * left) : 0, first, corners);
     }
     if (this.figures.size > 4 * MOST_CLOSE) this.figures.clear();
   }
