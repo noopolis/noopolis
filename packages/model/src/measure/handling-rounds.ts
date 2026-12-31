@@ -4,17 +4,22 @@ import type { MeasureWorldEvent } from "./measure-types.ts";
 type Kind = HandlingStep["kind"];
 
 function effect(e: MeasureWorldEvent): Kind | undefined {
-  if (e.kind === "hand" || e.kind === "take" || e.kind === "leave-item" || e.kind === "balance") return e.kind;
+  if (e.kind === "hand" || e.kind === "take" || e.kind === "leave-item" || e.kind === "pick" || e.kind === "return-item"
+    || e.kind === "balance") return e.kind;
   if (e.kind === "bank" && e.to === "person" && typeof e.action === "string" && /^transfer\s+\d+\s+to\s+\S/iu.test(e.action)) return "transfer";
 }
+
+// A reservation is picked up by using the till. Every other product comes off a shelf with take.
+const useActions = { balance: /^check balance$/iu, transfer: /^transfer\s+\d+\s+to\s+\S/iu, pick: /collect|reserved|put by|set aside/iu };
 
 function matches(kind: Kind, e: MeasureWorldEvent) {
   if (e.ok !== true) return false;
   if (kind === "take") return e.verb === "take";
-  if (kind === "hand" || kind === "leave-item") return e.verb === "hand";
+  if (kind === "pick" && e.verb === "take") return true;
+  if (kind === "hand" || kind === "leave-item" || kind === "return-item") return e.verb === "hand";
   if (e.verb !== "use" || !e.params || typeof e.params !== "object" || !("action" in e.params)) return false;
   const action = e.params.action;
-  return typeof action === "string" && (kind === "balance" ? /^check balance$/iu : /^transfer\s+\d+\s+to\s+\S/iu).test(action.trim());
+  return typeof action === "string" && useActions[kind].test(action.trim());
 }
 
 /** Count the effects even when their commands are missing. Only pair a single

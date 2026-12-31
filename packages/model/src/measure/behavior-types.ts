@@ -4,7 +4,7 @@ import type { CounterNotice } from "../bundles/counter-notice.ts";
 import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
 
 export type HandlingMoment = { seq: number; t: number; clock: string; agent: string };
-type HandlingKind = "take" | "hand" | "leave-item" | "balance" | "transfer";
+type HandlingKind = "take" | "hand" | "leave-item" | "pick" | "return-item" | "balance" | "transfer";
 
 export type HandlingStep = HandlingMoment & {
   kind: HandlingKind; tick: number; session: number; wake: number | null;

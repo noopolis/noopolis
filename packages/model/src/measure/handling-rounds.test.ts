@@ -26,6 +26,19 @@ test("separates later model responses from several effects in a single batch or 
   expect(timeline.pairs.some(p => p.label.includes("5 object or account actions"))).toBe(true);
 });
 
+test("counts putting a product back and picking another in the same second", () => {
+  const back: [Row, Row] = [row("return-item", { item: "whole milk" }), row("verb", { verb: "hand", params: { item: "whole milk", to: "shelf" }, ok: true, round: 26 })];
+  const pick: [Row, Row] = [row("pick", { item: "house milk" }), row("verb", { verb: "take", params: { item: "house milk" }, ok: true, round: 27 })];
+  const found = get([wake, ...back, ...pick]);
+  expect(found.summary).toMatchObject({ recorded: 2, confirmed: 2, bins: 1, multiple: 1, extra: 1, newRound: 1 });
+  expect(found.rows[0]?.steps).toMatchObject([{ kind: "return-item", item: "whole milk" }, { kind: "pick", item: "house milk" }]);
+  expect(get([wake, ...back, ...later(pick)]).summary).toMatchObject({ confirmed: 2, multiple: 0, adjacent: 1 });
+  const collect = (action: string): Row[] => [row("pick", { item: "flour" }), row("verb", { verb: "use", params: { thing: "checkout till", action }, ok: true, round: 28 })];
+  expect(get([wake, ...collect("collect reserved flour")]).summary.confirmed).toBe(1);
+  for (const rows of [collect("pay basket with cash"), [back[0], { ...back[1], ok: false }], [back[0], pick[1]], [pick[0], back[1]], [back[0], ...pick]])
+    expect(get([wake, ...rows]).summary).toMatchObject({ confirmed: 0, multiple: 0 });
+});
+
 test("requires actual effects and unambiguous commands by the same actor with explicit outcomes", () => {
   const [item, cmd] = take("apple", 1);
   for (const rows of [[item], [item, { ...cmd, ok: false }], [item, { ...cmd, ok: undefined }],
