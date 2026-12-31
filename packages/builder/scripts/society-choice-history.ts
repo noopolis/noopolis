@@ -2,22 +2,6 @@ import { packageLabel } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { Offer, WorldEntry } from "./society-world-types.ts";
 
-/** Reuse the answer just given to this actor on this device. A new
- * decision, clock advance or ledger change can make another lookup useful.
- * The bank and the free-form verb still answer explicit requests. */
-export function checkedBalances(record: readonly WorldEntry[], id: string, tick: number) {
-  const checked = new Set<string>();
-  for (let i = record.length - 1; i >= 0; i--) {
-    const e = record[i];
-    if (!e || e.tick !== tick || e.kind === "session") break;
-    if (e.kind === "bank" && (e.agent === id || e.party === id)) break;
-    if (e.agent !== id) continue;
-    if (e.kind === "decided" || e.kind === "wake") break;
-    if (e.kind === "balance" && typeof e.thing === "string") checked.add(e.thing);
-  }
-  return checked;
-}
-
 /** An exact retry in an open decision is still the same instruction.
  * Match the posted recipient id and amount, even if the request used a
  * different name. Standalone payments and later decisions stay separate. */

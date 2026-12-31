@@ -173,20 +173,24 @@ describe("banking in a run", () => {
     expect(sale(2).told).toBeUndefined();
   });
 
-  it("can still transfer after a lookup and can check again after the transfer", () => {
+  it("keeps the same read-only options after a lookup, even on a device that can send money", () => {
     const { world, use } = town();
     const options = (thing: string) => world.targets("ana").dependent?.["use.action"]?.options[thing];
-    expect(options("phone")).toContain("check balance");
-    expect(use("phone", "check balance")).toContain("holds 50");
-    expect(options("phone")).not.toContain("check balance");
-    expect(options("cash machine")).toContain("check balance");
-    expect(options("phone")).toContain("transfer 20 to @max");
-    expect(use("phone", "transfer 20 to @max")).toContain("Done");
-    expect(options("phone")).toContain("check balance");
-    expect(use("phone", "check balance")).toContain("holds 30");
-    expect(options("phone")).not.toContain("check balance");
     world.log("wake", { agent: "ana" });
+    const phone = options("phone");
+    expect(phone).toContain("check balance");
+    expect(phone).toContain("transfer 20 to @max");
+    for (let times = 0; times < 3; times++) {
+      expect(use("phone", "check balance")).toContain("holds 50");
+      expect(options("phone")).toEqual(phone);
+      expect(options("cash machine")).toContain("check balance");
+    }
+    expect(world.record.some(e => e.kind === "bank")).toBe(false);
+    expect(use("phone", "transfer 20 to @max")).toContain("Done");
+    expect(options("phone")).not.toContain("transfer 20 to @max");
+    expect(use("phone", "check balance")).toContain("holds 30");
     expect(options("phone")).toContain("check balance");
+    expect(world.accounts.get("max")?.balance).toBe(20);
   });
 
   it("posts a given transfer only once in one decision, including retries under a different name", () => {

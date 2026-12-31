@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { decisionSchema, decisionTools, guidedDecision, readDecision, type DecisionTargets } from "./chat-decision.ts";
-import { addShelfChoices, checkedBalances, openHandChoices, sentThisDecision } from "./society-choice-history.ts";
+import { addShelfChoices, openHandChoices, sentThisDecision } from "./society-choice-history.ts";
 import { shopFixture } from "./society-shop-fixture.ts";
 import type { Offer, WorldEntry } from "./society-world-types.ts";
 
@@ -59,15 +59,6 @@ test("exhausted or unavailable hands stay closed, and a shelf can receive only r
   await call("lucia", "take", { item: milk });
   expect(allowed(world.targets("lucia"), milk, "shelf")).toBe(true);
   expect(allowed(world.targets("lucia"), "debit card", "shelf")).toBe(false);
-});
-
-test("a new decision, a clock advance or an intervening payment can change a lookup", () => {
-  const e: WorldEntry = { minute: 0, tick: 3, time: "00:00", agent: "a", kind: "balance", thing: "phone" };
-  for (const kind of ["wake", "decided", "bank", "session"]) expect(checkedBalances([e, { ...e, kind }], "a", 3).size).toBe(0);
-  expect(checkedBalances([e, { ...e, kind: "bank", agent: "b", party: "a" }], "a", 3).size).toBe(0);
-  expect(checkedBalances([e, { ...e, kind: "wake", agent: "b" }], "a", 3)).toEqual(new Set(["phone"]));
-  expect(checkedBalances([e], "a", 4).size).toBe(0);
-  expect(checkedBalances([e], "b", 3).size).toBe(0);
 });
 
 test("the schema and parser offer exactly the available item and destination pairs", () => {
