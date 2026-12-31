@@ -73,7 +73,7 @@ class Resident {
         let style: ApparelStyle | undefined;
         if (build.home && body.metrics) {
           const [shirt, pant] = nightPair(build.home.id);
-          style = { metrics: body.metrics, skin: build.home.skin, hair: build.home.hair, shirt, pant };
+          style = { metrics: body.metrics, hair: build.home.hair, shirt, pant };
         }
         clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids, style, body.metrics);
         this.body = body;

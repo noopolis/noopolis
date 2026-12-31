@@ -18,7 +18,6 @@ export interface HomeResident {
   readonly id: string;
   readonly choice: Choice;
   readonly child: boolean;
-  readonly skin: Triple;
   readonly hair: Triple;
 }
 
@@ -115,7 +114,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
       const child = !!(body!.look!.child || looks?.child?.(body!.id!)), profile = looks?.profile?.(body!.id!);
       const choice = chooseHousehold(body!.id!, homePersons!, looks, child);
       const born = personOf(body!.id!, child, profile);
-      home!.set(body!.id!, { id: body!.id!, choice, child, skin: choice.person.skin, hair: bedHairOf(choice, born.palette[1]!) });
+      home!.set(body!.id!, { id: body!.id!, choice, child, hair: bedHairOf(choice, born.palette[1]!) });
       rest.push(item);
       continue;
     }

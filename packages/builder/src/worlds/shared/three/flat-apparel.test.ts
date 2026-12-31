@@ -76,7 +76,6 @@ test("the dressed resident takes light from the same windows and lamps as the ro
   clothes(actor, { value: 1 }, false);
   assert.ok(material.fragmentShader.includes("homeLightAt(skyWorld,N)"));
   assert.ok(!material.fragmentShader.includes("fragColor=vec4(cityLight"));
-  assert.ok(material.vertexShader.includes("float lapel="));
   actor.geometry.dispose(); material.dispose();
 });
 
@@ -92,7 +91,7 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
         eyeX: .031, eyeY: child ? 1.56 : 1.64, eyeZ: .09, eyeRx: .028, eyeRy: .019,
         neckY: child ? 1.43 : 1.5, skullY: 1.65, skullZ: .02, skullR: .098, ratio: 1, ankleX: .18, child, hatted,
       },
-      skin: [.74, .56, .45], hair: [.16, .12, .1], shirt: [.42, .48, .54], pant: [.24, .28, .35],
+      hair: [.16, .12, .1], shirt: [.42, .48, .54], pant: [.24, .28, .35],
     });
     return { actor, material };
   };
@@ -100,7 +99,6 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
   try {
     for (const { material } of [hatted, child]) {
       assert.ok(material.vertexShader.includes("if(inBed>.5 && (j.x==61 || j.x==64)){"), "awake shoes untouched");
-      assert.ok(material.vertexShader.includes("float colCap=") && material.vertexShader.includes("float minZ="), "in-bed collar/tie/backpack flattening");
       assert.ok(material.fragmentShader.includes("if(inBed>.5){"), "awake trousers/skirt untouched");
       assert.ok(!material.fragmentShader.includes("c.b>c.r*1.12"), "no Almagro Mara jeans override");
       assert.ok(!material.fragmentShader.includes("stubble"), "no Almagro Julian stubble override");
