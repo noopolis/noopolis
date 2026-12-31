@@ -247,7 +247,15 @@ Both full readings preferred V98. Both speech readings preferred V97. All four h
 
 Each had one refusal and one spoken line without a recorded listener. All responses were present. Repeating reconstruction twice through 284 frames recovered 472 events and 97 commands for V97, 445 and 89 for V98. Each stops before a private reflection.
 
-The old handling count reported zero extra effects in one second in all three. It covered 51, 57 and 44 confirmed effects respectively. It missed that the shelf return and the next pickup at 284 came from separate responses inside a single second. [The audit](../packages/model/src/measure/handling-rounds.ts) now includes shelf pickups and returns. On the same recordings it confirms 52, 62 and 50 effects, with one extra effect in V98 at 284 and none in the other two. The controller now gives [each shelf action its own second](../packages/builder/scripts/society-handling-pace.test.ts). No recording has been made with that change yet.
+The old handling count reported zero extra effects in one second in all three. It covered 51, 57 and 44 confirmed effects respectively. It missed that the shelf return and the next pickup at 284 came from separate responses inside a single second. [The audit](../packages/model/src/measure/handling-rounds.ts) now includes shelf pickups and returns. On the same recordings it confirms 52, 62 and 50 effects, with one extra effect in V98 at 284 and none in the other two. On these recordings the recorded and confirmed counts agree: 52 of 52, 62 of 62 and 50 of 50. The controller now gives [each shelf action its own second](../packages/builder/scripts/society-handling-pace.test.ts), between replies and inside one reply that asks for several. No recording has been made with that change yet.
+
+What this check cannot show:
+
+- It counts per person and per second. It misses one person returning a carton while another takes it in the same second.
+- It sees a swap over two seconds only as adjacent, and only when a tick is one second. A longer gap shows nothing. With longer ticks only the same-second count works, and the controller adds no pause.
+- After the change an ordinary swap is listed as one second apart. That is the expected pace and no failure.
+- Two effects before one receipt, or a receipt in a later tick, stay unconfirmed. Report the recorded and the confirmed count together.
+- A recording replays only with the engine that made it. With the current one V98 differs from second 284. Compare the new pace with new baselines.
 
 ### How many things can someone be holding out?
 
