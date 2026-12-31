@@ -14,7 +14,6 @@ import { DetailedPostPass } from "./detailed-post.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { zoomDetail, type ZoomView } from "./quality.ts";
 import { glowStrength, NightGlowPass } from "./night-glow.ts";
-import { PictureArrived } from "./picture-arrived.ts";
 import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 
@@ -44,7 +43,6 @@ export class LookPipeline {
   private cel: CelPostPass | null = null;
   private cinematic: CinematicPostPass | null = null;
   private readonly buffer = new Vector2();
-  private readonly arrival = new PictureArrived();
 
   constructor(renderer: WebGLRenderer) {
     this.renderer = renderer;
@@ -53,8 +51,8 @@ export class LookPipeline {
   /** Returns look-specific materials for async shader warm-up at mount, with cel shading's when it is on. */
   warmMaterials(look: RenderLook, materials: SceneMaterials, cel = celShadingFor(look)): readonly Material[] {
     if (look === "detailed") {
-      const detailed = this.detailedPass();
-      return [materials.ground(true), materials.groundTerrain(true), materials.facade(false, true), ...detailed.materials()];
+      this.detailed ??= new DetailedPostPass(this.renderer);
+      return [materials.ground(true), materials.groundTerrain(true), materials.facade(false, true), ...this.detailed.materials()];
     }
     if (look === "pixel") {
       this.pixel ??= new PixelPostPass(this.renderer);
@@ -70,14 +68,6 @@ export class LookPipeline {
       base.push(...this.cinematic.materials());
     }
     return base;
-  }
-
-  private detailedPass(): DetailedPostPass {
-    if (!this.detailed) {
-      this.detailed = new DetailedPostPass(this.renderer);
-      this.arrival.watch(this.detailed.materials());
-    }
-    return this.detailed;
   }
 
   async warmTextures(look: RenderLook, stream = false): Promise<void> {
@@ -131,7 +121,8 @@ export class LookPipeline {
   /** Binds and clears the look's offscreen target (or the default canvas for "current") before scene drawing. */
   beginScene(look: RenderLook, view: AxisView, ratio: number, cel = false): LookFrameState {
     if (look === "detailed") {
-      this.detailedPass().begin(view.w * ratio, view.h * ratio);
+      this.detailed ??= new DetailedPostPass(this.renderer);
+      this.detailed.begin(view.w * ratio, view.h * ratio);
       return { look, cel: false, cinematic: false, ratio, snapped: null };
     }
     if (look === "pixel") {
@@ -158,11 +149,9 @@ export class LookPipeline {
   }
 
   /** Resolves post-processing onto the canvas after the main 3D scene has rendered. */
-  finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number, projInv?: Matrix4, exposure?: Omit<ExposureContext, "view" | "nightGlow">, again?: () => void): void {
+  finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number, projInv?: Matrix4, exposure?: Omit<ExposureContext, "view" | "nightGlow">): void {
     if (state.look === "detailed") {
-      this.arrival.expect(again);
       this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow, { view, nightGlow, ...exposure });
-      this.arrival.end();
     } else if (state.look === "pixel" && state.snapped) {
       this.pixel?.finish(view, state.snapped, reach, nightGlow, state.cel);
     } else if (state.look === "current") {
@@ -178,7 +167,6 @@ export class LookPipeline {
   dispose(): void {
     this.disposed = true;
     this.releaseTextures();
-    this.arrival.dispose();
     this.detailed?.dispose();
     this.pixel?.dispose();
     this.glow?.dispose();

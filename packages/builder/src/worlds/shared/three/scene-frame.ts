@@ -304,8 +304,6 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
-  // Asks for one more paint of this scene, when the card lost this one (picture-arrived.ts).
-  again?: (() => void) | undefined;
   flat?: {
     mask(id: string, holder: Object3D): void;
     emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;
