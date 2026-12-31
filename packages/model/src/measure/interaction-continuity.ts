@@ -1,6 +1,6 @@
 import { pantryPickups, storageEvidence } from "./storage-evidence.ts";
 import { audienceContext, normalSpeechHearing, speakerObservation } from "./audience-context.ts";
-import { requiresBothHands } from "../bundles/home-equipment.ts";
+import { offerWindows, putDownOrBusy } from "./offer-window.ts";
 import { handlingEvidence } from "./handling-time.ts";
 import { cashEvidence } from "./cash-evidence.ts";
 import { deliveryEvidence } from "./delivery-evidence.ts";
@@ -14,11 +14,7 @@ import { traceStart } from "./activity-evidence.ts";
 function staleOffer(trace: BehaviorTrace, source: TransferEvent, take: TransferEvent) {
   if (source.kind !== "hand") return false;
   if (source.agent === take.agent || take.t < source.t || Math.floor(take.t / 60) - Math.floor(source.t / 60) > 2) return true;
-  // The giver stops holding out the item when starting a two-handed
-  // activity. Finishing that work cannot revive an earlier offer.
-  if (trace.tasks?.some(t => t.kind === "start" && t.agent === source.agent && t.seq > source.seq && t.seq < take.seq
-    && (requiresBothHands(t.prop ?? "", t.action ?? "")
-      || (t.label === "use laptop desk" && !!t.toolId && t.toolId === source.itemId)))) return true;
+  if (putDownOrBusy(trace, source, take.seq)) return true;
   const start = traceStart(trace), step = trace.simSecondsPerTick;
   if (step && trace.body?.spans.some(span =>
     (span.agent === source.agent || span.agent === take.agent)
@@ -82,7 +78,7 @@ export function transferEvidence(trace: BehaviorTrace, retrieved = pantryPickups
   const failedAttempts = trace.action.filter(a => !a.ok && (a.verb === "hand" || a.verb === "take")).map(a => ({
     agent: a.agent, clock: a.clock, place: a.place, item: a.item, verb: a.verb, result: a.result,
   }));
-  return { records, deliveries, handling: handlingEvidence(trace), cash: cashEvidence(trace), portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
+  return { records, deliveries, offerWindows: offerWindows(trace, receipts), handling: handlingEvidence(trace), cash: cashEvidence(trace), portable: portableEvidence(trace), openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */
