@@ -37,6 +37,7 @@ interface WalkerCounts {
   readonly drawnWalkers: number;
   readonly drawnDots: number;
   readonly drawnRobots: number;
+  readonly coming?: boolean | undefined; // Some are still to come: the free ground of the streets is worked out a part a frame.
   // The crowd too small for bodies, where the library dresses it.
   readonly far?: readonly Figure[] | undefined;
 }
@@ -160,8 +161,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
       const calmCrowd = !library && wantsLibrary(city.mapCity);
       const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
-      let dotCount = 0;
-      let drawnWalkers = 0, beyond = false; // Beyond the canvas too, for the next views.
+      let dotCount = 0, drawnWalkers = 0, coming = false, beyond = false; // Beyond the canvas too, for the next views.
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
       const { ox, oy, scale: pixelsPerUnit, w, h } = camera;
 
@@ -386,13 +386,13 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             far.length = first; robots.length = body; dotCount = start; drawnWalkers = total;
             place(null);
           }
+          coming = !!ways && !ways.settled;
         }
-        if (stamp) prior = { stamp, travelling: walkCrowd.travelling, recorded: recordedCohortMoving, selected: selectedId, start, total, links: walkLinks, count: drawnWalkers - total, dots: dotCount - start, bodies: robots.slice(body), reserved };
+        if (stamp && !coming) prior = { stamp, travelling: walkCrowd.travelling, recorded: recordedCohortMoving, selected: selectedId, start, total, links: walkLinks, count: drawnWalkers - total, dots: dotCount - start, bodies: robots.slice(body), reserved };
       }
 
       return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
-        robots, far, vehicles: keptVehicles,
-        drawnWalkers, drawnDots: dotCount, drawnRobots: robots.length,
+        robots, far, vehicles: keptVehicles, coming, drawnWalkers, drawnDots: dotCount, drawnRobots: robots.length,
       };
     },
   };
