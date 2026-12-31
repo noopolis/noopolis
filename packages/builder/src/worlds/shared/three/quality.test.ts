@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
 import { StreetPeople } from "./library/gate.ts";
-import { mayKeep } from "./still-layer.ts";
+import { mayKeep } from "./motion-level.ts";
 import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio, takePicture } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };

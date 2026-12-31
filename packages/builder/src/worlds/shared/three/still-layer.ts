@@ -4,6 +4,7 @@
 // once; the slow drift of the sun, the clouds and the water within REFRESH_MS. Wide views only: nearer than that, bodies
 // throw shadows on the still city and leaves and water visibly move.
 import type { AxisCamera } from "./axis-camera.ts";
+import { mayKeep } from "./motion-level.ts";
 import type { LayerDraw, SceneFrame, SceneLighting } from "./scene-frame.ts";
 import {
   AlwaysDepth, BufferAttribute, BufferGeometry, DepthStencilFormat, DepthTexture, GLSL3, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
@@ -13,10 +14,6 @@ import {
 
 /** The longest the still city may lag behind the light, and the time without use after which its picture goes. */
 export const REFRESH_MS = 500, FREE_MS = 3000;
-/** The most pixels a kept picture may have: 12 bytes each, 65 MiB. A larger one is drawn whole each time. */
-const MOST_PIXELS = Math.floor(65 * 2 ** 20 / 12);
-/** Whether a picture of this many pixels is small enough to keep. */
-export const mayKeep = (pixels: number): boolean => pixels <= MOST_PIXELS;
 /** Units across the view from which on the still city is kept; nearer, bodies throw shadows and leaves visibly move. */
 const WIDE = 320;
 /** How long no patrol has flashed before the still city is kept: a little over the pulse of its lights (emergency-traffic.ts). */

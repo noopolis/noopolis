@@ -5,6 +5,11 @@
 // first picture at rest is sharp again. Looks only, like the tiers.
 import type { AxisView } from "../layout/index.ts";
 
+/** The most pixels a kept picture of the still city (still-layer.ts) may have: 12 bytes each, 65 MiB. A larger one is drawn whole each time. */
+const MOST_PIXELS = Math.floor(65 * 2 ** 20 / 12);
+/** Whether a picture of this many pixels is small enough to keep. */
+export const mayKeep = (pixels: number): boolean => pixels <= MOST_PIXELS;
+
 /** Pixels of a moving picture before anything is measured, and the size a very large window may shrink to. */
 export const PIXEL_BUDGET = 2_500_000;
 const SLOW_GAP = 23, LONG_GAP = 36, CRAWL_GAP = 80, HEAVY_GAP = 40;
