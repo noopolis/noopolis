@@ -117,3 +117,13 @@ it("cuts speech at a doorway even if an older proximity list still contains both
   expect(rosa.heard).toMatchObject([{ band: "partial" }]);
   expect(rosa.heard[0]?.text).not.toContain("neighbours");
 });
+
+it("keeps the observed lead when the two walkers agreed to leave together", () => {
+  const { where, world } = walkers();
+  const ahead = { id: "rosa", where: "street", relation: "ahead" as const, distanceM: 5 };
+  where["lucia"] = { moving: true, to: "dia-market", nearby: [ahead] };
+  expect(world.passingNear("lucia")).toEqual([ahead]);
+  const unclassified = { id: "rosa", where: "street", distanceM: 5 };
+  where["lucia"] = { moving: true, to: "dia-market", nearby: [unclassified] };
+  expect(world.passingNear("lucia")).toEqual([unclassified]);
+});

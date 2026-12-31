@@ -90,7 +90,7 @@ test("stopping and rewinding discard old headings", () => {
   const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
   const tracker = createEncounterTracker(validateSociety(JSON.parse(readFileSync(file, "utf8")).society));
   const detect = (x: number, tick: number) => tracker.detect([
-    { id: "a", to: "east", at: [x, 0, 0] }, { id: "b", to: "park", at: [x + 2, 0, 0] },
+    { id: "a", to: "east", at: [x, 0, 0] }, { id: "b", to: "park", at: [x + 0.5, 0, 0] },
   ], new Set(), tick).get("a")?.[0]?.relation;
   expect(detect(0, 5)).toBe("passing");
   expect(detect(1, 6)).toBe("together");
@@ -207,4 +207,18 @@ test("a passing pedestrian returns through a narrow stairway without getting pin
     expect(nearestResident).toBeLessThan(1);
     expect(atHome, "return trip at tick " + back).toBe(true);
   }
+});
+
+test("mapped residents are only in earshot at the physical distance between their feet", () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const tracker = createEncounterTracker(validateSociety(JSON.parse(readFileSync(file, "utf8")).society));
+  const meet = (x: number, y = 0, to = "east") => tracker.detect([
+    { id: "a", to: "east", at: [0, 0, 0] }, { id: "b", to, at: [x, y, 0] },
+  ], new Set()).get("a");
+  expect(meet(1)?.[0]?.distanceM).toBe(2.4);
+  expect(meet(2)?.[0]?.distanceM).toBe(4.8);
+  expect(meet(2)?.[0]?.relation).not.toBe("together");
+  expect(meet(3)).toBeUndefined();
+  expect(meet(2, 0, "north")).toBeUndefined();
+  expect(meet(0, 1.1)).toBeUndefined();
 });

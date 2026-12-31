@@ -46,3 +46,20 @@ it("leaves missing, inconsistent and unmeasured geometry unknown", () => {
   expect(distances(trace(far, [{ ...say, estimatedSpeechSec: undefined }, got])).rows[0]?.status).toBe("unknown");
   expect(distances(trace(far, [{ ...say, volume: "other" }, got])).rows[0]?.status).toBe("unknown");
 });
+
+it("reconstructs a mapped passing line in metres while retaining the old unit convention without a scale", () => {
+  const body = bodyRecorder({ events: [say, got], step: 1 });
+  for (let tick = 1; tick <= 4; tick++) body.ingest({ frame: { tick, metersPerWorldUnit: 2.4,
+    agents: [walking("A", 0), walking("B", tick <= 2 ? 1 : 3)] } });
+  const run = buildBehaviorTrace({ worldEvents: [say, got], durationSec: 7, simSecondsPerTick: 1, body: body.record });
+  expect(distances(run).review[0]).toMatchObject({ startM: 2.4, firstOutsideM: 7.2, status: "outside encounter", outsideAfterSec: 2 });
+  expect(distances(trace(() => walking("B", 3))).rows[0]?.startM).toBe(3);
+});
+
+it("rejects missing or invalid distance scales part way through a recording", () => {
+  for (const scale of [0, -1, Infinity, Number.NaN, "2.4", null, undefined, 1.75]) {
+    const body = bodyRecorder();
+    body.ingest({ tick: 0, agents: [], metersPerWorldUnit: 2.4 });
+    expect(() => body.ingest({ tick: 1, agents: [], metersPerWorldUnit: scale })).toThrow(/distance scale/);
+  }
+});

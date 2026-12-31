@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { liveChecks, openDesign } from "@noopolis/builder/export";
 import {
-  boardingLines, createEncounterTracker, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, placeBuildings, sessionInput, travelReceipts,
+  boardingLines, createEncounterTracker, encounterMetersPerUnit, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, placeBuildings, sessionInput, travelReceipts,
   type BodyAct, type LiveSession, type LiveStep, type SessionInput,
 } from "@noopolis/builder/live";
 import { registryDocument } from "@noopolis/builder/presets";
@@ -145,7 +145,7 @@ async function openSession(settings: string, input: SessionInput): Promise<LiveS
 function observations(project: Society, input: SessionInput, asleep: ReturnType<typeof householdSleep>): (step: LiveStep) => WorldObservation {
   const activityOf = householdActivity(project), autonomous = mindIds(project);
   const transit = boardingLines(input);
-  const tracker = createEncounterTracker(project, 1, input.places);
+  const tracker = createEncounterTracker(project, undefined, input.places);
   const buildings = placeBuildings(project, input.places);
   const hasCivic = project.civics || groupMeetings(project).length > 0;
   const roles = civicRoles(project);
@@ -187,6 +187,7 @@ const ROOM_OF_ACTIVITY: Readonly<Record<string, string>> = {
 
 /** What each body is doing indoors, for the recorded frames: a mind's own room, act and sleep first, its household's day otherwise. */
 export function indoorRecorder(project: Society) {
+  const metersPerWorldUnit = encounterMetersPerUnit(project);
   const dayActivity = householdActivity(project), daySleep = householdSleep(project), autonomous = mindIds(project);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const studios = new Set(project.teams.filter(t => homes.has(t.id) && openPlanHome(placeSetup(t.bundles ?? []))).map(t => t.id));
@@ -216,7 +217,7 @@ export function indoorRecorder(project: Society) {
     /** The frame with `room`, `sleeping` and `activity` on every agent; null where a body on the move has none. */
     frame(frame: LiveStep["frame"], minute: number) {
       return {
-        ...frame,
+        ...frame, metersPerWorldUnit,
         agents: frame.agents.map((agent) => {
           const { id, place } = agent;
           if (place === undefined) return { ...agent, room: null, sleeping: false, activity: agent.to === undefined ? null : "walking" };

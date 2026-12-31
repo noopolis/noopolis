@@ -23,7 +23,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
   }, [worker]);
   const asleep = React.useMemo(() => householdSleep(project), [project]);
   const activityOf = React.useMemo(() => householdActivity(project), [project]);
-  const tracker = React.useMemo(() => createEncounterTracker(project, 1, input?.places), [project, input?.places]);
+  const tracker = React.useMemo(() => createEncounterTracker(project, undefined, input?.places), [project, input?.places]);
   const buildings = React.useMemo(() => placeBuildings(project, input?.places), [project, input?.places]);
   const transit = React.useMemo(() => (input ? boardingLines(input) : undefined), [input]);
   React.useEffect(() => {

@@ -13,8 +13,8 @@ function point(a: Raw): [number, number, number] | undefined {
     && [x, y, z].every(Number.isFinite)) return [x, y, z];
 }
 
-/** Headless replay uses one unit per metre. Save only pair distances
- * during a recorded passing line, never a map of people's routes. */
+/** Save only pair distances during a recorded passing line. Older recordings
+ * use the unit scale the listeners were given at the time. */
 export function passingSampler(events: readonly Raw[], step: number, body: BodyRecord) {
   if (!(step > 0) || !Number.isFinite(step)) return;
   const lines = new Map<string, Window>(), ids = new Set<string>();
@@ -33,7 +33,7 @@ export function passingSampler(events: readonly Raw[], step: number, body: BodyR
     lines.get(e.line)?.listeners.add(e.agent);
   const waiting = [...lines.values()].filter(w => w.listeners.size).sort((a, b) => b.tick - a.tick);
   const active = new Set<Window>();
-  return (tick: number, agents: unknown[]) => {
+  return (tick: number, agents: unknown[], scale: number) => {
     while (waiting.length && (waiting.at(-1)?.tick ?? Infinity) <= tick) {
       const w = waiting.pop();
       if (w) active.add(w);
@@ -48,7 +48,7 @@ export function passingSampler(events: readonly Raw[], step: number, body: BodyR
       for (const listener of w.listeners) {
         const b = points.get(listener);
         if (!b) continue;
-        const horizontal = Math.hypot(a[0] - b[0], a[2] - b[2]), vertical = Math.abs(a[1] - b[1]);
+        const horizontal = Math.hypot(a[0] - b[0], a[2] - b[2]) * scale, vertical = Math.abs(a[1] - b[1]) * scale;
         const metres = Math.round(Math.hypot(horizontal, vertical) * 10) / 10;
         (body.passingDistances ??= []).push({ line: w.line, speaker: w.speaker, listener, since, horizontal, vertical, metres });
       }

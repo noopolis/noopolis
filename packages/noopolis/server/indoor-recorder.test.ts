@@ -60,3 +60,19 @@ it("feeds a world refusal back to the mind, even if there was no visible change 
   expect(observed.travel).toEqual([{ actId: "mind-tomas-50", accepted: false, code: "already_travelling" }]);
   expect(observed.agents[0]).toMatchObject({ id: "tomas", moving: true, to: "home-vega" });
 });
+
+it("records the same map scale that the mind uses when walkers pass", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const recorder = indoorRecorder(project);
+  const observe = recorder.observations(sessionInput(compileProject(project, liveSessionFiles)));
+  const pair = (tick: number, x: number) => {
+    const frame = { tick, loop: 0, agents: [{ id: "tomas", to: "dia-market", at: [0, 0, 0] },
+      { id: "lucia", to: "dia-market", at: [x, 0, 0] }] };
+    const sample = { tick, sim_time: tick, variables: {}, occupancy: {}, transit: [] };
+    const seen = observe({ frame, sample, actResults: [], events: [], actions: [], messages: [], done: false });
+    expect(recorder.frame(frame, seen.minute)).toMatchObject({ metersPerWorldUnit: 2.4 });
+    return seen.agents[0]?.nearby;
+  };
+  expect(pair(20, 2)).toMatchObject([{ id: "lucia", distanceM: 4.8 }]);
+  expect(pair(21, 3)).toEqual([]);
+});

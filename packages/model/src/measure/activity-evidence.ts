@@ -13,7 +13,7 @@ export function bodyRecorder(passing?: { events: readonly Record<string, unknown
   const sample = passing && passingSampler(passing.events, passing.step, record);
   const last = new Map<string, BodySpan>();
   const progress = new Map<string, number>(), positions = new Map<string, number[]>();
-  let previousTick = -1;
+  let previousTick = -1, scale: number | undefined;
   return {
     record,
     ingest(input: unknown) {
@@ -23,9 +23,13 @@ export function bodyRecorder(passing?: { events: readonly Record<string, unknown
       if (typeof tick !== "number" || !Number.isSafeInteger(tick) || tick <= previousTick || !Array.isArray(frame.agents)) {
         throw Error("Invalid or unordered body frame");
       }
+      const meters = frame.metersPerWorldUnit === undefined ? 1 : frame.metersPerWorldUnit;
+      if (typeof meters !== "number" || !Number.isFinite(meters) || meters <= 0 || (scale !== undefined && scale !== meters))
+        throw Error("Invalid or inconsistent distance scale in body frames");
+      scale = meters;
       previousTick = tick;
       record.frames++;
-      sample?.(tick, frame.agents);
+      sample?.(tick, frame.agents, scale);
       for (const a of frame.agents as unknown[]) {
         if (!obj(a) || typeof a.id !== "string") throw Error("Missing body id");
         const prev = last.get(a.id);

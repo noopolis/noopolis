@@ -1,4 +1,5 @@
-import type { Society } from "@noopolis/model";
+import { CITY_UNIT, metersPerWorldUnit, sceneLayout, type Society } from "@noopolis/model";
+import { metropolisScene, neighborhoodScene, streetOnMap, streetSceneModel } from "../../worlds/contract/index.ts";
 import type { FrameAgent } from "./live-motion-types.ts";
 
 export type EncounterRelation = "together" | "ahead" | "behind" | "passing";
@@ -12,7 +13,17 @@ export interface LiveNearby {
 type Point = readonly [number, number, number];
 type SameBuilding = (a?: string, b?: string) => boolean;
 type Places = Readonly<Record<string, unknown>>;
-const COMPANION_HORIZ = 6.5, PASS_HORIZ = 4.5, PASS_VERT = 2.6;
+const COMPANION_M = 6.5, PASS_M = 4.5, VERTICAL_M = 2.6;
+
+// The geographic projection fixes the distance between map coordinates.
+// The two synthetic street layouts use their respective resident scales.
+export function encounterMetersPerUnit(project: Society): number {
+  if (streetOnMap(project)) return CITY_UNIT;
+  const build = streetSceneModel(sceneLayout(project));
+  if (build === neighborhoodScene) return metersPerWorldUnit(0.7);
+  if (build === metropolisScene) return metersPerWorldUnit(1);
+  return 1;
+}
 
 export function buildSameBuilding(project: Society, places?: Places): SameBuilding {
   const teams = new Map(project.teams.map(team => [team.id, team]));
@@ -81,6 +92,8 @@ export function livePassingEncounters(
   agents: readonly FrameAgent[], sleepingIds: ReadonlySet<string>, sameBuilding: SameBuilding, options: Options = {},
 ): Map<string, LiveNearby[]> {
   const out = new Map<string, LiveNearby[]>();
+  const units = options.unitsPerMeter ?? 1;
+  if (!Number.isFinite(units) || units <= 0) throw Error("Invalid encounter scale");
   const add = (id: string, near: LiveNearby) => {
     const list = out.get(id) ?? [];
     list.push(near);
@@ -109,17 +122,22 @@ export function livePassingEncounters(
         continue;
       }
       const gap = delta(p, q), dy = gap[1], horiz = Math.hypot(gap[0], gap[2]);
-      if (Math.abs(dy) > PASS_VERT || horiz > (sameWay ? COMPANION_HORIZ : PASS_HORIZ)) continue;
+      const horizontalM = horiz / units, verticalM = Math.abs(dy) / units;
+      if (verticalM > VERTICAL_M || horizontalM > (sameWay ? COMPANION_M : PASS_M)) continue;
+      // The stair and hallway landmarks below are positions in the rendered scene.
       const avgY = (p[1] + q[1]) / 2;
       const indoor = shared && (!options.hasHallway || (options.hasHallway(block) && options.hasHallway(other)));
       const where = (shared && avgY > 0.75) || (avgY > 1 && horiz <= 5) ? "stairs" : indoor ? "hallway" : "street";
-      const distanceM = Math.round(Math.hypot(horiz, dy) / (options.unitsPerMeter ?? 1) * 10) / 10;
+      const distanceM = Math.round(Math.hypot(horizontalM, verticalM) * 10) / 10;
       let relation: EncounterRelation = "passing";
       if (sameWay) {
-        const together = where === "stairs" ? Math.abs(dy) < 0.2 && horiz < 1.5 : horiz <= 3.2;
-        const vertical = where === "stairs" && Math.abs(dy) >= 0.2 && (va[1] + vb[1]) * dy;
+        // Sharing a route says little about who is alongside whom. A step
+        // of vertical separation matters on a staircase.
+        const together = horizontalM <= 1.5 && (where !== "stairs" || verticalM < 0.2);
+        const vertical = where === "stairs" && verticalM >= 0.2 && (va[1] + vb[1]) * dy;
         const lead = vertical || dot(va, gap) + dot(vb, gap) || pb - pa;
-        relation = together || !lead ? "together" : lead > 0 ? "ahead" : "behind";
+        if (together) relation = "together";
+        else if (lead) relation = lead > 0 ? "ahead" : "behind";
       }
       const reverse = relation === "ahead" ? "behind" : relation === "behind" ? "ahead" : relation;
       add(a.id, { id: b.id, where, relation, distanceM });
@@ -129,7 +147,7 @@ export function livePassingEncounters(
   return out;
 }
 
-export function createEncounterTracker(project: Society, unitsPerMeter?: number, places?: Places) {
+export function createEncounterTracker(project: Society, unitsPerMeter = 1 / encounterMetersPerUnit(project), places?: Places) {
   const sameBuilding = buildSameBuilding(project, places);
   const hasHallway = buildHasHallway(project, places);
   let prevAt = new Map<string, Point>(), lastTick: number | undefined;
