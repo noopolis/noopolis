@@ -55,6 +55,8 @@ describe("the cut edges of the clothes", () => {
       const turn = (i: number): number => Math.atan2(stands[i]![0]! - mid[0]!, stands[i]![2]! - mid[2]!), cut = (i: number): number => edge.reduce((best, j) => Math.abs(turn(j) - turn(i)) < Math.abs(turn(best) - turn(i)) ? j : best);
       const band = stands.map((_, i) => i).filter((i) => near(i) && root(point[i]!) !== cloth && far(i) > .03 && stands[i]![1]! - stands[cut(i)]![1]! > .002 && stands[i]![1]! - stands[cut(i)]![1]! < .02);
       expect(Math.max(0, ...band.map((i) => far(cut(i)) - far(i))), `roman-toga-${n}: a notch between the neck and the cloth`).toBeLessThan(.01);
+      // The inside of the collar looks at the ground, so it lies in shade beside the neck.
+      expect(stands.filter(([, y], i) => near(i) && y! > 1.38 && y! < 1.52 && body.normals[i * 4 + 1]! < -125).length, `roman-toga-${n}: the inside of the collar`).toBeGreaterThan(60);
     }
   });
 });
