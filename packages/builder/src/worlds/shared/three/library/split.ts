@@ -117,6 +117,10 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
   return { rest, figures };
 }
 
+/** The traffic without the people a scene of this frame draws itself. */
+export const unstaged = <T extends object>(traffic: readonly T[] | undefined, staged: ReadonlySet<string> | undefined): readonly T[] | undefined =>
+  staged ? traffic?.filter((item) => !staged.has((item as { body?: RobotBody | undefined }).body?.id ?? "")) : traffic;
+
 /** What a frame opens of a building: its floors, and the furnished bodies in them that are not drawn. */
 interface Opened { layers: readonly { mesh: CityMesh; alpha: number; first?: number; end?: number; hidden?: ReadonlySet<string> }[]; hidden?: ReadonlySet<string> | null }
 

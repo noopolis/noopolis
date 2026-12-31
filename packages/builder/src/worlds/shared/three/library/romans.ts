@@ -15,7 +15,7 @@ import type { Puppet } from "./puppet.ts";
 const WOOL = { undyed: [.37, .30, .205], pale: [.53, .475, .375], cream: [.47, .405, .295], ochre: [.33, .19, .065], brown: [.13, .078, .045], umber: [.075, .048, .032], grey: [.085, .08, .075], madder: [.21, .05, .033], woad: [.075, .105, .15], purple: [.085, .012, .05], crimson: [.135, .024, .018], teal: [.022, .068, .088], wet: [.05, .042, .032] } as const satisfies Record<string, Triple>;
 type Wool = keyof typeof WOOL;
 /** The body, the main cloth and the second one: stripe, trim or mantle. */
-interface Look { readonly body: string; readonly upper: readonly Wool[]; readonly lower?: readonly Wool[]; readonly young?: true }
+interface Look { readonly body: string; readonly upper: readonly Wool[]; readonly lower?: readonly Wool[]; readonly young?: boolean }
 export const ROMANS = {
   senator: { body: "toga", upper: ["pale"], lower: ["purple"] },
   knight: { body: "toga", upper: ["pale", "cream"], lower: ["pale"] },

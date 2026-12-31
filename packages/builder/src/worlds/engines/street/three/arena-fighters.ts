@@ -58,7 +58,8 @@ function held(borne: Float32Array, bone: number, fist: P, way: P, edge: P): void
 function armed(body: Puppet, borne: Float32Array, part: "murmillo" | "thraex", fights: 0 | 1 | undefined, moves: boolean, beat: number): void {
   const long = part === "murmillo";
   // The middle of the shield and where it faces; the fist, the way of the blade and how much of a blow is struck.
-  let shield: P = [.40, .86, .10], face: P = unitVector([1, 0, .35]), fist: P = [-.30, .98, .24], way: P = unitVector([.02, .9, .42]), pole: P = [-.7, -1, -.4], palm: P = [1, 0, 0];
+  let shield: P = [.40, .86, .10], face: P = unitVector([1, 0, .35]), fist: P = [-.30, .98, .24], way: P = unitVector([.02, .9, .42]), pole: P = [-.7, -1, -.4];
+  const palm: P = [1, 0, 0];
   if (fights !== undefined) {
     const swing = beat * 2.4 + Math.sin(beat * .9), blow = fights ? Math.max(0, Math.sin(swing)) ** 3 : 0, draw = fights ? Math.max(0, -Math.sin(swing)) * .5 : 0, sway = Math.sin(beat * 1.3) * .02;
     body.bend(.14 + blow * .16, 0, -.32 + blow * .5 - draw * .15); body.look(-.06, .28 - blow * .4);

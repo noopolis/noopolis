@@ -1,4 +1,4 @@
-export { actOf, outfitFor, roomFigures, splitFigures, unitOfBodies } from "./split.ts";
+export { actOf, outfitFor, roomFigures, splitFigures, unitOfBodies, unstaged } from "./split.ts";
 export { libraryPeople, libraryWaiting, loadedPeople, requestLibrary, wearsLibrary, wearsRomans } from "./gate.ts";
 export { armsOf, headsFor, puppetOf, romanOf, looksFor, romansIn, seatRomans, TINTS, type RomanLook } from "./romans.ts";
 export { ACTS, type House, type HouseFrame } from "./house-frame.ts";
