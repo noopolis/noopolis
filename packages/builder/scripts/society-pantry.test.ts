@@ -160,3 +160,30 @@ it("uses loose stock first, then opens the oldest carton and cannot reseal it", 
   expect(p.stockOf(flat)?.eggs).toBe(6);
   expect(counts()).toEqual([]);
 });
+
+it("reports the ingredient that ran out and distinguishes portions still in use", () => {
+  for (const [ingredient, action] of [["yerba", "make mate"], ["coffee", "make coffee"], ["tea", "make tea"]] as const) {
+    const pantry = kitchen();
+    while (pantry.consume(flat, ingredient)) { /* use the opening supply */ }
+    const unavailable = "No free portion. Out of " + ingredient + ".";
+    expect(pantry.claim(flat, action, "attempt")).toBe(unavailable);
+    pantry.restock(flat, [ingredient]);
+    expect(pantry.claim(flat, action, "brew")).toEqual({ ingredient });
+    expect(pantry.claim(flat, action, "other")).toBe("No free portion. The last portions of " + ingredient + " are in use.");
+    pantry.settle("brew", false);
+    expect(pantry.claim(flat, action, "retry")).toEqual({ ingredient });
+    pantry.settle("retry", true);
+    expect(pantry.claim(flat, action, "last")).toBe(unavailable);
+  }
+});
+
+it("shows only missing meal options and distinguishes the item another cook has claimed", () => {
+  const pantry = kitchen();
+  for (const ingredient of ["vegetables", "lentils", "pasta"]) {
+    while (pantry.consume(flat, ingredient)) { /* empty the shelves */ }
+  }
+  pantry.restock(flat, ["lentils"]);
+  expect(pantry.claim(flat, "heat food", "other")).toEqual({ ingredient: "lentils" });
+  expect(pantry.claim(flat, "heat food", "mine")).toBe("No free portion. Out of vegetables and pasta. The last portions of lentils are in use.");
+  expect(pantry.claim("missing", "heat food", "away")).toBeUndefined();
+});

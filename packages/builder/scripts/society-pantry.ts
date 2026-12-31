@@ -111,7 +111,17 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     if (!choices || !stock) return;
     if (pending.has(taskId)) return "That task already has a portion.";
     const ingredient = choices.find(item => free(homeId, item) > 0);
-    if (!ingredient) return "No free portion for that. Check the fridge first.";
+    if (!ingredient) {
+      const missing: string[] = [], busy: string[] = [];
+      for (const item of choices) {
+        const total = item === "prepared" ? prepared.get(homeId) : stock[item];
+        const list = total ? busy : missing;
+        list.push(item === "prepared" ? "prepared food" : item);
+      }
+      const names = new Intl.ListFormat("en");
+      return "No free portion." + (missing.length ? " Out of " + names.format(missing) + "." : "")
+        + (busy.length ? " The last portions of " + names.format(busy) + " are in use." : "");
+    }
     pending.set(taskId, { homeId, ingredient, action });
   }
   function claim(homeId: string, action: string, taskId: string) {
