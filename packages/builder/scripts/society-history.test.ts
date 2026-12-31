@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { decisionReceipt } from "./society-turn-evidence.ts";
 import { talkFromRecord } from "./society-history.ts";
 import type { WorldEntry } from "./society-world.ts";
 
 const at = (time: string, kind: string, fields: Record<string, unknown>): WorldEntry => ({ minute: 0, tick: 0, time, kind, ...fields });
+test("a late delivery stays with its draft and a refusal remains visible alongside a success", () => {
+  const previous = at("09:00", "phone", { composed: true, text: "private draft" });
+  const refused = at("09:00", "verb", { verb: "take", ok: false });
+  const events = [
+    refused, previous,
+    at("09:00", "say", { text: "Morning!" }), at("09:00", "verb", { verb: "say", ok: true }),
+    at("09:00", "used", { action: "close", thing: "window" }), at("09:00", "verb", { verb: "use", ok: true }),
+  ];
+  assert.deepEqual(decisionReceipt(events, "Done."), { choice: undefined, text: "action refused / speaks / close · window", outcome: "acted" });
+  assert.deepEqual(decisionReceipt([previous], ""), { choice: undefined, text: "empty reply", outcome: "empty" });
+  assert.deepEqual(decisionReceipt([refused], "Not yet."), { choice: undefined, text: "action refused", outcome: "refused" });
+});
+
 const record: WorldEntry[] = [
   at("09:00", "wake", { agent: "marie", beat: 4, text: "You are at the cafe. Jan is here." }),
   at("09:00", "say", { agent: "marie", line: "l1", place: "cafe", text: "Morning, Jan!" }),

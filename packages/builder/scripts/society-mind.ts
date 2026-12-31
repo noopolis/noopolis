@@ -25,7 +25,7 @@ import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
 import { observeTaskEnd, type HomeActionEvent } from "./society-tasks.ts";
-import { logWake, sensedSituation, turnOutcome } from "./society-turn-evidence.ts";
+import { decisionReceipt, logWake, sensedSituation } from "./society-turn-evidence.ts";
 import { hasPhone, textComposer, type TextObserver, type TypingEvent } from "./society-phone.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
@@ -275,10 +275,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const recent = world.record.slice(beforeRecord).filter((entry) => entry.agent === spec.id);
       autonomy.recordTurn(spec.id, at, recent, me.waitingFor, presented.length > 0);
-      const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
-      world.log("decided", { agent: spec.id, beat: at, text: choice.text, outcome: turnOutcome(recent, reply),
+      const { choice, text, outcome } = decisionReceipt(recent, reply, decided.get(spec.id));
+      world.log("decided", { agent: spec.id, beat: at, text, outcome,
         ...(recent.some(e => e.kind === "reconsider") && { reconsidered: true }) });
-      if (!stopped && !world.sleeping(spec.id)) acted(spec, choice, at);
+      if (choice && !stopped && !world.sleeping(spec.id)) acted(spec, choice, at);
     } finally {
       wakeSnap.delete(spec.id);
       const went = decided.get(spec.id); companions.onTurnDone(spec.id, went?.kind === "go" ? went.to : undefined);

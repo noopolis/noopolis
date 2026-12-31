@@ -32,7 +32,10 @@ function useMindHistory(society: Society, person: Person): { history: MindHistor
     void askMind(society.id, { op: "history", agent: person.id }).then((value) => { setHistory(value as MindHistory); setError(""); }, (failure: unknown) => setError(String(failure)));
   }, [society.id, person.id]);
   React.useEffect(load, [load]);
-  React.useEffect(() => onMindEvent((projectId, event) => { if (projectId === society.id && (event.kind === "act" || event.kind === "say")) load(); }), [society.id, load]);
+  React.useEffect(() => onMindEvent((projectId, event) => {
+    const finished = event.kind === "state" && event.note === "thought" && event.agent === person.id;
+    if (projectId === society.id && (finished || event.kind === "act" || event.kind === "say")) load();
+  }), [society.id, person.id, load]);
   return { history, error };
 }
 

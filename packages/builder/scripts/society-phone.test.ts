@@ -3,7 +3,7 @@ import { auditBehavior, buildBehaviorTrace, phoneRoom, renderScreenplay } from "
 import { startSociety, WORLD_RECORD } from "./society-mind.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
 import { receiveTexts, sendText, textComposer } from "./society-phone.ts";
-import { logWake, outcomeOf } from "./society-turn-evidence.ts";
+import { decisionReceipt, logWake, outcomeOf } from "./society-turn-evidence.ts";
 import { verbTools } from "./society-verbs.ts";
 import { inFlight, unreadNews } from "./society-talk-bridge.ts";
 import type { MoltnetMessage } from "./society-payload.ts";
@@ -56,6 +56,7 @@ it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leakin
   expect(m.composer.status("lucia")).toMatch(/Diego.*has not been sent yet/);
   expect(m.composer.status("lucia")).not.toContain(words);
   expect(m.composer.status("diego")).toBe("");
+  expect(decisionReceipt(m.world.record, "Done.")).toEqual({ choice: undefined, text: "starts typing", outcome: "acted" });
   expect(await m.text()).toContain("Finish that one first");
   expect(m.world.record.at(-1)).toMatchObject({ verb: "say", ok: false });
   const last = Math.ceil(due / step);
@@ -65,6 +66,7 @@ it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leakin
   expect(m.messages).toEqual([]);
   expect(m.notices).toEqual([]);
   expect(m.poses).toEqual([{ kind: "typing", agent: "lucia", active: true }]);
+  expect(decisionReceipt(m.world.record, "Done.")).toEqual({ choice: undefined, text: "starts typing / action refused", outcome: "acted" });
   expect(renderScreenplay(m.trace(), { observableOnly: true })).not.toContain(words);
   expect(auditBehavior(m.trace()).texts.timing.drafts).toMatchObject([{ status: "cutoff" }]);
   m.tick(last);

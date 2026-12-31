@@ -5,7 +5,7 @@ import { clockReceipt } from "./society-wait-clock.ts";
 import { briefEntries } from "./society-room-contacts.ts";
 import { applauseInRange } from "./society-public-sound.ts";
 import { APPLAUSE_CUE, SPEECH_UNDERWAY, type WakeParts, type WakeTiming } from "@noopolis/model";
-import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import type { AgentMindSpec, BodyAction, WorldView } from "./society-bodies.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { hasPhone } from "./society-phone.ts";
 import type { HeardLine } from "./society-world-types.ts";
@@ -56,6 +56,38 @@ export function turnOutcome(recent: readonly WorldEntry[], reply: string) {
   if (actions.some(e => e.ok === true)) return "wait";
   if (actions.length || !verbs.some(e => e.ok === true)) return "refused";
   return verbs.some(e => e.readStatus === "content") ? "observed" : "empty-read";
+}
+
+// A model can acknowledge a tool or return free text. Neither is an additional action.
+// Speech and object use have already emitted their own events. Only travel and a deliberate
+// wait still need to be sent to the body when this decision closes.
+export function decisionReceipt(recent: readonly WorldEntry[], reply: string, trip?: BodyAction) {
+  const outcome = turnOutcome(recent, reply);
+  const labels: string[] = [];
+  let start = 0, waited = false;
+  for (const [index, event] of recent.entries()) {
+    if (event.kind !== "verb") continue;
+    const effects = recent.slice(start, index).filter(currentAction);
+    start = index + 1;
+    if (!event.ok) { labels.push("action refused"); continue; }
+    const has = (kind: string) => effects.some(e => e.kind === kind);
+    if (event.verb === "wait" || event.effect === "wait") { waited = true; labels.push("waits"); continue; }
+    switch (event.verb) {
+      case "say": labels.push(has("phone-draft") ? "starts typing" : has("phone") ? "texts" : has("post") ? "posts" : "speaks"); break;
+      case "go": case "leave": labels.push(trip?.text ?? (has("leave") ? "steps out" : "moves")); break;
+      case "read": labels.push(event.readStatus === "empty" ? "finds no messages" : "reads"); break;
+      case "use": {
+        const used = effects.find(e => e.kind === "used");
+        labels.push(used?.action && used.thing ? String(used.action) + " · " + String(used.thing) : "uses an item");
+        break;
+      }
+      case "hand": labels.push(has("leave-item") ? "puts something down" : has("return-item") ? "returns an item" : "offers an item"); break;
+      case "take": labels.push("takes an item"); break;
+    }
+  }
+  const text = labels.join(" / ") || trip?.text || (outcome === "empty" ? "empty reply" : "no action");
+  const choice = trip ?? (waited ? { kind: "wait" as const, text: "waits", reason: "its own decision" } : undefined);
+  return { choice, text, outcome };
 }
 
 /** Never evict directed lines to fit the ambient context budget. Retain a question during a long action. */
