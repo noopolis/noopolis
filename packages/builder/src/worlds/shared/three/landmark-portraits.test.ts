@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
 import { fittedCarvings } from "./landmark-carvings.ts";
 import { portrait, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
+import { stoneFragmentShader } from "./landmark-stone-shader.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: "noImages", loadMaterial: async () => new MeshStandardMaterial() }));
@@ -84,7 +85,9 @@ it("fits the eight sculptures at every resolution without a second casting on th
           low = Math.min(low, p.getY(k));
         }
       }
-      expect(count, name + distance).toBe(group.levels[i]?.index!.count ?? 0);
+      // A gable keeps its one close shape from far off to the wall.
+      const level = name === "gable" ? 0 : i;
+      expect(count, name + distance).toBe(group.levels[level]?.index!.count ?? 0);
       if (count) expect(low).toBeCloseTo(foot, 2);
     }
   }
@@ -151,6 +154,111 @@ it("loads the compact phone portrait pack without normal maps on phone tier with
   }
 });
 
+it("fits both tower gable reliefs on the square-facing pediments within the phone wire and texture budgets", async () => {
+  const towerPhone = (await loadLandmarkFile("tower-gables-phone"))!;
+  expect(towerPhone.byteLength).toBeLessThan(600_000);
+  const towers = [
+    ["french", "franzoesischer-dom-near", "french-gable"],
+    ["german", "deutscher-dom-near", "german-gable"],
+  ] as const;
+  for (const [group, buildingFile, name] of towers) {
+    const { meshes, parser, bytes } = await read("portico-" + name);
+    expect(bytes).toBeLessThan(900_000);
+    expect(parser.json.images).toHaveLength(1);
+    const loaded = portrait(name, meshes, new Texture());
+    expect(loaded.slot).toBe(0);
+    for (const [i, level] of loaded.levels.entries()) {
+      expect(level.index!.count / 3).toBeLessThanOrEqual([25000, 6000, 1200][i]!);
+      level.computeBoundingBox();
+      const bounds = level.boundingBox!;
+      expect(Math.abs(bounds.min.y)).toBeLessThan(.005);
+      expect(Math.abs(bounds.max.y - 5.2)).toBeLessThan(.03);
+      expect(bounds.max.x - bounds.min.x).toBeGreaterThan(22.5);
+      expect(bounds.max.x - bounds.min.x).toBeLessThan(23.1);
+      if (name === "german-gable") {
+        expect(bounds.max.z).toBeGreaterThanOrEqual(0.30);
+        expect(bounds.max.z).toBeLessThanOrEqual(0.45);
+      }
+      const color = level.getAttribute("color");
+      expect(color, name + "-" + i + " color").toBeDefined();
+      let lo = Infinity, hi = -Infinity;
+      for (let k = 0; k < color.count; k++) {
+        const v = color.getX(k);
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      expect(lo, name + "-" + i + " dark gap").toBeLessThan(0.40);
+      expect(hi, name + "-" + i + " lit crest").toBeGreaterThan(0.85);
+    }
+    const building = (await read(buildingFile)).meshes[0]!;
+    const places = building.userData["casts"] as Parameters<typeof fittedCarvings>[1];
+    const matches = places.filter(([key]) => key === name);
+    expect(matches).toHaveLength(1);
+    const at = matches[0]!;
+    expect(at[12]).toBeCloseTo(15.8, 2);
+    const phoneMap = await readPortraits(true, group);
+    expect(phoneMap.size).toBe(1);
+    const phoneGable = phoneMap.get(name)!;
+    expect(phoneGable.normal).toBeUndefined();
+    expect(phoneGable.slot).toBe(0);
+    expect(phoneGable.levels).toHaveLength(1);
+    expect(phoneGable.levels[0]!.index!.count / 3).toBeLessThanOrEqual(6000);
+    expect(phoneGable.levels[0]!.getAttribute("color")).toBeDefined();
+  }
+});
+
+it("orthonormalizes every portrait normal and tangent so no vertex produces NaN shading", async () => {
+  const all = [...sites.map(([name]) => name), "french-gable", "german-gable"];
+  const nv = new Vector3(), tv = new Vector3();
+  for (const name of all) {
+    const { meshes } = await read("portico-" + name);
+    const group = portrait(name, meshes, new Texture());
+    for (const [i, level] of group.levels.entries()) {
+      if (i === 2) continue;
+      const n = level.getAttribute("normal"), t = level.getAttribute("tangent");
+      expect(t, name + "-" + i).toBeDefined();
+      let bad = 0, flips = 0;
+      for (let k = 0; k < n.count; k++) {
+        nv.fromBufferAttribute(n, k);
+        tv.fromBufferAttribute(t, k);
+        const w = t.getW(k);
+        const proj = tv.clone().addScaledVector(nv, -nv.dot(tv));
+        if (!Number.isFinite(nv.x) || !Number.isFinite(tv.x) || !Number.isFinite(w) ||
+            Math.abs(w) < 0.5 || nv.lengthSq() < 0.9 || proj.lengthSq() < 0.9) bad++;
+      }
+      const idx = level.index!;
+      for (let k = 0; k < idx.count; k += 3) {
+        const w0 = Math.sign(t.getW(idx.getX(k)));
+        const w1 = Math.sign(t.getW(idx.getX(k + 1)));
+        const w2 = Math.sign(t.getW(idx.getX(k + 2)));
+        if (w0 !== w1 || w1 !== w2) flips++;
+      }
+      expect(bad, name + "-" + i).toBe(0);
+      expect(flips, name + "-" + i + " tangent flips").toBe(0);
+    }
+  }
+});
+
+it("keeps every gable relief LOD outward-facing with positive volume", async () => {
+  for (const name of ["german-gable", "french-gable", "gable"]) {
+    const { meshes } = await read("portico-" + name);
+    for (const mesh of meshes) {
+      const pos = mesh.geometry.getAttribute("position"), idx = mesh.geometry.index!;
+      let nzPos = 0, vol6 = 0;
+      for (let t = 0; t < idx.count; t += 3) {
+        const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+        const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
+        const bx = pos.getX(b), by = pos.getY(b), bz = pos.getZ(b);
+        const cx = pos.getX(c), cy = pos.getY(c), cz = pos.getZ(c);
+        if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) >= 0) nzPos++;
+        vol6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+      }
+      expect(vol6 / 6, mesh.name + " signed volume").toBeGreaterThan(1.0);
+      expect(nzPos / (idx.count / 3), mesh.name + " outward +Z ratio").toBeGreaterThan(0.8);
+    }
+  }
+});
+
 function faces(shape: BufferGeometry, keep: (corner: number) => boolean, place: (point: Vector3) => Vector3) {
   const pos = shape.getAttribute("position"), index = shape.index!;
   const read = (i: number) => place(new Vector3().fromBufferAttribute(pos, index.getX(i)));
@@ -202,5 +310,55 @@ it("keeps all four seated carvings clear of the actual bowls and pedestal at eve
       }
       expect(count, name).toBe(0);
     }
+  }
+});
+
+it("binds sculpted gable stone strictly to portrait slots with zero height checks and keeps phone sun hollows", () => {
+  const start = stoneFragmentShader.indexOf("else if(kind==PLASTER||kind==RELIEF)");
+  const end = stoneFragmentShader.indexOf("else if(kind==STATUE)", start);
+  expect(start).toBeGreaterThan(0);
+  expect(end).toBeGreaterThan(start);
+  const reliefBlock = stoneFragmentShader.slice(start, end);
+  const gableLine = stoneFragmentShader.split("\n").find((l) => l.includes("bool hall=") && l.includes("gf=")) ?? "";
+  expect(gableLine.length).toBeGreaterThan(20);
+  expect(reliefBlock).not.toMatch(/vOwn\.y\s*[<>]/);
+  expect(reliefBlock).toContain("vKind.y==(hall?255:248)");
+  expect(gableLine).not.toMatch(/vOwn\.y\s*[<>]/);
+  expect(gableLine).toContain("vKind.y==(hall?255:248)");
+  expect(stoneFragmentShader).toContain("clamp(vOpen,.25,1.)");
+  expect(stoneFragmentShader).toContain("if(gable)open=.88;");
+});
+
+it("keeps every non-gable relief uniform foot to head", async () => {
+  const specs = [
+    { building: "deutscher-dom-near", site: "german-gable", slotSeed: 248 },
+    { building: "franzoesischer-dom-near", site: "french-gable", slotSeed: 248 },
+    { building: "konzerthaus-near", site: "gable", slotSeed: 255 },
+  ] as const;
+  for (const s of specs) {
+    const { meshes: [baseMesh] } = await read(s.building);
+    const casts = baseMesh!.userData["casts"] as readonly (readonly [string, ...number[]])[];
+    const gableId = casts.findIndex(([name]) => name === s.site);
+    expect(gableId, s.site).toBeGreaterThanOrEqual(0);
+    const c = baseMesh!.geometry.getAttribute("color")!;
+    const p = baseMesh!.geometry.getAttribute("position")!;
+    // Every non-gable RELIEF vertex (east-porch plaques and unchanged side/back gables) must stay < portraitSeed foot to head.
+    let otherReliefVerts = 0, gableVerts = 0;
+    for (let i = 0; i < c.count; i++) {
+      const finish = Math.round(c.getX(i) * 255), seed = Math.round(c.getZ(i) * 255), castId = Math.round(c.getW(i) * 255);
+      if (castId === gableId) {
+        expect(seed, `${s.building} coarse gable seed`).toBe(s.slotSeed);
+        gableVerts++;
+      } else if (finish === 13) {
+        expect(seed, `${s.building} non-gable relief site ${castId}`).toBeLessThan(portraitSeed);
+        otherReliefVerts++;
+      } else if (finish === 2 && seed === 255) {
+        expect(s.building, "only hall tympanum plaster uses slot 255").toBe("konzerthaus-near");
+        expect(p.getX(i)).toBeGreaterThan(29.5);
+        expect(p.getY(i)).toBeGreaterThan(19.5);
+      }
+    }
+    expect(gableVerts).toBeGreaterThan(400);
+    expect(otherReliefVerts).toBeGreaterThan(500);
   }
 });
