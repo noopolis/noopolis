@@ -7,6 +7,10 @@ import type { LibraryPerson, PeopleData } from "./pack.ts";
 
 export type Carry = "none" | "bag" | "case" | "stick" | "back";
 
+/** How tall the smallest are drawn from above, CSS pixels (crowd.ts). An old city fetches the file of its people when
+ *  somebody is really as tall as that: before, nothing of their dress would be seen. */
+export const SEEN_PX = 8;
+
 /** How high the Romans sit over their soles, metres. */
 export const ROMAN_SEAT = .41;
 
