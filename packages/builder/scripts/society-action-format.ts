@@ -5,6 +5,8 @@ import { decisionMessages, type ChatMessage, type ChatTool } from "./chat-adapte
 import { decisionPrompt, decisionSchema, decisionTools, readDecision, type DecisionTargets } from "./chat-decision.ts";
 import { hash } from "./society-bodies.ts";
 
+export const structuredActionSeed = (seed: string, turn: number) => hash(seed + "/" + turn) & 0x7fffffff;
+
 export interface StructuredActions {
   actor?: string;
   seed: string;
@@ -54,7 +56,7 @@ export function actionFormat(config: StructuredActions | undefined, tools: ChatT
   }
   return {
     request: {
-      messages: chat, seed: hash(config.seed + "/" + turn) & 0x7fffffff, temperature: config.temperature ?? 0.55, max_tokens: 192,
+      messages: chat, seed: structuredActionSeed(config.seed, turn), temperature: config.temperature ?? 0.55, max_tokens: 192,
       response_format: { type: "json_schema", json_schema: { name: "world_action", schema: decisionSchema(actions) } },
     },
     // A bad decision is observable as an unresolved turn. Never replace

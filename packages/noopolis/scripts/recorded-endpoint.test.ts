@@ -1,0 +1,76 @@
+import { expect, test } from "vitest";
+import { structuredActionSeed } from "@noopolis/builder/society";
+import { decisionSample } from "./decision-sample.ts";
+import { offlineEndpoint, recordedEndpoint } from "./recorded-endpoint.ts";
+
+const a = { tick: 2, kind: "verb", agent: "anne", round: 1, verb: "say", params: { text: "Is it ready?" } };
+const b = { ...a, agent: "ben", verb: "wait", params: {} };
+const url = offlineEndpoint + "/chat/completions";
+
+function request(agent: string, extra: Record<string, unknown> = {}) {
+  const earlier = JSON.stringify({ name: "say", arguments: { text: "Something private" } });
+  return { method: "POST", body: JSON.stringify({
+    seed: structuredActionSeed("seed/" + agent, 1), model: "local", temperature: 0,
+    messages: [{ role: "assistant", content: earlier }],
+    response_format: { json_schema: { name: "world_action" } }, ...extra,
+  }) };
+}
+
+test("requests from different people can arrive in reverse order on the same tick", async t => {
+  const api = recordedEndpoint([a, b], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  const result: string[] = [];
+  const send = async (person: string) => {
+    const res = await api.send(url, request(person));
+    result.push(person);
+    return res.text();
+  };
+  const [second, first] = await Promise.all([send("ben"), send("anne")]);
+  expect(first).toContain("Is it ready?");
+  expect(second).toContain("wait");
+  expect(result).toEqual(["anne", "ben"]);
+  expect(api.candidates().map(c => c.index)).toEqual([0, 1]);
+  expect(api.verify()).toEqual({ commands: 2, priorLocalSpeech: 2, sameTick: 1 });
+});
+
+test("one missing or reused response invalidates the entire interval, even after delivery", async t => {
+  const api = recordedEndpoint([a], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  await api.send(url, request("anne"));
+  await expect(api.send(url, request("anne"))).rejects.toThrow("Unmatched");
+  expect(api.verify).toThrow("Unmatched");
+  const missing = recordedEndpoint([a, b], "seed", "local", 0, 15);
+  await expect(missing.send(url, request("ben"))).rejects.toThrow("command 1");
+  expect(missing.verify).toThrow("command 1");
+  expect(missing.candidates).toThrow("command 1");
+  const partial = recordedEndpoint([a, b], "seed", "local", 0);
+  await partial.send(url, request("anne"));
+  expect(partial.verify).toThrow("missing decisions");
+});
+
+test("declines unrecorded reflections, wrong settings, malformed events and non-local endpoints", async () => {
+  expect(() => recordedEndpoint([a, a], "seed", "local", 0)).toThrow("Ambiguous");
+  expect(() => recordedEndpoint([{}], "seed", "local", 0)).toThrow("No structured");
+  for (const bad of [{ params: null }, { round: undefined }, { tick: -1 }, { agent: "" }])
+    expect(() => recordedEndpoint([{ ...a, ...bad }], "seed", "local", 0)).toThrow("explicit");
+  for (const change of [{ response_format: null }, { temperature: 0.55 }, { model: "other" }, { seed: null }]) {
+    const api = recordedEndpoint([a], "seed", "local", 0);
+    await expect(api.send(url, request("anne", change))).rejects.toThrow("unrecorded");
+  }
+  const api = recordedEndpoint([a], "seed", "local", 0);
+  await expect(api.send("https://example.invalid", request("anne"))).rejects.toThrow("offline");
+});
+
+test("sample one-based command numbers, preserving sparse groups and prioritizing different people", () => {
+  const say = { kind: "say", tick: 1, agent: "a", text: "Where did you put the cup?", place: "home", line: "1" };
+  const events = [say, { ...say, tick: 11, line: "2" }];
+  const first = { index: 0, tick: 1, request: 12, agent: "a", verb: "say" };
+  const candidates = [first, { ...first, index: 1, tick: 11, request: 4 },
+    ...["a", "a", "a", "b"].map((agent, i) => ({ ...first, index: i + 2, tick: i + 20, request: i + 13, agent, verb: "wait" }))];
+  const data = decisionSample(events, 1, 26, candidates.reverse());
+  expect(data).toEqual({ requested: 18, selected: 4, people: 2, sample: [
+    { group: "repeat", command: 2, order: "BHT" }, { group: "otherSpeech", command: 1, order: "HTB" },
+    { group: "wait", command: 3, order: "TBH" }, { group: "wait", command: 6, order: "BTH" },
+  ] });
+  expect(decisionSample([...events, { ...say, tick: 11, line: "3" }], 1, 26, candidates).selected).toBe(3);
+});

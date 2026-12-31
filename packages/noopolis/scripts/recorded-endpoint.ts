@@ -1,0 +1,113 @@
+// Offline response source for one structured run. Every request consumes
+// exactly one recorded command. Never infer a missing round from its neighbors.
+import { structuredActionSeed } from "@noopolis/builder/society";
+
+export const offlineEndpoint = "http://127.0.0.1:1/v1";
+export const objectRow = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+
+function commands(events: readonly Record<string, unknown>[], seed: string) {
+  const issued = new Set<number>();
+  return events.filter(e => e.kind === "verb").map((e, index) => {
+    const { agent, round, tick, verb, params } = e;
+    if (typeof agent !== "string" || !agent || typeof verb !== "string" || !verb || !objectRow(params)
+      || typeof round !== "number" || !Number.isSafeInteger(round) || round < 1
+      || typeof tick !== "number" || !Number.isSafeInteger(tick) || tick < 0)
+      throw Error("No explicit structured choice for command " + (index + 1));
+    const request = structuredActionSeed(seed + "/" + agent, round);
+    if (issued.has(request)) throw Error("Ambiguous decision seed at command " + (index + 1));
+    issued.add(request);
+    return { request, index, tick, agent, round, action: { name: verb, arguments: params } };
+  });
+}
+
+type Command = ReturnType<typeof commands>[number];
+
+function priorSpeech(message: unknown) {
+  if (!objectRow(message) || message.role !== "assistant" || typeof message.content !== "string") return false;
+  try {
+    const v: unknown = JSON.parse(message.content);
+    return objectRow(v) && v.name === "say" && objectRow(v.arguments) && !v.arguments.on && typeof v.arguments.text === "string";
+  } catch { return false; }
+}
+
+export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
+  temperature: number, timeoutMs = 20_000) {
+  const order = commands(events, seed);
+  if (!order.length) throw Error("No structured commands in this interval.");
+  const waiting = new Map(order.map(c => [c.request, c]));
+  const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
+  const seen: { index: number; priorSpeech: boolean }[] = [];
+  let next = 0, failure: Error | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+
+  function cancel(error: Error) {
+    failure ??= error;
+    clearTimeout(timer);
+    for (const ready of queued.values()) ready.reject(failure);
+    queued.clear();
+    return failure;
+  }
+
+  // A room may finish before an earlier command from a different room.
+  // Allow a same-tick response to settle before releasing its successor.
+  // This scheduling heuristic alone never certifies a replay.
+  function advance() {
+    if (timer || failure) return;
+    const head = queued.get(next);
+    if (!head) return;
+    const current = order[next];
+    queued.delete(next++);
+    head.release();
+    if (next < order.length && order[next]?.tick === current?.tick) {
+      timer = setTimeout(() => { timer = undefined; advance(); }, 125);
+    } else if (queued.size) queueMicrotask(advance);
+  }
+
+  function response(c: Command) {
+    return new Promise<Response>((resolve, reject) => {
+      const deadline = setTimeout(() => cancel(Error("No matching request for command " + (next + 1))), timeoutMs);
+      queued.set(c.index, {
+        reject: cause => { clearTimeout(deadline); reject(cause); },
+        release() {
+          clearTimeout(deadline);
+          resolve(Response.json({ choices: [{ index: 0, finish_reason: "stop",
+            message: { role: "assistant", content: JSON.stringify(c.action) } }] }));
+        },
+      });
+      advance();
+    });
+  }
+
+  const send: typeof fetch = async (input, init) => {
+    if (failure) throw failure;
+    const url = typeof input === "string" ? input : "url" in input ? input.url : input.href;
+    if (url !== offlineEndpoint + "/chat/completions" || init?.method !== "POST" || typeof init.body !== "string")
+      throw cancel(Error("The replay accepts only offline structured decisions."));
+    let body: unknown;
+    try { body = JSON.parse(init.body); }
+    catch { throw cancel(Error("Invalid replay request.")); }
+    if (!objectRow(body) || body.model !== model || body.temperature !== temperature || !Array.isArray(body.messages)
+      || !objectRow(body.response_format) || !objectRow(body.response_format.json_schema)
+      || body.response_format.json_schema.name !== "world_action" || typeof body.seed !== "number")
+      throw cancel(Error("An unrecorded or differently configured request cannot be replayed."));
+    const command = waiting.get(body.seed);
+    if (!command) throw cancel(Error("Unmatched decision after " + next + " delivered commands. No missing response was supplied."));
+    waiting.delete(body.seed);
+    seen.push({ index: command.index, priorSpeech: body.messages.some(priorSpeech) });
+    return response(command);
+  };
+
+  function verify() {
+    if (failure) throw failure;
+    if (waiting.size || queued.size || next !== order.length) throw cancel(Error("Replay ended with missing decisions."));
+    return { commands: order.length, priorLocalSpeech: seen.filter(c => c.priorSpeech).length,
+      sameTick: order.filter((c, i) => order[i - 1]?.tick === c.tick).length };
+  }
+  function candidates() {
+    verify();
+    const prior = new Set(seen.filter(c => c.priorSpeech).map(c => c.index));
+    return order.filter(c => prior.has(c.index) && !(c.action.name === "say" && c.action.arguments.on))
+      .map(({ index, agent, tick, request, action }) => ({ index, agent, tick, request, verb: action.name }));
+  }
+  return { send, verify, candidates, error: () => failure, close: () => { cancel(Error("Replay closed.")); } };
+}

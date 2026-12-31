@@ -34,13 +34,13 @@ Assess each next decision by how it fits what just happened and who is making th
 
 All 54 new controls reproduced the recorded choice and arguments. All 162 responses parsed, with no blank line, forbidden channel, self-address in the recipient field or truncated response. The development sample deliberately overrepresents repetition. The table describes these decisions only. A line without a repeated span can still repeat an intention.
 
-| Choice | Spoken / eligible | Reused / whole | Other spoken | Words | Wait | Physical | Original physical still physical / same verb / same arguments |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Control | 36 / 35 | 18 / 7 | 18 | 469 | 6 | 12 | 12 / 12 / 12 |
-| History | 33 / 32 | 15 / 5 | 18 | 419 | 3 | 15 | 6 / 3 / 3 |
-| Temperature | 32 / 30 | 7 / 2 | 25 | 401 | 9 | 13 | 10 / 8 / 8 |
+| Choice | Spoken / eligible | Reused / whole | Other spoken | Words | Wait | Read | Physical | Original physical still physical / same verb / same arguments |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 36 / 35 | 18 / 7 | 18 | 469 | 6 | 0 | 12 | 12 / 12 / 12 |
+| History | 33 / 32 | 15 / 5 | 18 | 419 | 3 | 3 | 15 | 6 / 3 / 3 |
+| Temperature | 32 / 30 | 7 / 2 | 25 | 401 | 9 | 0 | 13 | 10 / 8 / 8 |
 
-Of the original 18 repetitions, temperature produced ten other lines, six repetitions and two waits, with one new repetition elsewhere. History produced eight other lines, seven repetitions, one wait and two physical choices, with eight new repetitions elsewhere. History changed five of the original physical actions into speech, four of those repetitive. By source V79, V80, V81 the repetition counts were 6/6/6 in control, 5/4/6 in history and 3/1/3 in temperature.
+Of the original 18 repetitions, temperature produced ten other lines, six repetitions and two waits, with one new repetition elsewhere. History produced eight other lines, seven repetitions, one wait and two physical choices, with eight new repetitions elsewhere. History changed five of the original physical actions into speech, four of those repetitive. Its three requests to read replaced two waits and one spoken line. A read can be followed by another decision. The alternative ends before that result. By source V79, V80, V81 the repetition counts were 6/6/6 in control, 5/4/6 in history and 3/1/3 in temperature.
 
 ### Context readings
 
@@ -122,3 +122,19 @@ The [phrase comparison](../packages/model/src/measure/work-phrases.ts) keeps up 
 On the same 120 development pairs, this rule selected 53 pairs, all judged positive by both readers. It retained 45 of the 46 agreed positives from the broad check, gained eight and dropped the uncertain class example. It also dropped a kettle check modified by “real quick”. It still missed ten agreed positives from the other group, plus that one. These are in-sample results on pairs selected with the earlier rule. A later line may select a different antecedent during a full scan.
 
 With the same dinner controls, the new rule kept all three planted patterns and excluded the hot tea versus hot coffee case throughout, in addition to excluding the changed object, negation and speaker controls. Ten development dinners now have 104 eligible lines, 19 opportunities and three matches, with two missed by literal repetition. Ten check dinners have 95, 18 and one, with no additional match. These are still few examples. Expanding the rule changes who enters the denominator.
+
+## Offline reconstruction command
+
+Use a sealed structured endpoint run with an explicit action for every model response in the interval. From an installed workspace, run the [replay command](../packages/noopolis/scripts/interaction-replay.ts) with the original project directory and the original mind, clock and body options. The example uses the six-minute local study settings. If the current source differs from the run, `--engine-root` loads executable code from a trusted, installed checkout of the original revision. It is optional. A recording cannot supply that path.
+
+```sh
+pnpm --silent eval:replay "$RUN" "$PROJECT" --engine-root "$ORIGINAL" \
+  --start-minute 560 --beat-ticks 1 --llm-agents all --history-wakes 4 \
+  --mind-preset deep --psyche jungian --deliberation adaptive --sample
+```
+
+The seed, model name, tick scale and any explicit action temperature come from the capture. Use `--ticks 210` for the V79 prefix. The command verifies the entire source, including the tail outside a selected prefix. Its process supplies the original choices in memory, blocks provider calls and removes the temporary output on exit through the normal cleanup path. A request without a recorded command, an extra reflection or a different temperature stops the replay. Some concurrent responses need time to settle. The ordering heuristic can fail on a busy machine. The tool accepts a reconstruction only after the recorded settings match and every byte of the selected events and frames agrees. It does not certify unrecorded prompts or hidden state.
+
+`--sample` adds one-based positions in the sequence of verb records, group labels and the treatment order. It looks for earlier local speech in each reconstructed request. It returns fewer choices when a group runs short. Keep the output private. The command does not run the alternative treatments or write the request bodies.
+
+The command reproduced all 380 requests' recorded actions, 2,704 events and 930 frames in the three study intervals. It selected exactly the same 54 cases, groups and orders as the pre-inference plan. The full V79 run failed after delivering 156 commands. Using V80-style code on the V79 prefix also failed, at event 842, a network message at second 167. Under the original V79 code the 210-second prefix passed.
