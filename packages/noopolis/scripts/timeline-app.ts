@@ -103,6 +103,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
       values: (s: Summary) => [s.continuity.trips.unknown, s.continuity.trips.submitted] },
     { title: "Further moves in one tick", note: "Additional accepted go or leave commands in the same decision and tick. Companion waits are excluded. Check the tick duration and actual distance before judging the move.",
       values: (s: Summary) => [s.continuity.immediateRetries.additionalMoves, s.continuity.immediateRetries.comparableMoves] },
+    { title: "New choices in the same tick", note: "Of all extra object or account actions for one person in one tick, how many came from a later model response in the same decision? Check the tick duration. Several objects can move together.",
+      values: (s: Summary) => [s.continuity.handlingRounds.newRound, s.continuity.handlingRounds.extra] },
     { title: "Repeated balance checks", note: "Successful checks yielding the same result on the same device at the same recorded time. Out of all explicit balance checks.",
       values: (s: Summary) => [s.continuity.immediateRetries.unchanged, s.continuity.immediateRetries.balances] },
     { title: "No decision after leaving work", note: "Moves that interrupted work with a prior prompt and 30s recorded after the walk timer. Counts no further prompt, change of location, task start or specific wait. Conversation while approaching can come earlier.",

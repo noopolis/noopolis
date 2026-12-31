@@ -1,3 +1,4 @@
+import { handlingIndex } from "./handling-rounds.ts";
 import { trackBedRises } from "./bed-rises.ts";
 import { tripIndex } from "./trip-results.ts";
 import { commandHistory } from "./command-history.ts";
@@ -17,16 +18,14 @@ import { recordText } from "./text-timing.ts";
 import { taskEvent } from "./activity-evidence.ts";
 import { renderScreenplay } from "./behavior-screenplay.ts";
 import {
-  type GoodsChange, type TaskEvent,
-  type TransferEvent, type ActionEvent,
+  type GoodsChange, type TaskEvent, type TransferEvent, type ActionEvent,
   type BehaviorTrace, type BehaviorTraceInput,
   type MindEvent, type ScreenplaySlice,
   type SenseEvent, type SpeechEvent, type StateEvent,
 } from "./behavior-types.ts";
 
 export {
-  renderScreenplay,
-  type ActionEvent,
+  renderScreenplay, type ActionEvent,
   type BehaviorTrace, type BehaviorTraceInput,
   type MindEvent, type ScreenplaySlice,
   type SenseEvent, type SpeechEvent, type StateEvent,
@@ -80,7 +79,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
-  const history = commandHistory(), trips = tripIndex(rawEvents), beds = trackBedRises();
+  const history = commandHistory(), handling = handlingIndex(), trips = tripIndex(rawEvents), beds = trackBedRises();
   const parcels = rawEvents.filter(e => e.kind === "delivery-stock");
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
@@ -136,6 +135,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       lastTick = tick;
     } else seconds = Math.max(seconds, clockBase);
     const kind = str(ev.kind), agent = str(ev.agent), clock = formatClock(seconds);
+    handling.observe(ev, { agent, seq, t: seconds, clock });
     firstSec ??= seconds;
     const departure = trips.visit(seq, seconds);
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
@@ -388,7 +388,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     ...(parcels.length && { openingDeliveries: readDeliveryStock(parcels) }),
     ...(inventory.length && { portableStock: inventory.flatMap(e => readPortableStock(e.items)), laptopStock: inventory.some(e => e.laptops === true),
       sofaBooks: inventory.some(e => e.sofaBooks === true) }),
-    publicSounds, tasks, transfers, stockChanges, ...texts, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
+    publicSounds, tasks, transfers, handlingSteps: handling.evidence, stockChanges, ...texts, ...(input.body && { body: input.body }), startSec: firstSec ?? 0,
     durationSec: firstSec === undefined ? 0 : Math.max(0, seconds - firstSec),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),

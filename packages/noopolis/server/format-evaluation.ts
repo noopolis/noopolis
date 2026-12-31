@@ -7,6 +7,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const { itemHistory, texts, storage } = report.audit;
   const inventory: Record<string, number> = {};
   for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
+  const handling = actions.handlingRounds.summary;
   const offers = conversation.sharedWording.actionPhrase.summary, retries = actions.immediateRetries.summary;
   const lines = [
     `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
@@ -49,6 +50,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ] : []),
     ...(actions.bedRises.summary.total ? [`  Gets up from bed · ${actions.bedRises.summary.afterRest} after rest · ${actions.bedRises.summary.afterWalk} after walking in · ${actions.bedRises.summary.alreadyUp} already up · ${actions.bedRises.summary.unknown} unknown`] : []),
     ...(actions.trips.summary.submitted ? [`  World travel requests · ${actions.trips.summary.accepted} accepted · ${actions.trips.summary.rejected} refused · ${actions.trips.summary.unknown} unknown`] : []),
+    ...(handling.recorded ? [`  Object and account actions ${handling.confirmed}/${handling.recorded} linked · ${handling.multiple}/${handling.bins} actor-ticks with several · ${handling.newRound}/${handling.extra} extra in later responses · tick duration ${handling.resolutionSec ?? "unknown"} s`] : []),
     ...(retries.acceptedMoves ? [`  Additional movements in one decision and tick ${retries.additionalMoves}/${retries.comparableMoves} comparable · ${retries.acceptedMoves} accepted`] : []),
     ...(retries.refused ? [`  Same refusal in one tick ${retries.repeatedRefusals}/${retries.comparable} comparable · ${retries.refused} refusals · ${retries.alsoOpen} also open-offer retries`] : []),
     ...(offers.opportunities ? [`  Two personal offers ${offers.personal}/${offers.opportunities} possible pairs · ${offers.personalShown} earlier phrases shown · ${offers.alreadyOffered} previously offered by second speaker`] : []),

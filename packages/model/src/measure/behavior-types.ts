@@ -1,3 +1,4 @@
+import type { HandlingStep } from "./handling-rounds.ts";
 import type { BedRise } from "./bed-rises.ts";
 import type { TripRow } from "./trip-results.ts";
 import type { CounterNotice } from "../bundles/counter-notice.ts";
@@ -231,6 +232,7 @@ export interface BehaviorTrace {
   openingAccountIds?: string[];
   openingDeliveries?: { owner: string; item: string; count: number; forAgent: string }[];
   transfers?: TransferEvent[];
+  handlingSteps?: { recorded: number; steps: HandlingStep[] };
   portableStock?: PortableItem[];
   laptopStock?: boolean;
   sofaBooks?: boolean;
