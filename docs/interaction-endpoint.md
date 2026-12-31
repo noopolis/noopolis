@@ -101,3 +101,60 @@ V79 (`8cf819581`) includes the window and case fix, describes boiled water once 
 V80 (`5335daa37`) uses [separate argument sets](../packages/builder/scripts/society-channels.ts) for local speech, a phone text and a network post within the same action schema. The model still has to choose the channel. It can speak without a listener. No speech is turned into a text after generation. A phone text requires a held phone and one addressee. A network post needs an accessible network. The simulated receiver may be elsewhere or have no device. The [live driver test](../packages/builder/scripts/society-phone.test.ts) exercises the same private exchange in both modes, including a decision while the sender is still typing.
 
 For the ten seconds of indoor travel, both model menus with constrained actions now use the same blocked verb list as the actual world. A visible destination can still inform the person. Read, wait and speech remain available. The [arrival tests](../packages/builder/scripts/society-action-format.test.ts) check seconds 0, 1, 8, 9, 10 and 11 and a clock reversal. This change and channel selection both affect V80.
+
+## Checking who suggested the work
+
+The [first-person wording check](../packages/model/src/measure/first-person-reuse.ts) finds the same four normalized words immediately after “I’ll” or “I will” in another person's speech. Search the last 300 seconds within the same place, including other rooms. Both speakers must use that construction with at least four words. Count each later line once, excluding simultaneous starts. A hit is new to the later speaker if at least one matching sequence is absent from their own eligible speech in that window. Inspect each earlier source separately. Require a verified delivery of the phrase, including the first person, before the later line. Do not join partial receipts from two utterances.
+
+Run `pnpm --silent eval:exchanges --reserved`. Pool rooms by dinner. Over the six-minute clips below, 56 development and 48 check clips offered any comparisons. The numbers of opportunities are counts of lines. The complete dinners supplied 304 and 262 examples for planting, including speech outside the complete windows. Every copy by another voice exactly five minutes later was recovered. A return by the original speaker registered as previously used. No matches on the same voice, simultaneous start, different place or one second too late.
+
+| Sample | Eligible lines | Matches / chances | New to later speaker | New with earlier phrase shown | After joining |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dinner development, 236 clips | 294 | 0 / 91 | 0 | unknown | 0 / 98 |
+| Dinner check, 247 clips | 253 | 0 / 96 | 0 | unknown | 0 / 102 |
+| Earlier simulation, 63 runs | 227 | 0 / 28 | 0 | 0 | 0 / 28 |
+| Local V70–V80, 11 pilots | 461 | 88 / 386 | 36 | 33 | 83 / 367 |
+
+The local pilots repeat one scene. The dinners yield very few eligible lines. The counts describe different opportunities to review. A phrase can be a joke, prediction, coordination or reported speech. In V80, Vale's earlier first-person phrase about the market reached Bruno in full. The phrase later recurs in both their lines. Lucía’s line about dough shares wording with two earlier statements by Diego. Each was partial, with different gaps. Neither provided the whole phrase.
+
+### Pair review before changing the check
+
+Read just two utterances with speaker and time. Ask whether the later speaker makes a first-person commitment to the same specific job or errand as the first speaker, even if reasonable. Leave room for parallel personal plans, different duties and uncertainty. Two readers saw the pairs in opposite orders. They saw no build or match label. This asks about the wording of the pair. It cannot tell whether somebody wrongly adopted a commitment.
+
+Of the 36 new matches on V70–V80, 35 speaker and normalized text pairs were distinct. Choose a matching earlier source with the highest Jaccard similarity of content words, then the nearest time. For each, also take the most similar unused pair from a later line without an exact match on that run. Exclude returns to a previously used match. The two readers agreed on all 47 specific jobs across the 70 pairs. They differed four times about parallel plans versus different jobs. They found a specific job in 32 of the 35 exact matches and 15 of the 35 comparison pairs. Both classified the market pair as parallel. “I'll be ready” is another counterexample. Among misses, two people offered to check the fridge or get the same ingredients using different word orders. This enriched sample cannot estimate prevalence or recall across the whole simulation.
+
+Before the next reading, retain the four-word check and test a separate comparison of action and object. Exclude every normalized speaker pair with the same two lines from this first reading. For remaining pairs use only the development recordings, keep the readers blind to selection, count disagreements, and report how much the new check adds and where it fails. Keep the two reserved seeds out of development.
+
+### Second check and fresh reading
+
+`4c22133f0` adds a check for shared actions and objects beside the wording check. After the same first-person lead it requires one of a short list of verbs and a following object word. It skips a determiner, recognizes “pick up” and “check on” and accepts a second item after “and”. It does not resolve pronouns or infer that two notebooks are the same notebook. For an exposure claim require the original contiguous words from the subject through the matched item. A second, obscured clause cannot borrow evidence of hearing a different clause.
+
+On the 70 development pairs the second check found 37 of the 47 agreed tasks and one other pair. The wording check found 32 and three other pairs. They overlapped on 27 agreed tasks. Preserve both.
+
+For the fresh reading on the same eleven recordings, exclude any line whose normalized words appeared on either side of the first reading, regardless of speaker. Require earlier and later speakers at the same place within five minutes, eligible for at least one of the two comparisons. Keep the first pair per unique pair of normalized texts in either order, selecting matches first and ties by decreasing content-word similarity. Among the nonmatches retain pairs that do not reuse an already selected verbatim line. Multiple matches may reuse a line. This left 130 pairs with 199 distinct verbatim lines. The two new readers saw opposite orders under the original wording task. Neither knew which check selected a pair.
+
+| Pair selection | Both readers found a specific job | Neither found one | Uncertain or split on that question |
+| --- | ---: | ---: | ---: |
+| Both checks | 18 | 0 | 6 |
+| Same work only | 33 | 0 | 2 |
+| Same first four words only | 0 | 2 | 0 |
+| Neither | 0 | 67 | 2 |
+
+Six disputed pairs referred to notebooks in different locations. Two involved getting mate. A personal drink may be independent of someone else's. Two uncertain pairs involved an unresolved pronoun. On five further pairs the readers disagreed about parallel plans versus different jobs, agreeing there was no specific switch. These pairs were enriched for matches. The readers share a model family. The results concern two lines in isolation and cannot measure how often the simulation actually lost track of responsibility.
+
+Only five comparisons were possible in the original six-minute dinner clips, from 46 eligible development and 51 check lines. None matched. Planting a second voice on each eligible line in the complete sessions recovered all 98 copies with no matches on the four boundary controls above. Across the earlier 63 simulations there was one chance and no match. The eleven local pilots yielded 118 matches in 243 chances, with 33 new to the later speaker and 28 of those shown a complete span. Joining fragments gave 111 matches in 230 chances. No claim of a human target rate follows.
+
+## Proposing an activity after doing it
+
+[Plans after work](../packages/model/src/measure/plans-after-work.ts) uses a small English list of activities. The first matching personal offer or joint suggestion per spoken line counts. Look back up to 300 seconds at this place for the same speaker's latest validated completion. Require a start and an end, checking event order inside a tick. Display intervening wakes, including prompts elsewhere, and look forward 60 seconds for a new start. Keep cutoffs separate. The tests cover ten activities with two forms each. They recovered all 80 planted proposals through second 300, excluding all 20 at second 301 and all the interrupted examples.
+
+- In the 63 earlier recordings one of 17 proposals matched. In V61 at 09:43:41 Lucía finished washing her hands. She wiped the groceries and visited Rosa. At 09:47:56 she mentioned washing again. She started 17 seconds later and finished at 09:48:43.
+- In the first eleven local runs five of 46 matched. All five were in V79, after two completed fridge checks. Inés spoke after 46, 74, 133 and 192 seconds, with five, eight, twelve and sixteen intervening wakes. Diego spoke in the same second after the result appeared in his prompt. Neither went elsewhere in the intervening observations. The first three proposals each had a full 60-second window with no new matching start. The other two observations ended early. Overlapping follow-up windows are dependent.
+
+## Local candidate decision before reading either reserved seed
+
+Freeze `5335daa3740c5dce57ecb67dd77c1422d49d130b` (V80). Compare with `4571976aa78ba779ef91b707b3edca02bd01a02c` (V70) under the [original comparison plan](interaction-local.md#plan-recorded-before-the-local-comparison). Use the evaluator at `4c22133f0` on both sides. Keep the two views, counterbalance order in each view, retain the first sealed run of each combination and compare the full ten minutes. Use the original baseline-first order on seed 02 and candidate-first on seed 03. Neither reserved scene informed the decision. Record method changes or errors separately.
+
+Four blind development readings favored V80 against V70. Four new readings favored V80 against V81. All eight had moderate confidence. V81 versus V70 split two and two with all four readers choosing the second file. V81 (`3e7d94f2b`) reorders the result after the reminders and retains the last two recent activity completions beside a person's earlier proposals in both decision modes. It remains a separate experiment. V80 includes the completed fixture state, dated recap, channel and travel fixes. This selection does not establish that any one of those changes helped. All twelve development builds still failed the normal-volume listener check.
+
+Report each reserved comparison even if it reverses the development preference. Treat conflicting views, order effects, differences in total speech or task exposure and unmatched scenario opportunities as limits. No single realism grade, reweighting by the votes or tuning on these two seeds.
