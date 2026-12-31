@@ -17,6 +17,21 @@ function coffee(count: number) {
   return { world, where, drink, offers, offer, take, act };
 }
 
+it("keeps an offered cup available to take and restores the offer choice when a spare remains", () => {
+  const { world, offer, take } = coffee(2);
+  world.addItem("lucia", { ...cup, id: "second", delivery: { agent: "alma", name: "Alma" } });
+  expect(offer()).toContain("hold out");
+  const hand = world.targets("lucia").dependent?.["hand.to"]?.options;
+  expect(hand?.[cup.label]).toContain("@alma");
+  expect(hand?.[cup.label]).not.toContain("@diego");
+  expect(hand?.["cup of coffee (for Alma)"]).toContain("@diego");
+  expect(world.targets("diego").fields["take.item"]).toContain(cup.label);
+  expect(offer()).toContain("already holding");
+  expect(take("diego")).toContain("You take");
+  expect(world.targets("lucia").dependent?.["hand.to"]).toBeUndefined();
+  expect(offer()).toContain("hold out");
+});
+
 it("withdraws a cup when drunk, including before a fresh one is poured in the same tick", () => {
   const { world, drink, offers, offer, take } = coffee(1);
   expect(offer()).toContain("hold out");

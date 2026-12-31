@@ -27,6 +27,10 @@ interface ObjectSchema { properties?: Record<string, FieldSchema>; required?: st
 export function decisionTools(tools: readonly ChatTool[], targets?: DecisionTargets, withOptional = false): DecisionTool[] {
   return tools.flatMap((tool) => {
     if (targets?.unavailable?.includes(tool.function.name)) return [];
+    if (tool.function.name === "hand" && ["hand.item", "hand.to"].some(key => {
+      const choices = targets?.fields[key];
+      return choices?.length === 1 && choices[0] === "none";
+    })) return [];
     const schema = (tool.function.parameters ?? {}) as ObjectSchema;
     const required = schema.required ?? [];
     const extra = withOptional ? Object.keys(schema.properties ?? {}).filter(k => !required.includes(k) && schema.properties?.[k]?.type === "string") : [];

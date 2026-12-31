@@ -231,6 +231,9 @@ it("keeps the room visible while approaching but offers only commands available 
   const targets = () => world.targets(actor);
   const commands = [...tools, tool("leave", []), tool("hand", ["item", "to"]), tool("read", [], ["from"])];
   const menu = () => decisionTools(commands, targets()).map(t => t.name);
+  expect(menu()).not.toContain("hand");
+  world.addItem(actor, { id: "book", kind: "tool", label: "book", count: 1 });
+  expect(menu()).toContain("hand");
   const ask = () => actionFormat({ seed: "approach", targets }, commands, messages, 1);
   view.simTimeSec = 451;
   world.roomWalks.set(actor, 451);

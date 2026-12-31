@@ -1,5 +1,6 @@
 // Decoupled supermarket & grocery floor state: epistemic fog-of-war (shoppers only see the section they walk to),
 // multiple brands/prices/stock/limits per aisle, moved-shelf discovery, baskets, and till settlement.
+import { addShelfChoices } from "./society-choice-history.ts";
 import { basketTotal, shopName as norm } from "./society-shop-checkout.ts";
 export { basketTotal, basketHoldingText, payBasketAtTill } from "./society-shop-checkout.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
@@ -344,11 +345,7 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
   }
   const giveBack = floor.baskets.get(id)?.filter(e => section && returnable(e, section))
     .map(e => (e.reserved ? "reserved " : "") + e.item.label);
-  if (giveBack?.length) {
-    for (const [field, values] of [["hand.to", ["shelf"]], ["hand.item", giveBack]] as const) {
-      targets.fields[field] = [...new Set([...(targets.fields[field] ?? []).filter(v => v !== "none"), ...values])];
-    }
-  }
+  if (giveBack?.length) addShelfChoices(targets, giveBack);
   const actions: string[] = [];
   if (staff) {
     // The clerk fills in an item and a person. Enumerating the entire

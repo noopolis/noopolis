@@ -2,6 +2,7 @@
 import { actionChoices, itemText, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
+import { openHandChoices } from "./society-choice-history.ts";
 import { workChoices } from "./society-work-progress.ts";
 import { homeDropTargets, UNAVAILABLE_DURING_ROOM_WALK, withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
@@ -42,6 +43,7 @@ export function entranceItems(places: readonly (TargetPlace & { kind: string })[
 }
 
 export interface TargetsInput {
+  checked?: ReadonlySet<string>;
   approaching?: boolean;
   shelf?: import("./society-pantry.ts").PantryShelf | undefined;
   id: string;
@@ -77,6 +79,12 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   for (const [label, actions] of Object.entries(homeProps ?? {})) if (!byThing[label] && actions.length) byThing[label] = actions.flatMap(workChoices);
   for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
   for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
+  for (const label of input.checked ?? []) {
+    const remaining = byThing[label]?.filter(action => action !== "check balance");
+    if (!remaining) continue;
+    if (remaining.length) byThing[label] = remaining;
+    else delete byThing[label];
+  }
   const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
   // An invitation to travel together still goes through the companion
   // handshake. Only offer people within reach and actual open destinations.
@@ -93,13 +101,13 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
       ? input.shelf.available(place.id).map(p => packageLabel(p.item) + " from pantry") : []),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
-  return {
+  return openHandChoices({
     ...(input.approaching && { unavailable: UNAVAILABLE_DURING_ROOM_WALK }),
     // Contacts are the same address book already in the agent's prompt.
     // A single optional recipient does not imply anyone can hear the line.
     fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places, ...together]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
     dependent: { "use.action": { on: "thing", options: byThing } },
-  };
+  }, offers, handles, id);
 }
 
 /** Short @names from first names, unique within the run. */

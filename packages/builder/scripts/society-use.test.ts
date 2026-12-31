@@ -173,6 +173,22 @@ describe("banking in a run", () => {
     expect(sale(2).told).toBeUndefined();
   });
 
+  it("can still transfer after a lookup and can check again after the transfer", () => {
+    const { world, use } = town();
+    const options = (thing: string) => world.targets("ana").dependent?.["use.action"]?.options[thing];
+    expect(options("phone")).toContain("check balance");
+    expect(use("phone", "check balance")).toContain("holds 50");
+    expect(options("phone")).not.toContain("check balance");
+    expect(options("cash machine")).toContain("check balance");
+    expect(options("phone")).toContain("transfer 20 to @max");
+    expect(use("phone", "transfer 20 to @max")).toContain("Done");
+    expect(options("phone")).toContain("check balance");
+    expect(use("phone", "check balance")).toContain("holds 30");
+    expect(options("phone")).not.toContain("check balance");
+    world.log("wake", { agent: "ana" });
+    expect(options("phone")).toContain("check balance");
+  });
+
   it("banks by phone anywhere: balance, a transfer to a person and paying off the card", () => {
     const { world, where, use, woken } = town();
     where["ana"] = { moving: true, to: "cafe" };
