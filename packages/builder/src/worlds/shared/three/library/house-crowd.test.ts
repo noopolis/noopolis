@@ -52,7 +52,7 @@ describe("a full house", () => {
     let held = false, now = 1000;
     const again = { count: 0 };
     vi.spyOn(performance, "now").mockImplementation(() => now);
-    const reader = { small, dispose() {}, open: async () => new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4) };
+    const reader = { small, dispose() {}, open: async () => new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }, { data: new Uint8Array(16), width: 2, height: 2 }], 4, 4) };
     const Crowd = houseCrowd((is) => { held = is; }, reader), crowd = new Crowd(data, {}, { compileAsync: () => Promise.resolve(), domElement: canvas } as unknown as WebGLRenderer, {} as Camera);
     const there = new Uint8Array(N).fill(1), seen = house.blocks.map((_, i) => i);
     const frame = (more: Partial<HouseFrame> = {}): Object3D[] => { const walkers: HouseFrame["walkers"] = [], list: Object3D[] = []; framesOf.set(walkers, { house, seen, there, does, walkers, again: () => { again.count++; }, ...more }); crowd.emit(walkers, view, now / 1000, list, null); return list; };
@@ -71,6 +71,7 @@ describe("a full house", () => {
     const inPicture = Array.from({ length: N }, (_, i) => i).filter((i) => Math.abs(house.at[i * 3]!) * 700 / -house.at[i * 3 + 2]! < 2000).length;
     expect(single + rest).toBeGreaterThan(inPicture - 60); expect(single + rest).toBeLessThanOrEqual(N);
     expect(list.length).toBeLessThanOrEqual(12);
+    expect((crowd as unknown as { crowd: { textures: { picture: { value: CompressedTexture } } } }).crowd.textures.picture.value.mipmaps.map((m) => m.width), "the shared picture without its finest step").toEqual([2]);
     const lit = list.map((o) => ((o as unknown as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } }).material)).filter(({ uniforms }) => uniforms["picture"]);
     expect(lit.length).toBeGreaterThan(3); for (const { uniforms } of lit) expect(uniforms["fewLamps"]?.value, "nobody glows in a dark street").toBe(1);
     expect(crowdFragment(true)).toContain("-.28*fewLamps");

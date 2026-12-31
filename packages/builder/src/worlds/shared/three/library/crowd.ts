@@ -84,7 +84,8 @@ export class LibraryCrowd {
     const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
     const phone = automaticPhone();
-    this.textures = peopleTextures(data, reader, notifyLibrary, phone);
+    // A full house has finished bodies for everybody near: the shared picture is only for people further off.
+    this.textures = peopleTextures(data, reader, notifyLibrary, phone || !!near);
     const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
     const solid = (seats: boolean): RawShaderMaterial => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false, seats), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
