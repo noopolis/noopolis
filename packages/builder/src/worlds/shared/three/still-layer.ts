@@ -4,7 +4,7 @@
 // once; the slow drift of the sun, the clouds and the water within REFRESH_MS. Wide views only: nearer than that, bodies
 // throw shadows on the still city and leaves and water visibly move.
 import type { AxisCamera } from "./axis-camera.ts";
-import { mayKeep } from "./motion-level.ts";
+import { mayKeep, WIDE } from "./motion-level.ts";
 import type { LayerDraw, SceneFrame, SceneLighting } from "./scene-frame.ts";
 import {
   AlwaysDepth, BufferAttribute, BufferGeometry, DepthStencilFormat, DepthTexture, GLSL3, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
@@ -14,8 +14,6 @@ import {
 
 /** The longest the still city may lag behind the light, and the time without use after which its picture goes. */
 export const REFRESH_MS = 500, FREE_MS = 3000;
-/** Units across the view from which on the still city is kept; nearer, bodies throw shadows and leaves visibly move. */
-const WIDE = 320;
 /** How long no patrol has flashed before the still city is kept: a little over the pulse of its lights (emergency-traffic.ts). */
 export const DARK_MS = 600;
 /** A step of the light that shows at once: half a level of an 8 bit colour is .002. */

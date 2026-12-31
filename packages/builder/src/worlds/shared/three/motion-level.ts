@@ -9,11 +9,13 @@ import type { AxisView } from "../layout/index.ts";
 const MOST_PIXELS = Math.floor(65 * 2 ** 20 / 12);
 /** Whether a picture of this many pixels is small enough to keep. */
 export const mayKeep = (pixels: number): boolean => pixels <= MOST_PIXELS;
+/** Units across the view from which on the still city is kept; nearer, bodies throw shadows and leaves visibly move. */
+export const WIDE = 320;
 
 /** Pixels of a moving picture before anything is measured, and the size a very large window may shrink to. */
 export const PIXEL_BUDGET = 2_500_000;
 const SLOW_GAP = 23, LONG_GAP = 36, CRAWL_GAP = 80, HEAVY_GAP = 40;
-/** The mean frame that lets a view move sharp. A view gives way at half of its frames late, a mean of 25 at 60 Hz, so
+/** The mean frame that lets a view move sharp. A view gives way at two of five frames late, a mean of 23 at 60 Hz, so
  *  between the two it stays as it is. */
 const EASY_GAP = 22;
 const DECIDE_MS = 300, PROVE_MS = 1200, HEAVY_MS = 1500;
@@ -51,15 +53,16 @@ class Samples {
   clear(): void { this.count = this.sum = this.slow = this.long = this.worst = 0; }
   lasted(ms: number): boolean { return this.sum - this.worst >= ms; }
   get mean(): number { return (this.sum - this.worst) / Math.max(1, this.count - 1); }
-  /** Half of the frames miss their time, or one in ten misses it twice. */
-  get late(): boolean { const n = this.count - 1, long = this.longer; return (this.slow - Number(this.worst > SLOW_GAP)) * 2 >= n || (long >= 2 && long * 10 >= n); }
+  /** Two of five frames miss their time, or one in ten misses it twice. */
+  get late(): boolean { const n = this.count - 1, long = this.longer; return (this.slow - Number(this.worst > SLOW_GAP)) * 5 >= n * 2 || (long >= 2 && long * 10 >= n); }
   get easy(): boolean { return this.mean <= EASY_GAP && this.longer * 20 <= this.count - 1; }
   private get longer(): number { return this.long - Number(this.worst > LONG_GAP); }
 }
 
-/** What the frames said about one doubling of the zoom: its `level`, unknown until they did, and how long a try is shut. */
-interface Zone { level?: number; shut: number; wait: number }
-const newZone = (): Zone => ({ shut: -Infinity, wait: TRY_MOVING_MS });
+/** What the frames said about one doubling of the zoom: the `level` of its moving ones, unknown until they did, whether it
+ *  drew whole sharp pictures in time at `rest`, and how long a try is shut. */
+interface Zone { level?: number; rest: boolean; shut: number; wait: number }
+const newZone = (): Zone => ({ rest: false, shut: -Infinity, wait: TRY_MOVING_MS });
 
 export class MotionLevel {
   private ratios: number[] = [1];
@@ -71,6 +74,7 @@ export class MotionLevel {
   private readonly zones = new Map<number, Zone>();
   private zone = newZone();
   private now = -Infinity;
+  private wide = false;
   private going = false;
   private changed = false;
   private restWait = TRY_RESTING_MS;
@@ -81,8 +85,8 @@ export class MotionLevel {
 
   /** The ratio to draw this picture at, `scale` pixels a unit of the city. `light`: a smaller picture costs no change of
    *  the canvas, so the first gesture may start at the budget; otherwise it starts sharp and gives way only once frames
-   *  are late. */
-  ratio(moving: boolean, native: number, area: number, floor = 1, light = true, scale = 1): number {
+   *  are late. `wide`: what the city shows at rest, kept or still opening, does not tell what it costs to move all of it. */
+  ratio(moving: boolean, native: number, area: number, floor = 1, light = true, scale = 1, wide = false): number {
     const key = `${native}/${area}/${floor}/${light}`;
     if (key !== this.key) {
       this.key = key;
@@ -97,12 +101,13 @@ export class MotionLevel {
       this.going = false;
       this.moves.clear(); this.rests.clear();
     }
+    this.wide = wide;
     const octave = Math.round(Math.log2(scale)), zone = this.zones.get(octave) ?? newZone(), entered = zone !== this.zone;
     this.zones.set(octave, this.zone = zone);
     if (entered || !moving) this.moves.clear();
     if (entered || moving) this.rests.clear();
     if (!moving) this.going = this.changed = false;
-    else if (!this.going) { this.going = true; this.level = zone.level ?? this.first; }
+    else if (!this.going) { this.going = true; this.level = this.begins(zone); }
     else if (entered && this.now < zone.shut && !this.changed && zone.level! > this.level) {
       // The camera comes to where the frames were late a moment ago. Later on it stays as it is, and they are asked again.
       this.level = zone.level!;
@@ -124,6 +129,9 @@ export class MotionLevel {
     if (moving) this.move(now, gap); else this.rest(now, gap);
   }
 
+  /** The level a gesture starts at. */
+  private begins({ rest, level = this.first }: Zone): number { return rest && !this.wide ? 0 : level; }
+
   private levelNow(moving: boolean): number { return moving ? this.level : this.still; }
 
   private move(now: number, gap: number): void {
@@ -134,6 +142,7 @@ export class MotionLevel {
     if (this.moves.late) {
       if (this.level < this.ratios.length - 1 && (!this.changed || this.moves.mean > CRAWL_GAP)) {
         zone.level = ++this.level;
+        zone.rest = false;
         this.changed = true;
         zone.shut = now + zone.wait;
         zone.wait = longer(zone.wait);
@@ -144,11 +153,11 @@ export class MotionLevel {
 
   private rest(now: number, gap: number): void {
     this.rests.add(gap);
-    const { zone, rests } = this, level = zone.level ?? this.first;
+    const { zone, rests } = this, level = this.begins(zone);
     if (this.still) { if (now >= this.restShut) { this.still = 0; this.rests.clear(); } return; }
     if (!level) { if (rests.lasted(PROVE_MS)) this.rests.clear(); return; }
-    // Sharp pictures at rest prove that this machine can also move them, so the next gesture stays sharp.
-    if (rests.lasted(PROVE_MS) && rests.easy) { if (now >= zone.shut) zone.level = 0; rests.clear(); }
+    // Close to the streets sharp pictures at rest prove that this machine can also move them, so the next gesture stays sharp.
+    if (rests.lasted(PROVE_MS) && rests.easy) { zone.rest = !this.wide && now >= zone.shut; rests.clear(); }
     else if (rests.lasted(HEAVY_MS)) {
       // A running city that is too heavy to draw sharp runs at the level of motion, and tries again later.
       if (rests.mean > HEAVY_GAP && now >= this.sharpUntil) { this.still = level; this.restShut = now + this.restWait; this.restWait = longer(this.restWait); }
