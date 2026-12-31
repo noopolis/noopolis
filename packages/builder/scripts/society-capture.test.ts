@@ -79,6 +79,7 @@ describe("society capture", () => {
     const world = lines(files.find((file) => file.path === "organization/raw/noopolis/world.jsonl"));
     expect(world).toContainEqual(expect.objectContaining({ kind: "verb", verb: "say", agent: "nora" }));
     expect(world).toContainEqual(expect.objectContaining({ kind: "heard", agent: "ari", band: "clear" }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: "heard", agent: "ari", band: "clear", text: expect.stringContaining("meet me") }));
     for (const event of lines(files.find((file) => file.path === "organization/raw/daimon/nora/causal.jsonl"))) expect(event).toMatchObject({ version: "noopolis.causal-event.v1", principal_id: "agent:nora" });
     expect(lines(files.find((file) => file.path === "organization/raw/mneme/nora/events.jsonl")).length).toBeGreaterThan(0);
     expect(JSON.stringify(files)).not.toContain("sk-");

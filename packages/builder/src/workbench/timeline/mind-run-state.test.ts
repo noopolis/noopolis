@@ -5,6 +5,9 @@ import { applyMindEvent, mindRunKey, NO_MINDS, wakeWarning, type MindRun } from 
 const names = (id: string): string => ({ mara: "Mara", julian: "Julián" })[id] ?? id;
 
 describe("the minds the clock shows", () => {
+  it("does not broadcast a listener's version of a sentence as another action", () => {
+    expect(applyMindEvent(NO_MINDS, { kind: "heard", agent: "mara", text: "Where..." }, names)).toBe(NO_MINDS);
+  });
   it("keeps the wake's warning through the run's own notes, so a quiet inner mind says why", () => {
     const warning = wakeWarning([], ["Mara", "Julián"]);
     expect(warning).toBe("No chat model, so the inner parts of Mara, Julián stay quiet and they follow their rules. Set one up in Settings > Providers.");

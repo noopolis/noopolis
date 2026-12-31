@@ -7,7 +7,7 @@ import {
 } from "@noopolis/model";
 import { calendarPlace, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep, noteMindTyping } from "../../worlds/contract/index.ts";
 import type { TravelReceipt } from "../../simulation/live/index.ts";
-import { deedOf, noteDeed } from "./agent-lines.ts";
+import { noteMindLine, type LineEvent } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
 import { clearCognition, isCognition, isHomeAction, noteCognition } from "./mind-cognition.ts";
 import { noteMessage } from "./org-chat.ts";
@@ -33,17 +33,16 @@ export interface MindLineTrace {
   pushes: { part: string; text: string }[]; winner: string; note?: string; turnedDown: { text: string; why: string }[];
 }
 
-export interface MindEvent {
-  kind: "act" | "voice" | "say" | "state" | "council" | "inner";
+export interface MindEvent extends LineEvent {
+  kind: "act" | "voice" | "say" | "heard" | "state" | "council" | "inner";
   council?: MindCouncil; step?: InnerStepEvent;
   go?: { act_id: string; to?: string; action?: "go" | "board" | "leave"; line?: string };
-  time?: string; agent?: string; text?: string; reason?: string;
-  where?: string; spot?: string; verb?: string; body?: string; beat?: number; phase?: "running" | "idle"; note?: string;
+  reason?: string; spot?: string; verb?: string; phase?: "running" | "idle"; note?: string;
 }
 
 export interface MindHistory {
   // dir: said or heard; to: who it was said to; time: when, on the clock; why: what the speaker saw when it chose to.
-  messages: { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string; why?: string }[];
+  messages: { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string; why?: string; perception?: "partial" | "gist" }[];
   contacts: string[];
   // Its AI turns, newest first: what it saw, what it chose and what it said on the way.
   decisions?: { beat: number; time: string; saw: string; chose: string; said: string[] }[];
@@ -152,19 +151,17 @@ export function mindWorker(projectId: string): Worker {
         return;
       }
       if (data.kind === "message") { if (isMessage(data)) noteMessage(projectId, { room: data.room, agent: data.agent, text: data.text, tick: data.tick, time: data.time, spot: data.spot }); return; }
-      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council" && data.kind !== "inner") return;
-      const event = data as MindEvent, tick = frames.get(projectId)?.tick;
+      if (data.kind !== "heard" && data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council" && data.kind !== "inner") return;
+      const event = data as MindEvent, tick = event.tick ?? frames.get(projectId)?.tick;
       if (event.kind === "inner" && event.agent && event.step && event.beat !== undefined) noteInnerStep(projectId, event.agent, event.beat, event.step, tick);
       if (event.kind === "council" && event.council) noteInnerCouncil(projectId, event.council, tick);
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if ((event.kind === "voice" || event.kind === "say") && event.agent && event.text) {
         window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
-        noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where, frames.get(projectId)?.tick, event.beat);
       }
+      noteMindLine(projectId, event, tick, frames.get(projectId)?.time);
       const sale = event.kind === "act" && event.agent && event.text ? saleNote(event.text) : undefined;
       if (sale && event.agent) noteInWorld(event.agent, sale);
-      const deed = event.kind === "act" && event.agent && event.text ? deedOf(event.text, !!event.go) : null;
-      if (deed && event.agent && event.text) noteDeed(projectId, event.agent, deed, event.text, event.time, undefined, frames.get(projectId)?.tick);
       for (const listener of listeners) listener(projectId, event);
     });
     workers.set(projectId, worker);

@@ -1,15 +1,35 @@
-// What the agents' minds said and decided in this browser's runs, newest last: each agent's lines (narrator voice and
-// LLM speech) and acts (where it went, what it used or read, when it waited), and the conversations its lines were in.
+// Each listener keeps their own conversation. Preserve what reached them, even if a
+// speaker later leaves, and do not turn every other line at that address into a memory.
 import { putRunValue, savedRunValue } from "../../simulation/live/index.ts";
 import { replayTick } from "./replay-tick.ts";
 
-export type MindDeed = "said" | "went" | "used" | "read" | "waited" | "did";
-/** `beat`: the mind run's beat a line was said on, which finds what was behind it. */
-export interface SaidLine { id: number; tick: number; agent: string; deed: MindDeed; text: string; time?: string | undefined; where?: string | undefined; beat?: number | undefined }
+export type MindDeed = "said" | "heard" | "narrated" | "went" | "used" | "read" | "waited" | "did";
+type Evidence = { body?: "mechanical" | "llm"; heard?: { as: string; band: string } };
+/** An agent on a heard line is the listener. Only the perceived voice is available to them. */
+export interface SaidLine extends Evidence {
+  id: number; tick: number; agent: string; deed: MindDeed; text: string; time?: string | undefined; where?: string | undefined; beat?: number | undefined;
+}
+export interface LineEvent {
+  kind: string; agent?: string; text?: string; time?: string; where?: string; beat?: number;
+  body?: string; as?: string; band?: string; tick?: number; go?: unknown;
+}
 
-const KEPT = 24, TALK_KEPT = 120;
+export function noteMindLine(projectId: string, event: LineEvent, tick = 0, time?: string): void {
+  const { kind, agent, text, body } = event;
+  if (!agent || !text) return;
+  const at = { tick: event.tick ?? tick, time: event.time ?? time };
+  if (kind === "heard" && event.as && event.band) {
+    noteDeed(projectId, agent, "heard", text, { ...at, heard: { as: event.as, band: event.band } });
+  } else if (kind === "voice" || kind === "say") {
+    noteDeed(projectId, agent, kind === "say" ? "said" : "narrated", text, { ...at, where: event.where, beat: event.beat });
+  } else if (kind === "act") {
+    const deed = deedOf(text, !!event.go);
+    if (deed) noteDeed(projectId, agent, deed, text, { ...at, ...(body === "llm" || body === "mechanical" ? { body } : {}) });
+  }
+}
+
+const KEPT = 24;
 const deeds = new Map<string, SaidLine[]>();
-const talk = new Map<string, SaidLine[]>();
 const listeners = new Set<() => void>();
 let next = 1, opened: { agent: string; text: string } | null = null, listening = false;
 const key = (projectId: string, agent: string): string => projectId + "\n" + agent;
@@ -45,25 +65,22 @@ const keep = (lines: SaidLine[], line: SaidLine, kept: number): SaidLine[] => {
 };
 
 /** Notes something an agent said or did in a society's run. */
-export function noteDeed(projectId: string, agent: string, deed: MindDeed, text: string, time?: string, where?: string, tick = 0, beat?: number): void {
+export function noteDeed(projectId: string, agent: string, deed: MindDeed, text: string,
+  evidence: Evidence & Pick<SaidLine, "time" | "where" | "beat"> & { tick?: number } = {}): void {
   listen();
-  const line: SaidLine = { id: next++, tick, agent, deed, text, ...(time && { time }), ...(where && { where }), ...(beat !== undefined && { beat }) };
+  const line: SaidLine = { id: next++, tick: 0, agent, deed, text, ...evidence };
   deeds.set(key(projectId, agent), keep(deeds.get(key(projectId, agent)) ?? [], line, 256));
-  if (deed === "said") talk.set(projectId, keep(talk.get(projectId) ?? [], line, TALK_KEPT));
   void putRunValue("mindFeed", [projectId, agent], deeds.get(key(projectId, agent))).catch(() => {});
-  if (deed === "said") void putRunValue("mindFeed", [projectId, "talk", "lines"], talk.get(projectId)).catch(() => {});
   changed();
 }
 
 export async function restoreDeeds(project: string, ids: string[]): Promise<void> {
-  const restore = async (target: Map<string, SaidLine[]>, name: string, key: string[]): Promise<void> => {
-    const rows = await savedRunValue<SaidLine[]>("mindFeed", key);
+  await Promise.all(ids.map(async agent => {
+    const rows = await savedRunValue<SaidLine[]>("mindFeed", [project, agent]);
     if (!rows) return;
-    target.set(name, rows);
+    deeds.set(key(project, agent), rows);
     for (const row of rows) next = Math.max(next, row.id + 1);
-  };
-  await Promise.all([restore(talk, project, [project, "talk", "lines"]),
-    ...ids.map(id => restore(deeds, key(project, id), [project, id]))]);
+  }));
   changed();
 }
 const atMoment = (project: string, lines: SaidLine[]): SaidLine[] => {
@@ -72,13 +89,12 @@ const atMoment = (project: string, lines: SaidLine[]): SaidLine[] => {
 };
 
 /** The agent's recent lines and decisions, oldest first. */
-export const recentDeeds = (projectId: string, agent: string): readonly SaidLine[] => atMoment(projectId, deeds.get(key(projectId, agent)) ?? []).slice(-KEPT);
+export const recentDeeds = (projectId: string, agent: string): readonly SaidLine[] => atMoment(projectId, deeds.get(key(projectId, agent)) ?? []).filter(line => line.deed !== "heard").slice(-KEPT);
 
-/** The conversations the agent's lines were in, oldest first: its own lines and what others said where it spoke. */
+/** Older saves retain the speaker's own lines. Missing listener evidence cannot be reconstructed from a place. */
 export function conversation(projectId: string, agent: string): readonly SaidLine[] {
-  const lines = atMoment(projectId, talk.get(projectId) ?? []);
-  const places = new Set(lines.filter((line) => line.agent === agent && line.where).map((line) => line.where));
-  return lines.filter((line) => line.agent === agent || (line.where && places.has(line.where))).slice(-KEPT);
+  return atMoment(projectId, deeds.get(key(projectId, agent)) ?? [])
+    .filter(line => line.deed === "said" || line.deed === "heard" || line.deed === "narrated").slice(-KEPT);
 }
 
 /** The line a clicked speech bubble showed, while its speaker's profile should open at it. */

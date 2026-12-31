@@ -33,7 +33,16 @@ test("a line shows for its speaker and its listener, with direction, time and wh
   assert.deepEqual(jan.messages[0], { from: "marie", text: "Morning, Jan!", room: "heard:cafe", dir: "heard", time: "09:00", why: "You are at the cafe. Jan is here." });
   assert.deepEqual(jan.contacts, ["marie"]);
   // A line said outside an AI turn carries no why, and a gist is marked as one.
-  assert.deepEqual(marie.messages[1], { from: "jan", text: "(a greeting)", room: "heard:cafe", dir: "heard", time: "09:15" });
+  assert.deepEqual(marie.messages[1], { from: "jan", text: "(a greeting)", room: "heard:cafe", dir: "heard", time: "09:15", perception: "gist" });
+});
+
+test("an unrecognized voice supplies no identity, private prompt or new contact", () => {
+  const talk = talkFromRecord([
+    ...record.slice(0, 2),
+    at("09:00", "heard", { agent: "pat", line: "l1", band: "partial", as: "someone", unidentified: true, text: "Morning…" }),
+  ], "pat");
+  assert.deepEqual(talk.messages, [{ from: "", text: "Morning…", room: "heard:cafe", dir: "heard", time: "09:00", perception: "partial" }]);
+  assert.deepEqual(talk.contacts, []);
 });
 
 test("an AI turn becomes a decision with what the person saw, chose and said", () => {

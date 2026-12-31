@@ -96,12 +96,13 @@ it("makes the exact same words available to the read tool, memory, observer and 
 });
 
 it("loses the unheard tail in both sorts of memory and in the record when the listener leaves", () => {
-  const { view, world, where } = setup();
+  const { view, world, where, delivered } = setup();
   view.simTimeSec = 300;
   const notes: string[] = [];
   const { heardDetails } = world.speak("lucia", sentence, "normal", "diego");
   world.speech.dialogue("lucia", sentence, heardDetails, (id, line) => { if (id === "diego") notes.push(line); });
   world.speech.whenHeard(heardDetails, h => { if (h.agent === "diego") notes.push(h.text); });
+  expect(delivered).toEqual([]);
   view.simTimeSec += 2;
   where.diego = { moving: true, to: "shop" };
   world.clock(2);
@@ -109,6 +110,8 @@ it("loses the unheard tail in both sorts of memory and in the record when the li
   world.clock(14);
   const receipt = world.of("diego").heard;
   expect(receipt).toMatchObject([{ band: "partial", text: expect.stringMatching(/^My mother .* \.\.\.$/) }]);
+  expect(delivered.filter(d => d.agent === "diego")).toMatchObject([{ band: "partial", text: receipt[0]?.text }]);
+  expect(delivered.filter(d => d.agent === "alma")).toMatchObject([{ band: "clear", text: sentence }]);
   expect(notes).toHaveLength(2);
   const rows = world.record.filter(e => e.agent === "diego" && e.kind === "heard");
   expect(rows).toMatchObject([{ interrupted: true, text: receipt[0]?.text }]);

@@ -3,7 +3,7 @@ import { channelTargets } from "./society-channels.ts";
 import { tillNotices } from "./society-counter-memory.ts";
 import { observedView, type WorldObservation } from "./society-observation.ts";
 import { staleSpeech } from "./society-walking-party.ts";
-import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type ApplausePlace, type AttachedBundle, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec } from "@noopolis/model";
+import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type ApplausePlace, type AttachedBundle, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec } from "@noopolis/model";
 import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts } from "./society-bodies.ts";
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -12,7 +12,7 @@ import { modelSource, roomWindow, type LocalAsk, type ModelSource } from "./soci
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { runRooms } from "./society-networks.ts";
-import type { InnerStep } from "./society-talk.ts";
+import type { SocietyEvent } from "./society-events.ts";
 import { spokenLine } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";
@@ -24,10 +24,10 @@ import type { MindConfigInput } from "./society-mind-config.ts";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
-import { observeTaskEnd, type HomeActionEvent } from "./society-tasks.ts";
+import { observeTaskEnd } from "./society-tasks.ts";
 import { decisionReceipt, logWake, sensedSituation } from "./society-turn-evidence.ts";
-import { hasPhone, textComposer, type TextObserver, type TypingEvent } from "./society-phone.ts";
-import { verbTools, type SaidManner } from "./society-verbs.ts";
+import { hasPhone, textComposer, type TextObserver } from "./society-phone.ts";
+import { verbTools } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
 import { modelCalls, type ModelCallWho } from "./society-model-calls.ts";
@@ -39,19 +39,7 @@ import { restoreWallets } from "./society-wallets.ts";
 import { liveMoney } from "./branch-live-money.ts";
 import { trackHoldings } from "./society-loadout.ts";
 import type { Transit } from "./society-transit.ts";
-export type SocietyEvent =
-  | HomeActionEvent | TypingEvent
-  | { kind: "cognition"; agent: string; time: string; tick: number; entry: CognitionFeedEntry }
-  | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
-  | { kind: "voice"; agent: string; text: string; beat: number; time: string }
-  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number; time: string; verb?: SaidManner["verb"]; spot?: string; reason?: string }
-  | { kind: "state"; phase: "running" | "idle"; note: string; agent?: string }
-  | { kind: "message"; room: string; agent: string; text: string; tick: number; time: string; spot?: string }
-  | { kind: "council"; agent: string; council: Council }
-  | { kind: "inner"; agent: string; beat: number; step: InnerStep }
-  | { kind: "worn"; agent: string; tick: number; clothes: Clothes }
-  | { kind: "spot"; agent: string; place: string; room: string }
-  | { kind: "sleep"; agent: string; asleep: boolean; place?: string };
+export type { SocietyEvent } from "./society-events.ts";
 export interface SocietyOptions {
   agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; savedProject?: string; marks?: SeedMarks;
   places: (MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string })[];
@@ -113,7 +101,13 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     onSleep: (agent, asleep, place) => { if (!stopped) post({ kind: "sleep", agent, asleep, ...(place && { place }) }); },
     onWake: (id, why) => { wakeAgent(id, why); }, onFailed: (error) => state(scrub(error)),
   });
-  const world = createWorld({ seed: options.seed, shelf: cognition.shelf, onSpot, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
+  const world = createWorld({
+    seed: options.seed, shelf: cognition.shelf, onSpot, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages,
+    wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse,
+    onHeard: ({ agent, speaker, who, band, text }) => {
+      if (!stopped) post({ kind: "heard", agent, as: speaker ?? who, band, text, time: view.time, ...(view.tick !== undefined && { tick: view.tick }) });
+    },
+  });
   const autonomy = createAutonomy({ mind, world, view, transport, networks, agents, seed: options.seed, startDate: options.startDate, track: flight.track,
     onTaskEnd: observeTaskEnd(world, post, onCognition, cognition.onUse, cognition.finishPantry, cognition.inspectPantry) });
   autonomyRef.current = autonomy;

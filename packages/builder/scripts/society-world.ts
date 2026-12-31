@@ -34,12 +34,12 @@ export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine, W
 import type { AgentState, HeardLine, HeldThing, Left, Making, Offer, WorldEntry } from "./society-world-types.ts";
 
 export type { HeardDetail } from "./society-speech-delivery.ts";
-
 export interface WorldOptions {
   shelf?: (id: string) => import("./society-pantry.ts").PantryShelf | undefined;
   seed: string; agents: readonly AgentMindSpec[]; places: readonly WorldPlace[]; view: WorldView;
   wake: (agentId: string, why: string) => void;
   packages?: readonly string[]; clothing?: DressRules | undefined;
+  onHeard?: (heard: HeardDetail) => void;
   onSpot?: (agent: string, place: string, room: string) => void;
   isAsleep?: (id: string) => boolean | undefined;
   onArouse?: (agentId: string, stimulus: string, strength: number) => boolean;
@@ -92,7 +92,7 @@ export function createWorld(options: WorldOptions) {
   };
   const { passingNear, walkWith } = walkingParty(view, id => resolvePassingMap(options.agents, view).get(id));
   const { log, submitted } = worldLog(record, view);
-  const speech = speechDelivery(view, log, options.wake);
+  const speech = speechDelivery(view, log, options.wake, options.onHeard);
   const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
   const transit = () => view.transit ?? NO_TRANSIT;

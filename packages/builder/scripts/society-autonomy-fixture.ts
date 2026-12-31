@@ -27,10 +27,11 @@ export function setup(items?: AgentMindSpec["items"], shelf?: import("./society-
   if (child) child.parents = [{ id: "lucia", title: "mother" }, { id: "diego", title: "father" }];
   if (items && agents[0]) agents[0].items = items;
   const places = [worldPlace({ id: "flat", name: "Vega Flat", kind: "home" }), worldPlace({ id: "shop", name: "Día", kind: "shop" })];
-  const wakes: string[] = [];
+  const wakes: string[] = [], delivered: import("./society-world.ts").HeardDetail[] = [];
   const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
   const world = createWorld({
     seed: "auto-test", agents, places, view, ...(shelf && { shelf }),
+    onHeard: detail => delivered.push(detail),
     wake: (id, why) => { wakes.push(id + ":" + why); autonomyRef.current?.wake(id, why, 1); },
   });
   const rooms = new Map<string, MoltnetMessage[]>();
@@ -41,5 +42,5 @@ export function setup(items?: AgentMindSpec["items"], shelf?: import("./society-
   autonomyRef.current = autonomy;
   world.settle(new Map());
   wakes.length = 0;
-  return { clock, where, view, agents, world, autonomy, wakes, rooms };
+  return { clock, where, view, agents, world, autonomy, wakes, rooms, delivered };
 }

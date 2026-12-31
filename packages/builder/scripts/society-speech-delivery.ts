@@ -96,7 +96,7 @@ function heardPrefix(line: HeardLine, now: number, end: number): HeardLine | und
 /** Keep pending lines outside the agent's history and memory. A listener can still react to
  * other events. The detail returned to the caller identifies that particular pending receipt. */
 export function speechDelivery(view: WorldView, log: (kind: string, fields: Record<string, unknown>) => void,
-  wake: (id: string, why: string) => void) {
+  wake: (id: string, why: string) => void, onHeard?: Remember) {
   const pending = new Map<HeardDetail, Waiting>();
   let last = -Infinity;
   function deliver(item: Waiting, now: number) {
@@ -109,8 +109,9 @@ export function speechDelivery(view: WorldView, log: (kind: string, fields: Reco
     else if (item.additional) line.called = true;
     listener.heard.push(line);
     if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-    log("heard", { agent: id, line: line.line, band: line.band, text: line.text, as: line.speaker ?? line.who,
+    log("heard", { agent: id, line: line.line, band: line.band, text: line.text, as: line.speaker ?? line.who, ...(!line.speaker && { unidentified: true }),
       called: line.called, ...(line.toward && { toward: line.toward.id, towardName: line.toward.name }), ...(voiceOnly && { voiceOnly }), ...(now < end && { interrupted: true }) });
+    onHeard?.(detailOf(id, line));
     for (const remember of item.memories) remember(detailOf(id, line));
     if (now < end) {
       if (line.called) wake(id, "called");

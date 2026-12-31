@@ -30,7 +30,7 @@ const quote = (text: string | undefined): string => "“" + (text ?? "") + "”"
 
 /** The run after one event from the mind worker; `name` turns an agent id into its name. */
 export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string) => string, tick?: number): MindRun {
-  if (event.kind === "inner") return run;
+  if (event.kind === "inner" || event.kind === "heard") return run;
   if (event.kind === "state") {
     const phase = event.phase === "idle" ? "idle" : "running";
     let thinking = run.thinking;
