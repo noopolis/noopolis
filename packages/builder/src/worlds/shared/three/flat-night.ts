@@ -29,13 +29,13 @@ export function looseJewels(mesh: FaceMesh, m: ResidentMetrics): number[] {
 /** Takes the jewellery off and lays a backpack or a hood flat into the mattress. */
 export const nightVertex = (m: ResidentMetrics): string => `if(inBed>.5){
           if(position.w<.5 && kind()==0 && min(lid.x,min(lid.y,lid.z))>.99) p=vec3(0.,p.y,0.);
-          if((j.x>=1 && j.x<=6) || j.x==30) p.z=max(p.z,${num(-.095 * m.ratio)});
+          if((j.x>=1 && j.x<=6) || j.x==30) p.z=max(p.z,.1*p.z+${num(-.0855 * m.ratio)}); // still in its order, or the shirt shows through long hair
         }`;
 
 /** What a place of the body shows at night, in plain numbers: `shirt`, and of the rest `flesh` (the shadow under a chin that is
  *  marked as cloth) and `bare` (the chest, drawn soft: a chain or its shadow is painted on it). Takes the place `x y z`, how much it
  *  is marked as `skin`, `hair` or `woven`, blue and green over red `blue` `green` and its `light`, the same of
- *  the `cheek`, and the skin around it `around`. */
+ *  the `cheek`, the skin around it `around`, and `flap` where it stands off the neck (flat-collar.ts). */
 export function nightRule(m: ResidentMetrics): string {
   const { hollow } = throatOf(m), r = m.ratio;
   return `
@@ -44,17 +44,20 @@ export function nightRule(m: ResidentMetrics): string {
     float gap=smoothstep(.2,.55,1.-min(1.,skin+hair)),cold=blue/cheekBlue;
     float beside=max(step(z,0.),step(${num(.053 * r)},abs(x)));
     // The inside of a collar is often not marked at all: deep red, or much colder than skin.
-    float lining=gap*beside*max(step(y,${num(hollow + .1 * r)})*(1.-smoothstep(.18,.24,green)),step(y,${num(hollow + .055 * r)})*smoothstep(1.8,2.2,cold));
+    float lining=gap*beside*max(step(y,${num(hollow + .1 * r)})*(1.-smoothstep(.18,.24,green)),step(y,${num(hollow + .055 * r)}+max(${num(.015 * r)}*step(.2,flap),${num(.035 * r)}*step(z,${num(-.03 * r)})))*smoothstep(1.8,2.2,cold));
     float shirt=y>${num(hollow)} ? max(lining,min(gap,smoothstep(.08,.3,woven))) : gap;
+    // On a face a small spot marked as cloth is skin: lips, the shadow of a jaw.
+    shirt*=1.-step(${num(hollow + .04 * r)},y)*step(0.,z)*(1.-step(.2,flap))*smoothstep(.5,.65,around)*(1.-step(.9,woven)*step(.05,abs(x)));
     float flesh=0.;
     if(y>${num(hollow)} && abs(x)<${num(.05 * r)} && z>0.) flesh=shirt*(1.-smoothstep(.302,.375,blue));
     shirt-=flesh;
-    // A dark vest and the inside of its collar can be marked as skin. They are darker and colder than the cheek. A beard is too,
-    // but it stays over the throat; dark skin has no such contrast.
-    float vest=0.;
-    if(y<${num(hollow)}) vest=1.-smoothstep(.5,.62,light/cheek);
-    else if(y<${num(hollow + .055 * r)} && abs(x)>${num(.053 * r)}) vest=1.-smoothstep(.62,.78,light/cheek);
-    vest*=(1.-hair)*smoothstep(1.06,1.18,cold)*(1.-smoothstep(1.6,1.9,cold))*smoothstep(.13,.18,cheek);
+    // A dark vest and the edge of its collar can be marked as skin. It is darker and colder than the cheek; dark skin has no such contrast.
+    float vest=max(step(y,${num(hollow)}),step(y,${num(hollow + .055 * r)})*step(.1,flap))*(1.-smoothstep(.5,.62,light/cheek))*(1.-hair)*smoothstep(1.06,1.18,cold)*(1.-smoothstep(1.6,1.9,cold))*smoothstep(.13,.18,cheek);
+    // A collar is cloth whatever its colour, and so is a small spot of skin in the middle of cloth.
+    float collar=smoothstep(.2,.4,flap)*(1.-hair)*(1.-smoothstep(${num(hollow + .07 * r)},${num(hollow + .075 * r)},y))*max(beside,step(y,${num(hollow + .03 * r)}));
+    collar*=1.-skin*step(z,${num(-.03 * r)})*step(${num(hollow + .03 * r)},y); // the hairline stands off the nape too
+    collar=max(collar,(1.-smoothstep(.35,.5,around))*chest*step(y,${num(hollow)}));
+    vest=max(vest,collar); flesh*=1.-collar;
     float bare=smoothstep(.72,.9,around)*(1.-smoothstep(${num(hollow - .004)},${num(hollow + .012)},y))*chest*(1.-vest);
     shirt=max(shirt,vest);
     shirt*=1.-bare;
@@ -74,6 +77,7 @@ export const nightFragment = (m: ResidentMetrics, cloth: string): string => `
     vec3 own=toLinear(textureLod(picture,vStrand.xy,max(0.,lod)).rgb);
     vec4 soft=textureLod(picture,vStrand.xy,log2(float(textureSize(picture,0).x))-5.9);
     float x=local.x,y=local.y,z=local.z,hair=w.x,woven=max(w.y,w.z),around=soft.a;
+    float flap=1.-dot(vStrand.zw,vStrand.xy)/max(1e-6,dot(vStrand.xy,vStrand.xy)); // lidPicture draws zw to 0 there
     vec3 tone=skinTone(x)/vInk[0];
     float blue=own.b/max(own.r,1e-4),green=own.g/max(own.r,1e-4),light=dot(own,luma),cheek=max(1e-4,dot(tone,luma)),cheekBlue=max(.01,tone.b/max(tone.r,1e-4));${nightRule(m)}
     float knit=.017*cos(321.*x+y*13.)*(1.-smoothstep(.002,.009,fwidth(x)));

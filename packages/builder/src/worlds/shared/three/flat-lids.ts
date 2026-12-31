@@ -2,6 +2,7 @@
 // the body's own skin from above the upper lashes, drawn down over the eye to the lower edge, as a real lid does it.
 import { BufferAttribute, type BufferGeometry } from "three";
 import { piecesOf, type FaceMesh } from "./flat-pieces.ts";
+import { overNeck } from "./flat-collar.ts";
 import { looseJewels } from "./flat-night.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 
@@ -91,6 +92,7 @@ export function lidPicture(mesh: FaceMesh, m: ResidentMetrics): { opening: EyeOp
     look(y > c.up ? y : Math.max(c.clean, c.up - (c.up - y) * (c.up - c.clean) / Math.max(1e-6, c.up - c.edge)), 0);
     look(y < c.down ? y : Math.min(c.bare, c.down + (y - c.down) * (c.bare - c.down) / Math.max(1e-6, c.edge - c.down)), 2);
   }
+  for (const i of overNeck(mesh, m)) out.fill(0, i * 4 + 2, i * 4 + 4);
   // Marked: goes away with the open lid (lashes), or for the night (jewellery).
   for (const i of [...upperLashes(mesh, opening), ...looseJewels(mesh, m)]) out.fill(1, i * 4, i * 4 + 4);
   return { opening, uv: out };
@@ -161,6 +163,17 @@ export const toneDeclare = (o: EyeOpening): string => `vec3 skinTone(float x){
   }
 `;
 
+/** In plain numbers, for a place `y` (radii, with the curves `up` `edge` `down` over it) `beside` the middle of a shut eye:
+ *  `clean`, how much a place this `dark` (its light over that of the skin) takes the tone of the skin, since painted make-up and the
+ *  shadow of the open lid would stay as a dark rim; and `ink`, what the line of lashes leaves of the light. */
+export const lidRule = (o: EyeOpening): string => `
+    // The area is a rounded box, so that it reaches the corners of the eye and stays under the brow.
+    float wide=beside/1.6,tall=(y-.5*(up+down))/(.5*(up-down)+.32);
+    float clean=(1.-smoothstep(.8,1.,sqrt(sqrt(wide*wide*wide*wide+tall*tall*tall*tall))))*(1.-smoothstep(.6,.95,dark));
+    float off=abs(y-edge)*${num(o.r * 1000)},thin=max(0.,1.-beside*beside);
+    float lash=(1.-smoothstep(.1+.2*thin,.3+.55*thin+blur,off))*(1.-smoothstep(.8,1.,abs(beside)))/(1.+.6*blur);
+    float ink=1.-.85*lash;`;
+
 /** The skin of a shut lid in `c`, with one line of lashes at its lower edge and a soft fold above. */
 export const lidFragment = (o: EyeOpening): string => `
   vec2 lidX=dFdx(vStrand.xy)*vec2(textureSize(picture,0)),lidY=dFdy(vStrand.xy)*vec2(textureSize(picture,0));
@@ -170,19 +183,14 @@ export const lidFragment = (o: EyeOpening): string => `
     float cover=min(min(1.-smoothstep(k.x-.06,k.x+.02,e.y),smoothstep(k.z-.02,k.z+.06,e.y)),1.-smoothstep(.93,1.,abs(beside)));
     if(vKind==4) cover=1.;
     vec3 tone=skinTone(local.x);
-    // Painted make-up and the shadow of the open lid would stay as a dark rim: around the lid it takes the tone of the skin.
-    // The area is a rounded box, so that it reaches the corners of the eye and stays under the brow.
-    vec2 box=vec2(beside/1.6,(e.y-.5*(k.x+k.z))/(.5*(k.x-k.z)+.32)); box*=box;
-    float far=sqrt(length(box));
     const vec3 light=vec3(.3,.6,.1);
-    c=mix(c,tone*.9,(1.-smoothstep(.8,1.,far))*(1.-smoothstep(.6,.95,dot(c,light)/max(1e-4,dot(tone,light)))));
+    float y=e.y,up=k.x,edge=k.y,down=k.z,blur=.5*lidWide,dark=dot(c,light)/max(1e-4,dot(tone,light));${lidRule(o)}
+    c=mix(c,tone*.9,clean);
     if(cover>0.){
       float lod=max(1.3,.5*log2(max(1e-6,max(dot(lidX,lidX),dot(lidY,lidY)))));
       vec3 lid=mix(toLinear(textureLod(picture,e.y>=k.y ? vStrand.xy : vStrand.zw,lod).rgb)*vInk[0],tone*.92,.8);
-      float off=abs(e.y-k.y)*${num(o.r * 1000)},thin=max(0.,1.-beside*beside),blur=.5*lidWide;
-      float lash=(1.-smoothstep(.1+.2*thin,.3+.55*thin+blur,off))*(1.-smoothstep(.8,1.,abs(beside)))/(1.+.6*blur);
       float fold=(e.y-mix(k.y,k.x,.78))/.06;
-      lid*=(1.-.85*lash)*(1.-.05*exp(-fold*fold)*(1.-smoothstep(.6,1.,abs(beside))));
+      lid*=ink*(1.-.05*exp(-fold*fold)*(1.-smoothstep(.6,1.,abs(beside))));
       N=normalize(mix(N,normalize(vNormal),cover));
       c=mix(c,lid,cover);
       skin=max(skin,cover); // no part of the hair any more

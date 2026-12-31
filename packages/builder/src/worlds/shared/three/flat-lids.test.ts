@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { BufferAttribute, BufferGeometry, Mesh, RawShaderMaterial } from "three";
 import { clothes } from "./flat-apparel.ts";
-import { lidCurves, lidLift, lidPicture, upperLashes } from "./flat-lids.ts";
+import { lidCurves, lidLift, lidPicture, lidRule, upperLashes } from "./flat-lids.ts";
 import { faceOf, runRule } from "./flat-rule-test-support.ts";
 import { fileOf, nearChild, withChildren } from "./library/child.ts";
 import { loadPeopleFile } from "./library/files-node.ts";
@@ -53,6 +53,19 @@ test("the shut lids of every library body show its own clean skin, one low line 
     }
     assert.ok(over > 20 && pushed > 10, `${id}: ${over} corners in the opening, ${pushed} moved`);
 
+    // One dark line of lashes at the lower edge, thinner than 2 mm, on clear skin; and no painted make-up around the lid.
+    const paint = runRule(lidRule(o), ["beside", "y", "up", "edge", "down", "dark", "blur"], ["clean", "ink"]);
+    const at = (beside: number, more: number, dark = 1) => { const k = lidCurves(o, o.mid + beside * (o.half + .2)); return paint(beside, k.edge + more, k.up, k.edge, k.down, dark, .05); };
+    for (const beside of [-.7, -.4, 0, .4, .7]) {
+      assert.ok(at(beside, 0).ink < .3, `${id}: no line of lashes at ${beside}`);
+      for (const side of [-1, 1]) assert.ok(at(beside, side * .001 / o.r).ink > .95, `${id}: a wide smear of lashes at ${beside}`);
+    }
+    for (const beside of [-1.2, -.6, 0, .6, 1.2]) for (const more of [-.1, 0, Math.abs(beside) > 1 ? .1 : .3]) {
+      assert.ok(at(beside, more, .5).clean > .9, `${id}: dark make-up stays at ${beside}, ${more}`);
+      assert.equal(at(beside, more, 1).clean, 0, `${id}: clean skin is painted over`);
+    }
+    assert.equal(at(0, middle.up - middle.edge + .5, .5).clean, 0, `${id}: the brow is wiped`);
+
     // The hairs of the open upper lid go away with it, whole and on both eyes; the fringe and the glasses stay.
     const hairs = upperLashes(face, o), left = hairs.filter((i) => face.places[i * 3]! > 0).length;
     if (process.env.LIDS) console.log(id, hairs.length, left);
@@ -71,6 +84,7 @@ test("the shut lids of every library body show its own clean skin, one low line 
     assert.equal(g.getAttribute("lid")?.count, raw.places.length / 4, id);
     for (const part of ["shutLid(j.x,p,n);", "body(p,n,j,weights,P,N)", "vStrand=lid;", "if(lid.x>.99 && lid.y>.99) p=vec3(0.,"]) assert.ok(material.vertexShader.includes(part), `${id}: ${part}`);
     assert.ok(material.fragmentShader.includes("if(eyelids>.5 && (vKind==0 || vKind==4)") && material.fragmentShader.includes("if(vKind==4) cover=1.;") && material.fragmentShader.includes("c=mix(c,lid,cover);"), id);
+    for (const part of [lidRule(o), "c=mix(c,tone*.9,clean);", "lid*=ink*("]) assert.ok(material.fragmentShader.includes(part), `${id}: the shader draws by the same rule`);
     // Hair that takes the place of a cap must leave the lids alone: painted lashes count as hair in the picture.
     assert.ok(material.fragmentShader.includes("skin=max(skin,cover);"), id);
     g.dispose(); material.dispose();
