@@ -1,3 +1,4 @@
+import { itemKey } from "./request-language.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { transferEvidence } from "./interaction-continuity.ts";
@@ -10,6 +11,21 @@ export function handoffPhrase(text: string) {
   if (/^here(?:[.,!?;:]|$)/iu.test(words)) return "here";
   if (/^(?:(?:can|could|will|would) you )?(?:please )?(?:pass|hand) (?:me )?(?:one|it|this|that)(?: over| here| to me)?(?:,? please)?(?:[.,!?;:]|$)/iu.test(words))
     return "request";
+}
+
+// This is a lexical cross-check. A named item can be on a counter or
+// bought at a till with no person-to-person transfer at all.
+export function presentedWord(text: string) {
+  const phrase = /^here(?:['’]s| is| are) ([^.,!?:;—]+)(?=[.,!:;—]|$)/iu.exec(text.trim().normalize("NFC").replace(/\s+/gu, " "))?.[1];
+  if (!phrase) return;
+  const nounPhrase = phrase.trim().split(/ (?:if|unless) /iu, 1)[0] ?? "";
+  const words = nounPhrase.replace(/ for (?:you|me|us|them|\p{Lu}[\p{L}'’-]*)$/u, "").replace(/ too$/iu, "").split(" ");
+  const last = words.pop();
+  if (!last || words.length > 4 || !words.every(w =>
+    /^(?:the|a|an|some|my|our|your|whole|fresh|hot|cold|colou?red|drawing|shopping|cloth|paper|plastic|\p{L}+['’]s|\d+)$/iu.test(w)
+    || /^\p{Lu}[\p{L}\d-]*$/u.test(w))) return;
+  if (/^(?:pencils?|pens?|markers?|books?|notebooks?|keys?|bags?|totes?|masks?|cups?|mugs?|plates?|glasses|forks?|spoons?|towels?|phones?|chargers?|bottles?|water|milk|coffee|tea|bread|butter|salt|sugar|rice|flour|eggs?|yerba|mate|noodles|cheese|apples?|oranges?)$/iu.test(last))
+    return last.toLowerCase();
 }
 
 const includes = (s: SpeechEvent, person: string) => s.to === person || s.called?.includes(person) || (!s.to && !s.called?.length);
@@ -72,5 +88,15 @@ export function handoffContext(trace: BehaviorTrace, transfers: Transfers) {
         firstReturnSec: reply ? reply.t - s.t : null, firstOfferSec: offer ? offer.t - s.t : null,
         pickupSec: offer?.pickup && offer.pickup.t < until ? offer.pickup.t - s.t : null } };
   });
-  return { nearSec: near, offers: contexts, mentions };
+  const presentations = speech.flatMap(s => {
+    const item = presentedWord(s.text);
+    if (!item) return [];
+    const sameTime = offers.filter(o => o.agent === s.agent && o.place && o.place === s.place && o.t === s.t
+      && o.to && o.to !== s.agent && (!s.to || s.to === o.to) && (!s.called?.length || s.called.includes(o.to)));
+    return [{ agent: s.agent, line: s.line ?? null, clock: s.clock, t: s.t, place: s.place, item,
+      offers: sameTime.map(o => ({ seq: o.seq, to: o.to, item: o.item, status: o.status, pickup: o.pickup,
+        labelIncludesWord: o.item.normalize("NFC").split(/[^\p{L}\p{N}]+/u).some(w => itemKey(w) === itemKey(item)),
+        order: before(o, s) ? "before" : before(s, o) ? "after" : "unknown" })) }];
+  });
+  return { nearSec: near, offers: contexts, mentions, presentations };
 }

@@ -117,6 +117,7 @@ Give `first.txt` and `second.txt` to different readers. Keep the key private. As
 - [Local model study](interaction-local.md) gives a reproducible export, structured action settings, a six-minute inspection and checks suggested by blind readers.
 - [Later local comparisons](interaction-endpoint.md) separate the effects of activity and speech in blind review and track repeated wording across rooms.
 - [Ten-minute comparisons](interaction-holdout.md) separate the reserved scenes from development, with two local models, quiet intervals and recorded locations.
+- [Checking choices](interaction-controller.md) compares named items with physical offers and tests the payment choices visible to each person.
 - [Later audits](interaction-audit.md) cover device custody, text drafts, handoffs, memory and parallel household activity. A preferred performance can still contain impossible actions.
 
 Keep hard contradictions visible. Keep plausible oddities in the review queue. Add a failing example and an innocent counterexample for every new instrument, then test it on an unseen recording before making a broader claim.

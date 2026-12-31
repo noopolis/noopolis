@@ -1,4 +1,5 @@
 import { observerFrames, type FramePair } from "./observer-frames.ts";
+import { handoffTimeline } from "./handoff-timeline.ts";
 import { fixtureTimeline } from "./fixture-timeline.ts";
 import { continuitySummary } from "./continuity-summary.ts";
 import { timelinePair } from "./word-comparison.ts";
@@ -165,16 +166,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...c.sameSpeakerIntervals.filter(r => step === 1 && r.words >= 5 && r.untilNextSec <= 1 && r.untilNextSec >= 0)
       .map(r => pair(r, r.agent + " began speaking again " + r.untilNextSec + "s after starting " + r.words + " words")),
     ...fixtureTimeline(review.fixtures, step, pair),
-    ...review.handoffContext.offers.map(r => pair({ earlier: r.t, t: r.pickup?.t ?? r.t },
-      r.agent + " offered " + r.item + " to " + r.to + " · " + (r.pickup ? "taken in " + r.pickup.delaySec + "s" : r.status)
-      + " · " + r.words.length + " nearby spoken starts" + (r.fullWindow ? "" : " (partial window)"))),
-    ...review.handoffContext.mentions.filter(r => r.request || !r.adjacent.length).map(r => {
-      const delay = r.request?.pickupSec ?? r.request?.firstOfferSec ?? r.request?.firstReturnSec ?? 0;
-      return pair({ earlier: r.t, t: r.t + delay }, r.agent + " · " + r.cue + " wording · "
-        + (r.request ? "object unspecified" : "no nearby direct offer")
-        + (r.request?.firstReturnSec != null ? " · return phrase +" + r.request.firstReturnSec + "s" : "")
-        + (r.request?.firstOfferSec != null ? " · offer +" + r.request.firstOfferSec + "s" : ""));
-    }),
+    ...handoffTimeline(review.handoffContext, pair),
     ...audit.actions.immediateRetries.rows.map(r => pair(r, r.agent + " · " + (r.kind === "open offer" ? "already offered · retry refused" : "same balance checked again")
       + " · one recorded time · events " + r.first + " and " + r.next)),
     ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"

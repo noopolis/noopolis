@@ -65,3 +65,33 @@ it("does not mistake the sole clear bystander for the only possible recipient", 
   expect(c.offers[0]?.words).toMatchObject([{ cue: "presentation", hearing: "partial" }]);
   expect(c.mentions[0]).toMatchObject({ to: null, adjacent: [c.offers[0]?.seq] });
 });
+
+it("compares the presenter’s item word with the physical label, even without a pickup", () => {
+  const words = { ...say, to: "", text: "Here's the Playadito yerba, that's $190." };
+  const phone = { ...offer, item: "phone" };
+  const seen = context(phone, words);
+  expect(seen.presentations).toMatchObject([{ item: "yerba", agent: "a", line: "one", offers: [
+    { item: "phone", to: "b", status: "unconfirmed", labelIncludesWord: false, order: "before" }] }]);
+  expect(observerTimeline(trace(phone, words)).pairs.some(p => p.label.includes("yerba")
+    && p.label.includes("phone") && p.label.includes("word absent"))).toBe(true);
+  const matches = context(words, { ...offer, item: "Playadito yerba 500g" }, { ...pickup, item: "Playadito yerba 500g" });
+  expect(matches.presentations).toMatchObject([{ offers: [
+    { labelIncludesWord: true, status: "received", order: "after", pickup: { delaySec: 2 } }] }]);
+});
+
+it("keeps the first presentation separate from later mentions and unrelated offers", () => {
+  const words = { ...say, text: "Here’s Rosa’s milk. Could you take my phone too?" };
+  const milk = { ...offer, item: "La Serenísima whole milk" };
+  for (const changed of [{ agent: "b", to: "a" }, { to: "c" }, { tick: 7 }, { place: "shop" }])
+    expect(context({ ...milk, ...changed }, words).presentations).toMatchObject([{ item: "milk", offers: [] }]);
+  expect(context(milk, words).presentations[0]?.offers[0]?.labelIncludesWord).toBe(true);
+  for (const text of ["Here’s the milk for you.", "Here’s Rosa’s milk too if you have room."])
+    expect(context(milk, { ...say, text }).presentations[0]?.offers[0]?.labelIncludesWord).toBe(true);
+  const two = context(milk, { ...offer, transferId: "second", item: "milkshake" }, words);
+  expect(two.presentations[0]?.offers.map(o => o.labelIncludesWord)).toEqual([true, false]);
+  expect(context({ ...offer, item: "Alma's colored pencils" }, { ...say, text: "Here are your pencils." })
+    .presentations[0]?.offers[0]?.labelIncludesWord).toBe(true);
+  for (const text of ["Here you go.", "Here's why I need my phone.", "Here is the milk and bread.",
+    "Here's the milk money.", "Here’s one.", "She said here's the phone.", "Here’s your book?"])
+    expect(context(offer, { ...say, text }).presentations).toEqual([]);
+});
