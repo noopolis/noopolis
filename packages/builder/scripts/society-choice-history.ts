@@ -2,24 +2,38 @@ import { packageLabel } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { Offer, WorldEntry } from "./society-world-types.ts";
 
+/** A body can process several provider rounds between wake and decided,
+ * even in one tick. A standalone tool has no open decision to constrain. */
+function currentActions(record: readonly WorldEntry[], id: string, tick: number) {
+  const rows: WorldEntry[] = [];
+  for (let i = record.length - 1; i >= 0; i--) {
+    const e = record[i];
+    if (!e || e.tick !== tick || e.kind === "session") break;
+    if (e.agent !== id) continue;
+    if (e.kind === "wake") return rows;
+    if (e.kind === "decided") break;
+    rows.push(e);
+  }
+  return [];
+}
+
+export function movedThisDecision(record: readonly WorldEntry[], id: string, tick: number) {
+  return currentActions(record, id, tick).some(e => e.kind === "verb" && e.ok === true &&
+    (e.verb === "go" || e.verb === "leave") && e.effect !== "wait");
+}
+
 /** An exact retry in an open decision is still the same instruction.
  * Match the posted recipient id and amount, even if the request used a
  * different name. Standalone payments and later decisions stay separate. */
 export function sentThisDecision(record: readonly WorldEntry[], id: string, tick: number) {
   const sent = new Map<string, Set<number>>();
-  for (let i = record.length - 1; i >= 0; i--) {
-    const e = record[i];
-    if (!e || e.tick !== tick || e.kind === "session") break;
-    if (e.agent !== id) continue;
-    if (e.kind === "wake") return sent;
-    if (e.kind === "decided") break;
+  for (const e of currentActions(record, id, tick)) {
     if (e.kind !== "bank" || e.to !== "person" || e.from !== "account" || typeof e.party !== "string"
       || typeof e.sum !== "number" || typeof e.action !== "string" || !/^transfer \d+ to /iu.test(e.action)) continue;
     const sums = sent.get(e.party) ?? new Set<number>();
     sums.add(e.sum);
     sent.set(e.party, sums);
   }
-  sent.clear();
   return sent;
 }
 

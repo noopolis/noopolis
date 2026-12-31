@@ -45,6 +45,7 @@ export function entranceItems(places: readonly (TargetPlace & { kind: string })[
 export interface TargetsInput {
   sent?: ReadonlyMap<string, ReadonlySet<number>>;
   approaching?: boolean;
+  moved?: boolean;
   shelf?: import("./society-pantry.ts").PantryShelf | undefined;
   id: string;
   place: TargetPlace | undefined;
@@ -105,7 +106,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return openHandChoices({
-    ...(input.approaching && { unavailable: UNAVAILABLE_DURING_ROOM_WALK }),
+    ...(input.approaching ? { unavailable: UNAVAILABLE_DURING_ROOM_WALK } : input.moved && { unavailable: ["go", "leave"] }),
     // Contacts are the same address book already in the agent's prompt.
     // A single optional recipient does not imply anyone can hear the line.
     fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places, ...together]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },

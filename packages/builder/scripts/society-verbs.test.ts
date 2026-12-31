@@ -265,6 +265,20 @@ describe("the eight verbs in a cafe", () => {
     expect(world.roomOf("julian")).toBe("kitchen");
     expect(await call("julian", "go", { to: "dining table" })).toBe("You are already at the dining table.");
     expect(await call("julian", "go", { to: "kitchen" })).toBe("You are already in the kitchen.");
+    // A fresh wake may act at a local spot but cannot also leave that spot in the same instant.
+    world.log("wake", { agent: "julian" });
+    world.of("julian").spot = "kitchen";
+    expect(await call("julian", "go", { to: "nowhere" })).toContain("No place or spot");
+    expect(world.targets("julian").unavailable).toBeUndefined();
+    expect(await call("julian", "go", { to: "dining table" })).toBe("You are at the dining table.");
+    expect(world.targets("julian").unavailable).toEqual(["go", "leave"]);
+    expect(await call("julian", "say", { text: "Here." })).toContain("Said aloud");
+    expect(await call("julian", "go", { to: "bedroom" })).toContain("just moved");
+    expect(await call("julian", "leave")).toContain("just moved");
+    expect(world.of("julian").spot).toBe("dining table");
+    world.log("decided", { agent: "julian" });
+    expect(world.targets("julian").unavailable).toBeUndefined();
+    expect(await call("julian", "go", { to: "bedroom" })).toContain("You walk into");
     // Stale speech guard drops delayed aloud speech after fast-forward.
     stale.reason = "The moment passed.";
     expect(await call("mara", "say", { text: "Morning" })).toBe("The moment passed.");

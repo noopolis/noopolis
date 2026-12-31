@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { decisionSchema, decisionTools, guidedDecision, readDecision, type DecisionTargets } from "./chat-decision.ts";
-import { addShelfChoices, openHandChoices, sentThisDecision } from "./society-choice-history.ts";
+import { addShelfChoices, openHandChoices, movedThisDecision, sentThisDecision } from "./society-choice-history.ts";
 import { shopFixture } from "./society-shop-fixture.ts";
 import type { Offer, WorldEntry } from "./society-world-types.ts";
 
@@ -106,4 +106,16 @@ test("only a posted account transfer in the same open decision suppresses its ex
   for (const patch of [{ tick: 4 }, { agent: "b" }, { action: "wage" }, { from: "cash" }, { kind: "verb" }])
     expect(sent(wake, { ...entry, ...patch }).size).toBe(0);
   expect(sent(entry).size).toBe(0);
+});
+
+test("movement uses only this resident's successful moves since waking, ignoring waits and refusals", () => {
+  const wake: WorldEntry = { minute: 0, time: "00:00", tick: 5, kind: "wake", agent: "a" };
+  const move = { ...wake, kind: "verb", verb: "go", ok: true };
+  const moved = (...rows: WorldEntry[]) => movedThisDecision(rows, "a", 5);
+  expect(moved(wake, move, { ...wake, agent: "b" })).toBe(true);
+  expect(moved(wake, { ...move, verb: "leave" })).toBe(true);
+  expect(moved(move)).toBe(false);
+  for (const kind of ["wake", "decided", "session"]) expect(moved(wake, move, { ...wake, kind })).toBe(false);
+  for (const fields of [{ ok: false }, { effect: "wait" }, { verb: "take" }, { tick: 4 }, { agent: "b" }])
+    expect(moved(wake, { ...move, ...fields })).toBe(false);
 });
