@@ -78,6 +78,18 @@ A resident in the bedroom appeared in the breakfast feed. Another appeared on a 
 
 Two further checks failed before `744248952`. A resident who finished using the stove and inspected the fridge stayed drawn at the stove because the room was the same. A person resting on the sofa appeared to be scrolling. A new action can now replace the previous pose within a room after an active walk finishes. Resting on the sofa no longer implies using a phone.
 
+Anneke's scripted Amsterdam test at `6bf2929e1` found the text but expired before a separate Agora post. Four simulated minutes had elapsed. Each step needs a new wake. At `ef3b71ae7` the scripted test uses the 10× clock and checks a phone in hand *during the draft*, release after delivery, Wim's chat and then the post. Both phone tests passed in the committed browser build. The event used to pose the phone carries no message text. This tests delivery and display with scripted choices.
+
+### What a decision or a conversation means in the inspector
+
+The model's final reply used to create an extra action. In the Qwen V85 recording on 02, 211 of 213 decisions carried either `Done.` or `stays put`. An acknowledgment could arrive several seconds before a text finished sending. At `08d4f2b75` the worker summarizes the recorded tool outcomes and sends only a real travel choice or an explicit wait through the remaining body path. Existing actions still report from the tool that performed them. A rejected choice stays visible next to a successful one. Drafting, sending, waiting, taking no action and an empty reply have different evidence. A model reply remains in its own record. A mistake in the label does not change the recorded command.
+
+The old conversation view matched on place. Reconstructing it with place IDs, the last 120 utterances and up to 24 rows per person left 141 other-speaker rows at the end of that same recording. Only 77 had a clear receipt. Another 35 were partial, 16 were gist and 13 had no matching receipt. These are listener rows, so a single sentence can count several times. The reconstruction assumes distinct place names and excludes narration.
+
+At `00d898e70` the personal view uses the listener's delivered words and time. A silent listener can have a conversation history. Walking away mid-sentence can leave a prefix. A narrator is labeled separately. A rule that ran before promotion retains its original source. Older saves can lack both the source and the listener records. Keep their own lines without inferring what they heard. The place transcript is still available separately.
+
+A local replay fed the recorded speech and receipts through the display store, then compared the ordered last 24 lines per active person at each recorded tick against an independent filter on the raw events. All 16,588 comparisons agreed for V85 on 02 and V87 on 01 and 06. Reconstructing outcomes for the 486 complete decisions also agreed with the logs. This checks the display logic with archived inputs. It does not validate the hearing model against people or rerun the original decisions.
+
 ## Is earlier attention useful on seed 01?
 
 For the [selected timing comparison](interaction-holdout.md#keep-the-read-only-choice), run the original 13 residents at one second per tick for six minutes from 09:20. Use Llama 3.2 3B with the deep mind preset, Jungian parts, adaptive deliberation, one beat per tick and four wakes of history. The seed suffix is 01. These are already studied examples.
