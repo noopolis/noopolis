@@ -1,10 +1,15 @@
 // The people of Pompeii's venues and their things, in a chunk of its own: night-street-life.ts fetches it the first time
 // that city is drawn, so no other city carries them.
-import { guest } from "../../../shared/three/index.ts";
-import { isPlayer, plays } from "../three/stage-actors.ts";
+import { renderLook } from "../../../core/index.ts";
 
-guest.plays = (f) => { if (isPlayer(f.id)) plays(f, performance.now() / 1000); };
-export { seatAmphitheatre } from "./amphitheatre-romans.ts";
+type Romans = typeof import("./pompeii-romans.ts");
+let romans: Romans | undefined, asked = false;
+/** The guests of the amphitheatre in their dressed bodies; undefined in a plain look, and until their code and files are in. */
+export const seatAmphitheatre: Romans["seatAmphitheatre"] = (map, minute, camera, hides, again) => {
+  if (renderLook() !== "detailed") return undefined;
+  if (!romans && !asked) { asked = true; void import("./pompeii-romans.ts").then((code) => { romans = code; again(); }, () => { asked = false; }); }
+  return romans?.seatAmphitheatre(map, minute, camera, hides, again);
+};
 export { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
 export { marketItems, wallFootItems } from "../three/pompeii-amphitheatre-market.ts";
 export { drawnStands } from "../three/pompeii-stands.ts";
