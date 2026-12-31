@@ -6,7 +6,7 @@ import { cityMap } from "./city-map-data.ts";
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "./city-street-tiles.ts";
 import { provideSurvey, resetSurvey } from "./city-survey-tiles.ts";
 import { carAxes } from "./street-car-geometry.ts";
-import { bystanders } from "./street-accident-bystanders.ts";
+import { aroundOthers, bystanders } from "./street-accident-bystanders.ts";
 
 test("walkers and bicycles wait outside the cars, without shifting a crossing on a different level", () => {
   const car = { at: [3, .316, 4], mode: "car", heading: 0, moving: true };
@@ -187,5 +187,19 @@ test("drivers and pushed-aside bystanders avoid simulated and surveyed parked ca
   } finally {
     resetSurvey();
     setRenderLook("current");
+  }
+});
+
+test("a driver who walks past the other one keeps half a metre away, without a jump and back on the same way", () => {
+  const M = 1 / CITY_UNIT, stands = { id: "driver/1", at: [3 * M, 0, .1 * M], heading: 2, moving: false };
+  let last: number[] | undefined;
+  for (let m = 0; m <= 6; m += .05) {
+    const [other, walks] = aroundOthers([stands, { id: "driver/2", at: [m * M, 0, 0], heading: 0, moving: true, left: Math.min(m, 6 - m) * M }]);
+    assert.equal(other, stands);
+    const at = walks!.at, near = Math.hypot(at[0]! - stands.at[0]!, at[2]! - stands.at[2]!) * CITY_UNIT;
+    assert.ok(near > .5, `${m.toFixed(2)} m: ${near.toFixed(2)}`);
+    if (last) assert.ok(Math.hypot(at[0]! - last[0]!, at[2]! - last[2]!) * CITY_UNIT < .09);
+    if (m < 1.4 || m > 4.6) assert.ok(Math.abs(at[2]!) < .02 * M);
+    last = at;
   }
 });

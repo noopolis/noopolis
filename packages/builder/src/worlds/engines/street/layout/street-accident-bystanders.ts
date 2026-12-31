@@ -137,7 +137,7 @@ function stepOut(car: ObstacleVehicle, map: CityMap | undefined, vehicles: reado
       const walked = (boardSec - state.board.in) * speed;
       const sample = samplePath(boardPath, walked);
       return [{ id: state.id, mode: "walk", at: [sample.at[0], terrainWalkY(map, sample.at[0], sample.at[1]), sample.at[1]],
-        heading: sample.heading, moving: true, stride: walked, scale: PEOPLE_SCALE }];
+        heading: sample.heading, moving: true, stride: walked, left: Math.min(walked, boardLen - walked), scale: PEOPLE_SCALE }];
     }
   }
   const backSec = exit.length / walkSpeed, returning = state.returningIn;
@@ -148,7 +148,7 @@ function stepOut(car: ObstacleVehicle, map: CityMap | undefined, vehicles: reado
   const sample = samplePath(exit.path, dist);
   const heading = moving ? sample.heading + (goingBack ? Math.PI : 0) : Math.atan2(car.at[2]! - end[1], car.at[0]! - end[0]);
   return [{ id: state.id, mode: "walk", at: [sample.at[0], terrainWalkY(map, sample.at[0], sample.at[1]), sample.at[1]],
-    heading, moving, stride: moving ? (goingBack ? exit.length - dist : dist) : 0, scale: PEOPLE_SCALE }];
+    heading, moving, stride: moving ? (goingBack ? exit.length - dist : dist) : 0, left: Math.min(dist, exit.length - dist), scale: PEOPLE_SCALE }];
 }
 
 function sweeperWalk(car: ObstacleVehicle, map: CityMap | undefined, vehicles: readonly ObstacleVehicle[]) {
@@ -186,8 +186,24 @@ function sweeperWalk(car: ObstacleVehicle, map: CityMap | undefined, vehicles: r
 
 export const driversOnFoot = (vehicles: readonly ObstacleVehicle[], map?: CityMap, extra?: readonly ObstacleVehicle[]) => {
   const all = extra?.length ? [...vehicles, ...extra] : vehicles;
-  return vehicles.flatMap(v => [...stepOut(v, map, all), ...sweeperWalk(v, map, all)]);
+  return aroundOthers(vehicles.flatMap(v => [...stepOut(v, map, all), ...sweeperWalk(v, map, all)]));
 };
+
+/** Who walks past somebody who stands in the way swings out for a few steps, away from that person. `left`: how far both ends of the way are. */
+export function aroundOthers<W extends { readonly at: number[]; readonly heading: number; readonly moving: boolean; readonly left?: number }>(people: W[]): W[] {
+  const room = .6 * UNIT, reach = 1.5 * UNIT, standing = people.filter(p => !p.moving);
+  return people.map(p => {
+    if (!p.moving) return p;
+    const c = Math.cos(p.heading), s = Math.sin(p.heading);
+    let shift = 0;
+    for (const { at } of standing) {
+      const dx = at[0]! - p.at[0]!, dz = at[2]! - p.at[2]!, along = dx * c + dz * s, across = dz * c - dx * s;
+      if (Math.abs(along) < reach && Math.abs(across) < room) shift -= (across < 0 ? -1 : 1) * (room - Math.abs(across)) * Math.cos(along / reach * Math.PI / 2) ** 2;
+    }
+    shift *= Math.min(1, (p.left ?? UNIT) / UNIT);
+    return shift ? { ...p, at: [p.at[0]! - s * shift, p.at[1]!, p.at[2]! + c * shift] } : p;
+  });
+}
 
 export function bystanders(vehicles: readonly ObstacleVehicle[], map?: CityMap) {
   const hazards = vehicles.filter(v => v.at && (v.damage || v.tow));
