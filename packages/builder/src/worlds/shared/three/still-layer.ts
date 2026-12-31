@@ -15,6 +15,8 @@ import {
 export const REFRESH_MS = 500, FREE_MS = 3000;
 /** The most pixels a kept picture may have: 12 bytes each, 65 MiB. A larger one is drawn whole each time. */
 const MOST_PIXELS = Math.floor(65 * 2 ** 20 / 12);
+/** Whether a picture of this many pixels is small enough to keep. */
+export const mayKeep = (pixels: number): boolean => pixels <= MOST_PIXELS;
 /** Units across the view from which on the still city is kept; nearer, bodies throw shadows and leaves visibly move. */
 const WIDE = 320;
 /** How long no patrol has flashed before the still city is kept: a little over the pulse of its lights (emergency-traffic.ts). */
@@ -149,7 +151,7 @@ export class StillLayer {
    *  this frame cannot keep one, else what it was drawn with beyond the camera and the objects (see `shownBy`). */
   paint(list: Object3D[], count: number, camera: AxisCamera, exact: readonly unknown[] | null, paint: (objects: Object3D[]) => void, at = performance.now()): void {
     const target = this.renderer.getRenderTarget(), before = this.last;
-    const fits = !!exact && target instanceof WebGLRenderTarget && !!target.depthTexture && target.width * target.height <= MOST_PIXELS;
+    const fits = !!exact && target instanceof WebGLRenderTarget && !!target.depthTexture && mayKeep(target.width * target.height);
     Object.assign(stillCity, { keeps: fits, stood: false });
     if (!fits) { this.shown = this.last = null; paint(list); return; }
     const { still, moving } = parted(list, count), now = shownBy([target.width, target.height, ...camera.projectionMatrix.elements, ...camera.eyeDepth.value, ...exact], still);

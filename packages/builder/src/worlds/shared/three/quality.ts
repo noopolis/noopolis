@@ -8,7 +8,7 @@ import {
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
-import { stillCity } from "./still-layer.ts";
+import { mayKeep, stillCity } from "./still-layer.ts";
 import { CameraMotion, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
@@ -184,7 +184,7 @@ const fixedLook = (): boolean => { const look = chosenLook(); return !!look && (
 
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 
-let sampledFrame: number | undefined, streetFrame: (FrameLevel & { readonly of: MotionLevel }) | undefined;
+let sampledFrame: number | undefined, streetFrame: (FrameLevel & { readonly of: MotionLevel; readonly fits: boolean }) | undefined;
 
 /** Measure the display interval after a draw. On-demand scenes can leave healthy display frames idle. */
 export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): void {
@@ -198,10 +198,9 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
     const gap = next - stamp, load = pressure();
     // A hidden page draws nothing, and a frame the last city or display had waiting says nothing about this one.
     if (gap <= 0 || gap > 2000 || look !== looks) return;
-    // A kept still city (still-layer.ts) is cheap at rest and says nothing about a moving one.
     if (!street) governor.note(next, gap);
-    else if (street.moving || !stillCity.keeps) street.of.note(next, gap, street);
-    else if (street.level) street.of.sharpen();
+    else if (street.moving || !stillCity.stood) street.of.note(next, gap, street);
+    else street.of.stood(next, gap, street.level, street.fits);
     if (!globalThis.location || fixedLook()) return;
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory, phone = compactScreen();
     // Fewer pixels come before less detail. A picture that still has pixels to give says nothing about its detail.
@@ -237,7 +236,7 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
     if (qualityChoice() !== "auto") return renderRatio();
     const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
     const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed");
-    streetFrame = { ...motion.frame(moving), of: motion };
+    streetFrame = { ...motion.frame(moving), of: motion, fits: mayKeep(native ** 2 * view.w * view.h) };
     clearTimeout(settle);
     // After a stall a running city draws first in the next display frame, and this wait is no longer the last one.
     const last = settle = signal.aborted ? undefined : setTimeout(() => requestAnimationFrame(() => {

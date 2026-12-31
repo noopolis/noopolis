@@ -50,6 +50,7 @@ export class MotionLevel {
   private shut = -Infinity;
   private restWait = TRY_RESTING_MS;
   private restShut = -Infinity;
+  private sharpUntil = -Infinity;
   private readonly moves = new Samples();
   private readonly rests = new Samples();
 
@@ -63,7 +64,7 @@ export class MotionLevel {
       const fits = light ? this.ratios.findIndex((ratio) => ratio ** 2 * area <= PIXEL_BUDGET) : 0;
       this.level = fits < 0 ? this.ratios.length - 1 : fits;
       this.still = 0;
-      this.shut = this.restShut = -Infinity;
+      this.shut = this.restShut = this.sharpUntil = -Infinity;
       [this.wait, this.restWait] = [TRY_MOVING_MS, TRY_RESTING_MS];
       this.moves.clear(); this.rests.clear();
     }
@@ -105,9 +106,19 @@ export class MotionLevel {
     if (this.rests.lasted(PROVE_MS) && this.rests.smooth) { if (now >= this.shut) this.level = 0; this.rests.clear(); }
     else if (this.rests.lasted(HEAVY_MS)) {
       // A running city that is too heavy to draw sharp runs at the level of motion, and tries again later.
-      if (this.rests.mean > HEAVY_GAP) { this.still = this.level; this.restShut = now + this.restWait; this.restWait = longer(this.restWait); }
+      if (this.rests.mean > HEAVY_GAP && now >= this.sharpUntil) { this.still = this.level; this.restShut = now + this.restWait; this.restWait = longer(this.restWait); }
       this.rests.clear();
     }
+  }
+
+  /** At rest an older picture of the still city stood in (still-layer.ts). It is cheap and says nothing about a whole one,
+   *  only that this view is sharp again at no cost, if its sharp picture `fits` to be kept too. A city that is kept now and
+   *  then does not turn soft again before its next try, so it never goes back and forth. */
+  stood(now: number, gap: number, level: number, fits: boolean): void {
+    if (level !== this.still) return;
+    if (this.still && !fits) return this.rest(now, gap);
+    if (this.still) this.sharpUntil = this.restShut;
+    this.sharpen();
   }
 
   /** A view that stopped drawing gets its sharp picture, however slow. */

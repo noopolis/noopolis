@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { test, vi } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
 import { StreetPeople } from "./library/gate.ts";
-import { stillCity } from "./still-layer.ts";
+import { mayKeep, stillCity } from "./still-layer.ts";
 import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
@@ -82,7 +82,7 @@ test("an on-demand scene keeps full resolution when its draws reach the next dis
 });
 
 /** A street view drawn on a machine that needs `cost` milliseconds a picture at a ratio. */
-function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number, density = 2) {
+function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number, density = 2, h = 982) {
   vi.useFakeTimers();
   vi.stubGlobal("navigator", { webdriver: true });
   vi.stubGlobal("location", { search: "" });
@@ -97,7 +97,7 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
   });
   t.onTestFinished(() => { abort.abort(); pinLook(null); pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); });
   const ratio = streetPixelRatio(repaint, abort.signal);
-  const view = () => ({ w: 1512, h: 982, scale: 1, ox: x, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] }) as const;
+  const view = () => ({ w: 1512, h, scale: 1, ox: x, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] }) as const;
   const draw = (ms: number, moves: boolean): number[] => {
     const seen: number[] = [];
     for (const end = stamp() + ms; stamp() < end;) {
@@ -119,14 +119,18 @@ function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (rati
 }
 
 test("a laptop that cannot move every pixel moves whole samples from its first gesture on and rests sharp", t => {
-  const { draw, repaint, ratio, abort } = streetMachine(t, ratio => ratio > 1 ? 44 : 16);
-  stillCity.keeps = true; // A wide view: at rest only what moves is drawn.
+  // A wide view: at rest an older picture of the still city stands in, so only what moves is drawn.
+  const { draw, repaint, ratio, abort } = streetMachine(t, ratio => { Object.assign(stillCity, { keeps: true, stood: resting }); return ratio > 1 && !resting ? 44 : 16; });
+  let resting = true;
   t.onTestFinished(() => { Object.assign(stillCity, { keeps: false, stood: false }); });
   assert.deepEqual([...new Set(draw(4000, false))], [2], "sharp at rest, however long the city runs");
   for (let gesture = 0; gesture < 4; gesture++) {
+    resting = false;
     assert.deepEqual([...new Set(draw(3000, true))], [1], "no gesture starts slow again");
+    resting = true;
     assert.equal(draw(500, false).at(-1), 2, "sharp half a second after the camera stops");
   }
+  resting = false;
   // A paused map draws nothing by itself: one more picture, and only when the last one was softer.
   draw(500, true);
   repaint.mockClear();
@@ -147,6 +151,70 @@ test("a laptop that cannot move every pixel moves whole samples from its first g
   assert.equal(repaint.mock.calls.length, 2, "no delayed paint after disposal");
   pinQuality("high");
   assert.equal(ratio(), 2);
+});
+
+/** A running wide view at rest on a machine that needs `whole` ms for a whole sharp picture and `copy` ms where the still
+ *  city stands in: `changes` says when something of the city is another one. As still-layer.ts: two whole pictures after
+ *  each change and one every half second, and none is kept that is larger than its cap. */
+function wideMachine(t: Parameters<typeof streetMachine>[0], changes: (now: number) => boolean, h: number, whole = 45, copy = 16) {
+  let soon = 0, keptAt = 0, size = 0, moves = false;
+  const machine = streetMachine(t, (ratio) => {
+    const now = performance.now(), keeps = mayKeep(ratio * 1512 * ratio * h);
+    if (moves || ratio !== size || changes(now)) soon = 2;
+    size = ratio;
+    const stood = keeps && !soon && now - keptAt < 500;
+    if (soon) soon--; else if (!stood) keptAt = now;
+    Object.assign(stillCity, { keeps, stood });
+    return stood || ratio <= 1 ? copy : whole;
+  }, 2, h);
+  t.onTestFinished(() => { Object.assign(stillCity, { keeps: false, stood: false }); });
+  const turns = (seen: readonly number[]): number => seen.filter((ratio, i) => i && ratio !== seen[i - 1]).length;
+  return { ...machine, turns, draw: (ms: number, moving: boolean) => { moves = moving; return machine.draw(ms, moving); } };
+}
+
+test.each([["fast", 45, 16], ["slow", 120, 33]] as const)("a wide view that has to draw its whole city in each picture goes softer as a near one does, on a %s display", (_, whole, copy) => {
+  const { draw, repaint, ratio, turns } = wideMachine({ onTestFinished }, () => true, 926, whole, copy);
+  assert.equal(draw(1000, true).at(-1), 1);
+  const rest = draw(9000, false);
+  assert.ok(rest.includes(2), "sharp at first");
+  assert.equal(rest.at(-1), 1, `but not at ${whole} ms a picture for good`);
+  assert.ok(turns(rest) <= 2, `${turns(rest)} changes in nine seconds`);
+  repaint.mockClear();
+  vi.advanceTimersByTime(500);
+  assert.deepEqual([repaint.mock.calls.length, ratio()], [1, 2], "a pause is sharp within half a second");
+});
+
+test.each([["a fast display", 16], ["a slow display", 33], ["a display slower than any rule", 48]] as const)("whole pictures between kept ones leave a wide view sharp on %s", (_, copy) => {
+  const machine = wideMachine({ onTestFinished }, (now) => now % 1000 < 17, 926, 90, copy);
+  assert.equal(machine.draw(1000, true).at(-1), 1);
+  const rest = machine.draw(30_000, false);
+  assert.equal(machine.turns(rest), 1, "sharp once, for good");
+  assert.equal(rest.at(-1), 2);
+  assert.equal(machine.draw(1000, true)[1], 1, "and cheap pictures do not prove that it can move them");
+});
+
+test("a kept city brings a wide view back to sharp, and one that comes and goes does not turn it over and over", t => {
+  let still = false;
+  const { draw, turns } = wideMachine(t, () => !still, 926);
+  draw(1000, true);
+  assert.equal(draw(4000, false).at(-1), 1);
+  still = true;
+  assert.equal(draw(200, false).at(-1), 2, "sharp at once when the city stands still again");
+  const seen: number[] = [];
+  for (let i = 0; i < 40; i++) { still = i % 2 > 0; seen.push(...draw(2500, false)); }
+  assert.ok(turns(seen) <= 6, `${turns(seen)} changes in 100 seconds`);
+  assert.equal(seen.at(-1), 2);
+});
+
+test("a window whose sharp picture is too large to keep does not turn sharp because its softer one is kept", t => {
+  const { draw, repaint, ratio, turns } = wideMachine(t, () => false, 982);
+  assert.ok(!mayKeep(4 * 1512 * 982) && mayKeep(1512 * 982));
+  draw(1000, true);
+  const rest = draw(60_000, false);
+  assert.ok(turns(rest) <= 6, `${turns(rest)} changes in a minute`);
+  repaint.mockClear();
+  vi.advanceTimersByTime(500);
+  assert.deepEqual([repaint.mock.calls.length, ratio()], [1, 2], "a pause is sharp");
 });
 
 test("Default and Pixel move sharp until frames are late, for a smaller picture there changes the canvas", t => {
