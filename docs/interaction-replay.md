@@ -29,3 +29,44 @@ For each of the 54 situations compare the new B reply separately with H and T. C
 The short record gives the person's name, age, occupation, location and up to 90 seconds of their own local words, attempts, task changes and verified spoken input. A received entry is shown at the prompt time, with the original onset in parentheses. Across these windows 30 of 222 entries contain only partial words. The same event can appear in multiple windows. Keep only the words that reached the listener and preserve gaps. Omit surrounding descriptions and any later consequences of the choice. The windows are incomplete, can overlap and come from only three runs. The reader has less information than the agent.
 
 Assess each next decision by how it fits what just happened and who is making the choice. Give the case number and the strongest counterexample. Check agreements and disagreements manually. Wording changes alone provide little evidence. Prefer a candidate for a continuous trial only when the context readings, repeat counts and retained physical choices make a useful case. Do not use any votes to choose the size of the measurement window or change how repeats are counted.
+
+## What happened on the 54 decisions
+
+All 54 new controls reproduced the recorded choice and arguments. All 162 responses parsed, with no blank line, forbidden channel, self-address in the recipient field or truncated response. The development sample deliberately overrepresents repetition. The table describes these decisions only. A line without a repeated span can still repeat an intention.
+
+| Choice | Spoken / eligible | Reused / whole | Other spoken | Words | Wait | Physical | Original physical still physical / same verb / same arguments |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 36 / 35 | 18 / 7 | 18 | 469 | 6 | 12 | 12 / 12 / 12 |
+| History | 33 / 32 | 15 / 5 | 18 | 419 | 3 | 15 | 6 / 3 / 3 |
+| Temperature | 32 / 30 | 7 / 2 | 25 | 401 | 9 | 13 | 10 / 8 / 8 |
+
+Of the original 18 repetitions, temperature produced ten other lines, six repetitions and two waits, with one new repetition elsewhere. History produced eight other lines, seven repetitions, one wait and two physical choices, with eight new repetitions elsewhere. History changed five of the original physical actions into speech, four of those repetitive. By source V79, V80, V81 the repetition counts were 6/6/6 in control, 5/4/6 in history and 3/1/3 in temperature.
+
+### Context readings
+
+Four fresh agent readers, two per comparison. Each saw the actors and attempts in one randomized order, with the other reader seeing the opposite order in every case. Checked all 178 displayed ballots against the underlying choices. A shared tie can mean two bad decisions. A split covers any disagreement, including one reader voting tie or abstaining. No pair was excluded.
+
+| Comparison and original group | Identical | Both prefer change | Both prefer control | Both tie | Both abstain | Split |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| History, repeated | 1 | 7 | 5 | 5 | 0 | 0 |
+| History, other speech | 0 | 5 | 10 | 0 | 1 | 2 |
+| History, physical | 3 | 1 | 6 | 0 | 0 | 2 |
+| History, wait | 1 | 0 | 5 | 0 | 0 | 0 |
+| **History, all** | **5** | **13** | **26** | **5** | **1** | **4** |
+| Temperature, repeated | 1 | 5 | 2 | 3 | 0 | 7 |
+| Temperature, other speech | 0 | 9 | 6 | 2 | 1 | 0 |
+| Temperature, physical | 8 | 1 | 1 | 0 | 2 | 0 |
+| Temperature, wait | 5 | 1 | 0 | 0 | 0 | 0 |
+| **Temperature, all** | **14** | **16** | **9** | **5** | **3** | **7** |
+
+The two readers individually preferred history to control 15 to 26 and 13 to 29. They preferred temperature 18 to 10 and 20 to 12. By source, joint preferences for temperature versus control were 6 to 2, 6 to 2 and 4 to 5. Seven disagreements in the temperature test were all in the repetition group, including three opposed votes. In one, Tomás had heard fragments about checking and picking up something. Neither proposed order of errands clearly followed. The one opposed history vote involved Bruno leaving for a bedroom before either acknowledging Dad or reading a drawing book. No inference about a population of people or a population of judges follows.
+
+- **When repetition helps.** History case 29 repeats eggs that Tomás twice missed in his shopping plan. Temperature case 35 repeats a commitment to a different parent. Both readers recognized the change of listener.
+- **When the metric misses the point.** In temperature case 12 both versions promise to check the kettle for the fifth time. In case 22 both miss the status or owner of a nearly finished drawing. In case 34 a fresh claim that coffee was sorted had less support than a repeated intention. In case 14 volunteering to start it while Julián takes the dog made more sense than changing rooms.
+- **Where to look next.** Inspect promises that survive paraphrase, whether the audience changed, claims of completion, and which person now owns the job. Keep these separate from the literal count. The readers are agents from one family and share biases. Even a unanimous decision can be wrong.
+
+### Decision before the next continuous trial
+
+Drop H. Test temperature on Qwen using the existing local scene, all thirteen people, the structured protocol and the same weights, seed 01 and 360 seconds in development. Use one build with explicit settings of 0.55 and 0.85. Compare the first complete recording of each, control first. Retain failures. The earlier default remains 0.55. Changes to the temperature of a body choice must leave reflection, native tools and browser runs alone.
+
+Use both views and both orders of the [reserved comparison](interaction-holdout.md) with fresh readers. Inspect each minute alongside valid and failed decisions, tasks, gaps, short responses, address, delivery, repetition, shared plans and follow-through. Check loss of useful speech or action, invented progress and role mistakes. A reduction in literal repeats alone cannot select a change. If the continuous trial warrants further testing, reserve seeds 04 and 05 of the same scene for ten minutes each. Use control first on 04 and the alternative first on 05. Keep any later prompt experiments separate from this temperature comparison.
