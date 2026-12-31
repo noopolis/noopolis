@@ -12,6 +12,8 @@ export const POSE = BONES * 8;
 /** Bones by the number the bodies have them under; those of the right arm are 26 on, of its hand and leg likewise. */
 const RIGHT = 26, CHEST = [1, 3, 4] as const, NECK = 6, HEAD = 7, ARM = 10, ARM2 = 11, FORE = 12, FORE2 = 13, WRIST = 14, THUMB = 15, INDEX = 18, LITTLE = 27, THIGH = 30, SHIN = 32;
 const FEET = { left: 61, right: 64 } as const;
+/** The bones a rig turns. A body in a draped cloth has bones of its own: no second one in the middle of a limb. */
+interface Rig { readonly up: Int8Array; readonly limb: readonly Uint8Array[]; readonly chest: readonly number[]; readonly neck: number; readonly head: number; readonly arm: Readonly<Record<Side, readonly [number, number, number, number]>>; readonly sole: Readonly<Record<Side, readonly [round: number, x: number, z: number]>> }
 /** The bone each bone hangs on; -1 for the root and for what no pose moves. */
 const PARENT = ((): Int8Array => {
   const up = new Int8Array(BONES).fill(-1);
@@ -25,7 +27,15 @@ const PARENT = ((): Int8Array => {
   return up;
 })();
 /** Every bone with all that hang on it. */
-const LIMB = Array.from({ length: BONES }, (_, b) => Uint8Array.from(Array.from({ length: BONES }, (_, i) => i).filter((i) => { let k = i; while (k > b || k !== b && PARENT[k]! >= 0) { if (k === b) break; k = PARENT[k]!; if (k < 0) return false; } return k === b; })));
+const limbsOf = (up: Int8Array): Uint8Array[] => Array.from({ length: BONES }, (_, b) => Uint8Array.from(Array.from({ length: BONES }, (_, i) => i).filter((i) => { let k = i; while (k !== b && k >= 0) k = up[k]!; return k === b; })));
+const DRESSED: Rig = { up: PARENT, limb: limbsOf(PARENT), chest: CHEST, neck: NECK, head: HEAD, arm: { left: [ARM, ARM2, FORE, WRIST], right: [ARM + RIGHT, ARM2 + RIGHT, FORE + RIGHT, WRIST + RIGHT] }, sole: { left: [0, 0, 0], right: [0, 0, 0] } };
+const DRAPED: Rig = (() => {
+  const up = new Int8Array(BONES).fill(-1);
+  for (const [b, on] of [[1, 0], [2, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 3], [8, 7], [9, 8], [10, 9], [26, 0], [27, 26], [61, 27], [28, 3], [29, 28], [30, 29], [31, 30], [47, 0], [48, 47], [64, 48]] as const) up[b] = on;
+  for (let n = 1; n < 16; n++) { up[10 + n] = 10; up[31 + n] = 31; }
+  // Their feet stand turned out: how a sole made for the others lies under them.
+  return { up, limb: limbsOf(up), chest: [1, 2, 3], neck: 5, head: 6, arm: { left: [8, 8, 9, 10], right: [29, 29, 30, 31] }, sole: { left: [0.499, -0.082, 0.001], right: [-0.476, 0.108, 0.014]} };
+})();
 
 export const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -89,8 +99,8 @@ export function setBone(pose: Float32Array, bone: number, q: Q, [x, y, z]: V): v
 /** One body to pose: +Z ahead, +X to its left, metres of the body as made. */
 export class Puppet {
   readonly pose = new Float32Array(POSE);
-  private readonly rest: readonly V[]; private readonly data: PeopleData; private readonly person: LibraryPerson;
-  constructor(person: LibraryPerson, data: PeopleData, rest: readonly V[]) { this.person = person; this.data = data; this.rest = rest; }
+  private readonly rest: readonly V[]; private readonly data: PeopleData; private readonly person: LibraryPerson; private readonly rig: Rig;
+  constructor(person: LibraryPerson, data: PeopleData, rest: readonly V[]) { this.person = person; this.data = data; this.rest = rest; this.rig = person.id.startsWith("roman-toga-") ? DRAPED : DRESSED; }
 
   /** Takes a motion at a second, or walked so many metres. */
   take(clip: string, at = 0): this {
@@ -104,7 +114,7 @@ export class Puppet {
   private at(bone: number): V { return this.of(bone, this.rest[bone]!); }
   /** Turns a bone and all that hang on it about a point. */
   private turn(bone: number, [a, c, d, w]: Q, [x, y, z]: V = this.at(bone)): void {
-    const { pose } = this, limb = LIMB[bone]!;
+    const { pose } = this, limb = this.rig.limb[bone]!;
     // Written out: a crew has a hundred and more bodies with a dozen turns each in every frame.
     for (let i = 0; i < limb.length; i++) {
       const k = limb[i]! * 8, e = pose[k]!, f = pose[k + 1]!, g = pose[k + 2]!, h = pose[k + 3]!, px = pose[k + 4]! - x, py = pose[k + 5]! - y, pz = pose[k + 6]! - z;
@@ -120,13 +130,13 @@ export class Puppet {
     if (bears) for (let b = 0; b < 3; b++) setBone(bears, b, times(q, quat(bears, b)), add(turned(q, [bears[b * 8 + 4]!, bears[b * 8 + 5]!, bears[b * 8 + 6]!]), [x, y, z]));
   }
   /** Bends the back: forward, to the left and round to the left, radians, shared by three joints. */
-  bend(forward: number, left = 0, round = 0): void { for (const b of CHEST) this.turn(b, times(aboutAxis([0, 1, 0], round / 3), times(aboutAxis([0, 0, 1], -left / 3), aboutAxis([1, 0, 0], forward / 3)))); }
+  bend(forward: number, left = 0, round = 0): void { for (const b of this.rig.chest) this.turn(b, times(aboutAxis([0, 1, 0], round / 3), times(aboutAxis([0, 0, 1], -left / 3), aboutAxis([1, 0, 0], forward / 3)))); }
   /** Turns the head: down and round to the left. */
-  look(down: number, round = 0): void { for (const b of [NECK, HEAD]) this.turn(b, times(aboutAxis([0, 1, 0], round / 2), aboutAxis([1, 0, 0], down / 2))); }
+  look(down: number, round = 0): void { for (const b of [this.rig.neck, this.rig.head]) this.turn(b, times(aboutAxis([0, 1, 0], round / 2), aboutAxis([1, 0, 0], down / 2))); }
 
-  shoulder(side: Side): V { return this.at(side === "left" ? ARM : ARM + RIGHT); }
-  wrist(side: Side): V { return this.at(side === "left" ? WRIST : WRIST + RIGHT); }
-  elbow(side: Side): V { return this.at(side === "left" ? FORE : FORE + RIGHT); }
+  shoulder(side: Side): V { return this.at(this.rig.arm[side][0]); }
+  wrist(side: Side): V { return this.at(this.rig.arm[side][3]); }
+  elbow(side: Side): V { return this.at(this.rig.arm[side][2]); }
   ankle(side: Side): V { return this.at(FEET[side]); }
 
   /** Bends a limb of two bones so that its end comes to a place, or as near as it reaches; `pole` is where the middle joint points. */
@@ -140,7 +150,7 @@ export class Puppet {
     this.turn(b, arc(unitVector(add(this.at(end), knee, -1)), unitVector(add(last, knee, -1))), knee);
   }
   /** Brings a wrist to a place, the elbow pointing to `pole`. */
-  reach(side: Side, goal: V, pole: V): void { const by = side === "left" ? 0 : RIGHT; this.limb([ARM + by, ARM2 + by, FORE + by, WRIST + by], goal, pole); }
+  reach(side: Side, goal: V, pole: V): void { this.limb(this.rig.arm[side], goal, pole); }
   /** Puts an ankle to a place, the knee pointing to `pole`; the foot keeps its turn, tipped down by `tip`. */
   step(side: Side, goal: V, pole: V = [0, 0, 1], tip = 0): void {
     const by = side === "left" ? 0 : RIGHT, foot = FEET[side], was = quat(this.pose, foot);
@@ -173,7 +183,11 @@ export class Puppet {
     for (const [k, angle] of [[0, .55], [1, .5], [2, .5]] as const) this.turn(THUMB + k + by, aboutAxis(over, angle * much));
   }
   /** A little before the mouth. */
-  lips(): V { return this.of(HEAD, add(this.rest[HEAD]!, [0, .012, .135])); }
+  lips(): V { return this.of(this.rig.head, add(this.rest[this.rig.head]!, [0, .012, .135])); }
   /** A thing that moves with the head, made about its joint and moved by `off`, as bone `bone` of what they bear. */
-  crown(bears: Float32Array, bone: number, off: V): void { const q = quat(this.pose, HEAD); setBone(bears, bone, q, add(this.at(HEAD), turned(q, off))); }
+  crown(bears: Float32Array, bone: number, off: V): void { const { head } = this.rig, q = quat(this.pose, head); setBone(bears, bone, q, add(this.at(head), turned(q, off))); }
+  /** The soles that go with the feet, under the foot bones of what they bear. */
+  soles(bears: Float32Array): void {
+    for (const side of ["left", "right"] as const) { const foot = FEET[side], [round, x, z] = this.rig.sole[side]; setBone(bears, foot, times(quat(this.pose, foot), aboutAxis([0, 1, 0], round)), this.of(foot, [x, 0, z])); }
+  }
 }
