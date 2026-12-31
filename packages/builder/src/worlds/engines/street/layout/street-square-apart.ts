@@ -108,6 +108,37 @@ export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: 
   });
 }
 
+const SPOKES = 8, GROWS = 1.5;
+/** How many places round (x, z) are tried in vain, eight to a ring and each ring wider, before one is free of the ground's
+ *  own obstacles; -1 where (x, z) itself is free, Infinity where none is. */
+function triedInVain(area: CrowdPlaceArea, blocked: Block | undefined, x: number, z: number): number {
+  const { obstructed, ring, walled } = area, taken: Block = (px, pz) => !!blocked?.(px, pz) || obstructed!(px, pz);
+  if (!taken(x, z)) return -1;
+  const maxR = 2 * Math.hypot(area.halfW, area.halfD), sure = walled ? walled(x, z) - 1e-6 : 0;
+  for (let radius = APART / 2, n = 0; radius <= maxR; radius *= GROWS) for (let j = 0; j < SPOKES; j++, n++) {
+    if (radius < sure) continue;
+    const angle = j * Math.PI / 4, px = x + radius * Math.cos(angle), pz = z + radius * Math.sin(angle);
+    if (pointInRing([px, pz], ring!) && !taken(px, pz)) return n;
+  }
+  return Infinity;
+}
+
+const STOOD = 1024;
+interface Stood { blocked: Block | undefined; readonly at: Float64Array; readonly tried: Float64Array }
+const stood = new WeakMap<CrowdPlaceArea, Stood>();
+/** The same for somebody who stands: most of a square does, plan after plan, and what is `walled` stays too. The latest places are kept. */
+function triedByStanding(area: CrowdPlaceArea, blocked: Block | undefined, x: number, z: number): number {
+  let known = stood.get(area);
+  if (!known || known.blocked !== blocked) stood.set(area, known = { blocked, at: new Float64Array(2 * STOOD).fill(NaN), tried: new Float64Array(STOOD) });
+  const { at, tried } = known, k = (Math.imul(x * 1024, 73856093) ^ Math.imul(z * 1024, 19349663)) >>> 22;
+  if (at[2 * k] !== x || at[2 * k + 1] !== z) {
+    tried[k] = triedInVain(area, blocked, x, z);
+    at[2 * k] = x;
+    at[2 * k + 1] = z;
+  }
+  return tried[k]!;
+}
+
 /** The last step of a group or the line between two groups can reach an obstacle even when both centres are clear. */
 export function clearObstacles<T extends Pose>(poses: T[], area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): T[] {
   const { obstructed, ring } = area;
@@ -120,11 +151,14 @@ export function clearObstacles<T extends Pose>(poses: T[], area: CrowdPlaceArea,
   };
   const unresolved: number[] = [];
   for (const [i, pose] of poses.entries()) {
-    if (pose.activity === "sitting" || !(blocked?.(pose.x, pose.z) || obstructed(pose.x, pose.z))) continue;
-    let found = false;
+    if (pose.activity === "sitting") continue;
+    const tried = (area.walled && !pose.moving ? triedByStanding : triedInVain)(area, blocked, pose.x, pose.z);
+    if (tried < 0) continue;
+    let found = false, n = 0;
     // Pass 1: original 8-direction expanding rings (keeps cleared positions bit-identical on existing squares).
-    search: for (let radius = APART / 2; radius <= maxR; radius *= 1.5) {
-      for (let j = 0; j < 8; j++) {
+    if (tried < Infinity) search: for (let radius = APART / 2; radius <= maxR; radius *= GROWS) {
+      for (let j = 0; j < SPOKES; j++, n++) {
+        if (n < tried) continue;
         const angle = j * Math.PI / 4, x = pose.x + radius * Math.cos(angle), z = pose.z + radius * Math.sin(angle);
         if (!clearAt(x, z, pose)) continue;
         poses[i] = { ...pose, x, z, y: area.y + (area.rise?.(x, z) ?? 0) };
