@@ -40,3 +40,8 @@ export class StreetRepaint {
     this.run();
   };
 }
+
+/** A graphics card that comes back has an empty canvas. A paused city asks for no picture by itself, so this asks for a
+ *  whole one, until `signal` ends it. */
+export const redrawWhenRestored = (canvas: Pick<EventTarget, "addEventListener">, redraw: () => void, signal: AbortSignal): void =>
+  canvas.addEventListener("webglcontextrestored", redraw, { signal });

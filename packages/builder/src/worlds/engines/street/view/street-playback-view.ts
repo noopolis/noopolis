@@ -29,7 +29,7 @@ import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
 import { bodyCrowns, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
-import { StreetRepaint } from "./street-repaint.ts";
+import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
 
@@ -313,6 +313,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     else paint();
   });
   function queue(cameraChanged = false): void { cameraDirty ||= cameraChanged; repaint.queue(cameraChanged); }
+  redrawWhenRestored(canvas, () => queue(true), hoverAbort.signal);
   const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue()), onLibraryLoaded(() => queue())];
   const view: StreetPlayback = {
     walkers: () => traffic,
