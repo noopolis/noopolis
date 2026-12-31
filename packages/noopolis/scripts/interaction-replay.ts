@@ -1,18 +1,20 @@
 import { parseArgs } from "node:util";
 import { decisionOffers, visibleChoices } from "./decision-offers.ts";
+import { pickupOffers } from "./pickup-offers.ts";
 import { decisionSample } from "./decision-sample.ts";
 import { reconstruct, replayFlags, textFlag } from "./replay-session.ts";
 
 async function replay() {
   const { positionals: [run, target, ...extra], values } = parseArgs({ allowPositionals: true, options: {
-    ...replayFlags, choices: { type: "boolean" }, offers: { type: "boolean" }, destination: textFlag, sample: { type: "boolean" },
+    ...replayFlags, pickups: { type: "boolean" }, choices: { type: "boolean" }, offers: { type: "boolean" }, destination: textFlag, sample: { type: "boolean" },
   } });
-  if (!run || !target || extra.length) throw Error("Usage: pnpm eval:replay RUN PROJECT [--ticks N] [--sample] [--choices] [--offers [--destination ROOM]] [--engine-root CHECKOUT] [original mind and clock options]");
-  const { "engine-root": engine, choices: includeChoices, offers, destination, sample, ...settings } = values;
+  if (!run || !target || extra.length) throw Error("Usage: pnpm eval:replay RUN PROJECT [--ticks N] [--sample] [--choices] [--pickups] [--offers [--destination ROOM]] [--engine-root CHECKOUT] [original mind and clock options]");
+  const { "engine-root": engine, choices: includeChoices, pickups, offers, destination, sample, ...settings } = values;
   if (destination !== undefined && (!offers || !destination.trim())) throw Error("Use --destination ROOM with --offers.");
   const { source, evidence, choices, candidates } = await reconstruct(run, target, engine, settings);
   return { ...evidence,
     ...(includeChoices && { choices: choices.map(c => ({ command: c.index + 1, listed: visibleChoices(c.menu) })) }),
+    ...(pickups && { pickups: pickupOffers(source.worldEvents, source.step, source.ticks, choices) }),
     ...(offers && { offers: decisionOffers(source.worldEvents, source.step, source.ticks, choices, destination) }),
     ...(sample && { selection: decisionSample(source.worldEvents, source.step, source.ticks, candidates) }) };
 }

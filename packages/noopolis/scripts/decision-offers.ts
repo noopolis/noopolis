@@ -12,6 +12,7 @@ const values = (v: unknown): string[] => {
 export function listedChoices(schema: unknown) {
   if (!object(schema) || !Array.isArray(schema.anyOf) || !schema.anyOf.length) return null;
   const actions = new Set<string>(), destinations = new Set<string>(), take = new Set<string>();
+  let openTake = false;
   const byThing = new Map<string, Set<string>>();
   for (const variant of schema.anyOf as unknown[]) {
     if (!object(variant) || !object(variant.properties)) return null;
@@ -28,13 +29,17 @@ export function listedChoices(schema: unknown) {
         byThing.set(things[0], choices);
       }
     }
-    if (verbs[0] === "take") for (const item of values(args.properties.item)) take.add(item);
+    if (verbs[0] === "take") {
+      const items = values(args.properties.item);
+      if (!items.length) openTake = true;
+      for (const item of items) take.add(item);
+    }
     if (verbs[0] === "go") for (const place of values(args.properties.to)) destinations.add(place);
   }
-  return { actions, destinations, take, byThing };
+  return { actions, destinations, take, byThing, openTake };
 }
 
-type Choice = Command & { menu: ReturnType<typeof listedChoices> };
+export type Choice = Command & { menu: ReturnType<typeof listedChoices> };
 
 // Room and object context is a subset of the input. Do not copy remote
 // contacts, price lists, cash amounts, tool descriptions or free strings.
