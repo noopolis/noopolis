@@ -127,6 +127,21 @@ describe("clothes on a seat", () => {
       }
     }
   });
+  it("lie under the hands on a lap, never over them", async () => {
+    for (const p of romans.persons.filter(({ id }) => /belted|dress/.test(id))) {
+      const { seat, index, joints, weights } = await readNear((await loadPeopleFile(p.id))!), count = joints.length / 4, [low, reach] = seat!.span, [first, long] = p.clips["sit"]!;
+      const at = held({ rest: Float32Array.from({ length: count * 3 }, (_, i) => seat!.places[Math.floor(i / 3) * 4 + i % 3]! / 65535 * reach + low), ...boned(count, (i, k) => joints[i * 4 + k]! & 127, (i, k) => weights[i * 4 + k]!) }, bonesIn(romans, first + (long >> 1)));
+      const main = Array.from({ length: count }, (_, i) => { let best = 0; for (let k = 1; k < 4; k++) if (weights[i * 4 + k]! > weights[i * 4 + best]!) best = k; return joints[i * 4 + best]! & 127; });
+      const hand = main.flatMap((j, i) => j > 12 && j < 30 || j > 38 && j < 56 ? [i * 3] : []), cloth: number[][] = [];
+      for (let t = 0; t < index.length; t += 3) { const of = [index[t]!, index[t + 1]!, index[t + 2]!]; if (of.every((i) => main[i]! < 6 || main[i]! > 29 && main[i]! < 34 || main[i]! > 55 && main[i]! < 60)) cloth.push(of.map((i) => i * 3)); }
+      const covered = hand.filter((i) => cloth.some(([a, b, c]) => {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = [a!, b!, c!].flatMap((k) => [at[k]!, at[k + 1]!, at[k + 2]!]) as [number, number, number, number, number, number, number, number, number], d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+        const x = at[i]! - ax, z = at[i + 2]! - az, u = (x * (cz - az) - (cx - ax) * z) / d, v = ((bx - ax) * z - x * (bz - az)) / d, over = ay + u * (by - ay) + v * (cy - ay) - at[i + 1]!;
+        return Math.abs(d) > 1e-9 && u >= 0 && v >= 0 && u + v <= 1 && over > .001 && over < .12;
+      }));
+      expect(hand.length, p.id).toBeGreaterThan(200); expect(covered.length / hand.length, `${p.id}: cloth over a hand`).toBeLessThan(.02);
+    }
+  });
   it("are read by both shaders: near mixed with the standing place, far in the largest size in its stead", () => {
     const near = crowdVertex(true), far = crowdVertex(false, true);
     expect(near).toContain("float sits=seatSpan.y>0. ? personPart.x : 0.;"); expect(near).toContain("p=mix(p,seat.xyz*seatSpan.y+seatSpan.x,sits);"); expect(near).toContain("atRest(p,n);");
