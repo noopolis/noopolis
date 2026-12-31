@@ -176,7 +176,7 @@ describe("near cloth quality, per-pack smoothing, props and seam weights", () =>
         return mat.uniforms["clothSmooth"]!.value as number;
       };
       expect(await loadId(data.persons.find((p) => p.id === "delegate-1")!)).toBe(0);
-      expect(await loadId(romans.persons.find((p) => p.id === "roman-toga-1")!)).toBe(1);
+      expect(await loadId(romans.persons.find((p) => p.id === "roman-belted-1")!)).toBe(1);
       near.dispose();
     } finally {
       vi.unstubAllGlobals();

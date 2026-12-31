@@ -48,6 +48,7 @@ it("nobody has the face of somebody within five metres, and the same head sits a
   }
   expect(twins).toBe(0);
   heads.sort((p, q) => p - q);
+  expect(heads[0]).toBeGreaterThan(.9); // never the neighbour, nor who sits in front or behind
   expect(heads[Math.floor(heads.length / 20)]).toBeGreaterThan(1.3);
 });
 
