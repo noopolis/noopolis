@@ -1,14 +1,8 @@
+import { severalEvidence } from "./several-speakers.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
-import { heardPhrase, joinedContributions, phraseTokens } from "./phrase-reuse.ts";
+import { heardPhrase, joinedContributions, phraseParts as parts } from "./phrase-reuse.ts";
 import type { ContextLine } from "./reply-pairs.ts";
-
-function parts<T extends ContextLine>(line: T) {
-  const tokens = phraseTokens(line.text);
-  const phrases = new Set<string>();
-  for (let i = 5; i < tokens.length; i++) phrases.add(tokens.slice(i - 5, i + 1).join(" "));
-  return { line, phrases, normalized: tokens.join(" ") };
-}
 
 /** A later speaker uses six words of a different voice in the same
  * channel. Keep every possible predecessor. A quotation, an ordinary
@@ -116,5 +110,5 @@ export function sharedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof 
     return { agent: s.agent, t: s.t, clock: s.clock, earlier: Math.min(...sources.map(p => p.t)), sources,
       identical: sources.some(p => p.identical), shown: sources.some(p => p.shown !== null) };
   });
-  return { ...counts, heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
+  return { ...counts, several: severalEvidence(speech, prompts, duplicate), heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
 }

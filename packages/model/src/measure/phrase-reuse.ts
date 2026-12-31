@@ -124,3 +124,10 @@ export function repeatedPhrases(trace: BehaviorTrace, prompts: ReturnType<typeof
   return { lines: speech.length, joined, locations, missingTime: speech.length - chronology.length, eligible: reuse.eligible,
     opportunities: reuse.opportunities, spans: reuse.spans, rows };
 }
+
+export function phraseParts<T extends ContextLine>(line: T) {
+  const tokens = phraseTokens(line.text);
+  const phrases = new Set<string>();
+  for (let i = 5; i < tokens.length; i++) phrases.add(tokens.slice(i - 5, i + 1).join(" "));
+  return { line, phrases, normalized: tokens.join(" ") };
+}

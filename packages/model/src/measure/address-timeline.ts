@@ -3,6 +3,9 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string) => T) {
   const { review } = audit;
   return [
+    ...audit.conversation.sharedWording.several.rows.map(r => pair(r, r.agent + " · " + r.voices + " speakers used the same six words"
+      + (r.identical ? " · full line at least three times" : "") + " · earlier phrase verified from " + (r.access.join(", ") || "no source")
+      + " · whole line clear from " + (r.whole.join(", ") || "no source"))),
     ...audit.conversation.questionAccess.rows.filter(r => r.partial && r.directed).map(r => pair(r,
       r.agent + " to " + r.listener + " · question " + r.part + " · " + r.access + " · " + r.certain + "/" + r.words
       + " words certain · question mark " + r.marker + " · shown at " + r.shown)),
