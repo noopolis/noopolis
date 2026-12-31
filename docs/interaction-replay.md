@@ -310,3 +310,23 @@ Use an unused recording path and a separate new report path outside it. The repo
 For the matching step, require one successful request seed per recorded structured command. A successful response without a corresponding command increments `extra`. A failed transport attempt is separate, even if a retry succeeds. Other successful calls such as reflections count toward `other`. An unexpected destination, duplicated successful decision seed, missing request or inconsistent usage prevents a report. A recording may already have been sealed at that point.
 
 With a local fixture returning recorded commands in the original order, V80 and V82 at 0.85 reproduced their 641 and 1,089 events and all 720 frames byte for byte. All 245 command positions, menus and pickup results matched separate offline reconstruction. In a 54-second synthetic run on each of V84 and V85, eight private reflections and eight body requests produced exactly eight command menus. The private test markers occurred in the world records and did not occur in the report. These are recorder tests. They do not add observations to the behavior study.
+
+### What the five replays actually show
+
+With V79 through 210 seconds, all of the V80 and V81 pilots, V82 at 0.85 and V80 on seed 03, the byte checks covered 747 commands and 1,890 body frames. Exclude the 0.55 V82 reproduction of V80. The five intervals include 88 proposal lines and 123 item phrases. Only 16 lines, covering 24 phrases, have a complete five-minute window. Five lines have no subsequent decision by that person on a later tick in the available interval.
+
+| Interval | Proposal lines | Items | Listed at speech | Listed then or later | Same item proposed again |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Three development intervals | 33 | 41 | 0 | 0 | 11 |
+| V82 at 0.85 | 27 | 35 | 0 | 1 | 13 |
+| V80 seed 03 | 28 | 47 | 5 | 5 | 25 |
+
+A separate pass over the verb records and the filtered menus agreed on all 123 item positions and the availability flags. At least one kitchen route appeared for 103 items. A later kitchen command occurred for 67. A shop route appeared at least once for every item. There were no later supermarket commands from these speakers in these windows. A route can serve any purpose. Multiple items can point to the same command. There is no measured failure rate for promises here.
+
+- Bruno announced pencils and tape at 09:26:01 on seed 03 with both available in the kitchen. He said he'd find them, left, reported finding them in the living room, returned and described them on the table. Finding something need not involve taking it. At 09:28:36 he offered to get them again, at his final decision.
+- Martín announced cardboard and tape at 09:20:18 in the warmer pilot. He soon moved to the kitchen and drew. Tape matched a later pickup option. The strict suffix deliberately missed *cardboard* versus *large cardboard box*.
+- Of 18 item phrases mapped to specific preparations, 13 had a menu offering the preparation during the interval. None had a matching new start. Separately Alma mentioned fruit at 09:23:57, went to the kitchen, checked the fridge and started a snack at 09:24:56. Its recorded ingredient was fruit. The snack completed at 09:25:41, before she mentioned fruit again in that second. There is no evidence it was an apple or that she handed it over.
+
+The [context check](../packages/model/src/measure/pickup-context.ts) follows fresh starts and the ending of the same task, separately from taking an item. Match *snack* or *snacks* to getting a snack and *coffee*, *tea* or *mate* to making it, allowing *cup of*. Also preserve a task using an ingredient exactly matching the phrase. Ingredient use alone says little about the purpose. Count unique starts and completions, keeping all item links. For the same actor and literal item show the next such line within five minutes and any preceding take, selection, ledger purchase or completed related task.
+
+Across the first 87 recordings this check and an independent pass through the source events agreed on the related starts, completions and next mentions for all 476 phrase positions. Two related tasks ended, both snacks. Of the 247 phrases with a repeat, 70 repeated within ten seconds and the median gap was 23 seconds. Alma's fruit was the only completed result before a repeat. The 247 links came from 190 lines in 18 recordings, with substantial overlap. A new person listening, a clarification or a plan for later can all justify repetition.

@@ -77,12 +77,16 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + (r.elsewhere ? " including elsewhere" : "") + (r.anotherStartSec !== null ? " · started again " + r.anotherStartSec + "s later"
         : r.cutShort ? " · next minute cut short" : " · no matching start here in next minute"))),
     ...review.proposedPickups.rows.flatMap(r => r.items.map(i => pair({
-      earlier: r.earlier, t: Math.max(r.earlier, ...[i.pickup, i.selection, i.purchase, i.refusal].map(e => e?.t ?? r.earlier)),
+      earlier: r.earlier, t: Math.max(r.earlier, ...i.related.map(t => t.end?.t ?? t.t),
+        ...[i.pickup, i.selection, i.purchase, i.refusal, i.again].map(e => e?.t ?? r.earlier)),
     }, r.agent + " · named pickup · " + i.item
       + (i.pickup ? " · taken after " + i.pickup.afterSec + "s" : "")
       + (i.selection ? " · selected after " + i.selection.afterSec + "s" : "")
       + (i.purchase ? " · paid after " + i.purchase.afterSec + "s" : "")
       + (i.refusal ? " · refused after " + i.refusal.afterSec + "s" : "")
+      + i.related.map(t => " · " + t.action + " (" + t.via + ") after " + t.afterSec + "s, "
+        + (t.status === "unobserved" ? "ending unobserved" : t.status + " at +" + t.endAfterSec + "s")).join("")
+      + (i.again ? " · repeated after " + i.again.afterSec + "s" + (i.again.beforeResult ? " before any linked result" : "") : "")
       + (i.pickup || i.selection || i.purchase ? "" : " · no linked receipt or selection")
       + (r.fullWindow ? "" : " · cut short at " + r.observedAfterSec + "s")))),
     ...review.planStarts.filter(r => r.first || r.other).map(r => pair(r,
