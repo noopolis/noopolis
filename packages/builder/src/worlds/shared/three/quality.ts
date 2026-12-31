@@ -153,17 +153,20 @@ const fullDetail = (): boolean => {
   return !!chosenLook() && (fixedLook() || qualityChoice() !== "auto" || !pressure().strain);
 };
 
+/** Pixels a unit of the city. An eye camera has a fixed reference scale; at altitude the ground covers fewer pixels. */
+function groundScale(view: ZoomView): number {
+  if (typeof view === "number") return view;
+  const eye = view.perspective, height = eye ? (eye.eye[1] ?? 0) - (eye.groundY ?? 0) : 0;
+  return eye && height > 0 ? Math.min(view.scale, eye.focal / height) : view.scale;
+}
+
 /** One range per view. Explicit looks retain their original selection and cache. */
 export function zoomDetail(owner: object, view: ZoomView): number {
   if (fullDetail()) return 2;
   let range = ranges.get(owner);
   if (!range) ranges.set(owner, range = new DetailRange());
   const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
-  // An eye camera has a fixed reference scale. At altitude the ground covers fewer pixels.
-  const eye = typeof view === "number" ? undefined : view.perspective;
-  const scale = typeof view === "number" ? view : view.scale;
-  const height = eye && (eye.eye[1] ?? 0) - (eye.groundY ?? 0);
-  const level = range.update(eye && height && height > 0 ? Math.min(scale, eye.focal / height) : scale, pressure().tier(base));
+  const level = range.update(groundScale(view), pressure().tier(base));
   // At eye height every threshold is passed, so the lowest tier also needs a lower ceiling.
   return base === "low" && pressure().strain > 1 ? Math.min(level, 1) : level;
 }
@@ -244,7 +247,7 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
   return view => {
     if (qualityChoice() !== "auto") return renderRatio();
     const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
-    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed");
+    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1, renderLook() === "detailed", groundScale(view));
     // Until it is painted, the canvas still shows the last one.
     const picture = shown = asked = { ...motion.frame(moving), of: motion, fits: mayKeep(native ** 2 * view.w * view.h), stood: !!shown?.stood };
     clearTimeout(settle);

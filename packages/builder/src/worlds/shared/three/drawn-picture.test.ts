@@ -34,9 +34,9 @@ function page() {
     let bound: WebGLRenderTarget | null = target, place = 0;
     const renderer = { domElement: { addEventListener() {}, removeEventListener() {} }, getRenderTarget: () => bound, setRenderTarget: (next: WebGLRenderTarget | null) => { bound = next; }, render() {} } as unknown as WebGLRenderer;
     const layer = new StillLayer(renderer), camera = new AxisCamera(), city = new Mesh(new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(9), 3)), new MeshBasicMaterial());
-    let pan = 0;
-    const repaint = vi.fn(), ratioOf = streetPixelRatio(repaint, closed), resize = (high: number): void => { h = high; }, drag = (): void => { pan++; };
-    const ask = (): number => ratioOf({ w: 1512, h, scale: 1, ox: pan, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] });
+    let pan = 0, scale = 1;
+    const repaint = vi.fn(), ratioOf = streetPixelRatio(repaint, closed), resize = (high: number): void => { h = high; }, drag = (): void => { pan++; }, zoom = (to: number): void => { scale = to; };
+    const ask = (): number => ratioOf({ w: 1512, h, scale, ox: pan, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] });
     /** Draws a picture as the renderer does, `anew` with another thing in the city. */
     const draw = (anew = false): { ratio: number; stood: boolean } => {
       const ratio = ask(), picture = takePicture();
@@ -48,7 +48,7 @@ function page() {
       if (picture) picture.stood = stood;
       return { ratio, stood };
     };
-    return { ask, draw, repaint, resize, drag };
+    return { ask, draw, repaint, resize, drag, zoom };
   };
   return { display, judged, street, abort, soon: (run: () => void) => { requestAnimationFrame(run); } };
 }
@@ -154,10 +154,8 @@ test.each(sizes)("a slow picture of a drag says nothing about the window that ch
   judged.length = 0;
   display(200);
   assert.deepEqual(judged, [["note", 200]], "one measurement for one display frame, however often it was drawn");
-  drag(); draw(true); display(120);
-  drag(); assert.equal(draw(true).ratio, 2, "one late picture of its own is no reason");
-  for (let i = 0; i < 3; i++) { display(120); drag(); draw(true); }
-  assert.equal(draw(true).ratio, 1, "and more of them still are");
+  for (let i = 0; i < 4; i++) { drag(); assert.equal(draw(true).ratio, 2, `${i} late pictures of its own are no reason`); display(120); }
+  drag(); assert.equal(draw(true).ratio, 1, "and more of them still are");
 });
 
 test.each(sizes)("a stall at rest does not make the window soft that changed %s after it", (_, to) => {
@@ -176,8 +174,18 @@ test.each([["again in the same display frame at its size", 1], ["in the next dis
   if (ratio === 1) draw(true);
   display(200);
   if (ratio === 2) resize(380);
-  drag(); draw(true); display(120);
+  for (let i = 0; i < 3; i++) { drag(); draw(true); display(120); }
   drag(); assert.equal(draw(true).ratio, ratio, next);
+});
+
+test("what is too slow over the whole city says nothing about a street, and is remembered over the city", () => {
+  const { display, street } = page(), { draw, drag, zoom } = street(400), stop = (): void => { for (let i = 0; i < 20; i++) { draw(true); display(); } };
+  const move = (ms: number): number => { let ratio = 0; for (let i = 0; i < 12; i++) { drag(); ({ ratio } = draw(true)); display(ms); } return ratio; };
+  assert.equal(move(50), 1);
+  stop(); zoom(16); stop();
+  assert.equal(move(16), 2);
+  stop(); zoom(1); stop();
+  drag(); assert.equal(draw(true).ratio, 1);
 });
 
 test("an older city that stood in before the window changed its size leaves the new one sharp, and its pause gets one whole picture", () => {
