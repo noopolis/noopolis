@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { decisionPanel, decisionWindows, describePeople, type DecisionPair } from "./decision-panel.ts";
 import { digestOf, ratePanel, readPanel } from "./decision-rating.ts";
-import { baselineCue, changeCue, decisionMeasures, decisionReader, localDecisions, trialOrder, type Reply } from "./decision-trial.ts";
+import { baselineCue, changeCue, decisionMeasures, decisionReader, localDecisions, minimumSpeech, trialOrder, type Reply } from "./decision-trial.ts";
 
 const action = { name: "say", arguments: { text: "Sure." } };
 const model = "local", digest = "a".repeat(64);
@@ -138,4 +138,24 @@ it("requires the original key and a completed trial before accepting ballots", a
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+it("constrains only required free speech, without changing the actor, wait, history or other action arguments", () => {
+  const say = schema.anyOf[0];
+  if (!say) throw Error("Missing fixture.");
+  const other = structuredClone(say);
+  other.properties.name.enum = ["wait"];
+  const input = { ...request, response_format: { json_schema: { name: "world_action", schema: { anyOf: [say, other, structuredClone(say)] } } } };
+  const expected = structuredClone(input);
+  for (const variant of expected.response_format.json_schema.schema.anyOf)
+    if (variant.properties.name.enum[0] === "say") Object.assign(variant.properties.arguments.properties.text, { minLength: 1 });
+  expect(minimumSpeech(input)).toEqual({ request: expected, fields: 2 });
+  expect(say.properties.arguments.properties.text).toEqual({ type: "string" });
+  const changed = minimumSpeech(request).request;
+  expect(decisionReader(changed)(result(JSON.stringify(action))).status).toBe("ok");
+  expect(decisionReader(changed)(result(JSON.stringify({ name: "say", arguments: { text: "" } }))).status).toBe("invalid");
+  expect(decisionReader(changed)(result(JSON.stringify({ name: "say", arguments: { text: " " } }))).status).toBe("empty");
+  expect(() => minimumSpeech(changed)).toThrow("free text");
+  const noSpeech = { ...request, response_format: { json_schema: { name: "world_action", schema: { anyOf: [other] } } } };
+  expect(minimumSpeech(noSpeech)).toEqual({ request: noSpeech, fields: 0 });
 });

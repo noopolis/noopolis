@@ -9,20 +9,21 @@ import { parseArgs } from "node:util";
 import { menuNote } from "./decision-offers.ts";
 import { decisionSample } from "./decision-sample.ts";
 import { decisionPanel, decisionWindows, describePeople, type DecisionPair } from "./decision-panel.ts";
-import { baselineCue, changeCue, decisionMeasures, decisionReader, localDecisions, trialOrder, type Reply } from "./decision-trial.ts";
+import { baselineCue, changeCue, decisionMeasures, decisionReader, localDecisions, minimumSpeech, trialOrder, type Reply } from "./decision-trial.ts";
 import { reconstruct, replayFlags, textFlag } from "./replay-session.ts";
 
 const settings = {
   ...replayFlags, cue: textFlag, original: textFlag, slot: textFlag, batches: textFlag, out: textFlag,
-  "compact-reminders": { type: "boolean" }, "local-port": textFlag, digest: textFlag, "dry-run": { type: "boolean" },
+  "compact-reminders": { type: "boolean" }, "minimum-speech": { type: "boolean" }, "local-port": textFlag, digest: textFlag, "dry-run": { type: "boolean" },
 } as const;
 
 async function trial() {
   const { values, positionals: [run, target, ...more] } = parseArgs({ allowPositionals: true, options: settings });
   const { "engine-root": engine, cue, original = baselineCue, batches = "1", slot = "H", out, "local-port": port,
-    digest, "dry-run": dry, "compact-reminders": compact, ...options } = values;
-  if (!run || !target || more.length || (compact ? cue !== undefined || values.original !== undefined : !cue) || (slot !== "H" && slot !== "T") || (batches !== "1" && batches !== "2"))
-    throw Error("Usage: pnpm eval:decisions RUN PROJECT (--cue LINE | --compact-reminders) [--slot H|T] [--batches 1|2] [original replay flags] (--dry-run | --local-port PORT --digest SHA --out NEW_DIR)");
+    digest, "dry-run": dry, "compact-reminders": compact, "minimum-speech": minimum, ...options } = values;
+  if (!run || !target || more.length || (compact && minimum)
+    || (compact || minimum ? cue !== undefined || values.original !== undefined : !cue) || (slot !== "H" && slot !== "T") || (batches !== "1" && batches !== "2"))
+    throw Error("Usage: pnpm eval:decisions RUN PROJECT (--cue LINE | --compact-reminders | --minimum-speech) [--slot H|T] [--batches 1|2] [original replay flags] (--dry-run | --local-port PORT --digest SHA --out NEW_DIR)");
   if (dry ? (out !== undefined || port !== undefined || digest !== undefined) : !out || !port || !digest)
     throw Error("Choose offline --dry-run or supply --local-port, --digest and --out together.");
   const { source, candidates, requests, choices, evidence } = await reconstruct(run, target, engine, options, true);
@@ -36,18 +37,19 @@ async function trial() {
   const plan = selection.sample.map(({ command, group, order }) => {
     const c = choices[command - 1], baseline = requests.get(command - 1);
     if (!c || !baseline) throw Error("Missing the recorded choice at command " + command);
-    const trial = compact ? compactReminders(baseline) : { request: changeCue(baseline, original, cue ?? ""), removed: 0 };
+    const trial = minimum ? minimumSpeech(baseline) : compact ? compactReminders(baseline) : { request: changeCue(baseline, original, cue ?? "") };
     const alternative = trial.request;
     const read = decisionReader(baseline);
     const recorded = read({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(c.action) } }] });
     if (recorded.status !== "ok") throw Error("The original action at command " + command + " does not meet its reconstructed schema.");
     const window = context(c);
     const sheet = [window.context, menuNote(c.menu)].filter(Boolean).join("\n");
-    return { c, group, command, removed: trial.removed, order: trialOrder(order, slot), baseline, alternative, read, recorded, prior: window.prior, context: sheet };
+    return { c, group, command, removed: "removed" in trial ? trial.removed : 0, fields: "fields" in trial ? trial.fields : 0, order: trialOrder(order, slot), baseline, alternative, read, recorded, prior: window.prior, context: sheet };
   });
   requests.clear();
   const design = { ...evidence, model, temperature: source.temperature ?? 0.55, slot, selection,
-    scenario: digestOf(source.key), ...(compact ? { reminders: plan.map(({ command, removed }) => ({ command, removed })) }
+    scenario: digestOf(source.key), ...(minimum ? { minimumSpeech: plan.map(({ command, fields }) => ({ command, fields })) }
+      : compact ? { reminders: plan.map(({ command, removed }) => ({ command, removed })) }
       : { originalCue: digestOf(original), alternativeCue: digestOf(cue ?? "") }) };
   if (dry) return { ...design, submitted: 0 };
   if (!port || !out || !digest || !/^\d+$/u.test(port)) throw Error("Invalid local trial configuration.");

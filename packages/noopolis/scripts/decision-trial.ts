@@ -17,6 +17,28 @@ export function changeCue(request: RequestBody, original: string, replacement: s
   return copy;
 }
 
+// Change only the grammar for required, free speech. Preserve choices
+// without a say variant as unchanged controls, including explicit waits.
+export function minimumSpeech(request: RequestBody) {
+  const copy = structuredClone(request);
+  const format = copy.response_format, spec = objectRow(format) && format.json_schema;
+  const schema = objectRow(spec) && spec.name === "world_action" && spec.schema;
+  if (!objectRow(schema) || !Array.isArray(schema.anyOf) || !schema.anyOf.length) throw Error("Expected an action schema.");
+  let fields = 0;
+  for (const variant of schema.anyOf as unknown[]) {
+    const props = objectRow(variant) && variant.properties;
+    if (!objectRow(props) || !objectRow(props.name) || !Array.isArray(props.name.enum)) throw Error("Expected a named action.");
+    if (!props.name.enum.includes("say")) continue;
+    const args = props.arguments;
+    if (props.name.enum.length !== 1 || !objectRow(args) || !Array.isArray(args.required) || !args.required.includes("text")
+      || !objectRow(args.properties) || !isDeepStrictEqual(args.properties.text, { type: "string" }))
+      throw Error("Expected one required free text field for speech.");
+    args.properties.text = { type: "string", minLength: 1 };
+    fields++;
+  }
+  return { request: copy, fields };
+}
+
 export type Proposal = { name: string; arguments: Record<string, string> };
 export type Reply = { status: "ok"; choice: Proposal }
   | { status: "empty" | "invalid" | "unfinished" | "unavailable" };
