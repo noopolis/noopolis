@@ -4,7 +4,7 @@
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
-  chosenLook, pinnedLook, renderLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
+  chosenLook, pinnedLook, renderLook, detailLimits, detailPressure, DetailRange, type DetailPressure, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
@@ -131,10 +131,26 @@ const ranges = new WeakMap<object, DetailRange>();
 
 export type ZoomView = number | Pick<AxisView, "perspective" | "scale">;
 
+// What the machine could not hold belongs to one city on one display: another one, or a window moved to a screen of
+// another density, has a fair first look. The same city mounted again or beside itself goes on with what is known.
+let shownCity: string | undefined, shownDensity = 0, looks = 0;
+const freshLook = (): void => { looks++; detailPressure.reset(); };
+/** A street world opens in this city. */
+export function openDetail(city: string): void {
+  if (city === shownCity) return;
+  shownCity = city;
+  freshLook();
+}
+function pressure(): DetailPressure {
+  const density = globalThis.devicePixelRatio || 1;
+  if (density !== shownDensity) { shownDensity = density; freshLook(); }
+  return detailPressure;
+}
+
 /** Whether a chosen look has its full detail now. Detailed chosen in the menu also gives way on a machine that misses
  *  frames while quality is automatic; a look pinned by the page never does. */
 const fullDetail = (): boolean => {
-  return !!chosenLook() && (fixedLook() || qualityChoice() !== "auto" || !detailPressure.strain);
+  return !!chosenLook() && (fixedLook() || qualityChoice() !== "auto" || !pressure().strain);
 };
 
 /** One range per view. Explicit looks retain their original selection and cache. */
@@ -147,21 +163,21 @@ export function zoomDetail(owner: object, view: ZoomView): number {
   const eye = typeof view === "number" ? undefined : view.perspective;
   const scale = typeof view === "number" ? view : view.scale;
   const height = eye && (eye.eye[1] ?? 0) - (eye.groundY ?? 0);
-  const level = range.update(eye && height && height > 0 ? Math.min(scale, eye.focal / height) : scale, detailPressure.tier(base));
+  const level = range.update(eye && height && height > 0 ? Math.min(scale, eye.focal / height) : scale, pressure().tier(base));
   // At eye height every threshold is passed, so the lowest tier also needs a lower ceiling.
-  return base === "low" && detailPressure.strain > 1 ? Math.min(level, 1) : level;
+  return base === "low" && pressure().strain > 1 ? Math.min(level, 1) : level;
 }
 
 export function zoomVertices(): number {
   const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
-  return fullDetail() ? detailLimits.high.vertices : detailPressure.vertices(base);
+  return fullDetail() ? detailLimits.high.vertices : pressure().vertices(base);
 }
 
 /** A phone whose camera picks the detail: no look was chosen. */
 export const automaticPhone = (): boolean => !chosenLook() && phoneTier();
 
 /** A small screen that misses frames: it goes without the bodies that only an eye close by tells apart. */
-export const strained = (): boolean => automaticPhone() && detailPressure.strain > 0;
+export const strained = (): boolean => automaticPhone() && pressure().strain > 0;
 
 /** A look the page pinned, or one other than Detailed: its detail never changes with the pace. */
 const fixedLook = (): boolean => { const look = chosenLook(); return !!look && (look !== "detailed" || !!pinnedLook()); };
@@ -176,9 +192,12 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
   streetFrame = undefined;
   if (typeof stamp !== "number" || stamp === sampledFrame || typeof requestAnimationFrame !== "function" || qualityChoice() !== "auto") return;
   sampledFrame = stamp;
+  pressure();
+  const look = looks;
   requestAnimationFrame(next => {
-    const gap = next - stamp;
-    if (gap <= 0 || gap > 2000) return; // A hidden page draws nothing.
+    const gap = next - stamp, load = pressure();
+    // A hidden page draws nothing, and a frame the last city or display had waiting says nothing about this one.
+    if (gap <= 0 || gap > 2000 || look !== looks) return;
     // A kept still city (still-layer.ts) is cheap at rest and says nothing about a moving one.
     if (!street) governor.note(next, gap);
     else if (street.moving || !stillCity.keeps) street.of.note(next, gap, street);
@@ -187,7 +206,7 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory, phone = compactScreen();
     // Fewer pixels come before less detail. A picture that still has pixels to give says nothing about its detail.
     const paced = !street || street.lowest || street.level ? gap : phone ? 35 : 20;
-    detailPressure.note(next, paced, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0, phone);
+    load.note(next, paced, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0, phone);
   });
 }
 
@@ -210,6 +229,10 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
   const camera = new CameraMotion(), motion = new MotionLevel();
   let settle: ReturnType<typeof setTimeout> | undefined;
   signal.addEventListener("abort", () => { clearTimeout(settle); settle = undefined; }, { once: true });
+  // The window's size may stay when it moves to a display of another density, so a paused map would keep its old picture.
+  const watchDensity = (): void => globalThis.matchMedia?.(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`)
+    .addEventListener?.("change", () => { watchDensity(); repaint(); }, { once: true, signal });
+  watchDensity();
   return view => {
     if (qualityChoice() !== "auto") return renderRatio();
     const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());

@@ -1,6 +1,6 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, phoneTier, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, releaseLibrary, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { bodyCrowns, cutawayBuilder, openDetail, phoneTier, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, releaseLibrary, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
 import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { releaseCityMaps } from "../layout/city-map-data.ts";
 import { releaseMapLayout } from "../layout/city-map-layout.ts";
@@ -100,6 +100,7 @@ export function releaseCityData(keepCity?: string): void {
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
   releaseCityData(sceneLayout(project));
+  openDetail(sceneLayout(project));
   const painter = scenePainter(canvas);
   const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;

@@ -35,6 +35,9 @@ export class DetailPressure {
   /** How many steps the detail is down. */
   get strain(): number { return this.step; }
 
+  /** Forgets all it measured, the shut level too. */
+  reset(): void { Object.assign(this, new DetailPressure()); }
+
   note(now: number, gap: number, heap: number, phone = false): void {
     if (gap <= 0 || gap > 2000) return;
     if (now - gap - this.last > 1000) this.samples = this.slow = this.fast = 0;
