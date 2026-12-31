@@ -1,4 +1,5 @@
 import { freeHands } from "./society-tasks.ts";
+import { canSetDown, offeredThisDecision } from "./society-choice-history.ts";
 import { offerSource } from "./society-offers.ts";
 import { reservationMark } from "./society-shop-checkout.ts";
 import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
@@ -56,6 +57,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const location = depositLocation(toRaw, home, world.zoneOf(agentId), me().spot, home ? world.propContext(agentId) : undefined);
       if (place && location) {
         if (location.error) return location.error;
+        const fresh = offeredThisDecision(world.record, agentId, world.currentTick() ?? 0, world.offers, me().items);
+        if (!canSetDown(held, ref.count, fresh)) return "You are holding out that item. You can put it down next turn.";
         freeHands(world, agentId, options.interruptTask, held.id);
         const transferId = "transfer-" + (world.record.length + 1);
         const item = { ...held, count: ref.count };

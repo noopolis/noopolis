@@ -368,3 +368,26 @@ it("preserves the distinction between a read source and a person in compact sche
   for (const word of ["here", "signs", "phone", "network"]) expect(JSON.stringify(read)).toContain(word);
   expect(JSON.stringify(take)).not.toContain("recent speech");
 });
+
+it("keeps a fresh offer reachable through follow-up rounds, then releases it on acceptance or a new decision", async () => {
+  const { call, world } = cafe();
+  for (const id of ["max", "dev"]) await call(id, "go", { to: "counter" });
+  world.log("wake", { agent: "dev" });
+  expect(await call("dev", "hand", { item: "phone", to: "@max" })).toContain("hold out");
+  expect(world.targets("dev").unavailable).toEqual(["go", "leave"]);
+  expect(await call("dev", "hand", { item: "phone", to: "table" })).toContain("holding out");
+  expect(await call("dev", "go", { to: "terrace" })).toContain("holding out");
+  expect(await call("dev", "leave")).toContain("holding out");
+  expect(await call("dev", "say", { text: "Here." })).toContain("Said aloud");
+  expect(await call("max", "take", { item: "phone" })).toContain("You take");
+  expect(world.targets("dev").unavailable).toBeUndefined();
+  expect(await call("dev", "hand", { item: "cash 4", to: "@max" })).toContain("hold out");
+  expect(await call("dev", "hand", { item: "cash 9", to: "here" })).toContain("holding out");
+  expect(await call("dev", "hand", { item: "cash 8", to: "here" })).toContain("You leave");
+  expect(world.offers).toHaveLength(1);
+  world.log("decided", { agent: "dev" });
+  world.log("wake", { agent: "dev" });
+  expect(world.targets("dev").unavailable).toBeUndefined();
+  expect(await call("dev", "hand", { item: "cash 4", to: "table" })).toContain("You leave");
+  expect(world.offers).toHaveLength(0);
+});

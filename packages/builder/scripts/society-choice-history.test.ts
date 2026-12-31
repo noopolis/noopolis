@@ -119,3 +119,24 @@ test("movement uses only this resident's successful moves since waking, ignoring
   for (const fields of [{ ok: false }, { effect: "wait" }, { verb: "take" }, { tick: 4 }, { agent: "b" }])
     expect(moved(wake, { ...move, ...fields })).toBe(false);
 });
+
+test("a fresh kitchen offer reserves the object or amount only until the decision ends", async () => {
+  const { world, where, call } = shopFixture();
+  for (const id of ["lucia", "nico"]) {
+    where[id] = { place: "home-vega", moving: false };
+    world.of(id).spot = "kitchen";
+  }
+  world.addItem("lucia", { id: "cash", label: "cash", kind: "money", count: 8 });
+  const deposit = (item: string) => allowed(world.targets("lucia"), item, "here");
+  expect(deposit("debit card")).toBe(true);
+  world.log("wake", { agent: "lucia" });
+  expect(await call("lucia", "hand", { item: "debit card", to: "@nico" })).toContain("hold out");
+  expect(deposit("debit card")).toBe(false);
+  expect(await call("lucia", "hand", { item: "cash 3", to: "@nico" })).toContain("hold out");
+  expect(deposit("cash 5")).toBe(true);
+  expect(deposit("cash 6")).toBe(false);
+  expect(allowed(world.targets("lucia"), "cash 6", "@nico")).toBe(true);
+  expect(await call("lucia", "hand", { item: "debit card", to: "table" })).toContain("holding out");
+  world.log("decided", { agent: "lucia" });
+  for (const item of ["debit card", "cash 6"]) expect(deposit(item)).toBe(true);
+});

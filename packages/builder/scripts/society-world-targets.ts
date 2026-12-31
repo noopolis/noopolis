@@ -1,8 +1,8 @@
 // Grammar target enums for small browser models (`DecisionTargets`), extracted from `society-world.ts`.
-import { actionChoices, itemText, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
+import { actionChoices, findItem, itemText, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
-import { openHandChoices } from "./society-choice-history.ts";
+import { canSetDown, openHandChoices } from "./society-choice-history.ts";
 import { workChoices } from "./society-work-progress.ts";
 import { homeDropTargets, UNAVAILABLE_DURING_ROOM_WALK, withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
@@ -46,6 +46,7 @@ export interface TargetsInput {
   sent?: ReadonlyMap<string, ReadonlySet<number>>;
   approaching?: boolean;
   moved?: boolean;
+  fresh?: readonly Offer[];
   shelf?: import("./society-pantry.ts").PantryShelf | undefined;
   id: string;
   place: TargetPlace | undefined;
@@ -97,7 +98,17 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   ];
   const together = companions.flatMap(names => ["with " + names, ...go.places.map(dest => dest + " with " + names)]);
   const cash = agent.items.find((item) => item.kind === "money");
-  const handable = [...agent.items.filter((item) => item.kind !== "money").map(packageLabel), ...(cash ? amounts(agent, cash.count).map(n => cash.label + " " + n) : [])];
+  const handable = agent.items.filter(item => item.kind !== "money").map(packageLabel);
+  const fresh = input.fresh ?? [], noDeposit = new Set<string>();
+  if (fresh.length) for (const label of handable) {
+    const held = findItem(agent.items, label);
+    if (held && !canSetDown(held, 1, fresh)) noDeposit.add(label);
+  }
+  if (cash) for (const n of amounts(agent, cash.count)) {
+    const label = cash.label + " " + n;
+    handable.push(label);
+    if (!canSetDown(cash, n, fresh)) noDeposit.add(label);
+  }
   const takable = [
     ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : packageLabel(offer.item))),
     ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map(entry => entry.item.kind === "money" ? itemText(entry.item) : packageLabel(entry.item)),
@@ -106,12 +117,12 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return openHandChoices({
-    ...(input.approaching ? { unavailable: UNAVAILABLE_DURING_ROOM_WALK } : input.moved && { unavailable: ["go", "leave"] }),
+    ...(input.approaching ? { unavailable: UNAVAILABLE_DURING_ROOM_WALK } : (input.moved || fresh.length > 0) && { unavailable: ["go", "leave"] }),
     // Contacts are the same address book already in the agent's prompt.
     // A single optional recipient does not imply anyone can hear the line.
     fields: { ...(contacts.length && { "say.to": contacts }), "go.to": none([...go.spots, ...go.lines, ...go.places, ...together]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
     dependent: { "use.action": { on: "thing", options: byThing } },
-  }, offers, handles, id);
+  }, offers, handles, id, noDeposit);
 }
 
 /** Short @names from first names, unique within the run. */

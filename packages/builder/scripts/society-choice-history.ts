@@ -1,4 +1,5 @@
-import { packageLabel } from "@noopolis/model";
+import { offerSource } from "./society-offers.ts";
+import { packageLabel, type Item } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { Offer, WorldEntry } from "./society-world-types.ts";
 
@@ -22,6 +23,19 @@ export function movedThisDecision(record: readonly WorldEntry[], id: string, tic
     (e.verb === "go" || e.verb === "leave") && e.effect !== "wait");
 }
 
+// Only an outstanding offer made inside this wake needs a response window.
+// A receipt, a new wake or a change in custody releases the giver.
+export function offeredThisDecision(record: readonly WorldEntry[], id: string, tick: number, offers: readonly Offer[], items: readonly Item[]) {
+  if (!offers.some(o => o.from === id)) return [];
+  const actions = currentActions(record, id, tick);
+  return offers.filter(o => o.from === id && o.transferId && offerSource(items, o.item)
+    && actions.some(e => e.kind === "hand" && e.transferId === o.transferId));
+}
+
+export function canSetDown(item: Item, count: number, fresh: readonly Offer[]) {
+  return fresh.every(o => !offerSource([item], o.item) || item.count - count >= o.item.count);
+}
+
 /** An exact retry in an open decision is still the same instruction.
  * Match the posted recipient id and amount, even if the request used a
  * different name. Standalone payments and later decisions stay separate. */
@@ -42,7 +56,7 @@ const listed = (field?: string[]) => field?.filter(s => s !== "none") ?? [];
 /** An item already extended to one person can still be offered to
  * someone else, set down, or replaced by a different quantity. The
  * receiving person retains the option to take it. */
-export function openHandChoices(targets: DecisionTargets, offers: readonly Offer[], handles: ReadonlyMap<string, string>, id: string) {
+export function openHandChoices(targets: DecisionTargets, offers: readonly Offer[], handles: ReadonlyMap<string, string>, id: string, noDeposit: ReadonlySet<string> = new Set()) {
   const pending = new Map<string, Set<string>>();
   for (const o of offers) {
     const to = handles.get(o.to);
@@ -52,10 +66,10 @@ export function openHandChoices(targets: DecisionTargets, offers: readonly Offer
     people.add("@" + to);
     pending.set(label, people);
   }
-  if (!pending.size) return targets;
+  if (!pending.size && !noDeposit.size) return targets;
   const destinations = listed(targets.fields["hand.to"]);
   const byItem = new Map(listed(targets.fields["hand.item"]).map(label =>
-    [label, destinations.filter(to => !pending.get(label)?.has(to))]));
+    [label, destinations.filter(to => !pending.get(label)?.has(to) && (to.startsWith("@") || !noDeposit.has(label)))]));
   if ([...byItem.values()].some(v => v.length < destinations.length)) setChoices(targets, byItem);
   return targets;
 }

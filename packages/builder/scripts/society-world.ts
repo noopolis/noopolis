@@ -22,7 +22,7 @@ import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrows
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, rememberStop, stopNameOf, vehicleId, visitStop, type Riding } from "./society-transit.ts";
 import { portableTools, portableStock } from "./society-portable.ts";
 import { createWorkProgress, mealSeconds } from "./society-work-progress.ts";
-import { movedThisDecision, sentThisDecision } from "./society-choice-history.ts";
+import { movedThisDecision, offeredThisDecision, sentThisDecision } from "./society-choice-history.ts";
 import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
@@ -334,6 +334,7 @@ export function createWorld(options: WorldOptions) {
   }
   const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, sent: sentThisDecision(record, id, view.tick ?? 0), place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
+    fresh: offeredThisDecision(record, id, view.tick ?? 0, offers, of(id).items),
     moved: movedThisDecision(record, id, view.tick ?? 0), approaching: walkingSecondsLeft({ seconds, roomWalks }, id) > 0, shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
   }), view.minute, of(id).items);
   return {

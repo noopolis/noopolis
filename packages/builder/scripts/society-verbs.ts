@@ -1,4 +1,4 @@
-import { movedThisDecision } from "./society-choice-history.ts";
+import { movedThisDecision, offeredThisDecision } from "./society-choice-history.ts";
 import { nextDayWait } from "./society-wait-clock.ts";
 import { entryObservation } from "./society-room-contacts.ts";
 // The eight verbs of Daimon's world verb contract (daimon.world-verbs.v1): read, say, go, leave, wait, use, hand, take.
@@ -357,9 +357,12 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const start = world.record.length;
       const staged: (() => void)[] = [], readId = "inbox-" + agentId + "-" + start;
       const approaching = walkingSecondsLeft(world, agentId) > 0 && UNAVAILABLE_DURING_ROOM_WALK.includes(verb);
-      const moved = (verb === "go" || verb === "leave") && movedThisDecision(world.record, agentId, world.currentTick() ?? 0);
+      const moving = verb === "go" || verb === "leave", tick = world.currentTick() ?? 0;
+      const moved = moving && movedThisDecision(world.record, agentId, tick);
+      const offering = moving && offeredThisDecision(world.record, agentId, tick, world.offers, world.of(agentId).items).length;
       const { result, readStatus } = verb === "read" ? await read(params, readId, show => staged.push(show))
         : { result: approaching ? "You are still walking to the " + spot + "."
+          : offering ? "You are holding out an item. You can move on your next turn."
           : moved ? "You just moved. Choose another destination on your next turn." : await handlers[verb](params), readStatus: undefined };
       // A later mailbox can fail or answer on another tick. Commit first displays with the result.
       for (const show of staged) show();
