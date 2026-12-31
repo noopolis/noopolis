@@ -1,4 +1,6 @@
-import { BufferGeometry, Camera, Group, MeshBasicMaterial, Scene, WebGLRenderer } from "three";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { BufferGeometry, Camera, Group, InterleavedBufferAttribute, MeshBasicMaterial, Scene, WebGLRenderer } from "three";
 import { expect, it, vi } from "vitest";
 import { GroundBatches, type GroundRun } from "./ground-batches.ts";
 import { MapTile } from "./map-tile.ts";
@@ -117,4 +119,48 @@ it("disposes an empty batch page immediately when all its tiles are dropped", ()
   expect(disposed).toHaveBeenCalledTimes(2);
   batches.dispose();
   disposed.mockRestore();
+});
+
+it.each([7, 10])("collects uploaded %i-float ground data and replaces only evicted ranges", async stride => {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  const batches = new GroundBatches({ getExtension: () => null } as unknown as WebGLRenderingContext, 12, 1);
+  const material = new MeshBasicMaterial(), size = 3 * stride;
+  const store = (value: number) => {
+    const data = new Float32Array(size).fill(value);
+    const part = new MapTile(0, 0, 0, { flats: new Float32Array(), ground: data }, 10, stride);
+    expect(batches.store(part, data)).toBe(true);
+    return part;
+  };
+  const a = store(1), b = store(2), c = store(3), d = store(4);
+  const runs: GroundRun[] = [];
+  batches.begin();
+  batches.add(a, 0, 3, material, 0, run => runs.push(run));
+  const position = runs[0]!.geometry.getAttribute("position") as InterleavedBufferAttribute;
+  const buffer = position.data, device = new Float32Array(4 * size);
+  function upload() {
+    expect(buffer.array.length).toBe(device.length);
+    for (const { start, count } of buffer.updateRanges) device.set(buffer.array.subarray(start, start + count), start);
+    const ref = new WeakRef(buffer.array);
+    buffer.onUploadCallback();
+    return ref;
+  }
+  const original = upload();
+  for (let i = 0; i < 20 && original.deref(); i++) { await new Promise(next => setImmediate(next)); gc(); }
+  expect(original.deref()).toBeUndefined();
+  expect(position.count).toBe(12);
+  expect(buffer.updateRanges).toEqual([]);
+  batches.drop(b);
+  batches.drop(d);
+  store(5);
+  store(6);
+  expect(buffer.updateRanges).toEqual([{ start: size, count: size }, { start: 3 * size, count: size }]);
+  upload();
+  batches.drop(c);
+  store(7);
+  expect(buffer.updateRanges).toEqual([{ start: 2 * size, count: size }]);
+  upload();
+  expect([...device]).toEqual([1, 5, 7, 6].flatMap(value => Array<number>(size).fill(value)));
+  batches.dispose();
+  material.dispose();
 });
