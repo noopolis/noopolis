@@ -29,7 +29,10 @@ uniform vec4 uSun; // toward the sun as the eye has it, then the strength of its
 in vec2 vUv;
 out vec4 fragColor;
 bool fromEye = false;
+vec2 here; // the point this fragment stands for
 vec3 facing = vec3(0.0, 0.0, 1.0);
+// The middle of the depth pixel under uv. This pass has half the pixels, so its own points lie between two of them.
+vec2 centre(vec2 uv) { vec2 n = vec2(textureSize(tDepth, 0)); return (floor(uv * n + 0.25) + 0.5) / n; }
 float along(float d) { return uEye.w / (d * 2.0 - 1.0 - uEye.z); }
 vec3 vpos(vec2 uv, float d) {
   if (fromEye) { float w = along(d); return vec3((uv - 0.5) * 2.0 * uEye.xy * w, -w); }
@@ -41,12 +44,12 @@ float h21(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 float openness(float d) {
-  vec3 P = vpos(vUv, d);
+  vec3 P = vpos(here, d);
   vec2 tx = 1.0 / vec2(textureSize(tDepth, 0));
-  vec3 px1 = vpos(vUv + vec2(tx.x, 0.0), texture(tDepth, vUv + vec2(tx.x, 0.0)).r) - P;
-  vec3 px0 = P - vpos(vUv - vec2(tx.x, 0.0), texture(tDepth, vUv - vec2(tx.x, 0.0)).r);
-  vec3 py1 = vpos(vUv + vec2(0.0, tx.y), texture(tDepth, vUv + vec2(0.0, tx.y)).r) - P;
-  vec3 py0 = P - vpos(vUv - vec2(0.0, tx.y), texture(tDepth, vUv - vec2(0.0, tx.y)).r);
+  vec3 px1 = vpos(here + vec2(tx.x, 0.0), texture(tDepth, here + vec2(tx.x, 0.0)).r) - P;
+  vec3 px0 = P - vpos(here - vec2(tx.x, 0.0), texture(tDepth, here - vec2(tx.x, 0.0)).r);
+  vec3 py1 = vpos(here + vec2(0.0, tx.y), texture(tDepth, here + vec2(0.0, tx.y)).r) - P;
+  vec3 py0 = P - vpos(here - vec2(0.0, tx.y), texture(tDepth, here - vec2(0.0, tx.y)).r);
   vec3 N = normalize(cross(abs(px1.z) < abs(px0.z) ? px1 : px0, abs(py1.z) < abs(py0.z) ? py1 : py0));
   facing = N;
   float R = fromEye ? ${glsl(EVENING_SHADE.reach)} : uRadWorld;
@@ -56,7 +59,8 @@ float openness(float d) {
   for (int i = 0; i < 8; i++) {
     float a = a0 + float(i) * 2.3999632;
     float rr = sqrt((float(i) + 0.5) / 8.0) * rpx + 1.0;
-    vec2 q = clamp(vUv + vec2(cos(a), sin(a)) * rr / uRes, vec2(0.001), vec2(0.999));
+    vec2 q = clamp(here + vec2(cos(a), sin(a)) * rr / uRes, vec2(0.001), vec2(0.999));
+    if (fromEye) q = centre(q);
     float dq = texture(tDepth, q).r;
     if (dq >= 0.99999) continue;
     vec3 v = vpos(q, dq) - P;
@@ -70,19 +74,20 @@ float openness(float d) {
 float sunlit(float d) {
   float ndl = dot(facing, uSun.xyz);
   if (ndl <= 0.0 || uSun.w <= 0.0) return 0.0;
-  highp vec4 s = uToSun * vec4(vec3(vUv, d) * 2.0 - 1.0, 1.0);
+  highp vec4 s = uToSun * vec4(vec3(here, d) * 2.0 - 1.0, 1.0);
   highp vec3 sc = s.xyz / s.w * 0.5 + 0.5;
   bool mapped = sunShadowParams.x > 0.5 && all(greaterThan(sc, vec3(0.002))) && all(lessThan(sc, vec3(0.998)));
   float seen = mapped && sc.z - sunShadowParams.w * (1.0 + 2.0 * (1.0 - ndl)) > texture(sunShadowMap, sc.xy).r ? 0.0 : 1.0;
   return smoothstep(0.02, 0.15, ndl) * seen * uSun.w;
 }
 void main() {
-  float d = texture(tDepth, vUv).r;
+  here = vUv;
+  float d = texture(tDepth, here).r;
   if (d >= 0.99999) { fragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
   // An eye in the street sees depth shrink with distance. Read as a parallel view, it finds no contact at all.
   float evening = uEye.w == 0.0 ? 0.0 : uEvening;
   float ao = evening < 1.0 ? openness(d) : 1.0;
-  if (evening > 0.0) { fromEye = true; ao = mix(ao, openness(d), evening); }
+  if (evening > 0.0) { fromEye = true; here = centre(vUv); d = texture(tDepth, here).r; ao = mix(ao, openness(d), evening); }
   float lit = uEvening > 0.0 ? sunlit(d) : 0.0;
   if (fromEye) d = along(d) * uEye.y * 0.01;
   fragColor = vec4(ao, d, lit, 1.0);
