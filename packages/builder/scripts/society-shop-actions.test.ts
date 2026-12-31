@@ -237,3 +237,60 @@ it("requires a unique name for a new reservation and keeps two people with the s
   expect(shop?.baskets.has("lucia")).toBe(false);
   expect(shop?.baskets.get("rosa")).toHaveLength(1);
 });
+
+it("lets a clerk point to a stocked product in the same aisle without giving anyone a basket or speaking for them", async () => {
+  const { action, call, choose, world, where, wakes, said } = scene();
+  where.rosa = { moving: false, place: "dia-market" };
+  world.settle(new Map([...world.state].map(([id, a]) => [id, a.place])));
+  await call("rosa", "go", { to: "produce" });
+  await choose("go", { to: "dairy cold case" }, "nico");
+  const show = { thing: "shelf", action: "point out Día house milk" };
+  const canShow = () => !!action("nico", "use", show);
+  const things = () => world.wakeInput("nico", { reach: [], messages: 0, posts: [] }).things.join(" ");
+  expect(canShow()).toBe(false);
+  expect(things()).toContain("Día house milk $54");
+  expect(things()).not.toContain("point out");
+  await choose("go", { to: "dairy cold case" });
+  expect(canShow()).toBe(true);
+  expect(things()).toContain("point out");
+  expect(action("nico", "use", { ...show, action: "point out red apples" })).toBeUndefined();
+  expect(action("lucia", "use", show)).toBeUndefined();
+  const shop = world.shopFloor(world.placeOf("nico"));
+  const before = structuredClone(shop);
+  const accounts = structuredClone(world.accounts);
+  const reply = await choose("use", show, "nico");
+  expect(reply).toContain("You point out Día house milk");
+  expect(world.record.filter(e => e.kind === "used")).toMatchObject([
+    { agent: "nico", place: "dia-market", thing: "shelf", section: "dairy", item: "Día house milk", seenBy: ["lucia"] },
+  ]);
+  expect(world.record.at(-1)).toMatchObject({ kind: "verb", verb: "use", ok: true });
+  expect(world.of("lucia").notes.at(-1)).toContain("Nico Costa points out Día house milk");
+  expect(wakes).toContain("lucia:shown an item");
+  expect(world.of("rosa").notes.join()).not.toContain("Día house milk");
+  expect(shop).toEqual(before);
+  expect(world.accounts).toEqual(accounts);
+  expect(said).toEqual([]);
+  expect(await choose("take", { item: "Día house milk" })).toContain("You put");
+  expect(shop?.baskets.get("lucia")).toMatchObject([{ qty: 1, item: { price: 54 } }]);
+});
+
+it("rechecks the aisle, viewers and current delivery when a shelf gesture actually happens", async () => {
+  const { action, call, choose, world, where, clock } = scene();
+  for (const id of ["lucia", "nico"]) await choose("go", { to: "bakery" }, id);
+  const show = { thing: "shelf", action: "point out fresh bread" };
+  clock.minute = 509;
+  expect(action("nico", "use", show)).toBeUndefined();
+  expect(await call("nico", "use", show)).toContain("not on this shelf");
+  clock.minute = 510;
+  expect(action("nico", "use", show)?.name).toBe("use");
+  where.lucia = { moving: false, place: "dia-market", sleeping: true };
+  expect(action("nico", "use", show)).toBeUndefined();
+  expect(await call("nico", "use", show)).toContain("Nobody");
+  where.lucia = { moving: false, place: "dia-market" };
+  await choose("go", { to: "produce" });
+  expect(await call("nico", "use", show)).toContain("Nobody");
+  for (const id of ["lucia", "nico"]) await choose("go", { to: "aisle 2" }, id);
+  expect(await call("nico", "use", show)).toContain("not on this shelf");
+  expect(action("nico", "use", { ...show, action: "point out alcohol gel" })).toBeUndefined();
+  expect(world.record.some(e => e.thing === "shelf" && e.kind === "used")).toBe(false);
+});

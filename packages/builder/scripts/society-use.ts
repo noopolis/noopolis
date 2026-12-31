@@ -10,7 +10,7 @@ import {
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import { finishKettle, freeHands, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
-import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor } from "./society-shop-browse.ts";
+import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor, resolveShopSection, shelfGestures } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
@@ -70,6 +70,18 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   const shop = world.shopFloor(place);
   const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
   const found = place?.setup.things.find((entry) => entry.label === thing);
+  if (place && shop && shopName(thingName) === "shelf" && /^point out\b/i.test(said.trim()) && world.isStaff(agentId, place)) {
+    const aisle = resolveShopSection(shop, me.spot ?? "");
+    const gesture = shelfGestures(aisle, world.minute()).find(g => shopName(g.action) === shopName(said));
+    if (!gesture) return "That product is not on this shelf.";
+    const seenBy = [...world.state.keys()].filter(other => other !== agentId && world.nextTo(agentId, other));
+    if (!seenBy.length) return "Nobody is beside you at this shelf.";
+    const { item, section, action } = gesture;
+    world.log("used", { agent: agentId, place: place.id, thing: "shelf", section, action, item: item.label, seenBy });
+    for (const other of seenBy) world.notify(other, world.nameOf(agentId) + " points out " + item.label + " on the shelf.", "shown an item");
+    acted(agentId, "points out " + item.label + " on the shelf");
+    return "You point out " + item.label + " on the shelf.";
+  }
   if (place && shop && (/till|checkout|register/i.test(thingName) || /^checkout till$/i.test(found?.label ?? ""))) {
     if (world.isStaff(agentId, place)) {
       if (me.spot?.trim().toLowerCase() !== "checkout") return "The till and reservations are at checkout.";

@@ -149,6 +149,7 @@ export function createWorld(options: WorldOptions) {
     return !!place && placeOf(other) === place && (place.kind === "home" ? roomOf(id) === roomOf(other) : (of(id).spot === "outside") === (state.get(other)?.spot === "outside"));
   };
   const isStaff = (id: string, place: Pick<WorldPlace, "setup">): boolean => place.setup.staff.includes(id);
+  const staffWithCompany = (id: string) => !!placeOf(id)?.setup.staff.includes(id) && options.agents.some(a => a.id !== id && nextTo(id, a.id));
   const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
   const heldThings = (id: string): HeldThing[] => of(id).items.flatMap((item) => {
     const bundles = heldItemBundles(item, packages);
@@ -156,7 +157,6 @@ export function createWorld(options: WorldOptions) {
     return actions.length ? [{ label: item.label, item, actions }] : [];
   });
   const newId = (label: string): string => "item-" + (itemCount += 1) + "-" + label.replace(/\W+/g, "-");
-
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
     if (!previous.size && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
@@ -321,7 +321,7 @@ export function createWorld(options: WorldOptions) {
       spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id), agent.items) : rawThings,
+      things: shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id), agent.items, staffWithCompany(id)) : rawThings,
       holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
@@ -336,7 +336,7 @@ export function createWorld(options: WorldOptions) {
     id, sent: sentThisDecision(record, id, view.tick ?? 0), place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
     fresh: offeredThisDecision(record, id, view.tick ?? 0, offers, of(id).items),
     moved: movedThisDecision(record, id, view.tick ?? 0), approaching: walkingSecondsLeft({ seconds, roomWalks }, id) > 0, shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
-  }), view.minute, of(id).items);
+  }), view.minute, of(id).items, staffWithCompany(id));
   return {
     submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
     sleeping: (id: string) => isSleeping(id),

@@ -203,6 +203,13 @@ export function shopSectionCoords(floor: ShopFloor | undefined, spot: string | u
 const isStockedNow = (item: ShelfItem, minute: number): boolean =>
   item.stock > 0 && (item.availableFromMinute === undefined || minute >= item.availableFromMinute);
 
+/** A clerk can indicate only an actual product on the shelf they face. */
+export function shelfGestures(aisle: ShopSection | undefined, minute: number) {
+  if (!aisle || aisle.id === "checkout") return [];
+  return aisle.items.filter(item => isStockedNow(item, minute))
+    .map(item => ({ item, section: aisle.id, action: "point out " + item.label }));
+}
+
 /** Apply the same basket limit to both the available choices and execution.
  * Reserved items do not consume the shopper's public-shelf allowance. */
 function atLimit(floor: ShopFloor, id: string, item: ShelfItem) {
@@ -314,7 +321,7 @@ export function returnBasketItem(floor: ShopFloor, agentId: string, query: strin
 
 /** Returns shop-scoped `Things:` enforcing epistemic fog-of-war: hides checkout menu until you walk to checkout,
  * and shows live stocked shelves only for the aisle you currently stand in. */
-export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string, items: readonly Item[] = []): string[] {
+export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string, items: readonly Item[] = [], company = false): string[] {
   const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
   const atCheckout = norm(spot ?? "") === "checkout";
   if (isStaff && atCheckout) {
@@ -328,7 +335,10 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
   if (!sec) return base;
   const stocked = sec.items.filter((item) => isStockedNow(item, minute)).map(item =>
     item.label + " $" + item.price + (atLimit(floor, agentId, item) ? " (basket limit reached)" : ""));
-  if (stocked.length) base.unshift((isStaff ? "shelves here: " : "shelves here (take): ") + stocked.join(", "));
+  if (stocked.length) {
+    const label = isStaff ? (company ? "shelf: point out <product> · " : "shelves here: ") : "shelves here (take): ";
+    base.unshift(label + stocked.join(", "));
+  }
   if (!atCheckout) return base;
   const total = basketTotal(floor, agentId);
   const actions = (agentName ? holdsForAgent(floor, agentName, agentId) : []).map((h) =>
@@ -342,12 +352,16 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
 
 
 // The constrained model grammar otherwise reintroduces the machine bundle's direct sales.
-export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets, minute: number, items: readonly Item[]): DecisionTargets {
+export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets, minute: number, items: readonly Item[], company = false): DecisionTargets {
   const use = targets.dependent?.["use.action"];
   if (!floor || !use) return targets;
   const { options } = use;
   const aisle = spot ? resolveShopSection(floor, spot) : undefined;
   const section = aisle?.id;
+  if (staff && company) {
+    const show = shelfGestures(aisle, minute);
+    if (show.length) options.shelf = [...(options.shelf ?? []), ...show.map(entry => entry.action)];
+  }
   if (aisle && !staff) {
     const stock = aisle.items.filter(item => isStockedNow(item, minute) && !atLimit(floor, id, item)).map(item => item.label);
     const reserved = section === "checkout" ? holdsForAgent(floor, name, id).map(h => "reserved " + h.item.label) : [];

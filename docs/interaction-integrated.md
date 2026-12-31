@@ -93,3 +93,40 @@ A repeated reconstruction now reproduced 296 events and 124 frames with identica
 A staff member could release a reservation at checkout and put goods in another person's basket. In a controlled test Nico released a bottle of milk. The shop attributed a pickup worth $62 to Rosa before she acted. The bill could still balance.
 
 The [checkout audit](../packages/model/src/measure/checkout-evidence.ts) reports `basketSelections` in the timeline summary. Look at the event immediately after the pickup. Check for a successful command at the same time and place and an item-specific result. Distinguish a shopper's own choice from a historical clerk release. Leave incomplete or inconsistent evidence unresolved. This check remains separate from accounting. In 54 development recordings through V94, ten selections had a take receipt and one had the shopper's own collection at checkout. An independent pass through the raw events agreed. The clerk case comes from the controlled test.
+
+After `1bcaef4ce` the release names the customer who can collect the item. Only their own successful pickup adds it to their basket. A reassignment keeps the reservation behind the till. A live reservation made by handle belongs to that person even when a second customer has the same name. In `ddf9b7e2f` a clerk standing in an aisle cannot inspect or operate the till. A posted reservation may exist before opening. A fresh request cannot use a delivery that has yet to arrive.
+
+### Results with the decision still open
+
+Llama 3.2 3B on 06, 360 seconds. Each column is one development run. The control uses `e96db7818`, V94 uses `1dc744fe1` and V95 uses `960cdccaf`. V93 had an extra provider turn number on a local close and is excluded.
+
+| Recorded | V92 | V94 | V95 |
+| --- | ---: | ---: | ---: |
+| Decisions opened and closed | 84 | 113 | 100 |
+| Commands matched to responses | 116 | 114 | 142 |
+| Refused commands | 1 | 1 | 1 |
+| Spoken starts | 3 | 5 | 7 |
+| Confirmed handling effects | 33 | 16 | 41 |
+| Additional effects for one person in the same second | 13 | 0 | 0 |
+| Pairs of effects one second apart | 0 | 0 | 17 |
+| Direct offers | 9 | 0 | 13 |
+| Offers with verified takes | 3 | 0 | 2 |
+| Personal payments | 0 | 0 | 0 |
+
+No blank or empty speech response occurred. No decision remained open at cutoff. No handling effect occurred in the final four seconds, so the end-of-run close is covered separately by a controlled test. V92 and V95 matched for 61 initial events and 28 frames. Twelve of the thirteen residents had different event histories by the end.
+
+All four readers preferred V92 to V94, then a separate four preferred V95 to V92 with moderate confidence. This covers two presentations in both orders of the same six minutes. The readers noticed that Nico went to the dairy case two seconds after Lucía's request. What followed still needs attention. She offered him a drawing book and a card, then picked up milk herself. He offered cash and quoted $62 for the milk. She took another unit and later told him she already had it. A request and a relevant walk were real. Neither proves that he served her. All three runs still had speech without a listener.
+
+On Qwen 02 the V95 control comparison produced the same 966 events, 360 frames, 130 commands and 88 spoken starts as the earlier pair. All eight presentation files matched the earlier files byte for byte. Retain the original four ties only once. There was no handling action to evaluate.
+
+### A repeat can move across the clock boundary
+
+On 06, Inés, Vale and Martín accounted for four unchanged repeats in both V92 and V95. In V95 Martín's three checks landed at seconds 310, 311 and 312. The old check reported zero repeats for V95.
+
+[The new comparison](../packages/model/src/measure/immediate-retries.ts) requires a balance event, a successful matching command, a full display, the same device and consecutive numbered responses in one decision. Another person's command can intervene. A reset, a new decision or a different intervening command by this person ends the comparison. In the timeline select **Same display in consecutive responses**. A deliberate recheck is possible. The older same-time measure can overlap and the counts must stay separate.
+
+For a mechanical check of the counter, a second implementation read 57 raw development recordings through V95 on 08, including the invalid V93 trial for parsing only. It agreed on 329 displays out of 330 checks, 61 matched pairs and which four crossed a tick. Mara was still walking when the remaining attempt was refused. The tests also change a debt while holding cash constant and check that the displays differ.
+
+### Next check in the kitchen and shop
+
+Keep V95 as the comparison for V96 on Llama 3.2 3B, using 06 and 08 for six minutes each. Leave the trial settings and the opportunities to check an account unchanged. A kitchen refusal should name a missing or occupied ingredient. A clerk can point to a product only while beside the viewer in the correct section. Review the first changed input or outcome, stock, gestures, what people did in response, inappropriate offers, waiting, repeated checks, payments and whether the conversation still makes sense. An unchanged case or an unvisited shop cannot support a claim of better service. Keep new seeds separate for the final integrated check.

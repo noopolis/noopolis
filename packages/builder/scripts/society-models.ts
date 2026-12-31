@@ -159,7 +159,7 @@ export function isTerminalRound(messages: readonly ChatMessage[]): boolean {
     if (name === "say" && /^(?:Said aloud|Sent to |Posted on )/.test(text)) return true;
     if (name === "leave" && /^You (?:step out|get off)/.test(text)) return true;
     if (name === "go" && /^(?:On the way to |You ride on|You walk to |You walk into )/.test(text)) return true;
-    if (name === "use" && /^(?:Paid \$|You (?:start to |boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|pour|put reserved|set aside))/i.test(text)) return true;
+    if (name === "use" && /^(?:Paid \$|You (?:start to |boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|pour|put reserved|set aside|point out ))/i.test(text)) return true;
     if (name === "take" && /^You (?:put |start to pour |pour cup )/i.test(text)) return true;
   }
   return false;
