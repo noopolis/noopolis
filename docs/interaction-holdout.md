@@ -77,3 +77,54 @@ The new location view in `0a0307369` is for inspecting what a person said or did
 In V80 at 09:26:42 Alma uses six words from 26 seconds earlier to suggest adding cookies instead of bread. Those six words are “Maybe we could also get some”. At 09:26:49 Lucía repeats her entire earlier flour and bread sentence, then adds a suggestion about cookies. Both are hits. Their significance depends on the conversation.
 
 The [comparison view](interaction-study.md#inspect-one-recording) preserves the original spelling and marks only the matching passages. Across twelve pilot recordings and the first reserved pair all 380 linked pairs matched the original speaker, time and two utterances. There were 158 whole-line matches after normalization. Independently checking each of the 10,318 word positions in the two-line displays found 8,274 covered by a shared passage, all marked as expected. A line in more than one pair counts more than once here. The 14 summary records were byte-identical to the earlier summaries. The first reserved reports also match a clean install of the selected evaluator at `4c22133f0` apart from the path to the pack.
+
+## Qwen, seed 03
+
+**Readers disagreed about what the activity added.** Both activity readers chose the second file. That gave V70 one moderate preference and V80 one low preference. Both speech readers chose V80 with moderate confidence. All four ballots passed the time and quote checks. The two seeds reverse each other's 3–1 preference. The new build repeats more speech and has fewer refused commands on both. Neither the availability of a command nor how much somebody talks tells us whether the next action makes sense.
+
+| Observation | V70 | V80 |
+| --- | ---: | ---: |
+| Model calls / decisions / unresolved | 173 / 154 / 0 | 214 / 214 / 0 |
+| Refused / explicit commands | 4 / 162 | 0 / 214 |
+| Completed / interrupted / cut off tasks | 16 / 1 / 1 | 11 / 1 / 1 |
+| Spoken starts / 1–3 words | 111 / 1 | 149 / 1 |
+| Normal volume, clear / partial only / voice only / nobody | 88 / 17 / 0 / 6 | 123 / 18 / 0 / 5 |
+| Six words reused / opportunities | 23 / 91 | 52 / 129 |
+| Whole lines among those hits | 5 | 13 |
+| Repeated exchange / opportunities | 5 / 48 | 14 / 72 |
+| Same future verb and object across people / opportunities | 5 / 19 | 16 / 34 |
+| Physical choice in next decision within 30 seconds / observed after speech | 23 / 81 | 28 / 137 |
+| Cut short / unverified after conversation | 1 / 7 | 4 / 5 |
+| Rapid mutual starts / reciprocal pairs | 3 / 10 | 0 / 0 |
+| Fast starts / same-room switches within 30 seconds | 16 / 68 | 21 / 95 |
+| Of switches with prior words in the decision | 3 / 48 | 0 / 64 |
+| Quiet person-minutes / complete awake minutes | 68 / 130 | 54 / 130 |
+
+Both clips again failed the normal-volume listener rule. Eight of eleven rules had evidence. There was no shelf pick, checkout or text delivery. Tomás spent all 600 frames in the living room on both builds. V70 recorded four completed private reflections. V80 recorded none. The raw controller mode does not explain each model call. These fixed builds predate the [response breakdown](interaction-study.md#count-a-model-response-separately-from-the-persons-decision).
+
+### Minute by minute
+
+- **09:20** In V70 Inés moves into the kitchen and suggests mate because the coffee is out. Tomás catches only some words. In V80 there are 31 spoken starts, 14 in their home. Tomás volunteers to start a lentil stew.
+- **09:21** Bruno asks if breakfast is ready in V70. Mara opens the window. V80 Mara starts boiling water at 09:21:15. Tomás mentions starting on the onions and garlic.
+- **09:22** V70 Vale starts boiling and Martín starts heating food two seconds later. In V80 Rosa starts three minutes of mask sewing. Mara's kettle finishes at 09:22:45.
+- **09:23** V70 Diego calls Lucía Mom four times. Alma's “I'll be ready when you get back” reaches Lucía at 09:23:28. Lucía uses the same words and calls Diego Mom. Vale's kettle and Martín's food finish two seconds apart. V80 Mara pours. Julián volunteers to pour at 09:23:59.
+- **09:24** V70 Martín and Vale follow a proposal to pour water with “We need them for the garage.” Vale tries the kettle twice while her pour is underway. In V80 Julián pours at 09:24:08 and Mara starts another cup 21 seconds after he finishes. Several cups could be intentional.
+- **09:25** V70 Inés returns to mate after 286 seconds. Mara and Julián both offer to check on Beatriz. V80 Rosa finishes sewing at 09:25:19. Mara is making mate and Martín starts reading.
+- **09:26** In V70 Julián checks the fridge twice and Alma finishes writing. In V80 Tomás reports readiness with the onions and garlic. Both speech readers credited the callback. There is no recorded preparation by Tomás. Bruno says he found the pencils and tape at 09:26:51, gets Vale's praise, then offers to find them again four seconds later. There is no recorded pickup.
+- **09:27** V70 has only Rosa and Elena speaking, with no recorded listener catching words. In V80 Alma asks to draw now. Lucía gets the words at 09:27:17 and tells her to go ahead. At 09:27:59 Lucía suggests working on the drawing after dinner.
+- **09:28** V70 Mara finishes boiling. Twelve of the 19 starts are at the Sosas. In V80 Alma offers to help after breakfast at 09:28:08 and repeats the offer two seconds later, adding a question about supplies. Inés finishes boiling.
+- **09:29** Vale finishes pouring and drinks hot water in V70. In V80 Julián finishes heating food at 09:29:21. Mara offers to start the coffee at 09:29:30. Julián gets it and offers to make it himself two seconds later. By 09:29:59 they are still deciding who pours.
+
+The [location and wording checks](interaction-study.md#inspect-one-recording) recovered all 518 event clocks, 6,955 person positions in 535 frames and 75 pairs of spoken lines in these two recordings. The roles and readiness examples are review findings. They did not change either ballot or the comparison rules.
+
+### Who is being called Mom or Dad?
+
+The [family title check](../packages/model/src/measure/family-address.ts) was added after the readings of seed 03. It is a way to find examples for review. It looks at spoken words and the recorded recipient. It never infers who a person's parent is, or what they should call their partner. A speaker can use a title on behalf of a child or address two parents by the same title.
+
+For a single title with a known recipient, check the most recent use of that title by this speaker in the previous five minutes. Did the recipient change? Also check the most recent parental address in this pair, in either direction. Did they exchange titles or did the speaker use a different title? Keep both kinds of review. Set aside joint greetings, tentative identifications, absent recipients and self-address. In **Review together**, search for “family title”.
+
+Two readers classified 120 distinct simulated lines in opposite orders without seeing the recipient. The selection started from 681 lines containing possible titles across 63 older runs and twelve development runs. It included 48 from the two children and 36 from others in the older runs, then 36 from development. Both agreed on all labels including one unclear case. The first 60 informed the treatment of greetings. The next 60 had four misses and no false calls, including “Great idea Dad!” and a closing “right away Mom.” In one earlier recording at 07:53:49, Alma asks who is in the bathroom. Diego receives that question two seconds later. “Not sure. Mum, maybe.” is the uncertain case. Counting it as a call would create two apparent reversals around the answer.
+
+After revising the rule, two fresh readers saw 80 other lines in reverse orders, with no repeated normalized opening of up to eight words from the 120. Both agreed on all 80. The check recognized 46 of 47 single titles, one joint call and all 32 negatives. The miss was “Mom look” without a comma. The imperative form now has a test. The updated rule also accepts “Mummy”. Rerunning on the same items is a regression test. The readings use the same model family and draw from overlapping recordings. They check title detection, not relationship correctness.
+
+In V70 on seed 03, Alma switches recipients twice in ten opportunities, and Lucía and Diego direct a parental title at each other once in ten pair opportunities. In the 63 older recordings there were no such changes in 90 opportunities of each kind after setting aside the uncertain answer. In V80 all nine single-title lines, one on seed 02 and eight on seed 03, lacked an explicit recipient. This left no opportunity for comparison. The absence of an explicit recipient matters. Only 12/146 and 40/149 spoken lines in the V80 recordings had one, compared with 85/128 and 45/111 in V70. A room announcement can still include a spoken name.
