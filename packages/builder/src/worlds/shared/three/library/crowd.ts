@@ -9,6 +9,7 @@ import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
 import { clipOf, Motions, onRide, showClip, sitsIn, sitting, sizeOf, type Shown } from "./figure.ts";
 import { holding, notifyLibrary, type Figure, type Choice } from "./frame.ts";
+import { SEEN_PX } from "./gate.ts";
 import { LiveFrames } from "./live.ts";
 import { NearPeople, type NearLimits } from "./near.ts";
 import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
@@ -25,8 +26,6 @@ export const BUFFER = 1.12;
 export const MOST_FULL = 48, MOST_LIGHT = 600, MOST_ALL = 24_000;
 /** The most the people take on the graphics card, bytes. */
 export const MOST_BYTES = 80e6;
-/** How tall the smallest are drawn from above, CSS pixels. */
-const SEEN_PX = 8;
 /** How many near bodies a phone holds, and how many stand there at once: the nearest first, as everywhere. */
 export const PHONE_NEAR = [3, 14] as const;
 /** Kinds of arms drawn at once, and how many bear them. */

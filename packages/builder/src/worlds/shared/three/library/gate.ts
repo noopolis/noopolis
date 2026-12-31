@@ -35,8 +35,9 @@ export const libraryPeople = (canvas: HTMLCanvasElement, romans = false): Librar
 export function loadedPeople(romans?: false): Loaded | undefined;
 export function loadedPeople(romans: boolean): Library | undefined;
 export function loadedPeople(romans = false): Library | undefined { return romans ? guest.library : library; }
-/** From how many pixels on a person of an old city is worth their file: from farther up nothing is fetched. */
-const SEEN_PX = 3;
+/** How tall the smallest are drawn from above, CSS pixels (crowd.ts). An old city fetches the file of its people when
+ *  somebody is really as tall as that: before, nothing of their dress would be seen. */
+export const SEEN_PX = 8;
 /** Whether somebody `away` units from the eye is tall enough in the picture to be seen; `unit`: how long a metre is. */
 export const tallEnough = ({ perspective, scale }: Pick<SceneCamera, "perspective" | "scale">, away: number, unit: number): boolean => 1.75 * unit * (perspective ? perspective.focal / Math.max(1, away) : scale) >= SEEN_PX;
 /** Whether the file is on its way, so a still picture asks for another. */

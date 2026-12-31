@@ -24,10 +24,10 @@ describe("the streets of the Romans", () => {
   it("ask for their file only when somebody is tall enough to be seen", () => {
     const from = (away: number, x = 500): Parameters<typeof somebodyNear>[1] => ({ w: 1000, h: 800, scale: 1, project: () => ({ x, y: 400 }), perspective: { eye: [0, away, 0], focal: 900 } }) as never, unit = .42, walker = [item("crowd.1")];
     const old = { unit, romans: true }, px = (away: number): number => 1.75 * unit * 900 / away;
-    expect(px(200)).toBeGreaterThan(3); expect(somebodyNear(walker, from(200), old)).toBe(true);
-    expect(px(400)).toBeLessThan(3); expect(somebodyNear(walker, from(400), old), "from high over the city").toBe(false);
-    expect(somebodyNear(walker, from(200, 1200), old), "outside the picture").toBe(false); expect(somebodyNear([], from(1), old)).toBe(false);
-    expect(somebodyNear(walker, from(200), { unit }), "a new city asks by the way on the ground").toBe(true);
+    expect(px(80)).toBeGreaterThan(8); expect(somebodyNear(walker, from(80), old)).toBe(true);
+    expect(px(90)).toBeLessThan(8); expect(somebodyNear(walker, from(90), old), "from high over the city").toBe(false);
+    expect(somebodyNear(walker, from(80, 1200), old), "outside the picture").toBe(false); expect(somebodyNear([], from(1), old)).toBe(false);
+    expect(somebodyNear(walker, from(80), { unit }), "a new city asks by the way on the ground").toBe(true);
   });
   it("give nobody the two heads whose hair is one smooth cap", () => {
     const seen = new Set(Array.from({ length: 400 }, (_, i) => romanOf("citizen", i % headsFor("citizen").count, i % TINTS, [.1, .2, .3, .4]).person.id));
