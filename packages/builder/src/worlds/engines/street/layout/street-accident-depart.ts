@@ -211,9 +211,9 @@ export function enterAccidentDepart(
 /** The speed a vehicle may have here to take the bends ahead at a real pace, scene units a tick. */
 function bendPace(unit: ActiveDepart, dm: number, tickSeconds: number): number {
   let slow = Infinity, before = unit.at(unit.lastDist)[3];
-  for (let m = 2; m <= 24; m += 2) {
+  for (let m = 1; m <= 24; m++) {
     const h = unit.at(Math.min(unit.route.length - .1, unit.lastDist + m * dm))[3], turn = Math.abs(Math.atan2(Math.sin(h - before), Math.cos(h - before)));
-    if (turn > .02) slow = Math.min(slow, Math.sqrt(Math.max(1.8, 1.8 / turn) ** 2 + 5 * Math.max(0, m - 4)));
+    if (turn > .01) slow = Math.min(slow, Math.sqrt(Math.max(.5, .5 / turn) ** 2 + 5 * Math.max(0, m - 4)));
     before = h;
   }
   return Math.min(unit.pace, slow * dm * tickSeconds);
