@@ -4,10 +4,11 @@
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
-  chosenLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
+  chosenLook, pinnedLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
 import type { AxisView } from "../layout/index.ts";
+import { CameraMotion, MotionLevel, REST_MS, type FrameLevel } from "./motion-level.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
 
@@ -74,7 +75,7 @@ export function qualityProfile(): QualityProfile {
 // Dynamic resolution: the share of the tier's pixel ratio drawn now. Only an automatic tier adjusts it, one step
 // at a time and with hysteresis, so the picture never flickers between sizes: a step down waits `hold` ms after
 // the last change, a step back up twice that, and only after two fast windows in a row.
-export interface ResolutionGovernor { note(now: number, gap?: number): number; readonly scale: number; reset(): void }
+export interface ResolutionGovernor { note(now: number, gap?: number): number; readonly scale: number }
 const budget = { slow: 1000 / 45, fast: 1000 / 57, samples: 45 };
 const steps = [1, 0.85, 0.75, 0.6, 0.5] as const;
 
@@ -83,10 +84,6 @@ export function resolutionGovernor(minScale: () => number, hold = 4000): Resolut
   const gaps: number[] = [];
   return {
     get scale() { return steps[step] ?? 1; },
-    reset() {
-      step = last = fastWindows = gaps.length = 0;
-      changed = -Infinity;
-    },
     note(now, gap = now - last) {
       if (now - last > 100) { gaps.length = 0; fastWindows = 0; }
       last = now;
@@ -133,9 +130,15 @@ const ranges = new WeakMap<object, DetailRange>();
 
 export type ZoomView = number | Pick<AxisView, "perspective" | "scale">;
 
+/** Whether a chosen look has its full detail now. Detailed chosen in the menu also gives way on a machine that misses
+ *  frames while quality is automatic; a look pinned by the page never does. */
+const fullDetail = (): boolean => {
+  return !!chosenLook() && (fixedLook() || qualityChoice() !== "auto" || !detailPressure.strain);
+};
+
 /** One range per view. Explicit looks retain their original selection and cache. */
 export function zoomDetail(owner: object, view: ZoomView): number {
-  if (chosenLook()) return 2;
+  if (fullDetail()) return 2;
   let range = ranges.get(owner);
   if (!range) ranges.set(owner, range = new DetailRange());
   const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
@@ -150,7 +153,7 @@ export function zoomDetail(owner: object, view: ZoomView): number {
 
 export function zoomVertices(): number {
   const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
-  return chosenLook() ? detailLimits.high.vertices : detailPressure.vertices(base);
+  return fullDetail() ? detailLimits.high.vertices : detailPressure.vertices(base);
 }
 
 /** A phone whose camera picks the detail: no look was chosen. */
@@ -159,19 +162,29 @@ export const automaticPhone = (): boolean => !chosenLook() && phoneTier();
 /** A small screen that misses frames: it goes without the bodies that only an eye close by tells apart. */
 export const strained = (): boolean => automaticPhone() && detailPressure.strain > 0;
 
+/** A look the page pinned, or one other than Detailed: its detail never changes with the pace. */
+const fixedLook = (): boolean => { const look = chosenLook(); return !!look && (look !== "detailed" || !!pinnedLook()); };
+
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 
-let sampledFrame: number | undefined;
+const motion = new MotionLevel();
+let sampledFrame: number | undefined, streetFrame: FrameLevel | undefined;
 
 /** Measure the display interval after a draw. On-demand scenes can leave healthy display frames idle. */
 export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): void {
+  const street = streetFrame;
+  streetFrame = undefined;
   if (typeof stamp !== "number" || stamp === sampledFrame || typeof requestAnimationFrame !== "function" || qualityChoice() !== "auto") return;
   sampledFrame = stamp;
   requestAnimationFrame(next => {
-    governor.note(next, next - stamp);
-    if (!globalThis.location || chosenLook()) return;
-    const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
-    detailPressure.note(next, next - stamp, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0, compactScreen());
+    const gap = next - stamp;
+    if (gap <= 0 || gap > 2000) return; // A hidden page draws nothing.
+    if (street) motion.note(next, gap, street); else governor.note(next, gap);
+    if (!globalThis.location || fixedLook()) return;
+    const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory, phone = compactScreen();
+    // Fewer pixels come before less detail. A picture that still has pixels to give says nothing about its detail.
+    const paced = !street || street.lowest || street.level ? gap : phone ? 35 : 20;
+    detailPressure.note(next, paced, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0, phone);
   });
 }
 
@@ -187,21 +200,19 @@ export function resolutionScale(profile = qualityProfile()): number {
   return scaledRatio(profile, governor.scale) / nativeRatio(profile);
 }
 
-// A paused map has no future animation frames to drive recovery. Repaint it once at
-// rest. During continuous playback the ordinary fast windows decide when to step up.
-export function streetPixelRatio(repaint: () => void, signal: AbortSignal): () => number {
-  let idle: ReturnType<typeof setTimeout> | undefined;
-  signal.addEventListener("abort", () => clearTimeout(idle), { once: true });
-  return () => {
-    const ratio = renderRatio();
-    if (idle !== undefined) clearTimeout(idle);
-    if (resolutionScale() < 1 && !signal.aborted) {
-      idle = setTimeout(() => {
-        idle = undefined;
-        governor.reset();
-        repaint();
-      }, 320);
-    }
+/** The pixel ratio of a street view: full at rest, the level of motion while its camera moves. A paused map draws no
+ *  further frames by itself, so it is painted once more when the camera has stopped. */
+export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (view: AxisView) => number {
+  const camera = new CameraMotion();
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener("abort", () => clearTimeout(settle), { once: true });
+  return view => {
+    if (qualityChoice() !== "auto") return renderRatio();
+    const profile = qualityProfile(), native = nativeRatio(profile), moving = camera.moving(view, performance.now());
+    const ratio = motion.ratio(moving, native, view.w * view.h, profile.tier === "low" ? Math.max(.5, native * profile.minScale) : 1);
+    streetFrame = motion.frame(moving);
+    clearTimeout(settle);
+    if (ratio < native && !signal.aborted) settle = setTimeout(() => { if (!moving) motion.sharpen(); repaint(); }, moving ? REST_MS + 10 : 1000);
     return ratio;
   };
 }

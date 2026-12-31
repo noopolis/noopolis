@@ -80,58 +80,68 @@ test("an on-demand scene keeps full resolution when its draws reach the next dis
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("street paints stay legible through slow frames, then repaint once at native density on idle", () => {
+/** A street view drawn on a machine that needs `cost` milliseconds a picture at a ratio. */
+function streetMachine(t: { onTestFinished(run: () => void): void }, cost: (ratio: number) => number, density = 2) {
   vi.useFakeTimers();
   vi.stubGlobal("navigator", { webdriver: true });
-  let next: FrameRequestCallback | undefined, stamp = 0;
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("devicePixelRatio", density);
+  let next: FrameRequestCallback | undefined, x = 0;
+  const abort = new AbortController(), repaint = vi.fn(), stamp = () => performance.now();
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { next = fn; return 1; });
-  try {
-    const abort = new AbortController();
-    const repaint = vi.fn();
-    const ratio = streetPixelRatio(repaint, abort.signal);
-    const slow = () => {
-      for (let frame = 0; frame < 450; frame++) {
-        stamp += 33;
-        noteFrame(stamp);
-        next?.(stamp + 33);
-        ratio();
-        vi.advanceTimersByTime(33);
-      }
-    };
-    vi.stubGlobal("devicePixelRatio", 1);
-    slow();
-    assert.equal(renderRatio(), 1);
-    assert.equal(resolutionScale(), 1);
-    vi.advanceTimersByTime(500);
-    assert.equal(repaint.mock.calls.length, 0, "no idle repaint when 1x never scaled down");
-    vi.stubGlobal("devicePixelRatio", 2);
-    const seen = new Set<number>();
-    for (let frame = 0; frame < 450; frame++) {
-      stamp += 33;
-      noteFrame(stamp);
-      next?.(stamp + 33);
-      seen.add(ratio());
-      vi.advanceTimersByTime(33);
+  t.onTestFinished(() => { abort.abort(); pinLook(null); pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const ratio = streetPixelRatio(repaint, abort.signal);
+  const view = () => ({ w: 1512, h: 982, scale: 1, ox: x, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1] }) as const;
+  const draw = (ms: number, moves: boolean): number[] => {
+    const seen: number[] = [];
+    for (const end = stamp() + ms; stamp() < end;) {
+      if (moves) x++;
+      const drawn = ratio(view());
+      seen.push(drawn);
+      noteFrame(stamp());
+      vi.advanceTimersByTime(cost(drawn));
+      next?.(stamp());
     }
-    for (const r of seen) assert.equal(r, Math.round(r), "no fractional pixel ratio during 2x slow frames: " + r);
-    assert.equal(ratio(), 1);
-    assert.equal(resolutionScale(), 0.5);
-    pinQuality("high");
-    assert.equal(renderRatio(), 2);
-    pinQuality("medium");
-    assert.equal(renderRatio(), 1.5);
-    pinQuality("low");
-    assert.equal(renderRatio(), 1);
-    pinQuality(null);
-    assert.equal(repaint.mock.calls.length, 0);
-    vi.advanceTimersByTime(500);
-    assert.equal(repaint.mock.calls.length, 1);
-    assert.equal(ratio(), 2);
-    slow();
-    abort.abort();
-    vi.advanceTimersByTime(500);
-    assert.equal(repaint.mock.calls.length, 1, "no delayed paint after disposal");
-  } finally { pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); }
+    return seen;
+  };
+  return { draw, ratio: () => ratio(view()), repaint, abort };
+}
+
+test("a laptop that cannot move every pixel moves whole samples from its first gesture on and rests sharp", t => {
+  const { draw, repaint, ratio, abort } = streetMachine(t, ratio => ratio > 1 ? 44 : 16);
+  assert.deepEqual([...new Set(draw(4000, false))], [2], "sharp at rest, however long the city runs");
+  for (let gesture = 0; gesture < 4; gesture++) {
+    assert.deepEqual([...new Set(draw(3000, true))], [1], "no gesture starts slow again");
+    assert.equal(draw(500, false).at(-1), 2, "sharp half a second after the camera stops");
+  }
+  // A paused map draws nothing by itself: one more picture, and only when the last one was softer.
+  draw(500, true);
+  repaint.mockClear();
+  vi.advanceTimersByTime(400);
+  assert.equal(repaint.mock.calls.length, 1);
+  assert.equal(ratio(), 2);
+  vi.advanceTimersByTime(2000);
+  assert.equal(repaint.mock.calls.length, 1);
+  draw(500, true);
+  abort.abort();
+  vi.advanceTimersByTime(2000);
+  assert.equal(repaint.mock.calls.length, 1, "no delayed paint after disposal");
+  pinQuality("high");
+  assert.equal(ratio(), 2);
+});
+
+test("Detailed chosen in the menu gives way on a machine that misses frames, a pinned look never does", t => {
+  const strain = vi.spyOn(detailPressure, "strain", "get"), canvas = {};
+  t.onTestFinished(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); pinLook(null); });
+  vi.stubGlobal("navigator", { webdriver: true });
+  vi.stubGlobal("localStorage", { getItem: (key: string) => key === "noopolis.look" ? "detailed" : null });
+  strain.mockReturnValue(0);
+  assert.equal(zoomDetail(canvas, 1), 2);
+  strain.mockReturnValue(1);
+  assert.equal(zoomDetail(canvas, 1), 0);
+  assert.equal(zoomDetail(canvas, 40), 2);
+  pinLook("detailed");
+  assert.equal(zoomDetail(canvas, 1), 2);
 });
 
 test("the automatic phone profile limits the shadow map and defers the near pack without changing saved styles", (t) => {
