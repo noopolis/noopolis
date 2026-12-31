@@ -49,3 +49,37 @@ test("the order of a second mention and a receipt inside one second matters", ()
   expect(read([say(1, "pencils"), say(3, "pencils"), take]).summary.repeatedWithoutResult).toBe(1);
   expect(read([say(1, "pencils"), take, say(3, "pencils")]).summary.repeatedWithoutResult).toBe(0);
 });
+
+test("reviews a pair once even if two items return, with separate new and shared clear listeners", () => {
+  const heard = (t: number, agent: string, band = "clear") => e(t, "heard", { agent, band, line: "l" + t, text: band === "partial" ? "I'll ..." : undefined });
+  const rows = [say(1, "milk and bread"), heard(1, "b"), heard(1, "c", "partial"),
+    say(11, "bread and milk"), heard(11, "b"), heard(11, "c")];
+  const result = read(rows);
+  expect(result.summary.repeatedItems).toBe(2);
+  expect(result.renewals.summary).toMatchObject({ pairs: 1, laterClear: 1, shared: 1, exact: 0, withinTen: 1, priority: 0 });
+  expect(result.renewals.rows).toMatchObject([{ items: ["milk", "bread"], shared: ["b"], added: ["c"], priority: false }]);
+  expect(read(rows.slice(0, -1)).renewals.rows[0]?.priority).toBe(true);
+  const timeline = observerTimeline(trace(rows));
+  expect(timeline.summary.continuity.renewedPickups).toEqual(result.renewals.summary);
+  expect(timeline.pairs.filter(p => p.label.includes("offered again"))).toHaveLength(1);
+});
+
+test("keep exact lines after ten seconds and check attempts by the same speaker in event order, including refusals", () => {
+  const go = e(25, "verb", { verb: "go", params: { to: "lounge" }, ok: false });
+  const a = say(1, "milk"), b = say(25, "milk");
+  expect(read([a, b, go]).renewals.rows[0]).toMatchObject({ exact: true, attempts: [], priority: true });
+  expect(read([a, go, b]).renewals.rows[0]).toMatchObject({ attempts: [{ verb: "go", ok: false }], priority: false });
+  expect(read([a, { ...go, agent: "other" }, b]).renewals.rows[0]?.priority).toBe(true);
+  expect(read([a, { ...go, ok: undefined }, b]).renewals.rows[0]?.priority).toBe(true);
+  expect(read([a, { ...b, text: "I'm going to get milk." }]).renewals.rows[0]?.priority).toBe(false);
+});
+
+test("leaves missing, ambiguous and pending listener evidence unranked", () => {
+  const a = say(1, "milk"), b = say(2, "milk");
+  for (const events of [[a, { ...b, line: "" }], [a, { ...b, line: "l1" }],
+    [a, b, e(2, "listening", { line: "l2", agent: "other", band: "clear" })]]) {
+    const result = read(events).renewals;
+    expect(result.summary).toMatchObject({ pairs: 1, unknown: 1, priority: 0 });
+    expect(result.rows[0]?.priority).toBeNull();
+  }
+});

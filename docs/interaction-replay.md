@@ -378,3 +378,17 @@ The last three groups overlap other rows. Alma repeated her apple offer five sec
 **Separate check fixed before reading more cases.** Reserve all 47 pairs whose entire displayed interval, including the 45-second lead-in, does not intersect any earlier case in its recording. Sort by increasing interval duration, then original recording and event order. Keep a pair when neither marked line has been used in this second sample. This gives 32 new pairs. Some context overlaps within this sample. Use two fresh readers, shuffled order and its reverse, with the same instructions.
 
 Highlight an offer for review when its speaker uses identical text or repeats an item within ten seconds, unless that speaker made a physical attempt (`go`, `leave`, `take`, `hand`, `use`) between the lines or someone new received the later line clearly. Compare joint redundancy, useful renewals and missing agreement in highlighted pairs, pairs with either change and the rest. Keep receipt changes and physical attempts available separately. A move might be unrelated. The target is a useful order for manual review. It must never silence the actor, recast a movement as fulfillment or add a realism score.
+
+### Separate excerpts and the resulting review order
+
+The second reading involved eight speakers in 12 recordings. Both readers marked 15 redundant, eight useful and three uncertain. Six were split. All 16 excerpts matched the corresponding second line. These excerpts use different moments in previously observed recordings, with some overlap within the second sample. Separate readers do not imply independent models.
+
+| Fixed rule | Pairs | Both redundant | Both useful | Both unsure | Split |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Review first | 13 | 9 | 0 | 2 | 2 |
+| Physical attempt or different clear audience | 7 | 2 | 1 | 1 | 3 |
+| Other | 12 | 4 | 7 | 0 | 1 |
+
+The rule brings nine of 15 agreed repeats forward. Six would be missed by looking only at those first 13. In one, Alma starts and finishes getting up before repeating an offer to fetch a drawing. In another she starts writing between two announcements about shopping. Neither action resolves the offer. One reader considered the addition of a loaf to Lucía's milk order useful. The other marked it redundant. Do not turn the ordering into a scoring rule.
+
+The [timeline check](../packages/model/src/measure/pickup-renewals.ts) keeps every linked pair. It gives unverified or pending hearing a separate status. Independent checks against the raw speech, attempts, ordering and clear receipts matched all 196 pairs. Four end with at least one receipt still pending. This qualification leaves 66 of the 67 original candidates marked for earlier review, removing one from the first sample and none from the second. The original readings above remain unchanged.

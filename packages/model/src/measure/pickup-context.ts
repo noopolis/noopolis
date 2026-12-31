@@ -1,5 +1,6 @@
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, TaskEvent } from "./behavior-types.ts";
+import { pickupRenewals } from "./pickup-renewals.ts";
 import { proposedPickups } from "./proposed-pickups.ts";
 
 type Line = ReturnType<typeof proposedPickups>["rows"][number];
@@ -52,5 +53,5 @@ export function pickupContext(trace: BehaviorTrace) {
     });
     return { ...r, items };
   }).reverse();
-  return { rows, summary: { ...original.summary, relatedStarts: seen.size, relatedCompletions: done.size, repeatedItems, repeatedWithoutResult } };
+  return { rows, renewals: pickupRenewals(trace, rows), summary: { ...original.summary, relatedStarts: seen.size, relatedCompletions: done.size, repeatedItems, repeatedWithoutResult } };
 }

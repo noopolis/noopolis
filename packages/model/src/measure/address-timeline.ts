@@ -80,6 +80,12 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + "s since completing it here · " + r.form + " wording · " + r.wakes + " intervening wakes"
       + (r.elsewhere ? " including elsewhere" : "") + (r.anotherStartSec !== null ? " · started again " + r.anotherStartSec + "s later"
         : r.cutShort ? " · next minute cut short" : " · no matching start here in next minute"))),
+    ...review.proposedPickups.renewals.rows.map(r => pair(r,
+      r.agent + " · offered again after " + r.delaySec + "s · " + r.items.join(", ") + (r.exact ? " · identical line" : "")
+      + " · clear both times " + (r.shared.join(", ") || "none recorded")
+      + " · only later clear " + (r.added.join(", ") || "none recorded")
+      + " · " + r.attempts.length + " physical attempts between lines"
+      + (r.priority === null ? " · hearing uncertain" : r.priority ? " · review first" : ""))),
     ...review.proposedPickups.rows.flatMap(r => r.items.map(i => pair({
       earlier: r.earlier, t: Math.max(r.earlier, ...i.related.map(t => t.end?.t ?? t.t),
         ...[i.pickup, i.selection, i.purchase, i.refusal, i.again].map(e => e?.t ?? r.earlier)),

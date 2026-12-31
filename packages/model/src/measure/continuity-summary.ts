@@ -49,6 +49,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     names: { spoken: names.spoken, self: names.forms.filter(r => r.self).length, handles: names.forms.filter(r => r.handle).length,
       candidates: names.reception.length, known: names.reception.filter(r => ["clear", "partial", "gist", "no receipt"].includes(r.band)).length,
       missed: names.review.length, bystander: names.review.filter(r => r.others.length).length },
+    renewedPickups: review.proposedPickups.renewals.summary,
     proposedPickups: review.proposedPickups.summary,
     plansAfterWork: review.plansAfterWork.summary,
     plans: { observed: plans.length, mapped: plans.filter(p => p.activity).length, immediate: immediate.length,
