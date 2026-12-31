@@ -55,8 +55,9 @@ export function nightRule(m: ResidentMetrics): string {
     float vest=max(step(y,${num(hollow)}),step(y,${num(hollow + .055 * r)})*step(.1,flap))*(1.-smoothstep(.5,.62,light/cheek))*(1.-hair)*smoothstep(1.06,1.18,cold)*(1.-smoothstep(1.6,1.9,cold))*smoothstep(.13,.18,cheek);
     // A collar is cloth whatever its colour, and so is a small spot of skin in the middle of cloth.
     float collar=smoothstep(.2,.4,flap)*(1.-hair)*(1.-smoothstep(${num(hollow + .07 * r)},${num(hollow + .075 * r)},y))*max(beside,step(y,${num(hollow + .03 * r)}));
-    collar*=1.-skin*step(z,${num(-.03 * r)})*step(${num(hollow + .03 * r)},y); // the hairline stands off the nape too
-    collar=max(collar,(1.-smoothstep(.35,.5,around))*chest*step(y,${num(hollow)}));
+    // The hairline stands off the nape too, and the jaw of a child off its neck.
+    collar*=1.-skin*max(step(z,${num(-.03 * r)})*step(${num(hollow + .03 * r)},y),step(${num(hollow + .045 * r)},y)*smoothstep(.6,.75,around));
+    collar=max(collar,(1.-smoothstep(.5,.62,around))*chest*step(y,${num(hollow)}));
     vest=max(vest,collar); flesh*=1.-collar;
     float bare=smoothstep(.72,.9,around)*(1.-smoothstep(${num(hollow - .004)},${num(hollow + .012)},y))*chest*(1.-vest);
     shirt=max(shirt,vest);

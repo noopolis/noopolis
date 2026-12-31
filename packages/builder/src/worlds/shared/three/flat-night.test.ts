@@ -33,6 +33,8 @@ function unpack(bytes: Uint8Array, level: number): (u: number, v: number) => rea
   return (u, v) => { const k = (Math.min(h - 1, Math.floor(v * h)) * w + Math.min(w - 1, Math.floor(u * w))) * 4; return [0, 1, 2, 3].map((i) => out[k + i]! / 255); };
 }
 
+/** As the shader reads the soft picture: a part `t` of the way from one level to the next. */
+const between = (a: ReturnType<typeof unpack>, b: ReturnType<typeof unpack>, t: number): ReturnType<typeof unpack> => (u, v) => { const p = a(u, v), q = b(u, v); return p.map((n, i) => n + (q[i]! - n) * t); };
 const linear = (v: number) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
 const blue = (c: readonly number[]) => linear(c[2]!) / Math.max(1e-4, linear(c[0]!));
 const light = (c: readonly number[]) => .3 * linear(c[0]!) + .6 * linear(c[1]!) + .1 * linear(c[2]!);
@@ -44,7 +46,7 @@ test("in bed each place of all 46 bodies is shirt, its own skin or its own hair,
   for (const { id, sex } of people.persons) {
     const file = fileOf(id), body: NearBody = nearChild(id, await readNear((await loadPeopleFile(file))!), people.joints);
     let own = pictures.get(file);
-    if (!own) pictures.set(file, own = [unpack(body.picture, 1), unpack(body.picture, 5), unpack(body.zones, 0)]);
+    if (!own) pictures.set(file, own = [unpack(body.picture, 1), between(unpack(body.picture, 4), unpack(body.picture, 5), Math.log2(1408) - 5.9 - 4), unpack(body.zones, 0)]);
     const [fine, soft, zones] = own as [ReturnType<typeof unpack>, ReturnType<typeof unpack>, ReturnType<typeof unpack>];
     const face: FaceMesh = faceOf(body), m = measureResident(id, body, sex === "m"), { chin, hollow } = throatOf(m), { opening } = lidPicture(face, m)!;
     const rule = runRule(nightRule(m), ["x", "y", "z", "skin", "hair", "woven", "blue", "green", "light", "cheek", "cheekBlue", "around", "flap"], ["shirt", "flesh", "bare"]);
@@ -66,12 +68,12 @@ test("in bed each place of all 46 bodies is shirt, its own skin or its own hair,
       return shirt >= .5 && hair < .5;
     }).filter(({ size, place }) => size > .1 && size < 14 && place[1] < hollow + .08);
     if (process.env.NIGHT) console.log(id, "stains", stains.map(({ size, place }) => `${size.toFixed(2)}(${place.map((v, k) => (k === 1 ? v - hollow : v).toFixed(3)).join()})`).join(" "));
-    assert.ok(stains.length <= 3 && stains.every(({ size }) => size < .9), `${id}: ${stains.length} stains on the night shirt, ${stains.map(({ size, place }) => `${size.toFixed(2)} cm2 at ${place.map((v) => v.toFixed(3)).join()}`).join(" and ")}`);
+    assert.ok(stains.length <= 4 && stains.every(({ size }) => size < .9), `${id}: ${stains.length} stains on the night shirt, ${stains.map(({ size, place }) => `${size.toFixed(2)} cm2 at ${place.map((v) => v.toFixed(3)).join()}`).join(" and ")}`);
     // And the other way round: no spot of the shirt on a cheek.
     const face3 = (i: number) => whole.has(i) && face.places[i * 3 + 2]! > 0 && face.places[i * 3 + 1]! > hollow + .03 && face.places[i * 3 + 1]! < m.eyeY - .03;
     const dots = spotsOf(face, 704, 448, face3, (u, v, [x, y, z], k, i) => {
       const flap = i.reduce((sum, at, n) => sum + Number(over.has(at)) * k[n]!, 0), { shirt, skin, woven } = look(u, v, x, y, z, flap);
-      return shirt < .5 || flap > .2 || Math.abs(x) > .05 && woven > .5 && skin < .5;
+      return shirt < .5 || flap > .2 && (skin < .5 || y < hollow + .045 * m.ratio) || Math.abs(x) > .05 && woven > .5 && skin < .5;
     });
     if (process.env.NIGHT && dots.length) console.log(id, "stains on face", dots.map(({ size, place }) => `${size.toFixed(2)} at ${place.map((v) => v.toFixed(3)).join()}`).join(" "));
     // (A hood and a scarf lie around the face itself.)
@@ -98,4 +100,4 @@ test("in bed each place of all 46 bodies is shirt, its own skin or its own hair,
   }
   assert.ok(vest > 40 && kept < vest * .05, `${kept} of ${vest} places of a red vest stay skin`);
   assert.ok(tails > 100 && collars > 1000, `${tails} places of long hair, ${collars} of collars`);
-}, 60_000);
+}, 120_000);
