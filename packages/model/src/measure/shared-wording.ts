@@ -112,5 +112,5 @@ export function sharedEvidence(trace: BehaviorTrace, prompts: ReturnType<typeof 
       identical: sources.some(p => p.identical), shown: sources.some(p => p.shown !== null) };
   });
   return { ...counts, firstPerson: firstPersonEvidence(speech, prompts, duplicate),
-    several: severalEvidence(speech, prompts, duplicate), heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
+    sameWork: firstPersonEvidence(speech, prompts, duplicate, "work"), several: severalEvidence(speech, prompts, duplicate), heard: afterReceipt(speech, prompts, duplicate), unlocated: speech.length - lines.length, joined: sharedCounts(joinedContributions(lines)), rows: evidence };
 }

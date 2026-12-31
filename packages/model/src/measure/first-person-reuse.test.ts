@@ -50,3 +50,42 @@ it("never combines separate rooms or missing locations to assert a heard proposa
     expect(result.summary.joined.matches).toBe(room === "study" ? 1 : 0);
   }
 });
+
+it("keeps an optional verb and object comparison separate from exact wording", () => {
+  const pair = (text: string, reply: string) => [{ ...first, text }, { ...next, text: reply }];
+  const items = pair("I'll grab some eggs and milk.", "I will grab the milk and bread.");
+  expect(firstPersonCounts(items).matches).toBe(0);
+  expect(firstPersonCounts(items, "work").matches).toBe(1);
+  expect(firstPersonCounts(pair("I’ll check on the kettle.", "I'll check the kettle now."), "work").matches).toBe(1);
+  expect(firstPersonCounts(pair("I'll pick up flour.", "I'll pick up more flour."), "work").matches).toBe(1);
+  for (const [a, b] of [["I'll grab bread.", "I'll check the bread."], ["I'll check it.", "I'll check it tomorrow."],
+    ["I'll be ready after breakfast.", "I’ll be ready after breakfast."], ["I’ll grab milk and check the list.", "I'll grab the list."],
+    ["I’ll pick a book.", "I'll pick up a book."], ["I’ll make sure she’s ready.", "I’ll make sure you’re ready."]] as const)
+    expect(firstPersonCounts(pair(a, b), "work").matches).toBe(0);
+});
+
+it("does not attribute a masked new phrase to a different visible match on the same line", () => {
+  const previous = { ...source, agent: "b", line: "zero", text: "I'll wash the red cups." };
+  const text = "I'll wash the red cups. I'll bring the green plates.";
+  const mask = "I'll wash the red cups. ...";
+  const { result } = inspect(previous, { ...source, text, tick: 3 },
+    { kind: "heard", agent: "b", as: "A", band: "partial", tick: 23, line: "one", text: mask },
+    { kind: "wake", agent: "b", tick: 32, heardLines: ["one"], text: "A (partly heard) said: “" + mask + "”" },
+    { ...other, text });
+  expect(result.summary).toMatchObject({ matches: 2, fresh: 2, whole: 1, freshShown: 0 });
+  expect(result.rows.at(-1)).toMatchObject({ agent: "b", fresh: true, whole: true, freshShown: false });
+});
+
+it("requires a verified span including the verb for a second item on a list", () => {
+  const earlier = { ...source, text: "Okay, I'll grab the milk and eggs today." };
+  for (const mask of ["... I'll grab the milk and eggs ...", "... I'll ... eggs today.", "... the milk and eggs today."]) {
+    const { trace } = inspect(earlier,
+      { kind: "heard", agent: "b", as: "A", band: "partial", tick: 7, line: "one", text: mask },
+      { kind: "wake", agent: "b", tick: 8, heardLines: ["one"], text: "A (partly heard) said: “" + mask + "”" },
+      { ...other, text: "I will grab some eggs tomorrow." });
+    const t = observerTimeline(trace);
+    expect(t.summary.continuity.sameWork).toMatchObject({ matches: 1, freshShown: mask.includes("grab") ? 1 : 0 });
+    expect(t.summary.continuity.firstPerson.matches).toBe(0);
+    expect(t.pairs.some(p => p.label.includes("same verb and object word"))).toBe(true);
+  }
+});
