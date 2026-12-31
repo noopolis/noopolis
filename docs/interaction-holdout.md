@@ -28,3 +28,46 @@ Read the [timing controls](interaction-calibration.md#can-quick-starts-mean-natu
 Across all twelve development clips, 199/597 met that condition and 198/585 did with continuous awake presence of both speakers in the room. In V80 the figures were 12/30 and 12/28. None of the 12 had the preceding line verified in the new speaker's decision input. There were 13 switches with that link in the pilot. The definition of the link itself requires waiting for the appropriate [delivery time](../packages/model/src/measure/hearing-evidence.ts), so this is a check on interpretation. The separate prompt check could test the arrival time of words in 67 of 70 eligible V80 cases. None required over 300 words per minute with a tick of tolerance.
 
 Inés starts a 27-word question at 09:20:08. Tomás starts discussing bread at 09:20:13. Her words are absent from his input at that point. He gets them in the decision at 09:20:19 when he mentions the fridge. He still does not clearly answer whether he bought a thermometer. Knowing the timing does not resolve the meaning.
+
+## Qwen, seed 02
+
+**The development preference reversed.** Both activity readers chose V70 with moderate confidence. Both speech readers chose the second file. One therefore preferred V70 (moderate), the other V80 (low). The excerpts in all four ballots matched at their stated times. Each build has one run here. The agreement on activity and the disagreement on speech matter more than a 3–1 headline.
+
+| Observation | V70 | V80 |
+| --- | ---: | ---: |
+| Decisions / unresolved | 166 / 0 | 219 / 0 |
+| Refused / explicit commands | 5 / 174 | 0 / 222 |
+| Completed / interrupted / cut off tasks | 9 / 3 / 1 | 20 / 2 / 0 |
+| Spoken starts / 1–3 words | 128 / 8 | 146 / 2 |
+| Normal volume, clear / partial only / voice only / nobody | 114 / 11 / 1 / 2 | 125 / 14 / 0 / 6 |
+| Six words reused / opportunities | 17 / 96 | 64 / 128 |
+| Whole lines among those hits | 8 | 26 |
+| Repeated exchange / opportunities | 2 / 67 | 16 / 64 |
+| Same future verb and object across people / opportunities | 3 / 11 | 33 / 56 |
+| Physical choice in next decision within 30 seconds / observed after speech | 16 / 124 | 42 / 130 |
+| Cut short / unverified after conversation | 1 / 1 | 1 / 9 |
+| Rapid mutual starts / reciprocal pairs | 6 / 23 | 0 / 0 |
+| Fast starts / same-room switches within 30 seconds | 29 / 95 | 7 / 87 |
+| Of switches with prior words in the decision | 1 / 63 | 1 / 75 |
+| Quiet person-minutes / complete awake minutes | 66 / 130 | 42 / 130 |
+
+Both recordings failed the listener check. In each, eight of eleven rules had evidence. Neither had shelf picking, checkout or a text delivery to evaluate. The 219 resolved V80 decisions involved 223 calls. Verb and call counts can differ. The absence of unresolved decisions cannot establish that every individual call produced a valid action.
+
+### Minute by minute
+
+- **09:20** V70 starts Martín reading and interrupts him six seconds later. In V80 Tomás closes the window, then Inés asks him to open it. She has been looking outside.
+- **09:21** Tomás opens it. The Sosas start cooking and making coffee. V70 has 43 speech starts, 31 from the Vegas. At 09:21:07 Diego gets Alma's words about an octopus. He mentions the octopus, then asks which animal she learned about.
+- **09:22** At 09:22:42 in V70 Julián finishes boiling and announces hot water. Mara has the line in her input three seconds later. V80 has Martín finishing coffee as Alma interrupts her writing in a different home.
+- **09:23** V70 has no spoken starts. Rosa and Vale are reading and Alma is writing. V80 has eight starts, five at the Vegas. Mara finishes heating food.
+- **09:24** V70 has Vale trying a closed bathroom door. V80 has Martín and Bruno taking turns pouring. Lucía takes Alma's pencils and starts boiling water.
+- **09:25** V70 Martín resumes the interrupted book. V80 Bruno finishes pouring at 09:25:03 and reports it two seconds later. Martín's project suggestion at 09:25:07 follows verified receipt.
+- **09:26** Mara and Julián return to conversation in V70. In V80 Martín takes Bruno's pencils. Bruno repeats a proposal to pour coffee at 09:26:32 and 09:26:35. His second pour ends between them. Another cup is possible.
+- **09:27** V70 has one spoken start. In V80 Nico tells Tomás that Lucía is in the queue at 09:27:14. The [location view](interaction-study.md#inspect-one-recording) shows Nico at the checkout, Lucía at home and Tomás in his own living room on both ticks. Nobody received words. No intention to deceive can be inferred.
+- **09:28** In V70 Inés wants to start making dinner. Planning ahead is possible. In V80 Julián twice checks the fridge, interrupting a snack after 14 seconds.
+- **09:29** V70 Lucía says they should head out at 09:29:03 and starts a trip to Día at 09:29:25. No arrival is visible. In V80 the Vegas are still negotiating milk and flour at 09:29:38.
+
+The V80 repetition comes largely from two places. The Vegas account for 30/46 and Mara and Julián for 25/40. V70 has 11/53 and 0/3 respectively. An apparent improvement in completing activities can coexist with a worse conversation. The [paired decision study](interaction-replay.md) uses only development histories.
+
+### Observer check after review
+
+The new location view in `0a0307369` is for inspecting what a person said or did. No frame was added to any ballot, prompt or evaluation rule. Against 12 development recordings and this first reserved pair, all 2,493 event clocks and 29,393 person positions in 2,261 sampled frames matched the raw recordings. The measurement summaries were byte-identical to their earlier versions. Automated tests also cover unknown positions, conflicting records, indoor timers, midnight, keyboard access, small screens and quoted names.
