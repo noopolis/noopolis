@@ -93,6 +93,17 @@ describe("a full house", () => {
     frame(); await new Promise((ok) => setTimeout(ok, 100)); expect(again.count, "and for none once all are in").toBe(asked);
     crowd.dispose();
   });
+  it("gives no file to who sits beside the eye, out of the picture", { timeout: 60_000 }, async () => {
+    const house = houseOf(2);
+    for (let i = 0; i < 40; i++) { house.at[i * 3] = i % 2 ? 2.3 : -2.3; house.at[i * 3 + 2] = -.5; }
+    const { crowd, frame, wait } = await drawn(house, {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
+    for (let i = 0; i < 4000 && near.bodies.size < 12; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    let count = 0;
+    for (const b of near.bodies.values()) for (let i = 0; i < b!.rows.count; i++) { count++; expect(b!.rows.geometry.attributes["personAt"]!.array[i * 4 + 2]! < -1).toBe(true); }
+    expect(count).toBe(20);
+    crowd.dispose();
+  });
   it("gives a phone half as many files, with pictures of half the size", { timeout: 60_000 }, async () => {
     const { crowd, frame, wait } = await drawn(houseOf(2), {}, undefined, true), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number }; pictures: { folds: { value: { image: { width: number } } } } } | null> } } }).crowd.near;
     for (let i = 0; i < 4000 && near.bodies.size < 6; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }

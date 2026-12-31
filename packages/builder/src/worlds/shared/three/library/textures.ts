@@ -18,13 +18,14 @@ export function halved(texture: CompressedTexture): CompressedTexture {
   return texture;
 }
 
-/** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. `small` gives them at half size. */
-export interface PictureReader { readonly small?: boolean; open(bytes: Uint8Array): Promise<Texture>; dispose(): void }
+/** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. `small`: the near
+ *  bodies take theirs at half size. */
+export interface PictureReader { readonly small?: boolean; open(bytes: Uint8Array, half?: boolean): Promise<Texture>; dispose(): void }
 export function pictureReader(renderer: WebGLRenderer, small = false): PictureReader {
   let loader: KTX2Loader | undefined;
   return {
     small,
-    open: (bytes) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, (texture) => done(small ? halved(texture) : texture), failed); }),
+    open: (bytes, half) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, (texture) => done(half ? halved(texture) : texture), failed); }),
     dispose() { loader?.dispose(); loader = undefined; },
   };
 }

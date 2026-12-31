@@ -22,8 +22,9 @@ const TALL = 1.75;
 const AGAIN = 60;
 /** The most drawn as single figures, from how many pixels on; the most after them in the light body; and from how many pixels the larger of the two smallest. */
 export const MOST_CLOSE = 420, CLOSE_PX = 16, MOST_NEXT = 1800, SMALL_PX = 8.5;
-/** So many files and people right at the eye: everybody beside it sits still, shoulder to shoulder. A phone has the pictures at half size too. */
-const CLOSE_BY = [12, 20] as const, CLOSE_BY_PHONE = [6, 12] as const;
+/** So many files and people right at the eye: everybody beside it sits still, shoulder to shoulder. Only for those
+ *  in the picture, not for who sits beside the eye. A phone has their pictures at half size too. */
+const CLOSE_BY = [12, 20, true] as const, CLOSE_BY_PHONE = [6, 12, true] as const;
 const STEPS = 160;
 /** The size of whoever is drawn as a single figure; the others have the number of their body. */
 const SINGLE = 4;
