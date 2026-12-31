@@ -13,7 +13,8 @@ export const REST_MS = 250;
 const TRY_MOVING_MS = 20_000, TRY_RESTING_MS = 10_000, TRY_AT_MOST_MS = 300_000;
 const longer = (wait: number): number => Math.min(TRY_AT_MOST_MS, wait * 3);
 
-export interface FrameLevel { readonly moving: boolean; readonly level: number; readonly lowest: boolean }
+/** What a picture was drawn with. `start` tells the pictures of one display size from those before it. */
+export interface FrameLevel { readonly moving: boolean; readonly level: number; readonly lowest: boolean; readonly start: number }
 
 /** The pixel ratios a view may have, the sharpest first. Between the native ratio and one sample for each CSS pixel only
  *  whole densities count: any other makes thin windows shimmer while the picture pans. Below that go very large windows,
@@ -43,6 +44,7 @@ class Samples {
 export class MotionLevel {
   private ratios: number[] = [1];
   private key = "";
+  private start = 0; // How often it began anew. The key alone cannot tell: a window may change its size and go back.
   private level = 0;
   private still = 0;
   private changed = false;
@@ -60,6 +62,7 @@ export class MotionLevel {
     const key = `${native}/${area}/${floor}/${light}`;
     if (key !== this.key) {
       this.key = key;
+      this.start++;
       this.ratios = motionRatios(native, area, floor);
       const fits = light ? this.ratios.findIndex((ratio) => ratio ** 2 * area <= PIXEL_BUDGET) : 0;
       this.level = fits < 0 ? this.ratios.length - 1 : fits;
@@ -74,12 +77,13 @@ export class MotionLevel {
 
   frame(moving: boolean): FrameLevel {
     const level = this.levelNow(moving);
-    return { moving, level, lowest: level === this.ratios.length - 1 };
+    return { moving, level, lowest: level === this.ratios.length - 1, start: this.start };
   }
 
-  /** A picture of this level took `gap` milliseconds until the display was ready for the next one. */
-  note(now: number, gap: number, { moving, level }: FrameLevel): void {
-    if (level !== this.levelNow(moving)) return;
+  /** A picture of this level took `gap` milliseconds until the display was ready for the next one. One drawn
+   *  before the view began anew says nothing about it: a resized window is drawn again in the same display frame. */
+  note(now: number, gap: number, { moving, level, start }: FrameLevel): void {
+    if (start !== this.start || level !== this.levelNow(moving)) return;
     if (moving) this.move(now, gap); else this.rest(now, gap);
   }
 
