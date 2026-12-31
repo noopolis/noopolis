@@ -35,6 +35,8 @@ export interface AccidentStreets {
 }
 
 const NEAR = 60, SEARCH = 900, SLOW = 3;
+// The least dent that shows on both cars (m).
+const MARK = .08;
 const WORLD = [-Infinity, Infinity, -Infinity, Infinity] as const;
 /** The ground (km2) the streets of a view cover: every square of 100 m with a road in it. */
 export function streetsKm2(view: ViewRoadTraffic): number {
@@ -132,7 +134,8 @@ export function planMeeting(streets: AccidentStreets, { second, kind, seed }: Ac
     const first = found.cars[0]!, at = [first.x, first.z] as const, input = setup(found, at, seed), made = crash(input);
     // A slot catching up after a signal can jump several metres. Never turn a jump into impact energy.
     if (!(made.contact > 0 && made.contact < 3) || made.cars.some(c => Math.max(...c.wreck.crush) >= 1)) continue;
-    if (streets.through && !canLeave(streets, found, made)) continue;
+    // A nudge that leaves no mark needs neither the police nor a tow truck.
+    if (streets.through && (made.cars.some(c => Math.max(...c.wreck.crush) < MARK) || !canLeave(streets, found, made))) continue;
     const starts = found.cars.map(({ mode, route, travel }) => ({ mode, route, travel }));
     return { kind, starts, mistake: found.mistake, tick, contact: tick + made.contact / tickSeconds, cars: found.cars.map((car) => car.id), at: [at[0] / CITY_UNIT, at[1] / CITY_UNIT], input, crash: made };
   }

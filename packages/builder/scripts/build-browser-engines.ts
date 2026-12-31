@@ -41,6 +41,9 @@ const result = await build({
     // Cycle placement references the stride via the whole view barrel. The planner needs no view initializers.
     builder.onResolve({ filter: /core\/index\.ts$/ }, args => args.importer.endsWith("/street-cycle-riders.ts")
       ? { path: path.join(root, "src/worlds/core/live-flows.ts") } : undefined);
+    // Only the view draws an accident. Its drawing code reads the maps, so it stays out of the worker.
+    builder.onResolve({ filter: /street-accident-scene\.ts$/ }, () => ({ path: "drawing", namespace: "street" }));
+    builder.onLoad({ filter: /^drawing$/, namespace: "street" }, () => ({ contents: "" }));
     builder.onResolve({ filter: /shared\/layout\/index\.ts$/ }, () => ({ path: "road", namespace: "street" }));
     builder.onLoad({ filter: /^road$/, namespace: "street" }, () => ({
       resolveDir: path.join(root, "src/worlds/shared/layout"),
