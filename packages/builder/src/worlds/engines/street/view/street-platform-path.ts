@@ -64,10 +64,39 @@ export function platformLanePoint(ride: PlatformRide): Point {
   return world(ride.door, p[0],p[1],p[2]);
 }
 
-function pathLength(points: readonly Point[]): number {
-  let length = 0;
-  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i]![0] - points[i-1]![0], points[i]![2] - points[i-1]![2]);
-  return length;
+/** The box around the places of a path on the map: [west, east, low, high, north, south]. */
+export type PathBox = readonly [number, number, number, number, number, number];
+
+export function boxAround(points: readonly Point[]): PathBox {
+  const box: [number, number, number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+  for (const point of points) for (let k = 0; k < 3; k++) {
+    if (point[k]! < box[k*2]!) box[k*2] = point[k]!;
+    if (point[k]! > box[k*2+1]!) box[k*2+1] = point[k]!;
+  }
+  return box;
+}
+
+// How far along the path each of its points lies. A path never changes once it is laid, and a full platform asks for
+// its riders' places thousands of times, so each path is measured once.
+const measured = new WeakMap<readonly Point[], readonly number[]>();
+function distances(points: readonly Point[]): readonly number[] {
+  let known = measured.get(points);
+  if (!known) {
+    const ends = [0];
+    for (let i = 1; i < points.length; i++) ends.push(ends[i-1]! + Math.hypot(points[i]![0] - points[i-1]![0], points[i]![2] - points[i-1]![2]));
+    measured.set(points, known = ends);
+  }
+  return known;
+}
+const pathLength = (points: readonly Point[]): number => distances(points).at(-1)!;
+
+const footprints = new WeakMap<readonly Point[], PathBox>();
+/** The box a rider stays in between the queue and the seat. */
+export function rideBox(ride: PlatformRide): PathBox {
+  const points = ride.path ?? waypoints(ride);
+  let box = footprints.get(points);
+  if (!box) footprints.set(points, box = boxAround(points.map(p => world(ride.door, p[0], p[1], p[2]))));
+  return box;
 }
 
 function nominalAt(walk: SettledWalk, distance: number): number {
@@ -116,17 +145,43 @@ export function supportedApproach(ride: PlatformRide, contains: (x: number, z: n
 }
 
 function samplePath(points: readonly Point[], distance: number): Point {
-  const target = Math.max(0, distance);
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i-1]!, b = points[i]!, span = Math.hypot(b[0]-a[0], b[2]-a[2]);
-    if (target <= total + span || i === points.length - 1) {
-      const t = span ? clamp((target - total) / span) : 1;
-      return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
-    }
-    total += span;
+  const target = Math.max(0, distance), ends = distances(points);
+  let i = 1, last = points.length - 1;
+  if (last < 1) return points.at(-1)!;
+  while (i < last) {
+    const middle = (i + last) >> 1;
+    if (target <= ends[middle]!) last = middle; else i = middle + 1;
   }
-  return points.at(-1)!;
+  const a = points[i-1]!, b = points[i]!, span = Math.hypot(b[0]-a[0], b[2]-a[2]);
+  const t = span ? clamp((target - ends[i-1]!) / span) : 1;
+  return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+}
+
+// Where a rider is on the way between the queue and the seat, and how far into it: settled is 1 on the seat, 0 on foot.
+function progressOf(ride: PlatformRide, points: readonly Point[], elapsed: number) {
+  const { boarding, pace } = ride, total = pathLength(points), walk = settledWalk(total, gaitScale, !boarding, boarding);
+  const nominal = Math.max(0, elapsed - (boarding ? 0 : bendTime)) * pace, stepped = settledStep(walk, nominal, gaitScale);
+  return { total, walk, nominal, stepped, length: Math.min(stepped.distance, total),
+    settled: boarding ? clamp((elapsed - walk.total/pace)/bendTime) : 1-clamp(elapsed/bendTime) };
+}
+
+const onAccess = (ride: PlatformRide, elapsed: number, clock: number): PlatformAccess | undefined =>
+  ride.access && (ride.boarding ? elapsed < 0 : clock >= ride.access.start) ? ride.access : undefined;
+
+// The step along the stairs and the platform, nothing before it starts or once a leaving rider is gone.
+function accessWalk(ride: PlatformRide, access: PlatformAccess, clock: number) {
+  const walk = accessStep(access, clock);
+  return !walk || clock < access.start || (!ride.boarding && walk.distance >= access.length) ? undefined : walk;
+}
+
+/** The place of a rider on foot, the same as platformRidePose gives; nothing for one who sits or is gone. */
+export function riderOnFoot(ride: PlatformRide, clock: number): Point | undefined {
+  const elapsed = clock * (ride.secondsScale ?? 1) - ride.start, access = onAccess(ride, elapsed, clock);
+  if (access) return accessWalk(ride, access, clock)?.at;
+  const points = ride.path ?? waypoints(ride), { length, settled } = progressOf(ride, points, elapsed);
+  if (settled > 0) return;
+  const p = samplePath(points, length);
+  return world(ride.door, p[0], p[1], p[2]);
 }
 
 export function platformRidePose(ride: PlatformRide, clock: number, scale: number): StreetPose | undefined {
@@ -134,23 +189,19 @@ export function platformRidePose(ride: PlatformRide, clock: number, scale: numbe
   const seconds = clock * (ride.secondsScale ?? 1);
   const points = ride.path ?? waypoints(ride);
   const elapsed = seconds - ride.start;
-  const access = ride.access;
-  if (access && (boarding ? elapsed < 0 : clock >= access.start)) {
-    const walk = accessStep(access,clock);
-    if (!walk || clock < access.start || (!boarding && walk.distance >= access.length)) return;
+  const access = onAccess(ride, elapsed, clock);
+  if (access) {
+    const walk = accessWalk(ride, access, clock);
+    if (!walk) return;
     const phase = walkPhaseFromDistance(walk.distance,scale);
     return { id, mode: "walk", platformFlow: true, at: walk.at, heading: walk.heading, scale, moving: walk.moving,
       stage: walk.moving ? "walking" : "waiting", groundDistance: walk.distance, stride: walk.moving ? walk.distance : 0,
       step: walk.moving ? Math.sin(phase) : 0, passing: walk.moving ? Math.cos(phase) : 0 };
   }
-  const total = pathLength(points), walk = settledWalk(total, gaitScale, !boarding, boarding);
-  const nominal = Math.max(0, elapsed - (boarding ? 0 : bendTime)) * ride.pace;
-  const stepped = settledStep(walk, nominal, gaitScale);
-  const length = Math.min(stepped.distance, total);
+  const { total, walk, nominal, stepped, length, settled } = progressOf(ride, points, elapsed);
   const p = samplePath(points, length);
   const at = world(d, p[0], p[1], p[2]);
   const base = { id, mode: "walk", at, scale, platformFlow: true, ...(p[2] * d.sign <= d.wall && { surface: "carriage" }) };
-  const settled = boarding ? clamp((elapsed - walk.total/ride.pace)/bendTime) : 1-clamp(elapsed/bendTime);
   if (boarding && settled >= 1) return;
   if (settled > 0) {
     const contact = world(d, ride.along, ride.level, ride.cross);
@@ -170,17 +221,29 @@ export function platformRidePose(ride: PlatformRide, clock: number, scale: numbe
   heading += nearSeat * Math.atan2(Math.sin(turn), Math.cos(turn));
   const damp = 1 - clamp((1.35 - remain) / .55);
   const amount = Math.hypot(stepped.step, stepped.passing) * damp;
-  const distance = nominal * d.unit + (boarding ? access?.length ?? 0 : 0), phase = walkPhaseFromDistance(distance, scale);
+  const distance = nominal * d.unit + (boarding ? ride.access?.length ?? 0 : 0), phase = walkPhaseFromDistance(distance, scale);
   return { ...base, heading, moving, ...(boarding && elapsed <= 0 && { stage: "waiting" }),
     ...(remain < .6 && { rest: { kind: "transit", floor: Math.max(.35, ride.level - d.floor) * d.unit, armrest: (ride.cross < 0 ? -1 : 1) as -1 | 1 } }),
     stride: moving ? distance : 0, groundDistance: distance, step: moving ? Math.sin(phase) * amount : 0, passing: moving ? Math.cos(phase) * amount : 0 };
 }
 
+// The length of each step of a way over the stairs, measured once.
+const treads = new WeakMap<readonly Point[], readonly number[]>();
+function spansOf(points: readonly Point[]): readonly number[] {
+  let known = treads.get(points);
+  if (!known) treads.set(points, known = points.map((b, i) => {
+    const a = points[i-1] ?? b;
+    return Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+  }));
+  return known;
+}
+
 export function accessStep(access: PlatformAccess, clock: number) {
+  const spans = spansOf(access.points);
   const travelled = Math.max(0, Math.min(access.length, (clock-access.start)*access.speed));
   let remaining = travelled;
   for (let i = 1; i < access.points.length; i++) {
-    const a = access.points[i-1]!, b = access.points[i]!, span = Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+    const a = access.points[i-1]!, b = access.points[i]!, span = spans[i]!;
     if (remaining <= span || i === access.points.length-1) {
       const t = span ? Math.min(1,remaining/span) : 1;
       const at: Point = [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
