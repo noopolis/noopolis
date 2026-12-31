@@ -1,5 +1,6 @@
 // GLSL3 chunks for directional sunlight, view-fitted shadow maps, elevation-driven colour grading and water sun
 // reflections, shared by the scene, facade and ground shaders. Plain strings: no three.js import.
+import { EVENING_SHADE } from "../layout/index.ts";
 
 export function sunVertexChunk(): string {
   return `uniform highp mat4 sunLightMatrix;
@@ -21,6 +22,7 @@ uniform vec3 sunAmbient;
 uniform vec4 sunGrade;
 uniform vec3 sunSkyTint;
 uniform vec4 sunCinematic;
+uniform vec4 sunEvening;
 uniform highp vec3 moonDir;
 uniform vec3 moonColor;
 uniform float moonShadowStrength;
@@ -148,6 +150,11 @@ vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
     // Subtle warm ground bounce on sun-facing shadowed walls keeps deep shadows luminous, not muddy.
     vec3 bounce=mix(vec3(1.0),vec3(1.05,1.01,0.95),wallMask*(1.0-antiSun)*(1.0-litMask)*0.45);
     amb*=mix(vec3(1.0),skyFill*sideSculpt*bounce,dayMix);
+  }
+  if(sunEvening.w>0.){
+    // Open shade in the evening: a floor sees the cool sky overhead. The sun's side keeps the sky it had until it sets.
+    float open=1.0-smoothstep(0.0,0.35,ndl*litMask)*sunGrade.x;
+    amb*=mix(sunEvening.xyz,mix(vec3(1.0),vec3(${EVENING_SHADE.floorTint.join(",")}),clamp(N.y,0.0,1.0)*sunEvening.w),open);
   }
   vec3 light=amb+sunColor*(ndl*litMask)+moonColor*mndl*moonMask;
   return sunToneGrade(base*light*sunGrade.w);

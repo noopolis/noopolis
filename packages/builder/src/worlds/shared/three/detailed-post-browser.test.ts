@@ -5,7 +5,8 @@ import { TONE_FRAGMENT_SHADER } from "./detailed-post-shaders.ts";
 const STEPS = [.001, .003, .005, .008, .011, .015, .02, .03, .04, .052, .08, .12, .3];
 
 // The last picture pass over one row of greys in open shade, as houses (alpha 1) and as people (alpha 2).
-function tones([fragment, steps, stops]: readonly [string, readonly number[], number]) {
+// `evening` switches the evening shade on, and says if the contact pass found the row in the sun (1) or in shade (0).
+function tones([fragment, steps, stops, evening]: readonly [string, readonly number[], number, (number | undefined)?]) {
   const canvas = document.createElement("canvas"), w = canvas.width = steps.length * 5, gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: false })!;
   canvas.height = 1; gl.viewport(0, 0, w, 1); gl.getExtension("OES_texture_float_linear");
   const program = gl.createProgram()!;
@@ -22,9 +23,9 @@ function tones([fragment, steps, stops]: readonly [string, readonly number[], nu
     for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
     gl.uniform1i(at(name), unit);
   };
-  for (const [name, v] of Object.entries({ uAO: 0, uBloom: 0, uExposure: .6, uAutoExposure: 1, uVig: 0, uDay: 1 })) gl.uniform1f(at(name), v);
+  for (const [name, v] of Object.entries({ uAO: 0, uBloom: 0, uExposure: .6, uAutoExposure: 1, uVig: 0, uDay: 1, uEvening: evening === undefined ? 0 : 1, uMarked: 1 })) gl.uniform1f(at(name), v);
   gl.uniform2f(at("uSrcTx"), 1 / w, 1);
-  texture(1, "tAO", 1, grey(1, 1)); texture(2, "tBloom", 1, grey(0, 1)); texture(3, "tAdapt", 1, grey((stops + 2) / 4, 1));
+  texture(1, "tAO", 1, [1, 1, evening ?? 0, 1]); texture(2, "tBloom", 1, grey(0, 1)); texture(3, "tAdapt", 1, grey((stops + 2) / 4, 1));
   texture(4, "tLocal", 1, grey((Math.log2(.03) + 10) / 14, 1)); texture(5, "tDepth", 1, grey(.5, 1));
   const row = (alpha: number): number[] => {
     texture(0, "tScene", w, steps.flatMap((v) => Array.from({ length: 5 }, () => grey(v ** (1 / 2.2), alpha)).flat()));
@@ -48,4 +49,22 @@ test("open shade leaves the dark hair, shoes and cloth of people dark, on one ev
     expect(climb, STEPS[i] + " " + context).toBeGreaterThan(.1); expect(climb, STEPS[i] + " " + context).toBeLessThan(1.25);
   }
   expect(Math.abs(shade.person.at(-1)! - shade.house.at(-1)!), context).toBeLessThanOrEqual(1);
+});
+
+test("evening shade keeps the stones of a pale wall and the joints of paving apart, and the sunlit side as it was", { skip: !driver }, async (t) => {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const steps = [.004, .008, .015, .03, .06, .12, .2, .26, .34, .45], at = (v: number): number => steps.indexOf(v);
+  const page = await browser.newPage(), draw = (evening?: number) => page.evaluate(tones, [TONE_FRAGMENT_SHADER, steps, 1.4, evening] as const);
+  const before = await draw(), shade = await draw(0), sun = await draw(1), context = JSON.stringify({ before, shade, sun });
+  expect([before.error, shade.error, sun.error], context).toEqual([0, 0, 0]);
+  expect(sun.house, context).toEqual(before.house);
+  // A stone a third brighter than its neighbour: 1.01 times apart before, where street photos show 1.2 or more.
+  expect(before.house[at(.34)]! / before.house[at(.26)]!, context).toBeLessThan(1.05);
+  expect(shade.house[at(.34)]! / shade.house[at(.26)]!, context).toBeGreaterThan(1.07);
+  expect(shade.house[at(.34)]! / shade.house[at(.2)]!, context).toBeGreaterThan(1.15);
+  // Joints at a quarter of the stone's light are dark, not black.
+  expect(shade.house[at(.008)]! / shade.house[at(.03)]!, context).toBeGreaterThan(.4);
+  // One slope, with no step backwards.
+  for (let i = 1; i < steps.length; i++) expect(shade.house[i]!, steps[i] + " " + context).toBeGreaterThan(shade.house[i - 1]!);
 });

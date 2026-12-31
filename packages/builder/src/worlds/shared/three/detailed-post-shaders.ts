@@ -1,6 +1,9 @@
 // GLSL3 shaders for the detailed look's post-process pipeline: half-res orthographic SSAO, depth-aware
 // bilateral blur, Karis-weighted bloom pyramid, and ACES filmic tone curve with subtle vignette and FXAA.
 // Plain strings: no three.js import.
+import { EVENING_SHADE } from "../layout/index.ts";
+
+const glsl = (n: number): string => n.toFixed(3);
 
 export const POST_VERTEX_SHADER = `precision highp float;
 in vec3 position;
@@ -17,9 +20,19 @@ uniform vec2 uViewSpan;
 uniform vec2 uRes;
 uniform float uReach;
 uniform float uRadWorld;
+uniform vec4 uEye; // half the picture per unit of distance (x, y), then how depth follows distance; 0 for a parallel view
+uniform float uEvening;
+uniform highp sampler2D sunShadowMap;
+uniform highp vec4 sunShadowParams;
+uniform highp mat4 uToSun; // picture to shadow map
+uniform vec4 uSun; // toward the sun as the eye has it, then the strength of its shadows
 in vec2 vUv;
 out vec4 fragColor;
+bool fromEye = false;
+vec3 facing = vec3(0.0, 0.0, 1.0);
+float along(float d) { return uEye.w / (d * 2.0 - 1.0 - uEye.z); }
 vec3 vpos(vec2 uv, float d) {
+  if (fromEye) { float w = along(d); return vec3((uv - 0.5) * 2.0 * uEye.xy * w, -w); }
   return vec3((uv.x - 0.5) * uViewSpan.x, (uv.y - 0.5) * uViewSpan.y, -(d * 2.0 - 1.0) * uReach);
 }
 float h21(vec2 p) {
@@ -27,9 +40,7 @@ float h21(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-void main() {
-  float d = texture(tDepth, vUv).r;
-  if (d >= 0.99999) { fragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+float openness(float d) {
   vec3 P = vpos(vUv, d);
   vec2 tx = 1.0 / vec2(textureSize(tDepth, 0));
   vec3 px1 = vpos(vUv + vec2(tx.x, 0.0), texture(tDepth, vUv + vec2(tx.x, 0.0)).r) - P;
@@ -37,8 +48,9 @@ void main() {
   vec3 py1 = vpos(vUv + vec2(0.0, tx.y), texture(tDepth, vUv + vec2(0.0, tx.y)).r) - P;
   vec3 py0 = P - vpos(vUv - vec2(0.0, tx.y), texture(tDepth, vUv - vec2(0.0, tx.y)).r);
   vec3 N = normalize(cross(abs(px1.z) < abs(px0.z) ? px1 : px0, abs(py1.z) < abs(py0.z) ? py1 : py0));
-  float R = uRadWorld;
-  float rpx = clamp(R * (uRes.x / max(uViewSpan.x, 0.001)), 2.5, uRes.y * 0.08);
+  facing = N;
+  float R = fromEye ? ${glsl(EVENING_SHADE.reach)} : uRadWorld;
+  float rpx = fromEye ? clamp(R * uRes.x / max(-2.0 * uEye.x * P.z, 0.001), 2.0, uRes.y * 0.14) : clamp(R * (uRes.x / max(uViewSpan.x, 0.001)), 2.5, uRes.y * 0.08);
   float a0 = h21(gl_FragCoord.xy) * 6.2831853;
   float occ = 0.0;
   for (int i = 0; i < 8; i++) {
@@ -52,8 +64,28 @@ void main() {
     float nd = dot(v, N) / sqrt(vv + 1e-4);
     occ += max(nd - 0.14, 0.0) * max(1.0 - vv / (R * R * 1.8), 0.0);
   }
-  float ao = 1.0 - clamp(occ / 8.0 * 2.1, 0.0, 0.72);
-  fragColor = vec4(ao, d, 0.0, 1.0);
+  return 1.0 - clamp(occ / 8.0 * 2.1, 0.0, 0.72);
+}
+// How far the sun itself lights this point, 0..1.
+float sunlit(float d) {
+  float ndl = dot(facing, uSun.xyz);
+  if (ndl <= 0.0 || uSun.w <= 0.0) return 0.0;
+  highp vec4 s = uToSun * vec4(vec3(vUv, d) * 2.0 - 1.0, 1.0);
+  highp vec3 sc = s.xyz / s.w * 0.5 + 0.5;
+  bool mapped = sunShadowParams.x > 0.5 && all(greaterThan(sc, vec3(0.002))) && all(lessThan(sc, vec3(0.998)));
+  float seen = mapped && sc.z - sunShadowParams.w * (1.0 + 2.0 * (1.0 - ndl)) > texture(sunShadowMap, sc.xy).r ? 0.0 : 1.0;
+  return smoothstep(0.02, 0.15, ndl) * seen * uSun.w;
+}
+void main() {
+  float d = texture(tDepth, vUv).r;
+  if (d >= 0.99999) { fragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+  // An eye in the street sees depth shrink with distance. Read as a parallel view, it finds no contact at all.
+  float evening = uEye.w == 0.0 ? 0.0 : uEvening;
+  float ao = evening < 1.0 ? openness(d) : 1.0;
+  if (evening > 0.0) { fromEye = true; ao = mix(ao, openness(d), evening); }
+  float lit = uEvening > 0.0 ? sunlit(d) : 0.0;
+  if (fromEye) d = along(d) * uEye.y * 0.01;
+  fragColor = vec4(ao, d, lit, 1.0);
 }`;
 
 export const AO_BLUR_FRAGMENT_SHADER = `precision highp float;
@@ -63,16 +95,17 @@ uniform float uDepthTol;
 in vec2 vUv;
 out vec4 fragColor;
 void main() {
-  vec2 c = texture(tSrc, vUv).rg;
-  float sum = c.r, w = 1.0;
+  vec3 c = texture(tSrc, vUv).rgb;
+  float sum = c.r, lit = c.b, w = 1.0;
   for (int i = -2; i <= 2; i++) {
     if (i == 0) continue;
-    vec2 s = texture(tSrc, vUv + uDir * float(i)).rg;
+    vec3 s = texture(tSrc, vUv + uDir * float(i)).rgb;
     float k = exp(-float(i * i) * 0.25) * max(0.0, 1.0 - abs(s.g - c.g) / max(uDepthTol, 1e-5));
     sum += s.r * k;
+    lit += s.b * k;
     w += k;
   }
-  fragColor = vec4(sum / w, c.g, 0.0, 1.0);
+  fragColor = vec4(sum / w, c.g, lit / w, 1.0);
 }`;
 
 export const BRIGHT_FRAGMENT_SHADER = `precision highp float;
@@ -145,6 +178,8 @@ uniform float uExposure;
 uniform float uAutoExposure;
 uniform float uVig;
 uniform float uDay;
+uniform float uEvening;
+uniform float uMarked; // 1 where the contact pass has told sun from shade, 0 in far views, which skip it
 in vec2 vUv;
 out vec4 fragColor;
 
@@ -208,11 +243,15 @@ void main() {
     return;
   }
   vec3 lin = toLinear(raw);
+  float inSun = uEvening > 0.0 ? texture(tAO, vUv).b * uMarked : 0.0;
   if (uAO > 0.01) {
     float ao = texture(tAO, vUv).r;
+    if (uEvening > 0.0) ao = mix(ao, 1.0, inSun * uEvening);
     float lum = dot(raw, vec3(0.299, 0.587, 0.114));
     float shadowGuard = 0.35 + 0.65 * smoothstep(0.06, 0.26, lum);
     lin *= mix(1.0, ao, uAO * shadowGuard * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
+    // In evening shade nothing else grounds feet and wall foots.
+    if (uEvening > 0.0) lin *= mix(1.0, ao, uEvening * ${glsl(EVENING_SHADE.contact)} * shadowGuard * (1.0 - smoothstep(0.42, 0.60, lum)));
   }
   vec3 baseExposed = lin * (uExposure / 0.6);
   float baseLum = dot(baseExposed, vec3(0.2126, 0.7152, 0.0722));
@@ -227,10 +266,23 @@ void main() {
     float sunProtect = smoothstep(0.04, 0.52, brightCue);
     localStops = adaptedStops * mix((1.0 - sunProtect) * max(blackAnchor, person), 0.45, isSky);
   }
+  float inShade = 0.0;
+  if (uEvening > 0.0 && adaptedStops > 0.0) {
+    // Evening shade: one even slope from joints to pale walls, so stones keep their contrast. Sunlit surfaces stay as they are.
+    float even = adaptedStops * (1.0 - smoothstep(${glsl(EVENING_SHADE.dark)}, ${glsl(EVENING_SHADE.pale)}, log2(max(baseLum, 1e-5))));
+    float byLight = smoothstep(${glsl(EVENING_SHADE.sunlit[0])}, ${glsl(EVENING_SHADE.sunlit[1])}, baseLum), glowing = smoothstep(0.6, 1.2, baseLum);
+    float sunlit = max(isSky, mix(byLight, max(inSun, glowing), uMarked));
+    inShade = uEvening * (1.0 - sunlit);
+    localStops = mix(localStops, even, inShade);
+  }
   float localGain = exp2(localStops);
   float shadeAdapt = clamp(localStops / 1.4, 0.0, 1.0) * uDay * (1.0 - isSky);
   // Deep-shade mid-tone lift (0 on true blacks, sunlit ground, mid-tones, aerial, night).
   float shadowLift = 1.0 + 1.25 * shadeAdapt * blackAnchor * (1.0 - person) * (1.0 - smoothstep(0.008, 0.052, baseLum));
+  if (inShade > 0.0) {
+    float lift = ${glsl(EVENING_SHADE.lift)} * shadeAdapt * (1.0 - person) * (1.0 - smoothstep(${glsl(EVENING_SHADE.black)}, ${glsl(EVENING_SHADE.dim)}, log2(max(baseLum, 1e-5))));
+    shadowLift = mix(shadowLift, exp2(lift), inShade);
+  }
   vec3 exposed = baseExposed * (localGain * shadowLift) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
   // Soft toe preserve keeps dark brick readable in deep daytime shade while anchoring true blacks to ACES.

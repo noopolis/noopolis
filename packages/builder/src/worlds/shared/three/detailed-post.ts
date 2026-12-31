@@ -4,11 +4,11 @@
 // Lazily allocated on first detailed frame and completely disposed with the renderer.
 import {
   AdditiveBlending, BufferGeometry, DepthStencilFormat, DepthTexture, Float32BufferAttribute, GLSL3,
-  HalfFloatType, LinearFilter, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
+  HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial,
   Scene, UnsignedByteType, UnsignedInt248Type, WebGLRenderTarget,
   type Texture, type WebGLRenderer,
 } from "three";
-import { DAYLIGHT_SHADE } from "../layout/index.ts";
+import { DAYLIGHT_SHADE, dot, drawnFar } from "../layout/index.ts";
 import { AutoExposurePass, type ExposureContext } from "./auto-exposure.ts";
 import {
   AO_BLUR_FRAGMENT_SHADER, AO_FRAGMENT_SHADER, BRIGHT_FRAGMENT_SHADER, DOWN_FRAGMENT_SHADER,
@@ -74,6 +74,12 @@ export class DetailedPostPass {
       uRes: { value: [1, 1] },
       uReach: { value: 100 },
       uRadWorld: { value: 1.5 },
+      uEye: { value: [0, 0, 0, 0] },
+      uEvening: { value: 0 },
+      sunShadowMap: { value: null as Texture | null },
+      sunShadowParams: { value: [0, 0, 0, 0] },
+      uToSun: { value: new Matrix4() },
+      uSun: { value: [0, 1, 0, 0] },
     });
     this.aoBlurMat = passMaterial(AO_BLUR_FRAGMENT_SHADER, {
       tSrc: { value: null as Texture | null },
@@ -109,6 +115,8 @@ export class DetailedPostPass {
       uAutoExposure: { value: 0 },
       uVig: { value: 0.14 },
       uDay: { value: 1.0 },
+      uEvening: { value: 0 },
+      uMarked: { value: 0 },
     });
     this.autoExposure = new AutoExposurePass(renderer, this.fsGeo, this.colorType);
     this.fsMesh = new Mesh(this.fsGeo, this.toneMat);
@@ -126,7 +134,7 @@ export class DetailedPostPass {
   }
 
   /** Runs observer-gated SSAO, gentle bloom, pure-GPU eye adaptation, and ACES filmic tone curve onto the canvas. */
-  finish(viewW: number, viewH: number, scale: number, reach: number, nightGlow: number, exposure?: ExposureContext): void {
+  finish(viewW: number, viewH: number, scale: number, reach: number, nightGlow: number, exposure?: ExposureContext, projInv?: Matrix4): void {
     if (!this.sceneRT || !this.depthTex || !this.aoRT || !this.aoRT2 || !this.bloomRT.length) return;
     const across = viewW / Math.max(scale, 1e-4);
     const spanY = viewH / Math.max(scale, 1e-4);
@@ -135,6 +143,7 @@ export class DetailedPostPass {
 
     const aoFade = 1 - smoothstep(260, 560, across);
     const aoStrength = (DAYLIGHT_SHADE.dayAoStrength + (0.50 - DAYLIGHT_SHADE.dayAoStrength) * nightGlow) * aoFade;
+    let marked = 0;
     if (aoStrength > 0.015) {
       const radWorld = Math.max(0.45, Math.min(3.2, across * 0.016));
       const au = this.aoMat.uniforms;
@@ -143,6 +152,18 @@ export class DetailedPostPass {
       au["uRes"]!.value = [hw, hh];
       au["uReach"]!.value = reach;
       au["uRadWorld"]!.value = radWorld;
+      const eye = exposure?.view.perspective, far = eye ? drawnFar(eye) : 0;
+      au["uEye"]!.value = eye ? [viewW / (2 * eye.focal), viewH / (2 * eye.focal), (far + eye.near) / (far - eye.near), -2 * far * eye.near / (far - eye.near)] : [0, 0, 0, 0];
+      const { sun, evening = 0, view } = exposure ?? {};
+      au["uEvening"]!.value = evening;
+      if (evening > 0 && sun && view && projInv) {
+        const { sunDir, sunGrade, sunLightMatrix, sunShadowMap, sunShadowParams } = sun, to = sunDir.value;
+        au["sunShadowMap"]!.value = sunShadowMap.value;
+        au["sunShadowParams"]!.value = sunShadowParams.value;
+        (au["uToSun"]!.value as Matrix4).multiplyMatrices(sunLightMatrix.value, projInv);
+        au["uSun"]!.value = [dot(to, view.right), -dot(to, view.down), dot(to, view.front), sunGrade.value[0]];
+        marked = smoothstep(0.015, 0.1, aoStrength);
+      }
       this.drawPass(this.aoMat, this.aoRT);
 
       const depthTol = Math.max(0.002, (radWorld * 1.4) / Math.max(reach, 1));
@@ -195,6 +216,8 @@ export class DetailedPostPass {
     tu["uAutoExposure"]!.value = adapted.active ? 1 : 0;
     tu["uVig"]!.value = 0.09 + 0.08 * nightGlow;
     tu["uDay"]!.value = Math.max(0, 1 - nightGlow);
+    tu["uEvening"]!.value = exposure?.evening ?? 0;
+    tu["uMarked"]!.value = marked;
     this.renderer.setRenderTarget(null);
     this.renderer.clear(true, true, true);
     this.fsMesh.material = this.toneMat;

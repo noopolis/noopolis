@@ -14,6 +14,9 @@ export interface SunLight {
   buildingLight?: number;
   /** Photo-calibrated daylight shade factor (0..1) active only in the Detailed look during daylight. */
   detailedShade?: number;
+  /** How far evening shade (EVENING_SHADE) has set in, 0..1, and the sky's own colour against it, for sunlit surfaces. */
+  evening?: number;
+  eveningSky?: Vec3;
   /** Unit vector toward the sun (+X east, +Y up, +Z south). */
   direction: Vec3;
   /** Unit vector used for shadow projection (elevation clamped to avoid infinite grazing shadows). */
@@ -102,6 +105,25 @@ export const DAYLIGHT_SHADE = {
   wallBounceTint: [1.02, 1.00, 0.97] as Vec3,
   dayAoStrength: 0.40,
   dayShadowToeBlend: 0.18,
+} as const;
+
+/** Evening shade in the Detailed look, as street photos show it under a sun 2 to 20 degrees high: walls near grey, floors a
+ * little cooler, stones and joints apart. It sets in after four o'clock with the low sun and ends with the dusk. */
+export const EVENING_SHADE = {
+  clock: [960, 1065], lowSun: [16, 46], dusk: [1080, 1140],
+  /** White balance of open shade, and what a floor adds to it from the sky overhead. */
+  hue: [0.935, 1.0, 1.075] as Vec3,
+  floorTint: [0.95, 1.0, 1.06] as Vec3,
+  /** The brightness range (log2) over which the eye's gain fades, from dark stone and joints to pale sunlit walls. */
+  dark: -5.2, pale: 1,
+  /** More stops for the darkest tones, faded over the brightness range below, so asphalt and dark brick stay readable. */
+  lift: 0.9, black: -8, dim: -3.4,
+  /** In far views, from here on a surface counts as sunlit and keeps the day's curve. Near views ask the shadow map. */
+  sunlit: [0.2, 0.34],
+  /** The dark at feet and wall foots: its strength, and its reach in map units. */
+  contact: 1, reach: 0.45,
+  /** How much wider and darker the soft spot under a person's feet gets. */
+  spot: [0.9, 0.6],
 } as const;
 
 /** The night of a lamp-lit city in the Detailed look: its own light, thrown back by the air and the walls, is near grey,
@@ -307,6 +329,15 @@ export function cityLighting(
     ambient[2] + moonAmbientLift[2],
   ];
   sun.ambient = ambientWithMoon;
+  const { clock, lowSun, dusk, hue } = EVENING_SHADE;
+  const evening = detailed
+    ? smoothstep(clock[0], clock[1], daylight.minute) * (1 - smoothstep(lowSun[0], lowSun[1], el)) * (1 - smoothstep(dusk[0], dusk[1], daylight.minute))
+    : 0;
+  if (evening > 0) {
+    sun.evening = evening;
+    sun.ambient = mix3(ambientWithMoon, scaled(hue, luma(ambientWithMoon) / luma(hue)), evening);
+    sun.eveningSky = [ambientWithMoon[0] / sun.ambient[0], ambientWithMoon[1] / sun.ambient[1], ambientWithMoon[2] / sun.ambient[2]];
+  }
   const gainWithMoon: Vec3 = [
     clamp((ambientWithMoon[0] + sunColor[0] * avgSun + moonColor[0]) * exposure, 0.25, 1.15),
     clamp((ambientWithMoon[1] + sunColor[1] * avgSun + moonColor[1]) * exposure, 0.25, 1.15),

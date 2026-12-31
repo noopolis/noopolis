@@ -107,7 +107,8 @@ export class SunShadowPass {
     sunSkyTint: { value: [0.25, 0.32, 0.45] },
     // x: cinematic active (0/1), y: hemisphere strength, z: highlight shoulder knee, w: reserved
     sunCinematic: { value: [0, 0, 0.74, 0] },
-    moonDir: { value: [0, 1, 0] },
+    // xyz: the sky's own colour against the evening shade, for sunlit surfaces, w: how far the evening shade has set in
+    sunEvening: { value: [1, 1, 1, 0] }, moonDir: { value: [0, 1, 0] },
     moonColor: { value: [0, 0, 0] },
     moonShadowStrength: { value: 0 },
   };
@@ -194,7 +195,7 @@ export class SunShadowPass {
     }
     copy3(u.sunDir.value, sun.direction);
     copy3(u.sunColor.value, sun.color);
-    copy3(u.sunAmbient.value, sun.ambient);
+    copy3(u.sunAmbient.value, sun.ambient); u.sunEvening.value = [...(sun.eveningSky ?? [1, 1, 1]), sun.evening ?? 0];
     u.sunGrade.value[0] = sun.shadowStrength;
     u.sunGrade.value[1] = sun.golden;
     u.sunGrade.value[2] = sun.blueHour;
