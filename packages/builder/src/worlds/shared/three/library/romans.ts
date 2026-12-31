@@ -6,7 +6,7 @@ import { personOf } from "../look-person-traits.ts";
 import { CHILD, withChildren } from "./child.ts";
 import { hueOf, packInk } from "./choice.ts";
 import type { ProfileLook } from "../../../core/index.ts";
-import { guest, type Choice, type Figure, type Library } from "./frame.ts";
+import { guest, holding, type Choice, type Figure, type Library } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
 import type { Puppet } from "./puppet.ts";
@@ -57,7 +57,7 @@ const LIVE = 210;
 /** What fighters of the two fleets bear, one near body each (files/roman-arms-<n>.bin). */
 export const armsOf = (fleet: number): Choice => ({ person: { id: `roman-arms-${fleet + 1}` } as LibraryPerson, carry: "none", size: 1, offset: 0, inks: PLAIN });
 
-let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false, holds = false;
+let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false;
 /** Heads whose hair is one smooth cap: nobody wears them, near by it looks like rubber. */
 const CAPS: readonly string[] = ["roman-toga-2", "roman-toga-5", "roman-toga-8", "roman-toga-11"];
 /** The heads of a body, once the file is in: of grown people, or of the children made of them. */
@@ -125,10 +125,15 @@ function dress(id: string, outfit: OutfitId | undefined, presents?: ProfileLook[
   return one;
 }
 
-/** Hands over the house as this frame shows it; whether it is drawn, so nobody else has to stand in. */
-export function seatRomans(house: HouseFrame): boolean {
-  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers as Figure[], staged: house.staged }; }
-  return holds;
+/** Whether the card of a canvas holds them. */
+export const holdsRomans = (canvas: object): boolean => !!library && holding.get(canvas) === library.data;
+/** Hands over the house as this frame of a canvas shows it; whether it is drawn, so nobody else has to stand in. Until the
+ *  card holds them only the library goes over, to get ready: the old figures and these are never in one picture. */
+export function seatRomans(house: HouseFrame, canvas: object): boolean {
+  const held = holdsRomans(canvas);
+  if (held) framesOf.set(house.walkers, house);
+  if (library) guest.now = { library, figures: held ? house.walkers as Figure[] : [], staged: held ? house.staged : undefined };
+  return held;
 }
 
 async function load(): Promise<void> {
@@ -137,6 +142,6 @@ async function load(): Promise<void> {
   const [{ readPeople }, { houseCrowd }, { figureCrown: crown }, { withLive }, { Puppet, readJoints }] = await Promise.all([import("./pack.ts"), import("./house-crowd.ts"), import("./crown.ts"), import("./live.ts"), import("./puppet.ts")]);
   const data = withLive(withChildren(await readPeople(bytes)), LIVE), joints = await readJoints(bones), made = new Map<string, Puppet>();
   puppets = (person) => { let one = made.get(person.id); const rest = joints.get(person.id); if (!one && rest) made.set(person.id, one = new Puppet(person, data, rest)); return one; };
-  library = { data, Crowd: houseCrowd((now) => { holds = now; }), crown, dress };
+  library = { data, Crowd: houseCrowd(), crown, dress };
   guest.library = library;
 }

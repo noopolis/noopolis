@@ -57,9 +57,9 @@ const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople(); 
 
 const noStands: DrawnStands = { poses: [], items: [] };
 /** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */
-export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs, again: () => void = () => {}): DrawnStands {
+export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs, again: () => void, canvas: object): DrawnStands {
   if (map?.city === "rome" && minute !== undefined) {
-    const shops = shopLife(map, minute % 1440, camera), house = colosseumPeople(map, minute % 1440, camera);
+    const shops = shopLife(map, minute % 1440, camera), house = colosseumPeople(map, minute % 1440, camera, canvas);
     return house ? { poses: [...shops, ...house.poses], items: house.items } : { poses: shops, items: [] };
   }
   if (map?.city !== "pompeii" || minute === undefined || minute < 0) return noStands;
@@ -68,7 +68,7 @@ export function venueStands(map: CityMap | undefined, minute: number | undefined
   const b = (open?.amount ?? 0) > 0.5 ? venueBuilding(map, AMPHITHEATRE) : undefined, eye = camera.perspective?.eye;
   if (b && opensAs(map, b.index, places) === open?.id) return noStands;
   const hides = (shell: VenueShellOf) => (x: number, y: number, z: number): boolean => !!eye && shellHides(shell, eye, x, y, z);
-  const { poses, items } = people.seatAmphitheatre(map, minute % 1440, camera, hides, again) ?? people.drawnStands(map, minute % 1440, camera, hides), things = [...people.marketItems(map, minute % 1440, camera), ...people.offeringItems(map, minute % 1440, camera), ...people.wallFootItems(map, camera)];
+  const { poses, items } = people.seatAmphitheatre(map, minute % 1440, camera, hides, again, canvas) ?? people.drawnStands(map, minute % 1440, camera, hides), things = [...people.marketItems(map, minute % 1440, camera), ...people.offeringItems(map, minute % 1440, camera), ...people.wallFootItems(map, camera)];
   return { poses, items: things.length ? [...items, ...things] : items };
 }
 

@@ -62,7 +62,7 @@ function seatedOf(map: CityMap, b: MapBuilding): Seated {
 }
 
 /** Hands the house of this minute to the picture; undefined while the old figures have to be drawn. `again` draws once more. */
-export function seatAmphitheatre(map: CityMap, minute: number, camera: SceneCamera, hides: (shell: VenueShellOf) => Hidden, again: () => void): DrawnStands | undefined {
+export function seatAmphitheatre(map: CityMap, minute: number, camera: SceneCamera, hides: (shell: VenueShellOf) => Hidden, again: () => void, canvas: object): DrawnStands | undefined {
   const b = renderLook() === "detailed" ? venueBuilding(map, AMPHITHEATRE) : undefined, hours = showHours();
   if (!b || !hours || minute < hours.open - 10 || minute > hours.end + 15 || !loadedPeople(true) && !nearEnough(camera, shell(map, b)) || !romansIn(again)) return undefined;
   const { house, blocks, there, calm, place } = seatedOf(map, b), hidden = hides(shell(map, b)), items: TrafficItem[] = [], walkers: Figure[] = [];
@@ -90,5 +90,5 @@ export function seatAmphitheatre(map: CityMap, minute: number, camera: SceneCame
     if (!hidden(x, y, z)) walkers.push(figure);
   });
   const mood = moodOf(minute, seconds, undefined), games = minute >= hours.games && minute < hours.out;
-  return seatRomans({ house, seen, there, does: (i) => mood(i, !games || calm[i] === 1), walkers, staged, again }) ? { poses: [], items } : undefined;
+  return seatRomans({ house, seen, there, does: (i) => mood(i, !games || calm[i] === 1), walkers, staged, again }, canvas) ? { poses: [], items } : undefined;
 }

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { setRenderLook } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import { framesOf, guest, type HouseFrame } from "../../../shared/three/library/house-test-support.ts";
+import { framesOf, guest, holding, type HouseFrame } from "../../../shared/three/library/house-test-support.ts";
 import { romansIn } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
@@ -14,12 +14,14 @@ const map = cityMap("pompeii"), b = venueBuilding(map, AMPHITHEATRE)!, none = ()
 // High over the middle of the house, looking down: every range lies in the picture.
 const [x, , z] = amphitheatreSeats(map, b).reduce(([u, v, w], { at }, _, { length }) => [u + at[0] / length, v + at[1] / length, w + at[2] / length], [0, 0, 0] as [number, number, number]);
 const camera = { right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale: 1, ox: 0, oy: 0, w: 4000, h: 4000, perspective: { eye: [x, 200, z], focal: 1200, near: .1, far: 2000 } } as unknown as SceneCamera;
-const houseAt = (minute: number): HouseFrame | undefined => { guest.now = undefined; seatAmphitheatre(map, minute, camera, none as never, () => {}); const { now } = guest as { now?: { figures: HouseFrame["walkers"] } }; return now && framesOf.get(now.figures); };
+const canvas = {};
+const houseAt = (minute: number): HouseFrame | undefined => { guest.now = undefined; seatAmphitheatre(map, minute, camera, none as never, () => {}, canvas); const { now } = guest as { now?: { figures: HouseFrame["walkers"] } }; return now && framesOf.get(now.figures); };
 const far = { ...camera, perspective: { ...camera.perspective!, eye: [x, 900, z] } } as unknown as SceneCamera;
 beforeAll(async () => {
-  setRenderLook("detailed"); seatAmphitheatre(map, 905, far, none as never, () => {});
+  setRenderLook("detailed"); seatAmphitheatre(map, 905, far, none as never, () => {}, canvas);
   expect(guest.waiting, "from high over the city nothing is fetched").toBeFalsy(); expect(guest.library).toBeUndefined();
- setRenderLook("detailed"); while (!romansIn(() => {})) await new Promise((ok) => setTimeout(ok, 10)); }, 60_000);
+ setRenderLook("detailed"); while (!romansIn(() => {})) await new Promise((ok) => setTimeout(ok, 10));
+  holding.set(canvas, guest.library!.data); }, 60_000);
 
 describe("the house of the amphitheatre", () => {
   it("seats everybody the day knows once: on the seats or on the way", () => {
