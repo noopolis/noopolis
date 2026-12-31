@@ -34,7 +34,7 @@ const DRAPED: Rig = (() => {
   for (const [b, on] of [[1, 0], [2, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 3], [8, 7], [9, 8], [10, 9], [26, 0], [27, 26], [61, 27], [28, 3], [29, 28], [30, 29], [31, 30], [47, 0], [48, 47], [64, 48]] as const) up[b] = on;
   for (let n = 1; n < 16; n++) { up[10 + n] = 10; up[31 + n] = 31; }
   // Their feet stand turned out: how a sole made for the others lies under them.
-  return { up, limb: limbsOf(up), chest: [1, 2, 3], neck: 5, head: 6, arm: { left: [8, 8, 9, 10], right: [29, 29, 30, 31] }, sole: { left: [0.499, -0.082, 0.001], right: [-0.476, 0.108, 0.014]} };
+  return { up, limb: limbsOf(up), chest: [1, 2, 3], neck: 5, head: 6, arm: { left: [8, 8, 9, 10], right: [29, 29, 30, 31] }, sole: { left: [.499, -.058, .044], right: [-.476, .073, .058] } };
 })();
 
 export const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];

@@ -21,7 +21,9 @@ export const isPlayer = (id: string): boolean => id.startsWith("theatre.actor.")
 /** Gives a player his costume, mask and gesture of this second. */
 export function plays(f: Figure, seconds: number): void {
   let one = players.get(f.id);
-  if (!one) { const role = hash01(f.id, 3) < .5 ? "player" : "pallium"; players.set(f.id, one = { wears: romanOf(role, Math.floor(hash01(f.id, 4) * headsFor(role).count), Math.floor(hash01(f.id, 5) * TINTS / 2), [hash01(f.id, 6), hash01(f.id, 7), hash01(f.id, 8), hash01(f.id, 9)]), draped: role === "pallium", pose: new Float32Array(POSE), borne: new Float32Array(POSE) }); }
+  if (!one) { // A mantle is of one colour, its edge too.
+    const role = hash01(f.id, 3) < .5 ? "player" : "pallium"; players.set(f.id, one = { wears: romanOf(role, Math.floor(hash01(f.id, 4) * headsFor(role).count), Math.floor(hash01(f.id, 5) * TINTS / 2), [hash01(f.id, 6), hash01(f.id, role === "pallium" ? 6 : 7), hash01(f.id, 8), hash01(f.id, 9)]), draped: role === "pallium", pose: new Float32Array(POSE), borne: new Float32Array(POSE) });
+  }
   const body = puppetOf(one.wears.person);
   if (!body) return;
   const n = Math.floor(hash01(f.id, 11) * 7), t = seconds + n, speaks = f.act === "talk";

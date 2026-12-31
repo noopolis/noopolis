@@ -36,7 +36,7 @@ export const ROMANS = {
   murmillo: { body: "belted", upper: ["undyed", "cream", "ochre"], lower: ["umber"] },
   thraex: { body: "belted", upper: ["madder", "madder", "woad"], lower: ["umber"] },
   player: { body: "belted", upper: ["ochre", "madder", "teal", "pale"], lower: ["madder", "ochre"] },
-  pallium: { body: "toga", upper: ["ochre", "madder", "teal", "cream"], lower: ["pale", "ochre"] },
+  pallium: { body: "toga", upper: ["ochre", "madder", "woad", "cream"], lower: ["ochre", "madder", "woad", "cream"] },
   boy: { body: "belted", upper: ["cream", "undyed", "ochre", "brown"], lower: ["umber", "madder"], young: true },
   girl: { body: "dress", upper: ["cream", "undyed", "ochre", "madder"], lower: ["woad", "madder"], young: true },
   linen: { body: "belted", upper: ["pale"], lower: ["pale"] },
