@@ -323,3 +323,30 @@ The extended suite applied 36 types of fault and six types of neutral edit to 26
 The **Minutes with body conflicts** view counts each affected minute once across the cast. It excludes minutes with incomplete frame coverage from both counts. A recorded fraction of the last minute counts as one interval if all expected frames are present. This measures how concentrated the issues were, not their severity. In the original 22-minute shop recording the seven issues fall in two minutes. Choose that recording, use **Next body conflict** and select an explanation to see events at that second. Warnings in incomplete minutes are still available for inspection.
 
 Observer replays now show the recorded offer, deposit or pickup at event time even when a separate tool acknowledgement is missing. A corresponding successful acknowledgement is suppressed when identified by sequence. Refusals remain visible. Ballots collected before this change (including panel 21) used tool acknowledgements for these events. Rebuild both sides of any comparison with the same replay code.
+
+## When one proposal follows another
+
+The [six-minute review](interaction-replay.md#temperature-over-six-continuous-minutes) motivated a check on recurrent structure even as the words change. In each observed channel, take adjacent triples where both changes of speaker occur within 30 seconds. Count those with a [future or suggestion form](../packages/model/src/measure/future-sequences.ts) on every line. Examples include “I’ll”, “we can” and “let’s”. A run of four turns contributes two overlapping triples. The total is a description of the sample. Days, people, windows and runs are dependent.
+
+Run `pnpm --silent eval:exchanges --reserved`. In addition to the original contributions, join nearby fragments by speaker as in the [length control](#how-much-people-say-at-once). Compare the first 63 simulation recordings separately. They used a mix of earlier builds, protocols and lengths. The Qwen and Llama comparisons used the same 13-person scene and two reserved seeds. These are morning errands and family conversations. No dinner is a matched control for that activity.
+
+| Sample | Future forms / lines | Triples / eligible | After joining / eligible | Longest run before joining |
+| --- | ---: | ---: | ---: | ---: |
+| Four CHiME-6 dinners with room labels | 431 / 16,602 | 4 / 11,627 | 8 / 13,579 | 3 |
+| Sixteen additional dinners, one channel per party | 1,578 / 71,010 | 7 / 48,090 | 10 / 56,924 | 4 |
+| Earlier 63 recordings | 587 / 7,203 | 3 / 2,644 | 3 / 2,676 | 3 |
+| Twelve Qwen development runs | 755 / 979 | 231 / 436 | 252 / 467 | 27 |
+| Four Qwen reserved runs | 350 / 534 | 100 / 237 | 113 / 261 | 9 |
+| Four Llama comparison runs | 15 / 113 | 0 / 24 | 0 / 24 | 1 |
+| Qwen V82 at 0.55 | 43 / 56 | 9 / 19 | 11 / 21 | 5 |
+| Qwen V82 at 0.85 | 75 / 90 | 21 / 29 | 23 / 31 | 8 |
+
+On V73, Alma, Lucía and Diego produced 27 such lines in 62 seconds. Of these, 26 began with a conventional agreement, only eight of the 26 transitions had the full preceding words verified in the next speaker's input, and there was one physical attempt by these people during the sequence. At 0.85 the eight-turn example had five attempts and six verified transitions. The [timeline](interaction-study.md#read-consecutive-proposals) shows the distinction. The absence of a sequence does not rescue the [very quiet Llama recording](interaction-holdout.md#llama-seed-03).
+
+A second implementation walked room histories independently and matched the line, opportunity, triple, run and longest-run counts on all 85 recordings. On the dinners, the check found 59,717 of 59,717 inserted triples of different jobs. None survived changing the middle room, using a single speaker, adding a long pause or removing the middle future wording. The inserted words were invented. No transcript content is written out.
+
+### Preserve the original order within a second
+
+The length control sorted the original millisecond onsets before rounding. The wording reader previously rounded before sorting. Two lines by one person could then become neighbors even if another person spoke between them. [The source adapter](../packages/model/scripts/interaction-controls/sources.ts) now sorts both views by recorded onset and keeps annotation order at exact ties. With the same room treatment the two views agree on all 20 counts, both before and after joining. Raw contributions still have integer-second starts.
+
+For the older wording convention use `pnpm --silent eval:exchanges --reserved --annotation-ties`. It reproduced every result field on all 20 recordings before this correction. It gives 11 qualifying triples out of 59,737 instead of 11 out of 59,717 and 18 out of 70,506 after joining instead of 18 out of 70,503. The earlier two-offer control had 56,769 inserted examples. The corrected order has 56,751. The natural matches and personal offers in that control are unchanged. Earlier reports preserve the measurements made at the time. Re-run `eval:requests`, `eval:question-access`, `eval:details`, `eval:speech-places`, `eval:reuse` and `eval:wording` with `--reserved` to use original onset order.

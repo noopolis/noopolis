@@ -293,13 +293,13 @@ function check(id: string, lines: readonly ContextLine[]) {
     several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
-const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
+const { values } = parseArgs({ options: { reserved: { type: "boolean" }, "annotation-ties": { type: "boolean" } } });
 const results = [];
 for (const additional of [false, true]) {
   const dinners: ReturnType<typeof check>[] = [];
-  chime(Boolean(values.reserved), additional, (id, lines) => dinners.push(check(id, lines)));
+  chime(Boolean(values.reserved), additional, (id, lines) => dinners.push(check(id, lines)), Boolean(values["annotation-ties"]));
   const size = additional ? 8 : 2;
   assert.equal(dinners.length, size * (values.reserved ? 2 : 1));
   results.push(...dinners.map((d, i) => ({ development: i < size, located: !additional, ...d })));
 }
-console.log(JSON.stringify({ source: "CHiME-6", results }, null, 2));
+console.log(JSON.stringify({ source: "CHiME-6", orderWithinSecond: values["annotation-ties"] ? "annotation" : "onset", results }, null, 2));

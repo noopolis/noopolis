@@ -44,7 +44,17 @@ function millis(s: unknown): number {
 }
 const extraDev = ["S03", "S05", "S07", "S12", "S16", "S18", "S20", "S23"];
 const extraCheck = ["S04", "S06", "S08", "S13", "S17", "S19", "S22", "S24"];
-export function chime(reserved: boolean, lengthOnly = false, compare?: (id: string, lines: readonly ContextLine[]) => void): Session[] {
+
+/** Keep the order of actual word onsets when reducing the clock to the
+ * simulation grid. Preserve annotation order for exact ties. The alternate
+ * ordering reproduces older controls that sorted only after rounding. */
+export function secondGrid(milliseconds: readonly ContextLine[], annotationTies = false) {
+  const key = (start: number) => annotationTies ? Math.floor(start / 1000) : start;
+  return milliseconds.toSorted((a, b) => key(a.start) - key(b.start)).map(r => ({ ...r, start: Math.floor(r.start / 1000) }));
+}
+
+export function chime(reserved: boolean, lengthOnly = false, compare?: (id: string, lines: readonly ContextLine[]) => void,
+  annotationTies = false): Session[] {
   const archive = load(
     "https://huggingface.co/datasets/chimechallenge/chime6/resolve/main/data/CHiME6_transcriptions.tar.gz",
   );
@@ -69,10 +79,11 @@ export function chime(reserved: boolean, lengthOnly = false, compare?: (id: stri
       const text = r.words.replace(/\[[^\]]*\]/g, "");
       const words = spokenWords(text);
       if (!words) continue;
-      if (compare) lines.push({ speaker: r.speaker, room: lengthOnly ? "unknown" : String(r.location), start: Math.floor(millis(r.start_time) / 1000), text });
-      intervals.push({ speaker: r.speaker, room: lengthOnly ? "unknown" : String(r.location), start: millis(r.start_time), end: millis(r.end_time), words });
+      const point = { speaker: r.speaker, room: lengthOnly ? "unknown" : String(r.location), start: millis(r.start_time) };
+      if (compare) lines.push({ ...point, text });
+      intervals.push({ ...point, end: millis(r.end_time), words });
     }
-    compare?.(id, lines.sort((a, b) => a.start - b.start));
+    compare?.(id, secondGrid(lines, annotationTies));
     return { id, source: "CHiME-6", intervals, excluded: data.length - intervals.length };
   });
 }
