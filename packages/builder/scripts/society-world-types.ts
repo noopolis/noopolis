@@ -2,6 +2,8 @@
 // out and leaves, what it is making, and where it stands.
 import type { ActionSetup, Clothes, Heard, Item } from "@noopolis/model";
 
+export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
+
 /** What a held item can do, by its bundles (a phone banks while Banking is installed). */
 export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
 

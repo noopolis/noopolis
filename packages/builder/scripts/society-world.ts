@@ -29,10 +29,9 @@ export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; memb
   setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [], packages }),
 });
 
-export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine } from "./society-world-types.ts";
-import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./society-world-types.ts";
+export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine, WorldEntry } from "./society-world-types.ts";
+import type { AgentState, HeardLine, HeldThing, Left, Making, Offer, WorldEntry } from "./society-world-types.ts";
 
-export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
 export type { HeardDetail } from "./society-speech-delivery.ts";
 
 export interface WorldOptions {

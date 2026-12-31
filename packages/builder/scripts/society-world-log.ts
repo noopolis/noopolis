@@ -1,6 +1,6 @@
 import type { InputWording } from "@noopolis/model";
 import type { WorldView } from "./society-bodies.ts";
-import type { WorldEntry } from "./society-world.ts";
+import type { WorldEntry } from "./society-world-types.ts";
 
 /** One outstanding decision per actor. Attach evidence to the existing
  * public speech record only if that exact attempt reached the world.
