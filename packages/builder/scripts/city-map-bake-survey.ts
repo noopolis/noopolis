@@ -251,7 +251,9 @@ if (!today.length) {
 }
 // Nothing stands within a tram's width and 10 cm of its track, nor in the lane that cars really drive.
 const offTrack = standing.filter((item) => !footprintSpots(item).some(({ at, room }) => trams.near(at, 1.43 + room)));
-const lanes = files?.traffic ? carLanes(id, files.traffic, metres) : [], drives = shiftRoads(lanes, covered), driveLines = moved(drives), cars = lineIndex(driveLines, 12);
+const filledRoads = new AreaIndex<true>();
+for (const rings of gaps.road) filledRoads.add(rings, true);
+const lanes = files?.traffic ? carLanes(id, files.traffic, metres) : [], drives = shiftRoads(lanes, covered, filledRoads), driveLines = moved(drives), cars = lineIndex(driveLines, 12);
 const inWay = (p: Point2, room: number): boolean => !!cars.near(p, CAR_ROOM + room), { clear, inLane } = partLanes(offTrack, { inWay });
 const spots = [...clear.filter(({ kind }) => kind !== "manhole" && kind !== "gully" && kind !== "lamp-wall").flatMap(footprintSpots), ...trees.map((at) => ({ at, room: .22 }))];
 const shifted = shiftWalks(walks, { covered, houses, spots, roads: map.ways.filter(({ points }) => points.length > 1).map(({ points }) => points.map(metres)) });

@@ -50,6 +50,17 @@ test("what has no free place near is left out, and a row of bollards does not en
   spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(1)));
 });
 
+// The survey knows a road from z -1 to 2 with its pavement before it; the other half, up to z 6, was filled in and reaches under that pavement.
+test("a lane stays on a road that was filled in, and still keeps off the pavement that lies over it", () => {
+  const strip = (from: number, to: number): Point2[][] => [[[0, from], [80, from], [80, to], [0, to]]], covered = new AreaIndex<SurveyUse>(), filled = new AreaIndex<true>();
+  covered.add(strip(-1, 2), "road");
+  covered.add(strip(-4, -1), "walk");
+  filled.add(strip(-2, 6), true);
+  const drawn = (z: number): number => { const { at, shift } = shiftRoads([[[0, z], [80, z]]], covered, filled).find((s) => Math.abs(s.at[0] - 40) < 1)!; return at[1] + shift[1]; };
+  expect([drawn(.5), drawn(3.5)].map((z) => +z.toFixed(2))).toEqual([.5, 3.5]);
+  expect(drawn(-.8)).toBeGreaterThan(-.05);
+});
+
 // Eight lamps of these tiles stood within half a metre of the line that cars drive.
 test("no lamp or post of Berlin's tiles with lamps in a lane stays in it", () => {
   const home = new URL("../../registry/cities/berlin/", import.meta.url), json = <T>(file: string): T => JSON.parse(readFileSync(new URL(file, home), "utf8")) as T;

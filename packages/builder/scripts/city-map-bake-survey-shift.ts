@@ -196,10 +196,11 @@ export function shiftTracks(lines: readonly (readonly Point2[])[], bed: AreaInde
   return samples;
 }
 
-/** Driving lanes' samples, shifted sideways just as far as a car needs to keep off kerbs and parked cars. */
-export function shiftRoads(lanes: readonly (readonly [Point2, Point2])[], covered: AreaIndex<SurveyUse>): Sample[] {
+/** Driving lanes' samples, shifted sideways just as far as a car needs to keep off kerbs and parked cars. `filled` holds the
+ *  roads that the survey left out: they are road wherever no surveyed area lies over them. */
+export function shiftRoads(lanes: readonly (readonly [Point2, Point2])[], covered: AreaIndex<SurveyUse>, filled?: AreaIndex<true>): Sample[] {
   const samples = sampleLines(lanes.map(([from, to]) => ({ from, to, kind: "lane" }))), STEP = .15, SIDE = 7, FAR = 30;
-  const open = (p: Point2): boolean => { const use = covered.at(p, (one) => one !== "tram"); return use === "road" || (!use && covered.at(p) === "tram"); };
+  const open = (p: Point2): boolean => { const use = covered.at(p, (one) => one !== "tram"); return use === "road" || (!use && (covered.at(p) === "tram" || !!filled?.at(p))); };
   for (const s of samples) {
     const at = (t: number): boolean => open([s.at[0] - s.along[1] * t, s.at[1] + s.along[0] * t]), row = Array.from({ length: 2 * (FAR + SIDE) + 1 }, (_, k) => at((k - FAR - SIDE) * STEP));
     let best: number | undefined;
