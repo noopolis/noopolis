@@ -35,7 +35,8 @@ type Call = { agent: string; to: string; title: "father" | "mother"; clock: stri
  * speakers using parental titles for each other. These can be ordinary
  * between co-parents, in a group or when speaking for a child. */
 export function familyAddress(trace: BehaviorTrace) {
-  const prior: Call[] = [], rows = [];
+  const prior: Call[] = [], rows = [], toChild = [];
+  let sameHousehold = 0;
   let joint = 0, uncertain = 0, single = 0, sameTitle = 0, samePair = 0;
   for (const s of trace.speech) {
     if (s.kind !== "say" || !s.agent) continue;
@@ -46,6 +47,15 @@ export function familyAddress(trace: BehaviorTrace) {
     single++;
     if (!s.to || s.to === s.agent || !Number.isFinite(s.t)) continue;
     const call = { agent: s.agent, to: s.to, t: s.t, seq: s.seq, clock: s.clock, title };
+    // Match an explicit addressee even if the child hasn't spoken first.
+    // A household role doesn't establish kinship or what the child heard.
+    const shared = trace.households?.filter(h => h.members.includes(call.agent) && h.members.includes(call.to));
+    const home = shared?.length === 1 ? shared[0] : undefined;
+    if (home) {
+      sameHousehold++;
+      if (home.children.includes(call.to)) toChild.push({ ...call, home: home.home,
+        heard: s.heardBy && Object.hasOwn(s.heardBy, call.to) ? s.heardBy[call.to] ?? null : null });
+    }
     const recent = (p: Call) => s.t - p.t <= 300 && (p.t < s.t ||
       (s.t === p.t && p.seq !== undefined && s.seq !== undefined && p.seq < s.seq));
     const earlier = prior.findLast(p => recent(p) && p.agent === call.agent && p.title === title);
@@ -65,5 +75,6 @@ export function familyAddress(trace: BehaviorTrace) {
     }
     prior.push(call);
   }
-  return { single, joint, uncertain, directed: prior.length, sameTitle, samePair, rows };
+  return { single, joint, uncertain, directed: prior.length, sameTitle, samePair, rows, toChild,
+    summary: { directed: prior.length, sameHousehold, toChild: toChild.length, clear: toChild.filter(r => r.heard === "clear").length } };
 }

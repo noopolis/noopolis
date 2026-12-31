@@ -63,6 +63,8 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
     ...audit.conversation.repeatedPhrases.rows.map(r => pair(r, r.agent + (r.identical ? " repeated a line" : " repeated six words")
       + " after " + r.afterSec + "s" + r.audience.map(a => " · " + a.id + " " + a.initial + " → " + a.later
         + (a.shown ? " · earlier cue " + a.shown : "") + (a.returned ? " · intervening speech shown to speaker from " + a.returned : "")).join(""), r)),
+    ...review.familyAddress.toChild.map(r => pair({ earlier: r.t, t: r.t }, "Family title · " + r.agent + " to "
+      + r.to + " (" + r.title + ") · listed as child in " + r.home + " · " + (r.heard ?? "no recorded receipt"))),
     ...review.familyAddress.rows.map(r => pair(r, "Family title · " + (r.change === "listener" ? "different recipient"
       : r.change === "title" ? "different title" : "addressed each other") + " · "
       + [r.first, r.last].map(c => c.agent + " to " + c.to + " (" + c.title + ")").join(" → "))),

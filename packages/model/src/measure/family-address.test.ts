@@ -23,7 +23,7 @@ it("distinguishes clauses, greetings and requests from quotes, names and third-p
 it("keeps tentative identifications out of the history of parental calls", () => {
   const t = trace(say(0, "kid", "adult", "Morning, Dad."), say(6, "kid", "adult", "Who's there?"),
     say(8, "adult", "kid", "Not sure. Mum, maybe."), say(109, "kid", "adult", "Dad, what's cooking?"));
-  expect(familyAddress(t)).toEqual({ single: 2, joint: 0, uncertain: 1, directed: 2, sameTitle: 1, samePair: 1, rows: [] });
+  expect(familyAddress(t)).toMatchObject({ single: 2, joint: 0, uncertain: 1, directed: 2, sameTitle: 1, samePair: 1, rows: [] });
 });
 
 it("tracks changes between explicit addressees, including a return to the first one", () => {
@@ -45,4 +45,31 @@ it("keeps absent and self targets visible without treating them as a change", ()
   expect(familyAddress(t)).toMatchObject({ single: 5, directed: 3, joint: 1, sameTitle: 1, samePair: 0,
     rows: [{ earlier: 0, t: 300, change: "listener" }] });
   expect(familyAddress(trace(say(0, "a", "b", "Mom!"), say(301, "a", "c", "Mom!"))).rows).toHaveLength(0);
+});
+
+const family = { home: "flat", members: ["kid", "adult", "other"], children: ["kid"] };
+
+it("reviews even a first parental call to a listed child, separate from evidence of hearing it", () => {
+  const t = { ...buildBehaviorTrace({ durationSec: 12, simSecondsPerTick: 1, worldEvents: [
+    { ...say(1, "adult", "kid", "It's hot, Mom."), line: "a" },
+    { tick: 1, kind: "heard", agent: "kid", line: "a", band: "clear", text: "It's hot, Mom." },
+    say(2, "adult", "kid", "Dad, look!"), say(3, "kid", "adult", "Mom!"),
+    say(4, "adult", "other", "Thank you Dad."), say(5, "outsider", "kid", "Mamá!"),
+  ] }), households: [family] };
+  const report = auditBehavior(t), found = report.review.familyAddress;
+  expect(found.toChild).toMatchObject([{ t: 1, agent: "adult", to: "kid", title: "mother", heard: "clear" },
+    { t: 2, title: "father", heard: null }]);
+  expect(found.summary).toEqual({ directed: 5, sameHousehold: 4, toChild: 2, clear: 1 });
+  const timeline = observerTimeline(t, report);
+  expect(timeline.summary.continuity.familyAddress).toEqual(found.summary);
+  expect(timeline.pairs.filter(p => p.label.includes("listed as child"))).toHaveLength(2);
+});
+
+it("needs an unambiguous shared household and single directed title, regardless of who was nearby", () => {
+  const t = trace(say(0, "adult", "kid", "Mom!"));
+  expect(familyAddress(t).toChild).toEqual([]);
+  expect(familyAddress({ ...t, households: [family, { ...family, home: "other" }] }).toChild).toEqual([]);
+  expect(familyAddress({ ...t, households: [{ ...family, members: ["adult"] }] }).toChild).toEqual([]);
+  expect(familyAddress({ ...trace(say(0, "adult", "", "Mom!"), say(1, "adult", "kid", "Mom and Dad!"),
+    say(2, "adult", "kid", "Ask your dad."), say(3, "kid", "kid", "Hey Mom!")), households: [family] }).toChild).toEqual([]);
 });
