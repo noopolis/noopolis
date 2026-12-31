@@ -147,14 +147,19 @@ it("draws a rider's bicycle past forty metres as one light mesh of the same size
     const seen = reach([{ v: near.frame.vertices, x: 0, y: 0 }, ...wheels]), light = reach([{ v: far.frame.vertices, x: 0, y: 0 }]);
     light.forEach((n, i) => expect(Math.abs(n - seen[i]!), `side ${i} at ${height}`).toBeLessThan(.045));
     expect(far.frame.triangleIndices!.length / 3).toBeLessThan(450);
+    const small = make(height, 4).frame;
+    reach([{ v: small.vertices, x: 0, y: 0 }]).forEach((n, i) => expect(Math.abs(n - light[i]!), `small side ${i} at ${height}`).toBeLessThan(.045));
+    expect(small.triangleIndices!.length / 3).toBeLessThan(100);
     for (const level of [0, 1, 2]) {
       const bike = make(height, level), rest = [...vehicleParts(bike.frame)!.wheels.map(({ mesh }) => mesh), bike.turning!.cranks, ...bike.turning!.pedals];
       expect(bike.frame.shade, "the light one casts its shadow").toBe(far.frame);
       expect(rest.map(({ shade }) => shade)).toEqual(rest.map(() => null));
     }
     const inks = (v: readonly number[], k: number) => v.filter((_, i) => i % 6 === k);
-    expect(Math.min(...inks(far.frame.vertices, 3))).toBeLessThan(-1); // painted as its rider's
-    expect(Math.min(...inks(far.frame.vertices, 5).filter((b) => b > -4.5))).toBeLessThan(-2.5); // the rear lamp glows
+    for (const { vertices } of [far.frame, small]) {
+      expect(Math.min(...inks(vertices, 3))).toBeLessThan(-1); // painted as its rider's
+      expect(Math.min(...inks(vertices, 5).filter((b) => b > -4.5))).toBeLessThan(-2.5); // the rear lamp glows
+    }
   }
   const bike: BodyTraffic = { at: [0, 0, 0], mesh: make(1.05, 0).frame, scale: 1, turn: [1, 0], ink: [], step: 0 }, parts: BodyTraffic[] = [];
   const rider: Figure = { id: "cycle.34", unit, act: "ride", stride: 0, x: -.2, y: .74 - .45 * unit, z: 0, ahead: 1, across: 0, room: 0 };
@@ -162,4 +167,6 @@ it("draws a rider's bicycle past forty metres as one light mesh of the same size
   expect(vehicleParts(bike.mesh!)).toBeUndefined();
   expect(parts.filter((part) => part.rig?.[2] === RigKind.wheel)).toHaveLength(0);
   expect(rider.act).toBe("upright");
+  const drawn = [79, 81].map((away) => { pedals(bike, rider, parts, [away * unit, 0, 0]); return bike.mesh!.triangleIndices!.length; });
+  expect(drawn).toEqual([3, 4].map((level) => make(1.05, level).frame.triangleIndices!.length));
 });

@@ -4,7 +4,7 @@ import { loadModelFile } from "#body-models";
 import { MODEL_PER_METRE as scale } from "../../layout/index.ts";
 import { cityMesh, type CityMesh } from "../city-mesh.ts";
 import { attachVehicleWheels } from "../traffic-rig.ts";
-import { farCrate, farRoadster } from "./roadster-far.ts";
+import { farCrate, farRoadster, smallRoadster } from "./roadster-far.ts";
 
 const path = "vehicles/roadster";
 
@@ -149,6 +149,7 @@ export async function loadRoadster(): Promise<(height: number, level?: number) =
   };
   crate.shade = farCrate();
   const far = sized(drop => ({ frame: light(drop), crate: crate.shade! }));
-  const levels = [...groups.map(group => buildLevel(scene, group, crate, light)), far];
+  const small = sized(drop => ({ frame: smallRoadster(p => fit(p, drop)), crate: crate.shade! }));
+  const levels = [...groups.map(group => buildLevel(scene, group, crate, light)), far, small];
   return (height, level = 0) => levels[level]!(height);
 }

@@ -111,7 +111,7 @@ export function pedals(item: BodyTraffic, rider: Figure, out: BodyTraffic[], eye
     const range = ((eye[0]! - x) ** 2 + (eye[1]! - y) ** 2 + (eye[2]! - z) ** 2) / (unit * unit);
     if (!asked) void requestRoadster();
     close = range < 100;
-    bike = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45, close ? 0 : range < 24 * 24 ? 1 : range < 40 * 40 ? 2 : 3);
+    bike = fitted?.((rider.y - y) / (unit * Math.cos(lean)) + .45, close ? 0 : range < 24 * 24 ? 1 : range < 40 * 40 ? 2 : range < 80 * 80 ? 3 : 4);
     if (bike) rider.act = rider.act === "ride" || rider.act === "upright" ? "upright" : "uprightlow";
   }
   const common = { step: 0, scale: unit, turn: item.turn, ink: item.ink, alpha: item.alpha, roomLight: item.roomLight };

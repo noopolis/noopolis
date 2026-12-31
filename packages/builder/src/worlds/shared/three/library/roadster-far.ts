@@ -1,4 +1,5 @@
-// The roadster from forty metres on: frame, wheels and cranks in one light mesh, so a street full of riders is one draw.
+// The roadster from forty metres on, and a smaller one from eighty: frame, wheels and cranks in one light mesh, so a street
+// full of riders is one draw.
 // Metres of the file of the full one (roadster.ts), whose sizes it takes with the same fit.
 import { Vector3 } from "three";
 import { MODEL_PER_METRE as scale } from "../../layout/index.ts";
@@ -76,6 +77,13 @@ class Light {
     for (let k = 0; k < 4; k++) this.face([at(k * 1.5 - .06, RIM, 0), at(k * 1.5 + .06, RIM, 0), at(k * 1.5 + 5.94, RIM, 0), at(k * 1.5 + 6.06, RIM, 0)], nickel, new Vector3(0, 0, 1));
   }
 
+  /** A wheel as a flat ring, with a strip across it for who sees it from the front. */
+  ring(x: number): void {
+    const n = 8, at = (k: number, r: number): Vector3 => new Vector3(x + r * Math.cos(k * 2 * Math.PI / n), TYRE + r * Math.sin(k * 2 * Math.PI / n), 0);
+    for (let k = 0; k < n; k++) this.face([at(k, RIM), at(k, TYRE), at(k + 1, TYRE), at(k + 1, RIM)], rubber, new Vector3(0, 0, 1));
+    this.face([[0, -HALF], [2 * TYRE, -HALF], [2 * TYRE, HALF], [0, HALF]].map(([y, z]) => new Vector3(x, y, z)), rubber, new Vector3(1, 0, 0));
+  }
+
   done(): CityMesh {
     const { mesh } = this;
     mesh.radius = Math.sqrt(this.reach);
@@ -110,6 +118,24 @@ export function farRoadster(fit: (p: Vector3) => void): CityMesh {
   m.plate([[-.94, .53], [-.905, .395], [-.89, .395], [-.89, .53]], -.03, .03, white, false);
   m.box(.299, .345, .925, .99, .038, leather); m.box(.345, .362, .925, .99, .036, glass);
   m.box(-.26, .06, .305, .325, .1, nickel); // cranks
+  return m.done();
+}
+
+/** The same bicycle from eighty metres on, where it is under twelve pixels high: its lines and colours in flat pieces. */
+export function smallRoadster(fit: (p: Vector3) => void): CityMesh {
+  const m = new Light(fit);
+  m.ring(HUB); m.ring(-HUB);
+  m.plate([[-.955, TYRE + .3], [-.75, TYRE + .39], [-.38, .765], [-.23, .489], [-.6, .489]], 0, 0, canvas, false);
+  m.tube([-.14, .4], [-.212, .987], .032, enamel);
+  m.tube([-.14, .4], [.346, .708], .034, enamel);
+  m.tube([-.14, .458], [.252, .921], .026, enamel);
+  m.tube([.187, 1.13], [HUB, TYRE], .034, enamel);
+  m.tube([.3, 1.128, -.276], [.3, 1.128, .276], .04, leather);
+  m.plate([[-.62, .4], [-.62, .3], [-.02, .24], [-.02, .38]], .05, .05, enamel, false);
+  const across = (x: number, y0: number, y1: number, half: number, ink: Ink, n: number): void =>
+    m.face([new Vector3(x, y0, -half), new Vector3(x, y1, -half), new Vector3(x, y1, half), new Vector3(x, y0, half)], ink, new Vector3(n, 0, 0));
+  across(.362, .925, .99, .036, glass, 1); across(-.955, .54, .585, .025, ruby, -1);
+  m.face([[-.365, -.075], [-.1, -.075], [-.1, .075], [-.365, .075]].map(([x, z]) => new Vector3(x, 1.02, z)), leather, new Vector3(0, 1, 0));
   return m.done();
 }
 
