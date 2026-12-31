@@ -37,21 +37,39 @@ function justHandled(world: World, id: string) {
   return completedHandling(own.reverse());
 }
 
+/** One resident's body clock inside a turn. A finished physical step fills its
+ * simulated second, so the next physical step or model response starts in the
+ * following one. When the recording ends, the clock rewinds or the person falls
+ * asleep first, nothing more happens in this turn. */
+export function handlingPace(run: Pick<RunModel, "source">, world: World, id: string,
+  advance: (id: string, tick: number) => Promise<boolean>, step: () => number) {
+  let over = false;
+  return {
+    begin() { over = false; },
+    ended: () => over,
+    async ready() {
+      // A coarse timestamp can already contain several independent steps.
+      if (!over && run.source !== "test" && justHandled(world, id) && step() <= 1)
+        over = !await advance(id, world.currentTick() ?? 0) || world.sleeping(id);
+      return !over;
+    },
+  };
+}
+export type HandlingPace = ReturnType<typeof handlingPace>;
+
 /** The current model response can include both an action and speech.
  * Pi awaits its stream factory. Allow a simulated second for a physical
  * step before the next response, retaining the actual result and current
  * decision. At the recording boundary finish without another model call. */
-export function paceHandling(mind: SocietyModule, run: RunModel, world: World, id: string, stream: StreamFn,
-  advance: (id: string, tick: number) => Promise<boolean>, step: () => number) {
+export function paceHandling(mind: SocietyModule, run: RunModel, pace: HandlingPace, stream: StreamFn) {
   return async (...[model, context, settings]: Parameters<StreamFn>) => {
-    if (run.source === "test" || context.messages?.at(-1)?.role !== "toolResult" || !justHandled(world, id))
-      return stream(model, context, settings);
-    // A coarse timestamp can already contain several independent steps.
-    if (step() > 1 || await advance(id, world.currentTick() ?? 0) && !world.sleeping(id))
-      return stream(model, context, settings);
-    const api = model && typeof model === "object" && "api" in model && typeof model.api === "string" ? model.api : run.source;
-    const close = chatStream(mind, { api, provider: run.provider, model: run.model },
-      async () => ({ text: "Done.", calls: [], skipped: true }));
-    return close(model, context, settings);
+    if (context.messages?.at(-1)?.role !== "toolResult") pace.begin();
+    else if (!await pace.ready()) {
+      const api = model && typeof model === "object" && "api" in model && typeof model.api === "string" ? model.api : run.source;
+      const close = chatStream(mind, { api, provider: run.provider, model: run.model },
+        async () => ({ text: "Done.", calls: [], skipped: true }));
+      return close(model, context, settings);
+    }
+    return stream(model, context, settings);
   };
 }

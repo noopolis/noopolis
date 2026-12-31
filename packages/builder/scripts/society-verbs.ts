@@ -19,12 +19,15 @@ import { holdPhone } from "./society-offers.ts";
 import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type ComposeText, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
+import type { HandlingPace } from "./society-handling-pace.ts";
 
 export { VERBS, type Verb } from "./society-turn-evidence.ts";
 
 export interface VerbOptions extends UseHooks, ShopHooks {
   /** One model response can request several tools before any result is known. */
   modelRound?: () => number;
+  /** Gives each physical step in that response its own second. */
+  pace?: Pick<HandlingPace, "ready" | "ended">;
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
   world: World;
   transport: Pick<MoltnetTransport, "send" | "roomMessages">;
@@ -358,10 +361,14 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       world.log("verb", { agent: agentId, verb, params, result, ok, ...(waited && { effect: "wait" }), ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
   };
+  const paced = async (call: Parameters<typeof act>[0]) => {
+    if (["hand", "take", "use"].includes(call.verb)) await options.pace?.ready();
+    return options.pace?.ended() ? { text: "There is no time left for that." } : act(call);
+  };
   let tail = Promise.resolve();
   const port = {
     act(call: { verb: Verb } & Record<string, string>) {
-      const result = tail.then(() => act(call));
+      const result = tail.then(() => paced(call));
       tail = result.then(() => undefined, () => undefined);
       return result;
     },

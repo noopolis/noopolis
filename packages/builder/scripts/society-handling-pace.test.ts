@@ -4,7 +4,8 @@ import { startSociety, WORLD_RECORD } from "./society-mind.ts";
 import { auditBehavior, buildBehaviorTrace } from "@noopolis/model";
 import type { AgentMindSpec } from "./society-bodies.ts";
 import { inFlight } from "./society-talk-bridge.ts";
-import { bodyTurns, completedHandling, paceHandling } from "./society-handling-pace.ts";
+import { bodyTurns, completedHandling, handlingPace, paceHandling } from "./society-handling-pace.ts";
+import { verbTools } from "./society-verbs.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
 
 const agent = "lucia";
@@ -93,7 +94,7 @@ it("closes a pending continuation at the recording boundary for every provider",
     const config = { ref: "p", provider: "p", model: "m", source, key: "", baseUrl: "", engine: "webllm" as const };
     let sent = 0;
     const forward = mind.createAssistantMessageEventStream();
-    const step = paceHandling(mind, config, world, agent, () => { sent++; return forward; }, async () => false, () => 1);
+    const step = paceHandling(mind, config, handlingPace(config, world, agent, async () => false, () => 1), () => { sent++; return forward; });
     const request = (role = "toolResult") => step({ api: "api" }, { messages: [{ role, content: [] }] });
     world.log("wake", { agent });
     world.log("verb", { verb: "take", ok: false, agent });
@@ -117,6 +118,9 @@ it("closes a pending continuation at the recording boundary for every provider",
     world.log("verb", { agent, verb: "use", ok: true });
     expect(await (await request()).result?.()).toMatchObject({ skipped: true });
     view.tick = 1;
+    // The turn stays closed until the next one starts, even though the clock moved.
+    expect(await (await request()).result?.()).toMatchObject({ skipped: true });
+    expect(await request("user")).toBe(forward);
     expect(await request()).toBe(forward);
   }
 });
@@ -133,16 +137,36 @@ it("keeps failed attempts and delayed receipts out of the completion signal", ()
   expect(completedHandling(world.record.filter(e => e.agent === agent))).toBe(false);
 });
 
+it("drops the rest of a reply when the recording ends during its first physical step", async () => {
+  const { world } = home(), nothing = () => undefined;
+  const pace = handlingPace({ source: "endpoint" }, world, agent, async () => false, () => 1);
+  const tools = verbTools({ pace, mind, world, transport: { send: async () => undefined, roomMessages: async () => ({ messages: [] }) }, networks: [],
+    phoneRoom: () => "", goPlace: nothing, board: nothing, leave: nothing, acted: nothing, said: nothing, wake: nothing }, agent);
+  const act = async (name: string, params: object) => (await tools.find(t => t.name === name)?.execute(name, params))?.content[0]?.text;
+  world.of(agent).items = [{ id: "book", label: "book", kind: "tool", count: 1 }];
+  world.log("wake", { agent });
+  const [down, up, speech] = await Promise.all([act("hand", { item: "book", to: "here" }), act("take", { item: "book" }), act("say", { text: "Mine." })]);
+  expect(down).toContain("book");
+  expect([up, speech]).toEqual(["There is no time left for that.", "There is no time left for that."]);
+  expect(world.record.filter(e => e.kind === "verb")).toMatchObject([{ verb: "hand", ok: true }]);
+  expect(world.record.some(e => e.kind === "take" || e.kind === "say")).toBe(false);
+  pace.begin();
+  expect(await act("say", { text: "Mine." })).not.toContain("no time left");
+});
+
 type Call = { name: string; arguments: Record<string, string> };
 type Place = Parameters<typeof startSociety>[1]["places"][number];
 
-/** Runs one resident on a clock of one second per tick, answering each model request with the next call. */
-async function live(calls: readonly Call[], place: string, places: Place[], items: NonNullable<AgentMindSpec["items"]>) {
-  const seeds: number[] = [];
+/** Runs one resident on a clock of one second per tick, answering each model request with the next call.
+ * A list of calls is one reply that asks for all of them, which only a model without structured actions can send. */
+async function live(calls: readonly (Call | readonly Call[])[], place: string, places: Place[], items: NonNullable<AgentMindSpec["items"]>) {
+  const seeds: number[] = [], structured = !calls.some(Array.isArray);
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     seeds.push((JSON.parse(String(init.body)) as { seed: number }).seed);
-    const content = JSON.stringify(calls[Math.min(seeds.length, calls.length) - 1]);
-    return Response.json({ choices: [{ message: { role: "assistant", content } }] });
+    const reply = structured || seeds.length <= calls.length ? calls[Math.min(seeds.length, calls.length) - 1] : { name: "wait", arguments: {} };
+    const message = structured ? { content: JSON.stringify(reply) }
+      : { content: "", tool_calls: [reply ?? []].flat().map((call, i) => ({ id: seeds.length + "-" + i, type: "function", function: { name: call.name, arguments: JSON.stringify(call.arguments) } })) };
+    return Response.json({ choices: [{ message: { role: "assistant", ...message } }] });
   });
   const memory = { ...mind, openBrowserMemory: (opts: Parameters<typeof mind.openBrowserMemory>[0]) =>
     mind.openBrowserMemory({ ...opts, ledger: "memory" }) };
@@ -151,11 +175,12 @@ async function live(calls: readonly Call[], place: string, places: Place[], item
       agents: [{ id: "p", name: "Pat", body: "llm", rules: "deterministic", voice: false, home: "flat", day: [{ at: 540, to: "shop" }], items }],
       places,
       models: { p: { source: "endpoint", ref: "test", provider: "local", model: "test", baseUrl: "https://example.invalid",
-        key: "", structuredActions: { seed: "case" } } },
+        key: "", ...(structured && { structuredActions: { seed: "case" } }) } },
       narrator: null, local: null, seed: "case", beatMs: 0, post() {},
     });
     try {
-      for (let tick = 0; tick < 600 && seeds.length < calls.length; tick++) {
+      // Without structured actions a wait follows the last reply, so its calls have finished when one more request comes.
+      for (let tick = 0; tick < 600 && seeds.length < calls.length + (structured ? 0 : 1); tick++) {
         run.observe({ time: "09:00", minute: 540, day: 0, tick, simTimeSec: 32400 + tick, simSecondsPerTick: 1, agents: [{ id: "p", place, moving: false }] });
         if (tick) run.step();
         await run.idle();
@@ -195,4 +220,21 @@ it("takes a second to swap one carton for another at the shelf", async () => {
   expect(rows.slice(rows.findIndex(e => e.kind === "return-item")).filter(e => e.kind === "wake")).toEqual([]);
   const { summary } = auditBehavior(buildBehaviorTrace({ worldEvents: rows, simSecondsPerTick: 1 })).actions.handlingRounds;
   expect(summary).toMatchObject({ confirmed: 3, multiple: 0 });
+}, 30_000);
+
+it("gives each shelf action its own second when one reply asks for several", async () => {
+  const milk = "La Serenísima whole milk", other = "Día house milk";
+  const { rows } = await live([
+    [{ name: "go", arguments: { to: "dairy cold case" } }], [{ name: "wait", arguments: {} }], [{ name: "take", arguments: { item: milk } }],
+    [{ name: "hand", arguments: { item: milk, to: "shelf" } }, { name: "take", arguments: { item: other } },
+      { name: "hand", arguments: { item: other, to: "shelf" } }, { name: "say", arguments: { text: "Neither of these." } }],
+  ], "shop", [flat, { id: "shop", name: "Market", kind: "shop", label: "grocery" }], []);
+  const start = rows.findIndex(e => e.kind === "return-item"), { tick = NaN, round } = rows.slice(start).find(e => e.kind === "verb") ?? {};
+  expect(rows.slice(start).filter(e => e.kind === "verb" && e.round === round)).toMatchObject([
+    { verb: "hand", ok: true, tick }, { verb: "take", ok: true, tick: tick + 1 }, { verb: "hand", ok: true, tick: tick + 2 },
+    // Speech can go with the movement.
+    { verb: "say", ok: true, tick: tick + 2 },
+  ]);
+  const { summary } = auditBehavior(buildBehaviorTrace({ worldEvents: rows, simSecondsPerTick: 1 })).actions.handlingRounds;
+  expect(summary).toMatchObject({ recorded: 4, confirmed: 4, multiple: 0, extra: 0 });
 }, 30_000);

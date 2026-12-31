@@ -8,7 +8,7 @@ import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem,
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
-import { bodyTurns, paceHandling } from "./society-handling-pace.ts";
+import { bodyTurns, handlingPace, paceHandling } from "./society-handling-pace.ts";
 import { modelSource, roomWindow, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
@@ -144,8 +144,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const wake = { current: spec.id + "-wake-0" };
     const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
     const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run, () => step.round);
+    const pace = handlingPace(run, world, spec.id, (id, tick) => { snapshotHoldings(); return turns.wait(id, tick); }, () => observed?.tick === undefined ? Infinity : view.simSecondsPerTick ?? 1);
     const verbs = verbTools({
-      mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
+      pace, mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
       followTarget: (id, guest) => companions.followTarget(id, guest),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
@@ -187,9 +188,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const base = run.source === "endpoint" ? verbs : [...verbs, ...bank.tools];
     const session = new mind.Session({
       getApiKey: () => source.key || "none", model: source.model,
-      streamFn: paceHandling(mind, run, world, spec.id, (model, context, settings) => {
-        step.context = context; step.round++; return stream(model, context, settings);
-      }, (id, tick) => { snapshotHoldings(); return turns.wait(id, tick); }, () => observed?.tick === undefined ? Infinity : view.simSecondsPerTick ?? 1),
+      streamFn: paceHandling(mind, run, pace, (model, context, settings) => { step.context = context; step.round++; return stream(model, context, settings); }),
       systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec), run.source === "endpoint" && !!run.structuredActions),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
