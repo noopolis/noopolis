@@ -9,7 +9,7 @@ export { bystanders } from "./street-accident-bystanders.ts";
 import { terrainDebrisY, terrainRoadY } from "./street-accident-clearance.ts";
 import { UNIT, type ObstacleBox, type TransitLike } from "./street-accident-field.ts";
 import { beside, boxOf, driveService, lanePose, ready, resetServices, roadBodies, serviceGate, settleService } from "./street-accident-drive.ts";
-import { approachParkedNudge, planAccidentService } from "./street-accident-service.ts";
+import { approachParkedNudge, passingNudge, planAccidentService } from "./street-accident-service.ts";
 import {
   advanceAccidentDepart, collectDepartReserved, emitAccidentDepart, enterAccidentDepart, hasActiveDepart, isDepartOwned,
   resetAccidentDepart,
@@ -226,7 +226,9 @@ export function accidentScene(
       const roll = drivers ? 0 : run(t - leave, i ? 7 : 5.5);
       const distance = t < 0 ? approach(car) : stop(car, i) + roll / U;
       if (distance < 0 || distance > view.routes[car.route]!.length || (!drivers && t > RELEASE)) continue;
-      const [x, , z, h] = place(car.route, distance);
+      // Its way to the crash leads past parked cars; it is back in its lane as it brakes.
+      const size = roadVehicleSize(car.mode), aside = t < 0 ? passingNudge(view.routes[car.route]!, distance, size.length * .5, size.width * .5, view.driveSide, scale, map, parked) * ease(-t / 1.5) : 0;
+      const [x, , z, h] = place(car.route, distance, aside);
       const f = t < 0 ? 1 : ease(roll / 6), from = Math.PI / 2 - p.heading;
       const heading = t < 0 ? turn(h, from, ease(1 + t / .7)) : turn(from, h, f);
       const x0 = a.at[0] + p.x / U, z0 = a.at[1] + p.z / U;
@@ -268,7 +270,7 @@ export function accidentScene(
     if (t > made.rest && t < LEAVE) standing.push(...poses.slice(start));
     const police = driveService(drivers, policeId, policeLane, policeIn, t, inTheWay(policeId), Boolean(transit));
     // Held up by a bus head-on it stays where it is, and turns into its own lane once the second car has left that free.
-    const policeLeave = policeBehind ? policeLeaveBehind : POLICE_LEAVE, policeGoes = t >= policeLeave && Boolean(police && (ready(police) || (t >= LEAVE + 6 && police.d > d0 + 7 / U)) && (police.arrived || !police.moving));
+    const policeLeave = policeBehind ? policeLeaveBehind : POLICE_LEAVE, policeGoes = t >= policeLeave && Boolean(police && ready(police, t >= LEAVE + 6 && police.d > d0 + 7 / U));
     const policeCrew = { driver: policeId + "/driver", riderCount: 2, railSeats: [policeId + "/driver", null, policeId + "/officer", null] as const };
     const triD = Math.max(0, last - 9 / U);
     if (t >= 14 && t < POLICE && (!police || police.d < triD - 4 / U)) onLane("response/triangle/" + a.seed, "signal", first.route, triD, false, 0, 0, { tow: { kind: "triangle" } });
@@ -283,7 +285,7 @@ export function accidentScene(
       }
     }
     const tow = driveService(drivers, towId, towLane, towIn, t, inTheWay(towId), Boolean(transit));
-    const towGoes = t >= TOW && (!alone || t >= RELEASE + 3 || Boolean(tow?.arrived && towPlan === "pass")) && Boolean(tow && ready(tow) && (tow.arrived || !tow.moving));
+    const towGoes = t >= TOW && (!alone || t >= RELEASE + 3 || Boolean(tow?.arrived && towPlan === "pass")) && Boolean(tow && ready(tow));
     const towGearBase = { kind: "flatbed" as const, right: view.driveSide === "left", ...(car0Boarded && { passenger: driver0Id }), ...(towMode === "pass" && t >= HOOK + .5 && t < HOOK + 19 && { sweeping: true }) };
     if (tow && drivers) gates.push(...serviceGate(tow, roadBodies(drivers, a.at)));
     if (tow) {

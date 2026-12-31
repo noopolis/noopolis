@@ -186,8 +186,10 @@ export function driveService(
   return moment(run.lane, m, run.m - run.beforeM > .005, run.arrived && f >= 1 - 1e-9);
 }
 
-/** Out of the way beside the wreck, so an ordinary drive can take over; and how far it stands beside its lane there. */
-export const ready = (m: ServiceMoment): boolean => m.arrived || Math.abs(lanePose(m.lane, m.d).lat) < .5 * UNIT;
+/** An ordinary drive can take over: it is out of the way beside the wreck, or `past` it, and the step that brought it here is
+ * drawn to the end. Else it would hop the rest of that step. */
+export const ready = (m: ServiceMoment, past = false): boolean => !m.moving && (past || m.arrived || Math.abs(lanePose(m.lane, m.d).lat) < .5 * UNIT);
+/** How far it stands beside its lane. */
 export function beside({ lane, d }: ServiceMoment): readonly [number, number, number] {
   const p = lanePose(lane, d), [x, , z, h] = sampleRoadRoute(lane.route, d, lane.side, lane.scale);
   return [p.x - x, p.z - z, p.heading - h];

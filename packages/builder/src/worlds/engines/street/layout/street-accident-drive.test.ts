@@ -1,9 +1,12 @@
 import { expect, test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
-import { driveService, lanePose, POLICE_BODY, resetServices, serviceGate, serviceLane, settleService, TOW_BODY } from "./street-accident-drive.ts";
+import { driveService, lanePose, POLICE_BODY, ready, resetServices, serviceGate, serviceLane, settleService, TOW_BODY } from "./street-accident-drive.ts";
 import type { ObstacleBox } from "./street-accident-field.ts";
+import { passingNudge } from "./street-accident-service.ts";
 import type { RoadDrivers } from "./street-drive.ts";
 import type { ViewRoadRoute } from "./street-route-loops.ts";
+import { sampleRoadRoute } from "./street-traffic-routes.ts";
+import { roadVehicleSize } from "../../../shared/layout/index.ts";
 
 const M = 1 / CITY_UNIT;
 const route: ViewRoadRoute = {
@@ -106,4 +109,29 @@ test("the bar stops a bus that leaves its stop at the kerb beside the borrowed l
   expect(Math.abs(bar!.z - kerbBus.z)).toBeLessThan(bar!.hw + kerbBus.hw);
   // A car in the next lane drives on.
   expect(Math.abs(bar!.z + 6 * M)).toBeGreaterThan(bar!.hw + .95 * M);
+});
+
+test("it hands over to an ordinary drive only once its last step is drawn to the end", () => {
+  const drivers = {} as RoadDrivers, truck = lane(TOW_BODY);
+  let steps = 0;
+  for (let t = 0; t <= 60; t += .4) {
+    const now = driveService(drivers, "tow", truck, 0, t, () => [], true)!, drawn = driveService(drivers, "tow", truck, 0, t - .2, () => [], false);
+    if (now.arrived && now.moving) { steps++; expect(drawn!.d * CITY_UNIT).toBeLessThan(160); expect(ready(now)).toBe(false); }
+    if (now.arrived && !now.moving) { expect(drawn!.d * CITY_UNIT).toBeCloseTo(160, 3); expect(ready(now)).toBe(true); }
+  }
+  expect(steps).toBe(1);
+});
+
+test("a car on its way to a crash steers smoothly round a parked car that stands in its lane", () => {
+  const [x, , z] = sampleRoadRoute(route, 100 * M, "right", .2), wide = roadVehicleSize("car"), reach = wide.width * .5;
+  const parked = [{ id: "p", mode: "car", parked: true, at: [x, 0, z + (2 * reach - .25) * M], heading: 0 }];
+  let before = 0, most = 0;
+  for (let m = 60; m <= 140; m += .5) {
+    const lat = passingNudge(route, m * M, wide.length * .5, reach, "right", .2, undefined, parked) * CITY_UNIT;
+    expect(Math.abs(lat - before)).toBeLessThan(.12);
+    if (Math.abs(m - 100) < 4) expect(lat).toBeLessThan(-.25);
+    most = Math.min(most, lat); before = lat;
+  }
+  expect(most).toBeGreaterThan(-1);
+  expect(before).toBe(0);
 });

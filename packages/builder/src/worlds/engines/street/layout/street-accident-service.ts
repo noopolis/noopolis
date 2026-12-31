@@ -116,6 +116,19 @@ export function approachParkedNudge(
   return parkedClearNudge(x0, z0, bh + Math.atan2(slope, 1), hlM, hwM, driveSide === "left" ? 1 : -1, map, parked);
 }
 
+/** The same for a car that drives by: it steers out over the 6 m before a parked car and back over the 6 m after it. */
+export function passingNudge(
+  route: ViewRoadRoute, d: number, hlM: number, hwM: number, driveSide: RoadDriveSide, scale: number, map: CityMap | undefined, parked: readonly RoadTrafficPose[] | undefined,
+): number {
+  let most = 0;
+  for (let m = Math.ceil(d / UNIT - 6); m <= d / UNIT + 6; m++) {
+    if (m < 0 || m * UNIT > route.length) continue;
+    const w = 1 - Math.abs(m - d / UNIT) / 6, lat = approachParkedNudge(route, m * UNIT, 0, 0, hlM, hwM, driveSide, scale, map, parked) * w * w * (3 - 2 * w);
+    if (Math.abs(lat) > Math.abs(most)) most = lat;
+  }
+  return most;
+}
+
 export interface ServicePlan {
   readonly baseObs: AccidentObstacles;
   readonly towObs: AccidentObstacles;
