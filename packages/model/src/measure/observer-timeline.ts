@@ -167,6 +167,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       .map(r => pair(r, r.agent + " began speaking again " + r.untilNextSec + "s after starting " + r.words + " words")),
     ...fixtureTimeline(review.fixtures, step, pair),
     ...handoffTimeline(review.handoffContext, pair),
+    ...audit.actions.bedRises.rows.filter(r => r.evidence === "walk" || r.evidence === "up").map(r => pair(r,
+      r.agent + " · gets up from bed after " + (r.evidence === "up" ? "getting up" : "walking in") + " without a recorded rest · events " + r.first + " and " + r.next)),
     ...audit.actions.trips.rows.filter(r => r.status !== "accepted").map(r => pair(r,
       r.agent + " · " + (r.status === "rejected" ? "trip refused" : "trip outcome unknown") + (r.redirect ? " · change of destination" : "")
       + " · request " + r.first + (r.next === null ? "" : " · result " + r.next))),

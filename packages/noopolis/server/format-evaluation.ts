@@ -47,6 +47,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       `  Structured rounds checked at ${rounds.checked}/${rounds.commands} commands · ${rounds.extra} unexplained rounds in ${rounds.gaps.length} gaps · ${rounds.regressions} regressions · ${rounds.unknown} unknown events`,
       ...rounds.gaps.slice(0, 4).map(g => `    ${g.agent} · next command at tick ${g.tick} in round ${g.observed}, expected ${g.expected}`),
     ] : []),
+    ...(actions.bedRises.summary.total ? [`  Gets up from bed · ${actions.bedRises.summary.afterRest} after rest · ${actions.bedRises.summary.afterWalk} after walking in · ${actions.bedRises.summary.alreadyUp} already up · ${actions.bedRises.summary.unknown} unknown`] : []),
     ...(actions.trips.summary.submitted ? [`  World travel requests · ${actions.trips.summary.accepted} accepted · ${actions.trips.summary.rejected} refused · ${actions.trips.summary.unknown} unknown`] : []),
     ...(retries.acceptedMoves ? [`  Additional movements in one decision and tick ${retries.additionalMoves}/${retries.comparableMoves} comparable · ${retries.acceptedMoves} accepted`] : []),
     ...(retries.refused ? [`  Same refusal in one tick ${retries.repeatedRefusals}/${retries.comparable} comparable · ${retries.refused} refusals · ${retries.alsoOpen} also open-offer retries`] : []),

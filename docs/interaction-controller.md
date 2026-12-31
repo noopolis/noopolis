@@ -246,6 +246,31 @@ Pooling both models would hide how little early speech Llama had. Across the ful
 
 A separate test at `3bb9bfd39` put Lucía in the bathroom while Alma was in the bedroom with Diego. When he woke, both received a high-priority signal despite the closed room. The sleep bridge now checks the world's visibility rule. It still signals Alma. Speech, alarms and other audible events retain their separate paths.
 
+### Would a shorter reminder change what the person does?
+
+We ran the [prespecified comparison](interaction-replay.md#does-repeating-ones-own-speech-in-a-reminder-affect-the-next-decision) for 54 choices on Qwen at 0.55. The original requests reproduced all 54 choices. Removing one to three redundant reminders changed 46 requests. All eight untouched requests gave the same response. In all, 21 answers stayed the same. All were valid.
+
+| Sample | Conditions | Speech | Repeated speech | Exact repeats | Physical actions | Waits |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| V79–81, 54 decisions | Original | 36 | 18 | 7 | 12 | 6 |
+| | Shorter | 36 | 15 | 4 | 10 | 8 |
+| V82, 18 decisions | Original | 12 | 6 | 2 | 4 | 2 |
+| | Shorter | 12 | 2 | 1 | 2 | 4 |
+
+Of the 33 different decisions, two blind readers preferred the shorter request 19 to 10 and 15 to 13. They agreed on 15 shorter and ten original decisions, three ties and one unclear case, with four disagreements. Three walks became waits and one became speech. Two waits became actions. In one case Mara had offered to get bread. The original decision took her into the kitchen. In the alternative she waited. Several other waits suited the preceding discussion.
+
+The loss of activity warranted a separate check. At 0.85 on V82, all 18 original choices reproduced, 16 requests changed and 12 answers differed. The readers split five to five and four to six on the shorter version. They agreed on four shorter and five original decisions, a tie and an unclear case. They disagreed once. **Keep the original reminders.** The second sample failed the preference test and lost another two physical choices. The rows describe selected decisions, including deliberate oversampling of repetitions. They do not estimate the rate of repetition in a household.
+
+### Was the person on the bed?
+
+One reader wondered why Bruno could get up after walking into the bedroom. The world cleared the sitting flag when people walked in. The city seated them on the bed automatically. A timed rest skipped the posture change and an instant rise could leave a resident seated. The same option was offered either way.
+
+[The new check](../packages/model/src/measure/bed-rises.ts) follows successful bed uses, room entries and waking in event order. It preserves evidence across unrelated conversation, drawing and the end of a rest. A new session, a move away or a new arrival clears that history. An initial bedroom assignment without evidence of a seat is inconclusive. The timeline links the two events for inspection.
+
+Across the 40 earlier recordings, the check located all ten accepted rises found by reading the raw logs. Eight followed walks without recorded rest. Two had evidence of a prior rest. Those two showed Valeria drawing after lying down in related recordings. The ten are occurrences, including overlapping runs. They are not independent observations.
+
+The shared menu and execution path now require resting on the bed or having woken there. Standing up removes the option. The city preserves the edge of the bed for waking and finished rests. A person walking into the room stands on the floor. Someone lying down awake can still speak. Scripted residents retain their household routine.
+
 ## Next check on the integrated engine
 
 Reserve `almagro-local-check-08` for Llama 3.2 3B and `almagro-local-check-09` for Qwen 2.5 3B. None of the earlier runs in this study use these seeds. Freeze a single candidate after the development decisions on timing, speech reminders and empty responses. Compare the entire candidate with V83 (`fbdbfa1b7`), which predates the payment correction, full contact list and city merge. This compares two builds. It cannot isolate a particular change.

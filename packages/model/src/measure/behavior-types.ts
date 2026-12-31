@@ -1,3 +1,4 @@
+import type { BedRise } from "./bed-rises.ts";
 import type { TripRow } from "./trip-results.ts";
 import type { CounterNotice } from "../bundles/counter-notice.ts";
 import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
@@ -219,6 +220,7 @@ export interface PublicSound {
 
 export interface BehaviorTrace {
   trips?: TripRow[];
+  bedRises?: BedRise[];
   /** Optional matched roles supplied alongside a recording for review. */
   households?: { home: string; members: string[]; children: string[] }[];
   publicSounds?: PublicSound[];

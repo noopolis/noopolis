@@ -1,3 +1,4 @@
+import { trackBedRises } from "./bed-rises.ts";
 import { tripIndex } from "./trip-results.ts";
 import { commandHistory } from "./command-history.ts";
 import { observationRows as rowsOf } from "./observation-rows.ts";
@@ -79,7 +80,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
-  const history = commandHistory(), trips = tripIndex(rawEvents);
+  const history = commandHistory(), trips = tripIndex(rawEvents), beds = trackBedRises();
   const parcels = rawEvents.filter(e => e.kind === "delivery-stock");
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
@@ -88,9 +89,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const tasks: TaskEvent[] = [], transfers: TransferEvent[] = [], stockChanges: GoodsChange[] = [];
   const publicSounds: NonNullable<BehaviorTrace["publicSounds"]> = [];
   const state: StateEvent[] = [], sense: SenseEvent[] = [];
-  const action: ActionEvent[] = [];
-  const mind: MindEvent[] = [];
-  const speech: SpeechEvent[] = [];
+  const action: ActionEvent[] = [], mind: MindEvent[] = [], speech: SpeechEvent[] = [];
   const blankOutputs: NonNullable<BehaviorTrace["blankOutputs"]> = [];
 
   let day = 0, seconds = 0, seq = 0, firstSec: number | undefined, lastMinute: number | undefined, lastTick: number | undefined, tickBase = 0;
@@ -140,11 +139,11 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     firstSec ??= seconds;
     const departure = trips.visit(seq, seconds);
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
+    beds.visit(ev, agent, evPlace, seq, seconds, !!departure || (kind === "go" && ev.requested !== true));
     if (kind === "street-sound") publicSounds.push({ agent, t: seconds, seq, clock, place: evPlace, key: str(ev.eventKey), phase: str(ev.phase) });
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
     // An encounter on the way happens at its own landing or street, never in the last building's room.
     const evRoom = evPlace.startsWith("passing:") ? evPlace.slice("passing:".length) : str(ev.room) || agentRoom.get(agent) || evSpot || "";
-
     // The first moment places bodies (who sleeps, who stands where); nobody has moved yet.
     const initial = seconds === firstSec && !active.has(agent);
     if (["wake", "verb", "say", "phone", "used", "home-action", "go", "encounter"].includes(kind)) active.add(agent);
@@ -394,6 +393,6 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     endClock: formatClock(seconds),
     ...(step !== undefined && { simSecondsPerTick: step }),
     asleepAtStart: [...asleepAtStart].sort(),
-    ...(trips.rows.length && { trips: trips.rows }), state, sense, action, mind, speech, ...(blankOutputs.length && { blankOutputs }),
+    ...(trips.rows.length && { trips: trips.rows }), ...(beds.rows.length && { bedRises: beds.rows }), state, sense, action, mind, speech, ...(blankOutputs.length && { blankOutputs }),
   };
 }
