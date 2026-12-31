@@ -7,7 +7,7 @@ import { adoptStreetLayoutPart, detailedCityData, isOldStopsProject, loadStreetD
 import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 import type { CrowdStart } from "./crowd-start.ts";
 
-interface Compiler { name: string; worker?: Worker | null; maps: Set<string> }
+interface Compiler { name: string; worker?: Worker | null; maps: Set<string>; retry?: boolean }
 interface Request { at: Compiler; uncached?: (() => void) | undefined; project: Society; start?: (() => CrowdStart | undefined) | undefined; legacyOpening?: boolean | undefined; done(prepared: PreparedInput): void }
 
 const page: Compiler = { name: "Noopolis session compiler", maps: new Set() };
@@ -23,10 +23,18 @@ function handOfflineMap(at: Compiler, port: Worker, project: Society): void {
   port.postMessage({ type: "city-map", ...offline } satisfies CompileRequest);
 }
 
-function fallBack(at: Compiler): void {
+// A working compiler earns one more start if a later restart fails. The failed request still
+// finishes in place. Two consecutive failures leave the page compiling locally.
+function stop(at: Compiler, idle = false): void {
   at.worker?.terminate();
-  at.worker = null;
   at.maps.clear();
+  if (idle || at.retry) delete at.worker;
+  else at.worker = null;
+  at.retry = idle;
+}
+
+function fallBack(at: Compiler): void {
+  stop(at);
   for (const [id, request] of waiting) {
     if (request.at !== at) continue;
     waiting.delete(id);
@@ -45,10 +53,7 @@ function compiler(at: Compiler): Worker | null {
         // Another request may have left the page while this reply was in transit.
         if (at.worker !== started || (at === page && laying.size)) return;
         for (const request of waiting.values()) if (request.at === at) return;
-        started.terminate();
-        delete at.worker;
-        at.maps.clear();
-        return;
+        return stop(at, true);
       }
       if (data.type === "laid-out") return laying.get(data.id)?.(data.part);
       const request = waiting.get(data.id);
@@ -60,7 +65,8 @@ function compiler(at: Compiler): Worker | null {
     started.onerror = (event) => { event.preventDefault(); if (at.worker === started) fallBack(at); };
     return (at.worker = started);
   } catch {
-    return (at.worker = null);
+    stop(at);
+    return null;
   }
 }
 

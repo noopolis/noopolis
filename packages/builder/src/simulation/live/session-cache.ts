@@ -80,12 +80,13 @@ export async function cacheSession(key: string, prepared: PreparedInput): Promis
   if (!db || !prepared.input) return;
   try {
     const tx = db.transaction(store, "readwrite"), entries = tx.objectStore(store);
-    // A successful put can precede both eviction and the commit. The worker must survive the transaction.
-    const committed = new Promise<void>(done => { tx.oncomplete = tx.onabort = () => done(); });
     entries.put({ key, at: Date.now(), prepared } satisfies Entry);
     // The small index gives us the oldest primary keys without reading any compiled inputs.
-    const keys = await request(entries.index("at").getAllKeys());
-    for (const old of keys.slice(0, -keep)) entries.delete(old);
-    await committed;
+    const keys = entries.index("at").getAllKeys();
+    keys.onsuccess = () => {
+      for (const old of keys.result.slice(0, -keep)) entries.delete(old);
+    };
+    // A failed put can cancel the key request before the transaction itself aborts.
+    await new Promise<Event>(done => { tx.oncomplete = tx.onabort = done; });
   } catch { /* storage full or blocked: the next visit compiles again */ }
 }
