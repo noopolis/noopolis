@@ -47,7 +47,14 @@ function photoHouses(tiles: readonly MapTile[], ready: ReadonlySet<string>): { s
   return { shown, waiting };
 }
 
+// These options belong to the map. Only the changing layers need fresh values on each draw.
+const fixedFields = [
+  "hasTerrain", "sunken", "streetSurface", "trafficCity", "facadeMode", "ancientMaterial",
+  "paintings", "amsterdamSurface", "plates", "houseColors", "shopFronts", "roofPhotos",
+] as const satisfies readonly (keyof Backdrop & keyof BackdropDraw)[];
+
 export function backdropPainter(canvas?: EventTarget, redraw?: () => void): BackdropPainter {
+  let fixed: Pick<BackdropDraw, typeof fixedFields[number]> = {};
   let source: Backdrop | null | undefined = null, tiles: MapTiles | null = null, shown = false;
   // Uploaded tiles have given up their arrays. Rebuild them through the normal source change on the next frame.
   const restore = (): void => { source = undefined; redraw?.(); };
@@ -78,6 +85,11 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
           refining = null;
           if (tiles) released.push(...tiles.clear());
           tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
+        }
+        fixed = {};
+        if (backdrop) for (const key of fixedFields) {
+          const value = backdrop[key];
+          if (value) Object.assign(fixed, { [key]: value });
         }
         source = backdrop;
         ghostKey = askedKey = "";
@@ -165,25 +177,14 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       }
       const photoFacades = district ? backdrop.photoFacades?.() : undefined;
       return {
+        ...fixed,
         ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, leftOut(tile)) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
         light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
-        ...(backdrop.hasTerrain && { hasTerrain: true }),
-        ...(backdrop.sunken && { sunken: backdrop.sunken }),
-        ...(backdrop.streetSurface && { streetSurface: backdrop.streetSurface }),
-        ...(backdrop.trafficCity && { trafficCity: backdrop.trafficCity }),
-        ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
-        ...(backdrop.ancientMaterial && { ancientMaterial: backdrop.ancientMaterial }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
-        ...(backdrop.paintings && { paintings: backdrop.paintings }),
-        ...(backdrop.amsterdamSurface && { amsterdamSurface: true }),
         ...(backdrop.venue && { venue: { ...backdrop.venue, opened: opened ?? null } }),
-        ...(backdrop.plates && { plates: backdrop.plates }),
         ...(photoFacades && { photoFacades, photoReady }),
         groundPatch: backdrop.groundPatch?.(),
-        ...(backdrop.houseColors && { houseColors: backdrop.houseColors }),
-        ...(backdrop.shopFronts && { shopFronts: backdrop.shopFronts }),
-        ...(backdrop.roofPhotos && { roofPhotos: backdrop.roofPhotos }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };
@@ -202,6 +203,7 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       canvas?.removeEventListener("webglcontextrestored", restore);
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();
+      fixed = {};
       tiles = source = trees = picked = plant = refining = null;
       settle = false;
     },

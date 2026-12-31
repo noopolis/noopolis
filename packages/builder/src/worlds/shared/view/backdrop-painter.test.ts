@@ -120,3 +120,20 @@ it("rebuilds uploaded tiles after context restoration and stops listening on dis
   canvas.dispatchEvent(new Event("webglcontextrestored"));
   expect(redraw).toHaveBeenCalledOnce();
 });
+
+it("reads fixed draw options once per backdrop and clears them on a city change", () => {
+  const painter = backdropPainter();
+  const view = plan(2);
+  const city = mockBackdrop(mockSource(1), mockTrees(4), { trafficCity: "rome", hasTerrain: true });
+  const read = vi.fn(() => "rome");
+  Object.defineProperty(city, "trafficCity", { get: read });
+  for (let i = 0; i < 3; i++) {
+    expect(painter.frame(city, view, true)).toMatchObject({ trafficCity: "rome", hasTerrain: true });
+  }
+  expect(read).toHaveBeenCalledOnce();
+  const next = mockBackdrop(mockSource(2), mockTrees(4));
+  const frame = painter.frame(next, view, true);
+  expect(frame).not.toHaveProperty("trafficCity");
+  expect(frame).not.toHaveProperty("hasTerrain");
+  painter.clear();
+});
