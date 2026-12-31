@@ -130,3 +130,137 @@ For a mechanical check of the counter, a second implementation read 57 raw devel
 ### Next check in the kitchen and shop
 
 Keep V95 as the comparison for V96 on Llama 3.2 3B, using 06 and 08 for six minutes each. Leave the trial settings and the opportunities to check an account unchanged. A kitchen refusal should name a missing or occupied ingredient. A clerk can point to a product only while beside the viewer in the correct section. Review the first changed input or outcome, stock, gestures, what people did in response, inappropriate offers, waiting, repeated checks, payments and whether the conversation still makes sense. An unchanged case or an unvisited shop cannot support a claim of better service. Keep new seeds separate for the final integrated check.
+
+### A second morning with the decision still open
+
+Llama 3.2 3B on development case 08, V95 first. The first 65 events and 35 frames were identical. Lucía picked up Alma's pencils in both at second 35. Her next move came at 35 in V92 and 36 in V95.
+
+| Six minutes | V92 | V95 |
+| --- | ---: | ---: |
+| Decisions opened and closed | 125 | 105 |
+| Commands with matching responses | 188 | 134 |
+| Confirmed handling effects | 71 | 30 |
+| Extra effects by a resident in the same second | 29 | 0 |
+| Adjacent seconds with handling by the same resident | 0 | 9 |
+| Direct offers | 20 | 1 |
+| Consecutive unchanged displays | 2 | 0 |
+| Personal transfers | 1 | 0 |
+| Spoken starts in each minute | 0, 1, 1, 1, 1, 5 | 0, 0, 1, 0, 0, 2 |
+
+Neither side had a blank, empty speech attempt, refused command or unfinished decision. In V92 the 29 extra effects were all from separate responses in the same decision. Afterward we still see three different belongings left in three seconds. At 09:21:16 Tomás began by setting down a book. He then put down his phone and cash.
+
+Both activity readers and both speech readers chose V95 with moderate confidence. They pointed out the coffee, the handover of hot water and the change of subject after Inés mentioned tea. In V92 Tomás repeated his account of having already eaten today's lunch, eight seconds after saying it the first time. The [meal report](../packages/model/src/measure/situation-claims.ts) catches both lines. The reader adds that the second line follows a new response from Inés.
+
+In V95 only Lucía's line reached any confirmed listener. Diego and Alma each heard parts despite being out of sight. In the last minute Nico addressed Mara at the checkout while she was at home. Inés called to Tomás after he left. Both had already received a cue about seeing nobody within speaking range. An absent visible listener and an absent audible listener are different observations. This is weak evidence about sustained dialogue.
+
+### Reproducing the second morning
+
+On V95 a local completion for Tomás at second 79 must precede Julián's move. On V92 a draft from second 241 entered the mailbox at second 254, after Martín woke but before he moved. An immediate reply in the reconstruction let the move win the race and later changed Bruno's sight identifiers.
+
+The [offline scheduler](../packages/noopolis/scripts/recorded-endpoint.ts) now yields an event loop turn and allows a pending send to settle before the first command on its tick when the recorded dispatch came first. This ordering aid alone establishes nothing. We still compare the world and frames byte for byte. Two fresh reconstructions per side reproduced all 701 events, 360 frames and 134 requests in V95 and the first 876 events, 348 frames and 184 requests in V92. The V92 reconstruction stops before private reflection. On each side the reconstructed requests also agreed with each other. The original prompts were not retained.
+
+### Kitchen and shop results
+
+On Llama 3.2 3B, case 08, V95 and V96 reproduced the same 701 events, 360 frames and 134 commands. The four counterbalanced readings showed identical material. No new votes.
+
+On 06 they shared 225 events and 104 frames. At second 104 Tomás tried to make mate. The earlier response advised him to check the fridge. He did. The new response told him the kitchen was out of yerba. He chose to cook. This was the only refused command on either side. Replay repeated twice up to the first private reflection in V96, covering 465 events, 284 frames and 95 requests.
+
+| Six minutes on 06 | V95 | V96 |
+| --- | ---: | ---: |
+| Decisions | 100 | 105 |
+| Commands | 142 | 153 |
+| Spoken lines | 7 | 6 |
+| Confirmed handling effects | 41 | 51 |
+| Extra effects within a second | 0 | 0 |
+| Adjacent seconds with handling by the same resident | 17 | 22 |
+| Consecutive unchanged displays | 4 | 6 |
+| Direct offers | 13 | 18 |
+| Basket additions | 2 | 1 |
+| Checkout payments | 0 | 0 |
+
+Both full readings and both speech readings favored V95 with moderate confidence. Nico quoted a price in V95 and Lucía corrected him. In V96 he asked for the milk like a shopper. Neither was satisfactory. In V95 Lucía picked up the same milk twice and Nico offered her cash. In V96 he offered her a book and she offered him a book, her phone and sanitizing spray. A factual improvement in the kitchen can coexist with poorer conversation later. The first change also precedes the shop, so this comparison cannot isolate the effect of a shelf gesture.
+
+At second 271 in V96 Lucía put a bottle of milk in her basket. Nico's next observation at 272 mentioned her drawing book and debit card. The shelf choice to point out that milk was present at 272, 278, 279, 284, 285 and 286, but he never used it. The controller had not shown him that the customer next to him had just picked up the milk.
+
+### Can clearer wording help without taking choices away?
+
+Two separate diagnostic changes to the final line of the last user message. Only the applicable line changes. All action arguments, choices, contact names, sampling settings and earlier messages stay as reconstructed. The pair never acts on the world.
+
+- At the opening decision with nobody visibly in speaking range, test “Choose one action. The names you know are contacts. Speaking aloud only carries nearby, even if you use someone's name. You can carry on or wait. Reply in JSON.”
+- For the next response within a decision after a successful take, hand, personal transfer or balance lookup, test “You have the result of your action. If you still have something to do or say, choose it now. Otherwise wait. Reply in JSON.”
+
+Use Llama 3.2 3B with the digest from the live observations. Start with V95 on 08 and 06 then V92 on 08 and 06. Use all qualifying requests through the last complete decision before the first missing reflection, respectively 360, 124, 348 and 120 seconds. Keep the first copy of an identical request. Alternate which version of the line is tried first within each group. Check that restoring the final line restores the full original request, then validate both replies against the original schema. Count every missed control reproduction and exclude it from attribution. Keep trial replies out of the recordings.
+
+Separate directed speech, overheard calls, unaddressed speech, texts, waits, physical choices, personal offers, payments, repeated commands and invalid replies. Look for lost audible conversations, new gratuitous transfers or shutdown after a valid initial step. A changed action in a fixed context can justify a live check only. Do not adopt either change for reducing one count alone.
+
+The four source runs supplied 211 qualifying requests with 55 duplicates. The 156 distinct unaltered requests all reproduced the original decision and all 156 alternatives were valid. The changed instruction preserved 24 of 68 opening decisions and 50 of 88 follow-ups exactly.
+
+| Choice in the same past context | Original | Changed |
+| --- | ---: | ---: |
+| Opening speech with an addressee | 5 | 13 |
+| Opening speech without an addressee | 0 | 3 |
+| Opening messages | 1 | 4 |
+| Opening personal transfers | 1 | 0 |
+| Follow-up speech aloud | 7 | 16 |
+| Follow-up offers | 13 | 11 |
+| Follow-up balance lookups | 4 | 7 |
+| Repeat of the exact preceding command | 5 | 7 |
+
+In three opening cases someone heard the original words despite being out of sight. All three alternative choices lost the original addressee. The original unheard call from Nico kept its addressee. Inés's unheard call became a pickup. Alma's transfer became a move. On follow-ups, three new offers appeared, including two personal belongings, even as the total fell. One new offer replaced a line that a person had heard. All 32 alternative spoken choices used normal volume.
+
+Retain the original cue. Neither change solved the observed problem. Only the original actions ran, so we have no hearing, acceptance or later outcomes for any of the alternatives.
+
+### Telling the cashier what a customer did
+
+V97 records who was next to the shopper and awake when a pickup or return succeeded. Each observer may see a brief, past-tense note on their next decision, up to four notes within 120 seconds in the same store. The observation includes the event and the item. It discloses no wallet or prior basket and triggers no decision. [The check](../packages/model/src/measure/basket-visibility.ts) requires both the recorded identifier and exact text, and separately reports later, misplaced or uninvited references.
+
+On 06 the first 427 events and 284 frames matched V96. The next event was Lucía's milk pickup at second 271, now with one witness. Nico saw it at 272. He checked his balance and offered $600, then $1 in its place. At 280 he repeated Lucía's request. She took the same milk again. By 346 he had been shown all five additions, once each. His next action transferred $10 to Rosa. That was a personal transfer, separate from the till. The cashier did not quote a price or complete a sale.
+
+Both orders of both readings favored V96. Three choices had low confidence, one moderate. The earlier answer could sound like confirming the specific milk, and the newer scene added an unexplained cash exchange. No experiment here established that withholding a public action leads to more natural behavior. Keep its visibility as a checkable observation and evaluate how it gets used.
+
+### Can a person reach the shelf?
+
+A customer announced a move from produce to dairy and took milk one second later in an earlier ten-minute run. Those sections are six metres apart. The [floor](../packages/model/src/bundles/grocery-floor.ts) already located them for sound. The new [movement check](../packages/model/src/measure/aisle-reach.ts) uses the city's default pace of 1.34 m/s as a reference. It is an assumption about the simulation. The trip starts at the recorded move and the result describes the pickup. A delay in picking up an item cannot establish an actual arrival time.
+
+Before V97, 143 related one-second recordings yielded 576 pickups. Two independent calculations agreed on the start, distance and elapsed time of all 557 comparable pickups. The other 19 lacked a reliable origin or matching leg. With the reference pace, 67 were early across 29 recordings. With 2 m/s, 47 remained early across 21. With 3 m/s, 24 remained early across 13. Do not silently assign an entrance when the start is absent.
+
+V98 advances the shopper between the known coordinates, with no access to the shelf, its stock or handoffs in advance. Direct speech can continue. The shelf is sampled when the shopper reaches it. [Arrival evidence](../packages/model/src/measure/aisle-trips.ts) separately pairs departures and arrivals regardless of whether anything was picked up. It checks the advertised duration, the layout and the first observable frame. It distinguishes a cut, an interruption, missing timing and a later arrival. Two spot records no longer read as two separate walks.
+
+### What happened during the walk
+
+On case 06 the first 379 events and 238 frames matched V97. Lucía left the entrance at second 238. The dairy case is about 10.63 metres away. She reached it eight seconds later and picked up milk at 265. All four pickups came after arrival. Nico stayed by the till, so none of the four pickups or two returns was shown to him. No one paid.
+
+At 238 Lucía asked whether there was milk. Nico asked if she was ready to pay at 239, before he received her words at 240. She answered yes at 245, before reaching the shelf or taking anything. Only a voice was recorded for him on that answer. He checked his balance three times at 241–243. At 284 Lucía returned one milk and selected another, then took eggs at 312 and butter at 334. At 352 she returned the second milk and called out again.
+
+Both full readings preferred V98. Both speech readings preferred V97. All four had moderate confidence. Avoiding an odd exchange in the aisle came with an unanswered question and an early claim of readiness. Two adjacent lines can sound like a question and answer even when the speaker has yet to hear the question.
+
+| Six minutes on 06 | V96 | V97 | V98 |
+| --- | ---: | ---: | ---: |
+| Decisions opened and closed | 105 | 109 | 105 |
+| Commands with matching responses | 153 | 162 | 150 |
+| Spoken starts per minute | 0, 2, 0, 1, 3, 0 | 0, 2, 0, 1, 3, 0 | 0, 2, 0, 3, 1, 1 |
+| Direct offers | 18 | 21 | 12 |
+| Consecutive unchanged displays | 6 | 5 | 6 |
+| Personal transfers | 0 | 1 | 0 |
+| Pickups | 1 | 5 | 4 |
+| Verified checkout payments | 0 | 0 | 0 |
+
+Each had one refusal and one spoken line without a recorded listener. All responses were present. Repeating reconstruction twice through 284 frames recovered 472 events and 97 commands for V97, 445 and 89 for V98. Each stops before a private reflection.
+
+The old handling count reported zero extra effects in one second in all three. It covered 51, 57 and 44 confirmed effects respectively. It missed that the shelf return and the next pickup at 284 came from separate responses inside a single second.
+
+### How many things can someone be holding out?
+
+At second 280 of V97 Nico saw Lucía offering him a drawing book, debit card, phone, book and spray bottle simultaneously. At 346 he saw the same five and cash. She had used her phone at 300. An item's presence in a menu, an offer and a completed exchange are three different events.
+
+[The display check](../packages/model/src/measure/offer-displays.ts) matches each displayed item to the latest offer with that label in the same place within 180 seconds. A pickup, withdrawal, move, sleep or new session can invalidate a match. It preserves unresolved displays where a name or identifier cannot be matched. In 144 related recordings through V97, 415 of 463 observed groups could be reconciled exactly. Twelve matched groups across eight recordings had more than two distinct items. These development recordings share scenarios and cannot estimate how common such behavior is in people.
+
+V99 assumes a resident can extend two distinct objects at once. The same object can be visible to multiple people. A successful action requiring a free hand can withdraw the oldest offer. Using the offered phone withdraws it. A failed action preserves the offer, and drawing something back does not transfer it. A carried object can remain in inventory. This is a modeling convention. Check [the held objects](../packages/builder/scripts/society-offer-hands.test.ts) and account for the withdrawal when reviewing the outcome.
+
+### Still to test
+
+Compare V98 (`0710b0a5a`) with V99 (`bafd1415e`) on case 06 before changing how the options are described. Inspect both participants' views, completed transfers, repeated activity, and what actually followed their spoken commitments. Include shelf returns and selections in the handling audit. Neither a pause between two commands nor the disappearance of an offer establishes better conversation.
+
+Separately compare the same 220 distinct requests containing an offer option using the existing hand command and three explicit commands for an offer, a deposit or a return. Keep the available item and destination pairs, history and sampling fixed. Alternate presentation order within opening decisions and follow-ups. Exclude a pair from attribution if its control fails to reproduce. Report such misses and invalid replies. Check for losses of speech that someone heard, completed handoffs and new personal payments. Only the original choices have actual outcomes.
+
+Keep cases 10 and 11 separate until the final integrated comparison. Repeat the full verification on the reviewed revision. The targeted suites and these observations cannot establish overall human realism.
