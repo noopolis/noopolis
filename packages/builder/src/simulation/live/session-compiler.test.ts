@@ -61,15 +61,16 @@ test("idle compilers release maps and restart, keeping queued layout and compile
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("the session cache waits for the transaction to commit after the last request", async () => {
+test("cache eviction uses only the oldest keys and waits for the transaction to commit", async () => {
   const request = <T>(result: T) => {
     const reply = { result, onsuccess: null as (() => void) | null };
     queueMicrotask(() => reply.onsuccess?.());
     return reply;
   };
-  const count = vi.fn(() => request(1));
+  const keys = Array.from({ length: 14 }, (_, i) => String(i)), remove = vi.fn();
+  const index = vi.fn(() => ({ getAllKeys: () => request(keys) }));
   const tx = {
-    objectStore: () => ({ put: () => request("town"), count }),
+    objectStore: () => ({ put: () => request("town"), index, delete: remove }),
     oncomplete: null as (() => void) | null,
   };
   vi.stubGlobal("indexedDB", { open: () => request({ transaction: () => tx }) });
@@ -77,7 +78,8 @@ test("the session cache waits for the transaction to commit after the last reque
     const { cacheSession } = await import("./session-cache.ts");
     const done = vi.fn();
     const writing = cacheSession("town", { input: {} as SessionInput }).then(done);
-    await vi.waitFor(() => expect(count).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(remove.mock.calls).toEqual([["0"], ["1"]]));
+    expect(index).toHaveBeenCalledWith("at");
     expect(done).not.toHaveBeenCalled();
     tx.oncomplete!();
     await writing;
