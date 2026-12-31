@@ -7,16 +7,31 @@ import type { World, WorldEntry } from "./society-world.ts";
 
 type Schedule = Exclude<WakeTiming["source"], "signal">;
 
+/** Some immediate actions finish before the resident speaks. A receipt is
+ * enough to recognise that order. There is no inference from the words. */
+function finishedBeforeSpeech(own: readonly WorldEntry[]) {
+  const spoken = own.findIndex(e => e.kind === "say");
+  if (spoken < 1 || own.some(e => ["wait", "spot", "go", "board", "leave", "used", "dress", "post",
+    "phone", "phone-draft", "pick", "return-item"].includes(e.kind))) return false;
+  const commands = own.filter(e => e.kind === "verb");
+  const last = commands.at(-1);
+  if (last?.verb !== "say" || last.ok !== true || commands.length < 2
+    || commands.slice(0, -1).some(e => !["read", "use", "hand", "take"].includes(String(e.verb)) || e.ok !== true)) return false;
+  const quick = (e: WorldEntry) => ["balance", "take", "hand", "leave-item"].includes(e.kind)
+    || (e.kind === "bank" && e.to === "person");
+  return own.slice(0, spoken).some(quick) && !own.slice(spoken + 1).some(quick);
+}
+
 /** The reason for a decision is recorded at selection. Rendering the prompt
  * can yield while the clock advances. Never include a private signal payload. */
 export function decisionClock() {
-  const scheduled = new Map<string, { source: Schedule; due: number; delaySec: number }>();
+  const scheduled = new Map<string, { source: Schedule; due: number; delaySec: number; afterAction: boolean }>();
   const reconsidered = new Map<string, string>();
-  const paused = new Set<string>();
+  const paused = new Map<string, "conversation" | "afterAction">();
   const selections = new Map<string, { at: number; timing: WakeTiming }>();
 
-  function schedule(id: string, now: number, delaySec: number, source: Schedule = "routine") {
-    scheduled.set(id, { source, due: now + delaySec, delaySec });
+  function schedule(id: string, now: number, delaySec: number, source: Schedule = "routine", afterAction = false) {
+    scheduled.set(id, { source, due: now + delaySec, delaySec, afterAction });
   }
 
   function select(id: string, at: number, now: number, signalReadySec?: number) {
@@ -24,7 +39,7 @@ export function decisionClock() {
     if (signalReadySec !== undefined) {
       selections.set(id, { at, timing: { source: "signal", lateSec: now - signalReadySec } });
     } else if (next) {
-      if (next.source === "pause") paused.add(id);
+      if (next.source === "pause") paused.set(id, next.afterAction ? "afterAction" : "conversation");
       else paused.delete(id);
       selections.set(id, { at, timing: { source: next.source, delaySec: next.delaySec, lateSec: now - next.due } });
     }
@@ -56,9 +71,14 @@ export function decisionClock() {
    * something physical or reach their next ordinary decision. */
   function pause(world: World, spec: AgentMindSpec, now: number, own: readonly WorldEntry[], listened: boolean) {
     const { id } = spec;
-    if (physicalTurn(own) || own.some(e => e.kind === "dress" || e.kind === "balance")) { paused.delete(id); return false; }
+    const active = physicalTurn(own) || own.some(e => e.kind === "dress" || e.kind === "balance");
+    const afterAction = active && finishedBeforeSpeech(own);
+    if (active && !afterAction) { paused.delete(id); return false; }
+    // A brief action can follow a conversation pause, but no sequence of
+    // quick actions and announcements can keep renewing that second chance.
+    if (paused.has(id) && (!afterAction || paused.get(id) === "afterAction")) return false;
     const place = world.placeOf(id), me = world.of(id);
-    if (paused.has(id) || spec.stationary || place?.kind !== "home" || place.id !== spec.home || me.outside
+    if (spec.stationary || place?.kind !== "home" || place.id !== spec.home || me.outside
       || me.spot === "doorway" || me.waitingFor || me.clockWait || me.stopWait || world.onLine(id)
       || walkingSecondsLeft(world, id) || world.activeTasks.has(id) || world.sleeping(id)) return false;
     const waits = own.filter(e => e.kind === "wait" && e.agent === id);
@@ -67,7 +87,7 @@ export function decisionClock() {
       && own.some(e => e.kind === "say" && e.agent === id && e.line === said.line);
     if (waits.length ? (!listened || spoke || waits.some(e => e.for)) : !spoke) return false;
     const delay = Math.max(0, (said?.untilSec ?? 0) - now) + 12 + hash(id + "/pause/" + now) % 9;
-    schedule(id, now, delay, "pause");
+    schedule(id, now, delay, "pause", afterAction);
     return true;
   }
 
