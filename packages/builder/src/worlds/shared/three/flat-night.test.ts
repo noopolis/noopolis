@@ -46,7 +46,7 @@ test("in bed each place of all 46 bodies is shirt, its own skin or its own hair,
     if (!own) pictures.set(file, own = [unpack(near.picture, 1), unpack(near.picture, 5), unpack(near.zones, 0)]);
     const [fine, soft, zones] = own as [ReturnType<typeof unpack>, ReturnType<typeof unpack>, ReturnType<typeof unpack>];
     const face: FaceMesh = faceOf(near), m = measureResident(id, near, sex === "m"), { chin, hollow } = throatOf(m), { opening } = lidPicture(face, m)!;
-    const rule = runRule(nightRule(m), ["x", "y", "z", "skin", "hair", "woven", "blue", "light", "cheek", "cheekBlue", "around"], ["shirt", "flesh", "bare"]);
+    const rule = runRule(nightRule(m), ["x", "y", "z", "skin", "hair", "woven", "blue", "green", "light", "cheek", "cheekBlue", "around"], ["shirt", "flesh", "bare"]);
     assert.ok(nightFragment(m, "vec3(1.)").includes(nightRule(m)), "the shader draws by the same rule");
     const loose = new Set(looseJewels(face, m)), cheeks = [soft(opening.cheek[0], opening.cheek[1]), soft(opening.cheek[2], opening.cheek[3])];
     const wrong = { hair: 0, cloth: 0, skin: 0 }, seen = { hair: 0, cloth: 0, skin: 0 };
@@ -56,7 +56,7 @@ test("in bed each place of all 46 bodies is shirt, its own skin or its own hair,
       if (face.kind(three[0]!) !== 0 || loose.has(three[0]!) || y < hollow - .2 || y > m.eyeY - .03) continue;
       const u = mean((i) => face.uv.getX(i)), v = mean((i) => face.uv.getY(i)), c = fine(u, v), w = zones(u, v).map((n) => Math.max(0, Math.min(1, (n - .06) * 1.12)));
       const skin = Math.max(0, c[3]! * 2 - 1), hair = w[0]!, woven = Math.max(w[1]!, w[2]!);
-      const { shirt, flesh, bare } = rule(x, y, z, skin, hair, woven, blue(c), light(c), light(cheeks[x > 0 ? 0 : 1]!), blue(cheeks[x > 0 ? 0 : 1]!), soft(u, v)[3]!);
+      const { shirt, flesh, bare } = rule(x, y, z, skin, hair, woven, blue(c), linear(c[1]!) / Math.max(1e-4, linear(c[0]!)), light(c), light(cheeks[x > 0 ? 0 : 1]!), blue(cheeks[x > 0 ? 0 : 1]!), soft(u, v)[3]!);
       if (id === "jacket-dark" && skin > .5 && y < hollow + .05 && (y < hollow || Math.abs(x) > .056) && light(c) < .45 * light(cheeks[0]!)) { vest++; kept += Number(shirt < .8); }
       if (hair > .95) { seen.hair++; wrong.hair += Number(shirt > .05 || bare > .05); tails += Number(y < hollow); }
       else if (skin < .05 && hair < .05 && (y < hollow || woven > .9)) { seen.cloth++; wrong.cloth += Number(shirt + flesh + bare < .9); collars += Number(y > hollow); }
