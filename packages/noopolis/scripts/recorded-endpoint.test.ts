@@ -131,3 +131,25 @@ test("a local decision finishing after the last item settles before another pers
   expect(order).toEqual(["anne finishes", "ben moves"]);
   expect(api.verify().commands).toBe(2);
 });
+
+test("a text already being sent can finish before the next response, only in recorded order", async t => {
+  const dispatch = { tick: 2, kind: "phone", agent: "ben", messageId: "sms-1", composed: true };
+  const draft = { ...dispatch, kind: "phone-draft", tick: 1 };
+  const wake = { tick: 2, kind: "wake", agent: "ben" };
+  const sequence = async (events: Record<string, unknown>[]) => {
+    const api = recordedEndpoint(events, "seed", "local", 0);
+    t.onTestFinished(api.close);
+    const order: string[] = [];
+    const response = api.send(url, request("ben")).then(() => { order.push("walk"); });
+    // A local write may take more than one event loop turn.
+    const write = new Promise<void>(resolve => {
+      setImmediate(() => setImmediate(() => { order.push("sent"); resolve(); }));
+    });
+    await Promise.all([response, write]);
+    expect(api.verify().commands).toBe(1);
+    return order;
+  };
+  expect(await sequence([draft, wake, dispatch, b])).toEqual(["sent", "walk"]);
+  expect(await sequence([draft, wake, b, dispatch])).toEqual(["walk", "sent"]);
+  expect(await sequence([draft, { ...dispatch, tick: 1 }, wake, b])).toEqual(["walk", "sent"]);
+});

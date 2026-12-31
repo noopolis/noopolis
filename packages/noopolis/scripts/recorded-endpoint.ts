@@ -36,13 +36,18 @@ function priorSpeech(message: unknown) {
 // the room. A local response must not overtake a wake that was already
 // logged before its effect. Wait only for the first recorded request in
 // that wake, only within the same tick. Never generate a missing request.
-function priorWakes(events: readonly Record<string, unknown>[], order: Command[]) {
+function priorEvents(events: readonly Record<string, unknown>[], order: Command[]) {
   const open = new Map<string, { tick: number; next: number }>();
   const required = new Map<number, number[]>();
+  const dispatched = new Set<number>();
   let index = 0;
   for (const e of events) {
     if (e.kind === "session") open.clear();
     if (typeof e.agent !== "string") continue;
+    // A text drafted on an earlier tick may reach the mailbox before
+    // the first command returns. Same-tick successors already yield.
+    if (e.kind === "phone" && e.composed === true && e.tick === order[index]?.tick && e.tick !== order[index - 1]?.tick)
+      dispatched.add(index);
     if (e.kind === "wake" && typeof e.tick === "number") open.set(e.agent, { tick: e.tick, next: index });
     if (e.kind === "decided") open.delete(e.agent);
     if (e.kind !== "verb") continue;
@@ -55,14 +60,14 @@ function priorWakes(events: readonly Record<string, unknown>[], order: Command[]
     }
     index++;
   }
-  return required;
+  return { required, dispatched };
 }
 
 export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
   temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void) {
   const order = recordedCommands(events, seed);
   if (!order.length) throw Error("No structured commands in this interval.");
-  const required = priorWakes(events, order);
+  const { required, dispatched } = priorEvents(events, order);
   const waiting = new Map(order.map(c => [c.request, c]));
   const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
   const menus = new Map<number, ReturnType<typeof listedChoices>>();
@@ -80,16 +85,20 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
   // A room may finish before an earlier command from a different room.
   // Allow a same-tick response to settle before releasing its successor.
   // This scheduling heuristic alone never certifies a replay.
+  function settle() {
+    timer = setTimeout(() => { timer = undefined; advance(); }, 125);
+  }
+
   function advance() {
     if (timer || failure) return;
     const head = queued.get(next);
     if (!head || required.get(next)?.some(i => !queued.has(i))) return;
+    if (dispatched.delete(next)) return settle();
     const current = order[next];
     queued.delete(next++);
     head.release();
-    if (next < order.length && order[next]?.tick === current?.tick) {
-      timer = setTimeout(() => { timer = undefined; advance(); }, 125);
-    } else if (queued.size) setImmediate(advance);
+    if (next < order.length && order[next]?.tick === current?.tick) settle();
+    else if (queued.size) setImmediate(advance);
   }
 
   function response(c: Command) {
