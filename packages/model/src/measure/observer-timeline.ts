@@ -167,6 +167,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       .map(r => pair(r, r.agent + " began speaking again " + r.untilNextSec + "s after starting " + r.words + " words")),
     ...fixtureTimeline(review.fixtures, step, pair),
     ...handoffTimeline(review.handoffContext, pair),
+    ...audit.actions.immediateRetries.moves.map(r => pair(r, r.agent + " · another movement in one decision at one recorded time"
+      + " · events " + r.first + " and " + r.next)),
     ...audit.actions.immediateRetries.rows.map(r => pair(r, r.agent + " · " + (r.kind === "open offer" ? "already offered · retry refused" : "same balance checked again")
       + " · one recorded time · events " + r.first + " and " + r.next)),
     ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"

@@ -91,6 +91,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
       values: (s: Summary) => [s.continuity.commands.explicit.refused, s.continuity.commands.explicit.total] },
     { title: "Retries of an open offer", note: "Refused repeats after successfully offering that item to the same person at the same recorded time. Denominator includes all explicit hand commands, including deposits.",
       values: (s: Summary) => [s.continuity.immediateRetries.open, s.continuity.immediateRetries.hands] },
+    { title: "Further moves in one tick", note: "Additional accepted go or leave commands in the same decision and tick. Companion waits are excluded. Check the tick duration and actual distance before judging the move.",
+      values: (s: Summary) => [s.continuity.immediateRetries.additionalMoves, s.continuity.immediateRetries.comparableMoves] },
     { title: "Repeated balance checks", note: "Successful checks yielding the same result on the same device at the same recorded time. Out of all explicit balance checks.",
       values: (s: Summary) => [s.continuity.immediateRetries.unchanged, s.continuity.immediateRetries.balances] },
     { title: "No decision after leaving work", note: "Moves that interrupted work with a prior prompt and 30s recorded after the walk timer. Counts no further prompt, change of location, task start or specific wait. Conversation while approaching can come earlier.",

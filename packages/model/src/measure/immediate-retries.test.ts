@@ -64,3 +64,19 @@ test("use exact message fields for comparison without putting them into a report
   expect(r.refusals).toMatchObject([{ verb: "say", first: 1, next: 3 }]);
   expect(JSON.stringify(r)).not.toMatch(/private|content|phone/i);
 });
+
+test("a second accepted movement needs its own time, even after a successful local action", () => {
+  const table = { ...offer, verb: "go", params: { to: "kitchen table" }, result: "You are at the kitchen table." };
+  const leave = { ...offer, verb: "leave", params: {}, result: "You step out." };
+  const other = { ...table, agent: "b" };
+  const t = trace(table, check, other, { ...leave, ok: false }, leave, table);
+  const found = auditBehavior(t).actions.immediateRetries;
+  expect(found.summary).toMatchObject({ acceptedMoves: 4, comparableMoves: 4, additionalMoves: 2 });
+  expect(found.moves).toMatchObject([{ agent: "a", first: 1, next: 5 }, { agent: "a", first: 5, next: 6 }]);
+  expect(observerTimeline(t).pairs.filter(p => p.label.includes("another movement"))).toHaveLength(2);
+  for (const before of [{ ...table, ok: false }, { ...table, ok: undefined }, { ...table, tick: 0 }, other,
+    { ...table, effect: "wait" }, { ...table, tick: undefined }]) expect(get(before, leave).moves).toEqual([]);
+  for (const kind of ["session", "wake", "decided"]) expect(get(table, { tick: 1, agent: "a", kind }, leave).moves).toEqual([]);
+  const wait = { tick: 1, agent: "a", kind: "wait", for: "@someone" };
+  expect(get(wait, table, leave).summary).toMatchObject({ acceptedMoves: 1, additionalMoves: 0 });
+});

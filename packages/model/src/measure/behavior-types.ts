@@ -97,6 +97,8 @@ export interface SenseEvent {
 export interface ActionEvent {
   /** Same tick, actor, arguments and refusal. Null is checked with no match. */
   priorRefusal?: number | null;
+  /** Earlier accepted move in this decision and tick. Null means checked, with no match. */
+  priorMove?: number | null;
   /** A companion request may result in waiting at the door instead of moving. */
   requestedVerb?: "go";
   reservation?: { note: string; forAgent: string };
