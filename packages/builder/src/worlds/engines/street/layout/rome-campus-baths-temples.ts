@@ -2,7 +2,7 @@
 // Porticus Octaviae & twin temples (Jupiter Stator, Juno Regina), Porticus Philippi (Hercules Musarum),
 // Temple of Apollo Sosianus, Temple of Bellona (+ Columna Bellica), and Forum Holitorium triple temples.
 import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
-import { ancientColumn, ancientColumnRow, ancientPedimentRoof, ancientTholosTemple, subRect } from "./ancient-building-kit.ts";
+import { ancientColumn, ancientColumnRow, ancientCourtRoof, ancientPedimentRoof, ancientTholosTemple, subRect } from "./ancient-building-kit.ts";
 import {
   enthronedStatue, equestrianStatue, standingStatue, type StandingStatueOptions,
 } from "./ancient-statue-kit.ts";
@@ -268,11 +268,7 @@ export function drawPorticusOctaviae(m: CitySolids, map: CityMap, b: MapBuilding
   for (const e of edgesOf(inner)) {
     ancientColumnRow(m, e.a, e.b, Math.max(8, Math.round(e.length / m2u(6.8))), pod, colH, m2u(0.42), "corinthian", marble, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    m.face([[outer[i]![0], roofTop, outer[i]![1]], [outer[j]![0], roofTop, outer[j]![1]],
-      [inner[j]![0], pod + colH + m2u(0.9), inner[j]![1]], [inner[i]![0], pod + colH + m2u(0.9), inner[i]![1]]], roof, 0.92);
-  }
+  ancientCourtRoof(m, outer, inner, roofTop, pod + colH + m2u(0.9), roof, 0.92);
   // Projecting Severan marble pedimented propylaeum gateway on the south-west front!
   const prop = subRect(f, -m2u(10), m2u(10), f.halfV - m2u(5), f.halfV + m2u(6.5));
   prism(m, prop, pod, pod + m2u(10.8), marble, marble);
@@ -324,11 +320,7 @@ export function drawPorticusPhilippi(m: CitySolids, map: CityMap, b: MapBuilding
   for (const e of edgesOf(inner)) {
     ancientColumnRow(m, e.a, e.b, Math.max(6, Math.round(e.length / m2u(6.8))), pod, colH, m2u(0.36), "ionic", marble, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    m.face([[outer[i]![0], pod + colH + m2u(2.0), outer[i]![1]], [outer[j]![0], pod + colH + m2u(2.0), outer[j]![1]],
-      [inner[j]![0], pod + colH + m2u(0.6), inner[j]![1]], [inner[i]![0], pod + colH + m2u(0.6), inner[i]![1]]], roof, 0.9);
-  }
+  ancientCourtRoof(m, outer, inner, pod + colH + m2u(2.0), pod + colH + m2u(0.6), roof, 0.9);
   // Central round Temple of Hercules Musarum + bronze Hercules Musarum with lyre!
   const tR = m2u(8.2), tStyle = pod + m2u(2.0), tColH = m2u(7.4), tRoof = tStyle + tColH + m2u(1.0);
   lathe(m, f.cx, f.cz, [[tR, pod], [tR, tStyle]], 14, trav);
