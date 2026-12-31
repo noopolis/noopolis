@@ -13,6 +13,8 @@ export const STOP_ROAD_CLEARANCE = 0.12, STOP_CYCLEWAY_CLEARANCE = 0.08, STOP_TR
 export const STOP_BARRIER_CLEARANCE = 0.16, STOP_BUILDING_CLEARANCE = 0.15, STOP_WATER_CLEARANCE = 0.15, STOP_CROSSING_CLEARANCE = 0.85;
 export const STOP_TREE_CLEARANCE = 1.25, STOP_DOOR_CLEARANCE = 0.55, STOP_PARKED_CAR_CLEARANCE = 0.12, STOP_MUTUAL_CLEARANCE = 0.30;
 export const STOP_MAX_BOARDING_REACH = 10.5, ELEVATED_CANOPY_BASE = 2.0;
+/** People see their stop below a roof or a beam that starts this high above the ground (3 m). */
+export const SEEN_UNDER = 1.25;
 
 export type StopForm = "shelter" | "platform" | "pole" | "entrance" | "wall";
 
@@ -27,7 +29,7 @@ export interface WaterEntry { box: MapBox; rings: MapRings; zRows?: Map<number, 
 export interface ClippedWater { box: MapBox; rings: MapRings; edges: [Point2, Point2][] }
 export interface LocalObstacles {
   roads: RoadSegment[]; cycleways: RoadSegment[]; rails: RailSegment[]; barriers: BarrierSegment[];
-  buildings: MapBuilding[]; waters: ClippedWater[]; crossings: Point2[]; trees: Point2[]; doors: Point2[];
+  buildings: MapBuilding[]; /** Those that hide what is behind them. */ hiding: MapBuilding[]; waters: ClippedWater[]; crossings: Point2[]; trees: Point2[]; doors: Point2[];
   parkedCars: PassingVehicle[]; platforms: WaterEntry[]; vehicles: PassingVehicle[];
   vehicleGrid?: ReadonlyMap<number, readonly PassingVehicle[]> | undefined; lanes?: readonly PassingVehicle[] | undefined;
 }
@@ -209,7 +211,7 @@ export class StopClearanceIndex {
     const platforms = this.platforms.filter(({ box: [l, r, n, f] }) => at[0] + radius >= l && at[0] - radius <= r && at[1] + radius >= n && at[1] - radius <= f);
     return {
       roads: [...roadSet], cycleways: [...cycleSet], rails: [...railSet], barriers: [...barrierSet],
-      buildings, waters, crossings, trees, doors, parkedCars: [...parkedSet], platforms, vehicles: [...vehicles], lanes: [...laneSet],
+      buildings, hiding: buildings.filter((b) => this.groundBase(b) < SEEN_UNDER), waters, crossings, trees, doors, parkedCars: [...parkedSet], platforms, vehicles: [...vehicles], lanes: [...laneSet],
       ...(this.vehicles.size && { vehicleGrid: this.vehicles }),
     };
   }
@@ -369,8 +371,8 @@ export class StopClearanceIndex {
     return false;
   }
   private groundBase(b: MapBuilding): number { return b.base - (this.map.hasTerrain ? this.map.groundOffset(b.centre[0], b.centre[1]) : 0); }
-  inGroundBuilding(x: number, z: number): boolean {
-    for (const b of this.map.buildingsNear(x, z, 1)) if (!b.outline && !b.hidden && this.groundBase(b) < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
+  inGroundBuilding(x: number, z: number, below = ELEVATED_CANOPY_BASE): boolean {
+    for (const b of this.map.buildingsNear(x, z, 1)) if (!b.outline && !b.hidden && this.groundBase(b) < below && (b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
     return false;
   }
   segmentHitsBuilding(a: Point2, b: Point2): boolean {

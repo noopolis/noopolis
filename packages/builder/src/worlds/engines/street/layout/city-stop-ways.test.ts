@@ -16,7 +16,7 @@ import { decodeStreetTile, type CityStreetIndexFile, type CityStreetTileFile } f
 import { projectOnSegment } from "./city-map-plane.ts";
 import { wayHalfWidth } from "./city-map-way-width.ts";
 import {
-  STOP_BARRIER_CLEARANCE, STOP_CROSSING_CLEARANCE, STOP_CYCLEWAY_CLEARANCE, STOP_DOOR_CLEARANCE,
+  STOP_BARRIER_CLEARANCE, STOP_CROSSING_CLEARANCE, STOP_CYCLEWAY_CLEARANCE, STOP_DOOR_CLEARANCE, SEEN_UNDER,
   STOP_MAX_BOARDING_REACH, STOP_TREE_CLEARANCE, stopClearanceIndex,
 } from "./city-stop-clearance.ts";
 import {
@@ -78,7 +78,9 @@ describe("stops beside the buses and trams", () => {
     assert.deepEqual(hung.map(({ hubId }) => hubId).sort(), ["hub-agnolo", "hub-malborghetto", "hub-olio-duomo", "hub-oriuolo-duomo", "hub-pucci-duomo"]);
     const vehicles = [...unpackVehicles(vehiclesPassingStops(map, network, RESIDENT_SCALE))], index = stopClearanceIndex(map);
     for (const { hubId, placement: { center: [x, z], facing: [fx, fz], ride, walkAt, box } } of hung) {
-      assert.ok(Math.hypot(ride[0] - x, ride[1] - z) < (hubId === "hub-olio-duomo" ? 1.5 : 1.7), "at the stop, not down the street");
+      const far = Math.hypot(ride[0] - x, ride[1] - z);
+      // At the stop, not down the street, but for two whose people find room only further on: there it hangs beside them.
+      assert.ok(far < (hubId === "hub-pucci-duomo" ? 5.7 : hubId === "hub-olio-duomo" ? 3 : 1.7), `${hubId} ${(far * CITY_UNIT).toFixed(1)} m`);
       assert.ok(index.inGroundBuilding(x - fx * .05, z - fz * .05) && !index.inGroundBuilding(x + fx * .05, z + fz * .05), "flat on the wall, facing the street");
       assert.ok(!vehicles.some((vehicle) => inTheWay(vehicle, x + fx * box.frontV, z + fz * box.frontV, .05 - STOP_VEHICLE_CLEARANCE)), "a hand clear of the buses");
       assert.ok(!vehicles.some((vehicle) => inTheWay(vehicle, walkAt[0], walkAt[1], -.05)), "its people stand where there is room");
@@ -89,13 +91,27 @@ describe("stops beside the buses and trams", () => {
     }
   });
 
+  for (const city of BAKED_CITIES) test(`${city}: people wait within 4 m of their sign, on its side of the way`, () => {
+    const map = cityMap(city), network = resolveCityTransit(registryDocument("society/" + city));
+    assert.ok(network);
+    const vehicles = [...unpackVehicles(vehiclesPassingStops(map, network, RESIDENT_SCALE))], index = stopClearanceIndex(map);
+    const onRoad = (x: number, z: number): boolean => { const road = index.nearestRoad(x, z); return !!road && road.dist < road.half; };
+    const apart = resolveRealTransitStops(map, network, RESIDENT_SCALE).stops.flatMap(({ key, placement: { center: [x, z], walkAt: [px, pz] } }) => {
+      const far = Math.hypot(px - x, pz - z) * CITY_UNIT;
+      const across = Array.from({ length: 49 }, (_, i): Point2 => [x + (px - x) * (i + 1) / 50, z + (pz - z) * (i + 1) / 50])
+        .some((at) => onRoad(...at) || vehicles.some((v) => inTheWay(v, ...at, -STOP_VEHICLE_CLEARANCE)));
+      return far > 4 || across ? [`${key} ${far.toFixed(1)} m${across ? ", across the way" : ""}`] : [];
+    });
+    assert.deepEqual(apart, []);
+  });
+
   for (const [city, make] of CITIES) test(`${city}: nobody waits behind a house, as in a closed courtyard, out of sight of the stop`, () => {
     const map = cityMap(city), network = resolveCityTransit(make()), index = stopClearanceIndex(map);
     assert.ok(network);
     const hidden = resolveRealTransitStops(map, network, RESIDENT_SCALE).stops.filter(({ mode }) => mode === "bus" || mode === "tram").flatMap(({ key, placement: { ride, walkAt } }) => {
       const far = Math.hypot(ride[0] - walkAt[0], ride[1] - walkAt[1]), steps = Math.max(1, Math.ceil(far / .1));
       let inside = 0;
-      for (let i = 1; i < steps; i++) if (index.inGroundBuilding(walkAt[0] + (ride[0] - walkAt[0]) * i / steps, walkAt[1] + (ride[1] - walkAt[1]) * i / steps)) inside++;
+      for (let i = 1; i < steps; i++) if (index.inGroundBuilding(walkAt[0] + (ride[0] - walkAt[0]) * i / steps, walkAt[1] + (ride[1] - walkAt[1]) * i / steps, SEEN_UNDER)) inside++;
       // The corner of a house may stand between them.
       return inside * far / steps * CITY_UNIT > 2.7 ? [`${key} ${(inside * far / steps * CITY_UNIT).toFixed(1)} m of houses`] : [];
     });

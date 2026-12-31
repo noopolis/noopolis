@@ -35,7 +35,7 @@ export const localInBuilding = (local: LocalObstacles, x: number, z: number): bo
 export function localBehindHouse(local: LocalObstacles, [x, z]: Point2, [rx, rz]: Point2): boolean {
   const far = Math.hypot(rx - x, rz - z), steps = Math.ceil(far / 0.2);
   let inside = 0;
-  for (let i = 1; i < steps; i++) if (localInBuilding(local, x + (rx - x) * i / steps, z + (rz - z) * i / steps)) inside++;
+  for (let i = 1; i < steps; i++) if (local.hiding.some(({ rings }) => inRings(rings, x + (rx - x) * i / steps, z + (rz - z) * i / steps))) inside++;
   return inside * far / steps > 1.05;
 }
 

@@ -2,6 +2,7 @@
 // waiting spots on sidewalks or boarding islands facing the stopped vehicle lane, with clear
 // space from all road lanes, tram/rail tracks, buildings, water, crossings, trees and other stops.
 // Pure layout geometry (no three.js, no DOM).
+import { CITY_UNIT } from "@noopolis/model";
 import type { CityMap } from "./city-map-data.ts";
 import {
   stopClearanceIndex, stopFootprint, STOP_MAX_BOARDING_REACH, STOP_ROAD_CLEARANCE, STOP_TRAM_CLEARANCE,
@@ -12,7 +13,7 @@ import {
 } from "./city-stop-local.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { TRAM_BED_HALF } from "./city-map-way-width.ts";
-import { inTheWay } from "./city-stop-vehicle.ts";
+import { inTheWay, STOP_VEHICLE_CLEARANCE } from "./city-stop-vehicle.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface StopPlacementRequest {
@@ -57,6 +58,8 @@ export const AT_WALL = -0.11, PERSON_AT_WALL = -0.045;
 const STAND_BACK = 1.6;
 /** Still so much further away, a bus stop has its sign on the wall of a house at the stop, not further than this from it. */
 const HANG = 3.5, HANG_REACH = 3, HANG_BESIDE = -0.06;
+/** People wait within 4 m of their sign. */
+export const SIGN_REACH = 4 / CITY_UNIT;
 
 const ALONG_OFFSETS = [0, 1.0, -1.0, 2.2, -2.2, 3.6, -3.6, 5.2, -5.2, 7.0, -7.0];
 
@@ -284,26 +287,35 @@ function searchWall(local: LocalObstacles, req: StopPlacementRequest, [tx, tz]: 
   return best;
 }
 
-/** The place for a flat sign on a house wall at a bus stop where the buses leave no room to stand, clear beside them. */
-function hangOnWall(local: LocalObstacles, req: StopPlacementRequest, chosen: Candidate): Candidate | undefined {
-  const fp = stopFootprint(req.mode, "wall", req.scale), [rx, rz] = req.ride;
+/** Whether people at `at` wait at a sign at `sign`: close to it, and no bus or tram passes between them. */
+function atSign(local: LocalObstacles, sign: Point2, at: Point2): boolean {
+  const dx = at[0] - sign[0], dz = at[1] - sign[1], far = Math.hypot(dx, dz), steps = Math.ceil(far / 0.1);
+  if (far > SIGN_REACH) return false;
+  for (let i = 1; i < steps; i++) if (local.vehicles.some((v) => inTheWay(v, sign[0] + dx * i / steps, sign[1] + dz * i / steps, -STOP_VEHICLE_CLEARANCE))) return false;
+  return true;
+}
+
+/** The place nearest to `goal` for a flat sign on a house wall, where the buses leave no room for a pole: clear beside them and at the people at `at`. */
+function hangOnWall(local: LocalObstacles, req: StopPlacementRequest, at: Point2, goal: Point2): Candidate | undefined {
+  const fp = stopFootprint(req.mode, "wall", req.scale), [rx, rz] = goal;
   let best: Candidate | undefined;
   for (const { rings: [ring] } of local.buildings) for (let i = 0; ring && i < ring.length; i++) {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]), end = fp.halfU + 0.1;
-    if (length < end * 2 || projectOnSegment(req.ride, a, b).distance > HANG_REACH) continue;
+    if (length < end * 2 || projectOnSegment(goal, a, b).distance > HANG_REACH) continue;
     const tx = (b[0] - a[0]) / length, tz = (b[1] - a[1]) / length, toward = (rx - a[0]) * -tz + (rz - a[1]) * tx < 0 ? -1 : 1;
     const facing: Point2 = [-tz * toward, tx * toward];
-    for (let at = end; at <= length - end; at += 0.1) {
-      const center: Point2 = [a[0] + tx * at, a[1] + tz * at], dist = Math.hypot(center[0] - rx, center[1] - rz);
-      // It shows its face to the stop, not only its edge.
+    for (let along = end; along <= length - end; along += 0.1) {
+      const center: Point2 = [a[0] + tx * along, a[1] + tz * along], dist = Math.hypot(center[0] - rx, center[1] - rz);
+      // It shows its face there, not only its edge.
       if ((rx - center[0]) * facing[0] + (rz - center[1]) * facing[1] < dist * 0.4) continue;
       if (dist > Math.min(HANG_REACH, (best?.dist ?? Infinity) - 1e-6)) continue;
       const corners = [-fp.halfU, 0, fp.halfU].map((u): Point2 => [center[0] + tx * u + facing[0] * fp.frontV, center[1] + tz * u + facing[1] * fp.frontV]);
       if (local.doors.some((d) => Math.hypot(center[0] - d[0], center[1] - d[1]) < 0.55)) continue;
       if (local.vehicles.some((vehicle) => corners.some(([x, z]) => inTheWay(vehicle, x, z, HANG_BESIDE)))) continue;
-      // In sight of the stop: no other house between them.
+      // In sight: no other house between them.
       if ([0.1, 0.3, 0.5, 0.7, 0.9].some((t) => localInBuilding(local, corners[1]![0] + (rx - corners[1]![0]) * t, corners[1]![1] + (rz - corners[1]![1]) * t))) continue;
-      best = { center, facing, walkAt: chosen.walkAt, box: { id: req.id, center, facing, ...fp }, score: dist, dist };
+      if (!atSign(local, center, at)) continue;
+      best = { center, facing, walkAt: at, box: { id: req.id, center, facing, ...fp }, score: dist, dist };
     }
   }
   return best;
@@ -324,6 +336,17 @@ function openWaitingSpot(local: LocalObstacles, ride: Point2): Point2 | undefine
   for (let r = 0.6; r <= STOP_MAX_BOARDING_REACH; r += 0.2) for (let k = 0; k < 48; k++) {
     const angle = (k * Math.PI) / 24, at: Point2 = [ride[0] + Math.cos(angle) * r, ride[1] + Math.sin(angle) * r];
     if (!localPointBlocked(local, at[0], at[1], 0, PERSON_AT_WALL) && !localBehindHouse(local, at, ride) && onWallSide(local, at)) return at;
+  }
+  return undefined;
+}
+
+/** A pole beside people who wait at `at`. */
+function poleBeside(local: LocalObstacles, req: StopPlacementRequest, at: Point2, placed: readonly PlacedStopBox[]): Candidate | undefined {
+  const fp = stopFootprint(req.mode, "pole", req.scale), dist = Math.hypot(at[0] - req.ride[0], at[1] - req.ride[1]);
+  for (const far of [0.45, 0.8]) for (let k = 0; k < 16; k++) {
+    const angle = (k * Math.PI) / 8, center: Point2 = [at[0] + Math.cos(angle) * far * req.scale, at[1] + Math.sin(angle) * far * req.scale];
+    const facing = normalize2(req.ride[0] - center[0], req.ride[1] - center[1])!, box: PlacedStopBox = { id: req.id, center, facing, ...fp };
+    if (localFootprintClear(local, box, placed, 0, AT_WALL)) return { center, facing, walkAt: at, box, score: dist, dist };
   }
   return undefined;
 }
@@ -355,22 +378,16 @@ export function placeStopOnMap(
     }
     const wall = !req.preferredForm && !(chosen && chosen.cand.dist <= most) && searchWall(local, req, tangent, nearPlaced);
     if (wall && wall.dist < (chosen?.cand.dist ?? Infinity) - 1) chosen = { form: "pole", cand: wall };
-    // The people still wait where there is room for them.
-    const hung = req.mode === "bus" && chosen && (chosen.cand.dist > free.cand.dist + HANG || hidden(chosen.cand)) && hangOnWall(local, req, chosen.cand);
-    if (hung) chosen = { form: "wall", cand: hung };
-    if (chosen && hidden(chosen.cand)) chosen.cand.walkAt = openWaitingSpot(local, req.ride) ?? chosen.cand.walkAt;
+    if (chosen && (chosen.cand.dist > free.cand.dist + HANG || hidden(chosen.cand))) {
+      // The people wait where there is room for them, and their sign hangs or stands beside them.
+      const open = hidden(chosen.cand) && openWaitingSpot(local, req.ride), at = open || chosen.cand.walkAt;
+      const hung = req.mode === "bus" && hangOnWall(local, req, at, req.ride), pole = !hung && open && poleBeside(local, req, open, nearPlaced);
+      const wall = hung || !pole && open && req.mode === "bus" && hangOnWall(local, req, open, open);
+      if (wall || pole) chosen = wall ? { form: "wall", cand: wall } : { form: "pole", cand: pole as Candidate };
+    }
   }
   if (!chosen) return undefined;
 
   const { form, cand } = chosen;
-  return {
-    id: req.id,
-    mode: req.mode,
-    center: cand.center,
-    facing: cand.facing,
-    walkAt: cand.walkAt,
-    ride: req.ride,
-    form,
-    box: cand.box,
-  };
+  return { id: req.id, mode: req.mode, center: cand.center, facing: cand.facing, walkAt: cand.walkAt, ride: req.ride, form, box: cand.box };
 }
