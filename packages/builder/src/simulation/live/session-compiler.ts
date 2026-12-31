@@ -3,7 +3,7 @@
 // second worker compiles the whole session. Each starts with its first request. Where workers are missing (plain
 // Node) or a worker fails, the design compiles (and lays out) in place with the same functions.
 import type { Society } from "@noopolis/model";
-import { adoptStreetLayoutPart, detailedCityData, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { adoptStreetLayoutPart, detailedCityData, isOldStopsProject, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 import type { CrowdStart } from "./crowd-start.ts";
 
@@ -99,20 +99,20 @@ export async function prepareWorldMap(project: Society): Promise<void> {
 /** Readies a design's world for the page: its data, and a real-map layout worked out on the worker and kept, so the
  *  page lays nothing out. Resolves once the layout is kept; the floors it plans after follow. Where there is no
  *  worker, the page lays the world out when it first builds it. */
-export function layOutWorld(project: Society): Promise<void> {
-  const loaded = loadStreetData(project), port = streetLayoutHeavy(project) ? compiler(page) : null;
+export function layOutWorld(project: Society, oldStops = isOldStopsProject(project.id)): Promise<void> {
+  const loaded = loadStreetData(project), port = streetLayoutHeavy(project, oldStops) ? compiler(page) : null;
   if (!port) return loaded;
   return new Promise((done, fail) => {
     const id = ++next;
     let adopted = loaded;
     laying.set(id, (part) => {
       if (!part) laying.delete(id);
-      adopted = adopted.then(() => { if (part) adoptStreetLayoutPart(project, part); });
+      adopted = adopted.then(() => { if (part) adoptStreetLayoutPart(project, part, oldStops); });
       if (!part || "layout" in part) adopted.then(done, fail);
     });
     try {
       handOfflineMap(page, port, project);
-      port.postMessage({ type: "lay-out", id, project, detailed: detailedCityData() } satisfies CompileRequest);
+      port.postMessage({ type: "lay-out", id, project, detailed: detailedCityData(), ...(oldStops && { oldStops: true }) } satisfies CompileRequest);
     }
     catch { fallBack(page); }
   });

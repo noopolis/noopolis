@@ -92,7 +92,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const warnings: string[] = [];
   const decisions: LiveDecision[] = structuredClone(project.liveDecisions || []);
   const behavior = projectBehavior(project, behaviors.preset);
-  const getStreets = liveStreets(project);
+  const getStreets = liveStreets(project, legacyOpening);
   const realTransit = !authored && hasCityTransitLines(project);
   let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
   if (worldOnly) {
@@ -197,6 +197,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
   const hasRealTransit = realTransit && installCityTransit(
     project, world, session, getStreets()?.city.residentScale ?? 1, tickMinutes(world.clock),
+    legacyOpening,
   );
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
     project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])));
