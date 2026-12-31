@@ -70,7 +70,8 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
     const handle = handles.get(other.id);
     return handle && other.id !== id ? ["@" + handle] : [];
   });
-  const everyone = contacts.slice(0, 8);
+  // Reachability must not depend on project order. Use the same address
+  // book as a phone message. The bank still checks the account on use.
   const sent = new Set<string>();
   for (const [party, amounts] of input.sent ?? []) {
     const name = handles.get(party);
@@ -79,7 +80,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   // Keep read-only choices, even after a lookup. Removing one can leave
   // a device with only payment instructions in the structured grammar.
   const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap(action =>
-    actionChoices(action.name, everyone).filter(choice => !sent.has(choice)));
+    actionChoices(action.name, contacts).filter(choice => !sent.has(choice)));
   for (const thing of things) {
     const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as TargetPlace)));
     if (open.length) byThing[thing.label] = open;

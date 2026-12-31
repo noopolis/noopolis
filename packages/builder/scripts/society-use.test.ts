@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { replayAccounts, type Item } from "@noopolis/model";
+import { actionFormat } from "./society-action-format.ts";
+import type { ChatTool } from "./chat-adapter.ts";
 import type { AgentMindSpec, MindRules, Whereabouts, WorldView } from "./society-bodies.ts";
 import { bankErrand, shopErrand, useThing } from "./society-use.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
@@ -9,7 +11,7 @@ const phone: Item = { id: "p", kind: "tool", label: "phone", count: 1, bundles: 
 
 /** A bank lobby with a cash machine, a cafe whose counter takes cards with Max behind it, a ticket machine at the
  * station, and Ana with cards and a phone. */
-function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number; crew?: boolean; payment?: string } = {}) {
+function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number; crew?: boolean; payment?: string; others?: string[] } = {}) {
   const packages = options.packages ?? ["banking"];
   const where: Record<string, Whereabouts> = { ana: { place: "lobby", moving: false }, max: { place: "cafe", moving: false } };
   const bank = { balance: options.balance ?? 50, creditLimit: 100 };
@@ -18,6 +20,8 @@ function town(options: { packages?: string[]; rules?: MindRules; cash?: number; 
     { id: "ana", name: "Ana Lima", body: "mechanical", rules: options.rules ?? "deterministic", voice: false, home: "home", bank,
       items: [{ id: "c", kind: "money", label: "cash", count: options.cash ?? 2 }, card("debit card"), card("credit card"), phone] },
     { id: "max", name: "Max Weber", body: options.crew ? "mechanical" : "llm", rules: "deterministic", voice: false, home: "home", bank: { balance: 0, creditLimit: 0 } },
+    ...(options.others ?? []).map((id): AgentMindSpec => ({ id, name: id, body: "llm", rules: "deterministic",
+      voice: false, home: "home", bank: { balance: 0, creditLimit: 0 } })),
     ...(options.crew ? [{ id: "crema", name: "Crema-12", body: "mechanical" as const, rules: "deterministic" as const, voice: false, home: "cafe", stationary: true }] : []),
   ];
   if (options.crew) where["crema"] = { place: "cafe", moving: false };
@@ -191,6 +195,36 @@ describe("banking in a run", () => {
     expect(use("phone", "check balance")).toContain("holds 30");
     expect(options("phone")).toContain("check balance");
     expect(world.accounts.get("max")?.balance).toBe(20);
+  });
+
+  it("keeps the whole address book reachable by phone, including the final recipient in either order", () => {
+    const others = Array.from({ length: 11 }, (_, i) => "resident" + i);
+    const tools: ChatTool[] = ["say", "wait", "use"].map(name => {
+      const fields = name === "say" ? ["text"] : name === "use" ? ["thing", "action"] : [];
+      return { type: "function", function: { name, description: name, parameters: { required: fields,
+        properties: Object.fromEntries(fields.map(k => [k, { type: "string" }])) } } };
+    });
+    for (const order of [others, others.slice().reverse()]) {
+      const { world, use } = town({ balance: 200, others: order });
+      const options = () => world.targets("ana").dependent?.["use.action"]?.options["phone"] ?? [];
+      const accepted = (action: string) => actionFormat({ seed: "book", targets: () => world.targets("ana") },
+        tools, [{ role: "user", content: "Here." }], 1)?.parse(JSON.stringify({ name: "use", arguments: { thing: "phone", action } })).calls.length;
+      const contacts = world.targets("ana").fields["say.to"] ?? [];
+      expect(contacts).toHaveLength(12);
+      const menu = options();
+      for (const contact of contacts) expect(menu).toContain("transfer 10 to " + contact);
+      const target = order.at(-1) ?? "";
+      const choice = "transfer 10 to @" + target;
+      expect(accepted("transfer 10 to @ana")).toBe(0);
+      expect(accepted("transfer 10 to @unknown")).toBe(0);
+      world.log("wake", { agent: "ana" });
+      expect(accepted(choice)).toBe(1);
+      expect(use("phone", choice)).toContain("Done:");
+      expect(world.accounts.get(target)?.balance).toBe(10);
+      expect(accepted(choice)).toBe(0);
+      expect(options()).toEqual(menu.filter(e => e !== choice));
+      expect(replayAccounts(world.opening, world.record)).toEqual(world.accounts);
+    }
   });
 
   it("posts a given transfer only once in one decision, including retries under a different name", () => {
