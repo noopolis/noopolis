@@ -9,6 +9,8 @@ const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "to
 /** The cities of the Romans (romans.ts), whose dress follows the period; those of them who wear a chiton live in Athens. */
 const roman: ReadonlySet<string> = new Set(["rome", "pompeii", "athens"]);
 type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
+/** Roman cities whose crowd keeps its dots from afar, in the colour of their cloth. */
+const dotted: ReadonlySet<string> = new Set(["pompeii", "athens"]);
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 let activeCrowds = 0, releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -21,6 +23,9 @@ export function releaseLibrary(): void {
 /** Whether a city uses the library people in the Detailed look regardless of current zoom. */
 export const wantsLibrary = (city: string | undefined): boolean =>
   city !== undefined && (cities.has(city) || roman.has(city)) && renderLook() === "detailed";
+
+/** Whether the far crowd of a city fades to small figures until the library people are in. */
+export const calmsCrowd = (city: string | undefined): boolean => wantsLibrary(city) && !dotted.has(city!);
 
 /** Whether a city wears the library people in the look drawn now. */
 export const wearsLibrary = (city: string | undefined, canvas?: HTMLCanvasElement, view: ZoomView = 0): boolean =>
