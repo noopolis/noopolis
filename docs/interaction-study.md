@@ -2,6 +2,8 @@
 
 Start with one observable question. For instance, after a parent comes back from a shop, does the child respond to something they heard? Check the recording, what was available to the child and what a reader saw. Keep these three answers separate. A person can mishear something, ignore a question or change their mind.
 
+For matched recordings, [find the first change in each person’s decisions](interaction-controller.md#where-did-two-runs-first-differ) with `pnpm eval:compare LEFT_RUN RIGHT_RUN` before interpreting a difference between versions.
+
 ## Inspect one recording
 
 Use Node 26 in the installed Noopolis workspace. Set `RUN` to a sealed run directory, `DESIGN` to the original project JSON and `OUT` to a new private directory. Omit `--scene "$DESIGN"` when the design is unavailable. Household comparisons then have no roster.

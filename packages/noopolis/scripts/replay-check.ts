@@ -7,14 +7,14 @@ import { matchedKey } from "../server/interaction-setting.ts";
 import { readObservations } from "../server/recorded-observations.ts";
 import { objectRow } from "./recorded-endpoint.ts";
 
-export async function replaySource(dir: string, limit?: number) {
+export async function replaySource(dir: string, limit?: number, frame?: (line: string) => void) {
   const manifest: unknown = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
   if (!objectRow(manifest) || manifest.schema !== "noopolis.headless-run.v1" || typeof manifest.seed !== "string"
     || typeof manifest.simSecondsPerTick !== "number" || typeof manifest.ticks !== "number" || !objectRow(manifest.model)
     || manifest.model.source !== "endpoint" || manifest.model.actionFormat !== "schema-v1" || typeof manifest.model.model !== "string")
     throw Error("Replay needs a sealed headless recording of structured endpoint decisions.");
   const key = matchedKey(manifest), ticks = limit ?? manifest.ticks, step = manifest.simSecondsPerTick;
-  const { worldEvents } = await readObservations(dir, manifest, ticks * step);
+  const { worldEvents } = await readObservations(dir, manifest, ticks * step, frame);
   const temperature = manifest.model.actionTemperature;
   return { dir, key, ticks, step, worldEvents, seed: manifest.seed, model: manifest.model.model,
     temperature: typeof temperature === "number" ? temperature : undefined, complete: ticks === manifest.ticks };

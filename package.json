@@ -26,6 +26,7 @@
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "eval:decisions": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-decisions.ts",
+    "eval:compare": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-compare.ts",
     "eval:observe": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-observe.ts",
     "eval:replay": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-replay.ts",
     "eval:timeline": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-timeline.ts",
