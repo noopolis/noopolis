@@ -147,6 +147,11 @@ it("draws a rider's bicycle past forty metres as one light mesh of the same size
     const seen = reach([{ v: near.frame.vertices, x: 0, y: 0 }, ...wheels]), light = reach([{ v: far.frame.vertices, x: 0, y: 0 }]);
     light.forEach((n, i) => expect(Math.abs(n - seen[i]!), `side ${i} at ${height}`).toBeLessThan(.045));
     expect(far.frame.triangleIndices!.length / 3).toBeLessThan(450);
+    for (const level of [0, 1, 2]) {
+      const bike = make(height, level), rest = [...vehicleParts(bike.frame)!.wheels.map(({ mesh }) => mesh), bike.turning!.cranks, ...bike.turning!.pedals];
+      expect(bike.frame.shade, "the light one casts its shadow").toBe(far.frame);
+      expect(rest.map(({ shade }) => shade)).toEqual(rest.map(() => null));
+    }
     const inks = (v: readonly number[], k: number) => v.filter((_, i) => i % 6 === k);
     expect(Math.min(...inks(far.frame.vertices, 3))).toBeLessThan(-1); // painted as its rider's
     expect(Math.min(...inks(far.frame.vertices, 5).filter((b) => b > -4.5))).toBeLessThan(-2.5); // the rear lamp glows

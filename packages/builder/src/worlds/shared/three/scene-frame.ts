@@ -42,6 +42,8 @@ export interface BodyInstance {
   normals?: Float32Array | undefined;
   surface?: Float32Array | undefined;
   triangleIndices?: Uint16Array | Uint32Array | undefined;
+  // What casts its shadow in its place (city-mesh.ts); null casts none.
+  shade?: Vertices | null | undefined;
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;
   pose?: Float32Array | undefined;

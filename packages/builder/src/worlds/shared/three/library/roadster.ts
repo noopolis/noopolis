@@ -87,7 +87,7 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
   return mesh;
 }
 
-function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMesh): (height: number) => Roadster {
+function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMesh, light: (drop: number) => CityMesh): (height: number) => Roadster {
   const origin = (key: string) => scene.getObjectByName(key)!.getWorldPosition(new Vector3());
   const wheels = ["wheel_front", "wheel_rear"].map(key => {
     const centre = origin(key), mesh = assemble(groups.get(key)!, centre, scale);
@@ -100,8 +100,11 @@ function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMe
     pivot.z += side ? .15 : -.15;
     return assemble(groups.get(key)!, pivot, 1);
   });
+  // The shadow of the whole is the light one's.
+  for (const part of [...wheels.map(({ mesh }) => mesh), cranks, ...pedals]) part.shade = null;
   return sized((drop) => {
     const frame = assemble(groups.get("frame")!, new Vector3(), scale, drop);
+    frame.shade = light(drop);
     attachVehicleWheels(frame, wheels);
     return { frame, crate, turning: { cranks, pedals } };
   });
@@ -139,7 +142,13 @@ export async function loadRoadster(): Promise<(height: number, level?: number) =
     groups[level]!.get(node?.name ?? "frame")!.push(child as Piece);
   });
   const crate = assemble(groups[0]!.get("crate")!, new Vector3(), scale);
-  const light = farCrate();
-  const levels = [...groups.map(group => buildLevel(scene, group, crate)), sized(drop => ({ frame: farRoadster(p => fit(p, drop)), crate: light }))];
+  const lights = new Map<number, CityMesh>(), light = (drop: number): CityMesh => {
+    const known = lights.get(drop) ?? farRoadster(p => fit(p, drop));
+    lights.set(drop, known);
+    return known;
+  };
+  crate.shade = farCrate();
+  const far = sized(drop => ({ frame: light(drop), crate: crate.shade! }));
+  const levels = [...groups.map(group => buildLevel(scene, group, crate, light)), far];
   return (height, level = 0) => levels[level]!(height);
 }

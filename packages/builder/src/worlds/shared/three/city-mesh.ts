@@ -39,6 +39,8 @@ export interface CityMesh extends CitySolids {
   surfaceData?: Float32Array;
   // Instanced assets may share vertices between triangles. Baked scene spans remain unindexed.
   triangleIndices?: Uint16Array | Uint32Array;
+  // A lighter model that casts the shadow in this one's place, or null where another part's holds it already.
+  shade?: CityMesh | null;
   // How a person look's model is skinned to its skeleton (body-skeleton.ts), for a body posed at rest.
   skin?: MeshSkin;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.

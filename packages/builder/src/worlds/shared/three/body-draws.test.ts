@@ -27,6 +27,22 @@ describe("body draws", () => {
   });
 });
 
+test("a lighter model casts the shadows of a shape from the very same instances, and goes with it", () => {
+  const draws = new BodyDraws(), shade = new Float32Array(6 * 3);
+  draws.begin();
+  const [near, wheel, plain] = draws.draw([body({ shade }), body({ shade }), body({ shape: new Float32Array(18), shade: null }), body({ shape: new Float32Array(18) })]);
+  const light = near!.userData["shade"] as typeof near;
+  assert.equal(light!.instanceCount, 2);
+  assert.equal(light!.getAttribute("position").array, shade);
+  for (const name of ["itemAtScale", "itemTurnStep", "itemDeformation", "itemGait", "itemIdle", "itemRoom"]) assert.equal(light!.getAttribute(name), near!.getAttribute(name), name);
+  assert.equal(wheel!.userData["shade"], null, "its shadow is in another part's");
+  assert.equal(plain!.userData["shade"], undefined, "casts its own");
+  let gone = false;
+  light!.addEventListener("dispose", () => { gone = true; });
+  draws.end(); draws.dispose();
+  assert.ok(gone);
+});
+
 test("a body shape out of view keeps its geometry a while, so coming back uploads nothing again", () => {
   const draws = new BodyDraws();
   const frame = (bodies: BodyInstance[]) => { draws.begin(); const drawn = draws.draw(bodies); draws.end(); return drawn; };
