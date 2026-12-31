@@ -66,3 +66,12 @@ test("only pass the designated loopback request through and do not let a bad con
   }
   expect(sent).toBe(0);
 });
+
+test("a listed plan in the live observer never includes names, device contents or raw speech", async () => {
+  const api = observeChoices(8912, "local", ok);
+  const text = "I'll make coffee, Ben, while the private letter dries.";
+  await api.send(url, request("anne", "pencil"));
+  const result = api.report([{ ...a, kind: "say", text, line: "x" }, { ...a, params: { text } }], "seed", 1, 6, true);
+  expect(result.offers?.windows).toMatchObject([{ command: 1, activity: "make coffee", fullWindow: false, laterTicks: 0 }]);
+  expect(JSON.stringify(result)).not.toMatch(/private|letter|anne|ben|purse/iu);
+});

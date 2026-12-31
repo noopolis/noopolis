@@ -15,7 +15,9 @@ export function planWording(words: string) {
     const deferred = /\b(?:after|once|later|tomorrow|tonight|this afternoon|this evening|when|if|as soon as|until|in (?:a|an|a few|\d+) (?:bit|min|minute|sec|second|hour)s?)\b/u.test(clause);
     const action = tail.split(/[,—]|\s+(?:and|but) (?:i|we|you|he|she|they)\b/u)[0] ?? "";
     const immediate = /\b(?:(?<!for |by |until )now(?! that\b)|right away|immediately|right this (?:second|minute))\b/u.test(action);
-    const activity = namedWork(tail.replace(/^(?:go (?:and )?|(?:right )?now )/u, "")) ?? null;
+    const intent = tail.replace(/^(?:go (?:and )?|(?:right )?now )/u, "");
+    const window = /^(?:take a (?:quick )?)?look out(?: of)? (?:the |my )?window\b/u.test(intent);
+    const activity = window ? "look outside" : namedWork(intent) ?? null;
     return { activity, when: deferred ? "deferred" : immediate ? "immediate" : "unspecified" };
   }
 }
@@ -45,10 +47,25 @@ export function planStarts(trace: BehaviorTrace) {
       afterSec: s.t - earlier, matches: !phrase.activity ? null : matching(s) } : null;
     const later = starts.filter(eligible);
     const first = event(later.find(s => s.agent === agent));
-    const related = event(later.find(s => s.agent === agent && matching(s)));
+    const own = later.filter(s => s.agent === agent && matching(s));
+    const related = event(own[0]);
+    // Only a unique task lifecycle for the speaker can establish an outcome.
+    // The same activity can start again after a change of plans.
+    const terminals = own.flatMap(s => {
+      if (!s.taskId) return [];
+      const same = trace.tasks?.filter(t => t.taskId === s.taskId && t.agent === agent) ?? [];
+      const [start, stop] = same;
+      if (same.length !== 2 || start !== s || !stop || stop.kind === "start" || stop.seq <= s.seq
+        || (s.recordedTick !== undefined && stop.recordedTick !== undefined && stop.recordedTick < s.recordedTick)
+        || stop.t < s.t || !eligible(stop) || (stop.action && stop.action !== s.action)) return [];
+      return [stop];
+    });
+    const completions = terminals.filter(e => e.kind === "completed").length;
+    const interruptions = terminals.length - completions;
     const other = event(later.find(s => place && s.place === place && s.agent !== agent && matching(s)));
     const nextWake = trace.sense.find(w => w.agent === agent && eligible(w));
     return [{ agent, clock, earlier, t: Math.max(earlier, first?.t ?? 0, related?.t ?? 0, other?.t ?? 0),
+      starts: own.length, completions, interruptions, unresolved: own.length - terminals.length,
       line: line.line ?? null, ...phrase, fullWindow: end > earlier + 300, observedAfterSec: Math.max(0, until - earlier), current: event(current ?? undefined),
       first, related, other, nextWakeSec: nextWake ? nextWake.t - earlier : null }];
   });

@@ -12,7 +12,7 @@ const values = (v: unknown): string[] => {
 export function listedChoices(schema: unknown) {
   if (!object(schema) || !Array.isArray(schema.anyOf) || !schema.anyOf.length) return null;
   const actions = new Set<string>(), destinations = new Set<string>(), take = new Set<string>();
-  let openTake = false, openPhone = false, openContacts = false;
+  let openTake = false, openPhone = false, openContacts = false, openUse = false;
   const contacts = new Set<string>();
   const byThing = new Map<string, Set<string>>();
   for (const variant of schema.anyOf as unknown[]) {
@@ -22,6 +22,7 @@ export function listedChoices(schema: unknown) {
     if (verbs.length !== 1 || !object(args) || !object(args.properties)) return null;
     if (verbs[0] === "use") {
       const things = values(args.properties.thing);
+      if (!values(args.properties.action).length) openUse = true;
       if (things.includes("phone") && (things.length !== 1 || !values(args.properties.action).length)) openPhone = true;
       for (const action of values(args.properties.action)) {
         actions.add(action);
@@ -43,7 +44,7 @@ export function listedChoices(schema: unknown) {
     }
     if (verbs[0] === "go") for (const place of values(args.properties.to)) destinations.add(place);
   }
-  return { actions, destinations, take, byThing, openTake, contacts, openContacts, openPhone };
+  return { actions, destinations, take, byThing, openTake, contacts, openContacts, openPhone, openUse };
 }
 
 export type Choice = Command & { menu: ReturnType<typeof listedChoices> };
@@ -98,27 +99,46 @@ export function menuNote(menu: Choice["menu"]) {
 export function decisionOffers(events: readonly Record<string, unknown>[], step: number, ticks: number, choices: Choice[], destination?: string) {
   const trace = buildBehaviorTrace({ worldEvents: events, simSecondsPerTick: step, durationSec: step * ticks });
   const plans = auditBehavior(trace).review.planStarts;
-  const positions = new Map<string, number | null>();
+  const positions = new Map<string, Record<string, unknown> | null>();
   for (const e of events) if (e.kind === "say" && typeof e.tick === "number" && typeof e.line === "string" && e.line)
-    positions.set(e.line, positions.has(e.line) ? null : e.tick);
-  const rows = [];
+    positions.set(e.line, positions.has(e.line) ? null : e);
+  const rows = [], windows = [];
   let unmapped = 0, unlinked = 0;
   for (const p of plans) {
     if (!p.activity) { unmapped++; continue; }
-    const tick = p.line ? positions.get(p.line) : null;
-    const local = choices.filter(c => c.tick === tick && c.agent === p.agent && c.action.name === "say" && !c.action.arguments.on);
+    const line = p.line ? positions.get(p.line) : null;
+    const tick = line?.tick, text = line?.text;
+    const same = events.filter(e => e.kind === "say" && e.agent === p.agent && e.tick === tick && e.text === text);
+    const local = choices.filter(c => c.tick === tick && c.agent === p.agent && c.action.name === "say"
+      && !c.action.arguments.on && c.action.arguments.text === text);
     const [first] = local;
-    if (!first || local.length !== 1) { unlinked++; continue; }
-    const next = choices.find(c => c.agent === p.agent && c.tick > first.tick);
-    const listed = (choice: Choice) => choice.menu?.actions.has(p.activity ?? "") ?? null;
+    if (!first || local.length !== 1 || same.length !== 1 || line?.agent !== p.agent || typeof text !== "string") { unlinked++; continue; }
+    const activity = p.activity;
+    const listed = (c: Choice) => c.menu?.actions.has(activity) ? true : !c.menu || c.menu.openUse ? null : false;
+    const chose = (c: Choice) => c.action.name === "use" && c.action.arguments.action === activity;
+    const delay = (c: Choice) => (c.tick - first.tick) * step;
+    const later = choices.filter(c => c.agent === p.agent && c.tick > first.tick && c.tick < ticks);
+    const [next] = later;
+    // Stop at the first matching start. In its tick retain only the command for
+    // that action, so menus refreshed after it cannot imply an earlier choice.
+    const candidates = later.filter(c => delay(c) <= 300 && (!p.related || delay(c) < p.related.afterSec
+      || (delay(c) === p.related.afterSec && chose(c))));
+    const countTicks = (rows: Choice[]) => new Set(rows.map(c => c.tick)).size;
+    const offered = candidates.filter(listed), chosen = candidates.find(chose);
+    windows.push({ command: first.index + 1, activity, when: p.when, fullWindow: p.fullWindow,
+      observedAfterSec: p.observedAfterSec, laterTicks: countTicks(candidates), listedTicks: countTicks(offered),
+      missingMenus: candidates.filter(c => listed(c) === null).length,
+      firstListedSec: offered[0] ? delay(offered[0]) : null, firstChosenSec: chosen ? delay(chosen) : null,
+      firstStartSec: p.related?.afterSec ?? null, starts: p.starts, completions: p.completions,
+      interruptions: p.interruptions, unresolved: p.unresolved });
     rows.push({ command: first.index + 1, activity: p.activity, when: p.when, listed: listed(first),
       next: next ? { command: next.index + 1, afterSec: (next.tick - first.tick) * step, listed: listed(next),
-        choseAction: next.action.name === "use" && next.action.arguments.action === p.activity,
+        choseAction: chose(next),
         ...(destination && { routeListed: next.menu?.destinations.has(destination) ?? null,
           choseRoute: next.action.name === "go" && next.action.arguments.to === destination }) } : null });
   }
   const later = rows.flatMap(r => r.next ? [r.next] : []);
   return { possiblePlans: plans.length, unmapped, unlinked, linked: rows.length,
     listed: rows.filter(r => r.listed).length, next: later.length, nextListed: later.filter(r => r.listed).length,
-    nextChose: later.filter(r => r.choseAction).length, rows };
+    nextChose: later.filter(r => r.choseAction).length, rows, windows };
 }

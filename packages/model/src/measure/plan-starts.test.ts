@@ -37,3 +37,21 @@ it("requires the last eligible tick to have been recorded", () => {
   expect(inspect(601)).toMatchObject({ immediateNextTask: 0, immediateCutShort: 0 });
   expect(inspect(601, true)).toMatchObject({ immediateNextTask: 1, immediateCutShort: 0 });
 });
+
+it("checks starts and outcomes separately and shows a quiet cut-off", () => {
+  const window = { ...say, text: "I'm going to take a quick look out the window," };
+  const look = { ...work, room: "living room", thing: "window", action: "look outside", durationSec: 30 };
+  const finish = { ...look, tick: 85, kind: "task_end", status: "completed" };
+  const interrupted = { ...finish, tick: 62, status: "interrupted" };
+  expect(observe(window, look, finish)).toMatchObject({ activity: "look outside", starts: 1, completions: 1, interruptions: 0, unresolved: 0 });
+  expect(observe(window, look, interrupted, { ...look, tick: 69, taskId: "x" }, { ...finish, tick: 99, taskId: "x" }))
+    .toMatchObject({ starts: 2, completions: 1, interruptions: 1, unresolved: 0 });
+  for (const changes of [{ agent: "bea" }, { taskId: "" }, { tick: 351 }, { tick: 52 }])
+    expect(observe(window, look, { ...finish, ...changes })).toMatchObject({ starts: 1, completions: 0, unresolved: 1 });
+  expect(observe(window, look, interrupted, finish)).toMatchObject({ starts: 1, completions: 0, unresolved: 1 });
+  for (const words of ["I'll open the window.", "I'll look outside the box.", "I'll look out for you."])
+    expect(planWording(words)?.activity).toBeNull();
+  const t = observerTimeline(trace({ ...window, tick: 390 }));
+  expect(t.pairs.some(p => p.label.includes("look outside") && p.label.includes("cut short"))).toBe(true);
+  expect(t.summary.continuity.plans).toMatchObject({ mapped: 1, started: 0, completed: 0, cutShortWithoutStart: 1 });
+});

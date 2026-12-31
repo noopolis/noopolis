@@ -101,9 +101,11 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + (i.again ? " · repeated after " + i.again.afterSec + "s" + (i.again.beforeResult ? " before any linked result" : "") : "")
       + (i.pickup || i.selection || i.purchase ? "" : " · no linked receipt or selection")
       + (r.fullWindow ? "" : " · cut short at " + r.observedAfterSec + "s")))),
-    ...review.planStarts.filter(r => r.first || r.other).map(r => pair(r,
+    ...review.planStarts.filter(r => r.first || r.other || r.activity).map(r => pair(r,
       r.agent + " · " + r.when + " wording" + (r.activity ? " · " + r.activity : " · task mapping unknown")
       + (r.first ? " · next task " + r.first.label + " after " + r.first.afterSec + "s" : "")
+      + (r.activity ? " · matching starts " + r.starts + " · completed " + r.completions + " · interrupted " + r.interruptions
+        + (r.unresolved ? " · unknown outcome " + r.unresolved : "") + (r.fullWindow ? "" : " · cut short at " + r.observedAfterSec + "s") : "")
       + (r.other ? " · " + r.other.agent + " started " + r.other.label + " at " + r.other.clock : ""))),
   ];
 }

@@ -30,6 +30,8 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  /** Original tick, before the observer normalizes a restarted clock. */
+  recordedTick?: number;
   action?: string;
   prop?: string;
   ingredient?: string;

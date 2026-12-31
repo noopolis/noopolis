@@ -66,6 +66,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
     ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
     ...(ev.expectsUnpack === true && { expectsUnpack: true }),
+    ...(typeof ev.tick === "number" && Number.isSafeInteger(ev.tick) && { recordedTick: ev.tick }),
     ...at, ...(action && { action }), ...(prop && { prop }), label: [action, prop].filter(Boolean).join(" "), taskId: str(ev.taskId),
     kind: ev.status === "completed" || ev.status === "interrupted" ? ev.status : "start",
     ...(typeof duration === "number" && Number.isFinite(duration) && duration > 0 && { durationSec: duration }),

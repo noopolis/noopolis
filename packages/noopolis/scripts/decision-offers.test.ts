@@ -27,6 +27,8 @@ test("do not turn unmapped language or absent evidence into a declined opportuni
   for (const choices of [[], [first, first], [{ ...first, action: { name: "say", arguments: { on: "phone" } } }]])
     expect(decisionOffers([see], 1, 4, choices)).toMatchObject({ unlinked: 1, linked: 0 });
   expect(decisionOffers([see, { ...see, tick: 2 }], 1, 4, [first]).linked).toBe(0);
+  expect(decisionOffers([see, { ...see, line: "duplicate" }], 1, 4, [first]).linked).toBe(0);
+  expect(decisionOffers([see], 1, 4, [{ ...first, action: { name: "say", arguments: { text: "Different" } } }]).linked).toBe(0);
 });
 
 test("a schema pattern, a public place name and a field with the wrong verb are not explicit use actions", () => {
@@ -83,4 +85,21 @@ test("a free form phone option prevents inferring a closed list from a second al
     const entry = { menu: listedChoices({ anyOf: [say, use, extra] }) };
     expect(transferCoverage([entry])).toMatchObject({ comparable: 0, limited: 0, unverified: 1 });
   }
+});
+
+test("follow a named activity across later menus and count several rounds at one tick only once", () => {
+  const speech = { ...see, text: "I'm going to make some coffee." };
+  const say = { ...first, action: { name: "say", arguments: { text: speech.text } }, menu: listedChoices({ anyOf: [move] }) };
+  const offered = { ...next, index: 8, tick: 6, menu: first.menu };
+  const chose = { ...offered, index: 10, tick: 8, action: { name: "use", arguments: { action: "make coffee" } } };
+  const work = { kind: "used", tick: 8, agent: "a", action: "make coffee", thing: "kettle", room: "kitchen", taskId: "c", durationSec: 75 };
+  const events = [speech, work, { ...work, kind: "task_end", status: "completed", tick: 83 }];
+  const options = [say, { ...offered, tick: 1 }, { ...offered, tick: 2, agent: "b" }, { ...next, menu: say.menu }, offered,
+    { ...offered, index: 9 }, chose, { ...offered, tick: 302 }];
+  const result = decisionOffers(events, 1, 400, options);
+  expect(result.windows).toMatchObject([{ command: 4, activity: "make coffee", when: "unspecified", fullWindow: true,
+    laterTicks: 3, listedTicks: 2, firstListedSec: 5, firstChosenSec: 7, starts: 1, completions: 1, interruptions: 0 }]);
+  const noWork = decisionOffers([speech], 1, 7, [say, { ...next, menu: null }, offered, chose]);
+  expect(noWork.windows).toMatchObject([{ laterTicks: 2, listedTicks: 1, missingMenus: 1, firstChosenSec: null, fullWindow: false, starts: 0 }]);
+  expect(JSON.stringify(noWork.windows)).not.toContain(speech.text);
 });
