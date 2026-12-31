@@ -127,3 +127,64 @@ it("keeps the observed lead when the two walkers agreed to leave together", () =
   where["lucia"] = { moving: true, to: "dia-market", nearby: [unclassified] };
   expect(world.passingNear("lucia")).toEqual([unclassified]);
 });
+
+it("distinguishes a nearby listener from a named listener even if they walk side by side", () => {
+  const { world, where, step, rosa } = walkers();
+  world.speak("lucia", "I left the list at home.", "normal");
+  step(8);
+  expect(rosa.heard.at(-1)).toMatchObject({ band: "clear", called: false });
+  const entry = { relation: "together" as const, where: "street", distanceM: 1 };
+  where.lucia = { moving: true, to: "dia-market", nearby: ["nico", "rosa"].map(id => ({ ...entry, id })) };
+  for (const id of ["nico", "rosa"]) where[id] = { moving: true, to: "dia-market", nearby: [{ ...entry, id: "lucia" }] };
+  world.speak("lucia", "Rosa, where is the list?", "normal");
+  step(16);
+  expect(rosa.heard.at(-1)).toMatchObject({ band: "clear", called: true });
+  expect(world.of("nico").heard.at(-1)).toMatchObject({ band: "clear", called: false });
+  world.speak("lucia", "Hello, Nico and Rosa!", "normal", "nico");
+  step(22);
+  for (const id of ["nico", "rosa"]) expect(world.of(id).heard.at(-1)).toMatchObject({ band: "clear", called: true });
+});
+
+it("does not turn a name beyond a departing walker's last word into a call", () => {
+  const { world, frame, step, rosa } = walkers();
+  world.speak("lucia", "I was thinking about the lunch we planned for our neighbours, Rosa?", "normal");
+  frame();
+  step(1);
+  expect(rosa.heard.at(-1)).toMatchObject({ band: "partial", called: false });
+  expect(rosa.heard.at(-1)?.text).not.toContain("Rosa");
+});
+
+it("can hear an unnamed question without being singled out as a passerby", () => {
+  const { world, step, where, rosa } = walkers();
+  where.lucia = { moving: true, to: "dia-market", nearby: [{ id: "rosa", where: "street", relation: "passing", distanceM: 1 }] };
+  world.speak("lucia", "Did you bring the list?", "normal");
+  step(6);
+  expect(rosa.heard.at(-1)).toMatchObject({ called: false, band: "clear" });
+});
+
+it("lets a walking conversation lapse and keeps an unfinished question from starting one", () => {
+  const { world, step, where, rosa, lucia } = walkers();
+  for (const [id, other] of [["lucia", "rosa"], ["rosa", "lucia"]] as const) {
+    where[id] = { moving: true, to: "dia-market", nearby: [{ id: other, where: "street", relation: "together", distanceM: 1 }] };
+  }
+  world.speak("lucia", "Did you bring the list?", "normal");
+  world.speak("rosa", "I'll check the door.", "normal");
+  step(6);
+  expect(rosa.heard.at(-1)).toMatchObject({ called: true });
+  expect(lucia.heard.at(-1)).toMatchObject({ called: false });
+  step(50);
+  world.speak("rosa", "I left the lights on.", "normal");
+  step(57);
+  expect(lucia.heard.at(-1)).toMatchObject({ called: false });
+});
+
+it("keeps a quoted question and an indirect report as ambient speech", () => {
+  const { world, step, where, rosa } = walkers();
+  where.lucia = { moving: true, to: "dia-market", nearby: [{ id: "rosa", where: "street", relation: "behind", distanceM: 1 }] };
+  world.speak("lucia", "He said “Did you see Rosa?”", "normal");
+  step(5);
+  expect(rosa.heard.at(-1)).toMatchObject({ called: false, band: "clear" });
+  world.speak("lucia", "I was with you. Where is my wallet?", "normal");
+  step(11);
+  expect(rosa.heard.at(-1)).toMatchObject({ called: false });
+});

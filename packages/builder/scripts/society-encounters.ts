@@ -4,7 +4,8 @@ import { bodyHearing, type Earshot, type Volume, type WakePerson } from "@noopol
 import type { AgentMindSpec, EncounterRelation, NearbyEncounter, WorldView } from "./society-bodies.ts";
 import { clockSec } from "./society-walking-party.ts";
 import { speechTiming } from "./society-wake-policy.ts";
-import { placedVoice, type HeardDetail, type SpeechDelivery } from "./society-speech-delivery.ts";
+import { callsByName, questionForCompanion } from "./society-spoken-address.ts";
+import { directedDeliveries, placedVoice, type Delivery, type HeardDetail, type SpeechDelivery } from "./society-speech-delivery.ts";
 import type { AgentState } from "./society-world-types.ts";
 
 export type { EncounterRelation, NearbyEncounter } from "./society-bodies.ts";
@@ -179,7 +180,9 @@ export function speakPassing(args: {
   const own = state.get(speaker)?.said;
   if (own) { own.push({ untilSec, line: lineId, minute: view.minute, place: placeKey, text, ...(to && state.has(to) && { addressed: nameOf(to) }) }); if (own.length > 120) own.splice(0, own.length - 120); }
   const heardBy: string[] = [];
-  const heardDetails: HeardDetail[] = [];
+  const deliveries: Delivery[] = [];
+  const prior = state.get(speaker)?.heard.at(-1);
+  const now = clockSec(view);
   for (const entry of nearby) {
     const listener = state.get(entry.id);
     if (!listener || view.where(entry.id).sleeping) continue;
@@ -192,10 +195,18 @@ export function speakPassing(args: {
     );
     if (!voice) continue;
     const { got } = voice;
-    const handle = handles.get(entry.id) ?? "";
-    const called = got.band !== "gist" && (to ? to === entry.id : walksWith(entry)
-      || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1);
-    const detail = speech.receive({ id: entry.id, listener, voiceOnly: spec?.senses?.body === "dog",
+    // Encounter distance determines audibility. A companion or the only
+    // passerby may hear a remark intended for somebody else.
+    // An exchange between two walkers can continue without repeating
+    // names. The previous turn must actually have reached this speaker.
+    const pair = nearby.length === 1 && walksWith(entry);
+    const replying = pair && prior?.called && prior.place === placeKey && prior.band === "clear"
+      && prior.untilSec !== undefined && now >= prior.untilSec && now - prior.untilSec <= 20
+      && listener.said.at(-1)?.line === prior.line;
+    const calls = (words: string) => callsByName(words, nameOf(entry.id), handles.get(entry.id), entry.id, specs.get(speaker)?.parents)
+      || !!replying || (pair && questionForCompanion(words));
+    const called = got.band !== "gist" && (to ? to === entry.id : calls(got.text));
+    deliveries.push({ id: entry.id, listener, voiceOnly: spec?.senses?.body === "dog", ...(!to && called && { calledByWords: calls }),
       inRange: () => {
         const a = view.where(speaker), b = view.where(entry.id);
         if (!a.moving || !b.moving || a.sleeping || b.sleeping || a.riding || b.riding) return false;
@@ -204,9 +215,10 @@ export function speakPassing(args: {
       },
       line: { ...got, startedSec: untilSec - estimatedSpeechSec, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel },
       why: got.band === "gist" ? undefined : !called ? "heard" : got.text.includes("?") ? "called?" : "called",
-      ambient: !called }, !!to);
+      ambient: !called });
     heardBy.push(entry.id);
-    heardDetails.push(detail);
   }
+  const addressed = !!to || deliveries.some(d => d.line.called);
+  const heardDetails = directedDeliveries(deliveries, to, nameOf).map(d => speech.receive(d, addressed));
   return { heardBy, heardDetails, whereLabel };
 }

@@ -111,3 +111,15 @@ it("recognizes accents, avoids ambiguous names and does not summon a listed part
     expect(alsoAddressed(line, target, names)).toBe(false);
   expect(alsoAddressed("How are you, Julian?", target, [...names, "Julian Ibarra"])).toBe(false);
 });
+
+it("keeps a joint greeting audible to the second listener without turning quoted names into calls", () => {
+  const { world, wakes } = setup();
+  world.speak("lucia", "Good morning, Diego and Alma!", "normal", "diego");
+  expect(wakes.toSorted()).toEqual(["alma:called", "diego:called"]);
+  const names = ["Diego Ruiz", "Alma Ruiz"];
+  expect(alsoAddressed("Hello Alma and Diego!", "Alma Ruiz", names)).toBe(true);
+  expect(alsoAddressed("Hola Alma y Diego!", "Diego Ruiz", names)).toBe(true);
+  expect(alsoAddressed("Hello Alma and Diego!", "Alma Ruiz", [...names, "Alma Polo"])).toBe(false);
+  for (const words of ["I heard “Hello, Alma!”", "I saw Diego and Alma.", "She said «Diego, Alma!»"])
+    expect(alsoAddressed(words, "Alma Ruiz", names), words).toBe(false);
+});

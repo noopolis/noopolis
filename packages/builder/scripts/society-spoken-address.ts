@@ -1,6 +1,17 @@
 import type { ParentContact } from "@noopolis/model";
 
 const fold = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+// A listener can leave mid-quote, before the closing punctuation.
+export const addressWords = (words: string) =>
+  fold(words).replace(/“[^”]*(?:”|$)|"[^"]*(?:"|$)|«[^»]*(?:»|$)|‘[^’]*(?:’|$)/gu, " ");
+
+export function questionForCompanion(words: string): boolean {
+  for (const sentence of addressWords(words).matchAll(/([^.!?]*)([.!?]|$)/gu)) {
+    if (sentence[2] === "?" && /\b(?:you|your|vos|tu|usted)\b/u.test(sentence[1] ?? "")) return true;
+  }
+  return false;
+}
+
 const family = {
   mother: ["mother", "mom", "mum", "mama", "mommy", "madre"],
   father: ["father", "dad", "papa", "daddy", "padre"],
@@ -11,6 +22,16 @@ const family = {
 // "my great idea for Ana" do not pick a recipient.
 const salutation = /(?:^|[.!?,—¡¿]\s*)(?:hey|hello|hi|good (?:morning|evening|night)|morning|thank you|thanks|okay|ok|sure(?: thing)?|alright|all right|yes|no|please|great(?: idea)?|got it|gotcha|sounds good|fine|right|of course|perfect|hola|gracias|dale|bueno|si|claro|listo)$/u;
 const relative = (word: string) => [...family.mother, ...family.father].includes(word);
+
+/** Check just the greeting in the words available to a particular listener.
+ * "Alice and Kim are in the kitchen" alone gives neither person a call. */
+export function greetsPair(plain: string, firstName: string): boolean {
+  for (const start of plain.split(/[.!?¡¿—]/u)) {
+    const pair = /^(?:hi|hey|hello|morning|good (?:morning|evening|night)|hola|buen(?:os)? dias?)[,\s]+@?(\p{L}{2,})\s+(?:and|y)\s+@?(\p{L}{2,})(?=\s*[:,]|$)/u.exec(start.trim());
+    if (pair && (pair[1] === firstName || pair[2] === firstName)) return true;
+  }
+  return false;
+}
 
 function jointCall(lead: string, tail: string) {
   // Only pair family titles used together as a greeting. A sentence
@@ -32,7 +53,8 @@ export function callsByName(text: string, name: string, handle: string | undefin
   if (first && first.length >= 2) names.add(first);
   const title = parents?.find(p => p.id === listener)?.title;
   if (title && parents?.filter(p => p.title === title).length === 1) for (const term of family[title]) names.add(term);
-  const plain = fold(text).replace(/“[^”]*”|"[^"]*"|«[^»]*»/gu, " ");
+  const plain = addressWords(text);
+  if (first && greetsPair(plain, first)) return true;
   for (const m of plain.matchAll(/@?[\p{L}\p{N}_'-]+(?:’[\p{L}\p{N}]+)?/gu)) {
     const word = m[0];
     const before = plain.slice(0, m.index);

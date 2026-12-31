@@ -1,5 +1,6 @@
 import { bandOf, hear, mergedGist, reachOf, spotDistance, type Earshot, type Listener, type Utterance } from "@noopolis/model";
 import type { WorldView } from "./society-bodies.ts";
+import { addressWords, greetsPair } from "./society-spoken-address.ts";
 import { clockSec } from "./society-walking-party.ts";
 import type { AgentState, HeardLine } from "./society-world-types.ts";
 
@@ -52,7 +53,8 @@ const firstName = (name: string) => (name.trim().split(/\s/u)[0] ?? "").normaliz
 export function alsoAddressed(words: string, listener: string, names: readonly string[]) {
   const target = firstName(listener);
   if (!/^\p{L}{3,}$/u.test(target) || names.filter(n => firstName(n) === target).length !== 1) return false;
-  const text = words.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  const text = addressWords(words);
+  if (greetsPair(text, target)) return true;
   for (const m of text.matchAll(/(?:^|[.!?,—]\s*)(\p{L}+)(?=\s*[,!?—.]|$)/gu)) {
     if (m[1] !== target) continue;
     const tail = text.slice(m.index + m[0].length);

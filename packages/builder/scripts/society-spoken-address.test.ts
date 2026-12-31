@@ -9,7 +9,7 @@ it("accepts direct names, not possessives, email, quoted addresses or reports", 
   for (const text of ["Ana, please help.", "Thanks Ana!", "¿Ana?", "Ana can you help?", "Here, Ana.", "@a-ruiz Can you help?"])
     expect(called(text), text).toBe(true);
   for (const text of ["Ana is there.", "Have you seen Ana?", "Ana's bag.", "Ana’s bag.", "I think Ana, Bea or Lee.",
-    "I said “Ana, hi!”", "email@a-ruiz", "@a-ruiz-2", "Ana... is here", "I'm going to help Ana with the bag."])
+    "I said “Ana, hi!”", "She said ‘Hi, Ana!’", "He said “Hello, Ana, ...", "email@a-ruiz", "@a-ruiz-2", "Ana... is here", "I'm going to help Ana with the bag."])
     expect(called(text), text).toBe(false);
 });
 
@@ -74,4 +74,16 @@ it("recognizes a greeting or acknowledgment without turning a report into a call
     for (const id of ["p", "q"]) expect(call(words, id), words).toBe(false);
   for (const words of ["Alright Mina!", "All right Mina.", "Got it Mina!", "Sure thing Mum!", "I'm on it right away Mom.", "Great idea Mina!", "Sounds good Mina."])
     expect(call(words, "p"), words).toBe(true);
+});
+
+it("records a joint greeting for both listeners and leaves references as ordinary speech", () => {
+  for (const words of ["Another day. Good morning, Diego and Alma!", "¡Hola Alma y Diego!"]) {
+    const { world, wakes } = setup();
+    world.speak("lucia", words, "normal");
+    expect(wakes.toSorted()).toEqual(["alma:called", "diego:called"]);
+  }
+  for (const words of ["I saw Diego and Alma.", "She said “Good morning, Diego and Alma!”", "Diego and Alma are here.",
+    "Hello, Diego and Alma’s friends.", "What a good morning Diego and Alma had."]) {
+    for (const name of ["Diego", "Alma"]) expect(callsByName(words, name, undefined, "d"), words).toBe(false);
+  }
 });
