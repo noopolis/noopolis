@@ -84,9 +84,20 @@ def cab(m, scratch, level, tow):
             edge=[p for p in poly if abs(p[0]-cut)<.00001]
             if len(edge)==2:
                 m.face(white if tow else coal,[*edge,(cut,1.24,0)])
+                if tow and m.near:
+                    m.face(coal,[(cut+.004,y,z) for _,y,z in edge]+[(cut+.004,1.24,0)])
     if m.near:
         m.seats=[[along(1.039),1.037*scale,hand*.444*scale,2.044*scale,.507*scale] for hand in (-1,1)]
-    lightbar(m,along(.97),2.339*scale,1.48,coal if tow else steel)
+    # The roof drops 12 cm under each foot. Follow that slope, with a
+    # horizontal top to the mounts and clearance under the rear of the bar.
+    roof=2.313 if m.detail else 2.253
+    for side in (-1,1):
+        rings=[]
+        for x,lower in ((.695,2.303),(.784,2.278),(.859,2.247),(.919,2.196)):
+            rings.append([(along(x),h*scale,side*.459+z) for h,z in (
+                (lower+roof-2.313,-.064),(lower+roof-2.313,.064),(roof+.041,.064),(roof+.041,-.064))])
+        m.skin(coal,rings)
+    lightbar(m,along(.807),roof*scale,1.48,coal if tow else steel)
     if tow:
         # The recovery bar projects beyond the bumper. Both eyes carry a hook.
         for hand in (-1,1):

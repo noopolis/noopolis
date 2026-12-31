@@ -146,3 +146,23 @@ it.each(models)("loads fitted %s crew only with an open cab, with headlamps and 
   expect(vertices.some((v,i) => i % 6 === 5 && v === -3.72 && vertices[i-5]! > 1.5 * MODEL_PER_METRE)).toBe(true);
   expect(vertices.some((v,i) => i % 6 === 4 && v === -1 && vertices[i-1] === 1 && vertices[i-4]! < -1.5 * MODEL_PER_METRE)).toBe(true);
 });
+
+it.each(["new-york-ambulance", "flatbed"])("seats both %s light bar mounts on the curved van roof", async name => {
+  pinLook("detailed");
+  await loadVehicleFile("service/" + name + "-close");
+  const asset = vehicleAsset({ name, section: "body", unit: 1, level: "close" }, true)!;
+  const scale = name === "flatbed" ? 1.10 : 1.08;
+  const axle = name === "flatbed" ? 3.27 : 2.054;
+  const v = asset.body.vertices;
+  for (const sign of [-1, 1]) {
+    const feet = [];
+    for (let i = 0; i < v.length; i += 6) {
+      // The forward edge of each black foot reaches the sloping roof below the bar.
+      const station = (v[i]! - axle) / scale + 1.748;
+      if (station > .88 && station < .96 && v[i+2]! * sign > .38 && v[i+2]! * sign < .54
+        && v[i+1]! / scale > 2.15 && v[i+3]! < .22 && v[i+4]! > 0) feet.push(v[i+1]! / scale);
+    }
+    expect(Math.min(...feet)).toBeLessThan(2.222);
+    expect(Math.max(...feet)).toBeGreaterThan(2.31);
+  }
+});
