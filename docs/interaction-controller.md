@@ -189,6 +189,21 @@ An independent pass through 36 archived world logs agreed on all 22 withdrawals 
 
 The shared controller restricts immediate movement and deposits by a giver with an outstanding offer. It still permits speech, setting down a spare quantity and changing plans on the next decision. It cannot make someone accept an offer or guarantee they wake before the giver acts again.
 
+### How much conversation begins in a room assigned by the clock?
+
+The starting position is a scenario assumption. Before 08:30 an awake resident at home with no prior spot starts in the bedroom. From 08:30 the fallback is the living room. At 09:20 all eight household pairs started together in 36 development recordings, including one studio with several zones. The 288 pair observations include repeated scenarios.
+
+The [household check](../packages/model/src/measure/household-presence.ts) follows each pair until the first change of room, separation, sleep, observation gap or cutoff. A return to the same room is a later visit. Count a spoken start for each co-resident listener in the same observed room, excluding the entry and exit ticks. A clear receipt means the listener heard the words. It does not establish attention or a wish to reply. An independent scan of raw frames and hearing events agreed for every recording on durations, visits, lines and clear receipts.
+
+| First minute, 18 runs each | Seconds together from opening | Seconds together later | Clear receipts from opening | Clear receipts later |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen 2.5 3B | 7,539 | 193 | 485 | 10 |
+| Llama 3.2 3B | 5,817 | 885 | 7 | 11 |
+
+Pooling both models would hide how little early speech Llama had. Across the full recordings the respective clear receipts were 1,331 and 396 on Qwen, 33 and 124 on Llama. Settings, run lengths, seeds and builds differ. This is a check on opportunities. It does not measure the causal effect of a room or a model. Keep the comparison scene fixed and report the opening separately.
+
+A separate test at `3bb9bfd39` put Lucía in the bathroom while Alma was in the bedroom with Diego. When he woke, both received a high-priority signal despite the closed room. The sleep bridge now checks the world's visibility rule. It still signals Alma. Speech, alarms and other audible events retain their separate paths.
+
 ## Next check on the integrated engine
 
 Reserve `almagro-local-check-08` for Llama 3.2 3B and `almagro-local-check-09` for Qwen 2.5 3B. None of the earlier runs in this study use these seeds. Freeze a single candidate after the development decisions on timing, speech reminders and empty responses. Compare the entire candidate with V83 (`fbdbfa1b7`), which predates the payment correction, full contact list and city merge. This compares two builds. It cannot isolate a particular change.
