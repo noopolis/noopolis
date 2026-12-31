@@ -1,15 +1,16 @@
 // The full house: how many are drawn with which body, that nobody is lost or doubled, and that people rise in steps.
-import { CompressedTexture, type Camera, type Object3D, type WebGLRenderer } from "three";
+import { CompressedTexture, type Camera, type InstancedBufferGeometry, type Mesh, type Object3D, type WebGLRenderer } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadPeopleFile } from "./files-node.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
-import { CLOSE_PX, houseCrowd, MOST_CLOSE, MOST_NEXT } from "./house-crowd.ts";
+import { FAR_CORNERS, withFar } from "./far-body.ts";
+import { CLOSE_PX, FAR_PX, houseCrowd, MOST_CLOSE, MOST_NEXT } from "./house-crowd.ts";
 import { holding, type Choice } from "./frame.ts";
 import { readNear, readPeople, type PeopleData } from "./pack.ts";
 
 let data: PeopleData;
 const bodies = { toga: 12, palla: 5, dress: 5, belted: 4, work: 3, elder: 4 };
-beforeAll(async () => { data = await readPeople((await loadPeopleFile("romans"))!); });
+beforeAll(async () => { data = withFar(await readPeople((await loadPeopleFile("romans"))!)); });
 afterEach(() => { vi.restoreAllMocks(); });
 afterAll(() => { vi.unstubAllGlobals(); });
 
@@ -59,7 +60,7 @@ describe("a full house", () => {
     expect(held).toBe(true);
     return { crowd, frame, there, again, wait: (ms: number) => { now += ms; } };
   };
-  it("draws everybody once: a fixed number as single figures, all others in three draws", async () => {
+  it("draws everybody once: a fixed number as single figures, all others in four draws", async () => {
     const canvas = {}, house = houseOf(5), { crowd, frame, there } = await drawn(house, canvas), list = frame();
     const of = crowd as unknown as { crowd: { sizes: { count: number }[]; near: { bodies: Map<string, unknown> } }; rows: { count: number }[] }, single = of.crowd.sizes.reduce((n, s) => n + s.count, 0), rest = of.rows.reduce((n, r) => n + r.count, 0);
     expect(single).toBeLessThanOrEqual(MOST_CLOSE); expect(single).toBeGreaterThan(MOST_CLOSE * .7);
@@ -98,6 +99,29 @@ describe("a full house", () => {
     for (let i = 0; i < 4; i++) { wait(300); frame(); }
     expect(inside("up")).toBe(true); expect(data.persons.map((p) => p.levels[level]![0]), "clothes of who stands").toContain(wears());
     up = 0; wait(300); frame(); expect(inside("rise")).toBe(true);
+    crowd.dispose();
+  });
+  it("gives who is less than three pixels tall a dozen triangles, by size alone and also with raised arms", async () => {
+    // Everybody at one distance, a little taller or shorter, as people are.
+    const size = (i: number): number => .955 + .08 * (i % 10) / 9, away = (px: number): number => 1.75 * 700 / px, flat = houseOf(away(FAR_PX)), at = flat.at.map((v, k) => k % 3 === 2 ? 0 : v), house = { ...flat, at, who: flat.who.map((c, i) => ({ ...c, size: size(i) })) };
+    const place = (px: number): void => { for (let i = 0; i < N; i++) at[i * 3 + 2] = -away(px); };
+    let act = 0;
+    place(2.4);
+    const { crowd, frame, there } = await drawn(house, {}, () => act), rows = (crowd as unknown as { rows: { count: number; mesh: Mesh; geometry: InstancedBufferGeometry }[] }).rows, counts = (): number[] => rows.map(({ count }) => count);
+    const sent = (list: Object3D[]): number => list.reduce((all, o) => { const g = (o as Mesh).geometry as InstancedBufferGeometry; return all + Math.min(g.drawRange.count, g.index?.count ?? Infinity) * g.instanceCount; }, 0);
+    expect(sent(frame()), "entries of a full house from far").toBe(N * FAR_CORNERS); expect(counts()).toEqual([0, 0, 0, N]);
+    const part = (): number => rows[3]!.geometry.attributes["personPart"]!.array[0]!;
+    expect(part()).toBe(data.persons[0]!.far![1][0]);
+    act = 3; frame(); expect(counts(), "arms up").toEqual([0, 0, 0, N]); const now = rows[3]!.geometry.attributes["personNow"]!.array[0]!, [first, long] = data.persons[0]!.clips["raise"]!;
+    expect(now >= first && now < first + long, "the motion of raised arms").toBe(true);
+    // On the way nearer they change one after the other, and nobody is lost or drawn twice.
+    const shares = [2.8, 2.9, 3, 3.1, 3.2].map((px) => { place(px); frame(); expect(counts().reduce((a, b) => a + b)).toBe(N); return rows[2]!.count / N; });
+    expect(shares[0]).toBe(0); expect(shares.at(-1)).toBe(1); expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(Math.max(...shares.slice(1).map((v, i) => v - shares[i]!)), "never most of a stand at once").toBeLessThan(.5);
+    // And a small step back changes nobody again.
+    const held = rows[2]!.count; place(3.1); frame(); expect(rows[2]!.count).toBe(held);
+    // Neither their order nor their place decides: half of the house gives the same bodies to who is left.
+    place(3); frame(); there.fill(0, 0, N / 2); frame(); const half = counts(); there.fill(1); expect(half[2]! + half[3]!).toBe(N / 2);
     crowd.dispose();
   });
 });
