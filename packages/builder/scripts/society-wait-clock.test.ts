@@ -27,7 +27,7 @@ function scenario() {
     world.clock(sec);
     world.settle(new Map([...world.state].map(([id, a]) => [id, a.place])));
   };
-  const ask = (compact = true) => {
+  const ask = (compact: boolean | { anchorEvery: number; structured: boolean } = true) => {
     const parts = wakeParts(world.wakeInput(spec.id, { reach: [], posts: [], messages: 0 }));
     const text = autonomy.formatDeltaWake(spec, parts, "", compact);
     logWake(world, spec.id, view.tick ?? 0, text, [], view);
@@ -85,7 +85,9 @@ it("waits across midnight, allows a busy room to defer the reminder and delivers
   advance(midnight - 30);
   await choose("wait", { for: "00:01" });
   advance(midnight - 1);
+  expect(ask()).toContain("wait until 00:01 tomorrow.");
   advance(midnight + 59);
+  expect(ask()).toContain("wait until 00:01.");
   expect(wakes.some(w => w.startsWith("nico:it is"))).toBe(false);
   advance(midnight + 60);
   advance(midnight + 85);
@@ -336,4 +338,21 @@ it("preserves a new sensory cue queued alongside an already-rendered reminder", 
   advance(91);
   expect(selected()).toBe(true);
   expect(ask()).toContain("570s left.");
+});
+
+it.each([true, false, { anchorEvery: 4, structured: true }])("clarifies a next-day clock in the result and next decision (%j)", async mode => {
+  const { choose, advance, ask, world } = scenario();
+  ask(mode);
+  await choose("wait", { for: "7:50" });
+  expect(world.record.find(e => e.kind === "verb")?.result).toBe("You wait until 7:50 tomorrow.");
+  advance(30);
+  const prompt = ask(mode);
+  expect(prompt.endsWith("Earlier you chose to wait until 07:50 tomorrow.")).toBe(true);
+  if (typeof mode === "object") expect(prompt).toContain("Now at ");
+  const record = buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: 1, durationSec: 90 });
+  expect(auditBehavior(record).review.waitClocks.rows[0]).toMatchObject({ nextDay: true,
+    early: 1, shownEarly: 1, markedTomorrow: 1, conflicts: 0, status: "cutoff-before-due" });
+  await choose("wait", { for: "08:04" });
+  advance(45);
+  expect(ask(mode)).not.toContain("tomorrow");
 });

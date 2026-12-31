@@ -69,3 +69,27 @@ it("keeps durations with no prompt, a changed plan and interrupted or repeated d
   for (const reason of ["0 min", "10 min after Fred", "2 days", "as", "am", "1.5 min", "soon", "25hr", "10:01"])
     expect(audit(wait(2, reason)).durations, reason).toEqual([]);
 });
+
+it("recognizes the older structured ending without searching conversations for reminder text", () => {
+  const chosen = wait(0, "08:01");
+  const line = "Earlier you chose to wait until 08:01.";
+  const menu = "Actions here include go → kitchen / hall.";
+  const where = "Now at Rosa’s flat / hall. Awake and in sight within speaking range: Ada.";
+  const alone = "Now at Outside. No one awake in sight within speaking range. Distant contacts need a message.";
+  const block = [line, menu, where].join("\n");
+  const r = audit(chosen, ask(1, "08:01", block), ask(2, "08:01", line + "\n" + alone),
+    ask(3, "08:01", "Ada said “" + block + "”"), ask(4, "08:01", line + "\nAnother line.\n" + where),
+    ask(5, "08:01", line + "\nNow at 08:01."), { ...ask(6, "08:01", block), waitTomorrow: false });
+  expect(r.rows[0]).toMatchObject({ shownEarly: 2, conflicts: 4 });
+  const done = "Earlier you chose to wait for 80s. Time is up.";
+  expect(audit(wait(0, "80s"), ask(80, "+80s", [done, menu, alone].join("\n"))).durations[0]?.atDue).toBe("shown");
+});
+
+it("separates a valid old reminder from evidence that tomorrow was explicit", () => {
+  const w = wait(15, "07:30"), old = ask(16, "07:30");
+  const next = { ...ask(17, "07:30", "Earlier you chose to wait until 07:30 tomorrow."), waitTomorrow: true };
+  const r = audit(w, old, next, { ...next, tick: 18, waitTomorrow: false }, { ...old, tick: 19, waitTomorrow: true });
+  expect(r.rows[0]).toMatchObject({ nextDay: true, shownEarly: 2, markedTomorrow: 1, conflicts: 2 });
+  expect(audit(wait(0, "08:30"), { ...ask(5, "08:30"), waitTomorrow: true }).rows[0]?.conflicts).toBe(1);
+  expect(observerTimeline(trace(w, next)).pairs.some(p => p.label.includes("timed wait until next day"))).toBe(true);
+});

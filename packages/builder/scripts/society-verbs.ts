@@ -1,3 +1,4 @@
+import { nextDayWait } from "./society-wait-clock.ts";
 import { entryObservation } from "./society-room-contacts.ts";
 // The eight verbs of Daimon's world verb contract (daimon.world-verbs.v1): read, say, go, leave, wait, use, hand, take.
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
@@ -313,6 +314,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const until = str(params, "for");
       world.waitFor(agentId, until);
       world.log("wait", { agent: agentId, for: until });
+      if (until && nextDayWait(me(), world.minute())) return "You wait until " + until + " tomorrow.";
       return until ? "You wait for " + until + "." : "You wait.";
     };
 

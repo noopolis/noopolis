@@ -83,10 +83,10 @@ export function roomPrompts(world: World, view: WorldView, mind: SocietyModule) 
   };
 
   const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) => {
-    const prompt = withClockWait(world.of(params[0].id), formatPrompt(...params), world.seconds());
-    const mode = params[3];
-    if (typeof mode !== "object" || !mode.structured) return prompt;
-    return [prompt, householdChoices(world, params[0].id), decisionSituation(world, params[0])].filter(Boolean).join("\n");
+    const mode = params[3], prompt = formatPrompt(...params);
+    const observation = typeof mode === "object" && mode.structured
+      ? [prompt, householdChoices(world, params[0].id), decisionSituation(world, params[0])].filter(Boolean).join("\n") : prompt;
+    return withClockWait(world.of(params[0].id), observation, world.seconds(), world.minute());
   };
   return { formatDeltaWake, forget: (id: string) => anchors.delete(id), reset: () => anchors.clear() };
 }

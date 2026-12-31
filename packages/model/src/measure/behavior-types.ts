@@ -81,6 +81,7 @@ export interface SenseEvent {
   timing?: WakeTiming;
   promptRecorded?: boolean;
   waitClock?: string;
+  waitTomorrow?: boolean;
   tillNotices?: string[];
   heardLines?: string[];
   visibleTasks?: string[];

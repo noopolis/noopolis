@@ -251,7 +251,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + (r.afterSec === null ? " · " + r.status : " · next prompt " + r.afterSec + "s after release")
       + (r.inUse ? " · shown in use again" : "") + (r.saysFree ? " · text says free" : r.saysStopped ? " · text mentions prior use ending" : ""))),
     ...[...review.waitClocks.rows, ...review.waitClocks.durations].map(r => pair({ earlier: r.t, t: Math.min(r.until, start + trace.durationSec - (step ?? 1)) },
-      r.agent + " · timed wait" + ("seconds" in r ? " for " + String(r.seconds) + "s" : "") + " · " + r.shownEarly + "/" + r.early + " intervening prompts with a verified reminder · "
+      r.agent + " · timed wait" + ("seconds" in r ? " for " + String(r.seconds) + "s" : r.nextDay ? " until next day" : "") + " · " + r.shownEarly + "/" + r.early + " intervening prompts with a verified reminder · "
       + (r.afterSec === null ? r.status : "next prompt " + r.afterSec + "s after due · " + r.atDue))),
     ...review.roomSpeech.map(r => pair(r, r.agent + " spoke without naming anyone · " + r.listeners.length
       + " clear listeners · " + (r.status === "presented" ? "prompted " + r.first

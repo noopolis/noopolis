@@ -41,10 +41,17 @@ export function settleWait(person: AgentState, view: Clock, sleeping: boolean) {
   return "minute" in goal ? "it is " + goal.time : "chosen wait elapsed";
 }
 
-export function withClockWait(person: AgentState, prompt: string, now: number) {
+/** A chosen wall time is its next occurrence. After midnight an early
+ * wake refers to today. A delayed reminder is never a new deadline. */
+export function nextDayWait(person: AgentState, minute: number) {
+  const goal = person.clockWait;
+  return !!goal && "minute" in goal && !goal.signaled && goal.minute % 1440 < minute;
+}
+
+export function withClockWait(person: AgentState, prompt: string, now: number, minute: number) {
   const goal = person.clockWait;
   if (!goal) return prompt;
-  if ("minute" in goal) return prompt + "\nEarlier you chose to wait until " + goal.time + ".";
+  if ("minute" in goal) return prompt + "\nEarlier you chose to wait until " + goal.time + (nextDayWait(person, minute) ? " tomorrow." : ".");
   const remaining = Math.ceil(goal.dueSec - now);
   return prompt + "\nEarlier you chose to wait for " + goal.seconds + "s. " + (remaining > 0 ? remaining + "s left." : "Time is up.");
 }
@@ -60,8 +67,10 @@ export function remainingWait(person: AgentState, now: number, acted: boolean) {
 
 /** Capture the intended cue separately so replay can check the rendered prompt.
  * Only consume a due reminder when the person actually gets a turn. */
-export function clockReceipt(person: AgentState) {
+export function clockReceipt(person: AgentState, minute: number) {
   const goal = person.clockWait;
-  if (goal?.signaled) delete person.clockWait;
-  return goal ? { waitClock: goal.time } : {};
+  if (!goal) return {};
+  const waitTomorrow = nextDayWait(person, minute);
+  if (goal.signaled) delete person.clockWait;
+  return { waitClock: goal.time, waitTomorrow };
 }

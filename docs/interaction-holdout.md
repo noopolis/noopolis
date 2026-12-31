@@ -203,3 +203,40 @@ Across 81 recordings a second pass agreed on all 26,176 explicit commands, 687 h
 ### Trial plan for action choices
 
 Keep this separate from the [temperature comparison](interaction-replay.md#decision-before-the-next-continuous-trial). On Llama use the original structured settings, seed 01, 360 seconds and thirteen residents. Run V82 with the original default first, then change the list of legal targets. Respect open offers for one person and quantity. After a balance check keep payment available and restore the check on a new decision, time step or relevant account event. Never discard already recorded commands. Keep the world's checks for free-form clients. Check where the alternatives go, including different offers, transfers, refusals and waits. Test both reading orders and views. A drop in a count removed by construction gives no evidence of more natural behavior. If promising, use fresh seeds 06 and 07 for 600 seconds each, reversing run order on 07.
+
+## Llama, seed 03
+
+**All four readers preferred V70.** The two reading activity and dialogue reported moderate confidence. Both readers of speech alone reported high confidence. All 36 excerpts matched their timestamps. Two additional readers with the first verified decision input marked also preferred V70 with moderate confidence. All 21 of their excerpts matched. The six agents read two recordings. The extra view checks whether timing information changes a judgment and does not supply an independent run.
+
+| Observation | V70 | V80 |
+| --- | ---: | ---: |
+| Decisions / unresolved | 149 / 0 | 150 / 0 |
+| Refused / explicit commands | 18 / 241 | 19 / 210 |
+| Same-instant open-offer retries / all hand commands | 0 / 54 | 14 / 29 |
+| Unchanged repeats / all balance checks | 0 / 9 | 6 / 17 |
+| Completed / interrupted / cut off tasks | 20 / 4 / 5 | 25 / 7 / 7 |
+| Spoken starts / 1–3 words | 42 / 13 | 11 / 0 |
+| Same-room speaker changes / with the earlier line presented | 24 / 17 | 0 / 0 |
+| Normal volume, clear / partial only / voice only / nobody | 34 / 3 / 1 / 4 | 5 / 4 / 1 / 1 |
+| Six words reused / opportunities | 1 / 10 | 2 / 5 |
+
+Each recording has 600 body frames and no body conflicts on the current check. Each still fails the spoken-listener gate. Neither records a checkout payment. On V70, 250 calls include seven completed reflections and two fallbacks. On V80, 214 calls include three completed reflections. The [round check](interaction-study.md#count-a-model-response-separately-from-the-persons-decision) finds one extra round before Lucía speaks at 09:22:10 on V80. Across all 20 structured recordings, 3,223 calls reconcile with 3,170 world attempts, 37 completed reflections, three fallbacks and 13 unexplained rounds at 12 positions.
+
+- **09:20** In V70 Tomás puts a phone down, then tells Inés to take it. Julián asks for a book, offers one and mentions money. In V80 Inés says the coffee is out and Tomás starts boiling water and then making mate.
+- **09:21** V70 Mara questions Julián about money. He gets the line three seconds later and mentions selling gear. Martín offers Bruno the box and suggests making the garage at 09:21:31. Bruno gets the words at 09:21:33 and replies with excitement. In V80 Bruno checks the fridge, Alma draws and Inés pours a cup. Tomás hears only a voice on her second coffee remark.
+- **09:22** In V70 Tomás greets Valeria twice on the street. Elena asks about supplies with no recorded listener. In V80 Lucía says she will see Tomás at Día. Inés asks about his day. The words reach Tomás's input at 09:22:26.
+- **09:23** In V70 Lucía and Tomás greet each other again near the dairy case. In V80 Mara asks for boiled water and Julián gets her words two seconds later. Diego tries the occupied bathroom three times at 09:23:50.
+- **09:24** In V70 Lucía takes Tomás's debit card. Inés announces cello practice alone. In V80 Mara pours and drinks. Inés asks twice more about Tomás's day. He offers a book and a cup and repeats each offer twice in its original second.
+- **09:25** V70 Bruno calls his mother Valeria when answering about school. Mara returns to bills. V80 Lucía repeats her sentence after 220 seconds. Inés takes Tomás’s cup 22 seconds after he offered it. She had offered him one too.
+- **09:26** Neither recording has a local speech start. Julián starts heating food again in V70 and making mate in V80.
+- **09:27** V70 Elena mentions protective equipment. Tomás proposes paying by card. In V80 Martín pours and Bruno starts cooking.
+- **09:28** In V70 Tomás takes scissors, offers them back and repeats his checkout line in aisle 1. Nico tells Lucía he only accepts cards. In V80 Inés asks the same question using a literal handle. Nico tells an absent Diego he is waiting for 08:30.
+- **09:29** V70 Vale asks for a name tag. Tomás offers scissors again and takes her laptop. In V80 Inés reads. Lucía repeats her sentence a third time.
+
+### Checking reader concerns
+
+At 09:24:05 Tomás offers a card to Lucía. Two seconds later she offers one back and takes his. No reciprocal take by Tomás appears before his card remarks at 09:27:55, 09:28:02 and 09:28:36. He can make an unsupported offer to pay. There is no evidence of an actual debit. Similarly, offering a box does not establish that Bruno built anything. Lucía's cash remark reached Nico in his 09:28:40 decision. His answer reached her four seconds later. The spoken card-only policy is at odds with the checkout's cash option.
+
+The scheduler interprets a wall time as the next occurrence. At 09:23:29 Nico chose 08:30 on V80. The reminder at 09:28:43 did not specify the following day. The [clock change](../packages/builder/scripts/society-wait-clock.ts) now specifies tomorrow in the immediate reply and in decisions before midnight. It preserves the deadline, sleep cancellation and intervening conversation. A day marker lets the [reader](../packages/model/src/measure/wait-clocks.ts) distinguish an old, ambiguous reminder from one that explicitly said tomorrow.
+
+Structured observations used to append action choices or a location after reminders. This caused three false reports of missing wording across 83 recordings with 122 clock waits and 119 duration waits. The reader now recognizes just those older endings. It verifies all 204 marked reminders including Nico's and the exact end of Lucía's 80-second wait. New reminders come last. A quoted or unmarked reminder remains insufficient. These are presentation checks and say nothing about whether waiting made sense.

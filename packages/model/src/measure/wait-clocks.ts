@@ -9,12 +9,26 @@ const clock = (reason?: string) => {
 type Stamp = { t: number; seq?: number; agent: string };
 const after = (a: Stamp, b: Stamp) => a.agent === b.agent && (a.t > b.t || a.t === b.t && (a.seq ?? 0) > (b.seq ?? 0));
 
+// Structured observations used to add room options and the situation
+// after a wait reminder. Match only this terminal block, never a mention
+// inside a quote or a memory. New recordings put the reminder last.
+function reminder(text: string, legacy: boolean) {
+  const rows = text.split("\n");
+  if (legacy && /^Now at .+\. (?:Awake and in sight within speaking range: .+\.|No one awake in sight within speaking range\. Distant contacts need a message\.)(?: (?:Voices overlap|Someone is still talking)\. You can wait to listen, interject briefly, or carry on\.)?$/u.test(rows.at(-1) ?? "")) {
+    rows.pop();
+    if (/^Actions here include (?:use \(thing → action\)|go →|take →) .+\.$/u.test(rows.at(-1) ?? "")) rows.pop();
+  }
+  return rows.at(-1);
+}
+
 function recorded(w: SenseEvent, target: string, due: number, seconds?: number) {
   if (!w.promptRecorded && !w.text) return "unknown";
   if (w.waitClock === undefined) return "unmarked";
-  const cue = seconds === undefined ? "Earlier you chose to wait until " + target + "."
+  const tomorrow = seconds === undefined && Math.floor(due / 86400) > Math.floor(w.t / 86400);
+  if (w.waitTomorrow !== undefined && w.waitTomorrow !== tomorrow) return "mismatch";
+  const cue = seconds === undefined ? "Earlier you chose to wait until " + target + (w.waitTomorrow ? " tomorrow." : ".")
     : "Earlier you chose to wait for " + seconds + "s. " + (w.t >= due ? "Time is up." : (due - w.t) + "s left.");
-  return w.waitClock === target && w.text.split("\n").at(-1) === cue ? "shown" : "mismatch";
+  return w.waitClock === target && reminder(w.text, w.waitTomorrow === undefined) === cue ? "shown" : "mismatch";
 }
 
 /** A clock request can span other decisions. Measure presentation and timing independently.
@@ -43,6 +57,8 @@ export function waitClocks(trace: BehaviorTrace) {
       : next ? repeat ? "repeated" : "replaced" : due >= end ? "cutoff-before-due" : "cutoff-after-due";
     const row = {
       agent: w.agent, clock: w.clock, t: w.t, until, status, early: early.length,
+      nextDay: seconds === undefined && Math.floor(due / 86400) > Math.floor(w.t / 86400),
+      markedTomorrow: early.filter((p, i) => p.waitTomorrow && cues[i] === "shown").length,
       shownEarly: cues.filter(c => c === "shown").length, unmarkedEarly: cues.filter(c => c === "unmarked").length,
       unknownEarly: cues.filter(c => c === "unknown").length, conflicts: cues.filter(c => c === "mismatch").length,
       afterSec: reached ? reached.t - due : null,

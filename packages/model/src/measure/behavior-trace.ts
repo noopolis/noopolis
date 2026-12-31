@@ -270,6 +270,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom, ...observedTiming(ev.timing),
         ...(typeof ev.text === "string" && { promptRecorded: true }),
         ...(typeof ev.waitClock === "string" && { waitClock: ev.waitClock }),
+        ...(typeof ev.waitTomorrow === "boolean" && { waitTomorrow: ev.waitTomorrow }),
         ...(str(ev.heardApplause) && { heardApplause: str(ev.heardApplause) }),
         ...(Array.isArray(ev.tillNotices) && { tillNotices: ev.tillNotices.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.sightIds) && { sightIds: ev.sightIds.map(str).filter(Boolean) }), ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
