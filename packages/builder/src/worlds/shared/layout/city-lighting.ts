@@ -112,10 +112,11 @@ export const DAYLIGHT_SHADE = {
 export const EVENING_SHADE = {
   clock: [960, 1065], lowSun: [16, 46], dusk: [1080, 1140],
   /** White balance of open shade, and what a floor adds to it from the sky overhead. */
-  hue: [0.935, 1.0, 1.075] as Vec3,
+  hue: [0.953, 0.983, 1.078] as Vec3,
   floorTint: [0.95, 1.0, 1.06] as Vec3,
-  /** The brightness range (log2) over which the eye's gain fades, from dark stone and joints to pale sunlit walls. */
-  dark: -5.2, pale: 1,
+  /** The brightness range (log2) over which the eye's gain fades from dark stone and joints to pale walls, and what is left of
+   * it there: a gain that goes on falling takes the stones out of a pale wall. */
+  dark: -5.2, pale: -1.5, rest: 0.4,
   /** More stops for the darkest tones, faded over the brightness range below, so asphalt and dark brick stay readable. */
   lift: 0.9, black: -8, dim: -3.4,
   /** In far views, from here on a surface counts as sunlit and keeps the day's curve. Near views ask the shadow map. */

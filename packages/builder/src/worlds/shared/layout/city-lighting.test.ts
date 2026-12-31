@@ -238,6 +238,9 @@ describe("evening shade in the Detailed look", () => {
       assert.ok(before[2] > before[0] * 1.25, "the plain look keeps its blue shade");
       assert.ok(sun.evening! > 0.9, `evening has set in: ${sun.evening}`);
       assert.ok(sun.ambient[2] / sun.ambient[0] < 1.17 && sun.ambient[1] > sun.ambient[0] * 1.03, `lilac shade: ${sun.ambient.join(", ")}`);
+      // Grey stone stays neutral to slightly blue: green never leads the mean of red and blue, and hardly trails it.
+      const green = sun.ambient[1] / ((sun.ambient[0] + sun.ambient[2]) / 2);
+      assert.ok(green < 1 && green > 0.95, `green against red and blue: ${green.toFixed(3)}`);
       const old = sun.ambient.map((v, i) => v * sun.eveningSky![i]!);
       assert.ok(Math.abs(luma(old) - luma(sun.ambient)) < 1e-9, "no brighter, no darker");
       assert.ok(old[2]! > old[0]! * 1.2, "the sun's side gets the old sky back");

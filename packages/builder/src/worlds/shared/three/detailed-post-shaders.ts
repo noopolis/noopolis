@@ -269,7 +269,7 @@ void main() {
   float inShade = 0.0;
   if (uEvening > 0.0 && adaptedStops > 0.0) {
     // Evening shade: one even slope from joints to pale walls, so stones keep their contrast. Sunlit surfaces stay as they are.
-    float even = adaptedStops * (1.0 - smoothstep(${glsl(EVENING_SHADE.dark)}, ${glsl(EVENING_SHADE.pale)}, log2(max(baseLum, 1e-5))));
+    float even = adaptedStops * mix(1.0, ${glsl(EVENING_SHADE.rest)}, smoothstep(${glsl(EVENING_SHADE.dark)}, ${glsl(EVENING_SHADE.pale)}, log2(max(baseLum, 1e-5))));
     float byLight = smoothstep(${glsl(EVENING_SHADE.sunlit[0])}, ${glsl(EVENING_SHADE.sunlit[1])}, baseLum), glowing = smoothstep(0.6, 1.2, baseLum);
     float sunlit = max(isSky, mix(byLight, max(inSun, glowing), uMarked));
     inShade = uEvening * (1.0 - sunlit);

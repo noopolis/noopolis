@@ -54,15 +54,15 @@ test("open shade leaves the dark hair, shoes and cloth of people dark, on one ev
 test("evening shade keeps the stones of a pale wall and the joints of paving apart, and the sunlit side as it was", { skip: !driver }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
-  const steps = [.004, .008, .015, .03, .06, .12, .2, .26, .34, .45], at = (v: number): number => steps.indexOf(v);
+  const steps = [.004, .008, .015, .03, .06, .12, .2, .26, .34, .45, .6, .8, 1, 1.4, 2], at = (v: number): number => steps.indexOf(v);
   const page = await browser.newPage(), draw = (evening?: number) => page.evaluate(tones, [TONE_FRAGMENT_SHADER, steps, 1.4, evening] as const);
   const before = await draw(), shade = await draw(0), sun = await draw(1), context = JSON.stringify({ before, shade, sun });
   expect([before.error, shade.error, sun.error], context).toEqual([0, 0, 0]);
   expect(sun.house, context).toEqual(before.house);
   // A stone a third brighter than its neighbour: 1.01 times apart before, where street photos show 1.2 or more.
   expect(before.house[at(.34)]! / before.house[at(.26)]!, context).toBeLessThan(1.05);
-  expect(shade.house[at(.34)]! / shade.house[at(.26)]!, context).toBeGreaterThan(1.07);
-  expect(shade.house[at(.34)]! / shade.house[at(.2)]!, context).toBeGreaterThan(1.15);
+  expect(shade.house[at(.34)]! / shade.house[at(.26)]!, context).toBeGreaterThan(1.1);
+  expect(shade.house[at(.34)]! / shade.house[at(.2)]!, context).toBeGreaterThan(1.2);
   // Joints at a quarter of the stone's light are dark, not black.
   expect(shade.house[at(.008)]! / shade.house[at(.03)]!, context).toBeGreaterThan(.4);
   // One slope, with no step backwards.
