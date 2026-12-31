@@ -32,7 +32,7 @@ def build(name, level, out, scratch):
             if finish:
                 fields[:]=[(u,v,*finish) for u,v,_,_ in fields]
     if m.near:
-        subprocess.run(["node",str(HERE.parent/"scripts/service-crew.ts"),str(scratch),name,level],check=True)
+        subprocess.run(["node",str(HERE.parent/"src/worlds/shared/three/service-crew.ts"),str(scratch),name,level],check=True)
         meshes.extend(json.loads((scratch/"crew.json").read_text()))
     extras={"seats":{"body":m.seats},"wheels":{"body":m.wheels}}
     count=sum(len(part[3]) for _,parts in meshes for part in parts)

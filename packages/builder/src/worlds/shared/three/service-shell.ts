@@ -2,9 +2,9 @@
 // keeps its installed cabin, glass and lights. Wheels use the fleet rig.
 import { writeFileSync } from "node:fs";
 import { MeshoptSimplifier } from "meshoptimizer";
-import { loadCarModel, type CarLod } from "../src/worlds/shared/three/street-car-models.ts";
-import { streetCarPart } from "../src/worlds/shared/three/street-car-paint.ts";
-import * as close from "../src/worlds/shared/three/street-car-close.ts";
+import { loadCarModel, type CarLod } from "./street-car-models.ts";
+import { streetCarPart } from "./street-car-paint.ts";
+import * as close from "./street-car-close.ts";
 
 const level = process.argv[2] as CarLod;
 const van = process.argv[4] === "van";

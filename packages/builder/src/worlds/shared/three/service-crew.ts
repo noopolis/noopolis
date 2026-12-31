@@ -5,11 +5,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { MeshoptSimplifier } from "meshoptimizer";
-import { BONES, readNear, readPeople, type NearBody, type PeopleData } from "../src/worlds/shared/three/library/pack.ts";
-import { carRider } from "../src/worlds/shared/three/car-riders.ts";
+import { BONES, readNear, readPeople, type NearBody, type PeopleData } from "./library/pack.ts";
+import { carRider } from "./car-riders.ts";
 
 const directory = process.argv[2]!;
-const source = (key: string) => readFileSync(new URL("../src/worlds/shared/three/library/files/" + key + ".bin", import.meta.url));
+const source = (key: string) => readFileSync(new URL("./library/files/" + key + ".bin", import.meta.url));
 
 function image(file: string) {
   const dds = readFileSync(join(directory, file + "_RGBA32.dds"));

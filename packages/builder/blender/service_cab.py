@@ -41,7 +41,7 @@ def split(poly, axis, position):
 
 
 def donor(m, scratch, level, vehicle):
-    script=Path(__file__).parent.parent/"scripts/service-shell.ts"
+    script=Path(__file__).parent.parent/"src/worlds/shared/three/service-shell.ts"
     data=scratch/(vehicle+"-"+level+".json")
     if not data.exists():
         subprocess.run(["node",str(script),level,str(data),vehicle],check=True)
