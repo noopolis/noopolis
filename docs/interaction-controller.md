@@ -82,7 +82,7 @@ In Amsterdam with traffic, Anneke and Pieter left for Dam Square at step 80. Cha
 
 **Walking together is still limited in the city package.** When both kept going they reached the square a step apart. The recorded positions put them in encounter range for one of 46 shared walking steps, even when both named the other as a companion. Arrival times alone cannot establish a shared walk. Measure the separation in metres. One unit on this map spans 2.4 metres. Preserve the observed distance even when the walkers have the same plan.
 
-To rebuild the pedestrian package, compile Simfile `4d71b177` and Spawnfile `eada7080`. Build the model from current sources before bundling the worker. From the Noopolis root run
+To rebuild the pedestrian package, compile Simfile `cb479277` and Spawnfile `eada7080`. Build the model from current sources before bundling the worker. From the Noopolis root run
 
 ```sh
 pnpm --filter @noopolis/model build
@@ -91,6 +91,29 @@ git diff --exit-code -- packages/builder/src/simulation/live/browser-walking-pay
 ```
 
 Both packages declare their own versions, hashes and licenses. The default build command still targets the city package. Retire the extra build when a single source revision passes both the group and redirect checks and the city cases. The city package pins Simfile `92867c00`, which its Git remote did not serve during this check.
+
+### Who sets the pace?
+
+A meeting can inform a resident of a plan. Each resident still controls whether to travel. An authored group in which one departure moves everyone is suitable only where the scenario actually delegates that decision. A person walking alone may head for the same place as a friend. They can share a pace only after each names the other in a current request. A change of destination can end the agreement.
+
+We found a violation in our pedestrian build. With a ten-second gap and one-second samples, a request from Tomás made Lucía reach the market after 141 seconds instead of 116. Neither her request nor her destination had changed. With Simfile `cb479277`, all eight one-sided trials matched the independent routes exactly. Both directions were checked at one and five seconds with zero and ten seconds between starts. The eight independent or mutually named controls kept their original paths. The [walking tests](../packages/builder/src/simulation/live/live-steered-navigation.test.ts) include a comparison of the complete paths.
+
+To repeat the [city experiment](../packages/builder/scripts/measure-city-walks.ts), run the command below. Optionally add city names such as `amsterdam tokyo`. It uses the compiled module on each intact map. The two residents stay home until second 120. The driver then submits a request from each with the other as a companion. Both requests must succeed. A trip is measured only while both are walking, ending at the first arrival. The [observer](../packages/model/src/measure/walking-pairs.ts) compares positions using the map scale. It counts missing coordinates separately and links to the first sample outside encounter range. The live encounter tracker supplies a separate check. At most 6.5 metres horizontally and 2.6 metres vertically counts as in range. This is a simulation convention. It cannot establish that two people heard each other.
+
+```sh
+node --conditions=noopolis-source packages/builder/scripts/measure-city-walks.ts
+```
+
+| Map | Step in seconds | Shared frames | Outside range | Longest stretch in frames | Greatest recorded gap in metres |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Amsterdam | 15 | 46 | 45 | 45 | 16.6 |
+| Berlin | 15 | 117 | 114 | 83 | 56.3 |
+| Florence | 20 | 15 | 14 | 14 | 20.0 |
+| Paris | 15 | 14 | 9 | 8 | 8.9 |
+| Rome | 30 | 28 | 28 | 28 | 39.4 |
+| Tokyo | 20 | 36 | 25 | 12 | 167.0 |
+
+Both people arrived on each route. An independent calculation using raw coordinates agreed on all 256 sampled frames and a repeat reproduced the six reports. Coarse observations miss events between samples. Only one route per map was checked. These results are evidence against treating two accepted requests as proof of walking together.
 
 ### What the city actually shows
 
