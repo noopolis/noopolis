@@ -196,19 +196,26 @@ it("two buses sharing a lane and a bus passing parked vans keep clear without ov
   assert.equal(worstBusParked, 0, `bus overlapped a parked van by ${worstBusParked.toFixed(2)} m`);
 });
 
-it("real-city open road routes link into connecting streets with zero in-view fades at busy crossings", () => {
-  for (const city of ["paris", "berlin", "new-york", "amsterdam"] as const) {
-    const prep = prepareSession(validateSociety(registryDocument(`society/${city}`)));
-    const s = prep.input!.settings;
-    const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })!;
+const cityRoads = (city: string) => {
+  const s = prepareSession(validateSociety(registryDocument(`society/${city}`))).input!.settings;
+  return { s, view: buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })! };
+};
+// Two cases use Paris, and a city takes many seconds to prepare.
+let paris: ReturnType<typeof cityRoads> | undefined;
+const parisRoads = () => paris ??= cityRoads("paris");
+
+for (const city of ["paris", "berlin", "new-york", "amsterdam"] as const) {
+  it(`open road routes of ${city} link into connecting streets`, () => {
+    const { view } = city === "paris" ? parisRoads() : cityRoads(city);
     const unlinked = view.routes.filter((r) => r.open && !r.next);
     assert.equal(unlinked.length, 0, `${city}: expected 0 unlinked open routes, found ${unlinked.length}/${view.routes.length}`);
-  }
-  // Verify cars on an open street drive smoothly onto the connecting street at the junction without fading out.
-  const prep = prepareSession(validateSociety(registryDocument("society/paris")));
-  const s = prep.input!.settings;
-  const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })!;
-  const clock = roadClock(), byHour = prep.input!.settings.vehiclesByHour!;
+  }, 120_000);
+}
+
+// Verify cars on an open street drive smoothly onto the connecting street at the junction without fading out.
+it("cars cross a busy Paris junction with zero in-view fades", () => {
+  const { s, view } = parisRoads();
+  const clock = roadClock(), byHour = s.vehiclesByHour!;
   const throughFlow: ThroughFlow = { from: 0, every: 60, counts: { car: Array(16).fill(byHour.car?.[13] ?? 900) } };
   const crossX = -112, crossZ = -528, bounds: [number, number, number, number] = [crossX - 80, crossX + 80, crossZ - 80, crossZ + 80];
   let fades = 0, seenCars = 0;
@@ -225,7 +232,7 @@ it("real-city open road routes link into connecting streets with zero in-view fa
   }
   assert.ok(seenCars > 50, `expected cars passing Paris (-112,-528), saw ${seenCars}`);
   assert.equal(fades, 0, `expected 0 in-view fades at Paris (-112,-528), found ${fades}`);
-}, 60_000);
+}, 120_000);
 
 it("bus reversing 180 degrees at a terminus stays on its road axis without clipping adjacent cars", () => {
   const laneZ = 0.56 * scale;

@@ -147,8 +147,8 @@ describe("Detailed daylight shade white balance", () => {
       assert.ok(detDawn.color[0]! > detDawn.color[2]! * 1.6, "golden hour keeps warm sun");
       assert.ok(detDawn.ambient[2]! > detDawn.ambient[0]! && luma(detDawn.ambient) > 0.42, "golden shade cool and readable");
 
-      // Night and blue hour do not move at all.
-      for (const slot of [{ minute: 0, light: 0 }, { minute: 1105, light: 0.2 }] as const) {
+      // Night and the blue hour of the morning do not move at all. The dusk of the evening ends in the same night.
+      for (const slot of [{ minute: 0, light: 0 }, { minute: 335, light: 0.2 }, { minute: 1140, light: 0 }] as const) {
         const stdDark = cityLighting(slot, CLEAR, TOKYO, mode, false).sun!;
         const detDark = cityLighting(slot, CLEAR, TOKYO, mode, true).sun!;
         assert.deepEqual(detDark.ambient, stdDark.ambient, `dark ambient unchanged at minute ${slot.minute}`);
@@ -224,5 +224,44 @@ describe("Detailed daylight shade white balance", () => {
       });
     }
     most.forEach((step, k) => expect(step).toBeLessThanOrEqual(Number(before[k]) + 0.0001));
+  });
+});
+
+describe("evening shade in the Detailed look", () => {
+  const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  const at = (minute: number, place: SunContext, detailed: boolean) =>
+    cityLighting({ minute, light: daylightLight(minute) }, CLEAR, place, "interactive", detailed).sun!;
+
+  test("is near grey at six in the evening, as bright as before, and leaves the sun's side the sky it had", () => {
+    for (const place of [AMSTERDAM, TOKYO]) {
+      const before = at(1080, place, false).ambient, sun = at(1080, place, true);
+      assert.ok(before[2] > before[0] * 1.25, "the plain look keeps its blue shade");
+      assert.ok(sun.evening! > 0.9, `evening has set in: ${sun.evening}`);
+      assert.ok(sun.ambient[2] / sun.ambient[0] < 1.17 && sun.ambient[1] > sun.ambient[0] * 1.03, `lilac shade: ${sun.ambient.join(", ")}`);
+      // Grey stone stays neutral to slightly blue: green never leads the mean of red and blue, and hardly trails it.
+      const green = sun.ambient[1] / ((sun.ambient[0] + sun.ambient[2]) / 2);
+      assert.ok(green < 1 && green > 0.95, `green against red and blue: ${green.toFixed(3)}`);
+      const old = sun.ambient.map((v, i) => v * sun.eveningSky![i]!);
+      assert.ok(Math.abs(luma(old) - luma(sun.ambient)) < 1e-9, "no brighter, no darker");
+      assert.ok(old[2]! > old[0]! * 1.2, "the sun's side gets the old sky back");
+    }
+  });
+
+  test("never touches the day, the night, the morning or another look, and sets in without a jump", () => {
+    for (const place of [AMSTERDAM, TOKYO]) {
+      let last = 0;
+      for (let minute = 0; minute < 1440; minute += 5) {
+        const now = at(minute, place, true).evening ?? 0;
+        if (minute <= 960 || minute >= 1140) assert.equal(now, 0, `evening shade at minute ${minute}`);
+        assert.equal(at(minute, place, false).evening ?? 0, 0, `another look at minute ${minute}`);
+        assert.ok(Math.abs(now - last) < 0.2, `jump of ${(now - last).toFixed(2)} at minute ${minute}`);
+        last = now;
+      }
+    }
+  });
+
+  test("stays away under a closed sky, whose light is grey already", () => {
+    const { sun } = cityLighting({ minute: 1080, light: daylightLight(1080) }, OVERCAST, AMSTERDAM, "interactive", true);
+    assert.equal(sun!.evening ?? 0, 0);
   });
 });
