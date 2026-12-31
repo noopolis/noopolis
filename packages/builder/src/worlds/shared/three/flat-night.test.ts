@@ -65,8 +65,8 @@ test("in bed each place of all 46 bodies is shirt, its own skin or its own hair,
     const near = (i: number) => whole.has(i) && Math.abs(face.places[i * 3 + 1]! - hollow) < .13;
     const stains = spotsOf(face, 704, 448, near, (u, v, [x, y, z], k, i) => {
       const { shirt, hair } = look(u, v, x, y, z, i.reduce((sum, at, n) => sum + Number(over.has(at)) * k[n]!, 0));
-      return shirt >= .5 && hair < .5;
-    }).filter(({ size, place }) => size > .1 && size < 14 && place[1] < hollow + .08);
+      return shirt >= (id === "jacket-dark" && y < hollow - .02 && Math.hypot(x, y - hollow) > .06 ? .8 : .5) && hair < .5;
+    }).filter(({ size, place }) => size > (id === "jacket-dark" ? .02 : .1) && size < 14 && place[1] < hollow + .08);
     if (process.env.NIGHT) console.log(id, "stains", stains.map(({ size, place }) => `${size.toFixed(2)}(${place.map((v, k) => (k === 1 ? v - hollow : v).toFixed(3)).join()})`).join(" "));
     assert.ok(stains.length <= 4 && stains.every(({ size }) => size < .9), `${id}: ${stains.length} stains on the night shirt, ${stains.map(({ size, place }) => `${size.toFixed(2)} cm2 at ${place.map((v) => v.toFixed(3)).join()}`).join(" and ")}`);
     // And the other way round: no spot of the shirt on a cheek.

@@ -52,7 +52,7 @@ export function nightRule(m: ResidentMetrics): string {
     if(y>${num(hollow)} && abs(x)<${num(.05 * r)} && z>0.) flesh=shirt*(1.-smoothstep(.302,.375,blue));
     shirt-=flesh;
     // A dark vest and the edge of its collar can be marked as skin. It is darker and colder than the cheek; dark skin has no such contrast.
-    float vest=max(step(y,${num(hollow)}),step(y,${num(hollow + .055 * r)})*step(.1,flap))*(1.-smoothstep(.5,.62,light/cheek))*(1.-hair)*smoothstep(1.06,1.18,cold)*(1.-smoothstep(1.6,1.9,cold))*smoothstep(.13,.18,cheek);
+    float vest=max(step(y,${num(hollow)}),step(y,${num(hollow + .055 * r)})*step(.1,flap))*(1.-smoothstep(.5,.62,light/cheek))*(1.-hair)*max(smoothstep(1.06,1.18,cold),step(y,${num(hollow - .03 * r)})*(1.-smoothstep(.28,.38,light/cheek)))*(1.-smoothstep(1.6,1.9,cold))*smoothstep(.13,.18,cheek);
     // A collar is cloth whatever its colour, and so is a small spot of skin in the middle of cloth.
     float collar=smoothstep(.2,.4,flap)*(1.-hair)*(1.-smoothstep(${num(hollow + .07 * r)},${num(hollow + .075 * r)},y))*max(beside,step(y,${num(hollow + .03 * r)}));
     // The hairline stands off the nape too, and the jaw of a child off its neck.
