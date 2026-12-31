@@ -153,9 +153,11 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
     c=mix(c,diffuse+shine,mask*sun);
   }
   if(nightGlow>0.){
+    c=oldNight(c,ink,nightGlow); // in an old city people keep the tone of their own paint, like the street around them
     c+=ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow;
     c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35-.28*fewLamps,1.,room.x);
     c+=(ink+.05)*vec3(.62,.54,.42)*nightGlow*room.y; // the map's small ones stay to be seen at night
+    c=oldLampKnee(c,nightGlow);
   }
   return skyTint(max(c,0.)+pow(1.-face,3.)*.05*ink);
 }`;

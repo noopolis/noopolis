@@ -74,6 +74,8 @@ describe("a full house", () => {
     const lit = list.map((o) => ((o as unknown as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } }).material)).filter(({ uniforms }) => uniforms["picture"]);
     expect(lit.length).toBeGreaterThan(3); for (const { uniforms } of lit) expect(uniforms["fewLamps"]?.value, "nobody glows in a dark street").toBe(1);
     expect(crowdFragment(true)).toContain("-.28*fewLamps");
+    // At night they keep the tone of their paint and the knee of the lamps, as the street of an old city does.
+    for (const word of ["c=oldNight(c,ink,nightGlow)", "c=oldLampKnee(c,nightGlow)"]) expect(crowdFragment(true)).toContain(word);
     there.fill(0); expect(frame()).toHaveLength(0);
     expect(holding.get(canvas), "the card holds the Romans, not the people of a modern city").toBe(data);
     crowd.dispose();
