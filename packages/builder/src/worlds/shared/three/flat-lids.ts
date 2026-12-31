@@ -171,9 +171,11 @@ export const lidFragment = (o: EyeOpening): string => `
     if(vKind==4) cover=1.;
     vec3 tone=skinTone(local.x);
     // Painted make-up and the shadow of the open lid would stay as a dark rim: around the lid it takes the tone of the skin.
-    float far=length(vec2(beside/1.3,(e.y-.5*(k.x+k.z))/(.5*(k.x-k.z)+.32)));
+    // The area is a rounded box, so that it reaches the corners of the eye and stays under the brow.
+    vec2 box=vec2(beside/1.6,(e.y-.5*(k.x+k.z))/(.5*(k.x-k.z)+.32)); box*=box;
+    float far=sqrt(length(box));
     const vec3 light=vec3(.3,.6,.1);
-    c=mix(c,tone*.9,(1.-smoothstep(.72,1.,far))*(1.-smoothstep(.6,.95,dot(c,light)/max(1e-4,dot(tone,light)))));
+    c=mix(c,tone*.9,(1.-smoothstep(.8,1.,far))*(1.-smoothstep(.6,.95,dot(c,light)/max(1e-4,dot(tone,light)))));
     if(cover>0.){
       float lod=max(1.3,.5*log2(max(1e-6,max(dot(lidX,lidX),dot(lidY,lidY)))));
       vec3 lid=mix(toLinear(textureLod(picture,e.y>=k.y ? vStrand.xy : vStrand.zw,lod).rgb)*vInk[0],tone*.92,.8);
