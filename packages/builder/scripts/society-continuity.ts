@@ -1,3 +1,4 @@
+import { taskNotice } from "./society-task-state.ts";
 import { shelfRecall } from "./society-shelf-recall.ts";
 import { handoffRecall } from "./society-handoff-recall.ts";
 import { purchaseRecall } from "./society-purchase-recall.ts";
@@ -122,7 +123,9 @@ export function recentExperience(world: World, id: string, minute: number, prese
   const record = world.record, place = world.placeOf(id);
   const errand = (place?.kind === "shop" && !world.isStaff(id, place)) || world.of(id).items.some(isGroceryItem);
   const messages: string[] = [], routines = new Map<string, string>();
-  let purchases = 0, handled = 0;
+  const personal: string[] = [], pending = [...news];
+  const tick = world.currentTick(), step = world.secondsPerTick();
+  let purchases = 0, handled = 0, completed = 0;
   for (let i = record.length - 1; i >= 0; i--) {
     const e = record[i];
     if (!e || e.kind === "session" || ago(minute, e.minute) > 180) break;
@@ -157,12 +160,31 @@ export function recentExperience(world: World, id: string, minute: number, prese
       }
     }
     if (ago(minute, e.minute) > 60 || handling || receipt) continue;
+    // Old intentions and recent outcomes belong in event order, even
+    // within a minute. Do not evict a receipt or turn an interrupted
+    // activity into a success. The current result is already in the news.
+    if (e.kind === "task_end" && e.status === "completed" && typeof e.action === "string" && completed < 2) {
+      const age = tick !== undefined && step !== undefined && step > 0 ? (tick - e.tick) * step : ago(minute, e.minute) * 60;
+      if (age >= 0 && age <= 300) {
+        completed++;
+        const shown = typeof e.prop === "string" ? pending.indexOf(taskNotice("Finished", e.action, e.prop)) : -1;
+        if (shown >= 0) pending.splice(shown, 1);
+        else {
+          const place = typeof e.place === "string" ? world.places.get(e.place)?.name : undefined;
+          const label = (e.action === "open" || e.action === "close") && e.prop ? e.action + " " + String(e.prop) : e.action;
+          personal.push(e.time + " you completed “" + label + "”" + (place ? " at " + place : ""));
+        }
+        continue;
+      }
+    }
     if (physical.length < 5) {
       const text = episodicNote(world, e);
       if (text) physical.push(e.time + " " + text);
     }
     if (e.kind === "say" && typeof e.text === "string" && agreement.test(e.text) && remarks.length < 2) {
-      remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
+      const line = e.time + " you said “" + e.text.slice(0, 145) + "”";
+      remarks.push(line);
+      personal.push(line);
     }
   }
   const earlier = earlierText(record, id, world.of(id).said.at(-1), world.seconds());
@@ -170,7 +192,7 @@ export function recentExperience(world: World, id: string, minute: number, prese
     const quote = earlier.time + " " + episodicNote(world, earlier);
     if (!messages.includes(quote) && !physical.includes(quote)) messages.push(quote);
   }
-  const past = [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...remarks.reverse(), ...conversations(world, id, minute, errand, presenting, remarks), ...messages.reverse()].join(" | ");
+  const past = [...physical.reverse(), ...recentCustomers(world, id, minute), ...[...routines.values()].reverse(), ...errands.reverse(), ...personal.reverse(), ...conversations(world, id, minute, errand, presenting, remarks), ...messages.reverse()].join(" | ");
   const remembered = (errand && purchaseRecall(world, id, past, minute)) || handoffRecall(world, id, minute, past);
   return remembered ? past + (past ? " | " : "") + remembered : past;
 }

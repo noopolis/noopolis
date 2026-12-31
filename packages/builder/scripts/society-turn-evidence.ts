@@ -82,8 +82,10 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const paused = atHome ? world.workProgress.describe(id, world.placeOf(id)?.id ?? "", world.roomOf(id) ?? "", world.seconds()) : [];
   const ongoing = world.speech.inProgress(id).length ? SPEECH_UNDERWAY : "";
   const context = [physicalContext(world, id, view), ...briefEntries(world, id).map(e => e.note), applauseInRange(view, world, id) ? APPLAUSE_CUE : "", ongoing, pickups, ...paused, phone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? RECENT + past : ""].filter(Boolean);
-  parts.news.push(...context);
-  return [parts.where, ...finished, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
+  // Put a newly finished task after older plans in both views of the turn.
+  if (finished.length) parts.news = parts.news.filter(note => !note.startsWith("Finished: "));
+  parts.news.push(...context, ...finished);
+  return [parts.where, ...context, ...finished, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? (walking ? "Visible ahead: " : "Available here: ") + parts.things.join(", ") + "." : "",
     parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
     contacts.length ? "Phone contacts: " + contacts.join(", ") + "." : "",
