@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { loadPeopleFile } from "./files-node.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import { CLOSE_PX, houseCrowd, MOST_CLOSE, MOST_NEXT } from "./house-crowd.ts";
-import { crowdVertex, shadowVertex } from "./shader.ts";
+import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";
 import { holding, type Choice } from "./frame.ts";
 import { readNear, readPeople, type PeopleData } from "./pack.ts";
 import { halved } from "./textures.ts";
@@ -71,6 +71,9 @@ describe("a full house", () => {
     const inPicture = Array.from({ length: N }, (_, i) => i).filter((i) => Math.abs(house.at[i * 3]!) * 700 / -house.at[i * 3 + 2]! < 2000).length;
     expect(single + rest).toBeGreaterThan(inPicture - 60); expect(single + rest).toBeLessThanOrEqual(N);
     expect(list.length).toBeLessThanOrEqual(12);
+    const lit = list.map((o) => ((o as unknown as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } }).material)).filter(({ uniforms }) => uniforms["picture"]);
+    expect(lit.length).toBeGreaterThan(3); for (const { uniforms } of lit) expect(uniforms["fewLamps"]?.value, "nobody glows in a dark street").toBe(1);
+    expect(crowdFragment(true)).toContain("-.28*fewLamps");
     there.fill(0); expect(frame()).toHaveLength(0);
     expect(holding.get(canvas), "the card holds the Romans, not the people of a modern city").toBe(data);
     crowd.dispose();

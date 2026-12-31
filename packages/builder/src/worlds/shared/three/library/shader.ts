@@ -118,7 +118,7 @@ ${near ? `  vec3 p,n; atRest(p,n); ivec4 j=bones(); body(p,n,j,weights,P,N); P=s
 /** The city's light on a person (person-glb-light.ts), with the sky from above and the street from below. `room`: in a
  *  lit room, and how much larger than life. */
 export const cityChunk = `precision highp float;
-uniform vec3 daylightGain; uniform float nightGlow;
+uniform vec3 daylightGain; uniform float nightGlow,fewLamps; // fewLamps: 1 in a city of oil lamps
 uniform highp vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -152,7 +152,7 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
   }
   if(nightGlow>0.){
     c+=ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow;
-    c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35,1.,room.x);
+    c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35-.28*fewLamps,1.,room.x);
     c+=(ink+.05)*vec3(.62,.54,.42)*nightGlow*room.y; // the map's small ones stay to be seen at night
   }
   return skyTint(max(c,0.)+pow(1.-face,3.)*.05*ink);
