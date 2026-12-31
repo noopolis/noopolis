@@ -252,7 +252,10 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): (vie
     const last = settle = signal.aborted ? undefined : setTimeout(() => requestAnimationFrame(() => {
       if (settle !== last) return;
       if (ratio < native) motion.sharpen();
-      if (ratio < native || picture.stood) repaint();
+      if (ratio >= native && !picture.stood) return;
+      // Asked for once: a view that cannot paint now, without size or held for its hall, would ask again each second.
+      picture.stood = false;
+      repaint();
     }), moving || ratio < native ? REST_MS + 10 : 1000);
     return ratio;
   };

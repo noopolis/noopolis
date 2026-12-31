@@ -91,6 +91,23 @@ test("a picture that is asked for and not painted leaves the older city of the l
   assert.equal(repaint.mock.calls.length, 1);
 });
 
+test.each([["when it stops", 1], ["and its last picture was not painted either", 2]] as const)("a view that cannot paint asks once for its whole city, not each second, %s", (_, unpainted) => {
+  const { display, street } = page(), { ask, draw, repaint } = street();
+  for (let i = 0; i < 3; i++) { draw(); display(); }
+  assert.ok(draw().stood);
+  for (let i = 1; i < unpainted; i++) ask();
+  // As the renderer does without a size, or while a hall is held: it takes the picture and paints nothing.
+  const refuse = (): void => { ask(); takePicture(); };
+  repaint.mockImplementation(refuse);
+  for (let i = 0; i < 400; i++) display();
+  assert.equal(repaint.mock.calls.length, 1, "within six seconds");
+  // It can paint again: its pictures are judged as before, and an older city is made whole once more.
+  repaint.mockImplementation(() => { draw(); });
+  for (let i = 0; i < 40 && !draw().stood; i++) display();
+  for (let i = 0; i < 400; i++) display();
+  assert.equal(repaint.mock.calls.length, 2);
+});
+
 test.each([["city", () => openDetail("another city")], ["display", () => vi.stubGlobal("devicePixelRatio", 1)]] as const)("another %s drops what was still to be judged, and the next picture is judged by itself", (_, change) => {
   const { display, judged, street } = page(), { draw } = street();
   for (let i = 0; i < 3; i++) { draw(); display(); }
