@@ -62,6 +62,12 @@ The compiler therefore selects the walking build for generated, mind-steered ped
 
 To rebuild the pedestrian package, compile Simfile `4d71b177` and Spawnfile `eada7080`, then from the Noopolis root run `node packages/builder/scripts/build-browser-engines.ts --walking ../simfile ../spawnfile`. Both packages declare their own versions, hashes and licenses. The default build command still targets the city package. Retire the extra build when a single source revision passes both the group and redirect checks and the city cases. The city package pins Simfile `92867c00`, which its Git remote did not serve during this check.
 
+### What the city actually shows
+
+A resident in the bedroom appeared in the breakfast feed. Another appeared on a scheduled call while busy in the kitchen. Those cases failed before `fa59c0fc3`. Scheduled meals and calls now apply only to residents controlled by the timetable. Recorded messages remain available. Where the replay lacks a phone observation it leaves the action unknown.
+
+Two further checks failed before `744248952`. A resident who finished using the stove and inspected the fridge stayed drawn at the stove because the room was the same. A person resting on the sofa appeared to be scrolling. A new action can now replace the previous pose within a room after an active walk finishes. Resting on the sofa no longer implies using a phone.
+
 ## Is earlier attention useful on seed 01?
 
 For the [selected timing comparison](interaction-holdout.md#keep-the-read-only-choice), run the original 13 residents at one second per tick for six minutes from 09:20. Use Llama 3.2 3B with the deep mind preset, Jungian parts, adaptive deliberation, one beat per tick and four wakes of history. The seed suffix is 01. These are already studied examples.
@@ -154,3 +160,21 @@ Both activity readers and both speech readers preferred V86. Three reported low 
 In the same 35 recordings the first decision after each of 53 completed fridge checks showed the available portion counts. Of nine consecutive same-person checks in the same kitchen completed within three minutes of each other, eight showed the same counts and one changed. Two started at the instant the preceding check ended. Both were Tomás in V87. The [inspection reader](../packages/model/src/measure/task-repetition.ts) ignores intervening status lines and reports an unknown result for missing or ambiguous notices. It cannot see why a resident looked again or what was inside each package.
 
 After an unheard normal-volume line, the same speaker started another local line within three minutes in 15 cases. Ten of these also went unheard. Six had the same exact words and all six went unheard. All six came from Rosa in earlier versions. A separate pass using unprocessed task, decision and listening records agreed on these counts. The overlaps across recordings prevent interpreting them as independent people. Review self-talk and repeated checks in context. Leave repeat options available.
+
+### All contacts visible on Llama, seed 01
+
+V86 and V87 agreed through the first 209 events and 92 body frames. At second 92 Inés and Alma acted in a different order. At second 181 Vale first received a different observation and chose differently. She waited in V86. In V87 she asked Martín about a hinge from the bedroom. He heard her voice with no intelligible words. Counting the absence of a reply against him would be misleading.
+
+The saved menus and observations matched all 300 commands. V86 hid four people on all 107 comparable menus. V87 listed all 12 other residents on all 117. Neither side tried a phone transfer. In V87 Martín set down 600 pesos at 09:24:02. Vale picked up the same deposit 47 seconds later. The transfer identifier confirms the money changed hands. It gives no evidence of an agreement to run an errand.
+
+Both activity readers gave V87 a slight edge. One speech reader agreed with low confidence and the other tied them with moderate confidence. The ballot check verified 19 excerpts. V86 had four spoken lines and seven refusals in 146 commands. V87 had five spoken lines and five refusals in 154 commands, with a flag for speaking alone. Neither run had blank responses or a body error. Both were quiet for 141 seconds, and Lucía never started the coffee she mentioned despite having an option to do so. Together with seed 06 this supports keeping access to the full contact list on functional grounds. The reviews do not establish a gain in conversation quality.
+
+### Did the recipient have a chance to respond?
+
+At 09:25:42 on V86, Diego held out his phone to Alma and immediately put it down. One second later she picked it up from the surface, offered it back and set it down in one decision. Both offers disappeared before the other person's next wake. Diego next acted three seconds later. A check of pickups alone missed the two vanished offers.
+
+The [offer check](../packages/model/src/measure/offer-window.ts) follows the same object, each actor's open decision and the order of events at one instant. A later decision at the same time is separate. A completed receipt ends the check. A wake only establishes that the recipient had a chance to decide. Missing boundaries stay unscored, and identical labels alone cannot identify a particular object.
+
+An independent pass through 36 archived world logs agreed on all 22 withdrawals in 110 direct offers. Eleven were deposits of the same identified object and eleven were departures. No recipient woke between the offer and the withdrawal. Three other deposits had ambiguous identity. The giver also spoke later after 30 of the 110 offers and made a different offer in 20. These are selected development runs with repeated scenes, so the counts are useful for finding failures but do not estimate how often people behave this way.
+
+The shared controller restricts immediate movement and deposits by a giver with an outstanding offer. It still permits speech, setting down a spare quantity and changing plans on the next decision. It cannot make someone accept an offer or guarantee they wake before the giver acts again.
