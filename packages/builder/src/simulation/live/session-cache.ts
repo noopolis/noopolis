@@ -79,10 +79,12 @@ export async function cacheSession(key: string, prepared: PreparedInput): Promis
   const db = await open();
   if (!db || !prepared.input) return;
   try {
-    const entries = db.transaction(store, "readwrite").objectStore(store);
+    const tx = db.transaction(store, "readwrite"), entries = tx.objectStore(store);
+    // A successful put can precede both eviction and the commit. The worker must survive the transaction.
+    const committed = new Promise<void>(done => { tx.oncomplete = tx.onabort = () => done(); });
     await request(entries.put({ key, at: Date.now(), prepared } satisfies Entry));
     let extra = await request(entries.count()) - keep;
-    if (extra <= 0) return;
+    if (extra <= 0) return committed;
     // Oldest first, reading keys only.
     const cursor = entries.index("at").openKeyCursor();
     cursor.onsuccess = () => {
@@ -91,5 +93,6 @@ export async function cacheSession(key: string, prepared: PreparedInput): Promis
       entries.delete(at.primaryKey);
       at.continue();
     };
+    await committed;
   } catch { /* storage full or blocked: the next visit compiles again */ }
 }

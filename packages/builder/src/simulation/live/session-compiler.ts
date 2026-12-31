@@ -41,6 +41,15 @@ function compiler(at: Compiler): Worker | null {
     if (typeof Worker === "undefined") return (at.worker = null);
     const started = new Worker(new URL("./session-compile-worker.ts", import.meta.url), { type: "module", name: at.name });
     started.onmessage = ({ data }: MessageEvent<CompileReply>) => {
+      if (data.type === "idle") {
+        // Another request may have left the page while this reply was in transit.
+        if (at.worker !== started || (at === page && laying.size)) return;
+        for (const request of waiting.values()) if (request.at === at) return;
+        started.terminate();
+        delete at.worker;
+        at.maps.clear();
+        return;
+      }
       if (data.type === "laid-out") return laying.get(data.id)?.(data.part);
       const request = waiting.get(data.id);
       if (data.type === "uncached") return request?.uncached?.();
@@ -48,7 +57,7 @@ function compiler(at: Compiler): Worker | null {
       waiting.delete(data.id);
       request?.done(data.prepared);
     };
-    started.onerror = (event) => { event.preventDefault(); fallBack(at); };
+    started.onerror = (event) => { event.preventDefault(); if (at.worker === started) fallBack(at); };
     return (at.worker = started);
   } catch {
     return (at.worker = null);
