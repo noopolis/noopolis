@@ -313,3 +313,38 @@ Dropping all pauses would erase appropriate deferral and the eventual store trip
 1. Check exact duplicate phone transfers in a single decision against the ledger. The same amount to the same resolved person in the same decision must have at most one effect. Preserve refusals, other recipients, other sums and a fresh choice next decision. Test both the free-form command and structured menu. Do not block sending money based on guesses about a person's motivations.
 2. Keep the original comparison between V82 and V83 on 06 and 07 as planned. Its archived builds predate the duplicate correction. Do not claim it tests the correction.
 3. In a separate build on top of the payment fix, offer one ordinary opportunity to decide again after a quick attempt followed by local speech at home. Do not check the wording, choose the response, renew this opportunity with more talk or interrupt other work. Preserve a genuine decision to wait. Check the six-minute Llama seed 01 and Qwen seed 02 (ten minutes) against controls with only the payment fix. These are deliberately selected cases previously shown to contain a long tail. Inspect the first changed choice, other actors, refusals, payments, completion, new repetitions and quiet cutoffs. Earlier attention alone does not qualify. Require useful next choices and broad support from both orders of activity review without a clear conversation regression before a fresh test.
+
+## Action choices on Llama, seed 06
+
+The two full activity readings and two additional readings with the receipt of speech marked preferred V83 at moderate confidence. The speech readers split, both choosing the first file. All 43 cited excerpts matched their time and source. All readers used the same model family. The more popular recording exposed a serious problem with the menu.
+
+| Observation over ten minutes | V82 | V83 |
+| --- | ---: | ---: |
+| Body commands / completed reflections | 196 / 4 | 187 / 2 |
+| Decisions / empty / wait | 146 / 0 / 9 | 144 / 0 / 14 |
+| Refusals / identical repeat refusals | 16 / 5 | 1 / 0 |
+| Open offers repeated / unchanged balance checks | 5 / 7 | 0 / 0 |
+| Activity completions / interruptions / cutoffs | 40 / 5 / 5 | 37 / 8 / 5 |
+| Local lines / up to three words | 16 / 1 | 8 / 1 |
+| Personal transfers posted / exact same-decision repeats | 2 / 1 | 4 / 1 |
+
+All 389 calls reconcile. Neither run had a blank response or empty speech command. Both fail the listener check. Both had one normal-volume line with no recorded listener. V83 offered no opportunity to check for a repeated six-word phrase by the same speaker. Its zero cannot be counted as improvement. The recorded actors and their actions show why the numbers need review.
+
+- **09:20** Both start with Tomás at the window, then boiling water. Julián boils water and Alma starts mate.
+- **09:21** Inés checks her balance at 09:21:10. The second phone action is a recheck in V82 and a transfer to Alma in V83. In both versions Tomás interrupts his boil to check the fridge. Lucía starts drawing in V83 after Alma puts down the pencils.
+- **09:22** In V82 Tomás starts a snack and in V83 he starts boiling again. Inés lies down in V83. Mara and Diego start cooking in both.
+- **09:23** Nico greets the shop in both. No listener is recorded. Rosa starts boiling. The rest of the minute has no more spoken starts.
+- **09:24** Alma starts a pour and coffee in V82. Inés takes Tomás's phone in V83. No local speech starts in either.
+- **09:25** In V82 Tomás arrives at the shop, asks Nico about bread and Nico replies two seconds later. In V83 he takes a book and starts a pour. Inés transfers money to Mara, then starts cooking.
+- **09:26** Both have Bruno addressing his mother Valeria as Mom. She responds by calling him Mom at 09:26:28. Both people have a clear receipt. The reciprocal title check flags the pair. The supplied design lists her as his parent. At 09:26:49 V82 posts the same transfer from Nico to Lucía twice.
+- **09:27** In V82 Vale speaks a message for Mara aloud. The nearby listeners receive parts but Mara does not. In V83 Martín returns to reading and Bruno closes the window.
+- **09:28** In V82 Tomás twice says he forgot his phone at home, even checking his balance on a phone in the second of the repeat. In V83 Rosa checks her balance at 09:28:53 and sends the same amount to Alma twice.
+- **09:29** Martín says he needs to call Nico in V82. In V83 Inés asks Tomás about his day. He gets the words two seconds later and starts pouring. No spoken answer is recorded.
+
+### Keep the read-only choice
+
+On seed 01 the first changed choice came after Lucía checked her balance, command 78. On seed 06 it followed Inés's check, command 27. Offline reconstruction through 166 and 71 seconds respectively reproduced both original worlds and body frames. At each of those commands the two requests were identical after removing exactly one `check balance` entry from the old schema. Messages, sampling, seed, device and all other options were unchanged. The new answer each time sent 50 instead of checking again. We cannot infer the actor's motive.
+
+Withdraw the lookup restriction. V86 (`6fb88303f`) leaves the read-only choice available and keeps the exact duplicate transfer guard. Offline, the seed 06 prefix with the new code matches the original V82 request at that decision. On seed 01 V82 also made a second refused bathroom attempt in the same second at 09:22:39. That option is no longer available. The new code could not reconstruct the full old prefix on that seed. Do not fill in a substitute response.
+
+For a direct check on Llama, run V85 then V86 on 01 for six minutes and reverse the order on 06 for ten. Use the [local observer](interaction-replay.md#observe-choices-during-a-local-run) for these and the previously specified V84 and V85 controls. Locate the first changed choice and check repeat lookups, delays, transfers, different recipients or amounts, refusals and unrelated effects. A transfer in another decision can be appropriate. Do not trade a read-only choice for an unexplained transfer to improve a count. Use the earlier V82 and V83 pair on 07 only for the original test.
