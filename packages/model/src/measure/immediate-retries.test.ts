@@ -34,3 +34,33 @@ test("two consecutive repeats after the same balance count twice, with no amount
     { params: { thing: "bank", action: "check balance" } }, { params: { thing: "phone", action: "pay" } }])
     expect(get(check, { ...check, ...fields }).rows).toEqual([]);
 });
+
+test("compare full parameter sets, preserve other actors, and count overlap with open offers explicitly", () => {
+  const other = { ...again, agent: "d" };
+  const reordered = { ...again, params: { to: "@b", item: "book" } };
+  const t = trace(offer, again, other, reordered, other, again);
+  const found = auditBehavior(t).actions.immediateRetries;
+  expect(found.refusals).toMatchObject([{ first: 2, next: 4 }, { first: 3, next: 5 }, { first: 4, next: 6 }]);
+  expect(found.summary).toMatchObject({ refused: 5, comparable: 5, repeatedRefusals: 3, alsoOpen: 2, open: 3 });
+  expect(observerTimeline(t).pairs.filter(p => p.label.includes("same refusal"))).toHaveLength(3);
+});
+
+test("break links on success, different replies, missing evidence, resets and actor decisions", () => {
+  const go = { ...again, verb: "go", params: { to: "bathroom" }, result: "The door is shut." };
+  expect(get(go, go, go).refusals).toHaveLength(2);
+  for (const between of [{ ...go, ok: true }, { ...go, ok: undefined }, { ...go, result: "Away." },
+    { ...go, params: null }, { ...go, params: { to: 42 } }, { ...go, kind: "session" }, { ...go, kind: "wake" },
+    { ...go, kind: "decided" }]) expect(get(go, between, go).refusals).toHaveLength(0);
+  expect(get(go, { ...go, tick: 3 }).refusals).toHaveLength(0);
+  const unstamped = { ...go, tick: undefined };
+  expect(get(unstamped, unstamped).summary).toMatchObject({ comparable: 0, refused: 2, repeatedRefusals: 0 });
+  expect(get(go, check, go).refusals).toHaveLength(1);
+});
+
+test("use exact message fields for comparison without putting them into a report", () => {
+  const refused = { ...again, verb: "say", params: { text: "private wording", on: "phone" }, result: "Nobody called PrivateName." };
+  const other = { ...refused, params: { text: "different content", on: "phone" } };
+  const r = get(refused, other, refused);
+  expect(r.refusals).toMatchObject([{ verb: "say", first: 1, next: 3 }]);
+  expect(JSON.stringify(r)).not.toMatch(/private|content|phone/i);
+});

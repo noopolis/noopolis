@@ -1,3 +1,4 @@
+import { refusalHistory } from "./refusal-history.ts";
 import { observationRows as rowsOf } from "./observation-rows.ts";
 import { recordPantry } from "./pantry-retrieval.ts";
 import { recordedWording } from "./input-wording.ts";
@@ -77,6 +78,7 @@ function parseWakeRoom(text: string): string {
 export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const step = finite(input.simSecondsPerTick) && input.simSecondsPerTick > 0 ? input.simSecondsPerTick : undefined;
   const rawEvents = [...rowsOf(input.worldEvents)];
+  const refusal = refusalHistory();
   const parcels = rawEvents.filter(e => e.kind === "delivery-stock");
   const inventory = rawEvents.filter(e => e.kind === "portable-stock");
   const accounts = rawEvents.find(e => e.kind === "opening")?.accounts;
@@ -115,6 +117,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
 
   for (const ev of rawEvents) {
     seq += 1;
+    const priorRefusal = refusal(ev, seq);
     if (ev.kind === "opening") continue; // Accounting snapshot at a synthetic midnight.
     const min = minuteOf(ev);
     if (min !== undefined) {
@@ -293,6 +296,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const inspectedBeforePick = verb !== "take" ? true : Boolean(sec && seen?.has(sec.toLowerCase()));
       action.push({
         t: seconds, seq, clock, agent, verb, place: evPlace, room: evRoom, spot: sec,
+        ...(priorRefusal !== undefined && { priorRefusal }),
         outcomeSource: typeof ev.ok === "boolean" ? "explicit" : "inferred",
         ok: typeof ev.ok === "boolean" ? ev.ok : verb === "wait" || !failedResult(result), result, item, section: sec, to, amount: 0, inspectedBeforePick,
         ...(waiting && { requestedVerb: "go" }), ...(reason && { reason }), ...(verb === "read" && { read: { from: str(params.from), status: str(ev.readStatus), ...(str(ev.readId) && { id: str(ev.readId) }) } }),

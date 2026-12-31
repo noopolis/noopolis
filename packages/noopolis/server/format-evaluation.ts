@@ -7,7 +7,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
   const { itemHistory, texts, storage } = report.audit;
   const inventory: Record<string, number> = {};
   for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
-  const offers = conversation.sharedWording.actionPhrase.summary;
+  const offers = conversation.sharedWording.actionPhrase.summary, retries = actions.immediateRetries.summary;
   const lines = [
     `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
     ...(report.run.integrity === "unverified" ? ["  No recording checksums available. Observation files unverified."] : []),
@@ -47,6 +47,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       `  Structured rounds checked at ${rounds.checked}/${rounds.commands} commands · ${rounds.extra} unexplained rounds in ${rounds.gaps.length} gaps · ${rounds.regressions} regressions · ${rounds.unknown} unknown events`,
       ...rounds.gaps.slice(0, 4).map(g => `    ${g.agent} · next command at tick ${g.tick} in round ${g.observed}, expected ${g.expected}`),
     ] : []),
+    ...(retries.refused ? [`  Same refusal in one tick ${retries.repeatedRefusals}/${retries.comparable} comparable · ${retries.refused} refusals · ${retries.alsoOpen} also open-offer retries`] : []),
     ...(offers.opportunities ? [`  Two personal offers ${offers.personal}/${offers.opportunities} possible pairs · ${offers.personalShown} earlier phrases shown · ${offers.alreadyOffered} previously offered by second speaker`] : []),
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refused ${actions.commands.explicit.refused}/${actions.commands.explicit.total} explicit · ${actions.commands.inferred.refused}/${actions.commands.inferred.total} inferred`,

@@ -5,11 +5,18 @@ import type { ActionEvent, BehaviorTrace } from "./behavior-types.ts";
  * same actor at one recorded time, not every pair of equal arguments. */
 export function immediateRetries(trace: BehaviorTrace) {
   const last = new Map<string, ActionEvent>();
-  const rows = [];
+  const rows = [], refusals = [];
+  let refused = 0, comparable = 0;
   let commands = 0, hands = 0, balances = 0, open = 0, unchanged = 0;
   for (const e of trace.action) {
     if (e.outcomeSource !== "explicit") continue;
     commands++;
+    if (!e.ok) {
+      refused++;
+      if (e.priorRefusal !== undefined) comparable++;
+      if (e.priorRefusal != null && e.seq !== undefined && e.priorRefusal < e.seq)
+        refusals.push({ earlier: e.t, t: e.t, clock: e.clock, agent: e.agent, verb: e.verb, first: e.priorRefusal, next: e.seq });
+    }
     const hand = e.verb === "hand";
     if (!hand && (e.verb !== "use" || e.requestedAction?.trim().toLowerCase() !== "check balance")) continue;
     if (hand) hands++;
@@ -29,5 +36,8 @@ export function immediateRetries(trace: BehaviorTrace) {
     rows.push({ earlier: previous.t, t: e.t, clock: e.clock, agent: e.agent, first: previous.seq, next: e.seq,
       kind: hand ? "open offer" as const : "unchanged balance" as const });
   }
-  return { rows, summary: { commands, hands, balances, open, unchanged, resolutionSec: trace.simSecondsPerTick ?? null } };
+  const priorOffers = new Set(rows.filter(r => r.kind === "open offer").map(r => r.next));
+  const alsoOpen = refusals.filter(r => priorOffers.has(r.next)).length;
+  return { rows, refusals, summary: { commands, hands, balances, open, unchanged,
+    refused, comparable, repeatedRefusals: refusals.length, alsoOpen, resolutionSec: trace.simSecondsPerTick ?? null } };
 }

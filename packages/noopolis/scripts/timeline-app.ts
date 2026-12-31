@@ -63,6 +63,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
       values: (s: Summary) => [s.continuity.phrases.hits, s.continuity.phrases.opportunities] },
     { title: "Repeated future wording", note: "Same speaker, first-person future, verb and detail word within five minutes. Search for own future to check who heard both lines. The detail can be a modifier. A repeat can help a new listener.",
       values: (s: Summary) => [s.continuity.repeatedWork.matches, s.continuity.repeatedWork.opportunities] },
+    { title: "Same refusal", note: "Same person, command, arguments and refusal within one tick, with no new decision recorded between attempts. Some also count as retries of open offers.",
+      values: (s: Summary) => [s.continuity.immediateRetries.repeatedRefusals, s.continuity.immediateRetries.comparable] },
     { title: "Two personal offers", note: "Different people in the same room each mentioned doing the same job within five minutes. Of lines with an earlier action phrase from someone else. Check if they are helping, correcting or taking over.",
       values: (s: Summary) => [s.continuity.sharedWork.personal, s.continuity.sharedWork.opportunities] },
     { title: "Repeated action phrases", note: "Same speaker, verb and more complete object within five minutes. Includes coordinated and joint plans. Pairs already listed under own future appear once. These patterns can overlap.",
