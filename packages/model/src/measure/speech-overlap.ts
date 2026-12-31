@@ -48,10 +48,25 @@ function sample(lines: readonly SpeechEvent[], endOf: (line: SpeechEvent) => num
   return { missing: lines.length - rows.length, totals: rows.length && rows.length === lines.length ? overlappingStarts(rows) : null };
 }
 
+function receiptTiming(source: SpeechEvent, wake: SenseEvent, answer: SpeechEvent) {
+  const receipt = source.receipts?.[wake.agent], band = source.heardBy?.[wake.agent];
+  if (!source.line || receipt?.invalid || wake.heardLines?.includes(source.line)) return "unknown";
+  if (band === "gist") return "voice";
+  if (band !== "clear" && band !== "partial") return "unknown";
+  if (receipt?.receivedAfterSec === undefined || receipt.receivedSeq === undefined
+    || wake.seq === undefined || answer.seq === undefined) return "unknown";
+  const at = source.t + receipt.receivedAfterSec;
+  if (at < wake.t || receipt.receivedSeq <= wake.seq) return "unknown";
+  if (at >= answer.t && receipt.receivedSeq > answer.seq) return "afterSpeech";
+  if (at <= answer.t && receipt.receivedSeq < answer.seq) return "afterPrompt";
+  return "unknown";
+}
+
 /** A cue records what the listener could notice at decision time. It can
  * precede the action or come from a neighboring space. Count separately
  * from the room clock and do not infer it from later receipts. */
-export function speechOverlap(spoken: readonly SpeechEvent[], wakes: ReadonlyMap<string, SenseEvent>) {
+export function speechOverlap(spoken: readonly SpeechEvent[], wakes: ReadonlyMap<string, SenseEvent>, inputs: ReadonlyMap<string, readonly string[]>) {
+  const arrivals = [];
   const totals = counts(), references = new Map<string, SpeechEvent | null>();
   for (const s of spoken) if (s.line) references.set(s.line, references.has(s.line) ? null : s);
   const rows = [];
@@ -66,8 +81,25 @@ export function speechOverlap(spoken: readonly SpeechEvent[], wakes: ReadonlyMap
       && (p.estimatedSpeechSec === undefined || w.t < p.t + p.estimatedSpeechSec) ? [p.agent] : []));
     if (voices.size !== prior.length) { unknown++; continue; }
     add(totals, s.words, voices.size);
+    // The other speaker may have just finished a different sentence. Keep the two
+    // sources separate even if the words make this sound like a direct answer.
+    for (const p of prior) {
+      if (!p?.line || !s.line) continue;
+      const receipt = p.receipts?.[s.agent], band = p.heardBy?.[s.agent];
+      const earlierLines = inputs.get(s.line)?.filter(id => {
+        const previous = references.get(id);
+        return previous?.agent === p.agent && previous.t < p.t;
+      }) ?? null;
+      const received = receipt?.receivedAfterSec === undefined ? null : p.t + receipt.receivedAfterSec;
+      arrivals.push({ earlier: p.t, t: s.t, first: p.agent, next: s.agent, line: p.line, following: s.line, wake: w.t,
+        band: band ?? null, received, timing: receiptTiming(p, w, s), earlierLines });
+    }
     if (voices.size) rows.push({ agent: s.agent, t: s.t, clock: s.clock, earlier: w.t, cue: w.clock, words: s.words, others: voices.size });
   }
-  return { recorded: sample(spoken, s => s.endSec), modeled: sample(spoken,
+  const after = arrivals.filter(r => r.timing === "afterSpeech" || r.timing === "afterPrompt");
+  const delivery = { rows: arrivals, summary: { voices: arrivals.length, afterPrompt: after.length,
+    afterSpeech: after.filter(r => r.timing === "afterSpeech").length, earlierPresented: after.filter(r => r.earlierLines?.length).length,
+    voiceOnly: arrivals.filter(r => r.timing === "voice").length, unknown: arrivals.filter(r => r.timing === "unknown").length } };
+  return { delivery, recorded: sample(spoken, s => s.endSec), modeled: sample(spoken,
     s => s.estimatedSpeechSec === undefined ? undefined : s.t + s.estimatedSpeechSec), cues: { unknown, totals, rows } };
 }

@@ -114,6 +114,36 @@ Both activity readings preferred V84 with moderate confidence. Both speech readi
 
 The activity readers chose the second file in both orders. The speech readers chose the first in both orders. This gives a split on the recording in both views. Confidence ranged from low to moderate. The ballot check verified 23 excerpts. Keep the lookup accessible. Claims about better behavior need additional evidence.
 
+### Earlier attention on Qwen, seed 02
+
+The observer ran V85 then V84 for ten minutes using the same settings. The comparison reproduced 82 initial events and 42 frames. The first command difference came 39 seconds in, during Martín's first turn. His private deliberation had already differed. One choice mentioned breakfast and the other the workshop. Neither had received Vale's ongoing sentence yet. This is a comparison of complete runs. The new timer does not explain the first divergence.
+
+| Observation | V84 | V85 |
+| --- | ---: | ---: |
+| Commands matched to responses | 209/209 | 216/216 |
+| Completed decisions | 208 | 213 |
+| Spoken lines | 133 | 135 |
+| Later identical lines by the same speaker, case folded and trimmed | 20 | 17 |
+| Tasks completed / interrupted | 17 / 8 | 21 / 2 |
+| Normal speech rule | Failed | Failed |
+| Earlier opportunity following quick activity and speech | None | 1 |
+
+Each run had one extra call outside body choices. Neither had a blank reply, refusal or recorded body error. The saved choices agreed with an independent check for all 425 commands. The old transfer list still omitted four people in each of 343 comparable menus. V85 recorded one transfer of 10 from Inés to Alma. No duplicate was observed.
+
+- Rosa checked her balance at 09:26:00 and talked about tea. In V84 she had 237 seconds of quiet from the estimated end through cutoff. In V85 the extra decision 18 seconds after the end repeated exactly the same announcement. No listener got either line, and no tea was started. A shorter wait had not helped.
+- In V84 Bruno finished checking the fridge at 09:24:40 and proposed an omelette two seconds later. In V85 Lucía suggested heading to Día at 09:27:26. Alma received it two seconds later and set off at 09:27:30. Lucía proposed checking the fridge again at 09:27:43 and did not follow. Vale had a clear question from Bruno about starting to cook, then partial words about his completed homework. She repeated the same condition about homework.
+- Both orders in both views favored V84 with moderate confidence, despite more interruptions and exact repeats in V84. The ballot verifier checked 35 excerpts. The strongest counterexample was Lucía copying Nico's shift complaint three seconds after hearing it. She was a customer. Keep the negatives on the preferred side.
+
+**Withdraw the extra timer.** Neither selected seed met the [advance rule](interaction-holdout.md#next-tests-on-the-shared-controller). The change at `349c9432a` retains the existing opportunity after idle conversation and the duplicate payment guard. Long quiet periods after mixed actions remain possible.
+
+### Could this be a response to the latest words?
+
+Readers noticed that Alma proposed cookies and Diego added bread. At 09:28:05 in V84 he got her earlier baking question. At 09:28:06 he mentioned cookies and bread. Her suggestion of cookies reached him at 09:28:10. His prompt contained the earlier question and a cue that someone was speaking. It could support a reply to the question. It could not support a reply to the later words yet.
+
+The [overlap check](../packages/model/src/measure/speech-overlap.ts) now links each ongoing voice at a speaking decision to the receipt by that person. It checks log order even at the same second. The timeline links the two speech starts and identifies any verified earlier line from the same source in that prompt. `continuity.ongoingVoices` counts source and listener pairs. The post-onset count is a subset of the post-prompt count. Neither proves intent.
+
+Across 40 related recordings the check and an independent count from raw event order agreed on 441 such pairs. In 430 the words arrived after the other person had started speaking. In 192 of those the prompt already contained another line from the same speaker. Nine received voice alone, two lacked conclusive ordering. These are selected overlaps, not a rate across conversations. Repeated recordings and both models are included.
+
 ### Did a person have an opportunity to act?
 
 The [menu report](../packages/noopolis/scripts/decision-offers.ts) now includes `offers.windows` under `eval:observe --choices` and `eval:replay --offers`. Link the unique spoken line and matching local command by its author, tick and exact words. Exclude other speakers, simultaneous requests and private channels. Inspect later commands up to the first matching start, the recording boundary or five minutes. At a matching start include only the relevant use command in that tick. Several commands on one tick count as a single tick of availability. A listed action can still fail. Menu evidence covers recorded commands only.

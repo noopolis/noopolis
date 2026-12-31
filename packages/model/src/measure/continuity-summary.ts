@@ -45,6 +45,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     fridge: review.taskRepetition.fridge.summary,
     afterUnheard: { next: conversation.afterUnheard.length, exact: conversation.afterUnheard.filter(r => r.sameWords).length,
       again: conversation.afterUnheard.filter(r => r.band === "unheard").length },
+    ongoingVoices: overlap.delivery.summary,
     overlap: { recorded: overlap.recorded, modeled: overlap.modeled, cues: overlap.cues.totals, unknown: overlap.cues.unknown },
     afterHearing: { eligible: shared.heard.eligible, opportunities: shared.heard.opportunities, hits: shared.heard.hits,
       identical: shared.heard.identical, across: shared.heard.across, thirdParty: shared.heard.thirdParty },
