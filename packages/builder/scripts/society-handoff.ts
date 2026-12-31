@@ -156,6 +156,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const lying = nearby.find(entry => entry.item === loose);
       const shop = world.shopFloor(place);
       if (!lying && place && shop) {
+        if (world.isStaff(agentId, place)) return "You are on duty here and have no customer basket.";
         const sec = me().spot ? resolveShopSection(shop, me().spot!) : undefined;
         if (!sec) return "Walk to a section first (produce, dairy cold case, aisle 1, aisle 2, bakery) to take items off a shelf.";
         const query = str(params, "item");

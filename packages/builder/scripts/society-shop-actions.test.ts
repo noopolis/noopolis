@@ -180,3 +180,60 @@ it("accepts a held credit card with room on the account through the same choice 
   expect(checkout.errors).toEqual([]);
   expect(checkout.attempts).toMatchObject([{ status: "verified", amount: 54, cash: false, units: 1 }]);
 });
+
+it("keeps the clerk's till and other people's reservations at checkout while the clerk browses", async () => {
+  const { world, choose, call, action } = scene(["Reserved Pureza 0000 flour for Rosa Paz."]);
+  const reserve = { thing: "checkout till", action: "set aside milk for @lucia" };
+  const release = { thing: "register", action: "release reserved flour to @lucia" };
+  const things = () => world.wakeInput("nico", { reach: [], messages: 0, posts: [] }).things.join(" ");
+  expect(things()).toContain("Rosa Paz");
+  await choose("go", { to: "dairy cold case" }, "nico");
+  expect(things()).toContain("Día house milk $54");
+  expect(things()).not.toMatch(/checkout till|Rosa Paz|flour|fresh bread/);
+  expect(action("nico", "use", reserve)).toBeUndefined();
+  for (const operation of [reserve, release]) expect(await call("nico", "use", operation)).toContain("at checkout");
+  const shop = world.shopFloor(world.placeOf("nico"));
+  expect(shop?.holds).toMatchObject([{ forName: "Rosa Paz" }]);
+  expect(action("nico", "take", { item: "Día house milk" })).toBeUndefined();
+  expect(await call("nico", "take", { item: "Día house milk" })).not.toContain("You put");
+  expect(shop?.baskets.size).toBe(0);
+  await choose("go", { to: "checkout" }, "nico");
+  expect(things()).toContain("Rosa Paz");
+  expect(await choose("use", reserve, "nico")).toContain("You set aside");
+});
+
+it("cannot reserve stock before it arrives or make a clerk collect from their own till", async () => {
+  const { clock, choose, world } = scene();
+  const shop = world.shopFloor(world.placeOf("nico"));
+  const till = (action: string) => choose("use", { thing: "checkout till", action }, "nico");
+  clock.minute = 509;
+  expect(await till("set aside fresh bread for @lucia")).toContain("No such stocked item");
+  expect(shop?.holds).toEqual([]);
+  clock.minute++;
+  expect(await till("set aside fresh bread for @lucia")).toContain("You set aside");
+  expect(await till("set aside milk for @nico")).not.toContain("You set aside");
+  expect(await till("release reserved bread to @nico")).not.toContain("You offer");
+  expect(shop?.holds).toMatchObject([{ assignedTo: "lucia", forName: "Lucía Vega" }]);
+  expect(await till("set aside fresh bread for Lucia")).toContain("Already set aside");
+  expect(await till("set aside fresh bread for @rosa")).toContain("You set aside");
+  expect(await till("release reserved bread for Rosa to @lucia")).toContain("Already set aside");
+  expect(shop?.holds.map(h => h.assignedTo)).toEqual(["lucia", "rosa"]);
+});
+
+it("requires a unique name for a new reservation and keeps two people with the same name separate", async () => {
+  const { call, world, where } = shopFixture([], "Lucía Vega");
+  const till = (action: string) => call("nico", "use", { thing: "checkout till", action });
+  expect(await till("set aside milk for Lucia")).toContain("More than one");
+  expect(await till("set aside milk for Lucía Vega")).toContain("More than one");
+  expect(await till("set aside milk for @lucia2")).toContain("You set aside");
+  expect(await till("release reserved milk to Lucia")).toContain("More than one");
+  where.rosa = { moving: false, place: "dia-market" };
+  world.settle(new Map([...world.state].map(([id, a]) => [id, a.place])));
+  for (const id of ["lucia", "rosa"]) await call(id, "go", { to: "checkout" });
+  const collect = { thing: "checkout till", action: "collect reserved milk" };
+  expect(await call("lucia", "use", collect)).toContain("No matching reservation");
+  expect(await call("rosa", "use", collect)).toContain("You put reserved");
+  const shop = world.shopFloor(world.placeOf("lucia"));
+  expect(shop?.baskets.has("lucia")).toBe(false);
+  expect(shop?.baskets.get("rosa")).toHaveLength(1);
+});

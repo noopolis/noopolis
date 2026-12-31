@@ -104,19 +104,24 @@ function reservationItem(floor: ShopFloor, itemQuery: string): ShelfItem | undef
 }
 
 // A posted reservation can already be behind the till even if the public shelf is empty.
-function addHold(floor: ShopFloor, item: ShelfItem, forName: string, note?: string) {
+function addHold(floor: ShopFloor, item: ShelfItem, forName: string, note?: string, assignedTo?: string) {
   item.stock = Math.max(0, item.stock - 1);
-  floor.holds.push({ id: "hold-" + floor.holds.length, forName: forName.trim(), item, ...(note && { note }) });
+  floor.holds.push({ id: "hold-" + floor.holds.length, forName: forName.trim(), item, ...(note && { note }), ...(assignedTo && { assignedTo }) });
 }
 
-export function reserveItemFor(floor: ShopFloor, itemQuery: string, forName: string, note?: string) {
+function alreadyReserved(floor: ShopFloor, item: ShelfItem, name: string, id?: string, except?: ShopHold) {
+  const target = norm(name);
+  return floor.holds.some(h => h !== except && h.item.id === item.id && (id && h.assignedTo ? id === h.assignedTo
+    : norm(h.forName) === target || norm(h.forName).split(" ")[0] === target.split(" ")[0]));
+}
+
+export function reserveItemFor(floor: ShopFloor, itemQuery: string, forName: string, note?: string, assignedTo?: string, minute = 0) {
   const item = reservationItem(floor, itemQuery);
-  if (!item?.stock || !forName.trim()) return { ok: false, text: "No such stocked item or missing recipient." };
-  const target = norm(forName);
-  if (floor.holds.some((h) => h.item.id === item.id && (norm(h.forName) === target || norm(h.forName).split(" ")[0] === target.split(" ")[0]))) {
+  if (!item || !isStockedNow(item, minute) || !forName.trim()) return { ok: false, text: "No such stocked item or missing recipient." };
+  if (alreadyReserved(floor, item, forName, assignedTo)) {
     return { ok: false, text: "Already set aside " + item.label + " for " + forName.trim() + "." };
   }
-  addHold(floor, item, forName, note);
+  addHold(floor, item, forName, note, assignedTo);
   return { ok: true, text: "You set aside " + item.label + " for " + forName.trim() + "." };
 }
 
@@ -156,6 +161,9 @@ export function releaseHoldTo(floor: ShopFloor, query: string, toAgentId: string
   const hold = matches[0];
   if (!hold) return { ok: false, text: "No matching reserved item behind the till." };
   if (!toAgentId || !toName.trim()) return { ok: false, text: "Name the person who can collect it." };
+  if (alreadyReserved(floor, hold.item, toName, toAgentId, hold)) {
+    return { ok: false, text: "Already set aside " + hold.item.label + " for " + toName.trim() + "." };
+  }
   hold.forName = toName.trim();
   hold.assignedTo = toAgentId;
   if (!atCheckout) return { ok: true, text: "You reassign reserved " + hold.item.label + " to " + hold.forName + "." };
@@ -308,19 +316,19 @@ export function returnBasketItem(floor: ShopFloor, agentId: string, query: strin
  * and shows live stocked shelves only for the aisle you currently stand in. */
 export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string, items: readonly Item[] = []): string[] {
   const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
-  if (isStaff) {
+  const atCheckout = norm(spot ?? "") === "checkout";
+  if (isStaff && atCheckout) {
     const pending = floor.holds.filter((h) => !h.collected), done = floor.holds.filter((h) => h.collected);
     base.push("checkout till: set aside <item> for <name>" + (pending.length ? " or release reserved <item> to <name>" : ""));
     if (pending.length) base.push("behind till (reserved): " + pending.map((h) => h.item.label + " for " + h.forName + (h.note ? " (" + h.note + ")" : "")).join(", "));
     if (done.length) base.push("already collected today: " + done.map((h) => h.item.label + " by " + h.forName).join(", "));
     return base;
   }
-  const atCheckout = norm(spot ?? "") === "checkout";
   const sec = spot ? resolveShopSection(floor, spot) : undefined;
   if (!sec) return base;
   const stocked = sec.items.filter((item) => isStockedNow(item, minute)).map(item =>
     item.label + " $" + item.price + (atLimit(floor, agentId, item) ? " (basket limit reached)" : ""));
-  if (stocked.length) base.unshift("shelves here (take): " + stocked.join(", "));
+  if (stocked.length) base.unshift((isStaff ? "shelves here: " : "shelves here (take): ") + stocked.join(", "));
   if (!atCheckout) return base;
   const total = basketTotal(floor, agentId);
   const actions = (agentName ? holdsForAgent(floor, agentName, agentId) : []).map((h) =>
@@ -352,7 +360,7 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
     .map(e => (e.reserved ? "reserved " : "") + e.item.label);
   if (giveBack?.length) addShelfChoices(targets, giveBack);
   const actions: string[] = [];
-  if (staff) {
+  if (staff && section === "checkout") {
     // The clerk fills in an item and a person. Enumerating the entire
     // warehouse would leak stock. The till checks any actual request.
     const reserve = "set aside [^<>]+ for [^<>]+";
@@ -364,7 +372,7 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
     if (basketTotal(floor, id)) actions.push(...basketMethods(items));
   }
   for (const label of Object.keys(options)) if (/^checkout till$/i.test(label)) delete options[label];
-  if (staff || actions.length) options["checkout till"] = actions;
+  if ((staff && section === "checkout") || actions.length) options["checkout till"] = actions;
   targets.fields["use.thing"] = Object.keys(options).length ? Object.keys(options) : ["none"];
   return targets;
 }

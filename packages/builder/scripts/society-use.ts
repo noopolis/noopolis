@@ -1,5 +1,5 @@
 import { sentThisDecision } from "./society-choice-history.ts";
-import { reservationMark } from "./society-shop-checkout.ts";
+import { reservationMark, shopName } from "./society-shop-checkout.ts";
 // Using a thing (TOOLS_DESIGN.md section 2, docs/banking.md): the one generic `use` every body goes through. An LLM
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
@@ -23,6 +23,14 @@ export interface UseHooks {
   inspectPantry?: (agent: string, place: string) => string;
   onSleep?: ((agentId: string, nap: boolean) => string) | undefined;
   onCaffeine?: ((agentId: string) => void) | undefined;
+}
+
+function shopCustomers(world: World, name: string): string[] {
+  const want = shopName(name);
+  return [...world.handles].flatMap(([id, handle]) => {
+    const full = shopName(world.nameOf(id));
+    return (want.startsWith("@") ? want === "@" + handle : want === full || want === full.split(" ")[0]) ? [id] : [];
+  });
 }
 
 const shown = (labels: readonly { label: string }[]): string => labels.map((entry) => entry.label).join(", ");
@@ -64,11 +72,14 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   const found = place?.setup.things.find((entry) => entry.label === thing);
   if (place && shop && (/till|checkout|register/i.test(thingName) || /^checkout till$/i.test(found?.label ?? ""))) {
     if (world.isStaff(agentId, place)) {
+      if (me.spot?.trim().toLowerCase() !== "checkout") return "The till and reservations are at checkout.";
       const release = /^(?:release|hand|give)\s+(?:the\s+)?(?:reserved\s+)?(.+?)\s+to\s+(.+)$/i.exec(said.trim());
       if (release) {
-        const target = world.who(release[2]!);
+        const [target, another] = shopCustomers(world, release[2]!);
+        if (another) return "More than one person has that name. Use their @name.";
         if (!target) return "Nobody called " + release[2] + " here.";
-        const atCheckout = world.nextTo(agentId, target) && me.spot?.trim().toLowerCase() === "checkout";
+        if (world.isStaff(target, place)) return "Name a customer who can collect this reservation.";
+        const atCheckout = world.nextTo(agentId, target);
         const result = releaseHoldTo(shop, release[1]!, target, world.nameOf(target), atCheckout);
         if (result.ok) {
           world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
@@ -82,9 +93,12 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const match = /^set aside\s+(.+?)\s+for\s+(.+)$/i.exec(said.trim());
       if (!match) return "Use the checkout till to set aside <item> for <name> or release reserved <item> to <name>.";
       const beneficiary = match[2]!.trim();
-      const contact = beneficiary.startsWith("@") ? world.who(beneficiary) : undefined;
+      const [contact, another] = shopCustomers(world, beneficiary);
+      if (another) return "More than one person has that name. Use their @name.";
       if (beneficiary.startsWith("@") && !contact) return "Nobody called " + beneficiary + " here.";
-      const result = reserveItemFor(shop, match[1]!, contact ? world.nameOf(contact) : beneficiary);
+      if (contact && world.isStaff(contact, place)) return "Name a customer who can collect this reservation.";
+      const display = contact && beneficiary.startsWith("@") ? world.nameOf(contact) : beneficiary;
+      const result = reserveItemFor(shop, match[1]!, display, undefined, contact, world.minute());
       if (result.ok) {
         world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
         acted(agentId, "sets aside " + match[1] + " for " + match[2]);

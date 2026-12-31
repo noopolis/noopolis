@@ -7,7 +7,7 @@ import { createWorld, worldPlace } from "./society-world.ts";
 
 export const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
 
-export function shopFixture(signs: string[] = []) {
+export function shopFixture(signs: string[] = [], neighborName = "Rosa Paz") {
   const clock = { time: "08:40", minute: 520, day: 0, simTimeSec: 520 * 60 };
   const where: Record<string, Whereabouts> = {
     lucia: { place: "dia-market", moving: false },
@@ -36,7 +36,7 @@ export function shopFixture(signs: string[] = []) {
       id: "nico", name: "Nico Costa", body: "llm", rules: "deterministic", voice: false, home: "home-nico",
       bank: { balance: 500, creditLimit: 0 },
     },
-    { id: "rosa", name: "Rosa Paz", body: "llm", rules: "deterministic", voice: false, home: "home-rosa" },
+    { id: "rosa", name: neighborName, body: "llm", rules: "deterministic", voice: false, home: "home-rosa" },
   ];
   const places = [
     worldPlace({ id: "home-vega", name: "Vega Flat", kind: "home" }, ["banking"]),
