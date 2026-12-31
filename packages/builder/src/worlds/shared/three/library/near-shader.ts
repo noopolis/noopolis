@@ -40,6 +40,19 @@ export const nearShadowChunk = `vec3 strandShade(vec3 p,ivec4 j,vec3 P,mat4 ligh
   return P+side/max(1e-6,length(side))*halfWide()*personAt.w*personTurn.w;
 }`;
 
+/** Polished bronze: it shows the sky above, the dark stands around and the bright sand below, and the sun as a spot. */
+export const metalChunk = `vec3 metalLight(vec3 c,vec3 ink,vec3 N,float metal){
+  if(metal<=0.) return c;
+  vec3 V=normalize(towardEye(skyWorld)),R=reflect(-V,dot(N,V)<0. ? -N : N);
+  float up=R.y,day=1.-clamp(nightGlow,0.,1.),sun=max(dot(R,sunDir),0.);
+  float around=up>0. ? mix(.42,1.42,smoothstep(.06,.62,up)) : mix(.42,1.05,smoothstep(.04,.6,-up));
+  float reach=sunGrade.x>0.&&day>0. ? smoothstep(sunShadowSoft,1.,sunShadowAt(0.))*sunGrade.x*day : 0.;
+  vec3 seen=mix(c,ink*(sunAmbient*.9+sunColor*.3*reach),.45*day)*around;
+  seen+=mix(ink,vec3(1.),.4)*sunColor*(.95*pow(sun,60.)+.22*pow(sun,9.))*reach;
+  float rim=pow(1.-abs(dot(N,V)),4.);
+  return mix(c,seen+ink*sunAmbient*rim*.5*day,metal);
+}`;
+
 /** The colour and the edge of a card or a strand, and the folds of cloth and skin. */
 export const nearFragmentChunk = `uniform sampler2D folds; uniform float seam; uniform vec3 toneRoot; uniform vec3 toneTip; uniform float toneMix; uniform float rim;
 flat in int vKind; in vec4 vStrand; in vec4 vWide;

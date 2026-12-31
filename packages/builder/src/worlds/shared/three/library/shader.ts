@@ -6,7 +6,7 @@ import { personLightChunk } from "../person-light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "../shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "../sun-chunks.ts";
 import { ROMAN_SEAT } from "./frame.ts";
-import { nearChunk, nearFragmentChunk, nearShadowChunk } from "./near-shader.ts";
+import { metalChunk, nearChunk, nearFragmentChunk, nearShadowChunk } from "./near-shader.ts";
 import { FRAMES_ACROSS, MOTION_WIDTH, SHAPE_WIDTH } from "./pack.ts";
 
 const poseChunk = `precision highp float; precision highp int;
@@ -172,19 +172,20 @@ vec3 clothColour(vec3 fine,float mask){
   return mix(fine,clamp(clean,0.,1.),m);
 }`;
 
-export const crowdFragment = (near: boolean): string => `${cityChunk}
+/** `metal`: a near body with bronze on it. */
+export const crowdFragment = (near: boolean, metal = false): string => `${cityChunk}
 const float PERSON=2.; // tells the last pass who is a person (detailed-post-shaders.ts)
 uniform sampler2D picture; uniform sampler2D zones;
 in vec2 vUv; in vec3 vNormal; in vec4 vPaint; in vec4 vZones; flat in vec3 vInk[4]; flat in vec3 vHair; flat in vec2 vRoom;
 out vec4 fragColor;
-${near ? nearFragmentChunk + fabric : ""}
-void main(){
+${near ? nearFragmentChunk + fabric : ""}${metal ? metalChunk : ""}
+void main(){${metal ? "\n  float shines=0.;" : ""}
   vec3 c,w=vec3(0.); float skin=0.,edge=1.; vec3 N=normalize(vNormal);
 ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.); }
   else {
     vec4 s=texture(picture,vUv);
     if(vKind==0){
-      skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
+      skin=clamp(s.a*2.-1.,0.,1.);${metal ? " shines=clamp(1.-2.*s.a,0.,1.);" : ""} w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
       c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));
     } else if(vKind==4){
       // The lids shade the sclera even when the cheek is in direct sun.
@@ -196,7 +197,7 @@ ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.
   w=clamp((w-.06)*1.12,0.,1.);
   if(vHair.g>0.) c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vHair,w.x);
   c*=mix(vec3(1.),vInk[0],skin)*mix(vec3(1.),vInk[1],w.x)*mix(vec3(1.),vInk[2],w.y)*mix(vec3(1.),vInk[3],w.z);
-  fragColor=vec4(cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.),${near ? "rim>.5 ? edge : PERSON" : "PERSON"});
+  ${metal ? "vec3 ink=toScreen(c); fragColor=vec4(metalLight(cityLight(ink,N,vRoom,skin,0.),ink,N,shines)" : "fragColor=vec4(cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.)"},${near ? "rim>.5 ? edge : PERSON" : "PERSON"});
 }`;
 
 // The soft dark spot where somebody touches the ground: one under each foot, or one under all of the smallest (`whole`).

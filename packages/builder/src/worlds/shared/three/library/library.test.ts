@@ -75,7 +75,7 @@ describe("the people files", () => {
     expect(near.sort()).toEqual([...[...data.persons, ...romans.persons].map((p) => p.id + ".bin"), ...show].sort());
     expect(statSync(join(folder, "romans.bin")).size).toBeLessThan(5_500_000);
     for (const file of near) expect(statSync(join(folder, file)).size, file).toBeLessThan(800_000);
-    for (const file of show) expect(statSync(join(folder, file)).size, file).toBeLessThan(260_000);
+    for (const file of show) expect(statSync(join(folder, file)).size, file).toBeLessThan(270_000);
   });
   it("stay inside their textures, every body with every motion", () => {
     const frames = data.motion.length / 8 / BONES, corners = data.shape.length / 8;

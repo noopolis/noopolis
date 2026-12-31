@@ -153,6 +153,8 @@ export interface NearBody {
   readonly tone: readonly number[] | undefined;
   /** True when the colour picture uses UASTC and needs no mip-3 chroma smoothing. */
   readonly clean: boolean;
+  /** Arms of bronze: where the picture is see-through they shine (metalChunk in near-shader.ts). */
+  readonly metal: boolean;
   readonly picture: Uint8Array; readonly folds: Uint8Array; readonly zones: Uint8Array;
 }
 
@@ -199,5 +201,5 @@ export async function readNear(bytes: Uint8Array): Promise<NearBody> {
   const dfd = picture.byteLength >= 52 ? new DataView(picture.buffer, picture.byteOffset).getUint32(48, true) : 0;
   const clean = dfd > 0 && dfd + 12 < picture.byteLength && picture[dfd + 12] === 166;
   return { places, normals, uv, joints, weights, ...(seat && { seat }), strands: four(new Uint8Array(corners * 4), !!list["tone"]), index, solid: list["body"] as number,
-    span: list["span"] as [number, number], tone: list["tone"] as number[] | undefined, woven: !!list["woven"], clean, picture, folds: part("folds"), zones: part("zones") };
+    span: list["span"] as [number, number], tone: list["tone"] as number[] | undefined, woven: !!list["woven"], clean, metal: !!list["metal"], picture, folds: part("folds"), zones: part("zones") };
 }
