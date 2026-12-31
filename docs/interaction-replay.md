@@ -358,3 +358,23 @@ Two readers see opposite case orders. Classify the second proposal as usefully r
 A V83 run on menu seed 07 logged one empty speech request. The 210 body responses correspond to 209 commands. Diego's next recorded command is round 17 at second 242, one round beyond the expected 16. The choice to speak succeeds. The run reports one gap and one empty request globally. A counter alone cannot link the two or recover the argument. Tomás had a separate reflection before this point. Do not insert a replacement into the old recording.
 
 For a new check, record the first 243 seconds with the same archived code, seed, clock, weights and settings. Compare the previous 242 frames and world events through the wake with the original. Locate Diego's sixteenth request by decision seed. Compare its original input with a minimum of one character on free speech text only. Check both orders, keep all fields and other calls fixed, and record only status, action type and lengths. Leave the original validation and retry in place and avoid the unsupported upper bound. Inspect collateral changes on complete decisions before any adoption.
+
+### What the two readers saw
+
+Both readers found a reason to repeat the offer in 17 cases and called it redundant in ten. They disagreed on four and both were unsure about one. All 16 cited excerpts checked against the marked second lines. The 32 pairs spanned 15 recordings and 11 speakers. These judges share a model family. The enriched sample cannot estimate a rate in ordinary conversation.
+
+| Observed in the pair | Pairs | Both redundant | Both useful | Both unsure | Split |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| At most ten seconds apart | 16 | 8 | 5 | 0 | 3 |
+| More than ten seconds apart | 16 | 2 | 12 | 1 | 1 |
+| Shared clear listener | 16 | 6 | 8 | 1 | 1 |
+| No shared clear listener | 16 | 4 | 9 | 0 | 3 |
+| Later clear listener without an earlier clear receipt | 5 | 0 | 4 | 0 | 1 |
+| Physical command between lines by speaker | 11 | 0 | 10 | 0 | 1 |
+| Identical text | 4 | 3 | 0 | 0 | 1 |
+
+The last three groups overlap other rows. Alma repeated her apple offer five seconds later after a move. Diego had not heard the item clearly before. Both readers accepted the second offer. They questioned Julián repeating a coffee offer after six seconds to the same person without any reply. Inés repeated carrots when Tomás offered to chop onions but dropped onions from her own list and added celery. Both saw a useful update.
+
+**Separate check fixed before reading more cases.** Reserve all 47 pairs whose entire displayed interval, including the 45-second lead-in, does not intersect any earlier case in its recording. Sort by increasing interval duration, then original recording and event order. Keep a pair when neither marked line has been used in this second sample. This gives 32 new pairs. Some context overlaps within this sample. Use two fresh readers, shuffled order and its reverse, with the same instructions.
+
+Highlight an offer for review when its speaker uses identical text or repeats an item within ten seconds, unless that speaker made a physical attempt (`go`, `leave`, `take`, `hand`, `use`) between the lines or someone new received the later line clearly. Compare joint redundancy, useful renewals and missing agreement in highlighted pairs, pairs with either change and the rest. Keep receipt changes and physical attempts available separately. A move might be unrelated. The target is a useful order for manual review. It must never silence the actor, recast a movement as fulfillment or add a realism score.
