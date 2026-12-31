@@ -29,6 +29,7 @@ import { actionResolution } from "./lookup-evidence.ts";
 import { afterDrinks } from "./after-drinks.ts";
 import { counterReceipts } from "./counter-receipts.ts";
 import { renewedQuestions, textRevisits } from "./renewed-questions.ts";
+import { phoneAccess } from "./phone-access.ts";
 import { familyAddress } from "./family-address.ts";
 import { namedListeners } from "./named-listeners.ts";
 import { conversationPauses } from "./conversation-pauses.ts";
@@ -318,7 +319,7 @@ export function auditBehavior(input: BehaviorTrace) {
       shoppingVariants: shoppingVariants(trace, conversation.answerContext.verifiedReplies, available, checkout),
       beforeCheckout: beforeCheckout(available, checkout), shoppingFollowup: shoppingFollowup(trace, conversation.answerContext.verifiedReplies, available, checkout),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
-      familyAddress: familyAddress(trace),
+      familyAddress: familyAddress(trace), phoneAccess: phoneAccess(trace),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace), equipmentWaits: equipmentWaits(trace), drinks: afterDrinks(trace),
