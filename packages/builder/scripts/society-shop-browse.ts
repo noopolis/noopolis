@@ -1,7 +1,8 @@
 // Decoupled supermarket & grocery floor state: epistemic fog-of-war (shoppers only see the section they walk to),
 // multiple brands/prices/stock/limits per aisle, moved-shelf discovery, baskets, and till settlement.
+import type { Item } from "@noopolis/model";
 import { addShelfChoices } from "./society-choice-history.ts";
-import { basketTotal, shopName as norm } from "./society-shop-checkout.ts";
+import { basketMethods, basketTotal, shopName as norm } from "./society-shop-checkout.ts";
 export { basketTotal, basketHoldingText, payBasketAtTill } from "./society-shop-checkout.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { BasketItem, ShelfItem, ShopFloor, ShopHold, ShopPlaceLike, ShopSection } from "./society-shop-types.ts";
@@ -304,7 +305,7 @@ export function returnBasketItem(floor: ShopFloor, agentId: string, query: strin
 
 /** Returns shop-scoped `Things:` enforcing epistemic fog-of-war: hides checkout menu until you walk to checkout,
  * and shows live stocked shelves only for the aisle you currently stand in. */
-export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string): string[] {
+export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string, items: readonly Item[] = []): string[] {
   const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
   if (isStaff) {
     const pending = floor.holds.filter((h) => !h.collected), done = floor.holds.filter((h) => h.collected);
@@ -323,13 +324,16 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
   const total = basketTotal(floor, agentId);
   const actions = (agentName ? holdsForAgent(floor, agentName) : []).map((h) =>
     "collect reserved " + h.item.label + (h.note ? " (" + h.note + ")" : "") + " ($" + h.item.price + ")");
-  if (total > 0) actions.push("pay basket by debit card ($" + total + ") or pay basket in cash ($" + total + ")");
+  if (total > 0) {
+    const methods = basketMethods(items);
+    actions.push(methods.length ? methods.map(m => m + " ($" + total + ")").join(" or ") : "unpaid basket $" + total + " (no payment method in hand)");
+  }
   return ["checkout till: " + (actions.join("; ") || "(basket empty — browse aisles first)"), ...base];
 }
 
 
 // The constrained model grammar otherwise reintroduces the machine bundle's direct sales.
-export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets, minute: number): DecisionTargets {
+export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets, minute: number, items: readonly Item[]): DecisionTargets {
   const use = targets.dependent?.["use.action"];
   if (!floor || !use) return targets;
   const { options } = use;
@@ -356,7 +360,7 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
   }
   else if (norm(spot ?? "") === "checkout") {
     for (const hold of holdsForAgent(floor, name)) actions.push("collect reserved " + hold.item.label);
-    if (basketTotal(floor, id)) actions.push("pay basket by debit card", "pay basket in cash");
+    if (basketTotal(floor, id)) actions.push(...basketMethods(items));
   }
   for (const label of Object.keys(options)) if (/^checkout till$/i.test(label)) delete options[label];
   if (staff || actions.length) options["checkout till"] = actions;

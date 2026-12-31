@@ -321,7 +321,7 @@ export function createWorld(options: WorldOptions) {
       spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id)) : rawThings,
+      things: shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id), agent.items) : rawThings,
       holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
@@ -335,7 +335,7 @@ export function createWorld(options: WorldOptions) {
   const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, checked: checkedBalances(record, id, view.tick ?? 0), place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
     approaching: walkingSecondsLeft({ seconds, roomWalks }, id) > 0, shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
-  }), view.minute);
+  }), view.minute, of(id).items);
   return {
     submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
     sleeping: (id: string) => isSleeping(id),

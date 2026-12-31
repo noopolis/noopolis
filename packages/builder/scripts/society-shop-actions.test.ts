@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace } from "@noopolis/model";
 import type { ChatTool } from "./chat-adapter.ts";
 import { actionFormat } from "./society-action-format.ts";
 import { mind, shopFixture } from "./society-shop-fixture.ts";
@@ -125,4 +126,52 @@ it("ties a reservation addressed by a known handle to the name that can claim it
   expect(await choose("use", hold("@lucia"), "nico")).toContain("You set aside");
   await choose("go", { to: "checkout" });
   expect(world.targets("lucia").fields["take.item"]).toContain("reserved La Serenísima whole milk");
+});
+
+it("changes payment choices on receipt, keeps an unpaid basket visible and leaves authorization to the till", async () => {
+  const { world, choose, action, call } = scene();
+  await choose("go", { to: "dairy cold case" });
+  await choose("take", { item: "Día house milk" });
+  await choose("go", { to: "checkout" });
+  const things = () => world.wakeInput("lucia", { reach: [], messages: 0, posts: [] }).things.join(" ");
+  const pay = (how: string) => ({ thing: "checkout till", action: "pay basket " + how });
+  const debit = pay("by debit card"), cash = pay("in cash"), credit = pay("by credit card");
+  const offered = (p: typeof debit) => {
+    const visible = things().includes(p.action);
+    expect(!!action("lucia", "use", p)).toBe(visible);
+    return visible;
+  };
+  expect(offered(debit)).toBe(true);
+  expect(offered(cash)).toBe(false);
+  expect(offered(credit)).toBe(false);
+  await choose("hand", { item: "debit card", to: "@nico" });
+  expect(offered(debit)).toBe(true);
+  expect(await choose("take", { item: "debit card" }, "nico")).toContain("You take");
+  expect(offered(debit)).toBe(false);
+  expect(things()).toContain("$54");
+  expect(things()).not.toContain("basket empty");
+  expect(await call("lucia", "use", debit)).toContain("need a debit card");
+  world.addItem("lucia", { id: "credit", kind: "token", label: "credit card", count: 1 });
+  expect(offered(credit)).toBe(true);
+  expect(await choose("use", credit)).not.toContain("Paid");
+  world.addItem("lucia", { id: "cash", kind: "money", label: "cash", count: 54 });
+  expect(offered(cash)).toBe(true);
+  expect(await choose("use", cash)).toContain("Paid $54 in cash");
+  expect(offered(credit)).toBe(false);
+  expect(things()).toContain("basket empty");
+});
+
+it("accepts a held credit card with room on the account through the same choice as other tenders", async () => {
+  const { world, choose } = scene();
+  world.of("lucia").items = [{ id: "credit", kind: "token", label: "credit card", count: 1 }];
+  const account = world.accounts.get("lucia")!;
+  world.accounts.set("lucia", { ...account, limit: 60 });
+  await choose("go", { to: "dairy cold case" });
+  await choose("take", { item: "Día house milk" });
+  await choose("go", { to: "checkout" });
+  expect(await choose("use", { thing: "checkout till", action: "pay basket by credit card" })).toContain("Paid $54 by credit card");
+  expect(world.accounts.get("lucia")).toMatchObject({ balance: account.balance, owed: 54 });
+  const { checkout } = auditBehavior(buildBehaviorTrace({ worldEvents: world.record, durationSec: 10, simSecondsPerTick: 1 }));
+  expect(checkout.errors).toEqual([]);
+  expect(checkout.attempts).toMatchObject([{ status: "verified", amount: 54, cash: false, units: 1 }]);
 });

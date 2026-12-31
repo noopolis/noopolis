@@ -22,6 +22,16 @@ export function openingDeliveries(state: ReadonlyMap<string, { items: Item[] }>)
     ? [{ owner, item: i.label, forAgent: i.delivery.agent, count: i.count }] : []));
 }
 
+/** Offer methods the shopper physically holds. Trying one can still fail
+ * at the till. Do not reveal account existence, balance or credit limits. */
+export function basketMethods(items: readonly Item[]) {
+  return [
+    ...(findItem(items, DEBIT_CARD) ? ["pay basket by debit card"] : []),
+    ...(findItem(items, CREDIT_CARD) ? ["pay basket by credit card"] : []),
+    ...(findItem(items, CASH) ? ["pay basket in cash"] : []),
+  ];
+}
+
 /** Total unpaid cost in a shopper's basket. */
 export const basketTotal = (floor: ShopFloor, agentId: string): number =>
   (floor.baskets.get(agentId) ?? []).reduce((sum, entry) => sum + entry.item.price * entry.qty, 0);
