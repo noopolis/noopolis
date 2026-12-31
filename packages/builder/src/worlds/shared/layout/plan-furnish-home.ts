@@ -161,7 +161,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     m.box(x, .32, z, bw, modernBedding.mattress - .32, modernBedding.depth, "#f1dfbc");
     bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
   }
-  const beds = bedPillows(m, room, x, z, bw, modernBedding, kitted);
+  const beds = bedPillows(m, room, x, z, bw, modernBedding, kitted, true);
   for (const { cover } of beds) if ((w - frame) / 2 - x * cover.edge < .31) cover.edge = 0;
   if (!kitted) {
     for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");

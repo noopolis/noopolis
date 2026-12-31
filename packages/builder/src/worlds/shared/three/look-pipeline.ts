@@ -158,7 +158,7 @@ export class LookPipeline {
   /** Resolves post-processing onto the canvas after the main 3D scene has rendered. */
   finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number, projInv?: Matrix4, exposure?: Omit<ExposureContext, "view" | "nightGlow">): void {
     if (state.look === "detailed") {
-      this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow, { view, nightGlow, ...exposure });
+      this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow, { view, nightGlow, ...exposure }, projInv);
     } else if (state.look === "pixel" && state.snapped) {
       this.pixel?.finish(view, state.snapped, reach, nightGlow, state.cel);
     } else if (state.look === "current") {

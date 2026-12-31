@@ -6,7 +6,12 @@ import { profileLooks, type ProfileLook } from "./live-presentation.ts";
 import { chosenLook, renderLook } from "./look.ts";
 import { skins } from "./skins.ts";
 
-type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer">>;
+type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer" | "worldLayout">>;
+
+const realHomes = new Set(["home-becker", "home-hoffmann", "home-yilmaz"]);
+/** A home whose residents are cast as one family of library bodies. Goes by layout and place, never by a project id or a display name. */
+export const realHome = (project: Pick<Society, "worldLayout">, home?: string): boolean =>
+  project.worldLayout === "berlin" && !!home && realHomes.has(home);
 
 /** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
 export type LiveLooks = BodyLookOf & {
@@ -15,6 +20,8 @@ export type LiveLooks = BodyLookOf & {
   character?: (id: string) => string | undefined;
   // Whether an agent is a child, by their age or place in the household.
   child?: (id: string) => boolean;
+  // Ordered ids of everyone living with `id` in one of the `realHome`s; elsewhere everybody is chosen alone.
+  household?: (id: string) => readonly string[] | undefined;
   // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
   custom?: (id: string) => CustomLook | undefined;
   // When the project's skin sets `characters.period`, the Roman period outfit for any named or anonymous id.
@@ -32,6 +39,7 @@ const LOOKUPS_PER_CHECK = 64;
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now(), mapCity?: string): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), called = shown, children: ReadonlySet<string> = new Set(), checked = -Infinity;
   let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
+  let households: ReadonlyMap<string, readonly string[]> = new Map();
   let lookups = 0;
   let assigned = new Set<string>();
   const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
@@ -57,6 +65,17 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
       children = new Set(project.people.flatMap((p) => ageGroup(p) === "child" ? [p.id] : []));
       worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
       custom = new Map(project.people.flatMap((p) => { const look = customLook(p); return look ? [[p.id, look] as const] : []; }));
+      const homes = new Map<string, string[]>();
+      for (const p of project.people) {
+        const homeId = p.teamIds?.find((id) => realHome(project, id));
+        if (!homeId) continue;
+        let list = homes.get(homeId);
+        if (!list) homes.set(homeId, list = []);
+        list.push(p.id);
+      }
+      const byPerson = new Map<string, readonly string[]>();
+      for (const list of homes.values()) if (list.length > 1) for (const id of list) byPerson.set(id, list);
+      households = byPerson;
     }
   };
   const looks: LiveLooks = (id) => {
@@ -76,6 +95,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   looks.child = (id) => {
     fresh();
     return children.has(id);
+  };
+  looks.household = (id) => {
+    fresh();
+    return households.get(id);
   };
   looks.custom = (id) => {
     fresh();

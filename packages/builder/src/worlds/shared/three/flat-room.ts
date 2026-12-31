@@ -14,7 +14,8 @@ import { FlatPeople } from "./flat-people.ts";
 import { flatMaterial } from "./flat-finish.ts";
 import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
 import { Fabric, type Vertex } from "./linen-geometry.ts";
-import { mattress, mattressPatches, pillowPatches, pillows, weights } from "./linen-pad.ts";
+import { mattress, mattressPatches, pillowCount, pillowPatches, pillows, weights } from "./linen-pad.ts";
+import type { HomeResident } from "./library/split.ts";
 
 class Bed {
   readonly pad: Fabric;
@@ -34,7 +35,7 @@ class Bed {
     this.metre = roomMetre(flat);
     this.fitted = !!flat.lockdown;
     this.rise = flat.lockdown ? (mattressTop * roomMetre(flat) - keeper.cover.height) / unit : 0;
-    this.pad = new Fabric([...mattressPatches, ...pillowPatches(berths.length)], keeper, material);
+    this.pad = new Fabric([...mattressPatches, ...pillowPatches(pillowCount(berths))], keeper, material);
     this.sheet = new Fabric(coverPatches, keeper, material);
     this.basket = new Fabric(basketPatches, keeper, material);
   }
@@ -94,11 +95,16 @@ export class FlatRoom {
   private dropStage = 0;
   private live = false;
   private flat!: OpenFlat;
+  private roster?: ReadonlyMap<string, HomeResident> | undefined;
+  private joints?: readonly string[] | undefined;
   private seconds = 0;
 
-  prepare(flat: OpenFlat): void {
+  prepare(flat: OpenFlat, roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): void {
     if (this.flat && this.flat.fixtures !== flat.fixtures) this.releaseFixtures();
     this.flat = flat;
+    this.roster = roster;
+    this.joints = joints;
+    if (flat.residents) this.people.expect(roster);
     this.replaced.clear();
     for (const { plan } of flat.beds) {
       this.replaced.add("bedding/" + plan.keeper.cover.id + "/pad");
@@ -119,8 +125,9 @@ export class FlatRoom {
   }
 
   get ready(): boolean {
-    if (!this.live) return !this.flat.lockdown || this.people.ready;
-    return this.stage >= 4 && !this.warmQueue.length && (!this.flat.lockdown || (this.people.ready && !this.fade.warming));
+    const peopled = !!(this.flat.lockdown || this.flat.residents);
+    if (!this.live) return !peopled || this.people.readyFor(this.flat);
+    return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && !this.fade.warming));
   }
 
   mask(id: string, holder: Object3D): void {
@@ -128,12 +135,13 @@ export class FlatRoom {
     else if (this.flat?.lockdown) this.fade.watch(holder);
   }
 
-  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
-    if (this.flat !== flat) this.prepare(flat);
+  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number,
+    roster?: ReadonlyMap<string, HomeResident>): readonly TrafficItem[] {
+    if (this.flat !== flat) this.prepare(flat, roster, this.joints);
     this.seconds = seconds;
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
-    return this.people.update(this.tasks.update(flat, traffic, posed, seconds), this.asleep, seconds, flat);
+    return this.people.update(this.tasks.update(flat, traffic, posed, seconds, roster ?? this.roster), this.asleep, seconds, flat);
   }
 
   private queueWarm(mesh: Mesh | undefined): void {
@@ -156,6 +164,7 @@ export class FlatRoom {
         finishRoom(this.cotton, plan, light, false);
       }
       if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
+      if (renderer && this.flat.residents) this.people.sync(this.roster, this.joints, this.surface, renderer);
       this.stage = 1;
       if (this.live) return;
     }
@@ -199,6 +208,7 @@ export class FlatRoom {
     this.live = typeof renderer?.compileAsync === "function";
     if (this.stage < 4) this.buildStep(base, renderer);
     if (renderer && this.flat.lockdown && this.surface) this.people.load(this.surface, renderer);
+    if (renderer && this.flat.residents && this.surface) this.people.sync(this.roster, this.joints, this.surface, renderer);
     if (renderer && !this.fade.near.value) return;
     if (this.interior) {
       const { plan, walls, light } = this.interior, eye = this.flat.eye;
@@ -260,9 +270,9 @@ export class FlatRoom {
       }
       return;
     }
-    if (this.flat?.lockdown) {
+    if (this.flat?.lockdown || this.flat?.residents) {
       if (this.people.warmStep(renderer, camera, this.probe)) return;
-      this.fade.warmStep(renderer, camera);
+      if (this.flat.lockdown) this.fade.warmStep(renderer, camera);
     }
   }
 

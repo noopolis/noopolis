@@ -1,8 +1,11 @@
 import { smooth } from "../../core/index.ts";
-import { linenFrame, type BedMotion, type LinenState } from "../layout/index.ts";
+import { linenFrame, type BedMotion, type LinenState, type PlacedBed } from "../layout/index.ts";
 import { bell, binding, lerp, white, type RGB, type Vertex } from "./linen-geometry.ts";
 
 export interface Weight { x: number; scale: number; roll: number; head: number; hips: number; fold: number; side: number; clear?: number; metre?: number }
+
+export const pillowCount = (berths: readonly PlacedBed[]): number =>
+  berths.length === 1 && Math.abs(berths[0]!.cover.offset) > .05 ? 2 : Math.max(1, berths.length);
 
 export function weights(state: LinenState, people: ReadonlyMap<string, BedMotion>, roomUnit?: number): Weight[] {
   return state.plan.berths.map(bed => {
@@ -56,11 +59,14 @@ export function pillowPatches(count: number): [number, number][] {
 }
 
 export function pillows(point: Vertex, people: Weight[], width: number, straight: number): void {
-  for (const p of people) {
+  const slots: Weight[] = people.length === 1 && Math.abs(people[0]!.x) > .05
+    ? [people[0]!, { ...people[0]!, x: -people[0]!.x, side: -people[0]!.side, head: 0, hips: 0, roll: 0, fold: 1 }]
+    : people;
+  for (const p of slots) {
     const side = p.side, metre = p.metre ?? 1;
-    const half = Math.min((.38 - .018 * p.head) * metre, width / people.length * .46);
+    const half = Math.min((.38 - .018 * p.head) * metre, width / slots.length * .46);
     const messy = (1 - straight) * (1 - p.head);
-    const made = people.length === 2 ? side * Math.min(.402, width * .238) : p.x;
+    const made = slots.length === 2 ? side * Math.min(.402, width * .238) : p.x;
     const cx = lerp(made, p.x, p.head), cz = .014 + .05 * p.head + .064 * messy;
     const yaw = side * (.015 + .157 * messy - .035 * p.roll), c = Math.cos(yaw), s = Math.sin(yaw);
     // The hollow lies under the skull, which rolls to the side with its sleeper: it rests on the case and sinks two centimetres in.
