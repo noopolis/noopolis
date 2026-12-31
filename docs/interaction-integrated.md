@@ -48,3 +48,14 @@ Two additional readers in opposite orders inspected that pair with `eval:blind -
 ### Recheck after a change
 
 For each new pair, use the clock on the initiating action, a listener's receipt, their next actual decision and any later action. Check whether a phone command was typed, sent and presented. An opportunity to see something does not require a response. When a prompt is missing, leave the reason unresolved. Use fresh seeds to test a new claim. Neither 08 nor 09 is still unseen.
+
+## Can several model calls fit into a single body action?
+
+In the [speech pilot](interaction-controller.md) a reader spotted Bruno accepting several objects while checking his account. At 09:24:12 the ledger shows three pickups. At 09:24:13 it shows another pickup and two balance checks. The experiment that produced that example was discarded, but the same family of events appears in earlier builds. A repeated-command counter alone misses different objects.
+
+### Plan before changing the controller
+
+- Use `e96db7818` as V92. Compare six minutes on 06 with Llama 3.2 3B, control first. Reverse the order for Qwen 2.5 3B on 02. Use the frozen household, one second per tick, serial seeded choices and the same [local settings](interaction-local.md). Both seeds are development material.
+- Check actual offers, pickups, deposits, balance displays and personal transfers per actor and recorded time. Show event order, whether a new decision intervened, adjacent seconds and how much activity occurred. Preserve the recording resolution. These are observations to review, with no claim about the human speed limit.
+- Give one handling action the chance to complete before another. Preserve independent speech, failed attempts, reading, new decisions and deliberate later financial choices. Check the shared execution path as well as constrained menus.
+- Inspect per-minute scenes and spoken turns in both orders with separate readers. Look for missing responses, excessive waits, invented handoffs, stranded offers, repeat payments, reduced initiative and unrelated travel changes. Count refusals, empty responses and lost commands alongside improvements. Withhold any broad claim if scenes disagree, activity collapses or the evidence only covers a narrow mechanical defect.
