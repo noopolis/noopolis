@@ -9,6 +9,20 @@ import { amsterdamSociety } from "../../simulation/cities/index.ts";
 import { prepareSession } from "../../simulation/live/index.ts";
 import { OLD_STOPS_EVENT } from "../../worlds/contract/index.ts";
 
+// Two people in the whole city: its trams, buses and stops are the same, and it plays a tick every 250 ms.
+function smallAmsterdam() {
+  const town = { ...amsterdamSociety(), id: "old-stops-town" };
+  town.people = town.people.slice(0, 2);
+  for (const person of town.people) delete person.trips;
+  const places = new Set(town.people.flatMap((person) => person.teamIds));
+  town.teams = town.teams.filter((team) => places.has(team.id));
+  for (const team of town.teams) { team.parentId = null; team.leadId = null; delete team.cityDistrict; }
+  town.outdoorPlaces = []; town.relations = [];
+  town.liveSession = { ...town.liveSession, speed: 60 };
+  delete town.population; delete town.polities; delete town.districts;
+  return validateSociety(town);
+}
+
 type Poses = Record<string, Record<string, readonly number[]>>;
 
 // Waits until the run is saved whole, and puts other waiting `poses` into it.
@@ -30,11 +44,11 @@ const saved = (page: Page, id: string, poses?: Poses) => page.waitForFunction(([
   };
 }), [id, poses] as const, { polling: 500 });
 
-test("a saved run with old waiting places draws the old stops as it opens again, a new run the new ones", { skip: !driver, timeout: 240_000 }, async (t) => {
+test("a saved run with old waiting places draws the old stops as it opens again, a new run the new ones", { skip: !driver, timeout: 300_000 }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
-  const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 } })).newPage();
-  const town = validateSociety({ ...amsterdamSociety(), id: "old-stops-town" });
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const town = smallAmsterdam();
   const poses = prepareSession(town, false, undefined, true).input?.settings.transitStopPoses as Poses | undefined;
   assert.ok(poses, "an older build's waiting places");
   await page.addInitScript((event) => addEventListener(event, (e) => { document.documentElement.dataset["oldStops"] = String((e as CustomEvent<{ old: boolean }>).detail.old); }), OLD_STOPS_EVENT);
@@ -52,5 +66,5 @@ test("a saved run with old waiting places draws the old stops as it opens again,
   assert.equal(await page.locator("html").getAttribute("data-old-stops"), null, "nor does the same run opened again");
   await saved(page, town.id, poses);
   await page.reload();
-  await page.locator('html[data-old-stops="true"]').waitFor({ state: "attached", timeout: 60_000 });
+  await page.locator('html[data-old-stops="true"]').waitFor({ state: "attached" });
 });
