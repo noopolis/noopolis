@@ -78,6 +78,7 @@ export interface MapLayoutData {
 export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string, FootprintPlan> };
 
 let kept: { key: string; data: MapLayoutData; layout: MapLayout } | undefined;
+export const releaseMapLayout = (keepCity?: string): void => { if (kept && (!keepCity || kept.layout.map.city !== keepCity)) kept = undefined; };
 const keyOf = (project: Society, oldStops = isOldStopsProject(project.id)): string =>
   (oldStops ? "old:" : "") + JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
 const keptFor = (project: Society, oldStops = isOldStopsProject(project.id)): typeof kept =>

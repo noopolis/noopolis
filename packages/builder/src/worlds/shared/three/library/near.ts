@@ -7,6 +7,7 @@ import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
 import { sitting, type Shown } from "./figure.ts";
 import type { Choice, Figure } from "./frame.ts";
+import { notifyLibrary } from "./frame.ts";
 import { readNear, type NearBody } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";
@@ -25,7 +26,7 @@ class Body {
   readonly shade: RawShaderMaterial;
 
   constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
-    this.pictures = { picture: pictureOf(reader.open(body.picture), 4), folds: pictureOf(openFolds(body.folds), 2), zones: pictureOf(reader.open(body.zones)) };
+    this.pictures = { picture: pictureOf(reader.open(body.picture), 4, notifyLibrary), folds: pictureOf(openFolds(body.folds), 2, notifyLibrary), zones: pictureOf(reader.open(body.zones), 1, notifyLibrary) };
     const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
     const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, seatSpan: { value: body.seat?.span ?? [0, 0] }, seam: { value: body.woven ? 1 : 0 },
       clothSmooth: { value: body.clean ? 0 : 1 }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
@@ -103,7 +104,7 @@ export class NearPeople {
       const made = body ? new Body(body, this.uniforms, this.reader) : null;
       if (made) await this.build(made.rows.mesh);
       if (this.gone) made?.dispose(); else this.bodies.set(id, made);
-    } catch { this.bodies.set(id, null); } finally { this.loading = false; }
+    } catch { this.bodies.set(id, null); } finally { this.loading = false; if (!this.gone) notifyLibrary(); }
   }
 
   private drop(id: string): void { this.bodies.get(id)?.dispose(); this.bodies.delete(id); }

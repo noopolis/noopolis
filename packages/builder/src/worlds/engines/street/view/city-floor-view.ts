@@ -1,5 +1,6 @@
 import { CITY_UNIT } from "@noopolis/model";
-import { cutawayAmount, forgetClosed, type cutawayBuilder } from "../../../shared/three/index.ts";
+import { chosenLook } from "../../../core/index.ts";
+import { cutawayAmount, forgetClosed, zoomDetail, type cutawayBuilder } from "../../../shared/three/index.ts";
 import { floorNavigation, cityWallContours, iconNode } from "../../../shared/view/index.ts";
 import {
   floorSection, screenToPlane, type SceneCamera, inFootprint, fromOrigin, toPlan, toWorld, levelHeightAt,
@@ -104,6 +105,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
   fixed: (place: StreetBuilding | null | undefined) => boolean = () => false,
   prepareFloor?: (mesh: CutLayer["mesh"]) => boolean) {
   const closing = forgetClosed(cut.forget);
+  const canvas = space.querySelector("canvas");
   const outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
   // A big floor builds a slice a frame (cutawayBuilder's ready): the cut drawn last stays until it is in.
@@ -116,7 +118,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
       if (drawnAt >= time) drawAgain(); else draw();
     });
   };
-  signal.addEventListener("abort", () => cancelAnimationFrame(again), { once: true });
+  signal.addEventListener("abort", () => { cancelAnimationFrame(again); closing(null, true); }, { once: true });
   let place: StreetBuilding | null | undefined, lift: { anchor: number[]; y: number; from: number; height: number; levels?: readonly number[]; ceilings?: readonly number[] } | null | undefined;
   const pane = space.parentElement;
   if (!pane) throw new Error("The street view sits outside a world pane");
@@ -201,7 +203,8 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
       .filter((i) => i >= 0 && i < count), yaw, state.cityPlan, camera.scale, prepareFloor);
     if (waiting) drawAgain();
-    closing(target && amount ? target.id : null);
+    const away = !target && !amount && !chosenLook() && (canvas ? zoomDetail(canvas, camera) === 0 : !camera.perspective && camera.scale < 2);
+    closing(target && amount ? target.id : null, away);
     if (!target || !amount || (waiting && last?.id !== target.id)) {
       outlines(camera, []);
       if (labels) labels.style.opacity = "1";

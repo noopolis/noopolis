@@ -156,8 +156,9 @@ export async function renderSkin(browser: Browser, presetSkin: SkinSlug, dressed
     const url = new URL(offlineApp);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", society.id);
-    // A fixed display tier: the machine's own would change the pixels from one runner to the next.
+    // A fixed display tier and look: the machine's own would change the pixels from one runner to the next.
     url.searchParams.set("quality", "high");
+    url.searchParams.set("look", "current");
     url.hash = "world";
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
     // Every layer is in: the engine drew its meshes (data-world-layer), the live layer stamped the first observed

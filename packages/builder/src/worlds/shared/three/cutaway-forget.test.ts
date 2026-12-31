@@ -20,4 +20,8 @@ test("a closed building lets its floors go only after it has stayed closed a whi
   assert.deepEqual(forgotten, ["church"]);
   frame(null);
   assert.equal(timers.size, 0, "nothing more to let go");
+  frame("flat");
+  frame(null, true);
+  assert.deepEqual(forgotten, ["church", "flat"], "overview exit forgets the closed building at once");
+  assert.equal(timers.size, 0);
 });

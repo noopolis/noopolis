@@ -3,9 +3,9 @@
 // and draws coarser stand-in tiles while finer children are pending or building.
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
-import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, visibleChildren, type TileBox } from "./map-tiles-view.ts";
+import { casterView, castsIntoView, EyeTiles, keysAround, orderedBuildQueue, parallelVisible, sortRankedKeys, velocityTarget, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
-import { TileFades } from "./map-tiles-fade.ts";
+import { TileFades, TileReplacements } from "./map-tiles-fade.ts";
 import { MapTile, Resident, TileBuilds, type TileData, type TileStats } from "./map-tile.ts";
 
 export { MapTile, levelSteps, type TileData, type TileSpan, type TileStats } from "./map-tile.ts";
@@ -13,6 +13,7 @@ export type { TileBox } from "./map-tiles-view.ts";
 export type { LightMap } from "./light-map.ts";
 
 export interface TileLevel {
+  readonly district?: boolean;
   // Offscreen buildings can still block the sun.
   readonly shadowTop?: ((column: number, row: number) => number) | undefined;
   // A tile's edge in units.
@@ -25,12 +26,13 @@ export interface TileLevel {
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
   readonly floor: number; readonly ceiling: number;
-  readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
+  readonly keepOnRoofChange?: boolean; readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
   build(column: number, row: number): TileData;
   buildInSteps?(column: number, row: number): WorkSteps<TileData>;
+  buildFastInSteps?(column: number, row: number): WorkSteps<TileData>;
   // True while a tile's part of the map is still on its way (asking for it); its stand-in draws meanwhile.
   pending?(column: number, row: number): boolean;
   // What a tile is drawn from besides the map, compared when the source's generation changes: a tile of another one is
@@ -55,10 +57,8 @@ export interface TileSource {
   idle?(): boolean;
   // One step of streaming the map in, run first in each frame's time slice until `deadline` (a `now()` reading).
   step?(deadline: number): void;
-  // A count that changes whenever tile boxes may have changed (a part of the map came in or went).
-  generation?(): number;
-  // True while something its tiles do not wait for is on its way, which will change the generation.
-  arriving?(): boolean;
+  // A count that changes whenever tile boxes may have changed; arriving is true while an async source is on its way; approach runs once district detail is wanted; sweep releases idle street data at overview.
+  generation?(): number; arriving?(): boolean; approach?(): void; sweep?(idleMs: number): void;
 }
 
 // What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go. A tile
@@ -85,26 +85,24 @@ export interface TileOptions {
 }
 
 // Keys pack the level over the tile's place in it.
-const LEVEL = 1 << 22;
-// Tiles in a level from which only those under the view are tested.
-const FOOTPRINT_TILES = 4096;
+const LEVEL = 1 << 22, FINE_IDLE_MS = 2_000;
 
 export class MapTiles {
-  readonly source: TileSource;
-  private readonly budget: number;
-  private readonly slice: number;
-  private readonly idle: number;
+  private current: TileSource;
+  get source(): TileSource { return this.current; }
+  private budget: number; private cover = false;
+  private readonly slice: number; private readonly idle: number;
   private readonly drainIdle: boolean;
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly building = new TileBuilds();
   // Tiles drawn from what has changed since, and the ones replaced, which the frame that built the new ones still drew.
   private readonly stale = new Set<number>();
-  private replaced: Resident[] = [];
+  private readonly replaced = new TileReplacements();
   private readonly street: EyeTiles[] = [];
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
-  // Levels another stands in for are never dropped: they are what the map falls back on.
+  // Fixed looks pin parent levels. Automatic views keep visible coverage and can evict unseen parents.
   private readonly pinned: Set<number>;
   private readonly fades: TileFades<MapTile> | null;
   private ready: boolean;
@@ -112,14 +110,14 @@ export class MapTiles {
   private yielded = false;
   private boxGeneration = 0;
   private frameNumber = 0;
-  private total = 0;
-  private waiting = 0;
-  private builds = 0;
+  private total = 0; private waiting = 0; private builds = 0;
   // The longest and the typical (running average) tile build, in milliseconds.
   private worst = 0; private typical = 0;
+  private lastFocus: readonly [number, number] | null = null;
+  private lastSweep = -Infinity;
 
   constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, drainIdle = false, now = () => globalThis.performance.now() }: TileOptions = {}) {
-    this.source = source;
+    this.current = source;
     this.budget = budget;
     this.slice = slice;
     this.idle = idle;
@@ -133,8 +131,12 @@ export class MapTiles {
     this.fades = fade > 0 ? new TileFades<MapTile>(fade, (key) => Math.floor(key / LEVEL), source.levels) : null;
   }
 
-  get pending(): number {
-    return this.waiting;
+  get pending(): number { return this.waiting; }
+  // Surveyed roofs use the same grid. Keep drawing each tile until its replacement is complete.
+  refine(prepared: TileSource): void {
+    this.current = prepared; this.replaced.surveyed = true;
+    this.boxGeneration = NaN;
+    for (const key of this.resident.keys()) if (!prepared.levels[Math.floor(key / LEVEL)]?.keepOnRoofChange) this.stale.add(key);
   }
 
   stats(): TileStats {
@@ -144,9 +146,9 @@ export class MapTiles {
   resumeBuild(spent: () => boolean): void { this.building.resume(spent); }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView, slice = this.slice, sun?: Vec3): TileFrame {
+  frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget, cover = false): TileFrame {
+    this.budget = budget; this.cover = cover;
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
-    for (const held of this.replaced.splice(0)) held.release(released);
     this.waiting = 0;
     this.building.endSlice();
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
@@ -155,6 +157,7 @@ export class MapTiles {
       return { tiles: [], released };
     }
     if (this.source.step) this.source.step.call(this.source, start + slice);
+    if (district && this.source.approach) this.source.approach.call(this.source);
     const generation = this.source.generation?.call(this.source) ?? 0;
     if (generation !== this.boxGeneration) {
       this.boxGeneration = generation;
@@ -163,42 +166,51 @@ export class MapTiles {
       this.building.clear();
       for (const [key, held] of this.resident) if (held.from !== this.drawnFrom(key)) this.stale.add(key);
     }
-    const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
+    const tiles = new Set<MapTile>(), coverRanked: [number, number, number][] = [], later: number[] = [];
+    const destRanked: [number, number, number][] = [], warm: number[] = [];
     const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
     const distant = viewMeshShare(view.scale, view.front[1]) < 1;
-    const use = (key: number): MapTile | undefined =>
-      this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale);
+    const use = (key: number): MapTile | undefined => this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale, start);
     const draw = (key: number, tile: MapTile | undefined): void => void (tile && tiles.add(tile) && drawn.set(key, tile));
+    const isCoarse = (i: number): boolean => this.pinned.has(i) || (i === 0 && this.source.levels[0]!.from === 0 && !this.source.levels[0]!.shadowTop);
+    const queueKeys = (keys: readonly number[], levelIndex: number, out: number[], ranked?: [number, number, number][]): void => {
+      keys.forEach((key, rank) => { if (this.boxOf(key) && !use(key) && !this.isPending(key)) { if (ranked) ranked.push([rank, levelIndex, key]); else out.push(key); } });
+    };
+    const warmAround = (i: number, x: number, z: number, pad: number, out: number[], ranked?: [number, number, number][]): void => {
+      const { columns, rows } = this.grids[i]!;
+      queueKeys(keysAround(i * LEVEL, this.source.left, this.source.near, this.source.levels[i]!.size, columns, rows, x, z, pad), i, out, ranked);
+    };
     // A real eye sees near ground large and far ground small: a level draws over the stretch of distance its zoom range
     // spans there (eyeScale), instead of everywhere at once.
     const eye = view.perspective, nearest = eye ? eye.focal / eye.far : view.scale, farthest = eye ? Infinity : view.scale;
-    // Warm the destination during the descent. Keep nearby tiles behind the eye for a turn or a step back,
-    // without submitting off-camera geometry to the GPU or displacing a visible stand-in.
-    const warm: number[] = [];
+    const ahead = !view.headingTo && !eye?.walkingTo && cover ? velocityTarget(this.lastFocus, view) : null;
+    if (ahead) this.lastFocus = ahead.focus;
+    // Warm the destination during flight or descent, and keep nearby tiles behind the eye for a turn or step back.
     this.source.levels.forEach((level, index) => {
-      if (eye?.walkingTo && level.until === undefined) {
-        const [x, , z] = eye.walkingTo, pad = 15, { columns, rows } = this.grids[index]!;
-        const col = (dx: number): number => Math.floor((x + dx - this.source.left) / level.size);
-        const row = (dz: number): number => Math.floor((z + dz - this.source.near) / level.size);
-        for (let j = Math.max(0, row(-pad)); j <= Math.min(rows - 1, row(pad)); j++) {
-          for (let i = Math.max(0, col(-pad)); i <= Math.min(columns - 1, col(pad)); i++) {
-            const key = index * LEVEL + j * columns + i;
-            if (this.boxOf(key) && !use(key) && !this.isPending(key)) warm.push(key);
-          }
-        }
+      if (level.district && !district) return;
+      const coarse = isCoarse(index);
+      if (view.headingTo) {
+        if (coarse) queueKeys(this.visible(index, view.headingTo), index, warm, destRanked);
+        else if (view.headingTo.scale >= level.from && view.headingTo.scale < (level.until ?? Infinity)) queueKeys(this.visible(index, view.headingTo), index, warm);
       }
+      if (eye?.walkingTo) {
+        const [wx, , wz] = eye.walkingTo;
+        if (coarse) warmAround(index, wx, wz, Math.max(15, level.size * .6), warm, destRanked);
+        if (level.until === undefined) warmAround(index, wx, wz, 15, warm);
+      } else if (ahead?.ahead && coarse) warmAround(index, ahead.ahead[0], ahead.ahead[1], level.size * .5, warm);
       if (eye && level.maxEyeY !== undefined && (eye.eye[1] ?? 0) > level.maxEyeY) return;
       if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
       levels.add(index);
       for (const key of visible) seen.add(key);
       if (level.standIn === undefined) {
-        for (const key of visible) {
+        const goFirst = level.first || (cover && level.from === 0) || (this.pinned.size > 0 && coarse);
+        visible.forEach((key, rank) => {
           const tile = use(key);
           if (tile) draw(key, tile);
           else if (this.isPending(key)) this.waiting++;
-          else (level.first ? first : later).push(key);
-        }
+          else if (goFirst) coverRanked.push([rank, index, key]); else later.push(key);
+        });
         return;
       }
       // Children grouped by the parent tile that stands in for them, nearest first.
@@ -207,8 +219,9 @@ export class MapTiles {
         const parent = this.parent(key, level.standIn), family = families.get(parent);
         if (family) family.push(key); else families.set(parent, [key]);
       }
+      let familyRank = 0;
       for (const [parent, raw] of families) {
-        const prev = drawn.get(parent);
+        const rank = familyRank++, prev = drawn.get(parent);
         const children = eye && prev ? this.childrenOf(parent, index, level.standIn, view, raw) : raw;
         for (const key of children) seen.add(key);
         const built = children.map(use);
@@ -219,15 +232,15 @@ export class MapTiles {
         }
         const stand = this.boxOf(parent) ? use(parent) : undefined;
         if (stand) draw(parent, stand);
-        else { built.forEach((tile, i) => draw(children[i]!, tile)); if (this.boxOf(parent)) first.push(parent); }
+        else { built.forEach((tile, i) => draw(children[i]!, tile)); if (this.boxOf(parent)) coverRanked.push([rank, level.standIn, parent]); }
         children.forEach((key, i) => { if (!built[i]) { if (this.isPending(key)) this.waiting++; else later.push(key); } });
       }
     });
-    // Before the rest: what stands beside a tile that came with the change must fit it.
-    first.unshift(...[...this.stale].filter((key) => drawn.has(key)));
+    const coverMissing = [...sortRankedKeys(destRanked), ...sortRankedKeys(coverRanked)];
+    const staleFirst = [...drawn.keys()].filter((key) => this.stale.has(key));
     // Camera tiles and their stand-ins take priority. Extra casters share the cache and build
     // budget, but never participate in camera LOD, crossfades, reflections or occlusion.
-    if (sun && this.total > this.budget && (first.length || later.length)) this.evict(frame, released);
+    if (sun && this.total > this.budget && (coverMissing.length || staleFirst.length || later.length)) this.evict(frame, released, start);
     const extra: MapTile[] = [], missing: number[] = [];
     if (sun) for (const index of levels) {
       const level = this.source.levels[index]!;
@@ -244,36 +257,38 @@ export class MapTiles {
       }
     }
     // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
-    let full = this.evict(frame, released), made = 0, spent = false;
-    const standIns = new Set(first), over = (): boolean => this.now() - start > slice;
-    // A tile half built in an earlier frame goes on first.
-    const queue = [...new Set([...first, ...warm, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a));
+    let full = this.evict(frame, released, start, district), made = 0, spent = false;
+    const coverSet = new Set(coverMissing), standIns = new Set([...coverMissing, ...staleFirst]);
+    const coverSlice = cover && coverMissing.length ? Math.max(slice, 12) : slice;
+    const over = (limit = slice): boolean => this.now() - start > limit;
+    const queue = orderedBuildQueue([coverMissing, staleFirst, warm, later], key => this.building.has(key));
     // If indexing spent this frame, keep drawing the coarse map. Never defer twice in a row.
-    this.yielded = !this.yielded && !first.length && !!tiles.size && !!(queue.length || missing.length) && over();
+    this.yielded = !this.yielded && !coverMissing.length && !staleFirst.length && !!tiles.size && !!(queue.length || missing.length) && over();
     spent = this.yielded;
     for (const key of queue.concat(missing)) {
       const old = this.resident.get(key);
       if (old && !this.stale.has(key)) continue;
-      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
-        this.waiting += full ? 0 : 1;
+      const limit = coverSet.has(key) ? coverSlice : slice;
+      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > limit)) {
+        if (!full || standIns.has(key)) this.waiting++;
         continue;
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
-      const column = place % columns, row = Math.floor(place / columns);
-      const began = this.now(), data = this.building.build(key, this.source.levels[level]!, column, row, over);
+      const column = place % columns, row = Math.floor(place / columns), spec = this.source.levels[level]!;
+      const fast = Boolean(cover && !old && spec.buildFastInSteps);
+      const began = this.now(), data = this.building.build(key, spec, column, row, () => over(limit), fast);
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
-      const spec = this.source.levels[level]!;
-      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor, this.drawnFrom(key));
+      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor, this.drawnFrom(key), start);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
-      if (old) this.replaced.push(old);
-      this.stale.delete(key);
+      if (old) this.replaced.retain(key, old, drawn.get(key));
+      if (fast) this.stale.add(key); else this.stale.delete(key);
       this.resident.set(key, held);
       this.total += held.tile.vertices - (old?.tile.vertices ?? 0);
-      full = this.evict(frame, released);
+      full = this.evict(frame, released, start, district);
     }
     // With every tile in view built, the source takes a step of what its tiles will want next.
     if (!made && !this.waiting && this.source.idle && !this.warmed) {
@@ -286,7 +301,7 @@ export class MapTiles {
     // Tiles built this frame draw from the next, when the tiles they stand with are known.
     this.waiting += made;
     const fades = this.fades?.frame(this.now(), { drawn, seen, levels }, tiles, use);
-    if (this.fades?.busy) this.waiting++;
+    if (this.replaced.frame(this.now(), drawn, tiles, fades, released) || this.fades?.busy) this.waiting++;
     const visible = [...tiles];
     if (fades) visible.sort((a, b) => a.level - b.level);
     return { tiles: visible, released, ...(fades && { fades }),
@@ -296,12 +311,14 @@ export class MapTiles {
   // Every tile still held, now dropped.
   clear(): MapTile[] {
     const tiles: MapTile[] = [];
-    for (const held of [...this.replaced.splice(0), ...this.resident.values()]) held.release(tiles);
+    this.replaced.clear(tiles);
+    for (const held of this.resident.values()) held.release(tiles);
     this.resident.clear();
     this.stale.clear();
     this.building.clear();
     this.fades?.clear();
     this.yielded = false;
+    this.lastFocus = null;
     this.total = this.waiting = 0;
     return tiles;
   }
@@ -317,19 +334,17 @@ export class MapTiles {
     return this.ready;
   }
 
-  // Drops the tiles left undrawn too long, then the least recently drawn ones not in this frame until the set fits;
-  // true when it still does not, and then the frame builds no more (the tiles in view overrun the budget by at most
-  // the last one built). Tiles of a level that stands in for another are kept.
-  private evict(frame: number, released: MapTile[]): boolean {
-    if (this.total <= this.budget && frame % 30) return false;
-    const old = [...this.resident].filter(([key, held]) => held.used < frame && !this.pinned.has(Math.floor(key / LEVEL)))
-      .sort((a, b) => a[1].used - b[1].used);
+  // Drop idle fine tiles first, then LRU fine tiles; coarse coverage only evicts under budget pressure.
+  private evict(frame: number, released: MapTile[], now: number, district = true): boolean {
+    if (this.total <= this.budget && frame % 30 && (!this.cover || now - this.lastSweep < 1000)) return false;
+    this.lastSweep = now;
+    if (this.cover && !district) this.source.sweep?.call(this.source, FINE_IDLE_MS);
+    const coarse = (k: number): boolean => { const l = Math.floor(k / LEVEL); return this.pinned.has(l) || (this.cover && l === 0 && this.source.levels[0]!.from === 0 && !this.source.levels[0]!.shadowTop); };
+    const staleFine = (h: Resident): boolean => frame - h.used > this.idle || (this.cover && now - h.usedAt >= FINE_IDLE_MS);
+    const old = [...this.resident].filter(([k, h]) => h.used < frame && (this.cover || !this.pinned.has(Math.floor(k / LEVEL)))).sort((a, b) => +coarse(a[0]) - +coarse(b[0]) || a[1].used - b[1].used);
     for (const [key, held] of old) {
-      if (this.total <= this.budget && frame - held.used <= this.idle) break;
-      this.resident.delete(key);
-      this.stale.delete(key);
-      this.total -= held.tile.vertices;
-      held.release(released);
+      if (this.total <= this.budget && (coarse(key) || !staleFine(held))) break;
+      this.resident.delete(key); this.stale.delete(key); this.total -= held.tile.vertices; held.release(released);
     }
     return this.total > this.budget;
   }
@@ -370,27 +385,11 @@ export class MapTiles {
 
   // Keys of a level's tiles whose box lands on the canvas, nearest the middle first.
   private visible(level: number, view: AxisView): number[] {
-    const { floor, ceiling, from } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
+    const { floor, ceiling, from, size } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
     if (view.perspective) {
       const grid = this.street[level] ??= new EyeTiles(level * LEVEL, columns, rows, key => this.boxOf(key));
       return grid.visible(view, floor, ceiling, from);
     }
-    const found: [number, number][] = [];
-    // On a large grid only the tiles under an axis view's footprint, with a tile of slack for what overhangs, are
-    // tested one by one; a small map's few tiles are all tested, so a long line overhanging its tile is never missed.
-    const { size } = this.source.levels[level]!;
-    const seen = columns * rows > FOOTPRINT_TILES ? viewFootprint(view, floor, ceiling) : null;
-    const span = (low: number, high: number, origin: number, count: number): [number, number] => [
-      Math.max(0, Math.floor((low - origin) / size) - 1), Math.min(count - 1, Math.floor((high - origin) / size) + 1)];
-    const [c0, c1] = seen ? span(seen[0], seen[1], this.source.left, columns) : [0, columns - 1];
-    const [r0, r1] = seen ? span(seen[2], seen[3], this.source.near, rows) : [0, rows - 1];
-    for (let row = r0; row <= r1; row++)
-      for (let column = c0; column <= c1; column++) {
-        const key = level * LEVEL + row * columns + column, box = this.boxOf(key);
-        if (!box) continue;
-        const distance = parallelDistance(view, box, floor, ceiling, true);
-        if (distance !== undefined) found.push([key, distance]);
-      }
-    return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
+    return parallelVisible(view, level * LEVEL, this.source.left, this.source.near, size, columns, rows, floor, ceiling, key => this.boxOf(key));
   }
 }

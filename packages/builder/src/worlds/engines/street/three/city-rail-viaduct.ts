@@ -269,11 +269,12 @@ export function drawRailViaducts(
   coverIndices: readonly number[],
   detail: DetailIndex,
   spans?: Map<number, TileSpan>,
+  detailed = true,
 ): void {
   const elev = cityRailElevation(map);
   if (!elev.hasElevated) return;
 
-  const berlin = berlinViaduct(map, DECK_HALF);
+  const berlin = detailed ? berlinViaduct(map, DECK_HALF) : undefined;
   const berlinSides: ((replaced: boolean, own?: StationModel) => void)[] = [];
   // What a station model stands in for: the decks and walls between its own ground floor walls.
   const inside: { model: StationModel; deck: () => void }[] = [];

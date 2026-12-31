@@ -108,11 +108,14 @@ export class VertexRanges {
   }
 }
 
-// An array keeps the layout it was first drawn with. Release its GPU buffers after 30 idle frames.
+const MODEL_IDLE_MS = 12_000;
+
+// An array keeps the layout it was first drawn with. Release its GPU buffers after 30 idle frames or 12 idle seconds.
 export class ModelRanges {
   private readonly layout: VertexLayout;
-  private readonly models = new Map<Vertices, { ranges: VertexRanges; last: number }>();
+  private readonly models = new Map<Vertices, { ranges: VertexRanges; last: number; lastTime: number }>();
   private frame = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(layout: VertexLayout) { this.layout = layout; }
   begin(): void { this.frame++; }
@@ -122,10 +125,11 @@ export class ModelRanges {
     if (!entry) {
       const ranges = new VertexRanges(layout);
       ranges.load(vertices);
-      this.models.set(vertices, entry = { ranges, last: -1 });
+      this.models.set(vertices, entry = { ranges, last: -1, lastTime: performance.now() });
     }
     if (entry.last !== this.frame) {
       entry.last = this.frame;
+      entry.lastTime = performance.now();
       entry.ranges.begin();
     }
     return entry.ranges;
@@ -135,17 +139,37 @@ export class ModelRanges {
     const entry = this.models.get(vertices);
     if (!entry) return false;
     entry.last = this.frame;
+    entry.lastTime = performance.now();
     return true;
   }
 
-  end(): void {
-    for (const [vertices, entry] of this.models) if (this.frame - entry.last > 30) {
-      entry.ranges.release();
-      this.models.delete(vertices);
+  end(immediate = false): void {
+    let hasIdle = false;
+    for (const [vertices, entry] of this.models) {
+      if (immediate ? entry.last < this.frame : this.frame - entry.last > 30) {
+        entry.ranges.release();
+        this.models.delete(vertices);
+      } else if (entry.last < this.frame) hasIdle = true;
     }
+    if (!hasIdle) { clearTimeout(this.idleTimer); this.idleTimer = undefined; }
+    else this.idleTimer ??= setTimeout(() => this.sweepIdle(), MODEL_IDLE_MS);
+  }
+
+  private sweepIdle(): void {
+    this.idleTimer = undefined;
+    const now = performance.now();
+    let nextWait = Infinity;
+    for (const [vertices, entry] of this.models) {
+      if (entry.last >= this.frame) continue;
+      const age = now - entry.lastTime;
+      if (age >= MODEL_IDLE_MS - 50) { entry.ranges.release(); this.models.delete(vertices); }
+      else nextWait = Math.min(nextWait, MODEL_IDLE_MS - age);
+    }
+    if (Number.isFinite(nextWait)) this.idleTimer = setTimeout(() => this.sweepIdle(), Math.max(100, nextWait));
   }
 
   dispose(): void {
+    clearTimeout(this.idleTimer); this.idleTimer = undefined;
     for (const { ranges } of this.models.values()) ranges.release();
     this.models.clear();
   }

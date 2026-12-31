@@ -36,6 +36,7 @@ const key = "noopolis.quality";
 const isChoice = (value: unknown): value is QualityChoice => value === "auto" || value === "low" || value === "medium" || value === "high";
 
 let pinned: QualityTier | null = null;
+let lastSearch = "", addressTier: QualityTier | null = null;
 /** Pins a tier for this page whatever the address or setting says (harnesses that mount an engine directly). */
 export function pinQuality(tier: QualityTier | null): void {
   pinned = tier;
@@ -46,8 +47,12 @@ export function pinQuality(tier: QualityTier | null): void {
 export function pinnedQuality(): QualityTier | null {
   if (pinned) return pinned;
   const search = globalThis.location?.search ?? "";
-  const value = new URLSearchParams(search).get("quality");
-  return value === "low" || value === "medium" || value === "high" ? value : null;
+  if (search !== lastSearch) {
+    lastSearch = search;
+    const value = new URLSearchParams(search).get("quality");
+    addressTier = value === "low" || value === "medium" || value === "high" ? value : null;
+  }
+  return addressTier;
 }
 
 /** The tier this browser asked for: the address first, then the saved setting, else "auto". */

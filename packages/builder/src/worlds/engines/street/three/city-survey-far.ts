@@ -17,7 +17,7 @@ const FROM = .3;
 export function surveyFarLevels({ city, bounds: [left, right, near, far] }: Pick<CityMap, "city" | "bounds">): TileLevel[] {
   if (!isSurveyed(city)) return [];
   return [{
-    size: SIZE, from: FROM, floor: GROUND_Y - .05, ceiling: GROUND_Y + .1,
+    district: true, size: SIZE, from: FROM, floor: GROUND_Y - .05, ceiling: GROUND_Y + .1,
     box: (column, row) => {
       const x = left + column * SIZE, z = near + row * SIZE;
       return x < right && z < far ? [x, Math.min(right, x + SIZE), z, Math.min(far, z + SIZE)] : null;

@@ -141,6 +141,28 @@ describe("Berlin's surveyed roofs", () => {
     }
   });
 
+  it("uses the same surveyed wall, roof paint and surviving planes for distant blocks", t => {
+    pinLook("detailed");
+    t.onTestFinished(() => pinLook(null));
+    let count = 0, walls = 0;
+    for (const b of roofed.buildings) {
+      if (b.hidden || !b.roofModel || !b.cover || b.partOf !== undefined) continue;
+      const shell = shellOf(b, b, "berlin");
+      if (b.paint) {
+        expect(shell.wall).toEqual(b.paint);
+        walls++;
+      }
+      expect(shell.roof).toEqual(b.cover.color);
+      const far = simplerRoof(b.roofModel, b.rings, .5, .2);
+      for (const piece of far.pieces) {
+        if (piece.paint) expect(b.roofModel.pieces).toContain(piece);
+      }
+      count++;
+    }
+    expect(count).toBeGreaterThan(500);
+    expect(walls).toBeGreaterThan(100);
+  });
+
   it("keeps a house at its height from afar, where its small faces drop out", () => {
     const at = (b: MapBuilding, height: (x: number, z: number) => number): number => {
       const all: number[] = [], [l, r, n, f] = b.box;

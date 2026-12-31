@@ -31,31 +31,48 @@ export async function openFolds(bytes: Uint8Array): Promise<Texture> {
 }
 
 /** A picture on its way, unpacked beside the page's own work; `value` stays null until it is in. */
-export function pictureOf(coming: Promise<Texture>, sharp = 1): IUniform<Texture | null> & { dispose(): void } {
-  const made = { value: null as Texture | null, gone: false, dispose(): void { made.gone = true; made.value?.dispose(); made.value = null; } };
+export function pictureOf(coming: Promise<Texture>, sharp = 1, onDone?: () => void): IUniform<Texture | null> & { readonly failed: boolean; dispose(): void } {
+  const made = { value: null as Texture | null, failed: false, gone: false, dispose(): void { made.gone = true; made.value?.dispose(); made.value = null; } };
   coming.then((texture) => {
     if (made.gone) return texture.dispose();
     texture.anisotropy = sharp;
     made.value = texture;
-  }, () => {});
+    onDone?.();
+  }, () => {
+    if (made.gone) return;
+    made.failed = true;
+    onDone?.();
+  });
   return made;
+}
+
+/** The picture without its finest step, a quarter of the memory: enough for bodies of a few hundred points. */
+export function lighter(texture: Texture): Texture {
+  if (texture instanceof CompressedTexture && texture.mipmaps.length > 1) {
+    const [, next] = texture.mipmaps;
+    texture.mipmaps = texture.mipmaps.slice(1);
+    texture.image = { width: next!.width, height: next!.height };
+  }
+  return texture;
 }
 
 export interface PeopleTextures {
   readonly motion: DataTexture; readonly shape: DataTexture;
   readonly picture: IUniform<Texture | null>; readonly zones: IUniform<Texture | null>;
   ready(): boolean;
+  failed(): boolean;
   dispose(): void;
 }
 
-export function peopleTextures(data: PeopleData, reader: PictureReader): PeopleTextures {
+export function peopleTextures(data: PeopleData, reader: PictureReader, onDone?: () => void, light = false): PeopleTextures {
   const whole = (array: Int16Array | Uint32Array, width: number, type: typeof ShortType | typeof UnsignedIntType, name: "RGBA16I" | "RGBA32UI"): DataTexture => {
     const t = new DataTexture(array as Int16Array<ArrayBuffer>, width, array.length / 4 / width, RGBAIntegerFormat, type);
     t.internalFormat = name; t.minFilter = t.magFilter = NearestFilter; t.unpackAlignment = 4; t.needsUpdate = true;
     return t;
   };
   const motion = whole(data.motion, MOTION_WIDTH, ShortType, "RGBA16I"), shape = whole(data.shape, SHAPE_WIDTH, UnsignedIntType, "RGBA32UI");
-  const picture = pictureOf(reader.open(data.picture), 4), zones = pictureOf(reader.open(data.zones), 4);
-  return { motion, shape, picture, zones, ready: () => !!picture.value && !!zones.value,
+  const open = (bytes: Uint8Array): Promise<Texture> => light ? reader.open(bytes).then(lighter) : reader.open(bytes);
+  const picture = pictureOf(open(data.picture), 4, onDone), zones = pictureOf(open(data.zones), 4, onDone);
+  return { motion, shape, picture, zones, ready: () => !!picture.value && !!zones.value, failed: () => picture.failed || zones.failed,
     dispose() { for (const t of [motion, shape, picture, zones]) t.dispose(); } };
 }
