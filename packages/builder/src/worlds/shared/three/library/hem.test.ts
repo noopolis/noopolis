@@ -38,6 +38,21 @@ describe("the cut edges of the clothes", () => {
       }
     }
   });
+  it("keep the skin inside the collar of a toga", async () => {
+    for (let n = 1; n <= 12; n++) {
+      const body = await readNear((await loadPeopleFile(`roman-toga-${n}`))!), ids = new Map<string, number>(), part: number[] = [];
+      const point = Array.from({ length: body.places.length / 4 }, (_, i) => { const key = body.places.slice(i * 4, i * 4 + 3).join(); if (!ids.has(key)) { ids.set(key, part.length); part.push(part.length); } return ids.get(key)!; });
+      const root = (i: number): number => { while (part[i] !== i) i = part[i] = part[part[i]!]!; return i; };
+      const open = new Map<string, number>();
+      for (let t = 0; t < body.solid; t += 3) for (let k = 0; k < 3; k++) { const a = body.index[t + k]!, b = body.index[t + (k + 1) % 3]!, id = [point[a]!, point[b]!].sort((x, y) => x - y).join(); part[root(point[a]!)] = root(point[b]!); open.set(id, open.has(id) ? -1 : a); }
+      const stands = Array.from({ length: point.length }, (_, i) => low0(body, i)), near = (i: number): boolean => Math.abs(stands[i]![0]!) < .16 && Math.abs(stands[i]![2]!) < .16;
+      const ring = [...open.values()].filter((i) => i >= 0 && near(i) && stands[i]![1]! > 1.415 && stands[i]![1]! < 1.5 && stands[i]![1]! > 0), cloth = root(point[ring.find((i) => stands[i]![2]! > .08)!]!), edge = ring.filter((i) => root(point[i]!) === cloth);
+      const mid = [0, 1, 2].map((k) => edge.reduce((sum, i) => sum + stands[i]![k]!, 0) / edge.length), far = (i: number): number => Math.hypot(stands[i]![0]! - mid[0]!, stands[i]![2]! - mid[2]!);
+      const skin = stands.map((_, i) => i).filter((i) => near(i) && stands[i]![1]! > 1.36 && stands[i]![1]! < mid[1]! && root(point[i]!) !== cloth);
+      expect(edge.length, `roman-toga-${n}`).toBeGreaterThan(30); expect(skin.length).toBeGreaterThan(10);
+      expect(Math.max(...skin.map(far)), `roman-toga-${n}: skin outside the cloth`).toBeLessThan(Math.max(...edge.map(far)) + .015);
+    }
+  });
 });
 /** Where a corner is on the standing body. */
 function low0({ places, span: [low, reach] }: NearBody, i: number): number[] { return [0, 1, 2].map((k) => low + places[i * 4 + k]! * reach / 65535); }
