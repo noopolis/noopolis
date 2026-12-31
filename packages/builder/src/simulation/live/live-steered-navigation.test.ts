@@ -49,7 +49,7 @@ test("steered residents visit another floor and walk together to the market", as
   expect(heights.at(-1)).toBeCloseTo(3.43, 1);
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(3);
 
-  go("lucia", "dia-market");
+  go("lucia", "dia-market", ["tomas"]);
   let ordered = false, together = false;
   const arrivals = new Set<string>();
   const awake = new Set<string>();
@@ -73,6 +73,48 @@ test("steered residents visit another floor and walk together to the market", as
   expect(arrivals.size).toBe(2);
   expect(ordered).toBe(true);
   expect(together).toBe(true);
+});
+
+test("naming a walker who left alone cannot change either path", async () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const city = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
+  const agents = city.people.map(({ id }) => id);
+  const input = sessionInput(compileProject({ ...city, liveSession: { ...city.liveSession, agents, simSecondsPerTick: 5 } }, liveSessionFiles));
+  const { createSession } = await walkingEngine(input);
+  const paths = (follow: boolean) => {
+    const session = createSession(input);
+    if (!session.act) throw Error("Expected a steerable session");
+    session.act([{ actor: "tomas", to: "home-vega", act_id: "visit" }]);
+    let visited = false;
+    for (let i = 0; i < 60 && !visited; i++) {
+      visited = session.step().frame.agents.some(a => a.id === "tomas" && a.place === "home-vega");
+    }
+    expect(visited).toBe(true);
+    const frames = [];
+    session.act([{ actor: "lucia", to: "dia-market", act_id: "solo" }]);
+    for (let i = 0; i < 90; i++) {
+      if (i === 2) session.act([{ actor: "tomas", to: "dia-market", act_id: "later", ...(follow && { with: ["lucia"] }) }]);
+      const pair = session.step().frame.agents.filter(a => a.id === "lucia" || a.id === "tomas");
+      expect(pair).toHaveLength(2);
+      frames.push(pair.map(a => [a.place, a.at]));
+      if (pair.every(a => a.place === "dia-market")) return frames;
+    }
+    throw Error("Both walkers must arrive");
+  };
+  expect(paths(true)).toEqual(paths(false));
+});
+
+test("missing route progress cannot place a walker on a landing", () => {
+  const a = { id: "a", from: "home", to: "market", progress: 0 };
+  const b = { id: "b", from: a.from, to: a.to };
+  for (const progress of [undefined, NaN, -0.01, 1.01, Infinity]) {
+    expect(livePassingEncounters([a, { ...b, progress }], new Set(), () => true).size).toBe(0);
+  }
+  expect(livePassingEncounters([a, { ...b, progress: 0 }], new Set(), () => true).get("a")?.[0]?.where).toBe("stairs");
+  // Good coordinates are sufficient without any route sample.
+  expect(livePassingEncounters([{ ...a, at: [0, 0, 1] }, { ...b, at: [1, 0, 1] }], new Set(), () => true)
+    .get("a")?.[0]).toMatchObject({ where: "street", distanceM: 1 });
+  expect(livePassingEncounters([{ ...a, at: [0, 0, 1] }, { ...b, at: [NaN, 0, 1] }], new Set(), () => true).size).toBe(0);
 });
 
 test("motion distinguishes companions from passing walkers and scales 3D distances", () => {

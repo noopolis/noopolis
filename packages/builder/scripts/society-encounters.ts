@@ -1,6 +1,6 @@
 // Decoupled proximity & route-overlap encounter detection and passing speech for stairs, hallways, and streets.
 // Works both with live 3D coordinates (browser) and route-progress fallbacks (headless runs).
-import { bodyHearing, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
+import { bodyHearing, routeEncounter, routeSample, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
 import type { AgentMindSpec, EncounterRelation, NearbyEncounter, WorldView } from "./society-bodies.ts";
 import { clockSec } from "./society-walking-party.ts";
 import { speechTiming } from "./society-wake-policy.ts";
@@ -22,8 +22,6 @@ export interface PassingBody {
   nearby?: readonly NearbyEncounter[] | undefined;
 }
 
-const SAME_BUILDING_STAIR_BAND = 0.28;
-const STREET_PASS_BAND = 0.14;
 const ENCOUNTER_COOLDOWN_MIN = 3;
 /** Two who just met are not woken again when their way goes on somewhere else, from the stairs to the street. */
 const TRANSITION_WAKE_GAP_MIN = 1;
@@ -39,30 +37,15 @@ export function detectRouteEncounters(
     if (!list.some((entry) => entry.id === b)) list.push({ id: b, where });
     out.set(a, list);
   };
-  const active = bodies.filter((b) => b.moving && !b.sleeping && !b.riding);
-  for (let i = 0; i < active.length; i += 1) {
-    const a = active[i]!;
-    const pa = a.progress ?? 0;
+  const active = bodies.filter(b => b.moving && !b.sleeping && !b.riding).map(b => ({ id: b.id, sample: routeSample(b) }));
+  for (const [i, a] of active.entries()) {
     for (let j = i + 1; j < active.length; j += 1) {
-      const b = active[j]!;
-      const pb = b.progress ?? 0;
-      const aEgress = pa <= SAME_BUILDING_STAIR_BAND, aIngress = pa >= 1 - SAME_BUILDING_STAIR_BAND;
-      const bEgress = pb <= SAME_BUILDING_STAIR_BAND, bIngress = pb >= 1 - SAME_BUILDING_STAIR_BAND;
-      const sharedStairs = (aEgress && bEgress && sameBuilding(a.from, b.from))
-        || (aIngress && bIngress && sameBuilding(a.to, b.to))
-        || (aEgress && bIngress && sameBuilding(a.from, b.to))
-        || (aIngress && bEgress && sameBuilding(a.to, b.from));
-      if (sharedStairs) {
-        add(a.id, b.id, "stairs");
-        add(b.id, a.id, "stairs");
-        continue;
-      }
-      const sameDir = a.from && a.to && a.from === b.from && a.to === b.to && Math.abs(pa - pb) <= STREET_PASS_BAND;
-      const oppDir = a.from && a.to && a.from === b.to && a.to === b.from && Math.abs(pa + pb - 1) <= STREET_PASS_BAND;
-      if (sameDir || oppDir) {
-        add(a.id, b.id, "street");
-        add(b.id, a.id, "street");
-      }
+      const b = active[j];
+      if (!b) continue;
+      const where = routeEncounter(a.sample, b.sample, sameBuilding);
+      if (!where) continue;
+      add(a.id, b.id, where);
+      add(b.id, a.id, where);
     }
   }
   return out;

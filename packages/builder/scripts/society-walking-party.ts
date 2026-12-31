@@ -15,18 +15,14 @@ export function walkingParty(view: WorldView, current: (id: string) => readonly 
     const trip = trips.get(id);
     if (!here.moving || !trip || here.to !== trip.to) return near;
     for (const peer of trip.peers) {
-      const other = view.where(peer);
+      const other = view.where(peer), back = trips.get(peer);
+      if (back?.to !== trip.to || !back.peers.includes(id)) continue;
       if (!other.moving || other.to !== trip.to || other.riding || here.riding) continue;
       const index = near.findIndex(p => p.id === peer);
       if (index >= 0) {
         const entry = near[index]!;
         if (entry.relation === undefined && entry.distanceM === undefined) near[index] = { ...entry, relation: "together" };
-        continue;
       }
-      // Only fall back to the plan when the pair has no usable samples.
-      // An empty live encounter list means the tracker saw them separate.
-      if (!(here.nearby && other.nearby) && (here.progress === undefined || other.progress === undefined))
-        near.push({ id: peer, where: "street", relation: "together" });
     }
     return near;
   }

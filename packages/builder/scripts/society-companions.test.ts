@@ -116,12 +116,12 @@ describe("setting out together", () => {
     expect([gone, sync.holdTarget("lucia")]).toEqual([[], undefined]);
   });
 
-  it("holds briefly for someone who waits for the walker, by handle or by name", async () => {
+  it("alerts a waiting person without changing the other walker’s decision to go alone", async () => {
     for (const waiting of ["@tomas", "Tomás to be ready"]) {
       const { go, gone, wakes } = flat();
       await go("lucia", waiting, "wait");
       await go("tomas", "Día supermarket");
-      expect(gone).toEqual([]);
+      expect(gone).toEqual(["tomas>dia-market"]);
       expect(wakes).toContain("lucia:Tomás Vega is heading out to Día supermarket");
       await go("lucia", "Día supermarket");
       expect(gone).toEqual(["tomas>dia-market", "lucia>dia-market"]);
@@ -224,6 +224,46 @@ describe("setting out as a group", () => {
     const go = (id: string, withIds: string | string[] | undefined, at: number) => sync.requestGo(id, "dia-market", DIA.name, withIds, at);
     return { where, world, sync, gone, wakes, go };
   }
+
+  it("does not treat a trip to the same place as accepting the invitation", () => {
+    const { go, gone, sync, world } = block();
+    go("lucia", "diego", 100);
+    sync.onTurnStart("diego");
+    go("diego", undefined, 104);
+    sync.onTurnDone("diego", "dia-market");
+    expect(gone).toEqual([["diego", undefined], ["lucia", undefined]]);
+    expect(world.record.some(e => e.kind === "companion-sync")).toBe(false);
+  });
+
+  it("excludes a solo departure even if the last guest joins before that turn finishes", () => {
+    const { go, gone, sync } = block();
+    go("lucia", ["diego", "alma"], 100);
+    sync.onTurnStart("alma");
+    go("alma", undefined, 103);
+    go("diego", "lucia", 104);
+    sync.onTurnDone("alma", "dia-market");
+    expect(gone).toEqual([["alma", undefined], ["lucia", ["diego"]], ["diego", ["lucia"]]]);
+  });
+
+  it("keeps separate invitations to the same destination independent", () => {
+    const { go, gone, sync } = block();
+    go("lucia", "diego", 100);
+    sync.onTurnStart("diego");
+    go("diego", "mara", 104);
+    sync.onTurnDone("diego", undefined);
+    expect(gone).toEqual([["lucia", undefined]]);
+    go("mara", "diego", 106);
+    expect(gone.slice(1)).toEqual([["diego", ["mara"]], ["mara", ["diego"]]]);
+  });
+
+  it("an unrelated invitation cannot collect two people waiting for someone else", () => {
+    const { go, gone, sync } = block();
+    go("lucia", "alma", 100);
+    go("diego", "lucia", 101);
+    go("alma", "lucia", 102);
+    sync.flush(120);
+    expect(new Map(gone)).toEqual(new Map([["diego", undefined], ["lucia", ["alma"]], ["alma", ["lucia"]]]));
+  });
 
   it("waits for all three, then sends them off at once, each with the other two", () => {
     const { go, gone, sync, wakes, world } = block();

@@ -5,6 +5,14 @@ import { holdsForAgent, shopVisibleThings } from "./society-shop-browse.ts";
 import { detectRouteEncounters } from "./society-encounters.ts";
 import { mind, shopFixture } from "./society-shop-fixture.ts";
 
+it("needs a valid measurement from both travellers before inferring a meeting", () => {
+  const a = { id: "lucia", moving: true, from: "home", to: "market", progress: 0 };
+  const meeting = (progress: number | undefined) =>
+    detectRouteEncounters([a, { ...a, id: "rosa", progress }], (left, right) => left === right);
+  expect(meeting(0).get("lucia")).toEqual([{ id: "rosa", where: "stairs" }]);
+  for (const missing of [undefined, NaN, -0.01, 1.01, Infinity]) expect(meeting(missing).size).toBe(0);
+});
+
 describe("stairwell encounters and epistemic supermarket browsing", () => {
   it("wakes neighbors on stairwell proximity and lets them speak aloud while passing", async () => {
     const { clock, where, world, autonomy, call, wakes, said } = shopFixture();
@@ -281,11 +289,15 @@ it("keeps room walks timed across calls and transfers a branded grocery by short
   expect(world.of("rosa").items.filter(item => item.id === "bag")).toHaveLength(1);
 });
 
-it("keeps companions in earshot on a shared route without live proximity samples", async () => {
+it("a plan alone cannot put a walker in earshot despite an empty live observation", async () => {
   const { where, world, call } = shopFixture();
   where["lucia"] = { moving: true, to: "dia-market", nearby: [] };
   world.walkWith("lucia", "dia-market", ["rosa"]);
-  expect(await call("lucia", "say", { text: "Ready?" })).toContain("Rosa");
+  expect(world.passingNear("lucia")).toEqual([]);
+  world.walkWith("rosa", "dia-market", ["lucia"]);
+  expect(world.passingNear("lucia")).toEqual([]);
+  expect(await call("lucia", "say", { text: "Ready?" })).toContain("on the move");
+  expect(world.of("rosa").heard).toEqual([]);
 });
 
 it("lets the resident see and collect an exact doorway deposit from the same room, once", async () => {

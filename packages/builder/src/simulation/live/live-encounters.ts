@@ -1,4 +1,4 @@
-import { CITY_UNIT, metersPerWorldUnit, sceneLayout, type Society } from "@noopolis/model";
+import { CITY_UNIT, metersPerWorldUnit, routeEncounter, routeSample, sceneLayout, type Society } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene, streetOnMap, streetSceneModel } from "../../worlds/contract/index.ts";
 import type { FrameAgent } from "./live-motion-types.ts";
 
@@ -71,7 +71,7 @@ function walking(a: FrameAgent, sleeping: ReadonlySet<string>): boolean {
 
 function position(a: FrameAgent): Point | undefined {
   const p = a.at;
-  return p && p.length >= 3 ? [p[0]!, p[1]!, p[2]!] : undefined;
+  return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) ? [p[0]!, p[1]!, p[2]!] : undefined;
 }
 
 const delta = (a: Point, b: Point): Point => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -100,23 +100,23 @@ export function livePassingEncounters(
     out.set(id, list);
   };
   const moving = agents.filter(a => walking(a, sleepingIds)).map(agent => {
-    const at = position(agent), progress = agent.progress ?? 0;
-    const block = progress <= 0.28 ? agent.from : progress >= 0.72 ? agent.to : undefined;
-    return { agent, at, progress, block, velocity: direction(options.prevAt?.get(agent.id), at) };
+    const at = position(agent), sample = routeSample(agent);
+    return { agent, at, sample, velocity: direction(options.prevAt?.get(agent.id), at) };
   });
   for (let i = 0; i < moving.length; i++) {
-    const { agent: a, at: p, velocity: va, progress: pa, block } = moving[i]!;
+    const { agent: a, at: p, velocity: va, sample: left } = moving[i]!;
     for (let j = i + 1; j < moving.length; j++) {
-      const { agent: b, at: q, velocity: vb, progress: pb, block: other } = moving[j]!;
+      const { agent: b, at: q, velocity: vb, sample: right } = moving[j]!;
+      const block = left?.block, other = right?.block;
       const shared = Boolean(block && other && sameBuilding(block, other));
       const alignment = dot(va, vb);
       const opposite = (a.from === b.to && a.to === b.from) || alignment < -0.25;
       // A switchback can point companions in opposite directions for one frame.
       const sameWay = a.to === b.to || (!opposite && alignment > 0.25);
       if (!p || !q) {
-        if (!shared && !(a.from && ((a.from === b.from && a.to === b.to && Math.abs(pa - pb) <= 0.14)
-          || (a.from === b.to && a.to === b.from && Math.abs(pa + pb - 1) <= 0.14)))) continue;
-        const where = shared ? "stairs" : "street";
+        if ((a.at && !p) || (b.at && !q)) continue;
+        const where = routeEncounter(left, right, sameBuilding);
+        if (!where) continue;
         add(a.id, { id: b.id, where });
         add(b.id, { id: a.id, where });
         continue;
@@ -135,7 +135,7 @@ export function livePassingEncounters(
         // of vertical separation matters on a staircase.
         const together = horizontalM <= 1.5 && (where !== "stairs" || verticalM < 0.2);
         const vertical = where === "stairs" && verticalM >= 0.2 && (va[1] + vb[1]) * dy;
-        const lead = vertical || dot(va, gap) + dot(vb, gap) || pb - pa;
+        const lead = vertical || dot(va, gap) + dot(vb, gap) || (left && right && right.progress - left.progress);
         if (together) relation = "together";
         else if (lead) relation = lead > 0 ? "ahead" : "behind";
       }
