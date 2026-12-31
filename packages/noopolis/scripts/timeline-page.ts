@@ -83,7 +83,7 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <input type="search" id="query" placeholder="Name, topic or time" aria-label="Find related moments">
 <span id="found" aria-live="polite"></span><select id="pair" aria-label="Related moments" aria-describedby="lead"></select>
 <button id="first"></button><button id="last"></button></div><p id="lead" aria-live="polite"></p>
-<div id="wording" role="group" aria-label="Shared passages of at least six words" hidden></div>
+<div id="wording" role="group" aria-label="Compare the earlier and later wording" hidden></div>
 <p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
 <details id="searchbox"><summary>Search all events and opening tools</summary>
 <div class="row"><input type="search" id="events-query" placeholder="Item, place, phrase or time" aria-label="Find any public event" aria-describedby="find-note">

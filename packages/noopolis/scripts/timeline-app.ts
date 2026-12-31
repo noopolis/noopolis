@@ -61,6 +61,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
   metrics.push(
     { title: "Repeated wording", note: "One person reused six consecutive words within five minutes. Both lines must be long enough. Check what listeners actually heard and whether they asked for clarification.",
       values: (s: Summary) => [s.continuity.phrases.hits, s.continuity.phrases.opportunities] },
+    { title: "Repeated future wording", note: "Same speaker, first-person future, verb and detail word within five minutes. Search for own future to check who heard both lines. The detail can be a modifier. A repeat can help a new listener.",
+      values: (s: Summary) => [s.continuity.repeatedWork.matches, s.continuity.repeatedWork.opportunities] },
     { title: "Lines from the busiest place", note: "Share of located spoken starts from the place with the most lines, including visitors and all its rooms. Select a minute to see counts by place. A busy household can be ordinary.",
       values: (s: Summary) => [s.continuity.locations.peak, s.continuity.locations.placed] },
     { title: "Only one place speaking", note: "Full minutes with at least two spoken starts, all located. Counts minutes where every line started in the same place. A single conversation can span several rooms.",

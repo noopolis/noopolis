@@ -83,3 +83,34 @@ pnpm eval:blind "$CONTROL" "$ALTERNATIVE" --scene "$SCENE" \
 ```
 
 Ordinary `--matched` includes the temperature. The contrast requires two different recorded values, matches the other settings, and rejects legacy captures without explicit values. The receipt cannot establish the weights behind a model name, the source revision or that the returned choices were sampled at the requested value. Verify the revision and local model digest separately. Keep the keys and the raw data away from readers.
+
+## Checking repeated intentions after the decision study
+
+A fifth promise to check the kettle can sound bad even with different words. The [new diagnostic](../packages/model/src/measure/repeated-work.ts) compares the same speaker's English first-person future verb and detail word. It reuses the [existing vocabulary](../packages/model/src/measure/first-person-reuse.ts). Keep the most recent matching line strictly earlier and within 300 seconds. Count one hit per later line, even for lists. Count a third mention only if one detail in the selected pair appears on at least three lines in that window. Exclude messages, uncertain line identifiers from receipt evidence and simultaneous starts from the match. Changing rooms need not start a new conversation.
+
+Search the [timeline](interaction-study.md#inspect-one-recording) for `own future` and `no six-word hit`. For the additional pairs it highlights the two spans. The listener must have both spans in full for the common listener count. Earlier prompt evidence must precede the repeat. Separate this from an explicit change of target. An unrelated task start can intervene. A person can be repeating a promise because a task failed, because the first attempt to communicate failed, to update a family member, or for many other reasons. No automatic penalty follows.
+
+### Development evidence before extending the wording rule
+
+The twelve V70–81 pilots contain 979 spoken lines. There are 364 with a recognized future and 267 with at least one earlier eligible line by the same actor in five minutes. Of 185 matches, 98 have at least three mentions. On 122 a listener had both spans intact, on 102 at least one such listener had the earlier span in a verified prompt before the repeat, and 16 had an intervening task start. Both lines have explicit recipients in 94 cases, different in seven. Among 51 later lines missed by the six-word check, 41 have a common listener with both spans intact.
+
+From the 128 eligible later lines without a six-word hit, keep the chosen match or, on a miss, the earlier eligible line with the greatest Jaccard similarity of normalized word sets, breaking ties by recency. Deduplicate speaker and both normalized texts. In the resulting 120 cases, present only the same speaker's two lines and times. Two fresh readers saw the cases in reverse orders. Each assessed the same specific personal intention, allowing joint work, partial restatement, a changed time and added detail. They did not judge appropriateness.
+
+| Selection | Both yes | Both no | Other |
+| --- | ---: | ---: | ---: |
+| Verb and detail matched | 46 | 0 | 1 |
+| No match, similar earlier line | 18 | 50 | 5 |
+
+One uncertain match compared checking on a class with checking a class list. Both readers found a missed recurrence in a plan to pour mate **and** start checking a lesson plan. Other misses include joint work, pronouns and references to something checked before or after an errand. Some readings are generous. Checking supplies and checking a class list can be different jobs. The selection omits later lines without an eligible first-person future. These figures cannot estimate recall across all dialogue.
+
+### What human transcripts can tell us here
+
+Run `pnpm --silent eval:exchanges --reserved` with the [dinner sources](interaction-calibration.md). In ten development dinners there are 46 eligible lines with nine opportunities. The ten check dinners have 52 and four. Neither group has a match. The English wording filter is narrow, and the transcripts lack listener receipts. Thirteen opportunities give no reliable target rate.
+
+Keeping recorded times and speaker identities, replace two turns by the same speaker with one of three fixed pairs. Across 41,074 development and 46,111 check opportunities, the diagnostic caught every inserted alternative. It flagged none of the changed object, negated, or changed speaker controls. The six-word rule missed the three pairs throughout. The broad rule also matched hot tea to hot coffee every time. These repetitions of a few fixtures test implementation. They do not establish accuracy on natural language.
+
+### Further test specified before the next reading
+
+Keep the broad diagnostic for comparison. Separately try matching a more complete object phrase and recognizing a second task or explicitly joint work. Check the 120 development pairs again, including the class and lesson cases, and report tradeoffs. Keep uncertain judgments. Never change the frozen comparisons, use a repeat as an error by itself or use human word counts as a reward.
+
+Use the separate local model series as a new reading sample once available. Exclude normalized pairs already judged here. For each rule, pair each matching line with its latest earlier match in five minutes. Keep the union of those pairs. For lines with an opportunity and no match under either rule, include the closest lexical neighbor among the candidate earlier lines as above. Keep matched and missed examples separate. Fix the rule before exposing these cases to the readers. Use fresh readers in both orders and retain ambiguity about duties and changes in context.

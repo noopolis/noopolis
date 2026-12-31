@@ -1,5 +1,6 @@
 import { formatClock } from "./trace-clock.ts";
 import type { SpeechEvent } from "./behavior-types.ts";
+import { futures } from "./first-person-reuse.ts";
 import { phraseTokens } from "./phrase-reuse.ts";
 
 export interface SpeechLink {
@@ -8,6 +9,7 @@ export interface SpeechLink {
   t: number;
   source: string | null;
   line: string | null;
+  future?: boolean;
 }
 
 // Compare the same six-word windows as phraseReuse. Return offsets into
@@ -15,9 +17,9 @@ export interface SpeechLink {
 function parts(text: string) {
   const words = phraseTokens(text);
   const offsets = [...text.matchAll(/[\p{L}\p{M}\p{N}]+(?:[’']+[\p{L}\p{M}\p{N}]+)*/gu)];
-  if (offsets.length !== words.length || words.length < 6) return;
+  if (offsets.length !== words.length) return;
   const windows = words.slice(5).map((_, i) => words.slice(i, i + 6).join(" "));
-  return { text, offsets, windows };
+  return { text, words, offsets, windows };
 }
 
 function highlight(line: string, source: NonNullable<ReturnType<typeof parts>>, other: Set<string>) {
@@ -34,6 +36,26 @@ function highlight(line: string, source: NonNullable<ReturnType<typeof parts>>, 
   return { line, text: source.text, spans };
 }
 
+// These two spans can have different lengths and wording. Keep the
+// first-person subject and intervening words visible on each side.
+function futureHighlight(line: string, source: NonNullable<ReturnType<typeof parts>>, other: string) {
+  const opposite = futures(other, "work");
+  const spans: { start: number; end: number }[] = [];
+  const phrases = [...futures(source.text, "work")].flatMap(([key, text]) => opposite.has(key) ? text : []);
+  for (const [i, first] of source.offsets.entries()) {
+    for (const phrase of phrases) {
+      const count = phrase.split(" ").length;
+      const last = source.offsets[i + count - 1];
+      if (!last || source.words.slice(i, i + count).join(" ") !== phrase) continue;
+      if (!/^i(?:['’]ll)?$/iu.test(first[0])) continue;
+      const end = last.index + last[0].length, prior = spans.at(-1);
+      if (prior && first.index < prior.end) prior.end = Math.max(prior.end, end);
+      else spans.push({ start: first.index, end });
+    }
+  }
+  return { line, text: source.text, spans };
+}
+
 /** Both source ids have to be unambiguous in the original audit.
  * These are two utterances, not a claim about anyone hearing them. */
 function compareWording(r: SpeechLink, sources: ReadonlyMap<string | undefined, SpeechEvent>) {
@@ -43,8 +65,9 @@ function compareWording(r: SpeechLink, sources: ReadonlyMap<string | undefined, 
     || earlier.agent !== r.agent || later.agent !== r.agent) return;
   const a = parts(earlier.text), b = parts(later.text);
   if (!a || !b) return;
-  const first = highlight(r.source, a, new Set(b.windows)), last = highlight(r.line, b, new Set(a.windows));
-  return first.spans.length && last.spans.length ? { first, last } : undefined;
+  const first = r.future ? futureHighlight(r.source, a, b.text) : highlight(r.source, a, new Set(b.windows));
+  const last = r.future ? futureHighlight(r.line, b, a.text) : highlight(r.line, b, new Set(a.windows));
+  return first.spans.length && last.spans.length ? { first, last, ...(r.future && { future: true }) } : undefined;
 }
 
 export function timelinePair(sources: ReadonlyMap<string | undefined, SpeechEvent>, minute: (t: number) => number) {

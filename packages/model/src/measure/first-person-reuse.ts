@@ -32,7 +32,7 @@ function workKeys(words: string[]) {
   return keys;
 }
 
-function futures(text: string, rule: Rule) {
+export function futures(text: string, rule: Rule) {
   const result = new Map<string, string[]>();
   const pattern = /\bi('ll|\s+will)\s+([^.!?;…\n]+)/gu;
   for (const match of text.toLowerCase().replaceAll("’", "'").matchAll(pattern)) {

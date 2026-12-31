@@ -1,3 +1,4 @@
+import { ownWorkCounts } from "../../src/measure/repeated-work.ts";
 import { firstPersonCounts } from "../../src/measure/first-person-reuse.ts";
 // Aggregate only. CHiME has speakers, not addressees, comprehension or labels for forgetfulness.
 import assert from "node:assert/strict";
@@ -74,6 +75,7 @@ function clips(lines: readonly ContextLine[], seconds: number) {
       several: severalCounts(all), joinedSeveral: severalCounts(joined),
       firstPerson: firstPersonCounts(all), joinedFirstPerson: firstPersonCounts(joined),
       sameWork: firstPersonCounts(all, "work"), joinedWork: firstPersonCounts(joined, "work"),
+      own: ownWorkCounts(all), joinedOwn: ownWorkCounts(joined),
       shared: sharedCounts(window), joinedShared: sharedCounts(joinedContributions(window)),
       pairs: pairCounts(window), joinedPairs: pairCounts(joinedContributions(window)),
       identical: rows.filter(r => r.identical).length, joined: joinedPhraseProfile(window) };
@@ -117,6 +119,35 @@ function testFutures(lines: readonly ContextLine[], rule: "work" | "words" = "wo
   assert.equal(cases, alsoOwn);
   assert(!same && !tied && !late && !elsewhere);
   return { cases, found, same, tied, late, elsewhere, alsoOwn };
+}
+
+// Keep the two natural speaking times and identities. Replace the words
+// of consecutive turns by this speaker in isolation. A recurring verb
+// and modifier can also flag a different object. Count that ambiguity.
+function ownFutures(lines: readonly ContextLine[]) {
+  const prior = new Map<string, ContextLine>();
+  let pairs = 0, caught = 0, literal = 0, changed = 0, negated = 0, another = 0, ambiguous = 0;
+  const samples = [
+    ["I’ll check on the kettle.", "I will check that kettle.", "I will check the tap."],
+    ["Tomorrow I'll bring eggs.", "Okay. I'll bring some eggs.", "I'll bring coffee."],
+    ["I'll pick up the key.", "I will pick up another key.", "I'll pick up bags."],
+  ] as const;
+  for (const line of lines) {
+    const previous = prior.get(line.speaker);
+    prior.set(line.speaker, line);
+    if (!previous || line.start <= previous.start || line.start - previous.start > 300) continue;
+    const [original, alternative, other] = samples[pairs % samples.length] ?? samples[0];
+    const a = { ...previous, text: original }, b = { ...line, text: alternative };
+    pairs++;
+    caught += ownWorkCounts([a, b]).additional;
+    literal += phraseReuse([a, b]).rows.length;
+    changed += ownWorkCounts([a, { ...b, text: other }]).matches;
+    negated += ownWorkCounts([a, { ...b, text: alternative.replace(/I(?:'ll| will)/u, "I will not") }]).matches;
+    another += ownWorkCounts([a, { ...b, speaker: "other/" + line.speaker }]).matches;
+    ambiguous += ownWorkCounts([{ ...a, text: "I'll make hot coffee." }, { ...b, text: "I'll make hot tea." }]).matches;
+  }
+  assert(pairs > 0 && pairs === caught && !literal && !changed && !negated && !another);
+  return { pairs, caught, literal, changed, negated, another, ambiguous, natural: ownWorkCounts(lines) };
 }
 
 function testShared(lines: readonly ContextLine[]) {
@@ -203,7 +234,7 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
+  return { id, visible, phrases, own: ownFutures(lines), firstPerson: testFutures(lines), sameWork: testFutures(lines, "work"),
     several: testSeveral(lines, natural.eligible), shared: testShared(lines), pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 

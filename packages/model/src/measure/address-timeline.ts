@@ -4,6 +4,12 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string, link?: SpeechLink) => T) {
   const { review } = audit;
   return [
+    ...audit.conversation.repeatedWork.rows.map(r => pair(r, r.agent + " · own future verb and word again"
+      + (r.additional ? " · no six-word hit" : "") + " · " + r.mentions + " mentions · explicit target " + r.target
+      + " · both spans heard by " + (r.heard.join(", ") || "no verified listener")
+      + (r.shown.length ? " · earlier span shown to " + r.shown.join(", ") : "")
+      + (r.task ? " · task started between lines" : " · no task start recorded between lines"),
+    r.additional ? { ...r, future: true } : undefined)),
     ...audit.conversation.sharedWording.sameWork.rows.map(r => pair(r, r.agent + " · same verb and object word as "
       + [...new Set(r.sources.map(s => s.agent))].join(", ") + (r.fresh ? " · new for speaker in window" : " · also used earlier")
       + (r.whole ? " · earlier wording shown" : " · no verified complete phrase"))),

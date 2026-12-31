@@ -2,6 +2,7 @@ import { plansAfterWork } from "./plans-after-work.ts";
 import { speechOverlap } from "./speech-overlap.ts";
 import { sharedEvidence } from "./shared-wording.ts";
 import { pairedEvidence } from "./paired-repetition.ts";
+import { repeatedWork } from "./repeated-work.ts";
 import { repeatedPhrases } from "./phrase-reuse.ts";
 import { workSessions } from "./work-sessions.ts";
 import { drinkReadiness } from "./drink-readiness.ts";
@@ -224,6 +225,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
     middleTurns: [null, 6].map(join => middleTurns(segments, join, linkedInputs)),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     sharedWording: sharedEvidence(trace, prompts), speechOverlap: speechOverlap(spoken, wakeByLine),
+    repeatedWork: repeatedWork(trace, prompts),
     repeatedPairs: pairedEvidence(trace, prompts), repeatedPhrases: repeatedPhrases(trace, prompts), ...speechContinuity(trace, linkedInputs), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
     words: summarizeTiming(spoken.map(s => s.words)), resolutionSec: trace.simSecondsPerTick ?? null, endsRecorded: timed.filter(s => s.endSec !== undefined).length,
