@@ -92,3 +92,18 @@ test("a truck that stands ready keeps its plan when a tram passes before it is n
   expect(settleService(drivers, "tow", false, 100 * M, "hold-rear")).toBe("pass");
   expect(settleService(drivers, "tow", true, 100 * M, "hold-rear")).toBe("pass");
 });
+
+test("it does not pull out while the nose of a long bus stands in the lane it borrows", () => {
+  const out = 156, bus = (t: number): ObstacleBox => ({ kind: "flow", x: (out + 5 - Math.max(0, t - 30) * 8) * M, z: -3 * M, fx: -1, fz: 0, hl: 6 * M, hw: 1.25 * M });
+  const free = lane(), places = drive(t => [bus(t)], () => free);
+  for (const [k, d] of places.entries()) if (bus(k / 10).x > 101 * M) expect(d, `${k / 10} s`).toBeLessThan(101);
+  expect(places.at(-1)!).toBeCloseTo(160, 1);
+});
+
+test("the bar stops a bus that leaves its stop at the kerb beside the borrowed lane", () => {
+  const free = lane(), [bar] = serviceGate({ d: 60 * M, lane: free, moving: true, arrived: false }, []);
+  const kerbBus = { z: -5.1 * M, hw: 1.25 * M };
+  expect(Math.abs(bar!.z - kerbBus.z)).toBeLessThan(bar!.hw + kerbBus.hw);
+  // A car in the next lane drives on.
+  expect(Math.abs(bar!.z + 6 * M)).toBeGreaterThan(bar!.hw + .95 * M);
+});

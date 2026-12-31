@@ -24,7 +24,7 @@ export interface ServiceLane {
   readonly seconds: number;
 }
 
-const TURN = .55, TICK = .25, SIGHT = 34, GAP = 1.4, SWING = 12;
+const TURN = .55, TICK = .25, SIGHT = 34, GAP = 1.4, SWING = 12, ROOM = .35;
 const lerp = (row: Float32Array, m: number): number => {
   const i = Math.max(0, Math.min(row.length - 1, m)), k = Math.floor(i);
   return row[k]! + ((row[k + 1] ?? row[k]!) - row[k]!) * (i - k);
@@ -89,18 +89,18 @@ export function settleService<Plan extends string>(drivers: RoadDrivers | undefi
 const metresIn = (lane: ServiceLane, t: number): number => lerp(lane.timetable, t / TICK);
 const end = (lane: ServiceLane): number => (lane.stop - lane.start) * CITY_UNIT;
 
-/** A place in the lane it borrows, `at` along its route. */
+/** A place in the lane it borrows, `at` along its route, as wide as the vehicle needs it. */
 const borrowed = (lane: ServiceLane, corridor: PassingCorridor, at: number): ObstacleBox => {
   const [x, , z, h] = sampleRoadRoute(lane.route, Math.min(lane.route.length, at), lane.side, lane.scale), cos = Math.cos(h), sin = Math.sin(h);
-  return { kind: "flow", x: x - sin * corridor.shift, z: z + cos * corridor.shift, fx: cos, fz: sin, hl: .3 * UNIT, hw: .85 * UNIT };
+  return { kind: "flow", x: x - sin * corridor.shift, z: z + cos * corridor.shift, fx: cos, fz: sin, hl: .3 * UNIT, hw: (lane.body.halfWidth + ROOM) * UNIT };
 };
-/** Whether somebody drives in the lane it borrows: its own way (1) or towards it (-1). */
+/** Whether somebody drives in the lane it borrows, also with only the nose or tail in it: its own way (1) or towards it (-1). */
 const uses = (lane: ServiceLane, corridor: PassingCorridor, from: number, to: number, boxes: readonly ObstacleBox[], way: 1 | -1): boolean => {
   for (let at = from; at <= to; at += 3 * UNIT) {
     const b = borrowed(lane, corridor, at);
     if (boxes.some(o => {
       const dx = o.x - b.x, dz = o.z - b.z;
-      return way * (o.fx * b.fx + o.fz * b.fz) > .7 && Math.abs(dx * b.fx + dz * b.fz) < 2 * UNIT && Math.abs(dz * b.fx - dx * b.fz) < 1.5 * UNIT;
+      return way * (o.fx * b.fx + o.fz * b.fz) > .7 && Math.abs(dx * b.fx + dz * b.fz) < Math.max(2 * UNIT, o.hl) && Math.abs(dz * b.fx - dx * b.fz) < b.hw + o.hw;
     })) return true;
   }
   return false;
