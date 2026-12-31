@@ -1,3 +1,4 @@
+import { portableEvidence } from "./portable-evidence.ts";
 import { passingSampler } from "./passing-hearing.ts";
 import { formatClock } from "./trace-clock.ts";
 import { EXCLUSIVE_HOME_PROPS, requiresBothHands } from "../bundles/home-equipment.ts";
@@ -106,6 +107,19 @@ export function activityEvidence(trace: BehaviorTrace) {
     }
     map.set(task.taskId, task);
   }
+  // A station stays put. A book or drawing kit can move between parts
+  // of one open room if the inventory puts that copy in reach both times.
+  let portableStarts: Set<number> | undefined;
+  const sameStation = (a: TaskEvent, b: TaskEvent) => {
+    if (a.zone === b.zone) return true;
+    if (a.room !== "open room" || !a.toolId || !["read book", "draw pencils", "sketch pencils"].includes(a.label)) return false;
+    const zones = ["living room", "kitchen", "bedroom"];
+    if (a.label === "read book") zones.push("bathroom");
+    if (!zones.includes(a.zone ?? "") || !zones.includes(b.zone ?? "")) return false;
+    portableStarts ??= new Set(portableEvidence(trace).tools.flatMap(tool =>
+      tool.steps.filter(step => step.kind === "start").map(step => step.seq)));
+    return portableStarts.has(a.seq) && portableStarts.has(b.seq);
+  };
   const resumed = new Set<string>();
   for (const task of tasks) {
     if (task.kind !== "start" || (task.timing !== "remaining" && !task.resumedFrom)) continue;
@@ -117,7 +131,8 @@ export function activityEvidence(trace: BehaviorTrace) {
     const continued = atStart && previous.timing === "remaining" && !!previous.resumedFrom && resumed.has(previous.resumedFrom);
     if (!task.taskId || task.timing !== "remaining" || !previous || !stop || stop.kind !== "interrupted"
         || previous.agent !== task.agent || !task.place || previous.place !== task.place || !task.room || previous.room !== task.room
-        || previous.toolId !== task.toolId || previous.materialId !== task.materialId || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || (previous.t >= stop.t && !deferred && !continued)
+        || previous.toolId !== task.toolId || previous.materialId !== task.materialId || !task.label || previous.label !== task.label
+        || !sameStation(previous, task) || stop.seq >= task.seq || stop.t > task.t || (previous.t >= stop.t && !deferred && !continued)
         || !previous.durationSec || !task.durationSec || resumed.has(previous.taskId)
         || Math.abs(previous.durationSec - (stop.t - previous.t) - task.durationSec) > 1e-6) {
       error(task, "resumption inconsistent with interrupted work");

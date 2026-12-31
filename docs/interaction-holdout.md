@@ -128,3 +128,30 @@ Two readers classified 120 distinct simulated lines in opposite orders without s
 After revising the rule, two fresh readers saw 80 other lines in reverse orders, with no repeated normalized opening of up to eight words from the 120. Both agreed on all 80. The check recognized 46 of 47 single titles, one joint call and all 32 negatives. The miss was “Mom look” without a comma. The imperative form now has a test. The updated rule also accepts “Mummy”. Rerunning on the same items is a regression test. The readings use the same model family and draw from overlapping recordings. They check title detection, not relationship correctness.
 
 In V70 on seed 03, Alma switches recipients twice in ten opportunities, and Lucía and Diego direct a parental title at each other once in ten pair opportunities. In the 63 older recordings there were no such changes in 90 opportunities of each kind after setting aside the uncertain answer. In V80 all nine single-title lines, one on seed 02 and eight on seed 03, lacked an explicit recipient. This left no opportunity for comparison. The absence of an explicit recipient matters. Only 12/146 and 40/149 spoken lines in the V80 recordings had one, compared with 85/128 and 45/111 in V70. A room announcement can still include a spoken name.
+
+## Llama, seed 02
+
+**The two views disagreed.** Both readers with activity chose V80. Both with speech alone chose V70. Each view had one reading in each order. All four reported moderate confidence, and all 35 excerpts appeared at the cited times. These are judgments of the same two recordings by one family of models. The four readers can share an interpretation error.
+
+| Observation | V70 | V80 |
+| --- | ---: | ---: |
+| Decisions / unresolved | 169 / 0 | 163 / 0 |
+| Refused / explicit commands | 30 / 281 | 10 / 213 |
+| Completed / interrupted / unfinished tasks | 22 / 4 / 6 | 32 / 5 / 5 |
+| Local lines / short | 36 / 14 | 24 / 4 |
+| Normal volume with clear / partial only / voice only / no listener | 26 / 2 / 5 / 3 | 18 / 5 / 0 / 1 |
+| Full quiet person-minutes / possible | 33 / 130 | 40 / 130 |
+| Six-word reuse / opportunities | 0 / 5 | 0 / 5 |
+| Prompt appearances verified | 37 | 35 |
+
+### Where the judgments went wrong
+
+Mara asks about a bill at 09:27:15. All four readers contrasted Julián's next “Mate time?” with her request. **His words start at 09:27:17. His first verified input with hers is at 09:27:18.** He checks his balance then, puts down his phone and waits for mate. The request was within earshot. The earlier question cannot establish that he ignored it. Bruno's answer about his phone in V70 and Lucía's repetition of 07:30 in V80 do have the preceding words in their decision inputs. Later Lucía talks as if 07:30 were in the future at 09:27. She might have another day in mind. The receipt does not settle the interpretation.
+
+The V70 speech readers liked Lucía's remark about paying. She collected the reserved milk at 09:28:06, paid $62 at 09:28:10, offered the milk to Martín at 09:29:25 and talked about paying at 09:29:51. There is no second completed charge here. In V80 Martín reaches the produce section after offering to shop. Only milk goes into his basket. Reaching a shop and accomplishing the requested errand are different outcomes.
+
+### A false alarm from the original evaluator
+
+Both recordings failed the original rule on speaking alone. V80 also failed the frozen check on task boundaries. Julián read from 09:20:51 until 09:23:14 and restarted at 09:23:48. The same book was within reach for both starts. He moved between living and kitchen areas of a single open room. After the first 143 seconds, the remaining 37 ended at 09:24:25. The old check required the area to stay identical.
+
+The [new check](../packages/model/src/measure/activity-evidence.ts) permits a change of area for reading a book and using drawing tools within the same open room. It requires a named copy in reach at both starts, with the same person, task, room, place and remaining time. A different copy, a fixed station or unavailable inventory cannot qualify. The [test](../packages/model/src/measure/portable-resumption.test.ts) failed on the original reading case and passed with the change. Of 4,485 starts and 56 linked restarts in 81 prior and current recordings this was the only restart with a change of area. Keep the original result above and test future recordings separately.
