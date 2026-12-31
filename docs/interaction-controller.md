@@ -316,3 +316,25 @@ This is a development comparison. The first held-out pair exposed a problem with
 - Run 360 seconds per side with serial seeded requests. Use Qwen 2.5 3B on development seed 02 with the control first. Use Llama 3.2 3B on development seed 06 with the change first. Keep the first complete recording on each side. Compare prompts through the first change and report every request, rejection and empty output.
 - Check normal speech, whispers and shouts separately. Inspect every directed line to somebody at another place, speech with no word-level listener, actual replies, texts, payments, private acts, quiet stretches and repeated lines. Confirm that any resident can still speak to the room, explicitly call out, answer a recognized recent voice, or reach any contact by phone when they have access.
 - Check both orders of each blind activity and speech comparison. A fall in distant targets alone is not evidence of better behavior. Watch for extra shouting, aimless monologues, substitutions by text, gratuitous payment or loss of ordinary conversation. Retain the change only if the examples support it without a clear new failure. Missing opportunities remain untested.
+
+### Remove the restricted speech menu
+
+V90 (`789d195fb`) kept private channels and speaking aloud as separate actions. V91 (`0c41b43f8`) also restricted the spoken recipient to visible people or recent recognizable local voices and added a separate way to shout to an unseen person. A name could always be spoken in free text. The test followed the plan above. The first changed decisions had matching observation text at second 10 on 02 and second 28 on 06. The offered actions already differed. It is not possible to attribute a particular later sentence to the menu.
+
+| Six minutes | 02 Qwen V90 | 02 Qwen V91 | 06 Llama V90 | 06 Llama V91 |
+| --- | ---: | ---: | ---: | ---: |
+| Matched commands / other calls | 130 / 1 | 130 / 2 | 116 / 1 | 142 / 1 |
+| Decisions / rejected commands | 130 / 0 | 129 / 0 | 84 / 1 | 99 / 1 |
+| Audible lines / addressed | 88 / 9 | 88 / 62 | 3 / 1 | 13 / 10 |
+| Explicit recipient elsewhere / uncertain | 2 / 1 | 0 / 2 | 0 / 0 | 3 / 0 |
+| Shouts / whispers | 0 / 0 | 0 / 0 | 0 / 0 | 4 / 0 |
+| Changes of speaker linked by hearing | 45 | 56 | 0 | 2 |
+| Finished / interrupted / open activities | 11 / 4 / 0 | 8 / 1 / 1 | 14 / 7 / 8 | 20 / 5 / 3 |
+
+All four recordings contained 360 frames. Every command had a tool response. There were no failed requests, blank responses, empty speech commands, phone drafts, sent texts or payments. Every one of the 396 comparable transfer menus contained all twelve other contacts. Both refusals on 06 concerned food portions. The recording ends during some lines, so a pending receipt is unresolved.
+
+On 02 the median gap between linked starts fell from five seconds to three. In V90 Tomás opened the window 17 seconds after Inés requested air. In V91 one minute had just one spoken line and the last had 33. At 09:22:16 Nico greeted two people by name while alone at the checkout. Neither had been selected as the recipient. The [extra name check](#when-the-words-name-a-different-listener) found both. Removing distant recipients from the menu could not prevent the words.
+
+On 06 three of the four shouts in V91 went to another building. None of those three reached the named person. In two cases another person received words. Diego and Lucía said the same question about Ramón and pizza five times between 09:23:25 and 09:25:31. At 09:24:12 and 09:24:13 Bruno attempted four pickups and two balance checks. Count the underlying effects separately from what the activity view showed. V90 had little speech. Alma returned to her drawing after reading.
+
+Both blind activity orders and both speech orders favored V90 on each model. Confidence was high for the Llama activity readers and moderate in the other six readings. The verified quotations concern two short development comparisons with related judges. Restore the V90 menu. Keep the checks for real locations, hearing and names without a selected recipient. The later changes to attention on foot and recording were outside these builds.
