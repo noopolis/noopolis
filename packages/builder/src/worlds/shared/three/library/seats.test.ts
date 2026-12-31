@@ -110,6 +110,23 @@ describe("clothes on a seat", () => {
       }
     }
   });
+  it("leave no hand in the lap: every corner on a triangle of a hand is at its own wrist, also while the arms are up", { timeout: 60_000 }, () => {
+    const HANDS = [[31, 46, 31], [10, 25, 10]] as const, right = [49, 50, 51, 52, 53, 54, 58, 59, 60, 62, 63]; // the right hand and its copies that stay with the cloth
+    for (const p of romans.persons.filter(({ id }) => /toga|palla/.test(id))) for (const size of [0, 1, 2] as const) {
+      const skin = farSkin(p.seats![size]), full = farSkin(p.levels[0]);
+      for (const [low, high, wrist] of HANDS) {
+        const on = (i: number): number => [0, 1, 2, 3].reduce((sum, k) => { const j = skin.joints[i * 4 + k]!; return sum + (j >= low && j <= high || wrist === 31 && right.includes(j) ? skin.weights[i * 4 + k]! : 0); }, 0);
+        const hand = Array.from({ length: skin.rest.length / 9 }, (_, t) => t * 3).filter((i) => on(i) + on(i + 1) + on(i + 2) > 1.5), middle = [0, 0, 0]; let sum = 0;
+        for (let i = 0; i < full.weights.length; i++) if (full.joints[i] === wrist) { const c = Math.floor(i / 4) * 3; sum += full.weights[i]!; middle.forEach((_, k) => { middle[k]! += full.weights[i]! * full.rest[c + k]!; }); }
+        const one: Skin = { rest: Float32Array.from(middle, (v) => v / sum), joints: Uint8Array.of(wrist, 0, 0, 0), weights: Float32Array.of(1, 0, 0, 0) };
+        if (size < 2) expect(hand.length, `${p.id} size ${size}`).toBeGreaterThan(1);
+        for (const { act, frame } of frames(p).filter(({ act }) => act === "raise" || act === "clap")) {
+          const bones = bonesIn(romans, frame), at = held(skin, bones), [x, y, z] = held(one, bones) as unknown as [number, number, number];
+          for (const i of hand) for (let c = i * 3; c < i * 3 + 9; c += 3) if (on(c / 3) > .5) expect(Math.hypot(at[c]! - x, at[c + 1]! - y, at[c + 2]! - z), `${p.id} size ${size} ${act} ${frame}`).toBeLessThan(.25);
+        }
+      }
+    }
+  });
   it("are read by both shaders: near mixed with the standing place, far in the largest size in its stead", () => {
     const near = crowdVertex(true), far = crowdVertex(false, true);
     expect(near).toContain("float sits=seatSpan.y>0. ? personPart.x : 0.;"); expect(near).toContain("p=mix(p,seat.xyz*seatSpan.y+seatSpan.x,sits);"); expect(near).toContain("atRest(p,n);");
