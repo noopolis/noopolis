@@ -12,6 +12,7 @@ import { liveChecks, projectFiles } from "../export/index.ts";
 import { engineFiles, engineSource } from "../live/live-engine.ts";
 import { travelReceipts } from "../live/live-acts.ts";
 import { sessionInput } from "../live/live-input.ts";
+import { prepareSession } from "../live/session-compile.ts";
 import type { LiveSession } from "../live/live-runtime.ts";
 import type { SessionInput } from "../live/live-types.ts";
 
@@ -90,3 +91,35 @@ test("a downloaded pedestrian session independently chooses the same walking bui
   }
   assert.deepEqual([...stopped], ["dia-market"]);
 });
+
+test("a resident in city traffic can stay past her commute and choose another destination", () => {
+  const actor = "anneke-de-vries", home = "home-de-vries", work = "warmoesstraat-care", to = "dam-square";
+  const begin = (agents: string[]) => {
+    const city = validateSociety(registryDocument("society/amsterdam"));
+    const { input, error } = prepareSession({ ...city, liveSession: { ...city.liveSession, agents, startMinute: 440, ticks: 160 } });
+    assert.ok(input, error);
+    assert.equal(input.settings.steeredWalking, undefined);
+    assert.ok(input.settings.trafficSignals?.length);
+    assert.equal(input.settings.flowDetail, "v1");
+    return createSession(input);
+  };
+  const routine = begin([]), chosen = begin([actor]);
+  let departed = false;
+  for (let tick = 0; tick < 80; tick++) {
+    const resident = routine.step().frame.agents.find(a => a.id === actor);
+    if (resident?.to === work || resident?.place === work) departed = true;
+    assert.equal(chosen.step().frame.agents.find(a => a.id === actor)?.place, home);
+  }
+  assert.ok(departed, "the same resident on a timetable would already be commuting");
+  chosen.act([{ actor, to, act_id: "mind-morning-change" }]);
+  const sent = chosen.step();
+  assert.ok(travelReceipts(sent.actResults).some(r => r.actId === "mind-morning-change" && r.accepted));
+  assert.equal(sent.frame.agents.find(a => a.id === actor)?.to, to);
+  while (!chosen.done) {
+    const resident = chosen.step().frame.agents.find(a => a.id === actor);
+    assert.ok(resident);
+    assert.notEqual(resident.to, work);
+    if (resident.place === to) return;
+  }
+  assert.fail("the accepted walk never reached Dam Square");
+}, 120_000);
