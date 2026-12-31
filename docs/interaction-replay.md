@@ -70,3 +70,16 @@ The two readers individually preferred history to control 15 to 26 and 13 to 29.
 Drop H. Test temperature on Qwen using the existing local scene, all thirteen people, the structured protocol and the same weights, seed 01 and 360 seconds in development. Use one build with explicit settings of 0.55 and 0.85. Compare the first complete recording of each, control first. Retain failures. The earlier default remains 0.55. Changes to the temperature of a body choice must leave reflection, native tools and browser runs alone.
 
 Use both views and both orders of the [reserved comparison](interaction-holdout.md) with fresh readers. Inspect each minute alongside valid and failed decisions, tasks, gaps, short responses, address, delivery, repetition, shared plans and follow-through. Check loss of useful speech or action, invented progress and role mistakes. A reduction in literal repeats alone cannot select a change. If the continuous trial warrants further testing, reserve seeds 04 and 05 of the same scene for ten minutes each. Use control first on 04 and the alternative first on 05. Keep any later prompt experiments separate from this temperature comparison.
+
+### Reproduce the contrast
+
+Run the same [local command](interaction-local.md#reproduce-the-clips) twice from one revision. Keep `--structured-actions`. Supply `--action-temperature 0.55` on one run and `--action-temperature 0.85` on the other. Use separate empty output paths. The decimal range is 0 to 2, subject to endpoint support. Both values must be explicit, even for the default. The manifest records the requested value. A remote service may ignore it.
+
+```sh
+pnpm eval:blind "$CONTROL" "$ALTERNATIVE" --scene "$SCENE" \
+  --matched --contrast-temperature --counterbalance --out "$PANEL"
+pnpm eval:blind "$CONTROL" "$ALTERNATIVE" --scene "$SCENE" \
+  --matched --contrast-temperature --counterbalance --speech-only --out "$SPEECH"
+```
+
+Ordinary `--matched` includes the temperature. The contrast requires two different recorded values, matches the other settings, and rejects legacy captures without explicit values. The receipt cannot establish the weights behind a model name, the source revision or that the returned choices were sampled at the requested value. Verify the revision and local model digest separately. Keep the keys and the raw data away from readers.

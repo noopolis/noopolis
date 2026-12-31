@@ -5,12 +5,12 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { renderScreenplay } from "@noopolis/model";
 import { blindFiles, individualFiles, clusteredTranscript, layeredReview, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "../server/blind-review.ts";
-import { matchedKey, reviewerSetting } from "../server/interaction-setting.ts";
+import { checkTemperaturePair, matchedKey, reviewerSetting } from "../server/interaction-setting.ts";
 import { readPanelBallots } from "./panel-ballots.ts";
 import { readBehaviorRun } from "../server/headless-eval.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  "first-sec": { type: "string" },
+  "first-sec": { type: "string" }, "contrast-temperature": { type: "boolean" },
   votes: { type: "string" }, "handoff-probe": { type: "boolean" }, "timing-probe": { type: "boolean" }, matched: { type: "boolean" }, counterbalance: { type: "boolean" }, "speech-only": { type: "boolean" },
   layer: { type: "string" }, individual: { type: "boolean" }, follow: { type: "string", multiple: true }, "omit-speaker": { type: "string", multiple: true }, out: { type: "string" }, scene: { type: "string" },
 } });
@@ -29,11 +29,12 @@ async function writePanel() {
   const wrongCount = probe ? sources.length !== 1 : sources.length < (values.individual ? 1 : 2);
   const invalidProbe = probe && (values.matched || values.follow || values["omit-speaker"])
     || handoff && (timing || values["speech-only"]);
-  const incompatible = values.individual && values.counterbalance
+  const contrast = values["contrast-temperature"];
+  const incompatible = contrast && (!values.matched || sources.length !== 2) || values.individual && values.counterbalance
     || values.layer !== undefined && (!values.follow || values["speech-only"] || !values.layer)
     || values["omit-speaker"] && (values.follow || !values["speech-only"]);
   if (!values.out || wrongCount || invalidProbe || incompatible || sources.length > 26 || new Set(sources).size !== sources.length) {
-    throw Error("Usage: pnpm eval:blind RUN_A [RUN_B ...] --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--matched] [--follow ID ... [--layer speech|actions|listeners|hearing]] [--speech-only [--omit-speaker ID ...]] [--counterbalance | --individual]\n       One input requires --individual or a probe."
+    throw Error("Usage: pnpm eval:blind RUN_A [RUN_B ...] --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--matched [--contrast-temperature]] [--follow ID ... [--layer speech|actions|listeners|hearing]] [--speech-only [--omit-speaker ID ...]] [--counterbalance | --individual]\n       One input requires --individual or a probe."
       + "\n       pnpm eval:blind RUN (--timing-probe | --handoff-probe) --out NEW_DIRECTORY [--scene project.json] [--first-sec N] [--individual]");
   }
   const out = resolve(values.out);
@@ -43,10 +44,12 @@ async function writePanel() {
     if (a && b) { sources[i] = b; sources[j] = a; }
   }
   const entries: { source: string; text: string }[] = [];
+  const manifests: Record<string, unknown>[] = [];
   let window: string | undefined, match: string | undefined;
   for (const source of sources) {
     const { trace, run, manifest } = await readBehaviorRun(source, false, firstSec);
-    if (values.matched) {
+    if (contrast) manifests.push(manifest);
+    else if (values.matched) {
       const key = matchedKey(manifest);
       if (match && match !== key) throw Error("Matched review needs the same scene, body assignments, settings, seed and model.");
       match = key;
@@ -71,6 +74,7 @@ async function writePanel() {
       if (randomInt(2)) entries.reverse();
     }
   }
+  if (contrast) checkTemperaturePair(manifests);
   const files = values.individual ? individualFiles(entries, randomInt) : blindFiles(entries, paired);
   const key = Object.fromEntries(files.map(f => [f.name, f.source]));
   await mkdir(out, { mode: 0o700 });

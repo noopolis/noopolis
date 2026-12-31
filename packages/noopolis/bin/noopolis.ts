@@ -11,6 +11,7 @@ import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { parseArgs as parseOptions } from "node:util";
 import type { DistillOptions } from "../server/headless-distill.ts";
+import { checkedTemperature } from "../server/action-temperature.ts";
 import type { HeadlessOptions } from "../server/headless-run.ts";
 import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
 import { startNoopolis } from "../server/server.ts";
@@ -26,7 +27,7 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n" +
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
   "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>] [--provider-wait-sec N])\n" +
-  "                    [--council-mode always|selective] [--history-wakes N] [--structured-actions] [--start-minute N] [--llm-agents ids|all]\n" +
+  "                    [--council-mode always|selective] [--history-wakes N] [--structured-actions [--action-temperature N]] [--start-minute N] [--llm-agents ids|all]\n" +
   "                    [--mind-preset lite|everyday|deep] [--psyche none|jungian|bdi|ifs|big5] [--deliberation s1|adaptive|s2]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis grade <run-dir> [--judge-model <id> --endpoint <url> [--api-key <key>]] [--out <file>] [--json]\n" +
@@ -85,7 +86,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     options: {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
       caller: string, "provider-wait-sec": string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
-      "mind-preset": string, psyche: string, deliberation: string, "structured-actions": { type: "boolean" },
+      "mind-preset": string, psyche: string, deliberation: string, "structured-actions": { type: "boolean" }, "action-temperature": string,
       "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "sim-latency-ms": string, "include-private": { type: "boolean" },
     },
   });
@@ -97,13 +98,15 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
   if (values.days && values.ticks) throw Error("Choose either --days or --ticks.");
   let model: HeadlessOptions["model"];
   if (values["test-model"]) {
-    if (values.endpoint || values.model || values["api-key"] || values["provider-wait-sec"] || values["structured-actions"]) throw Error("--test-model cannot be combined with endpoint options.");
+    if (values.endpoint || values.model || values["api-key"] || values["provider-wait-sec"] || values["structured-actions"] || values["action-temperature"]) throw Error("--test-model cannot be combined with endpoint options.");
     model = { kind: "test" };
   } else {
     if (!values.endpoint || !values.model) throw Error("Choose --test-model or supply both --endpoint and --model.");
     if (!URL.canParse(values.endpoint) || !["http:", "https:"].includes(new URL(values.endpoint).protocol))
       throw Error("Expected an HTTP or HTTPS URL for --endpoint.");
-    model = { kind: "endpoint", baseUrl: values.endpoint, model: values.model, ...(values["structured-actions"] && { structuredActions: true }), ...(values["api-key"] && { apiKey: values["api-key"] }) };
+    model = { kind: "endpoint", baseUrl: values.endpoint, model: values.model, ...(values["structured-actions"] && { structuredActions: true }),
+      ...(values["action-temperature"] && { actionTemperature: checkedTemperature(values["action-temperature"], values["structured-actions"]) }),
+      ...(values["api-key"] && { apiKey: values["api-key"] }) };
   }
   const options: HeadlessOptions = { target, model };
   if (values["provider-wait-sec"] !== undefined) {

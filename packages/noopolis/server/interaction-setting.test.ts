@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { comparisonInputs, matchedKey, reviewerSetting, sceneContext } from "./interaction-setting.ts";
+import { checkTemperaturePair, comparisonInputs, matchedKey, reviewerSetting, sceneContext } from "./interaction-setting.ts";
 
 const project = {
   id: "demo", people: [{ id: "j", mind: { body: "llm" }, instructions: "do not publish", trips: [
@@ -63,4 +63,24 @@ test("record multi-person households without a child for shared room observation
   expect(homes(residents.slice(0, 1))).toEqual([{ home: "flat", members: ["a"], children: [] }]);
   expect(homes([])).toEqual([]);
   expect(homes([...residents, ...residents])).toEqual([]);
+});
+
+test("temperature trials keep the ordinary key strict and vary exactly one recorded setting", () => {
+  const run = (actionTemperature: number, patch = {}) => {
+    const format = { actionFormat: "schema-v1", actionTemperature };
+    return { ...meta, model: { ...meta.model, ...format }, comparison: comparisonInputs(project, { ...settings, ...format, ...patch }) };
+  };
+  const a = run(0.55), b = run(0.85);
+  expect(matchedKey(a)).not.toBe(matchedKey(b));
+  expect(matchedKey(a)).toEqual(matchedKey(run(0.55)));
+  checkTemperaturePair([a, b]);
+  checkTemperaturePair([b, run(0)]);
+  for (const other of [a, meta, { ...b, model: a.model }, { ...b, comparison: a.comparison },
+    { ...b, model: meta.model }, { ...b, seed: "other" }, { ...b, model: { ...b.model, model: "other" } },
+    { ...b, model: { ...b.model, actionFormat: "native" } }, run(0.85, { historyWakes: 3 }), run(10)]) {
+    expect(() => checkTemperaturePair([a, other])).toThrow();
+  }
+  expect(() => matchedKey({ ...a, model: b.model })).toThrow();
+  expect(() => checkTemperaturePair([a, b, run(0)])).toThrow();
+  expect(() => checkTemperaturePair([a])).toThrow();
 });

@@ -29,8 +29,9 @@ test("count blank and malformed responses both before any action and after a suc
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   let sent = 0, choices = 0, afterRead = 0;
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-    const data = JSON.parse(String(init?.body)) as { response_format?: object; messages: { content: string }[] };
+    const data = JSON.parse(String(init?.body)) as { response_format?: object; temperature?: number; messages: { content: string }[] };
     if (!data.response_format) return Response.json({ choices: [{ message: { content: "private bystander" } }] });
+    assert.equal(data.temperature, 0.85);
     sent++;
     const result = data.messages.at(-1)?.content.includes("You tried read");
     const content = result ? [null, "malformed choice"][afterRead++] : [null, "malformed choice",
@@ -42,14 +43,15 @@ test("count blank and malformed responses both before any action and after a suc
   const out = join(dir, "run");
   const code = await main(["run", "society/scene-covid-couple", "--out", out, "--endpoint", "https://example.invalid/v1",
     "--start-minute", "560", "--ticks", "50", "--sim-seconds-per-tick", "1", "--llm-agents", "all", "--seed", "responses-test",
-    "--model", "mock", "--structured-actions", "--deliberation", "s1"]);
+    "--model", "mock", "--structured-actions", "--action-temperature", "0.85", "--deliberation", "s1"]);
   assert.equal(code, 0);
   assert.ok(sent > 6);
   assert.equal(afterRead, 2);
   const lines = stdout.mock.calls.map(([s]) => String(s)).join("");
   assert.ok(!lines.includes("private bystander") && !lines.includes("malformed choice"));
   assert.ok(lines.includes(`Body responses: ${sent} | Tools ${sent - 4} (empty say 0) | Text only 2 | Blank 2 | Unknown 0`), lines);
-  const { trace } = await readBehaviorRun(out);
+  const { trace, manifest } = await readBehaviorRun(out);
+  assert.deepEqual(manifest.model, { source: "endpoint", model: "mock", actionFormat: "schema-v1", actionTemperature: 0.85 });
   assert.ok(trace.action.some(a => a.verb === "wait" && a.ok));
   const audit = auditBehavior(trace);
   assert.equal(trace.action.filter(a => a.verb === "read" && a.ok).length, 2);

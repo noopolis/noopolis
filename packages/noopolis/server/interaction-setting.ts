@@ -1,6 +1,7 @@
 // Opt-in facts for independent reviewers. Never serialize an agent, memory, prompt, or private goal.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { checkedTemperature } from "./action-temperature.ts";
 
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const rows = (v: unknown): Record<string, unknown>[] => Array.isArray(v) ? (v as unknown[]).filter(obj) : [];
@@ -51,22 +52,46 @@ const fingerprint = (input: unknown) => createHash("sha256").update(JSON.stringi
 /** Capture the inputs before the simulation can mutate them. The public manifest contains only hashes.
  * Do not include the provider object, request headers, run path, creation date or wall-clock retry budget. */
 export function comparisonInputs<T extends { id: string }>(project: T, settings: {
-  startMinute: number; beatTicks: number; historyWakes?: number; actionFormat?: string; simLatencyMs: number; councilMode: string; mindConfig: object;
+  startMinute: number; beatTicks: number; historyWakes?: number; actionFormat?: string; actionTemperature?: number; simLatencyMs: number; councilMode: string; mindConfig: object;
 }) {
+  const { actionTemperature, ...other } = settings;
+  const fixedSettingsSha256 = fingerprint(other);
+  const sampling = actionTemperature === undefined ? { settingsSha256: fixedSettingsSha256 }
+    : { fixedSettingsSha256, settingsSha256: fingerprint({ fixedSettingsSha256, actionTemperature }) };
   return {
-    version: 1, sceneSha256: fingerprint(project), settingsSha256: fingerprint(settings),
+    version: 1, sceneSha256: fingerprint(project), ...sampling,
     backgroundSha256: fingerprint(sceneSetting(project, project.id)),
   };
 }
 
-export function matchedKey(manifest: Record<string, unknown>): string {
+function matchInputs(manifest: Record<string, unknown>) {
   const c = manifest.comparison, model = manifest.model;
   const digest = (v: unknown) => typeof v === "string" && /^[a-f0-9]{64}$/u.test(v);
   if (!obj(c) || c.version !== 1 || !digest(c.sceneSha256) || !digest(c.settingsSha256) || !digest(c.backgroundSha256)
     || !Array.isArray(manifest.files) || !obj(model) || !clean(model.model) || !clean(model.source) || typeof manifest.seed !== "string") {
     throw Error("Matched review needs recorded scene and settings fingerprints, seed and model. A legacy run cannot verify this comparison.");
   }
-  return JSON.stringify([c.sceneSha256, c.settingsSha256, c.backgroundSha256, manifest.seed, model.source, model.model]);
+  const { fixedSettingsSha256 } = c, { actionTemperature } = model;
+  if (actionTemperature !== undefined || fixedSettingsSha256 !== undefined) {
+    if (model.source !== "endpoint" || model.actionFormat !== "schema-v1" || typeof actionTemperature !== "number"
+      || !digest(fixedSettingsSha256) || fingerprint({ fixedSettingsSha256, actionTemperature }) !== c.settingsSha256)
+      throw Error("The recorded action temperature and settings fingerprint disagree.");
+    checkedTemperature(actionTemperature, true);
+  }
+  const key = (settings: unknown) => JSON.stringify([c.sceneSha256, settings, c.backgroundSha256, manifest.seed, model.source, model.model]);
+  return { exact: key(c.settingsSha256), fixed: key(fixedSettingsSha256), actionTemperature };
+}
+
+export function matchedKey(manifest: Record<string, unknown>): string {
+  return matchInputs(manifest).exact;
+}
+
+/** Separate contrast for a single variable. Never infer a temperature for an old capture. */
+export function checkTemperaturePair(manifests: readonly Record<string, unknown>[]): void {
+  const [a, b] = manifests.map(matchInputs);
+  if (manifests.length !== 2 || !a || !b || a.fixed !== b.fixed || a.actionTemperature === undefined
+    || b.actionTemperature === undefined || a.actionTemperature === b.actionTemperature)
+    throw Error("Use two matching runs with distinct explicit action temperatures.");
 }
 
 export async function reviewerContext(path: string | undefined, projectId: string | undefined, comparison?: unknown) {

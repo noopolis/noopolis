@@ -8,6 +8,7 @@ import { hash } from "./society-bodies.ts";
 export interface StructuredActions {
   actor?: string;
   seed: string;
+  temperature?: number;
   targets: () => DecisionTargets;
   spoken?: (text: string, evidence: InputWording) => void;
 }
@@ -53,7 +54,7 @@ export function actionFormat(config: StructuredActions | undefined, tools: ChatT
   }
   return {
     request: {
-      messages: chat, seed: hash(config.seed + "/" + turn) & 0x7fffffff, temperature: 0.55, max_tokens: 192,
+      messages: chat, seed: hash(config.seed + "/" + turn) & 0x7fffffff, temperature: config.temperature ?? 0.55, max_tokens: 192,
       response_format: { type: "json_schema", json_schema: { name: "world_action", schema: decisionSchema(actions) } },
     },
     // A bad decision is observable as an unresolved turn. Never replace

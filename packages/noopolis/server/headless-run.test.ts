@@ -310,3 +310,17 @@ test("a model-driven resident makes the same choices with or without a private t
   assert.ok(recorded.some(e => e.type === "memory.claimed"));
   assert.deepEqual(await contents(portable.outDir), recorded);
 }, 30000);
+
+test("the structured temperature is explicit, finite and confined to endpoint decisions", () => {
+  const args = [target, "--endpoint", "https://example.invalid/v1", "--model", "m"];
+  const opt = "--action-temperature", format = "--structured-actions";
+  for (const value of ["0", ".85", "2"]) {
+    const { model } = parseRunArgs([...args, format, opt, value]);
+    assert.ok(model.kind === "endpoint");
+    assert.equal(model.actionTemperature, Number(value));
+  }
+  assert.throws(() => parseRunArgs([...args, opt, "1"]), /structured-actions/);
+  assert.throws(() => parseRunArgs([target, "--test-model", opt, "1"]), /test-model/);
+  for (const value of ["-0.1", "0xff", "Infinity", "NaN", "2.001", "1foo", "0x1", " "])
+    assert.throws(() => parseRunArgs([...args, format, opt + "=" + value]), /action-temperature/);
+});

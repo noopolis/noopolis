@@ -313,7 +313,8 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: {
         model: endpointModel(run), key: run.key,
         stream: (spec) => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
           endpointComplete(run.baseUrl, run.key, run.model, fetch, { headers: run.headers, historyWakes, providerWait: run.providerWait, fastClose: true,
-            structuredActions: run.structuredActions && spec ? { actor: [spec.name, spec.age, spec.role].filter(v => v !== undefined && v !== "").join(", "), seed: run.structuredActions.seed + "/" + spec.id,
+            structuredActions: run.structuredActions && spec ? { ...run.structuredActions,
+              actor: [spec.name, spec.age, spec.role].filter(v => v !== undefined && v !== "").join(", "), seed: run.structuredActions.seed + "/" + spec.id,
               ...(world.submitted && { spoken: (text, evidence) => world.submitted?.(spec.id, text, evidence) }),
               targets: () => world.targets?.(spec.id) ?? { fields: {} } } : undefined })),
       };

@@ -24,6 +24,10 @@ const call = (name: string, args: object) => JSON.stringify({ name, arguments: a
 it("offers one choice with the optional fields, bounded history and the targets at decision time", () => {
   const packet = actionFormat(config, tools, messages, 1);
   if (!packet) throw Error("No schema.");
+  expect(packet.request.temperature).toBe(0.55);
+  for (const temperature of [0, 0.85, 2]) {
+    expect(actionFormat({ ...config, temperature }, tools, messages, 1)?.request).toEqual({ ...packet.request, temperature });
+  }
   const payload = JSON.stringify(packet.request);
   expect(payload).toContain("Earlier.");
   expect(payload).toContain("Result: You wait.");
