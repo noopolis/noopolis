@@ -61,3 +61,41 @@ At the merge with Noopolis `20420359b`, the city's packaged adapter sent only th
 The compiler therefore selects the walking build for generated, mind-steered pedestrian sessions without real transit, road traffic, cohorts, group flows or external inputs. Ordinary city sessions keep the upstream package. The selection travels in `live-session.json` and keys the worker, exports, recording and headless runs. The two builds share the controller. This is a compatibility limit. Coordinated walks and redirects are **not validated in a city with crowd flows**.
 
 To rebuild the pedestrian package, compile Simfile `4d71b177` and Spawnfile `eada7080`, then from the Noopolis root run `node packages/builder/scripts/build-browser-engines.ts --walking ../simfile ../spawnfile`. Both packages declare their own versions, hashes and licenses. The default build command still targets the city package. Retire the extra build when a single source revision passes both the group and redirect checks and the city cases. The city package pins Simfile `92867c00`, which its Git remote did not serve during this check.
+
+## Is earlier attention useful on seed 01?
+
+For the [selected timing comparison](interaction-holdout.md#keep-the-read-only-choice), run the original 13 residents at one second per tick for six minutes from 09:20. Use Llama 3.2 3B with the deep mind preset, Jungian parts, adaptive deliberation, one beat per tick and four wakes of history. The seed suffix is 01. These are already studied examples.
+
+| What happened | V84 | V85 | V86 |
+| --- | ---: | ---: | ---: |
+| Decisions | 99 | 128 | 107 |
+| Explicit commands | 131 | 173 | 146 |
+| Refused | 2 | 5 | 7 |
+| Go attempts | 53 | 80 | 64 |
+| Local speech commands | 8 | 7 | 4 |
+| Posted personal transfers | 1 | 3 | 0 |
+| Unresolved decisions | 0 | 0 | 0 |
+
+All 450 body responses produced commands. No blank body reply or empty speech argument appeared. Each recording exercised eight of eleven checks. Shopping with limited visibility, checkout and text receipt had no evidence. V84 and V85 each failed the solo speech check. V86 passed all eight observed checks.
+
+**V84 and V85.** Both have the same-decision payment guard. V85 also gives someone who spoke after a quick action one chance to reconsider sooner. At 09:22:45 Lucía checks her balance, sends 50 to Inés and says she is going to look out the window. V84 leaves 192 seconds of quiet after that speech through cutoff. V85 presents the next decision after 16 seconds. She heads for the kitchen, sends the same amount to Inés again 58 seconds after the first payment, then sends 50 to Tomás. The window action appeared on three later ticks, first 19 seconds after speech began. No matching task began.
+
+Both activity readings preferred V84 with moderate confidence. Both speech readings preferred V84 with low confidence. The readers cited Vale returning to a blocked bathroom and going there 15 seconds after Bruno left. Her alternative question about a garage had little support in the scene. No audible answer resolved those exchanges. The ballot check verified 21 short excerpts across the two views and both orders. The first 401 world events and 184 frames agree. Vale's observation text and action already differ at second 181, before Lucía's new action at 184. This comparison fails the requirement for broad support and cannot isolate the effect of the clock.
+
+**V85 and V86.** V86 restores the read-only lookup. The first 93 events and 168 frames agree. At second 165 the first different command follows identical observation text. Lucía checks again and mentions making coffee. She heads to the kitchen at 184 and has the coffee choice at 206, when she tries the bathroom instead. At 245 she begins cooking and 13 seconds later leaves for the bathroom. No coffee task begins in the remaining observation. A passing result allows that behavior.
+
+The activity readers chose the second file in both orders. The speech readers chose the first in both orders. This gives a split on the recording in both views. Confidence ranged from low to moderate. The ballot check verified 23 excerpts. Keep the lookup accessible. Claims about better behavior need additional evidence.
+
+### Did a person have an opportunity to act?
+
+The [menu report](../packages/noopolis/scripts/decision-offers.ts) now includes `offers.windows` under `eval:observe --choices` and `eval:replay --offers`. Link the unique spoken line and matching local command by its author, tick and exact words. Exclude other speakers, simultaneous requests and private channels. Inspect later commands up to the first matching start, the recording boundary or five minutes. At a matching start include only the relevant use command in that tick. Several commands on one tick count as a single tick of availability. A listed action can still fail. Menu evidence covers recorded commands only.
+
+The [work check](../packages/model/src/measure/plan-starts.ts) counts starts, interruptions, completions and unresolved outcomes by the speaker within that window. A restart can follow an interruption. Credit each unique task identifier only with its own terminal event. Mark short windows and deferred wording separately. The timeline also includes mapped statements without any later recorded work. An announced intention can be tentative or superseded.
+
+On the three runs above and V86 on seed 06, the sealed world and setting digests matched the saved observation reports. An independent check of the recorded menus and events confirmed the positive matches and timings across 638 commands. The four complete offline reconstructions stopped at a request the body-only replay could not supply. These observations do not establish byte-for-byte replay. The second seed supplied no mapped plans in this build.
+
+### Did the body really move?
+
+- A count over 32 sealed recordings matched all 1,169 accepted go or leave commands and three extra movements within a single decision and tick. Each went to a kitchen table and then to a different room. Other arrivals at a named spot led to seven spoken lines and twelve successful uses in the same tick. Keep those possible. The shared controller now withholds a second movement in that instant. A refusal or companion wait does not consume the move.
+- A requested trip can spend time waiting for another person or be refused by the world. Record submission and result separately. The [trip check](../packages/model/src/measure/trip-results.ts) links one request to one answer per person and session. A confirmed walk can start a travel interval. Boarding, refusal, missing evidence and a new invitation cannot establish departure. Older captures only have the earlier go marker. Confirm arrival independently.
+- The city's actual redirect refusal carried `accepted: false` and `already_travelling`. A log reader had only looked for a status string. The shared controller now sees the refusal and can reconsider at the next opportunity. Denial leaves the previous route intact. The headless observer also uses the same sleep signal as the body recorder for encounters, including naps and wakefulness during scheduled sleep.
