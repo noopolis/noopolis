@@ -64,6 +64,7 @@ export type { BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 export { compareOnsets } from "./onset-comparison.ts";
 export { replyPairs, replyHistory, replyControl, wordReuse, type ContextLine } from "./reply-pairs.ts";
 export { simulationTiming } from "./middle-sensitivity.ts";
+export { fetchWording, pickupCounts, matchesItem } from "./proposed-pickups.ts";
 export { futureCues } from "./future-sequences.ts";
 export { phraseReuse } from "./phrase-reuse.ts";
 export { speakerSwitches, spokenWords, summarizeTiming, timingDistance, type SpeechInterval, type SpeakerSwitch } from "./conversation-timing.ts";
