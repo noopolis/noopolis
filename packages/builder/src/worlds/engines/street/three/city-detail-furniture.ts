@@ -29,7 +29,7 @@ import { cityPalette, type DetailPalette } from "./city-palettes.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { appendFaces, beam, block, edgeFace, jitter, post, seedAt, spots, stripPiece } from "./city-detail-parts.ts";
 import { SIDEWALK_Y, wayFrame } from "./city-detail-streets.ts";
-import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
+import { crossingFrame, drawCrossing, drawSignals } from "./city-detail-crossings.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { classicalStreetProp } from "./ancient-props.ts";
@@ -120,22 +120,43 @@ function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: D
   block(sink, x, y + 0.36, z, 0.22, 0.03, 0.22, berlin ? BERLIN_BIN_LID : BIN_LID, yaw);
 }
 
-// Racks of Tokyo stand on the pavement: one that the map puts on the carriageway moves out to its kerb. Elsewhere
-// racks also stand in the parking lane.
-export function rackSpot(index: DetailIndex, at: Point2, d: DetailPalette): Point2 {
-  const road = d.style === "tokyo" && renderLook() === "detailed" ? nearestWay(index, at, 6, true) : null;
-  const out = road ? index.groundHalf(road.line, at[0], at[1]) + 0.24 : 0;
-  if (!road || road.distance >= out) return at;
-  const [dx, dz] = [at[0] - road.foot[0], at[1] - road.foot[1]], [nx, nz] = road.distance > 1e-3 ? [dx / road.distance, dz / road.distance] : [-road.along[1], road.along[0]];
-  return [road.foot[0] + nx * out, road.foot[1] + nz * out];
+const HOOP_GAP = 0.36, BIKE_HALF = 0.36, RACK_REACH = 2.2, RACK_STEP = 0.12;
+const rackHoops = (seed: number): number => 3 + (seed % 3);
+
+/**
+ * Where a rack of Tokyo stands in the detailed look: on free pavement, with its hoops and bicycles clear of roads,
+ * crossings, houses and other street furniture. That is its mapped place or the nearest free one within about five
+ * metres on the street side; null when there is none. Elsewhere racks also stand in the parking lane.
+ */
+export function rackSpot(index: DetailIndex, at: Point2, yaw: number, seed: number, d: DetailPalette): Point2 | null {
+  if (d.style !== "tokyo" || renderLook() !== "detailed") return at;
+  const c = Math.cos(yaw), s = Math.sin(yaw), end = (rackHoops(seed) - 1) / 2 * HOOP_GAP + 0.05, reach = RACK_REACH + end + 1;
+  const around = index.map.furniture.filter((item) => item.at !== at && Math.hypot(item.at[0] - at[0], item.at[1] - at[1]) < reach + 1);
+  const crossings = around.flatMap((item) => item.kind === "crossing" ? crossingFrame(index, item.at, 0.85) ?? [] : []);
+  const things = around.filter((item) => item.kind !== "crossing");
+  const free = ([x, z]: Point2, moved: boolean): boolean => {
+    if (moved && things.some(({ at: [a, b] }) => Math.abs((a - x) * c + (b - z) * s) < end + 0.3 && Math.abs((b - z) * c - (a - x) * s) < BIKE_HALF + 0.1)) return false;
+    for (let u = -end; u <= end + 1e-6; u += end / 3) for (const v of [-BIKE_HALF, 0, BIKE_HALF]) {
+      const px = x + c * u - s * v, pz = z + s * u + c * v;
+      if (index.onCarriageway(px, pz, 0) || index.inBuilding(px, pz) || onWater(index.map, px, pz)) return false;
+      if (crossings.some(({ centre: [a, b], along: [e, f], half, halfLen }) => Math.abs((px - a) * e + (pz - b) * f) <= halfLen && Math.abs((px - a) * f - (pz - b) * e) <= half)) return false;
+    }
+    return true;
+  };
+  if (free(at, false)) return at;
+  const off = ([x, z]: Point2): number => { const road = index.nearestRoad(x, z, 8); return road ? road.distance - index.groundHalf(road.line, x, z) : 0; };
+  const back = Math.max(1.2, off(at)), n = Math.ceil(RACK_REACH / RACK_STEP), spots: Point2[] = [];
+  for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) if (Math.hypot(i, k) * RACK_STEP <= RACK_REACH) spots.push([at[0] + (c * i - s * k) * RACK_STEP, at[1] + (s * i + c * k) * RACK_STEP]);
+  const far = (p: Point2): number => Math.hypot(p[0] - at[0], p[1] - at[1]);
+  return spots.sort((a, b) => far(a) - far(b)).find((p) => free(p, true) && off(p) <= back) ?? null;
 }
 
 // A row of inverted-U hoops across the street, with a few bicycles parked against them.
 function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y, city = "", hasRealBikes = false): void {
-  const c = Math.cos(yaw), s = Math.sin(yaw), hoops = 3 + (seed % 3), solids = citySolids();
+  const c = Math.cos(yaw), s = Math.sin(yaw), hoops = rackHoops(seed), solids = citySolids();
   const hoop = d.style === "tokyo" ? d.hoop : HOOP;
   for (let k = 0; k < hoops; k++) {
-    const u = (k - (hoops - 1) / 2) * 0.36, hx = x + c * u, hz = z + s * u;
+    const u = (k - (hoops - 1) / 2) * HOOP_GAP, hx = x + c * u, hz = z + s * u;
     const foot = (v: number): [number, number] => [hx - s * v, hz + c * v];
     const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = y + 0.32;
     if (!(city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bike-rack", hx, y, hz, yaw))
@@ -185,7 +206,10 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
         }
         bench(sink, at, yaw, city, d, WALK_Y + dy);
       } else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
-      else bikeRack(sink, rackSpot(index, item.at, d), yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
+      else {
+        const spot = rackSpot(index, item.at, yaw, seed, d);
+        if (spot) bikeRack(sink, spot, yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
+      }
     }
   }
 }
