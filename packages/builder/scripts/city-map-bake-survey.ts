@@ -22,6 +22,7 @@ import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { cityMapFiles } from "#city-maps";
 import { layMark, paintBarred, paintLine, realPaint, ribbon, TRACED } from "./city-map-bake-survey-marks.ts";
 import { namePlates } from "./city-map-bake-survey-names.ts";
+import { CAR_ROOM, carLanes, moveBeside, partLanes } from "./city-map-bake-survey-lanes.ts";
 import { bearsName } from "./city-map-bake-survey-signs.ts";
 import markShapes from "./city-map-marks.json" with { type: "json" };
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
@@ -40,7 +41,7 @@ import { isTramTrack } from "../src/worlds/engines/street/layout/city-rail-drawn
 import { clearLanes } from "./city-map-bake-survey-trees.ts";
 import { packShift, SHIFT_ROOM } from "../src/worlds/engines/street/layout/city-survey-shift.ts";
 import { berlinSociety } from "../src/simulation/cities/index.ts";
-import { footprintSpots, objectRow, placeObjects, Spots, touchesHouse, type ObjectSource, type Placed, type SurveyFeature } from "./city-map-bake-survey-objects.ts";
+import { footprintSpots, objectRow, placeObjects, ringRound, Spots, touchesHouse, type ObjectSource, type ObjectSpot, type Placed, type SurveyFeature } from "./city-map-bake-survey-objects.ts";
 
 const TILE_UNITS = 48, TILE = TILE_UNITS * CITY_UNIT;
 // The survey's own two-digit material codes.
@@ -248,31 +249,44 @@ if (!today.length) {
   for (const feature of await features("be_fahrbahnmarkierunglinie")) for (const line of linesOf(feature)) paint(paintLine(line, String(feature.properties.fbl)));
   for (const feature of await features("bp_fahrbahnmarkierung_flaeche")) for (const [ring] of polygonsOf(feature)) paint(paintBarred(ring!));
 }
-// Nothing stands within a tram's width and 10 cm of its track.
+// Nothing stands within a tram's width and 10 cm of its track, nor in the lane that cars really drive.
 const offTrack = standing.filter((item) => !footprintSpots(item).some(({ at, room }) => trams.near(at, 1.43 + room)));
-const spots = [...offTrack.filter(({ kind }) => kind !== "manhole" && kind !== "gully" && kind !== "lamp-wall").flatMap(footprintSpots), ...trees.map((at) => ({ at, room: .22 }))];
+const lanes = files?.traffic ? carLanes(id, files.traffic, metres) : [], drives = shiftRoads(lanes, covered), driveLines = moved(drives), cars = lineIndex(driveLines, 12);
+const inWay = (p: Point2, room: number): boolean => !!cars.near(p, CAR_ROOM + room), { clear, inLane } = partLanes(offTrack, { inWay });
+const spots = [...clear.filter(({ kind }) => kind !== "manhole" && kind !== "gully" && kind !== "lamp-wall").flatMap(footprintSpots), ...trees.map((at) => ({ at, room: .22 }))];
 const shifted = shiftWalks(walks, { covered, houses, spots, roads: map.ways.filter(({ points }) => points.length > 1).map(({ points }) => points.map(metres)) });
-const walkers = lineIndex(moved(shifted), 12), placed = offTrack.filter((item) => item.detail >= HUNG || !footprintSpots(item).some(({ at, room }) => walkers.near(at, .26 + room)));
+const walkers = lineIndex(moved(shifted), 12), placed = clear.filter((item) => item.detail >= HUNG || !footprintSpots(item).some(({ at, room }) => walkers.near(at, .26 + room)));
 trees.forEach((tree, i) => {
   if (!walkers.near(tree, .46) && !trams.near(tree, 1.65)) return;
   count("trees left out in a walker's or tram's way");
   replanted.set(i, null);
 });
 count("objects left out in a tram's way", standing.length - offTrack.length);
-count("objects left out in a walker's way", offTrack.length - placed.length);
-const transit = resolveCityTransit(berlinSociety()), blocked = new Spots();
-for (const { at, room } of spots) blocked.add(at, "", room);
+count("objects left out in a walker's way", clear.length - placed.length);
+const transit = resolveCityTransit(berlinSociety()), blocked = new Spots(), block = (all: readonly ObjectSpot[]): void => { for (const { at, room } of all) blocked.add(at, "", room); };
+block(spots);
+// A place for a post on the pavement: clear of walkers, cars, trams, houses and all that stands there.
+const roomy = (p: Point2, room: number): boolean => !covered.at(p, (use) => DRIVEN.has(use) || use === "cycle") && !walkers.near(p, room + .29) && !inWay(p, room) && !trams.near(p, room + 1.5)
+  && !touchesHouse(houses, p, room + .1) && !blocked.find(p, 1.5, (gap, other) => gap < room + other + .25);
+const clearSpot = (p: Point2): boolean => !!covered.at(p) && roomy(p, .05), laid = new AreaIndex<true>(), OFF_LIMITS: ReadonlySet<SurveyUse> = new Set([...DRIVEN, "cycle", "driveway"]);
+for (const rings of gaps.walk) laid.add(rings, true);
+const beside = moveBeside(inLane, { inWay, free: (p, room) => !!(covered.at(p) ?? laid.at(p)) && roomy(p, room)
+  && [p, ...ringRound(p, room + .2)].every((q) => !gaps.inRoad(q, 0) && !coats.at(q) && !covered.at(q, (use) => OFF_LIMITS.has(use))) });
+for (const { group } of beside.moved) for (const { kind } of group) count(kind + " moved out of a car's way");
+for (const { kind } of beside.left.flat()) count(kind + " left out in a car's way");
+const besideLane = beside.moved.flatMap(({ group }) => group), besideSpots = besideLane.filter(({ detail }) => detail < HUNG).flatMap(footprintSpots);
+placed.push(...besideLane);
+spots.push(...besideSpots);
+block(besideSpots);
 const stops = standStops((transit ? resolveRealTransitStops(map, transit, RESIDENT_SCALE).stops : []).filter(({ mode }) => mode === "bus" || mode === "tram")
   .map(({ key, placement }) => ({ key, shelter: placement.form === "shelter", at: metres(placement.center), facing: placement.facing, wait: metres(placement.walkAt) })), {
   covered, passed: (p, room) => !!walkers.near(p, room + .26),
-  clear: (p, room) => !touchesHouse(houses, p, room) && !trams.near(p, room + 1.43) && !blocked.find(p, room + 1, (gap, other) => gap < room + other),
+  clear: (p, room) => !touchesHouse(houses, p, room) && !trams.near(p, room + 1.43) && !inWay(p, room) && !blocked.find(p, room + 1, (gap, other) => gap < room + other),
 });
 count("stops without a clear place", stops.left);
 placed.push(...stops.placed);
 spots.push(...stops.placed.flatMap(footprintSpots));
-// A place for a post on the pavement: clear of walkers, trams, houses and all that stands there.
-for (const { at, room } of stops.placed.flatMap(footprintSpots)) blocked.add(at, "", room);
-const clearSpot = (p: Point2): boolean => !!covered.at(p) && !covered.at(p, (use) => DRIVEN.has(use) || use === "cycle") && !walkers.near(p, .34) && !trams.near(p, 1.55) && !touchesHouse(houses, p, .15) && !blocked.find(p, 1.5, (gap, room) => gap < room + .3);
+block(stops.placed.flatMap(footprintSpots));
 const named = namePlates(map.ways.flatMap(({ name, kind, layer, points }) => name && !layer && DRIVABLE_WAYS.has(kind) && points.length > 1 ? [{ name, points: points.map(metres) }] : []), {
   measured: sources.filter(({ layer, properties }) => layer === "aa_verkehrszeichen" && bearsName(properties.vkz_zeiche)).map(({ at }) => at).filter(clearSpot),
   poles: placed.filter(({ kind, at }) => (kind === "mast" || kind.startsWith("lamp-") && kind !== "lamp-wall") && !placed.some((other) => other.kind === "sign" && other.at === at)).map(({ at }) => at),
@@ -282,21 +296,13 @@ const named = namePlates(map.ways.flatMap(({ name, kind, layer, points }) => nam
 Object.entries(named.counts).forEach(([what, n]) => count(what, n));
 placed.push(...named.placed);
 spots.push(...named.placed.filter(({ detail }) => detail % 2).flatMap(footprintSpots));
-const links = files?.traffic?.links ?? [], nodes = files?.traffic?.nodes ?? [];
-const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" && one !== "t")).map((link): [Point2, Point2] => {
-  const a = metres([nodes[link.from]!.at[0]!, nodes[link.from]!.at[2]!]), b = metres([nodes[link.to]!.at[0]!, nodes[link.to]!.at[2]!]);
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = link.oneway ? 0 : .56 * (scene.residentScale ?? 1) * CITY_UNIT;
-  const off: Point2 = [-(b[1] - a[1]) / length * side, (b[0] - a[0]) / length * side];
-  return [[a[0] + off[0], a[1] + off[1]], [b[0] + off[0], b[1] + off[1]]];
-});
-const drives = shiftRoads(lanes, covered);
 for (const feature of await features("parked_areas")) for (const rings of polygonsOf(feature)) seen.add(rings, true);
 // Two kerbs a wide vehicle's own path brushes: bus 120 at the main station and an ambulance in Invalidenstrasse (metres from the city's origin).
 const brushed = (id === "berlin" ? [[-1976, -846], [-1155, -1060]] : []).map(([x = 0, z = 0]) => ({ at: metres([x / CITY_UNIT, z / CITY_UNIT]), room: 3 }));
 const parked = parkCars({ kerbs: raised, covered, seen, coats, houses, spots: [...spots, ...brushed, ...stops.placed.flatMap(stopKerb)], lines: [
-  { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: byHand, room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 }, { points: moved(shifted), room: .4 },
+  { points: trackLines, room: 1.45 }, { points: driveLines, room: 1.02 }, { points: byHand, room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 }, { points: moved(shifted), room: .4 },
 ] });
-count("bicycles", fillRacks(placed, (p, room, rack) => !touchesHouse(houses, p, .22) && !crowns.find(p, 1, (gap) => gap < room + .22) && !walkers.near(p, room + .25) && !trams.near(p, room + 1.43)
+count("bicycles", fillRacks(placed, (p, room, rack) => !touchesHouse(houses, p, .22) && !crowns.find(p, 1, (gap) => gap < room + .22) && !walkers.near(p, room + .25) && !inWay(p, room) && !trams.near(p, room + 1.43)
   && !parked.hit(p, room, rack), parked.take));
 for (const object of [...placed, ...parked.cars, ...fields]) {
   if (!(object.at[0] >= 0 && object.at[1] >= 0 && object.at[0] < grid.width && object.at[1] < grid.depth)) continue;

@@ -143,10 +143,7 @@ export function vehiclesPassingStops(
   const bakedTraffic = cityMapFiles(map.city)?.traffic, profile = bakedTraffic ? resolveCityTrafficProfile(map.city) : undefined;
   const roadMeta: SessionTrafficRoadMeta = bakedTraffic && profile
     ? packSessionTrafficRoad({
-        cityId: map.city, profile,
-        nodes: bakedTraffic.nodes as never, links: bakedTraffic.links as never,
-        parking: [], depots: [], taxiRanks: [], signals: [], crossings: [],
-        bikeLinks: [], tramOnlyLinks: [],
+        cityId: map.city, nodes: bakedTraffic.nodes, links: bakedTraffic.links, signals: [],
       }, scale, 0.75, 0.16)
     : { nodes: "0", links: "0", halves: "0" };
   const driven = noteBusLines(map, buses, roadMeta, driveSide);
