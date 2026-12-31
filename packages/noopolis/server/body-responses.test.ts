@@ -57,4 +57,36 @@ test("count blank and malformed responses both before any action and after a suc
   assert.equal(trace.action.filter(a => a.verb === "read" && a.ok).length, 2);
   assert.deepEqual(audit.decisions.unresolved.map(d => d.outcome).sort(), ["empty", "no-action"]);
   assert.equal(sent - audit.decisions.total, 2);
+  assert.ok(lines.includes(`Structured commands: requested ${sent - 4} (blank argument 0) | Recorded ${sent - 4} | Matched ${sent - 4} | No record 0`), lines);
+}, 30000);
+
+test("an empty tool argument can fail before the world while the next choice still succeeds", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "body-call-boundary-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  let sent = 0;
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    const data = JSON.parse(String(init?.body)) as { response_format?: object };
+    if (!data.response_format) return Response.json({ choices: [{ message: { content: "private" } }] });
+    const content = ['{"name":"say","arguments":{"text":""}}', '{"name":"wait","arguments":{"for":"   "}}'][sent++]
+      ?? '{"name":"wait","arguments":{}}';
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  t.onTestFinished(() => { stdout.mockRestore(); request.mockRestore(); });
+  const out = join(dir, "run");
+  const code = await main(["run", "society/scene-covid-couple", "--out", out, "--endpoint", "https://example.invalid/v1",
+    "--start-minute", "560", "--ticks", "50", "--sim-seconds-per-tick", "1", "--llm-agents", "all", "--seed", "responses-test",
+    "--model", "mock", "--structured-actions", "--deliberation", "s1"]);
+  assert.equal(code, 0);
+  assert.ok(sent > 2);
+  const lines = stdout.mock.calls.map(([s]) => String(s)).join("");
+  assert.ok(!lines.includes("private"));
+  const { trace } = await readBehaviorRun(out);
+  const audit = auditBehavior(trace);
+  const commands = trace.action.filter(a => a.outcomeSource === "explicit");
+  assert.equal(commands.length, sent - 2);
+  assert.ok(commands.every(a => a.verb === "wait" && a.ok));
+  assert.equal(audit.decisions.unresolved.length, 0);
+  assert.ok(lines.includes(`Body responses: ${sent} | Tools ${sent} (empty say 1)`));
+  assert.ok(lines.includes(`Structured commands: requested ${sent} (blank argument 2) | Recorded ${sent - 2} | Matched ${sent - 2} | No record 2 | No request 0 | Unidentified 0`), lines);
 }, 30000);

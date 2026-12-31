@@ -11,6 +11,7 @@ import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { parseArgs as parseOptions } from "node:util";
 import type { DistillOptions } from "../server/headless-distill.ts";
+import { coverageLine } from "../server/command-coverage.ts";
 import { checkedTemperature } from "../server/action-temperature.ts";
 import type { HeadlessOptions } from "../server/headless-run.ts";
 import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
@@ -186,6 +187,7 @@ async function run(argv: string[]): Promise<number> {
     }
     const replies = usage.bodyResponses;
     if (replies.total) process.stdout.write(`Body responses: ${replies.total} | Tools ${replies.tools} (empty say ${replies.emptySay}) | Text only ${replies.textOnly} | Blank ${replies.blank} | Unknown ${replies.unknown}\n`);
+    if (usage.commandCoverage) process.stdout.write(coverageLine(usage.commandCoverage) + "\n");
     if (usage.providerWaitMs) process.stdout.write(`Provider holds: ${usage.providerWaitMs}ms\n`);
     if (privateDir) process.stdout.write(`Private: ${privateDir}\n`);
     return 0;

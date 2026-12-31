@@ -24,6 +24,7 @@ import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
 import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { formatWorldFrameLine } from "./composed-staging.ts";
 import { comparisonInputs } from "./interaction-setting.ts";
+import { commandCoverage } from "./command-coverage.ts";
 import { bodyResponses } from "./body-responses.ts";
 import { runLedgers } from "./headless-ledger.ts";
 import { recordRun } from "./headless-artifacts.ts";
@@ -41,6 +42,7 @@ export interface HeadlessUsageSummary {
   totalMs: number;
   byPurpose: Record<string, number>;
   bodyResponses: ReturnType<typeof bodyResponses>["counts"];
+  commandCoverage?: ReturnType<typeof commandCoverage>["counts"];
   /** The simulated latency per call and the ticks it held minds back, when a run asks for it. */
   latencyMs?: number;
   latencyTicks?: number;
@@ -260,10 +262,12 @@ async function execute(options: HeadlessOptions) {
     ...(options.model.kind === "endpoint" && { historyWakes: options.historyWakes ?? 16 }), mindConfig: options.mindConfig ?? {} });
   const info = { comparison, projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model, ...format } };
   const byPurpose: Record<string, number> = {}, replies = bodyResponses();
+  const commands = "actionFormat" in format ? commandCoverage() : undefined;
   let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0, latencyTicks = 0;
   const usage = (): HeadlessUsageSummary => ({
     ...waitStats(), calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
     cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
+    ...(commands && { commandCoverage: commands.counts }),
     totalMs: Math.round(totalMs), byPurpose, bodyResponses: replies.counts, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
   });
   const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append, emit) => {
@@ -289,7 +293,7 @@ async function execute(options: HeadlessOptions) {
         else session.act?.([act]);
       },
     });
-    let checkedCalls = 0;
+    let checkedCalls = 0, checkedWorld = 0;
     const measure = createLedgerMeasureReducer();
     try {
       for (let index = 0; index < totalTicks; index++) {
@@ -310,6 +314,7 @@ async function execute(options: HeadlessOptions) {
           checkedCalls++;
           callCount++;
           replies.observe(call);
+          commands?.observe(call);
           const purpose = typeof call.purpose === "string" ? call.purpose : "unknown";
           byPurpose[purpose] = (byPurpose[purpose] ?? 0) + 1;
           if (typeof call.ms === "number" && Number.isFinite(call.ms)) totalMs += call.ms;
@@ -325,6 +330,15 @@ async function execute(options: HeadlessOptions) {
             const status = match ? " (HTTP " + match[1] + (match[2] ? ", retry after " + match[2] + "s" : "") + ")" : "";
             throw Error("Model call failed at tick " + result.frame.tick + status);
           }
+        }
+        if (commands) {
+          for (;;) {
+            const { entry } = society.record(checkedWorld);
+            if (!entry) break;
+            commands.record(entry);
+            checkedWorld++;
+          }
+          commands.finishTick();
         }
         // Recorded once the tick's minds have settled, so tick 0 already shows who is asleep and in which room.
         await append(formatWorldFrameLine(result.frame.tick, indoors.frame(result.frame, seen.minute)));
