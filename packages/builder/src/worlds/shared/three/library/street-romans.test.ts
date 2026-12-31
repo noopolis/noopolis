@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../../core/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
-import { ROMANS, looksFor } from "./romans.ts";
+import { ROMANS, TINTS, headsFor, looksFor, romanOf } from "./romans.ts";
 import { clipOf } from "./figure.ts";
 import type { Library } from "./frame.ts";
 import { loadedPeople, requestLibrary } from "./gate.ts";
@@ -21,6 +21,10 @@ const item = (id: string, child = false, more: Partial<RobotBody> = {}): BodyTra
 const split = (outfit: OutfitId, ...items: BodyTraffic[]): ReturnType<typeof splitFigures> => splitFigures(items, .42, looksOf(outfit), undefined, 0, romans.dress);
 
 describe("the streets of the Romans", () => {
+  it("give nobody the two heads whose hair is one smooth cap", () => {
+    const seen = new Set(Array.from({ length: 400 }, (_, i) => romanOf("citizen", i % headsFor("citizen").count, i % TINTS, [.1, .2, .3, .4]).person.id));
+    expect(seen.size).toBe(10); for (const id of ["roman-toga-8", "roman-toga-11"]) expect(seen).not.toContain(id);
+  });
   it("know how much lower than their seat a stone step is", () => {
     const on = (step?: number): BodyTraffic => item("crowd.1", false, { posture: "seated", rest: { kind: "chair", step } } as never), low = (step?: number): number | undefined => split("tunica-poor", on(step)).figures[0]!.low;
     const unit = split("tunica-poor", on()).figures[0]!.unit;

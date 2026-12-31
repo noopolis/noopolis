@@ -57,8 +57,10 @@ const LIVE = 210;
 export const armsOf = (fleet: number): Choice => ({ person: { id: `roman-arms-${fleet + 1}` } as LibraryPerson, carry: "none", size: 1, offset: 0, inks: PLAIN });
 
 let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false, holds = false;
+/** Two heads whose hair is one smooth cap: nobody wears them, near by it looks like rubber. */
+const CAPS: readonly string[] = ["roman-toga-8", "roman-toga-11"];
 /** The heads of a body, once the file is in: of grown people, or of the children made of them. */
-const headsOf = ({ body, young = false }: Look): readonly LibraryPerson[] => library!.data.persons.filter(({ id, kind }) => id.startsWith(`roman-${body}-`) && kind.includes("c") === young);
+const headsOf = ({ body, young = false }: Look): readonly LibraryPerson[] => library!.data.persons.filter(({ id, kind }) => id.startsWith(`roman-${body}-`) && !CAPS.includes(id) && kind.includes("c") === young);
 
 /** The body of a person for a scene to pose, once the file is in; none for bodies without joints. */
 export const puppetOf = (person: LibraryPerson): Puppet | undefined => puppets?.(person);
