@@ -135,6 +135,8 @@ export interface MindEvent {
   place: string; winner: string; pushesCount: number; text: string;
   surpriseScore?: number;
   mode?: string;
+  /** From an explicit deliberation gate result. Absence means unknown. */
+  reflection?: "skipped" | "completed" | "fallback";
 }
 
 export interface InputWording {

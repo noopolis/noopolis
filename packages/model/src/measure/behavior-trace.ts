@@ -1,7 +1,7 @@
 import { observationRows as rowsOf } from "./observation-rows.ts";
 import { recordPantry } from "./pantry-retrieval.ts";
 import { recordedWording } from "./input-wording.ts";
-import { observedTiming, companionWait } from "./decision-pauses.ts";
+import { observedReflection, observedTiming, companionWait } from "./decision-pauses.ts";
 import { counterNotice } from "../bundles/counter-notice.ts";
 import { entrySight } from "./room-crossings.ts";
 import { readDeliveryStock } from "./delivery-evidence.ts";
@@ -217,6 +217,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       mind.push({
         t: seconds, seq, clock, agent, kind: "deliberation", place: evPlace,
         mode: (str(ev.mode) || "s2").toLowerCase(),
+        ...observedReflection(str(ev.mode).toLowerCase(), str(ev.trigger)),
         winner: str(ev.lens) || str(ev.trigger),
         pushesCount: 0,
         surpriseScore: finite(ev.surprise) ? ev.surprise : 0,

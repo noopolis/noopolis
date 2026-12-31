@@ -110,6 +110,18 @@ describe("perception, integrity and public review", () => {
     expect(questionDelivery(trace([directed, { ...heard, band: "gist" }]))[0]?.status).toBe("not-intelligible");
   });
 
+  it("separates routine choices from failed reflection with a fallback and incomplete records", () => {
+    const gate = (mode: string, trigger: string) => at(5, "deliberation", { mode, trigger, lens: "custom", thought: "private" });
+    const t = trace([spot, gate("s1", "routine"), gate("s1", "cooldown"), gate("s1", "mode:s2"),
+      gate("s2", "conflict"), gate("s2", "mode:s2"), gate("s1", "surprise:acute:fallback"),
+      gate("s1", "stress:fallback"), gate("s2", "stress:fallback"), gate("s1", "surprise"),
+      gate("s1", "other:fallback"), gate("s1", ""), at(5, "deliberation", { trigger: "surprise" })]);
+    const { reflections, fallbacks } = auditBehavior(t).decisions;
+    expect(reflections).toEqual({ completed: 2, skipped: 3, fallback: 2, unknown: 5 });
+    expect(fallbacks).toEqual(Array(2).fill({ agent: "p", clock: "00:00:05", t: 5 }));
+    expect(renderScreenplay(t, { observableOnly: true })).not.toContain("private");
+  });
+
   it("keeps private material out of observable slices and failed decisions out of voluntary silence", () => {
     const t = trace([at(0, "wake", { beat: 1 }), at(1, "decided", { beat: 1, outcome: "empty" }),
       at(2, "wake", { beat: 2 }), at(3, "verb", { verb: "wait", ok: true, params: { for: "private deadline" } }),

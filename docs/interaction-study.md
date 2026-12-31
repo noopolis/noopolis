@@ -35,6 +35,10 @@ Save the `noopolis run` console summary with the recording. Its **Body responses
 
 For example, after a successful `read` the model might return nothing. There is a recorded action for that decision and a blank response. In the [controlled run](../packages/noopolis/server/body-responses.test.ts) there are two blanks and two text-only replies. Only the two before any action give unresolved decisions. Never infer a blank count from the number of decisions, tokens or refused commands. The aggregate in `usage.bodyResponses` is also in the private usage summary when private capture was already requested. Public replays omit the observer record, so earlier recordings alone cannot supply these counts.
 
+A separate measure concerns the controller that can request a private reflection before an action. `audit.decisions.reflections` groups explicit records into skipped, completed, fallback and unknown. A fallback means the controller requested reflection but proceeded without a usable result. It does not say why. The raw event can record a lens as well as a trigger. The lens used to hide the trigger in the audit. The [reader](../packages/model/src/measure/decision-pauses.ts) now checks the original mode and trigger together and preserves times without quoting private material.
+
+Checking against the recorded events gave 20,085 skipped, 720 completed and 12 fallbacks across the 63 older recordings. The fallbacks occurred in seven runs. The twelve local development runs had 1,398 skipped and ten completed. The first reserved Qwen pair had 381 skipped and four completed. Neither local group had fallbacks. All 77 runs had complete mode and trigger information for these events. This diagnostic does not affect the study rules or what the judges read.
+
 ## Check the evaluator first
 
 ```sh

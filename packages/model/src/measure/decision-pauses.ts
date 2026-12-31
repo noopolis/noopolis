@@ -1,5 +1,5 @@
 import { traceStart } from "./activity-evidence.ts";
-import type { BehaviorTrace, SenseEvent, WakeTiming } from "./behavior-types.ts";
+import type { BehaviorTrace, MindEvent, SenseEvent, WakeTiming } from "./behavior-types.ts";
 
 const seconds = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
@@ -9,6 +9,17 @@ export function observedTiming(value: unknown): { timing?: WakeTiming } {
   if (source === "signal") return { timing: { source, lateSec } };
   if ((source === "initial" || source === "routine" || source === "waiting" || source === "visitor" || source === "checkout" || source === "pause") && "delaySec" in value && seconds(value.delaySec))
     return { timing: { source, lateSec, delaySec: value.delaySec } };
+  return {};
+}
+
+/** The controller can request reflection and then fall back to a direct
+ * choice. A mode by itself cannot distinguish that case from routine action.
+ * Keep unrecognised or contradictory records unknown. */
+export function observedReflection(mode: string, trigger: string): Pick<MindEvent, "reflection"> {
+  if (mode === "s1" && /^(?:routine|cooldown|mode:s[12])$/u.test(trigger)) return { reflection: "skipped" };
+  const match = /^(?:mode:s2|surprise(?::acute)?|conflict|prospective|stress|solitude)(:fallback)?$/u.exec(trigger);
+  if (match?.[1] && mode === "s1") return { reflection: "fallback" };
+  if (match && !match[1] && mode === "s2") return { reflection: "completed" };
   return {};
 }
 

@@ -331,6 +331,8 @@ export function auditBehavior(input: BehaviorTrace) {
       total: turns.length, explicit: turns.filter(t => t.explicit).length, outcomes: tally(turns.map(t => t.outcome)),
       unresolved: turns.filter(t => ["missing", "error", "empty", "unknown", "no-action", "inconsistent"].includes(t.outcome)),
       deliberations: tally(deliberations.map(d => d.mode ?? "unknown")),
+      reflections: tally(deliberations.map(d => d.reflection ?? "unknown")),
+      fallbacks: deliberations.filter(d => d.reflection === "fallback").map(({ agent, clock, t }) => ({ agent, clock, t })),
     },
     activity: {
       workSessions: workSessions(trace, tasks), durations: taskDurations(tasks), meals: sharedMeals(trace), timing: tally(tasks.records.map(t => t.timing ?? "unrecorded")),
