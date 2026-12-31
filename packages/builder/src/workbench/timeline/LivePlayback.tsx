@@ -76,7 +76,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; played: PlayedEdit[]; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], played: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null), [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   const handover = useHandover(), [resets, reset] = React.useReducer((n: number) => n + 1, 0);
-  const warm = useWarmWorker(project, worker, output && !compiling && !handover.busy ? prepared?.key ?? null : null);
+  const warm = useWarmWorker(world, worker, output && !compiling && !handover.busy ? prepared?.key ?? null : null);
   const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion() && playsOnOpen(project.people.length));
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
@@ -276,18 +276,16 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       } else replay.connect(opened, restart, recording);
       opened.postMessage(storedDay.current === opened ? { type: "restart" } : { type: "open", input }); storedDay.current = null;
     };
-    if (upgrade) {
-      // The new session takes over once caught up, the same state as if it had played from the start.
-      engine = worker.current = upgrade;
-      next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden, stepMs: clock.current.stepMs, edits: [...edits.current.filter((edit) => "acts" in edit), ...roads.current.played].sort((a, b) => a.at - b.at) }),
-        (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current, missed);
-      warm.current = null;
-    } else if (kept) start(kept);
-    else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
+    if (upgrade) engine = worker.current = upgrade;
+    if (!upgrade && kept) start(kept);
+    else Promise.all([loadEngine(input.settings), restart || upgrade ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
       if (!open) return;
       try {
         if (checkpoint && prepared.crowdLater) return;
-        start(warm.current ?? openWorldWorker(), undefined, checkpoint);
+        if (upgrade) {
+          next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden, stepMs: clock.current.stepMs, edits: [...edits.current.filter((edit) => "acts" in edit), ...roads.current.played].sort((a, b) => a.at - b.at) }),
+            (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current, missed);
+        } else start(openWorldWorker(input.settings, warm.current), undefined, checkpoint);
         warm.current = null;
       }
       catch (err) { pending(false); setError(messageOf(err)); }

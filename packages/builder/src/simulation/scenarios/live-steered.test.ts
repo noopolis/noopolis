@@ -1,5 +1,6 @@
 // A resident its mind steers walks where its go acts send it; a resident on the world's routine refuses them.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { validateSociety, type Society } from "@noopolis/model";
 import { afterAll, test } from "vitest";
 import { registryDocument } from "../catalog/index.ts";
 import { liveChecks, projectFiles } from "../export/index.ts";
+import { engineFiles, engineSource } from "../live/live-engine.ts";
 import { sessionInput } from "../live/live-input.ts";
 import type { LiveSession } from "../live/live-runtime.ts";
 import type { SessionInput } from "../live/live-types.ts";
@@ -46,4 +48,41 @@ test("a resident on the world's routine is not moved by a mind", () => {
   const { results, trail } = goToMarket();
   assert.deepEqual(results, [{ accepted: false, act_id: "mind-mina-lin-0", code: "not_authorized" }]);
   assert.ok(!trail.includes("east-market"));
+});
+
+test("a downloaded pedestrian session independently chooses the same walking build and preserves each decision", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const settings = { ...project.liveSession, startMinute: 560, ticks: 300, simSecondsPerTick: 1 };
+  const ordinary = sessionInput(projectFiles({ ...project, liveSession: { ...settings, agents: [] } }));
+  const files = projectFiles({ ...project, liveSession: { ...settings, agents: ["tomas", "lucia"] } });
+  const input = sessionInput(files), settingsText = files["live-session.json"];
+  assert.equal(typeof settingsText, "string");
+  assert.equal(ordinary.settings.steeredWalking, undefined);
+  assert.equal(input.settings.steeredWalking, true);
+  const built = engineFiles(input.settings), checks = liveChecks(String(settingsText));
+  const code = checks["preview/engine.mjs"], versions = checks["preview/engine-versions.json"];
+  assert.ok(code && versions);
+  assert.equal(code, built.module);
+  assert.deepEqual(JSON.parse(versions), built.versions);
+  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+  assert.equal(built.versions.sha256, digest(code));
+  assert.equal(built.versions.workerSha256, digest(engineSource(input.settings)));
+  assert.equal(engineFiles(ordinary.settings).module, engineFiles().module);
+  const file = path.join(dir, "pedestrian.mjs");
+  await writeFile(file, code);
+  const walk = await import(pathToFileURL(file).href) as { createSession(input: SessionInput): LiveSession };
+  const live = walk.createSession(input);
+  const stopped = new Set<string>();
+  for (let tick = 0; tick <= 270; tick++) {
+    if (tick === 11) live.act([{ actor: "tomas", to: "home-vega", act_id: "visit" }]);
+    if (tick === 50) live.act([{ actor: "tomas", to: "dia-market", act_id: "turn", replan: true, with: ["lucia"] }]);
+    const { frame } = live.step();
+    const tomas = frame.agents.find(a => a.id === "tomas");
+    if (tick === 49) assert.equal(tomas?.to, "home-vega");
+    if (tick === 50) assert.equal(tomas?.to, "dia-market");
+    if (tick >= 50 && tomas?.place) stopped.add(tomas.place);
+    const lucia = frame.agents.find(a => a.id === "lucia");
+    assert.equal(lucia?.place, "home-vega", "an invitation or a visit never walks the other person");
+  }
+  assert.deepEqual([...stopped], ["dia-market"]);
 });

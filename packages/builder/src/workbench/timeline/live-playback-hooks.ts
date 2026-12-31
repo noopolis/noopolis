@@ -142,14 +142,15 @@ export function useWarmWorker(project: Society, worker: React.RefObject<Worker |
   const warm = React.useRef<Worker | null>(null);
   React.useEffect(() => {
     let open = true;
-    if (!hasSession(project)) return;
-    void worldsSettled().then(loadEngine).then(() => {
+    // A steered session chooses its engine once its world has compiled.
+    if (!hasSession(project) || project.liveSession?.agents?.length || project.civics?.hearing) return;
+    void worldsSettled().then(() => loadEngine()).then(() => {
       if (open && !worker.current && !warm.current) warm.current = openWorldWorker();
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };
   }, []);
   React.useEffect(() => {
-    if (spare === null) return;
+    if (spare === null || project.liveSession?.agents?.length || project.civics?.hearing) return;
     const later = setTimeout(() => { warm.current ??= openWorldWorker(); }, 2000);
     return () => clearTimeout(later);
   }, [spare]);

@@ -7,10 +7,13 @@ import { engineModule } from "./live-engine.ts";
 import { createEncounterTracker, livePassingEncounters } from "./live-encounters.ts";
 import type { LiveSession, SessionInput } from "./live-types.ts";
 
-const { createSession } = await import(/* @vite-ignore */ "data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64")) as {
-  createSession(input: SessionInput): LiveSession;
-};
-test("steered residents visit another floor and walk together to the market", () => {
+interface Engine { createSession(input: SessionInput): LiveSession }
+async function walkingEngine(input: SessionInput) {
+  expect(input.settings.steeredWalking).toBe(true);
+  return import(/* @vite-ignore */ "data:text/javascript;base64," + Buffer.from(engineModule(input.settings)).toString("base64")) as Promise<Engine>;
+}
+
+test("steered residents visit another floor and walk together to the market", async () => {
   const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
   const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
   const agents = project.people.map(({ id }) => id);
@@ -30,6 +33,7 @@ test("steered residents visit another floor and walk together to the market", ()
   const spots = world.navigation!.foot_places as Record<string, Record<string, number>>;
   for (const id of agents) for (const place of [...flats, ...Object.keys(doors)]) expect(spots[id]?.[place]).toBeTypeOf("number");
 
+  const { createSession } = await walkingEngine(input);
   const session = createSession(input);
   const tracker = createEncounterTracker(project);
   const go = (actor: string, to: string, withIds?: string[]) => session.act!([{ actor, to, ...(withIds && { with: withIds }), act_id: actor + "-" + to }]);
@@ -95,12 +99,13 @@ test("stopping and rewinding discard old headings", () => {
   expect(detect(1, 6)).toBe("passing");
 });
 
-test("bonded pairs, trios, and quartets sync outside Palacio Raggio and form abreast on Rivadavia", () => {
+test("bonded pairs, trios, and quartets sync outside Palacio Raggio and form abreast on Rivadavia", async () => {
   const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
   const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
   const agents = project.people.map(({ id }) => id);
   const files = compileProject({ ...project, liveSession: { ...project.liveSession, agents, simSecondsPerTick: 5 } }, liveSessionFiles);
   const input = sessionInput(files);
+  const { createSession } = await walkingEngine(input);
   const walk = (ids: string[]) => {
     const session = createSession(input);
     session.act!(ids.map((actor, i) => ({ actor, to: "dia-market", with: ids.filter((o) => o !== actor), act_id: "f" + i })));
@@ -139,7 +144,7 @@ test("bonded pairs, trios, and quartets sync outside Palacio Raggio and form abr
   })).toBe(true);
 });
 
-test("a new destination on the stairs supersedes the original apartment visit in the bundled engine", () => {
+test("a new destination on the stairs supersedes the original apartment visit in the bundled engine", async () => {
   const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
   const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
   const agents = project.people.map(({ id }) => id);
@@ -147,6 +152,7 @@ test("a new destination on the stairs supersedes the original apartment visit in
     ...project.liveSession, agents, startMinute: 560, ticks: 300, simSecondsPerTick: 1,
   } }, liveSessionFiles));
   input.seed = "v121-errand";
+  const { createSession } = await walkingEngine(input);
   const session = createSession(input);
   const stops = new Set<string>();
   for (let t = 0; t <= 270; ++t) {
@@ -164,7 +170,7 @@ test("a new destination on the stairs supersedes the original apartment visit in
   expect([...stops]).toEqual(["dia-market"]);
 });
 
-test("a passing pedestrian returns through a narrow stairway without getting pinned beside a resident", () => {
+test("a passing pedestrian returns through a narrow stairway without getting pinned beside a resident", async () => {
   const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
   const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
   const agents = project.people.map(p => p.id).sort();
@@ -179,6 +185,7 @@ test("a passing pedestrian returns through a narrow stairway without getting pin
   const resident = positions[starts.ines!]!;
   const clearance = (nav.foot_clearance as Record<string, number>)[String(starts.ines)]!;
   const distance = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+  const { createSession } = await walkingEngine(input);
   for (const back of [310, 332, 350]) {
     const session = createSession(structuredClone(input));
     const legs = [[22, "tomas", "dia-market"], [37, "vale", "dia-market"], [227, "vale", "home-sosa"],

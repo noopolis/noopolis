@@ -11,7 +11,9 @@ interface BrowserExport { import?: string; default?: string }
 interface PackageManifest { name: string; version: string; exports?: Record<string, string | BrowserExport> }
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const dirs = process.argv.slice(2);
+// Build the steered pedestrian runtime separately until the city package supports companion walks and redirects.
+const walking = process.argv[2] === "--walking";
+const dirs = process.argv.slice(walking ? 3 : 2);
 const [simfileDir, spawnfileDir] = dirs;
 if (!simfileDir || !spawnfileDir || dirs.length !== 2) throw Error("Pass the paths to the built Simfile and Spawnfile packages, in that order.");
 function browserPackage(name: string, folder: string) {
@@ -71,5 +73,6 @@ for (const file of Object.keys(result.metafile.inputs)) {
 }
 const licenses = [...notices].sort().join("\n");
 const artifact = { provenance, sha256, workerSha256, moduleFooter, licenses, gzip: gzipSync(source, { level: 9 }).toString("base64") };
-await writePayload(new URL("../src/simulation/live/browser-engine-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
+const outputName = walking ? "browser-walking-payload.json" : "browser-engine-payload.json";
+await writePayload(new URL("../src/simulation/live/" + outputName, import.meta.url), JSON.stringify(artifact) + "\n");
 console.log("Built public browser engines", sha256, source.length, "bytes");

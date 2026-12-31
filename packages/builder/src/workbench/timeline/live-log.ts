@@ -228,7 +228,7 @@ export function startSessionRecording(
   active?: Worker | null,
 ): Pick<Worker, "terminate"> {
   const channel = active && input?.settings.sceneDesign ? new MessageChannel() : undefined;
-  const runner = channel?.port1 ?? openWorldWorker(), parts: Blob[] = [];
+  const runner = channel?.port1 ?? openWorldWorker(input?.settings), parts: Blob[] = [];
   const terminate = (): void => { if ("terminate" in runner) runner.terminate(); else runner.close(); };
   const finish = (): void => { terminate(); onDone(); };
   runner.onmessage = (event) => {

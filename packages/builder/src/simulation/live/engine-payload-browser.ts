@@ -1,16 +1,23 @@
-// The engine payload in the browser: a lazy chunk, fetched the first time a live session, a world check or an
-// export asks for it, so the shell and the world never wait on the simulation engines.
+// Each runtime stays in a lazy chunk. Loading or retrying one never replaces another session's engine.
 import type { EnginePayload } from "./engine-payload.ts";
 
-let loaded: EnginePayload | undefined;
-let pending: Promise<EnginePayload> | null = null;
+const loaded = new Map<boolean, EnginePayload>();
+const pending = new Map<boolean, Promise<EnginePayload>>();
 
-export const enginePayload = (): EnginePayload | undefined => loaded;
-export function loadEnginePayload(): Promise<EnginePayload> {
-  // Through the Node module, whose static JSON import every bundler and the dev server understand.
-  pending ??= import("./engine-payload.ts").then((node) => node.loadEnginePayload()).then((payload) => (loaded = payload), (error: unknown) => {
-    pending = null;
+export const enginePayload = (steered = false): EnginePayload | undefined => loaded.get(steered);
+export function loadEnginePayload(steered = false): Promise<EnginePayload> {
+  const current = pending.get(steered);
+  if (current) return current;
+  const source = steered
+    ? import("./browser-walking-payload.json", { with: { type: "json" } })
+    : import("./browser-engine-payload.json", { with: { type: "json" } });
+  const loading = source.then(({ default: payload }) => {
+    loaded.set(steered, payload);
+    return payload;
+  }, (error: unknown) => {
+    pending.delete(steered);
     throw error;
   });
-  return pending;
+  pending.set(steered, loading);
+  return loading;
 }

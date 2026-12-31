@@ -1,7 +1,7 @@
 import { gunzipSync, strFromU8 } from "fflate";
 import { checkPayload, loadCheckPayload, type CheckPayload } from "#check-payload";
 import type { Society } from "@noopolis/model";
-import { engineModule, engineLicense, engineVersions, loadEngine } from "../live/index.ts";
+import { engineFiles, loadEngine, type SessionSettings } from "../live/index.ts";
 import { loadStreetData } from "../../worlds/contract/index.ts";
 
 // In Node the payload is here at once; in the browser loadExportTools(project) fetches it with the engines first.
@@ -13,7 +13,8 @@ const checks = (): CheckPayload => {
 /** Resolves once everything an export of `project` writes is here: the checks, the simulation engines and its city's
  *  map. Without the map a browser export would lay out the preview session without road traffic, unlike Node's. */
 export async function loadExportTools(project: Society): Promise<void> {
-  await Promise.all([loadCheckPayload(), loadEngine(), loadStreetData(project)]);
+  await Promise.all([loadCheckPayload(), loadEngine(), loadStreetData(project),
+    project.liveSession?.agents?.length || project.civics?.hearing ? loadEngine({ steeredWalking: true }) : undefined]);
 }
 
 const inflate = (base64: string): string => strFromU8(gunzipSync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))));
@@ -22,14 +23,15 @@ const inflate = (base64: string): string => strFromU8(gunzipSync(Uint8Array.from
 export function liveChecks(settings: string | undefined): Record<string, string> {
   const payload = checks();
   if (!settings) return {};
-  const { world, ticks, capabilities } = JSON.parse(settings) as { world: string; ticks: number; capabilities?: string[] };
+  const session = JSON.parse(settings) as SessionSettings;
+  const { world, ticks, capabilities } = session, engine = engineFiles(session);
   const weather = capabilities?.includes("weather");
   return {
     "preview/play.mjs": payload.liveRunner,
     "preview/verify-clearance.mjs": payload.clearanceCheck,
-    "preview/engine.mjs": engineModule(),
-    "preview/engine-versions.json": JSON.stringify(engineVersions, null, 2) + "\n",
-    "preview/LICENSES.txt": engineLicense + (weather ? "\n@modelcontextprotocol/sdk\n" + payload.weatherLicense : ""),
+    "preview/engine.mjs": engine.module,
+    "preview/engine-versions.json": JSON.stringify(engine.versions, null, 2) + "\n",
+    "preview/LICENSES.txt": engine.licenses + (weather ? "\n@modelcontextprotocol/sdk\n" + payload.weatherLicense : ""),
     ...(weather ? {
       "preview/weather.mcp.cjs": inflate(payload.weather),
       "preview/weather-mcp.json": JSON.stringify({ mcpServers: { weather: { command: "node", args: ["preview/weather.mcp.cjs", "weather-state.json"] } } }, null, 2) + "\n",

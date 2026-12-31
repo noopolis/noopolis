@@ -87,7 +87,7 @@ export function useHandover(): Handover {
       setTimeout(() => { if (kept.current === engine) { engine.terminate(); kept.current = null; } });
     },
     open(input, clock, ready, spare, missed) {
-      const next = spare ?? openWorldWorker(), { crowdFrom = 0 } = input.settings;
+      const next = openWorldWorker(input.settings, spare), { crowdFrom = 0 } = input.settings;
       // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
       let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = 0, legFrom = 0, stepped = 0;
       // The tick this leg goes to, how many of the edits it has done, and the last frame it landed on.

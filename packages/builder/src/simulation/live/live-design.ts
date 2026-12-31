@@ -238,6 +238,10 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
       const classes = navigationCorridorClasses(world.navigation);
       if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
     }
+    // Only generated pedestrian worlds can use the walking build. Crowds, traffic and external inputs rely
+    // on the city engine. Decide once at compile time so the worker, export and headless run agree.
+    if (steered && hasPedestrian && !realTransit && !hasRoadTraffic && !world.cohorts && !session.flowDetail
+      && !world.navigation?.flow_groups && !("external_inputs" in world)) session.steeredWalking = true;
     const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
     const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || gatewayAliases || hasRoadTraffic || roadsChanged;
     const packaged = rebuildSource ? streetWorldPackage(world) : undefined;
