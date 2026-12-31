@@ -317,7 +317,7 @@ async function execute(options: HeadlessOptions) {
         indoors.at(seen.simTimeSec ?? 0);
         society.observe(seen);
         if (index > 0 && index % beatTicks === 0 && index >= busyUntil) society.step();
-        await society.idle();
+        await society.idle(result.done || index + 1 === totalTicks);
         // A provider failure can finish a turn without rejecting idle(). Never seal that as a successful run.
         for (;;) {
           const { entry: call } = society.record(checkedCalls, "calls");

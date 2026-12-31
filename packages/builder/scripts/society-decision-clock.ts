@@ -1,7 +1,6 @@
 import type { WakeTiming } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import { walkingSecondsLeft } from "./society-home-rooms.ts";
-import { completedHandling } from "./society-handling-pace.ts";
 import { physicalTurn } from "./society-turn-evidence.ts";
 import { reactionSeconds } from "./society-wake-policy.ts";
 import type { World, WorldEntry } from "./society-world.ts";
@@ -72,24 +71,10 @@ export function decisionClock() {
     return true;
   }
 
-  /** One opportunity to act on the new information. A second pickup or
-   * account check cannot renew it indefinitely. Signals can arrive sooner. */
-  function handling(world: World, id: string, at: number, now: number, own: readonly WorldEntry[]) {
-    if (timing(id, at)?.source === "handling" || !completedHandling(own)
-      || own.some(e => ["say", "wait", "phone-draft", "phone", "post", "go", "leave", "board", "spot"].includes(e.kind))) return false;
-    const me = world.of(id);
-    if (world.sleeping(id) || world.activeTasks.has(id) || me.waitingFor || me.stopWait || me.clockWait
-      || walkingSecondsLeft(world, id) || world.onLine(id)) return false;
-    const delay = 1 + hash(id + "/handling/" + now) % 4;
-    schedule(id, now, delay, "handling");
-    return true;
-  }
-
   /** A customer who paused without choosing a duration may notice another
    * person at the same counter. Offer one decision per receipt, even if an
    * earlier interruption wins. Neither the action nor a departure is scripted. */
   function afterTurn(world: World, spec: AgentMindSpec | undefined, at: number, now: number, own: readonly WorldEntry[], listened = false) {
-    if (spec && handling(world, spec.id, at, now, own)) return true;
     if (spec && pause(world, spec, now, own, listened)) return true;
     visitor(world, spec, at, now, own);
     if (!spec || spec.stationary || !own.some(e => e.kind === "wait" && e.agent === spec.id)

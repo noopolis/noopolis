@@ -7,10 +7,13 @@ import type { Offer, WorldEntry } from "./society-world-types.ts";
  * even in one tick. A standalone tool has no open decision to constrain. */
 function currentActions(record: readonly WorldEntry[], id: string, tick: number) {
   const rows: WorldEntry[] = [];
+  let latest = tick;
   for (let i = record.length - 1; i >= 0; i--) {
     const e = record[i];
-    if (!e || e.tick !== tick || e.kind === "session") break;
+    if (!e || e.kind === "session") break;
     if (e.agent !== id) continue;
+    if (e.tick > latest) break;
+    latest = e.tick;
     if (e.kind === "wake") return rows;
     if (e.kind === "decided") break;
     rows.push(e);

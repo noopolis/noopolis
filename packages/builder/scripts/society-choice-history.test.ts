@@ -106,6 +106,8 @@ test("only a posted account transfer in the same open decision suppresses its ex
   for (const patch of [{ tick: 4 }, { agent: "b" }, { action: "wage" }, { from: "cash" }, { kind: "verb" }])
     expect(sent(wake, { ...entry, ...patch }).size).toBe(0);
   expect(sent(entry).size).toBe(0);
+  expect(sentThisDecision([wake, entry, { ...wake, agent: "b", tick: 6 }], "a", 6).get("b")).toEqual(new Set([10]));
+  expect(sentThisDecision([wake, entry, { ...wake, tick: 6 }], "a", 6).size).toBe(0);
 });
 
 test("movement uses only this resident's successful moves since waking, ignoring waits and refusals", () => {

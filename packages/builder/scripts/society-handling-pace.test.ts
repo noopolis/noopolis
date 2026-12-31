@@ -2,7 +2,8 @@ import { expect, it, vi } from "vitest";
 import { structuredActionSeed } from "./society-action-format.ts";
 import { startSociety, WORLD_RECORD } from "./society-mind.ts";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { completedHandling, paceHandling } from "./society-handling-pace.ts";
+import { inFlight } from "./society-talk-bridge.ts";
+import { bodyTurns, completedHandling, paceHandling } from "./society-handling-pace.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
 
 const agent = "lucia";
@@ -27,68 +28,95 @@ function home() {
   return { world, view, autonomy, ready, act };
 }
 
-it.each(["take", "leave-item", "hand", "balance", "bank"])("permits one new look after %s without continuing the action or starting a loop", kind => {
-  const { world, ready, act } = home();
-  act(kind);
-  const before = world.record.length;
-  expect(ready(0)).toBeUndefined();
-  const next = ready(4);
-  expect(next?.source).toBe("handling");
-  expect(world.record.slice(before).some(e => e.kind === "verb")).toBe(false);
-  if (next?.source !== "handling") throw Error("missing timing");
-  expect(next.delaySec + next.lateSec).toBe(4);
-  expect(next.delaySec).toBeGreaterThanOrEqual(1);
-  const trace = buildBehaviorTrace({ worldEvents: [{ tick: 4, kind: "wake", agent, text: "09:20", timing: next }], simSecondsPerTick: 1 });
-  expect(trace.sense[0]?.timing).toEqual(next);
-  act(kind);
-  expect(ready(12)).toBeUndefined();
-  expect(ready(600)?.source).toBe("routine");
+it("unblocks the world while multiple people finish handling objects", async () => {
+  const flight = inFlight(), turns = bodyTurns(flight.track);
+  const events: string[] = [];
+  const start = (id: string) => turns.run(id, async () => {
+    events.push(id + " takes");
+    if (await turns.wait(id, 8)) events.push(id + " offers");
+    if (await turns.wait(id, 9)) events.push(id + " speaks");
+  });
+  const a = start("pat"), b = start("alex");
+  await flight.idle();
+  await expect(start("pat")).rejects.toThrow("Overlapping");
+  await turns.run("jo", async () => { events.push("jo sits"); });
+  turns.advance(8);
+  await flight.idle();
+  expect(events).toEqual(["pat takes", "alex takes", "jo sits"]);
+  turns.advance(9);
+  await flight.idle();
+  expect(events.slice(3)).toEqual(["pat offers", "alex offers"]);
+  turns.advance(10);
+  await flight.idle();
+  await Promise.all([a, b]);
+  expect(events.slice(5)).toEqual(["pat speaks", "alex speaks"]);
 });
 
-it("respects a simultaneous choice to wait, speak or go and does not reschedule unrelated receipts", () => {
-  for (const event of ["wait", "go", "phone-draft", "say", "spot"]) {
-    const { act, ready } = home();
-    act("take", true, event);
-    expect(ready(6)?.source).not.toBe("handling");
+it("discards a pending continuation on stop or rewind and releases a failed turn", async () => {
+  for (const rewind of [false, true]) {
+    const flight = inFlight(), turns = bodyTurns(flight.track);
+    let continued: boolean | undefined;
+    const actor = turns.run(agent, async () => { continued = await turns.wait(agent, 10); });
+    await flight.idle();
+    if (rewind) turns.advance(3);
+    else turns.close();
+    await flight.idle();
+    await actor;
+    expect(continued).toBe(false);
+    expect(await turns.wait(agent, 11)).toBe(false);
   }
-  for (const event of ["used", "pick", "read", "dress"]) {
+  const flight = inFlight(), turns = bodyTurns(flight.track);
+  await expect(turns.run(agent, async () => { throw Error("provider failure"); })).rejects.toThrow("provider failure");
+  await turns.run(agent, async () => {});
+  await flight.idle();
+});
+
+it("does not add an extra decision after a completed action", () => {
+  for (const kind of ["hand", "take", "leave-item", "bank", "balance"]) {
     const { act, ready } = home();
-    act(event);
-    expect(ready(6)?.source).not.toBe("handling");
+    act(kind);
+    expect(ready(4)).toBeUndefined();
+    expect(ready(600)?.source).toBe("routine");
   }
 });
 
-it("stops before a second model call when the same body has just acted, across real provider paths", async () => {
+it("can still read the earlier controller's explicit handling opportunities", () => {
+  const timing = { source: "handling", delaySec: 2, lateSec: 0 };
+  const trace = buildBehaviorTrace({ worldEvents: [{ tick: 4, kind: "wake", agent, text: "09:20", timing }], simSecondsPerTick: 1 });
+  expect(trace.sense[0]?.timing).toEqual(timing);
+});
+
+it("closes a pending continuation at the recording boundary for every provider", async () => {
   for (const source of ["endpoint", "browser", "hosted"] as const) {
     const { world, view } = home();
     const config = { ref: "p", provider: "p", model: "m", source, key: "", baseUrl: "", engine: "webllm" as const };
     let sent = 0;
     const forward = mind.createAssistantMessageEventStream();
-    const step = paceHandling(mind, config, world, agent, () => { sent++; return forward; });
+    const step = paceHandling(mind, config, world, agent, () => { sent++; return forward; }, async () => false, () => 1);
     const request = (role = "toolResult") => step({ api: "api" }, { messages: [{ role, content: [] }] });
     world.log("wake", { agent });
     world.log("verb", { verb: "take", ok: false, agent });
-    expect(request()).toBe(forward);
+    expect(await request()).toBe(forward);
     world.log("take", { agent: "diego" });
     world.log("verb", { agent: "diego", verb: "take", ok: true });
     world.log("verb", { agent, verb: "read", ok: true });
-    expect(request()).toBe(forward);
+    expect(await request()).toBe(forward);
     world.log("take", { agent, item: "phone" });
     world.log("verb", { agent, verb: "take", ok: true, result: "unrelated locale" });
     world.log("say", { agent, text: "Thanks." });
     world.log("verb", { agent, verb: "say", ok: true });
-    const done = await request().result?.();
+    const done = await (await request()).result?.();
     expect(done).toMatchObject({ skipped: true, stopReason: "stop", api: "api", usage: { totalTokens: 0 } });
     expect(sent).toBe(2);
-    expect(request("user")).toBe(forward);
+    expect(await request("user")).toBe(forward);
     world.log("decided", { agent });
-    expect(request()).toBe(forward);
+    expect(await request()).toBe(forward);
     world.log("wake", { agent });
     world.log("balance", { agent, thing: "phone" });
     world.log("verb", { agent, verb: "use", ok: true });
-    expect(await request().result?.()).toMatchObject({ skipped: true });
+    expect(await (await request()).result?.()).toMatchObject({ skipped: true });
     view.tick = 1;
-    expect(request()).toBe(forward);
+    expect(await request()).toBe(forward);
   }
 });
 
@@ -104,7 +132,7 @@ it("keeps failed attempts and delayed receipts out of the completion signal", ()
   expect(completedHandling(world.record.filter(e => e.agent === agent))).toBe(false);
 });
 
-it("ties each live structured request seed to its real receipt after the body ends a decision locally", async () => {
+it("preserves the same decision and request numbers while putting down a book and picking it back up", async () => {
   const seeds: number[] = [];
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     seeds.push((JSON.parse(String(init.body)) as { seed: number }).seed);
@@ -130,12 +158,16 @@ it("ties each live structured request seed to its real receipt after the body en
         if (tick) run.step();
         await run.idle();
       }
+      await run.idle(true);
       const log = (await run.files()).find(f => f.path === WORLD_RECORD)?.text ?? "";
       const rows = log.trim().split("\n").map(line => JSON.parse(line) as { kind: string; tick: number; round: number });
       const acts = rows.filter(e => e.kind === "verb");
       expect(acts).toMatchObject([{ verb: "hand", ok: true }, { verb: "take", ok: true }]);
-      expect(acts[1]?.tick).toBeGreaterThan(acts[0]?.tick ?? Infinity);
+      expect(rows.filter(e => e.kind === "wake")).toHaveLength(1);
+      expect(rows.filter(e => e.kind === "decided")).toHaveLength(1);
+      expect(acts[1]?.tick).toBe((acts[0]?.tick ?? Infinity) + 1);
       expect(acts.map(e => structuredActionSeed("case/p", e.round))).toEqual(seeds);
+      expect(acts.map(e => run.holding("p", e.tick)?.holding.items.some(i => i.label === "book"))).toEqual([false, true]);
     } finally { run.stop(); }
   } finally { vi.unstubAllGlobals(); }
 }, 30_000);

@@ -8,7 +8,7 @@ import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem,
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
-import { paceHandling } from "./society-handling-pace.ts";
+import { bodyTurns, paceHandling } from "./society-handling-pace.ts";
 import { modelSource, roomWindow, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
@@ -71,7 +71,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
     if (!stopped && !world.sleeping(message.agent)) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
   }, { onWake: w => { if (w.room !== roomOf(w.sender, w.recipient) || hasPhone(world, w.recipient)) wakeAgent(w.recipient, "a message"); }, handles: atNames(agents), tick: () => view.tick ?? 0 });
-  const flight = inFlight();
+  const flight = inFlight(), turns = bodyTurns(flight.track);
   const transcript = (agent: string, place: string, text: string): void => {
     void flight.track(transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" })).catch(() => undefined);
   };
@@ -124,6 +124,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const holdings = trackHoldings(world, !!options.clothing);
   saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
+  const snapshotHoldings = (): void => { holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn(); };
   const decided = new Map<string, BodyAction>();
   const wakeSnap = new Map<string, { place?: string | undefined; simSec?: number | undefined }>();
   const seenInspects = new Set<string>();
@@ -186,10 +187,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const base = run.source === "endpoint" ? verbs : [...verbs, ...bank.tools];
     const session = new mind.Session({
       getApiKey: () => source.key || "none", model: source.model,
-      // A local close cannot consume the next structured request's seed.
       streamFn: paceHandling(mind, run, world, spec.id, (model, context, settings) => {
         step.context = context; step.round++; return stream(model, context, settings);
-      }),
+      }, (id, tick) => { snapshotHoldings(); return turns.wait(id, tick); }, () => observed?.tick === undefined ? Infinity : view.simSecondsPerTick ?? 1),
       systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec), run.source === "endpoint" && !!run.structuredActions),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
@@ -282,7 +282,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     } finally {
       wakeSnap.delete(spec.id);
       const went = decided.get(spec.id); companions.onTurnDone(spec.id, went?.kind === "go" ? went.to : undefined);
-      holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn(); state("thought", spec.id);
+      snapshotHoldings(); state("thought", spec.id);
     }
   };
   const localModel = [...Object.values(options.models), options.narrator].some((run) => run?.source === "browser");
@@ -321,13 +321,13 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }
     for (const spec of autonomy.selectWakes(at, busy)) {
       busy.add(spec.id);
-      void flight.track(think(spec, at)).catch((error: unknown) => {
+      void turns.run(spec.id, () => think(spec, at)).catch((error: unknown) => {
         if (!stopped) world.log("decided", { agent: spec.id, beat: at, outcome: "error" });
         state(scrub(error), spec.id);
       }).finally(() => busy.delete(spec.id));
     }
     bridge.step(at);
-    holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn();
+    snapshotHoldings();
   };
   const marks = options.marks ?? browserMarks();
   for (const [agentId, seed] of Object.entries(options.seeds ?? {})) {
@@ -367,12 +367,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         const text = now.setup.space === "vehicle" ? "rides the " + now.name : "arrives at " + now.name;
         post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the walk ended", beat, time: view.time });
       }
-      if (first) tick();
+      if (first) tick(); else if (!paused && !stopped) turns.advance(tickNow);
     },
-    pause(on: boolean): void { paused = on; },
+    pause(on: boolean): void { paused = on; if (!on && !stopped) turns.advance(view.tick ?? 0); },
     /** Runs one beat now, as the timer would: nothing while stopped, paused or before the first observation. */
     step(): void { tick(); },
-    idle: (): Promise<void> => flight.idle(),
+    idle(final = false): Promise<void> { if (final) turns.close(); return flight.idle(); },
     holding(agentId: string, tick?: number): { holding: Holding; tick: number } | null {
       if (!holdings.has(agentId)) return null;
       const holding = tick === undefined ? holdings.now(agentId) : holdings.at(agentId, tick);
@@ -385,7 +385,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       saveWallets(holdings, view.tick ?? 0); shareWorn();
       return holding;
     },
-    stop(): void { stopped = true; if (timer !== null) clearInterval(timer); state("stopped"); },
+    stop(): void { stopped = true; turns.close(); if (timer !== null) clearInterval(timer); state("stopped"); },
     councils: (agentId: string): Council[] => records.councils(agentId),
     line: records.line,
     files: async (emit?: (file: RunFile) => Promise<void>) => [...await capture.files([...sessions.keys()], openBanks().filter((id) => agents.some((agent) => agent.id === id && agent.body === "mechanical")), emit), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
