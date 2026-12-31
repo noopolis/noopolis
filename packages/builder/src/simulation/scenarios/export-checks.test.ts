@@ -40,7 +40,7 @@ async function extract(t: TestContext, files: Readonly<ProjectFiles>): Promise<s
 }
 
 function run(dir: string, native = false) {
-  const args = native ? ["checks/project.test.mjs", "--native"] : ["--test", "checks/project.test.mjs"];
+  const args = native ? ["checks/project.test.mjs", "--native"] : ["--test", "--test-reporter=tap", "checks/project.test.mjs"];
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH };
   for (const key of ["SPAWNFILE_BIN", "SIMFILE_BIN"])
     if (process.env[key]) env[key] = process.env[key];
