@@ -142,8 +142,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
     const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
-    const body = paceHandling(mind, run, world, spec.id, source.stream(spec) ?? mind.streamSimple);
-    const stream = watch(body, { purpose: "body", agent: spec.id }, run, () => step.round);
+    const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run, () => step.round);
     const verbs = verbTools({
       mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
@@ -186,16 +185,19 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     // Live endpoint sessions use automatic associative recall + salient persistence, so omit unused heavy Mneme tool schemas.
     const base = run.source === "endpoint" ? verbs : [...verbs, ...bank.tools];
     const session = new mind.Session({
-      getApiKey: () => source.key || "none",
-      model: source.model,
-      streamFn: ((model, context, settings) => { step.context = context; step.round++; return stream(model, context, settings); }) satisfies StreamFn,
+      getApiKey: () => source.key || "none", model: source.model,
+      // A local close cannot consume the next structured request's seed.
+      streamFn: paceHandling(mind, run, world, spec.id, (model, context, settings) => {
+        step.context = context; step.round++; return stream(model, context, settings);
+      }),
       systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec), run.source === "endpoint" && !!run.structuredActions),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
     });
     session.subscribe((event) => { if (event.type === "message_end" && event.message?.role === "assistant") step.reply = replyText(event.message.content); });
     const openDreamSession = async (): Promise<PiSession> =>
-      new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: stream, tools: bank.tools, cwd: "browser:/workspaces/" + spec.id });
+      new mind.Session({ getApiKey: () => source.key || "none", model: source.model, tools: bank.tools,
+        streamFn: watch(source.stream(null) ?? mind.streamSimple, { purpose: "dream", agent: spec.id }, run), cwd: "browser:/workspaces/" + spec.id });
     open = { wake, base, session, loop: capture.agent(spec.id, session, bank, openDreamSession) };
     sessions.set(spec.id, open);
     return open;

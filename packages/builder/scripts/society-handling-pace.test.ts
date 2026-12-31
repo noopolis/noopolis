@@ -1,4 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { structuredActionSeed } from "./society-action-format.ts";
+import { startSociety, WORLD_RECORD } from "./society-mind.ts";
 import { buildBehaviorTrace } from "@noopolis/model";
 import { completedHandling, paceHandling } from "./society-handling-pace.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
@@ -101,3 +103,39 @@ it("keeps failed attempts and delayed receipts out of the completion signal", ()
   world.log("verb", { agent, verb: "hand", ok: true });
   expect(completedHandling(world.record.filter(e => e.agent === agent))).toBe(false);
 });
+
+it("ties each live structured request seed to its real receipt after the body ends a decision locally", async () => {
+  const seeds: number[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    seeds.push((JSON.parse(String(init.body)) as { seed: number }).seed);
+    const content = JSON.stringify(seeds.length === 1
+      ? { name: "hand", arguments: { item: "book", to: "here" } }
+      : { name: "take", arguments: { item: "book" } });
+    return Response.json({ choices: [{ message: { role: "assistant", content } }] });
+  });
+  const memory = { ...mind, openBrowserMemory: (opts: Parameters<typeof mind.openBrowserMemory>[0]) =>
+    mind.openBrowserMemory({ ...opts, ledger: "memory" }) };
+  try {
+    const run = await startSociety(memory, {
+      agents: [{ id: "p", name: "Pat", body: "llm", rules: "deterministic", voice: false, home: "flat", day: [{ at: 540, to: "shop" }],
+        items: [{ id: "book", label: "book", kind: "tool", count: 1 }] }],
+      places: [{ id: "flat", name: "Home", kind: "home" }, { id: "shop", name: "Market", kind: "shop" }],
+      models: { p: { source: "endpoint", ref: "test", provider: "local", model: "test", baseUrl: "https://example.invalid",
+        key: "", structuredActions: { seed: "case" } } },
+      narrator: null, local: null, seed: "case", beatMs: 0, post() {},
+    });
+    try {
+      for (let tick = 0; tick < 60 && seeds.length < 2; tick++) {
+        run.observe({ time: "09:00", minute: 540, day: 0, tick, simTimeSec: 32400 + tick, agents: [{ id: "p", place: "flat", moving: false }] });
+        if (tick) run.step();
+        await run.idle();
+      }
+      const log = (await run.files()).find(f => f.path === WORLD_RECORD)?.text ?? "";
+      const rows = log.trim().split("\n").map(line => JSON.parse(line) as { kind: string; tick: number; round: number });
+      const acts = rows.filter(e => e.kind === "verb");
+      expect(acts).toMatchObject([{ verb: "hand", ok: true }, { verb: "take", ok: true }]);
+      expect(acts[1]?.tick).toBeGreaterThan(acts[0]?.tick ?? Infinity);
+      expect(acts.map(e => structuredActionSeed("case/p", e.round))).toEqual(seeds);
+    } finally { run.stop(); }
+  } finally { vi.unstubAllGlobals(); }
+}, 30_000);
