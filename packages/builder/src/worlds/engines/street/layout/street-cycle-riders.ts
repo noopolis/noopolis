@@ -3,12 +3,76 @@
 // stop line while the signal at the link's end shows red. A link draws only the riders that fit on it. Pure and
 // view-only.
 import { worldUnitsPerMeter } from "@noopolis/model";
+import { metres, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
+import { ROAD_Y } from "./city-map-levels.ts";
+import { boxOverlap } from "./street-box-overlap.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import { CYCLE_ROW_STRIDE } from "../../../core/index.ts";
 
 /** Drawn cruising pace, metres per second (about 15 km/h). */
 const RIDE_MPS = 4.2;
 const MAX_RIDERS_PER_LINK = 48;
+const VEHICLE_MODES = new Set(["car", "drive", "van", "taxi", "bus", "tram"]);
+
+export interface RiderObstacle {
+  readonly x: number; readonly z: number; readonly cos: number; readonly sin: number;
+  readonly halfLen: number; readonly halfWide: number;
+}
+
+export interface RiderVehiclePose {
+  readonly mode?: string | undefined; readonly vehicleModel?: string | undefined;
+  readonly at?: readonly number[] | undefined; readonly heading?: number | undefined;
+  readonly alpha?: number | undefined; readonly offstage?: boolean | undefined;
+  readonly underground?: boolean | undefined;
+}
+
+/** Converts surface road vehicles (cars, vans, taxis, buses, trams, parked or moving) into rider obstacle boxes. */
+export function riderObstacles(vehicles: readonly RiderVehiclePose[] | undefined, scale: number): RiderObstacle[] | undefined {
+  if (!vehicles?.length) return undefined;
+  const dm = metres(1) * scale, out: RiderObstacle[] = [];
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i]!;
+    if (v.offstage || v.underground || !v.mode || !VEHICLE_MODES.has(v.mode) || !v.at || v.at.length < 3) continue;
+    if ((v.alpha ?? 1) < 0.2 || Math.abs((v.at[1] ?? ROAD_Y) - ROAD_Y) > 0.6) continue;
+    const box = v.vehicleModel === "double-decker-bus" ? VEHICLE_SIZES["double-decker-bus"]
+      : VEHICLE_SIZES[(v.mode === "car" || v.mode === "drive" ? "sedan" : v.mode) as keyof typeof VEHICLE_SIZES] ?? VEHICLE_SIZES.sedan;
+    const h = v.heading ?? v.at[3] ?? 0;
+    out.push({ x: v.at[0]!, z: v.at[2]!, cos: Math.cos(h), sin: Math.sin(h), halfLen: box.length * dm / 2, halfWide: box.width * dm / 2 });
+  }
+  return out.length ? out : undefined;
+}
+
+export interface RiderClearance {
+  add(x: number, z: number, heading: number): void;
+  hits(x: number, z: number, heading: number): boolean;
+}
+
+/** Spatial index of placed cyclists so street walkers never clip through a bicycle at crossings or shared streets. */
+export function createRiderClearance(scale: number): RiderClearance {
+  const dm = metres(1) * scale, cell = Math.max(2, 4 * dm), rl = 0.92 * dm, rw = 0.31 * dm, pw = 0.25 * dm, pad = 0.04 * dm;
+  const cells = new Map<number, { x: number; z: number; c: number; s: number }[]>();
+  const key = (ix: number, iz: number): number => ix * 65536 + iz;
+  return {
+    add(x, z, heading) {
+      const k = key(Math.floor(x / cell), Math.floor(z / cell)), item = { x, z, c: Math.cos(heading), s: Math.sin(heading) };
+      const list = cells.get(k);
+      if (list) list.push(item); else cells.set(k, [item]);
+    },
+    hits(x, z, heading) {
+      if (!cells.size) return false;
+      const ix = Math.floor(x / cell), iz = Math.floor(z / cell), c = Math.cos(heading), s = Math.sin(heading);
+      for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gz = iz - 1; gz <= iz + 1; gz++) {
+        const list = cells.get(key(gx, gz));
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const r = list[i]!;
+          if (boxOverlap(x, z, c, s, pw, pw, r.x, r.z, r.c, r.s, rl, rw, pad) > 0) return true;
+        }
+      }
+      return false;
+    },
+  };
+}
 
 export interface RiderPlacementInput {
   readonly rows: ArrayLike<number>;
@@ -21,6 +85,8 @@ export interface RiderPlacementInput {
   readonly maxTotal: number;
   /** In the Detailed street, give riders space for handlebars and front boxes. */
   readonly library?: boolean;
+  /** Road vehicles already placed on the street (`library` only): riders queue behind any vehicle blocking their path. */
+  readonly obstacles?: readonly RiderObstacle[] | undefined;
 }
 
 /**
@@ -73,6 +139,27 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
   const metre = worldUnitsPerMeter(residentScale);
   const step = RIDE_MPS * CROWD_CLOCK_SECONDS * metre, gap = 2.1 * metre, across = 0.32 * metre;
   const occupied = input.library ? new Map<number, Rider[]>() : undefined;
+  let hitsObstacle: ((x: number, z: number, ux: number, uz: number) => boolean) | undefined;
+  if (occupied && input.obstacles?.length) {
+    const cell = 12 * metre, grid = new Map<number, RiderObstacle[]>(), key = (ix: number, iz: number): number => ix * 65536 + iz;
+    for (const o of input.obstacles) {
+      const k = key(Math.floor(o.x / cell), Math.floor(o.z / cell)), l = grid.get(k);
+      if (l) l.push(o); else grid.set(k, [o]);
+    }
+    const rl = 0.92 * metre, rw = 0.31 * metre, pad = 0.04 * metre;
+    hitsObstacle = (x, z, ux, uz) => {
+      const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+      for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gz = iz - 1; gz <= iz + 1; gz++) {
+        const list = grid.get(key(gx, gz));
+        if (!list) continue;
+        for (let m = 0; m < list.length; m++) {
+          const o = list[m]!;
+          if (boxOverlap(x, z, ux, uz, rl, rw, o.x, o.z, o.cos, o.sin, o.halfLen, o.halfWide, pad) > 0) return true;
+        }
+      }
+      return false;
+    };
+  }
   let total = 0, drawn = 0;
   for (let i = 0; i + CYCLE_ROW_STRIDE <= rows.length; i += CYCLE_ROW_STRIDE) {
     const ax = rows[i]!, az = rows[i + 1]!, bx = rows[i + 2]!, bz = rows[i + 3]!, riders = rows[i + 4]!;
@@ -115,14 +202,16 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
           const rolled = held ? 0 : start + distance + stagger;
           const along = held ? Math.max(0, stopAt - distance - stagger) : fraction(rolled / length) * length;
           const side = offset + metre * (pair ? (n ? -1 : 1) * firstSide * .48 : .36 * (hash(seed, j + .2) - .5));
-          // At a junction queue behind the crossing rider. Never back up beyond the start of this link.
-          for (let back = 0; back <= 4.5 && back * metre <= along; back += .45) {
+          // At a junction or behind a stopped vehicle, queue back along the link. Never back up beyond its start.
+          let hitVeh = false;
+          for (let back = 0; back <= (hitVeh ? 18 : 4.5) && back * metre <= along; back += back < 4.5 ? .45 : .9) {
             const x = ax + ux * (along - back * metre) + nx * side;
             const z = az + uz * (along - back * metre) + nz * side;
+            if (hitsObstacle?.(x, z, ux, uz)) { hitVeh = true; continue; }
             if (!reserve(occupied, x / metre, z / metre, ux, uz)) continue;
             placed[0] = x; placed[1] = y; placed[2] = z;
-            placed[3] = heading; placed[4] = held ? 0 : rolled - back * metre;
-            emit(placed, !held, `cycle.${seed + type * 101}.${k}`, type);
+            placed[3] = heading; placed[4] = held || hitVeh ? 0 : rolled - back * metre;
+            emit(placed, !held && !hitVeh, `cycle.${seed + type * 101}.${k}`, type);
             drawn++;
             break;
           }

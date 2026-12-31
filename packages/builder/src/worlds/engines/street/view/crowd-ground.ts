@@ -2,11 +2,12 @@
 // streets is drawn it answers, elsewhere the map.
 import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
 import { BERLIN_RAIL_BRIDGES } from "../layout/berlin-rail-bridges.ts";
-import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
+import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { groundSurfaceY, onBridgeDeck } from "../layout/city-ground-level.ts";
-import { boxOf, lineIndex, pointInRing } from "../layout/city-map-plane.ts";
+import { boxOf, lineIndex, pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
+import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 import type { CitySurveyTile, SurveyObjectKind, SurveyUse } from "../layout/city-map-survey.ts";
 import type { CrowdWalkIndex, WalkPolyline } from "../layout/street-crowd-index.ts";
 import { CrowdRoom, type CrowdGround } from "../layout/street-crowd-room.ts";
@@ -93,6 +94,14 @@ export function squareObstacles(scene: { readonly mapCity?: string | undefined }
 
 function groundOf(city: string, map: CityMap): Ground {
   const obstacles = new SidewalkObstacles([], Object.create(map, { rails: { value: map.rails.filter((rail) => !(rail.flags & WAY_BRIDGE)) } }) as CityMap);
+  type CycleSeg = readonly [a: Point2, b: Point2, half: number];
+  const cycleSegs: CycleSeg[] = [];
+  for (const way of map.ways) if (!(way.flags & WAY_TUNNEL) && way.kind === "cycleway") {
+    const half = wayHalfWidth(way);
+    for (let i = 0; i + 1 < way.points.length; i++) cycleSegs.push([way.points[i]!, way.points[i + 1]!, half]);
+  }
+  const cycleCells = boxCells(cycleSegs, ([a, b, half]) => [Math.min(a[0], b[0]) - half - EDGE, Math.max(a[0], b[0]) + half + EDGE, Math.min(a[1], b[1]) - half - EDGE, Math.max(a[1], b[1]) + half + EDGE], 8);
+  const inCycleway = (x: number, z: number, pad: number): boolean => cycleCells(x, z).some(([a, b, half]) => projectOnSegment([x, z], a, b).distance < half + pad);
   const closed = boxCells(map.cover.filter((cover) => CLOSED.has(cover.kind)), (cover) => cover.box, 24);
   const ancient = hasAncientNight(city);
   const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind]
@@ -139,7 +148,7 @@ function groundOf(city: string, map: CityMap): Ground {
         const top = pavedOf(tile).areas(x, z).findLast((area) => ringsHold(area.rings, x, z));
         return (top ? !top.walked : !strip) || house(x, z);
       }
-      return wall(x, z) || (!ON_STREET.has(city) && !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE))
+      return wall(x, z) || (!ON_STREET.has(city) && (!!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE) || inCycleway(x, z, strip ? 0 : EDGE)))
         || (!strip && closed(x, z).some((cover) => ringsHold(cover.rings, x, z)));
     },
     thing(x, z) {

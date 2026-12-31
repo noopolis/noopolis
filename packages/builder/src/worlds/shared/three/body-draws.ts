@@ -16,7 +16,7 @@ import { trafficInstanceFloats } from "./shader-chunks.ts";
 import { indexBody } from "./body-indices.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
-interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean; used: number }
+interface Entry { geometry: InstancedBufferGeometry; shade?: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean; used: number }
 const poseTexels = poseFloats / 4;
 export const idleFrames = 240;
 
@@ -113,6 +113,9 @@ export class BodyDraws {
         shared?.normals ?? normals, shared?.bones ?? bones, shared?.surface ?? surface);
       const indices = triangleIndices ?? shared?.indices;
       if (indices) entry.geometry.setIndex(new BufferAttribute(indices, 1));
+      const { shade } = items[0]!;
+      if (shade) entry.shade = shadeOf(entry.geometry, shade);
+      entry.geometry.userData["shade"] = shade && entry.shade;
       list[slot] = entry;
     }
     entry.used = this.frame;
@@ -144,8 +147,18 @@ export class BodyDraws {
       entry.poses.needsUpdate = true;
     }
     entry.geometry.instanceCount = items.length;
+    if (entry.shade) entry.shade.instanceCount = items.length;
     return entry.geometry;
   }
+}
+
+// The lighter model that casts a shape's shadows stands on the very same instances and goes with them.
+function shadeOf(geometry: InstancedBufferGeometry, vertices: Vertices): InstancedBufferGeometry {
+  const shade = new InstancedBufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) if (name.startsWith("item")) shade.setAttribute(name, attribute);
+  shade.setAttribute("position", new InterleavedBufferAttribute(new InterleavedBuffer(vertices, 6), 3, 0));
+  geometry.addEventListener("dispose", () => { shade.dispose(); });
+  return shade;
 }
 
 // A model with smooth normals (a close-up body) carries them as a third attribute and flags its instances to use them;

@@ -4,6 +4,7 @@
 import { loadModelFile } from "#body-models";
 import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
+import { isParkedBikeModel, parkedBikeMesh, parkedBikeSize } from "./parked-bike-models.ts";
 import { quayPropMesh, quayPropSize } from "./quay-prop-models.ts";
 
 export type StreetLod = "far" | "mid" | "near";
@@ -124,6 +125,7 @@ const ownModel = (slug: string): string | undefined => slug === "street-bollard"
 
 /** Nominal [length, width, height] in metres recorded in the pack's extras, if loaded. */
 export function amsterdamStreetSize(slug: string): readonly [number, number, number] | undefined {
+  if (isParkedBikeModel(slug)) return parkedBikeSize(slug);
   const own = ownModel(slug);
   if (own) return quayPropSize(own);
   const pack = packs.get("near") ?? packs.get("mid") ?? packs.get("far");
@@ -133,6 +135,7 @@ export function amsterdamStreetSize(slug: string): readonly [number, number, num
 
 /** Returns cached six-float vertices for `slug` at `lod` (falling back to any loaded lod), or undefined before load. */
 export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): Float32Array | undefined {
+  if (isParkedBikeModel(slug)) return parkedBikeMesh(slug, lod);
   const own = ownModel(slug);
   if (own) return quayPropMesh(own, lod);
   // The coarsest lantern has no post and hardly a lamp: far away stands the middle one with a wider post.

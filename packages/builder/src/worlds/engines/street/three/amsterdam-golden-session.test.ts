@@ -50,8 +50,13 @@ const GOLDEN: Golden = {
   // Multi-mode opening transfers, planner latency shift, and 8h return give-up on inbound visitors drop stranded
   // overnight Dam Square cohorts to zero (425 cohorts, 2,992,893 bytes); #170 keeps waiting transit riders on their
   // way (448 cohorts, 3,037,805 bytes) and #174 adds all-day street traffic metadata (+1,398 bytes, 3,039,203 bytes).
-  sessionBytes: 3039203,
-  session: "68ef265c6a2c41e8",
+  // Re-homing portal-starting cyclists onto compact rack-to-rack all-day round-trip waves trims stranded portal
+  // anchors (-174,776 bytes, 2,864,427 bytes), and kerb parking places, street half-widths and bus line metadata
+  // (#190) bring the session to 2,909,332 bytes while keeping roadSections, signals, nav.links and nav.openings intact.
+  // Riders under way at the opening ride on from racks along their trip (-88 bytes).
+  // Changes from main since then, last the moved bus stops and waiting places of #216 (+13 bytes in all).
+  sessionBytes: 2909257,
+  session: "252a0fdbac455d5b",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {

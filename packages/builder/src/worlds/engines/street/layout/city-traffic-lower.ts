@@ -286,7 +286,7 @@ export function installCityRoadTraffic(
   for (const tp of plan.taxiRanks) if (registerTrafficPlace(tp) !== undefined) rankIds.push(tp.id);
   if (!parkingIds.length) return false;
   const doors = [...placeCoords, ...[...streets?.city.buildings?.values() ?? []].flatMap(({ entrance: at }): Point2[] => at && at.length > 2 ? [[at[0]!, at[2]!]] : [])];
-  // A run saved before the kerb places and street widths keeps the input it was recorded with.
+  // A run saved before kerb places, street widths and all-day cycle waves keeps its original input.
   if (legacy) delete session.trafficRoad.halves;
   else {
     const places = Object.values(session.trafficPlaces);
@@ -294,7 +294,6 @@ export function installCityRoadTraffic(
     const kerbside = kerbSpots(map, stopObstacles, routes, doors, residentScale, places, busPaths);
     places.forEach((place, i) => { session.trafficPlaces![place.id] = { ...place, spots: kerbside[i]! }; });
   }
-
   // 7. Declare Simfile 0.2 movement_profiles, access sets, policies and demand.
   const speedScale = worldUnitsPerMeter(residentScale);
   const presetWalk = typeof world.movement?.walk_speed === "number" ? world.movement.walk_speed : undefined;
@@ -391,6 +390,7 @@ export function installCityRoadTraffic(
     world, map, cycling: city.definition.traffic?.cycling, vehicles, driveSide: plan.profile.driveSide,
     signals: plan.signals.map((sig) => ({ ...sig, node: roadOffset + sig.node })), walkNodes: walkAttachNodes,
     speedScale, residentScale, addLink: (from, to, options) => addLink(nav.links!, linked, from, to, options),
+    ...(legacy && { legacyOpening: true }),
   });
   if (cycle) session.trafficCycle = cycle;
   tagBoundaryWalkLinks(nav, homeCurbNodes);

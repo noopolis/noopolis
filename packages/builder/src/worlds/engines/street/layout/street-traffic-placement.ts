@@ -14,7 +14,7 @@ import { readBusLines, type BusLine } from "./street-bus-lines.ts";
 import { prepareRoadTransit, type RoadTrafficPose } from "./street-bus-traffic.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import {
-  buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
+  buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, roomToTurn, signalControlledDistance, signalPhaseAt, turnedPast, visibleFlowVehicles,
   type FlowWarmUp, type RoadSignalPhase, type ThroughDrive, type ViewRoadRoute,
 } from "./street-traffic-routes.ts";
 
@@ -258,11 +258,13 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   view: ViewRoadTraffic,
   base: readonly T[],
   snapshot: RoadTrafficSnapshot,
-  bounds: readonly [number, number, number, number],
+  seen: readonly [number, number, number, number],
   renderTick: number,
   scale: number,
   architecture: string,
 ): (T | RoadTrafficPose)[] {
+  // Default and Pixel keep the exact view: their pictures stay as they are.
+  const widens = Boolean(snapshot.library && snapshot.drivers && turnedPast(snapshot.drivers, renderTick, seen)), bounds = widens ? roomToTurn(seen) : seen;
   const recordedByMode: Record<string, number> = { car: 0, van: 0, taxi: 0 };
   for (const p of base) {
     if (p.parked || p.offstage || !p.mode) continue;
@@ -298,7 +300,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const transit = prepareRoadTransit(base, drivers, view.driveSide, renderTick, snapshot.sessionTick ?? renderTick, pace, snapshot.tickSeconds ?? 1, scale, reset, view.busRoomAt, view.busLines);
     const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
-      jumped: snapshot.jumped || modeChanged, room: view.roomAt,
+      jumped: snapshot.jumped || modeChanged, widens: widens && !reset, room: view.roomAt,
       block: (includeStatic, includeMoving, roadTick, fresh) => {
         if (includeStatic) {
           for (let i = 0; i < parked.length; i++) {
@@ -313,20 +315,21 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, true, true, spd);
           }
         }
-        transit.step(roadTick, fresh, includeMoving, drivers);
-        if (includeMoving && snapshot.cycleLinks) {
+        if ((includeMoving || includeStatic) && snapshot.cycleLinks) {
           const stepClock = (SIM_STEP / pace) * clockScale;
           const clock = baseClock - ((renderTick - roadTick) / pace) * clockScale;
           const half = Math.min(18, 4.2 * CROWD_CLOCK_SECONDS * Math.abs(stepClock)) * worldUnitsPerMeter(cycleScale) * .6;
           const bnds: [number, number, number, number] = [bx0 - 16, bx1 + 16, bz0 - 16, bz1 + 16];
-          const samples = Math.abs(stepClock) > .2 ? [[clock, -1], [clock - stepClock * .5, 0], [clock - stepClock, 1]] as const : [[clock, -1], [clock - stepClock, 1]] as const;
+          const samples = !includeMoving ? [[clock, 0]] as const : Math.abs(stepClock) > .2 ? [[clock, -1], [clock - stepClock * .5, 0], [clock - stepClock, 1]] as const : [[clock, -1], [clock - stepClock, 1]] as const;
           for (const [atClock, dir] of samples) {
             placeRiders({ rows: snapshot.cycleLinks, bounds: bnds, clock: atClock, residentScale: cycleScale, y: ROAD_Y, library, maxTotal: 20000 }, (at, moving) => {
+              if (!includeMoving && moving) return;
               const h = at[3]!, ex = moving ? half : 0;
-              drivers.block(at[0]! + Math.cos(h) * ex * .5 * dir, at[2]! + Math.sin(h) * ex * .5 * dir, h, 2.05 * dm + ex, 1.0 * dm, true);
+              drivers.block(at[0]! + Math.cos(h) * ex * .5 * dir, at[2]! + Math.sin(h) * ex * .5 * dir, h, 2.05 * dm + ex, 1.0 * dm, true, !includeMoving);
             });
           }
         }
+        transit.step(roadTick, fresh, includeMoving, drivers, widens && !reset);
       },
     };
     flows = visibleFlowVehicles(

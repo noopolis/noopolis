@@ -4,14 +4,15 @@ import { loadModelFile } from "#body-models";
 import { MODEL_PER_METRE as scale } from "../../layout/index.ts";
 import { cityMesh, type CityMesh } from "../city-mesh.ts";
 import { attachVehicleWheels } from "../traffic-rig.ts";
+import { farCrate, farRoadster, smallRoadster } from "./roadster-far.ts";
 
 const path = "vehicles/roadster";
 
 export interface Roadster {
   frame: CityMesh;
   crate: CityMesh;
-  cranks: CityMesh;
-  pedals: readonly CityMesh[];
+  /** The far one turns nothing: its cranks stand in the frame. */
+  turning?: { readonly cranks: CityMesh; readonly pedals: readonly CityMesh[] };
 }
 
 type Piece = Mesh & { material: MeshStandardMaterial };
@@ -86,7 +87,7 @@ function assemble(parts: Piece[], origin: Vector3, unit: number, drop?: number):
   return mesh;
 }
 
-function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMesh): (height: number) => Roadster {
+function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMesh, light: (drop: number) => CityMesh): (height: number) => Roadster {
   const origin = (key: string) => scene.getObjectByName(key)!.getWorldPosition(new Vector3());
   const wheels = ["wheel_front", "wheel_rear"].map(key => {
     const centre = origin(key), mesh = assemble(groups.get(key)!, centre, scale);
@@ -99,15 +100,23 @@ function buildLevel(scene: Object3D, groups: Map<string, Piece[]>, crate: CityMe
     pivot.z += side ? .15 : -.15;
     return assemble(groups.get(key)!, pivot, 1);
   });
+  // The shadow of the whole is the light one's.
+  for (const part of [...wheels.map(({ mesh }) => mesh), cranks, ...pedals]) part.shade = null;
+  return sized((drop) => {
+    const frame = assemble(groups.get("frame")!, new Vector3(), scale, drop);
+    frame.shade = light(drop);
+    attachVehicleWheels(frame, wheels);
+    return { frame, crate, turning: { cranks, pedals } };
+  });
+}
+
+/** One bike for each of the three frame heights the riders take. */
+function sized(build: (drop: number) => Roadster): (height: number) => Roadster {
   const sizes = new Map<number, Roadster>();
   return height => {
     const size = height > 1 ? .74 : height > .936 ? .67 : .658;
     let bike = sizes.get(size);
-    if (!bike) {
-      const frame = assemble(groups.get("frame")!, new Vector3(), scale, (.74 - size) / scale);
-      attachVehicleWheels(frame, wheels);
-      sizes.set(size, bike = { frame, crate, cranks, pedals });
-    }
+    if (!bike) sizes.set(size, bike = build((.74 - size) / scale));
     return bike;
   };
 }
@@ -133,6 +142,14 @@ export async function loadRoadster(): Promise<(height: number, level?: number) =
     groups[level]!.get(node?.name ?? "frame")!.push(child as Piece);
   });
   const crate = assemble(groups[0]!.get("crate")!, new Vector3(), scale);
-  const levels = groups.map(group => buildLevel(scene, group, crate));
+  const lights = new Map<number, CityMesh>(), light = (drop: number): CityMesh => {
+    const known = lights.get(drop) ?? farRoadster(p => fit(p, drop));
+    lights.set(drop, known);
+    return known;
+  };
+  crate.shade = farCrate();
+  const far = sized(drop => ({ frame: light(drop), crate: crate.shade! }));
+  const small = sized(drop => ({ frame: smallRoadster(p => fit(p, drop)), crate: crate.shade! }));
+  const levels = [...groups.map(group => buildLevel(scene, group, crate, light)), far, small];
   return (height, level = 0) => levels[level]!(height);
 }

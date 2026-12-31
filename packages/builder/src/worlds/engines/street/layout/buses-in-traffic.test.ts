@@ -4,9 +4,11 @@ import { CITY_UNIT, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { frameTransition, prepareSession } from "../../../../simulation/live/index.ts";
 import type { ThroughFlow } from "../../../core/index.ts";
-import { PEOPLE_SCALE, ROAD_Y } from "./city-map-levels.ts";
+import { PEOPLE_SCALE, RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { boxOverlap } from "./street-box-overlap.ts";
+import { placeRiders } from "./street-cycle-riders.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
+import { crowdClock } from "./street-walk-pace.ts";
 
 const everywhere = [-1e6, 1e6, -1e6, 1e6] as const;
 const scale = PEOPLE_SCALE, dm = 1 / CITY_UNIT;
@@ -250,4 +252,41 @@ it("bus reversing 180 degrees at a terminus stays on its road axis without clipp
     }
   }
   assert.equal(worst, 0, `reversing bus clipped adjacent car by ${worst.toFixed(2)} m`);
+});
+
+it("bus yields to cyclists on its street and cars keep clear of queued cyclists after a jump", () => {
+  const laneZ = 0.56 * scale;
+  const view = buildSessionRoadTraffic({
+    signals: [redLight] as never,
+    road: { nodes: straightNodes.join(","), links: straightLinks.join(","), signalNodes: { 5: 0 } },
+  })!;
+  // Queued cyclists held behind the red light on the same lane as both the bus and the cars.
+  const cycleLinks = [200, laneZ, 250, laneZ, 6, 0, 1, 0, 0];
+  const samplers = busFrames("line-bus/cyc", 210, 35, laneZ, 0, 2);
+  const clock = roadClock(), flow = flowAt(0, 24);
+  let worstBusBike = 0, worstCarBike = 0, sawRiders = 0;
+  for (let j = 0; j < 180; j++) {
+    const t = (j === 0 ? 10 : 10 + j / 30 / 15);
+    const seg = Math.min(samplers.length - 1, Math.floor(j / 450));
+    const drawn = samplers[seg]!((j % 450) / 450).vehicles![0]!;
+    const bus: RoadTrafficPose = { ...drawn, at: drawn.at!.slice(0, 3), heading: drawn.at![3]!, scale };
+    const cClock = crowdClock(t, 15);
+    const road = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow }, cycleLinks });
+    const poses = appendRoadTrafficPoses(view, [bus], {
+      seed: "bus-bike-jump", cycleClock: cClock, residentScale: RESIDENT_SCALE, library: true, ...road,
+    }, everywhere, road.tick, scale, "city");
+    const outBus = poses.find((p) => p.id === "line-bus/cyc")!;
+    placeRiders({ rows: cycleLinks, bounds: everywhere, clock: cClock, residentScale: RESIDENT_SCALE, y: ROAD_Y, library: true, maxTotal: 200 }, (at) => {
+      sawRiders++;
+      const rider: RoadTrafficPose = { at: [at[0]!, at[1]!, at[2]!], heading: at[3]! };
+      worstBusBike = Math.max(worstBusBike, overlapM(outBus, 12, 2.55, rider, 1.75, 0.56));
+      for (const car of poses) {
+        if (!car.id?.startsWith("flow/") || ((car as { alpha?: number }).alpha ?? 1) < 1) continue;
+        worstCarBike = Math.max(worstCarBike, overlapM(car, 4.7, 1.83, rider, 1.75, 0.56));
+      }
+    });
+  }
+  assert.ok(sawRiders > 0, "expected placed cyclists on the link");
+  assert.ok(worstBusBike <= 0.05, `bus overlapped cyclist by ${(worstBusBike * 100).toFixed(1)} cm`);
+  assert.ok(worstCarBike <= 0.05, `car overlapped queued cyclist after jump by ${(worstCarBike * 100).toFixed(1)} cm`);
 });

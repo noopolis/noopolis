@@ -212,7 +212,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     if (alpha >= 1 && !shadeless) {
       for (const part of parts) casters.push({ geometry: part, instanced: false });
-      if (castTraffic) for (const part of instanced) if (!part.userData["cabin"]) casters.push({ geometry: part, instanced: true });
+      if (castTraffic) for (const part of instanced) if (!part.userData["cabin"] && part.userData["shade"] !== null) casters.push({ geometry: (part.userData["shade"] as BufferGeometry | undefined) ?? part, instanced: true });
     }
   }
   return {
