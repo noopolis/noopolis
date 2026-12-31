@@ -175,6 +175,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
         + (r.request?.firstReturnSec != null ? " · return phrase +" + r.request.firstReturnSec + "s" : "")
         + (r.request?.firstOfferSec != null ? " · offer +" + r.request.firstOfferSec + "s" : ""));
     }),
+    ...audit.actions.immediateRetries.rows.map(r => pair(r, r.agent + " · " + (r.kind === "open offer" ? "already offered · retry refused" : "same balance checked again")
+      + " · one recorded time · events " + r.first + " and " + r.next)),
     ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"
       + (r.surfaces.length > 1 ? " · " + r.surfaces.length + " named surfaces" : "")
       + (r.sameObject ? " · same object picked up and put down" : ""))),

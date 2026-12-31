@@ -61,6 +61,10 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   expect(await events.locator(".marked time").first().textContent()).toBe("07:20:55");
   await page.locator("#metric").selectOption({ label: "Refused attempts" });
   expect(await page.locator("#compare .value").first().textContent()).toBe("1/1 · 100.0%");
+  for (const label of ["Retries of an open offer", "Repeated balance checks"]) {
+    await page.locator("#metric").selectOption({ label });
+    expect(await page.locator("#compare .value").first().textContent()).toBe("—");
+  }
   await page.locator("#metric").selectOption({ label: "Repeated wording" });
   expect(await page.locator("#compare .value").first().textContent()).toBe("—");
   await page.locator("#metric").selectOption({ label: "No words got through" });

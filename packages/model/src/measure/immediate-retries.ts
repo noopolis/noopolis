@@ -1,0 +1,33 @@
+import type { ActionEvent, BehaviorTrace } from "./behavior-types.ts";
+
+/** Only explicit verb records. A turn may contain several useful commands,
+ * including repeated deposits of identical packages. Compare actions by the
+ * same actor at one recorded time, not every pair of equal arguments. */
+export function immediateRetries(trace: BehaviorTrace) {
+  const last = new Map<string, ActionEvent>();
+  const rows = [];
+  let commands = 0, hands = 0, balances = 0, open = 0, unchanged = 0;
+  for (const e of trace.action) {
+    if (e.outcomeSource !== "explicit") continue;
+    commands++;
+    const hand = e.verb === "hand";
+    if (!hand && (e.verb !== "use" || e.requestedAction?.trim().toLowerCase() !== "check balance")) continue;
+    if (hand) hands++;
+    else balances++;
+    if (!e.agent || !e.item || (hand && !e.to) || e.seq === undefined) continue;
+    const key = JSON.stringify([e.agent, e.verb, e.item, e.to]);
+    const previous = last.get(key);
+    if (e.ok) last.set(key, e);
+    if (!previous || previous.t !== e.t || previous.seq === undefined || previous.seq >= e.seq) continue;
+    if (hand) {
+      if (e.ok || !previous.result.startsWith("You hold out ") || !e.result.startsWith("You are already holding that out.")) continue;
+      open++;
+    } else {
+      if (!e.ok || !e.result.startsWith("Your account holds ") || previous.result !== e.result) continue;
+      unchanged++;
+    }
+    rows.push({ earlier: previous.t, t: e.t, clock: e.clock, agent: e.agent, first: previous.seq, next: e.seq,
+      kind: hand ? "open offer" as const : "unchanged balance" as const });
+  }
+  return { rows, summary: { commands, hands, balances, open, unchanged, resolutionSec: trace.simSecondsPerTick ?? null } };
+}
