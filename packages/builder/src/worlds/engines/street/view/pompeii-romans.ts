@@ -3,5 +3,6 @@
 import { guest } from "../../../shared/three/index.ts";
 import { isPlayer, plays } from "../three/stage-actors.ts";
 
-guest.plays = (f) => { if (isPlayer(f.id)) plays(f, performance.now() / 1000); };
+/** From now on the players of the theatre wear their costume and mask. */
+export const dressPlayers = (): void => { guest.plays = (f) => { if (isPlayer(f.id)) plays(f, performance.now() / 1000); }; };
 export { seatAmphitheatre } from "./amphitheatre-romans.ts";

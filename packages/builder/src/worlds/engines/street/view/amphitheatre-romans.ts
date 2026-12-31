@@ -4,7 +4,7 @@
 import { periodCrowdOutfit } from "@noopolis/model";
 import { renderLook } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import { headsFor, looksFor, romanOf, romansIn, ROMAN_SEAT, seatRomans, TINTS, type Figure, type House, type RomanLook, type TrafficItem } from "../../../shared/three/index.ts";
+import { headsFor, loadedPeople, looksFor, romanOf, romansIn, ROMAN_SEAT, seatRomans, TINTS, type Figure, type House, type RomanLook, type TrafficItem } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
@@ -26,11 +26,17 @@ const TOGA = .25;
 /** Fewer full figures than in the Colosseum: beside the painted stone of these stands the picture stays the same, and a frame is a fifth shorter. */
 const MOST = [160, 700] as const;
 
+/** From how many pixels on a guest is worth the file of the Romans: from farther up nothing is fetched. */
+const ASK_PX = 3;
+/** How tall the nearest guest stands in the picture, pixels. */
+const tall = ({ perspective: p, scale }: SceneCamera, [x, z, r]: VenueShellOf): number => 1.75 / M * (p ? p.focal / Math.max(1, Math.hypot(Math.max(0, Math.hypot(p.eye[0]! - x, p.eye[2]! - z) - r), p.eye[1]!)) : scale);
+
 interface Seated {
   readonly house: House; readonly blocks: readonly SeatBlock[]; readonly there: Uint8Array; readonly calm: Uint8Array;
   /** The number of a seat in the house. */
   readonly place: Int32Array;
 }
+const { shell } = AMPHITHEATRE_CROWD;
 const houses = new WeakMap<MapBuilding, Seated>();
 
 const partOf = (id: string): Part => id.includes(".horn.") ? "horn" : id.includes(".umpire.") ? "umpire" : id.split(".")[3]!.startsWith("1") ? "murmillo" : "thraex";
@@ -60,8 +66,8 @@ function seatedOf(map: CityMap, b: MapBuilding): Seated {
 /** Hands the house of this minute to the picture; undefined while the old figures have to be drawn. `again` draws once more. */
 export function seatAmphitheatre(map: CityMap, minute: number, camera: SceneCamera, hides: (shell: VenueShellOf) => Hidden, again: () => void): DrawnStands | undefined {
   const b = renderLook() === "detailed" ? venueBuilding(map, AMPHITHEATRE) : undefined, hours = showHours();
-  if (!b || !hours || minute < hours.open - 10 || minute > hours.end + 15 || !romansIn(again)) return undefined;
-  const { house, blocks, there, calm, place } = seatedOf(map, b), hidden = hides(AMPHITHEATRE_CROWD.shell(map, b)), items: TrafficItem[] = [], walkers: Figure[] = [];
+  if (!b || !hours || minute < hours.open - 10 || minute > hours.end + 15 || !loadedPeople(true) && tall(camera, shell(map, b)) < ASK_PX || !romansIn(again)) return undefined;
+  const { house, blocks, there, calm, place } = seatedOf(map, b), hidden = hides(shell(map, b)), items: TrafficItem[] = [], walkers: Figure[] = [];
   const seen = blocks.flatMap((block, i) => inView(camera, block) && !block.corners.every(([x, y, z]) => hidden(x, y, z)) ? [i] : []);
   const walk = (person: Spectator): void => {
     const { index, at: [x, y, z], heading, stride, sells } = person, id = sells ? `amphitheatre.seller.${index}` : `amphitheatre.guest.${index}`, looks = looksFor(id, "tunica-poor")!;

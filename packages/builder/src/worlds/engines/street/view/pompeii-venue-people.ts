@@ -7,7 +7,7 @@ let romans: Romans | undefined, asked = false;
 /** The guests of the amphitheatre in their dressed bodies; undefined in a plain look, and until their code and files are in. */
 export const seatAmphitheatre: Romans["seatAmphitheatre"] = (map, minute, camera, hides, again) => {
   if (renderLook() !== "detailed") return undefined;
-  if (!romans && !asked) { asked = true; void import("./pompeii-romans.ts").then((code) => { romans = code; again(); }, () => { asked = false; }); }
+  if (!romans && !asked) { asked = true; void import("./pompeii-romans.ts").then((code) => { code.dressPlayers(); romans = code; again(); }, () => { asked = false; }); }
   return romans?.seatAmphitheatre(map, minute, camera, hides, again);
 };
 export { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
