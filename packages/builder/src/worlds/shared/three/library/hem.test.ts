@@ -51,6 +51,10 @@ describe("the cut edges of the clothes", () => {
       const skin = stands.map((_, i) => i).filter((i) => near(i) && stands[i]![1]! > 1.36 && stands[i]![1]! < mid[1]! && root(point[i]!) !== cloth);
       expect(edge.length, `roman-toga-${n}`).toBeGreaterThan(30); expect(skin.length).toBeGreaterThan(10);
       expect(Math.max(...skin.map(far)), `roman-toga-${n}: skin outside the cloth`).toBeLessThan(Math.max(...edge.map(far)) + .015);
+      // Just over the edge of the cloth the neck reaches it all round.
+      const turn = (i: number): number => Math.atan2(stands[i]![0]! - mid[0]!, stands[i]![2]! - mid[2]!), cut = (i: number): number => edge.reduce((best, j) => Math.abs(turn(j) - turn(i)) < Math.abs(turn(best) - turn(i)) ? j : best);
+      const band = stands.map((_, i) => i).filter((i) => near(i) && root(point[i]!) !== cloth && far(i) > .03 && stands[i]![1]! - stands[cut(i)]![1]! > .002 && stands[i]![1]! - stands[cut(i)]![1]! < .02);
+      expect(Math.max(0, ...band.map((i) => far(cut(i)) - far(i))), `roman-toga-${n}: a notch between the neck and the cloth`).toBeLessThan(.01);
     }
   });
 });
