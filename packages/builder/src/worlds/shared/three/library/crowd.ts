@@ -101,7 +101,7 @@ export class LibraryCrowd {
       geometry.setDrawRange(0, 6);
     }
     this.spotMaterials = [0, 1, 2].map((foot) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: spotVertex(foot === 2), fragmentShader: spotFragment, side: DoubleSide,
-      uniforms: { eyeDepth: city["eyeDepth"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
+      uniforms: { eyeDepth: city["eyeDepth"]!, sunLightMatrix: city["sunLightMatrix"]!, sunShadowMap: city["sunShadowMap"]!, sunShadowParams: city["sunShadowParams"]!, sunGrade: city["sunGrade"]!, sunEvening: city["sunEvening"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
     this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
     this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near ?? (phone ? PHONE_NEAR : undefined)); this.seenOnly = !!near?.[2];

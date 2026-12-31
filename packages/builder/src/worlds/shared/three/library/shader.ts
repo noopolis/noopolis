@@ -1,5 +1,6 @@
 // Draws library people of every size with one light, so nobody changes when a body size does. The far sizes have no
 // vertex attributes: corners and bones are read from two whole-number textures by the number of the corner.
+import { EVENING_SHADE } from "../../layout/index.ts";
 import { eyeDepth, eyeDepthUniform } from "../eye-depth.ts";
 import { lightChunk } from "../light-chunks.ts";
 import { personLightChunk } from "../person-light-chunks.ts";
@@ -146,6 +147,7 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
     // Keep the sky and bounced light on both sides of the shadow edge. Swapping to a
     // different tone curve in shade can make the face darker as it comes into sunlight.
     vec3 diffuse=ink*(sunAmbient*(.89+.16*up)+sunColor*(.37*ndl));
+    if(sunEvening.w>0.)diffuse+=ink*sunAmbient*(sunEvening.xyz-1.)*(sun*(.89+.16*up));
     vec3 shade=diffuse-ink*sunColor*(.20*ndl);
     c=mix(c,shade,mask*sunGrade.x*(1.-night));
     c=mix(c,diffuse+shine,mask*sun);
@@ -203,6 +205,15 @@ ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.
 export const spotVertex = (whole: boolean): string => `${poseChunk}
 in vec2 corner;
 uniform mat4 projectionMatrix; uniform float spotFoot;
+uniform highp mat4 sunLightMatrix; uniform highp sampler2D sunShadowMap; uniform highp vec4 sunShadowParams; uniform vec4 sunGrade; uniform vec4 sunEvening;
+// In evening shade no cast shadow holds a body to the ground, so its spot grows. The place above the head tells sun from shade.
+float shadeOfEvening(){
+  if(sunEvening.w<=0.)return 0.;
+  vec3 c=(sunLightMatrix*vec4(personAt.xyz+vec3(0.,2.1*personAt.w*personTurn.w,0.),1.)).xyz*.5+.5;
+  bool mapped=sunShadowParams.x>.5&&all(greaterThan(c,vec3(.002)))&&all(lessThan(c,vec3(.998)));
+  float lit=mapped&&c.z-sunShadowParams.w*2.>textureLod(sunShadowMap,c.xy,0.).r ? 0. : 1.;
+  return sunEvening.w*(1.-lit*sunGrade.x);
+}
 ${eyeDepthUniform}
 out vec2 vAt; out float vDark;
 void main(){
@@ -210,6 +221,7 @@ ${whole ? `  vec3 foot=vec3(0.,.03,.02); vec2 reach=vec2(.30,.26); vDark=.65;` :
   vec3 foot=spotFoot<.5 ? L : R; float far=smoothstep(1.02,1.6,personTurn.w);
   foot=mix(foot,vec3(0.,.03,.02),far);
   vec2 reach=mix(vec2(.13,.21),vec2(.30,.26),far); vDark=(1.-smoothstep(.03,.16,foot.y))*mix(.5,.36+.1*(1.-spotFoot),far);`}
+  float shade=shadeOfEvening(); reach*=1.+${EVENING_SHADE.spot[0].toFixed(2)}*shade; vDark=min(.85,vDark*(1.+${EVENING_SHADE.spot[1].toFixed(2)}*shade));
   vec3 at=vec3(foot.x+corner.x*reach.x,0.,foot.z+corner.y*reach.y); stretched(at);
   vec3 P=personAt.xyz+placed(at)*personAt.w*personTurn.w; P.y+=.006;
   vAt=corner;

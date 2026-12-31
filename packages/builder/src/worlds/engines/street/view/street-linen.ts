@@ -1,6 +1,6 @@
 import { simulationSource, type SimWorld, type Society } from "@noopolis/model";
 import { parse } from "yaml";
-import type { NormalizedLiveFrame } from "../../../core/index.ts";
+import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
 import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
@@ -65,8 +65,9 @@ export function streetLinen(project: Society, schedule: Schedule) {
     if (previous !== beds || day !== previousDay) planFloor(beds, day);
     if (!plans.length) { delete cut.flat; return; }
     const fixtures = cut.inside?.fixtures ?? [];
-    near = nearHome(cut, camera, lockdown, near);
-    const preload = near || preloadHome(cut, camera, lockdown);
+    const residents = realHome(project, cut.id);
+    near = nearHome(cut, camera, lockdown || residents, near);
+    const preload = near || preloadHome(cut, camera, lockdown || residents);
     const present = (bed: PlacedBed) => !interior || interior.some(p => p.id === bed.id);
     const states = plans.map(plan => {
       const state = linenAt(plan, minute);
@@ -80,8 +81,8 @@ export function streetLinen(project: Society, schedule: Schedule) {
       if (keeper !== plan.keeper) state.plan = { ...plan, keeper };
       return state;
     });
-    cut.flat = { beds: states, fixtures, near, preload, lockdown, floor: cut.inside, eye: camera.perspective?.eye };
-    if (lockdown && near) {
+    cut.flat = { beds: states, fixtures, near, preload, lockdown, ...(residents && { residents: true }), floor: cut.inside, eye: camera.perspective?.eye };
+    if ((lockdown || residents) && near) {
       const night = new Set<string>();
       for (const [id, home] of homes) if (minute < wake(schedule, home, id) + 6) night.add(id);
       cut.flat.pyjamas = night;

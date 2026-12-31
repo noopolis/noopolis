@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { readDesign, validateSociety, writeDesign } from "@noopolis/model";
 import { projectFromTemplate, registryDocument, registryTemplate } from "../../../../simulation/catalog/index.ts";
-import { setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { realHome, setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { streetLive } from "./street-live.ts";
@@ -196,6 +196,41 @@ test("a project started from the couple card activates detailed flat mode by ass
     const almagroCut: StreetCut = { layers: [], inside: { index: almagroHome.floor!, beds: almagroBeds, fixtures: almagroFixtures } };
     streetLinen(otherCity, almagroSchedule).open(almagroCut, eyeCamera(almagroBeds[0]!.at, 0, .45, 54, 640, 480), frame);
     assert.equal(almagroCut.flat?.lockdown, false);
+  } finally {
+    setRenderLook("current");
+  }
+});
+
+test("Berlin pilot homes activate residents mode by building id and layout, never by project id or display name", async () => {
+  const fromCard = projectFromTemplate(registryTemplate("society/berlin"), "Berlin");
+  const renamed = readDesign(writeDesign({ ...fromCard, id: "renamed-berlin-99", name: "Another Name" }));
+  assert.equal(realHome(fromCard, "home-becker"), true);
+  assert.equal(realHome(renamed, "home-hoffmann"), true);
+  assert.equal(realHome(renamed, "home-yilmaz"), true);
+  assert.equal(realHome(fromCard, "home-meyer"), false);
+  assert.equal(realHome({ ...fromCard, worldLayout: "amsterdam" }, "home-becker"), false);
+  await loadStreetData(renamed);
+  const city = streetContext(renamed)()!.city;
+  const schedule = streetLocator(city, renamed, streetNavigation(city, renamed).resolve);
+  const frame = { localMinute: 180, tickSeconds: 60, renderTick: 5 } as NormalizedLiveFrame;
+  try {
+    for (const homeId of ["home-becker", "home-hoffmann", "home-yilmaz"] as const) {
+      const home = city.places.get(homeId)!;
+      const { beds, fixtures } = floorInWorld(home.building, home.floor!);
+      const cut: StreetCut = { id: home.building.id, amount: 1, layers: [], inside: { index: home.floor!, beds, fixtures } };
+      const nearBed = eyeCamera(beds[0]!.at, 0, .45, 54, 640, 480);
+      setRenderLook("detailed");
+      streetLinen(renamed, schedule).open(cut, nearBed, frame);
+      assert.equal(cut.flat?.residents, true, `${homeId}: residents mode on in Detailed`);
+      assert.equal(cut.flat?.lockdown, false, `${homeId}: not Almagro lockdown`);
+      assert.equal(cut.flat?.near, true, `${homeId}: near in Detailed`);
+      assert.ok((cut.flat?.pyjamas?.size ?? 0) > 0, `${homeId}: sleeping residents wear night clothes`);
+      for (const look of ["current", "pixel"] as const) {
+        setRenderLook(look);
+        streetLinen(renamed, schedule).open(cut, nearBed, frame);
+        assert.equal(cut.flat?.near, false, `${homeId}: stays off in ${look}`);
+      }
+    }
   } finally {
     setRenderLook("current");
   }

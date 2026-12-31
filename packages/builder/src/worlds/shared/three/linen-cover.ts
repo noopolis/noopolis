@@ -35,6 +35,7 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
   const loaded = sorted.some(p => p.fold < 1);
   const breath = Math.sin(seconds * .92), metre = left.metre ?? 1;
   const shared = fitted && sorted.length === 2 && loaded;
+  const soloSide = sorted.length === 1 && Math.abs(left.x) > .05 && loaded;
   for (let i = 0, k = 0; i <= cols; i++) {
     const u = 2 * i / cols - 1, across = Math.abs(u);
     let a = sorted[0]!, b = sorted[sorted.length - 1]!, blend = sorted.length === 1 ? 0 : smooth(-.35, .35, u);
@@ -92,12 +93,15 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       // The unsupported outer edge hangs beyond the last point of contact.
       const outer = Math.max(left.x, right.x) - Math.min(left.x, right.x);
       const overhang = shared ? smooth(.16, .43, centre - outer * .5) * (1 - fold) : 0;
+      const soloEmpty = soloSide
+        ? smooth(.30 * left.scale, .50 * left.scale, (left.x - x) * left.side + Math.min(0, left.roll * left.side) * .14) * (1 - fold)
+        : 0;
       const breathing = .005 * metre * rib * (1 - smooth(.48, .73, along));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
       const back = .119 * smooth(fitted ? 1.777 : 1.746, 1.865, z);
       const cuff = j === 0 ? -.013 : j < 6 ? .018 : j === 6 ? .008 : j === 7 ? -.005 : .002;
-      let y = .025 + envelope * (1 - .966 * dip) * (1 - .945 * overhang) + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
+      let y = .025 + envelope * (1 - .966 * dip) * (1 - .945 * overhang) * (1 - .95 * soloEmpty) + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
       y += clear * .062 * (1 - t);
       y += (draw * .11 * (1 - t) + .126 * Math.sin(fold * Math.PI)) * (.34 + .66 * reach);
       y *= metre;
