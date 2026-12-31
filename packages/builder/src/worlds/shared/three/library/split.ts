@@ -5,7 +5,6 @@
 import type { OutfitId } from "@noopolis/model";
 import { MODEL_PER_METRE, robotSeatHeight, type SceneCamera } from "../../layout/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
-import type { TrafficItem } from "../scene-input.ts";
 import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
@@ -48,7 +47,7 @@ const rides: Readonly<Record<string, Ride>> = { omafiets: "ride", "racer-bike": 
 /** World units a metre where bodies draw at `scale`. */
 export const unitOfBodies = (scale: number): number => scale * MODEL_PER_METRE;
 /** Whether a body in the picture is near enough to be worth the file of the bodies: in an old city, tall enough to be seen. */
-export function somebodyNear(all: readonly TrafficItem[] | undefined, camera: SceneCamera, { unit, romans }: { readonly unit: number; readonly romans?: boolean }): boolean {
+export function somebodyNear(all: readonly BodyTraffic[] | undefined, camera: SceneCamera, { unit, romans }: { readonly unit: number; readonly romans?: boolean }): boolean {
   const eye = camera.perspective?.eye;
   return !!all?.some(({ body, riders, at }) => {
     if (!body && !riders?.length) return false;
