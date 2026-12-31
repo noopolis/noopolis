@@ -56,6 +56,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
   dressing?: StreetDressing,
   preResolvedReal?: RealTransitPlacement,
   prePlacedLegacy?: Readonly<Record<string, PlacedStop>>,
+  oldStops = false,
 ): WorkSteps<C> {
   const source = authoredPublicServices(project), selected = readPublicTransport(project);
   const scheme = effectivePublicTransport(project), network = city.streetPaths;
@@ -70,7 +71,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
     if (network) { city.streetRouter = createStreetRouter(city); yield; }
     const scale = city.residentScale ?? 1;
     const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-    const placedReal = preResolvedReal ?? (map ? yield* resolveRealTransitStopsInSteps(map, realNetwork, scale) : undefined);
+    const placedReal = preResolvedReal ?? (map ? yield* resolveRealTransitStopsInSteps(map, realNetwork, scale, oldStops) : undefined);
     const lines = new Map<string, SessionTransitLineMeta>();
     const hubs = new Map<string, SessionTransitHubMeta>();
     const stopPoses = new Map<string, Map<string, Point3>>();
