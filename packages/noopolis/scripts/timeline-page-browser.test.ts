@@ -342,3 +342,26 @@ test("compares two spoken lines and picks the exact utterance even at a simultan
   expect(await wording.isVisible()).toBe(false);
   expect(await wording.textContent()).toBe("");
 });
+
+test("locates a two-person greeting with no explicit recipient and excludes an uncertain position", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const trace = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, worldEvents: [
+    { tick: 10, kind: "say", line: "A", agent: "cashier", place: "shop", text: "Good morning, Alex and Zoe!" },
+    { tick: 14, kind: "say", line: "B", agent: "cashier", place: "shop", text: "Hello, Kai!" },
+  ] });
+  const span = { begin: 0, end: 60, activity: "", sleeping: false, taskId: "", place: "shop", room: "door" };
+  trace.body = { frames: 60, spans: [
+    { ...span, agent: "cashier" }, { ...span, agent: "alex", place: "flat" },
+    { ...span, agent: "zoe" }, { ...span, agent: "kai", end: 15 },
+  ] };
+  const report: TimelineRun = { name: "counter", passed: true, packId: "check", ...observerTimeline(trace),
+    missingEvidence: [], coverage: { checkedRules: 1, totalRules: 1, ratio: 1, noEvidence: [] }, failedGates: [] };
+  await page.setContent(timelineHtml([report]));
+  await page.locator("#metric").selectOption({ label: "Spoken name at another place" }, { timeout: 2500 });
+  expect(await page.locator("#compare .value").textContent()).toContain("1/2");
+  await page.locator("#query").fill("named alex");
+  expect(await page.locator("#lead").textContent()).toContain("different place");
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+});

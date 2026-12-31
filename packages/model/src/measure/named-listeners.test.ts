@@ -96,3 +96,48 @@ it("reviews self-greetings and spoken handles without treating a signature or ty
   const other = { ...handle, text: "Hey there!" };
   expect(screen(julian, other, { ...notice, line: "M", as: "Julian Doe", agent: "alex" }).forms).toHaveLength(0);
 });
+
+const namedPair = (text: string, to?: string) => {
+  const sample = make({ tick: 1, kind: "say", agent: "alex", line: "X", text: "Hello." },
+    { tick: 1, kind: "heard", agent: "pat", line: "X", as: "Álex Smith", band: "clear" },
+    { ...line, tick: 10, text, to: to ?? "" }, { ...notice, tick: 11 }, { ...shown, text: "Pat said: “" + text + "”" });
+  const span = { begin: 0, end: 300, sleeping: false, taskId: "", activity: "", place: "flat", room: "kitchen" };
+  sample.body = { frames: 300, spans: [
+    { ...span, agent: "pat" }, { ...span, agent: "alex", place: "shop" }, { ...span, agent: "zoe" },
+  ] };
+  return sample;
+};
+
+it("checks both people greeted out loud even without a selected listener", () => {
+  for (const text of ["Another shift. Good morning, Álex and Zoë. Ready?", "¡Hola Alex y Zoe!", "Hey, @alex and @zoe!"]) {
+    const sample = namedPair(text);
+    const audit = auditBehavior(sample);
+    expect(audit.conversation.addressedPlaces.rows).toHaveLength(0);
+    expect(audit.review.namedListeners.reception).toMatchObject([
+      { listener: "alex", band: "no receipt", position: "different place" }, { listener: "zoe", band: "clear", position: "same room" },
+    ]);
+    const { summary, pairs } = observerTimeline(sample);
+    expect(summary.continuity.names.spokenOnly).toMatchObject({ addressed: 2, elsewhere: 1, elsewhereOnlyBystander: 1 });
+    expect(pairs.some(p => p.label.includes("named alex") && p.label.includes("different place"))).toBe(true);
+  }
+});
+
+it("keeps a named second person separate from the explicit recipient and from ambiguous positions", () => {
+  const sample = namedPair("Good morning Alex and Zoe.", "zoe");
+  const count = () => observerTimeline(sample).summary.continuity;
+  expect(count()).toMatchObject({ addressedPlaces: { addressed: 1 }, names: { spokenOnly: { addressed: 1, elsewhere: 1 } } });
+  const alex = sample.body?.spans.find(b => b.agent === "alex");
+  if (!alex) throw Error("Missing sample.");
+  alex.end = 11;
+  expect(count().names.spokenOnly).toMatchObject({ addressed: 1, elsewhere: 0, uncertain: 1 });
+});
+
+it("leaves reports, quotes, possessives and ambiguous names out of joint greetings", () => {
+  for (const text of ["I saw Alex and Zoe.", "Good morning, Alex and Zoe are here.", "Alex and Zoe’s house.",
+    "I said “Good morning, Alex and Zoe!”", "He wrote «Hola, Alex y Zoe.»", "Good morning to Alex and Zoe."]) {
+    expect(auditBehavior(namedPair(text)).review.namedListeners.reception).toEqual([]);
+  }
+  const sample = namedPair("Hello Alex and Zoe!");
+  sample.body?.spans.push({ begin: 0, end: 300, agent: "álex", sleeping: false, taskId: "", activity: "", place: "shop", room: "door" });
+  expect(auditBehavior(sample).review.namedListeners.reception.map(r => r.listener)).toEqual(["zoe"]);
+});

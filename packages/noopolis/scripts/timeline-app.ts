@@ -85,6 +85,8 @@ export function timelineApp(pairs: typeof reviewPairs) {
       values: (s: Summary) => [s.continuity.pairs.hits, s.continuity.pairs.opportunities] },
     { title: "No words for the named listener", note: "A unique name in a possible address, with a known hearing outcome. Someone else may have heard. A mention can look like an address.",
       values: (s: Summary) => [s.continuity.names.missed, s.continuity.names.known] },
+    { title: "Spoken name at another place", note: "Names in possible calls without that selected recipient. Counts each listener separately when both locations are stable. A mention can look like a call. Check the actual words and receipts.",
+      values: (s: Summary) => { const n = s.continuity.names.spokenOnly; return [n.elsewhere, n.addressed - n.uncertain]; } },
     { title: "Decisions without a clear outcome", note: "Includes missing, empty, unknown and inconsistent results. An intentional wait counts as a decision.",
       values: (s: Summary) => [s.continuity.unresolved, s.continuity.decisions] },
     { title: "Refused attempts", note: "A decision can include a rejected attempt and a successful retry. Counts each explicit command result, including reads and waits. Inferred outcomes and separate effects are excluded.",

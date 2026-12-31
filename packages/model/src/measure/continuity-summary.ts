@@ -54,7 +54,7 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
       shown: shared.rows.filter(r => r.shown).length, joined: shared.joined },
     phrases: { eligible: phrases.eligible, opportunities: phrases.opportunities, spans: phrases.spans,
       hits: phrases.rows.length, identical: phrases.rows.filter(r => r.identical).length, joined: phrases.joined },
-    names: { spoken: names.spoken, self: names.forms.filter(r => r.self).length, handles: names.forms.filter(r => r.handle).length,
+    names: { spokenOnly: names.spokenOnly.summary, spoken: names.spoken, self: names.forms.filter(r => r.self).length, handles: names.forms.filter(r => r.handle).length,
       candidates: names.reception.length, known: names.reception.filter(r => ["clear", "partial", "gist", "no receipt"].includes(r.band)).length,
       missed: names.review.length, bystander: names.review.filter(r => r.others.length).length },
     renewedPickups: review.proposedPickups.renewals.summary,

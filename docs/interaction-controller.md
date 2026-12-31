@@ -219,6 +219,14 @@ A speaker may be told nobody awake is visible within normal speaking range. A pe
 
 A second pass over the source wakes agreed with these counts on 35 related recordings through V87 seed 06. Thirteen receipts were still pending. In 167 of 238 resolved cases where the speaker saw nobody in range, someone caught words. All 167 occurred at homes. Blocking speech whenever this message appears would prevent many cross-room exchanges. Among the 47 unheard lines, 22 were Rosa at home, 17 Nico at the market and eight Elena at the health post. Read the actual line before interpreting self-talk or an attempt to get someone's attention.
 
+### When the words name a different listener
+
+A person can say two names without selecting either in the action. Compare `continuity.addressedPlaces` for explicit recipients and `continuity.names.spokenOnly` for additional names in possible calls. In [the timeline](interaction-study.md), select **Spoken name at another place**. The fraction counts people per line with stable locations. Two people greeted in one line count twice. The same person named twice in that line counts once. Exclude the speaker, the selected recipient, ambiguous names, duplicate line identifiers and cases without a stable location. The summary also reports uncertain locations. Hearing and location are separate observations.
+
+The [reader](../packages/model/src/measure/named-listeners.ts) uses public first names from the recording and plain participant identifiers. It recognizes a narrow set of English and Spanish greetings, including two names joined by “and” or “y”. A report can still look like a call. It cannot resolve arbitrary nicknames, all languages or a person's intention. Search **Review together** for `named` to inspect possible calls without words reaching the listener.
+
+On 47 overlapping local recordings through the first speech experiment, 2,700 spoken lines yielded 331 possible additional listeners. Locations were stable in 310 cases. Four were elsewhere and none received words. In one case a bystander received a fragment. An independent read of the three frames around onset and the receipt events agreed on all 331 locations and all known word outcomes. Only two lines used the paired greeting form. Both people heard Diego's greeting at home. Neither heard Nico's from the shop. The latter example motivated the change. This is a review aid with very limited evidence about recall.
+
 ### All contacts visible on Llama, seed 06
 
 V87 restored all 12 transfer contacts on 158 of 158 comparable menus. V86 omitted four on 148 of 148. The saved choices matched both recordings, including 387 commands in total. Neither recording showed a phone transfer attempt. At 09:27:46 Tomás offered Inés physical cash in V87. She took it two seconds later. Count that separately from a phone payment.

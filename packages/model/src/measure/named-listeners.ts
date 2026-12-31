@@ -1,5 +1,6 @@
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
+import { addressedPlaces } from "./audience-context.ts";
 import { traceStart } from "./activity-evidence.ts";
 
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
@@ -33,9 +34,19 @@ function possibleNames(text: string, names: Map<string, Set<string>>) {
   const candidates = new Set<string>();
   // A name set off as a vocative, including short greetings. Leave
   // reports about another person and ordinary subjects alone.
-  for (const m of fold(text).matchAll(/(?:^|[.!?,—]\s*)(?:(?:hey|hi|hello|morning|good morning|hola|buen dia|gracias|thanks)\s+)?@?(\p{L}{3,})(?=\s*[,!?.—]|$)/gu)) {
-    const who = names.get(m[1] ?? "");
+  const plain = fold(text).replace(/“[^”]*”|"[^"]*"|«[^»]*»/gu, " ");
+  const add = (name?: string) => {
+    const who = names.get(name ?? "");
     if (who?.size === 1) for (const id of who) candidates.add(id);
+  };
+  // Limit paired names to a greeting. A phrase like "I saw Ana and Max."
+  // names the same people without addressing either of them.
+  for (const m of plain.matchAll(/(?:^|[.!?¡¿—]\s*)(?:hey|hi|hello|good morning|morning|hola|buenos dias|buen dia)[,\s]+@?(\p{L}{3,})\s+(?:and|y)\s+@?(\p{L}{3,})(?=\s*[,!?.—:]|$)/gu)) {
+    add(m[1]);
+    add(m[2]);
+  }
+  for (const m of plain.matchAll(/(?:^|[.!?,—]\s*)(?:(?:hey|hi|hello|morning|good morning|hola|buen dia|gracias|thanks)\s+)?@?(\p{L}{3,})(?=\s*[,!?.—]|$)/gu)) {
+    add(m[1]);
   }
   return candidates;
 }
@@ -75,6 +86,7 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
   }
   let clear = 0;
   const rows = [], reception = [], forms = [];
+  const spokenOnly: SpeechEvent[] = [];
   let spoken = 0;
   for (const s of trace.speech) {
     if (s.kind !== "say") continue;
@@ -93,6 +105,9 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
     for (const listener of candidates) {
       const usable = !duplicates.has(s.line);
       const band = !usable || !s.heardBy || s.receipts?.[listener]?.invalid ? "unknown" : s.heardBy[listener] ?? "no receipt";
+      // Keep hypotheses from the words separate from the actual recipient field.
+      if (s.to !== listener && usable) spokenOnly.push({ ...s, to: listener,
+        heardBy: band === "unknown" ? { ...s.heardBy, [listener]: "unknown" } : s.heardBy ?? {} });
       const others = usable ? Object.entries(s.heardBy ?? {}).filter(([id, b]) => id !== listener && id !== s.agent
         && (b === "clear" || b === "partial") && !s.receipts?.[id]?.invalid).map(([id, band]) => ({ id, band })) : [];
       const previous = trace.speech.findLast(q => q.kind === "say" && q.agent === listener && q.line && !duplicates.has(q.line)
@@ -113,5 +128,5 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
     }
   }
   const review = reception.filter(r => r.band === "no receipt" || r.band === "gist");
-  return { clear, rows, reception, review, forms, spoken };
+  return { clear, rows, reception, review, forms, spoken, spokenOnly: addressedPlaces(trace, spokenOnly) };
 }

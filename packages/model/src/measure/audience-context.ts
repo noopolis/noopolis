@@ -61,7 +61,7 @@ export function audienceContext(trace: BehaviorTrace, s: SpeechEvent, links: Rea
 
 /** Compare the explicit addressee with recorded positions. Place boundaries
  * describe the scene, and only the hearing receipts tell us who heard words. */
-export function addressedPlaces(trace: BehaviorTrace) {
+export function addressedPlaces(trace: BehaviorTrace, speech: readonly SpeechEvent[] = trace.speech) {
   const bodies = new Map<string, BodySpan[]>();
   for (const span of trace.body?.spans ?? []) {
     const spans = bodies.get(span.agent);
@@ -82,7 +82,7 @@ export function addressedPlaces(trace: BehaviorTrace) {
     return previous;
   };
   const rows = [];
-  for (const s of trace.speech) {
+  for (const s of speech) {
     if (s.kind !== "say" || !s.to || s.to === s.agent) continue;
     const speaker = s.recordedTick === undefined ? undefined : stable(s.agent, s.recordedTick);
     const target = s.recordedTick === undefined ? undefined : stable(s.to, s.recordedTick);
