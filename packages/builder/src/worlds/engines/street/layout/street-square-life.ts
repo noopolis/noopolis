@@ -122,8 +122,9 @@ export const squareMemory = (): SquareMemory => ({ tick: NaN, picks: new Map(), 
 
 const span = ([lo, hi]: readonly [number, number], roll: number): number => lo + Math.floor(roll * (hi - lo + 1));
 
-interface Traits { dwell: number; offset: number; angle: number; knot: number }
-interface Plan { id: string; slot: number; previous: number; phase: number; dwell: number; angle: number; knot: number }
+// `sweep`: how slowly somebody alone looks from side to side; `smokes`: a visitor who smokes while alone.
+interface Traits { dwell: number; offset: number; angle: number; knot: number; sweep: number; smokes: boolean }
+interface Plan { id: string; slot: number; previous: number; phase: number; dwell: number; angle: number; knot: number; sweep: number; smokes: boolean }
 
 function traitsOf(id: string, seed: string, area: string, memory: SquareMemory | undefined): Traits {
   const known = memory?.traits.get(id);
@@ -135,6 +136,8 @@ function traitsOf(id: string, seed: string, area: string, memory: SquareMemory |
     angle: liveNoise(seed, area, id, "angle") * TAU,
     // Knot index is a function of the person alone, so arrivals never move anyone into another knot.
     knot: Math.floor(liveNoise(seed, area, id, "knot") * KNOTS),
+    sweep: 9 + 6 * liveNoise(seed, id, "sweep"),
+    smokes: id.startsWith("crowd-at.") && liveNoise(seed, id, "break") < .12,
   };
   memory?.traits.set(id, traits);
   return traits;
@@ -143,7 +146,7 @@ function traitsOf(id: string, seed: string, area: string, memory: SquareMemory |
 // Each person keeps their own rhythm: how long they stay with a gathering, where in that stay they are now,
 // which gathering they chose this time and the one they came from. A choice is one of the `open` spots.
 function planOf(id: string, seed: string, area: string, open: number, tick: number, memory: SquareMemory | undefined): Plan {
-  const { dwell, offset, angle, knot } = traitsOf(id, seed, area, memory);
+  const { dwell, offset, angle, knot, sweep, smokes } = traitsOf(id, seed, area, memory);
   const epoch = Math.floor((tick + offset) / dwell);
   const draw = (stay: number): number => Math.min(open - 1, Math.floor(liveNoise(seed, area, id, "slot", stay) * open));
   const known = memory?.picks.get(id);
@@ -158,6 +161,8 @@ function planOf(id: string, seed: string, area: string, open: number, tick: numb
     dwell,
     angle,
     knot,
+    sweep,
+    smokes,
   };
 }
 
@@ -307,9 +312,9 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const yHere = onSeat ? onSeat.y : tread(x, z);
     if (members.length === 1) {
       // Alone: look around the square, turning slowly from side to side.
-      const sweep = Math.sin(TAU * (renderTick / (9 + 6 * liveNoise(seed, plan.id, "sweep")) + plan.angle));
+      const sweep = Math.sin(TAU * (renderTick / plan.sweep + plan.angle));
       return { id: plan.id, x, y: yHere, z, heading: plan.angle + Math.PI + 1.1 * sweep, moving: false, stride: 0,
-        activity: onSeat ? "sitting" : plan.id.startsWith("crowd-at.") && liveNoise(seed, plan.id, "break") < .12 ? "smoking" : "browsing", groupSize: 1 };
+        activity: onSeat ? "sitting" : plan.smokes ? "smoking" : "browsing", groupSize: 1 };
     }
     // Together: one member talks at a time and the others turn to them.
     const talker = talkerOf(knotKey(plan.slot, plan), members);
