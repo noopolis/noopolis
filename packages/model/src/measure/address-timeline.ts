@@ -101,6 +101,10 @@ export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair
       + (i.again ? " · repeated after " + i.again.afterSec + "s" + (i.again.beforeResult ? " before any linked result" : "") : "")
       + (i.pickup || i.selection || i.purchase ? "" : " · no linked receipt or selection")
       + (r.fullWindow ? "" : " · cut short at " + r.observedAfterSec + "s")))),
+    ...review.taskRepetition.fridge.rows.map(r => pair(r, r.agent + " · fridge checked again after " + r.gapSec
+      + "s · displayed portion counts " + r.result + (r.otherTask ? " · other task between checks" : ""))),
+    ...audit.conversation.afterUnheard.map(r => pair(r, r.agent + " · next speech " + r.gap + "s after unheard line"
+      + (r.sameWords ? " · same exact words" : "") + (r.band === "unheard" ? " · no recorded listener again" : ""))),
     ...review.headingHome.map(r => pair(r, r.agent + " · heading home · "
       + (r.atHome === null ? "home unknown" : r.atHome ? "already at registered home" : "away from registered home"))),
     ...audit.portions.readiness.map(r => pair(r, r.agent + " · " + r.meal + " ready · "

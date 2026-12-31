@@ -91,7 +91,7 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
   const repetitions = [], simultaneous = [], unintelligible = [], sameSpeakerIntervals = [];
   const normalHearing = { clear: 0, partialOnly: 0, voiceOnly: 0, unheard: 0, unknown: 0 };
   const speakerRange = { nearby: { ...normalHearing }, none: { ...normalHearing }, unknown: { ...normalHearing } };
-  const noWords = [], unfinished = [];
+  const noWords = [], unfinished = [], afterUnheard = [];
   for (const line of trace.speech) {
     if (line.kind !== "say") continue;
     const { agent, clock, place, t, words, to } = line;
@@ -106,6 +106,12 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
     }
     const previous = last.get(agent);
     if (previous) {
+      if (normalSpeechHearing(previous) === "unheard" && t >= previous.t && t - previous.t <= 180
+        && (t > previous.t || (line.seq ?? 0) > (previous.seq ?? 0))) {
+        afterUnheard.push({ earlier: previous.t, t, agent, clock, gap: t - previous.t, band,
+          sameWords: line.text.trim() === previous.text.trim(), samePlace: place && previous.place ? previous.place === place : null,
+          previousLine: previous.line, line: line.line, sameTarget: to && previous.to ? previous.to === to : null });
+      }
       const timing = { agent, clock: previous.clock, place: previous.place, words: previous.words, untilNextSec: t - previous.t };
       if (t === previous.t) simultaneous.push(timing);
       sameSpeakerIntervals.push({ ...timing, earlier: previous.t, t });
@@ -119,7 +125,7 @@ export function speechContinuity(trace: BehaviorTrace, links: ReadonlyMap<string
     const heard = line.heardBy?.[to];
     if (heard !== "clear" && heard !== "partial" && heard !== "pending") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
   }
-  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, speakerRange, noWords, unfinished };
+  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, speakerRange, noWords, unfinished, afterUnheard };
 }
 
 

@@ -56,7 +56,7 @@ export function taskRepetition(trace: BehaviorTrace) {
       room: first.room, label: first.label, starts: chain.length, budgets, gaps, sameBudget: budgets.includes(null) ? null : new Set(budgets).size === 1,
       startIntervals: chain.slice(1).map((e, i) => e.t - (chain[i]?.t ?? e.t)) }];
   });
-  return { restarts, series, routines: recentRoutines(trace) };
+  return { restarts, series, routines: recentRoutines(trace), fridge: fridgeChecks(trace) };
 }
 
 const routine = /^(?:brush teeth|take shower|wash face|wash hands|eat)\b/u;
@@ -108,4 +108,52 @@ export function recentRoutines(trace: BehaviorTrace) {
         completionInPrompt: atStart == null ? null : !!atStart } : null });
   }
   return rows;
+}
+
+// Compare only the displayed portion counts. Packages can change and a
+// resident might be looking for something the display doesn't describe.
+function displayedPortions(wake: SenseEvent) {
+  if (!wake.promptRecorded) return null;
+  const cleaned = wake.text.replace(/“[^”\n]*”/gu, "");
+  const rows = Array.from(cleaned.matchAll(/(?:^|\. |^New: )In the kitchen \(available portions\): ((?:[a-z ]+ \d+, )*prepared \d+)\.(?=\s|$)/gmu));
+  const done = Array.from(cleaned.matchAll(/(?:^|\. |^New: )Finished: check fridge at the fridge\.(?=\s|$)/gmu));
+  // The compact and full views can place other status lines between them.
+  return rows.length === 1 && done.length === 1 && rows[0] && done[0] && rows[0].index < done[0].index ? rows[0][1] ?? null : null;
+}
+
+/** Link consecutive completed checks by one person at one fridge.
+ * Anchor the notice to their first subsequent decision. Preserve a
+ * changed result and a missing notice as different outcomes. */
+export function fridgeChecks(trace: BehaviorTrace) {
+  const tasks = trace.tasks ?? [];
+  const finishes = tasks.filter(t => t.action === "check fridge" && t.prop === "fridge" && t.kind === "completed");
+  const checks = finishes.map(done => {
+    const same = tasks.filter(t => done.taskId && t.taskId === done.taskId);
+    const start = same[0];
+    const verified = same.length === 2 && same[1] === done && start?.kind === "start" &&
+      start.agent === done.agent && !!done.place && sameWork(start, done) && start.seq < done.seq && start.t < done.t;
+    const wake = trace.sense.find(w => w.agent === done.agent && w.seq !== undefined && w.seq > done.seq && w.t >= done.t);
+    const superseded = wake?.seq !== undefined && finishes.some(f => f.agent === done.agent &&
+      f.seq > done.seq && f.seq < (wake.seq ?? 0));
+    const shown = verified && wake && !superseded ? displayedPortions(wake) : null;
+    return { done, start: verified ? start : null, wake, shown };
+  });
+  const previous = new Map<string, typeof checks[number]>();
+  const rows = [];
+  for (const check of checks) {
+    const { done, start, shown } = check;
+    const prior = previous.get(done.agent);
+    previous.set(done.agent, check);
+    if (!start || !prior?.start || !sameWork(prior.done, done) || prior.done.seq >= start.seq ||
+      prior.done.t > start.t || done.t - prior.done.t > 180) continue;
+    const received = prior.wake?.seq !== undefined && prior.wake.seq < start.seq && prior.wake.t <= start.t && prior.shown !== null;
+    const result = !received || shown === null ? "unknown" : shown === prior.shown ? "same" : "changed";
+    const otherTask = tasks.some(t => t.agent === done.agent && t.seq > prior.done.seq && t.seq < start.seq && t.kind === "start");
+    rows.push({ agent: done.agent, place: done.place, earlier: prior.done.t, t: done.t, clock: done.clock, prior: prior.done.clock,
+      gapSec: start.t - prior.done.t, otherTask, received, result });
+  }
+  return { rows, summary: { completed: finishes.length, shown: checks.filter(c => c.shown !== null).length,
+    repeated: rows.length, same: rows.filter(r => r.result === "same").length,
+    immediateSame: rows.filter(r => r.result === "same" && r.gapSec === 0).length,
+    changed: rows.filter(r => r.result === "changed").length, unknown: rows.filter(r => r.result === "unknown").length } };
 }
