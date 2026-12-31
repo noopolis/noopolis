@@ -84,12 +84,15 @@ describe("a full house", () => {
     expect(of.crowd.sizes.reduce((n, s) => n + s.count, 0)).toBeLessThanOrEqual(160); expect(of.rows[0]!.count).toBeLessThanOrEqual(700); expect(of.rows[0]!.count).toBeGreaterThan(400);
     crowd.dispose();
   });
-  it("gives twelve bodies and twenty people right at the eye their own file", { timeout: 60_000 }, async () => {
+  it("gives eleven bodies and twenty people right at the eye their own file, and many behind them the full far body", { timeout: 60_000 }, async () => {
     const { crowd, frame, wait, again } = await drawn(houseOf(2), {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
-    for (let i = 0; i < 4000 && near.bodies.size < 12; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    for (let i = 0; i < 4000 && near.bodies.size < 11; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
-    expect(near.bodies.size).toBe(12); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(20);
+    expect(near.bodies.size).toBe(11); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(20);
     for (const [id, b] of near.bodies) for (let i = 0; i < b!.rows.count; i++) expect(b!.rows.geometry.attributes["personPart"]!.array[i * 3], `${id} knows that they sit`).toBe(1);
+    const full = (crowd as unknown as { crowd: { sizes: { count: number }[] } }).crowd.sizes[0]!.count;
+    expect(full, "hands with fingers beyond the nearest rows").toBeGreaterThan(48); expect(full).toBeLessThanOrEqual(140);
+    for (const b of near.bodies.values()) expect((b as unknown as { pictures: { folds: { value: { image: { width: number } } } } }).pictures.folds.value.image.width, "folds of half the size").toBeLessThanOrEqual(704);
     // With a clock that stands still nothing else draws the picture in which a loaded body shows.
     expect(again.count, "asked for more pictures while files came in").toBeGreaterThan(0);
     await new Promise((ok) => setTimeout(ok, 100)); const asked = again.count;
@@ -100,7 +103,7 @@ describe("a full house", () => {
     const house = houseOf(2);
     for (let i = 0; i < 40; i++) { house.at[i * 3] = i % 2 ? 2.3 : -2.3; house.at[i * 3 + 2] = -.5; }
     const { crowd, frame, wait } = await drawn(house, {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
-    for (let i = 0; i < 4000 && near.bodies.size < 12; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    for (let i = 0; i < 4000 && near.bodies.size < 11; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     let count = 0;
     for (const b of near.bodies.values()) for (let i = 0; i < b!.rows.count; i++) { count++; expect(b!.rows.geometry.attributes["personAt"]!.array[i * 4 + 2]! < -1).toBe(true); }

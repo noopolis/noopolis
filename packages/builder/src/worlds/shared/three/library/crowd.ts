@@ -10,7 +10,7 @@ import { Cast } from "./cast.ts";
 import { clipOf, Motions, onRide, showClip, sitsIn, sitting, sizeOf, type Shown } from "./figure.ts";
 import { holding, notifyLibrary, type Figure, type Choice } from "./frame.ts";
 import { LiveFrames } from "./live.ts";
-import { NearPeople } from "./near.ts";
+import { NearPeople, type NearLimits } from "./near.ts";
 import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex, spotFragment, spotVertex } from "./shader.ts";
@@ -76,11 +76,11 @@ export class LibraryCrowd {
   private readonly spotMaterials: readonly RawShaderMaterial[];
   readonly sizes: readonly Rows[]; private readonly things: Rows; private readonly spots: readonly Mesh[]; private readonly under: Rows; private readonly marks = new InstancedBufferGeometry();
   readonly near: NearPeople; private readonly arms: NearPeople; private readonly live: LiveFrames;
-  private readonly data: PeopleData; private readonly seenOnly: boolean;
+  private readonly data: PeopleData; private readonly house: NearLimits[2];
   private readonly shown: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
   private built = false; private failed = false; private ready = false; private lastPx = -1; private lastGrown = 1;
 
-  constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer), near?: readonly [held: number, most: number, inPicture?: boolean]) {
+  constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer), near?: NearLimits) {
     // Compiles what a mesh draws with, beside the page's own work.
     const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
@@ -104,7 +104,7 @@ export class LibraryCrowd {
       uniforms: { eyeDepth: city["eyeDepth"]!, sunLightMatrix: city["sunLightMatrix"]!, sunShadowMap: city["sunShadowMap"]!, sunShadowParams: city["sunShadowParams"]!, sunGrade: city["sunGrade"]!, sunEvening: city["sunEvening"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
     this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
-    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near ?? (phone ? PHONE_NEAR : undefined)); this.seenOnly = !!near?.[2];
+    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints, near ?? (phone ? PHONE_NEAR : undefined)); this.house = near?.[2];
     this.arms = new NearPeople(own.motionMap, city, build, reader, data.joints, ARMS);
     this.live = new LiveFrames(data, this.textures.motion);
     const all = new Group();
@@ -146,8 +146,9 @@ export class LibraryCrowd {
       if (!onRide(f.act) && !own) this.under.add(f, c, size, now, before, left, 0, 0); // no foot on the ground
       for (const [bone, held] of [[HAND, now.hand], [BACK, now.back]] as readonly [number, Held | undefined][])
         if (held) this.things.add(f, c, size, now, before, 0, ...things[held[0]]!, bone, held[2]);
-      if (!plain && px * kept(f.id, 2) >= NEAR_PX && (!this.seenOnly || inPicture(view, f)) && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
-      const level = px * kept(f.id, 1) >= FULL_PX * BUFFER && this.sizes[0]!.count < MOST_FULL ? 0 : 1;
+      const { house } = this, seen = !!house && inPicture(view, f);
+      if (!plain && px * kept(f.id, 2) >= NEAR_PX && (!house || seen) && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
+      const level = px * kept(f.id, 1) >= FULL_PX * BUFFER && this.sizes[0]!.count < (house?.full ?? MOST_FULL) && (!house || seen) ? 0 : 1;
       if (!level) has.set(f.id, 1);
       this.sizes[level]!.add(f, c, size, now, before, left, ...sizeOf(c.person, level, sitting(now, before, left)));
     });

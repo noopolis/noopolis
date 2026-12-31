@@ -24,7 +24,7 @@ const AGAIN = 60;
 export const MOST_CLOSE = 420, CLOSE_PX = 16, MOST_NEXT = 1800, SMALL_PX = 8.5;
 /** So many files and people right at the eye: everybody beside it sits still, shoulder to shoulder. Only for those
  *  in the picture, not for who sits beside the eye. A phone has their pictures at half size too. */
-const CLOSE_BY = [12, 20, true] as const, CLOSE_BY_PHONE = [6, 12, true] as const;
+const CLOSE_BY = [11, 20, { full: 140 }] as const, CLOSE_BY_PHONE = [6, 12, { full: 48 }] as const;
 const STEPS = 160;
 /** The size of whoever is drawn as a single figure; the others have the number of their body. */
 const SINGLE = 4;

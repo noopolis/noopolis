@@ -16,6 +16,9 @@ import { openFolds, pictureOf, pictureReader, textureBytes, type PictureReader }
 
 /** How many files are held, and how many people stand near at once. */
 export const HELD = 8, MOST_NEAR = 14;
+/** How many files are held and how many people stand near; `house`: people on seats all around the eye. Only those in
+ *  the picture come near then, `full` of them have the full far body, and the folds of the many files have half the size. */
+export type NearLimits = readonly [held: number, most: number, house?: { readonly full: number }];
 /** How long a body nobody near wears is still held, seconds. */
 export const KEPT = 12;
 
@@ -26,8 +29,8 @@ class Body {
   private readonly pictures;
   readonly shade: RawShaderMaterial;
 
-  constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
-    this.pictures = { picture: pictureOf(reader.open(body.picture, reader.small), 4, notifyLibrary), folds: pictureOf(openFolds(body.folds, reader.small), 2, notifyLibrary), zones: pictureOf(reader.open(body.zones, reader.small), 1, notifyLibrary) };
+  constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader, smallFolds = reader.small) {
+    this.pictures = { picture: pictureOf(reader.open(body.picture, reader.small), 4, notifyLibrary), folds: pictureOf(openFolds(body.folds, smallFolds), 2, notifyLibrary), zones: pictureOf(reader.open(body.zones, reader.small), 1, notifyLibrary) };
     const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
     const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, seatSpan: { value: body.seat?.span ?? [0, 0] }, seam: { value: body.woven ? 1 : 0 },
       clothSmooth: { value: body.clean ? 0 : 1 }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
@@ -58,12 +61,12 @@ export class NearPeople {
   private readonly reader: PictureReader; private readonly joints: readonly string[];
   private readonly pixel = { value: .001 };
   private readonly asked = new Set<string>();
-  private readonly held: number; private readonly most: number;
+  private readonly held: number; private readonly most: number; private readonly smallFolds: boolean;
   private loading = false; private gone = false; private drawn = 0;
 
   constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader, joints: readonly string[],
-    [held, most]: readonly [number, number, boolean?] = [HELD, MOST_NEAR]) {
-    this.joints = joints; this.held = held; this.most = most;
+    [held, most, house]: NearLimits = [HELD, MOST_NEAR]) {
+    this.joints = joints; this.held = held; this.most = most; this.smallFolds = !!house || !!reader.small;
     this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
   }
 
@@ -102,7 +105,7 @@ export class NearPeople {
       const bytes = await loadPeopleFile(fileOf(id)), body = bytes && nearChild(id, await readNear(bytes), this.joints);
       if (this.gone) return;
       for (const old of this.bodies.keys()) if (this.bodies.size >= this.held && !this.asked.has(old)) this.drop(old);
-      const made = body ? new Body(body, this.uniforms, this.reader) : null;
+      const made = body ? new Body(body, this.uniforms, this.reader, this.smallFolds) : null;
       if (made) await this.build(made.rows.mesh);
       if (this.gone) made?.dispose(); else this.bodies.set(id, made);
     } catch { this.bodies.set(id, null); } finally { this.loading = false; if (!this.gone) notifyLibrary(); }
