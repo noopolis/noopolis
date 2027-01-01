@@ -332,6 +332,12 @@ test("adaptive reflection sees only the last six actions, including who walked a
     world: () => world, track: work => work, mindConfig: { overrides: { coalaMemory: false } },
     askS2: () => async (_, text) => { prompt = text; return '{"thought":"I should check the bag."}'; },
   });
+  const felt = cognition.needs("a");
+  expect(felt?.hunger).toBeGreaterThan(0.1);
+  cognition.onUse("a", "table", "eat", "t");
+  expect(cognition.needs("a")?.hunger).toBeLessThan(felt?.hunger ?? 0);
+  expect(felt?.hunger).toBeGreaterThan(0.1);
+  expect(cognition.needs("nobody")).toBeUndefined();
   for (const text of ["old action", "walks to shop with Sam", "gets milk", "pays $140", "goes home", "hands over bag", "washes hands"]) {
     cognition.remember("a", text);
   }
