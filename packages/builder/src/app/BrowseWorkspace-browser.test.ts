@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { registryWorld } from "../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../scripts/chrome-driver.ts";
+import { serveDist } from "../../scripts/static-site-driver.ts";
 
 test("the landing restores the sidebar, ecosystem links, always-visible Our picks and mobile saved-projects drawer", { skip: !driver }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
-  const dist = process.env["NOOPOLIS_DIST"];
-  const home = (dist ? pathToFileURL(path.resolve(dist, "offline.html")) : new URL("../../dist/offline.html", import.meta.url)).href;
+  // A web address, because Chrome on Linux opens some second tabs of a local file without what the first one saved.
+  const site = await serveDist();
+  t.onTestFinished(() => site.close());
+  const home = site.origin;
   await page.goto(home);
   const footer = page.locator(".ecosystem-footer");
   for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]] as const) {
@@ -67,7 +68,7 @@ test("the landing restores the sidebar, ecosystem links, always-visible Our pick
   await page.getByRole("button", { name: "Open saved", exact: true }).click();
   await page.locator("#project-sidebar.is-browsing #saved-project-list").waitFor({ state: "visible" });
   await page.locator("#saved-project-list .recent-project", { hasText: other.name }).click();
-  await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
+  await page.waitForURL((url) => url.pathname.startsWith("/canvas"));
   assert.equal(new URL(page.url()).searchParams.get("project"), other.id);
 
   const otherTab = await context.newPage();

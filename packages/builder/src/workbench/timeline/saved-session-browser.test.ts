@@ -7,6 +7,7 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, setPayroll, STORAGE, validateSociety } from "@noopolis/model";
 import { berlinSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { serveDist } from "../../../scripts/static-site-driver.ts";
 import { playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
@@ -75,9 +76,11 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   let page = await context.newPage();
-  const town = berlinCorner(), origin = process.env["NOOPOLIS_TEST_ORIGIN"];
-  const home = origin ?? new URL("../../../dist/offline.html", import.meta.url).href;
-  const world = origin ? new URL("canvas?project=berlin-corner", origin).href : home + "?page=canvas&project=berlin-corner";
+  // A web address, because Chrome on Linux opens some second tabs of a local file without what the first one saved.
+  const site = await serveDist();
+  t.onTestFinished(() => site.close());
+  const town = berlinCorner(), home = process.env["NOOPOLIS_TEST_ORIGIN"] ?? site.origin;
+  const world = new URL("canvas?project=berlin-corner", home).href;
   await openWithWorkspace(page, world, { ...emptyWorkspace(), active: town.id, societies: [town] });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 8);
   // V33 keeps the world card hidden at rest; Edit world is an intervention in Measure, Systems.
