@@ -1,4 +1,5 @@
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { pageAssets } from "../../../../../scripts/page-assets-driver.ts";
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -170,7 +171,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
   const script = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)) },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
-    loader: { ".avif": "dataurl", ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
+    loader: pageAssets,
   });
   file = (ext: string) => must(script.outputFiles.find(f => f.path.endsWith(ext))).text;
   browser = await launchChrome();
