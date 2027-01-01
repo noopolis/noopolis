@@ -29,6 +29,28 @@ it("uses the explicit parent ties in both directions, without guessing from a na
   expect(callsByName("Dad!", "Sam", undefined, "s", [{ id: "s", title: "father" }, { id: "b", title: "father" }])).toBe(false);
 });
 
+it("gives a person their own ties and traits as facts, and which side of a tie they are on", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const facts = (id: string) => {
+    const person = project.people.find(p => p.id === id);
+    if (!person) throw Error("Missing resident");
+    return socialContacts(project, person);
+  };
+  expect(facts("rosa").traits).toEqual(["Dignified", "Sharp-eyed", "Independent"]);
+  expect(facts("rosa").ties).toContainEqual({ other: "lucia", type: "Relies on", strength: 4, note: "Lucía brings groceries; Rosa sews cotton masks in return." });
+  expect(facts("lucia").ties).toContainEqual({ other: "rosa", type: "Relies on", strength: 4, note: "Lucía brings groceries; Rosa sews cotton masks in return.", inward: true });
+  expect(facts("bruno").ties?.filter(t => t.type === "Is parent of").map(t => [t.other, t.inward])).toEqual([["vale", true], ["martin", true]]);
+  // Nobody learns of a tie between two others, and nothing is invented for an unrated or silent one.
+  expect(facts("nico").ties?.map(t => t.other).sort()).toEqual(["elena", "tomas"]);
+  const person = project.people.find(p => p.id === "nico");
+  if (!person) throw Error("Missing resident");
+  const bare = { ...project, relations: [{ id: "t", from: "nico", to: "rosa", type: "Knows", note: " " }, { id: "u", from: "nico", to: "dia-market", type: "Works at", note: "" }] };
+  const plain = { ...person, traits: [] };
+  expect(socialContacts(bare, plain).ties).toEqual([{ other: "rosa", type: "Knows" }]);
+  expect(socialContacts(bare, plain)).not.toHaveProperty("traits");
+  expect(socialContacts({ ...project, relations: [] }, plain)).not.toHaveProperty("ties");
+});
+
 it("gives bystanders the words without directing a parent's call at them", () => {
   const { world, wakes } = setup();
   world.speak("alma", "Thanks Dad!", "normal");

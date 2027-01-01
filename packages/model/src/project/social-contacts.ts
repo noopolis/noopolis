@@ -5,6 +5,16 @@ export interface ParentContact {
   title?: "mother" | "father";
 }
 
+/** One tie of one person, as the design states it. `inward` marks a tie somebody else holds to this
+ * person: with "Is parent of" the other is then the parent. Unrated ties have no strength. */
+export interface PersonalTie {
+  other: string;
+  type: string;
+  strength?: number;
+  note?: string;
+  inward?: true;
+}
+
 const words = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}'’-]+/gu) ?? [];
 
 /** A parent tie alone says nothing about the title a person uses. Match
@@ -31,7 +41,7 @@ function familyTitles(parents: readonly Person[], story: string): ParentContact[
   });
 }
 
-/** The same acquaintance and family information for both world drivers. */
+/** The same acquaintance, tie, trait and family information for both world drivers. */
 export function socialContacts(project: Society, person: Person) {
   const knows = [...new Set([
     ...project.relations.flatMap(tie => tie.from === person.id ? [tie.to] : tie.to === person.id ? [tie.from] : []),
@@ -41,5 +51,12 @@ export function socialContacts(project: Society, person: Person) {
     tie.to === person.id && tie.type === "Is parent of" ? [tie.from]
       : tie.from === person.id && tie.type === "Is child of" ? [tie.to] : []));
   const family = project.people.filter(p => p.id !== person.id && parents.has(p.id));
-  return { knows, ...(family.length && { parents: familyTitles(family, person.story) }) };
+  const people = new Set(project.people.map(p => p.id));
+  const ties = project.relations.flatMap((tie): PersonalTie[] => {
+    const inward = tie.to === person.id, other = inward ? tie.from : tie.to;
+    if ((!inward && tie.from !== person.id) || other === person.id || !people.has(other)) return [];
+    return [{ other, type: tie.type, ...(tie.strength !== undefined && { strength: tie.strength }),
+      ...(tie.note.trim() && { note: tie.note.trim() }), ...(inward && { inward: true }) }];
+  });
+  return { knows, ...(ties.length && { ties }), ...(person.traits?.length && { traits: person.traits }), ...(family.length && { parents: familyTitles(family, person.story) }) };
 }

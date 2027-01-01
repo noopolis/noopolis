@@ -153,3 +153,52 @@ test("a text already being sent can finish before the next response, only in rec
   expect(await sequence([draft, wake, b, dispatch])).toEqual(["walk", "sent"]);
   expect(await sequence([draft, { ...dispatch, tick: 1 }, wake, b])).toEqual(["walk", "sent"]);
 });
+
+const choice = { tick: 2, kind: "personal-choice", agent: "anne", version: "personal-v1", route: "local", verb: a.verb, params: a.params };
+const words = (seed: number) => ({ method: "POST", body: JSON.stringify({ seed, model: "local", temperature: 0.3, messages: [],
+  response_format: { json_schema: { name: "personal_words" } } }) });
+
+test("a local choice asks for nothing, and another person's model command still replays in order", async t => {
+  const api = recordedEndpoint([choice, a, b], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  expect(await (await api.send(url, request("ben"))).text()).toContain("wait");
+  expect(api.verify()).toMatchObject({ commands: 1, local: 1, words: 0 });
+  const alone = recordedEndpoint([choice, a], "seed", "local", 0);
+  expect(alone.verify()).toMatchObject({ commands: 0, local: 1 });
+  await expect(alone.send(url, request("anne"))).rejects.toThrow("Unmatched");
+});
+
+test("gives back every wording in order, also a rejected one, and only to its own request", async t => {
+  const spoken = { ...choice, route: "fallback", words: [{ seed: 71, reply: "We sell phones.", accepted: false }, { seed: 72, reply: "", accepted: false }] };
+  const api = recordedEndpoint([spoken, a, b], "seed", "local", 0);
+  t.onTestFinished(api.close);
+  const text = async (init: RequestInit) => {
+    const body = await (await api.send(url, init)).json() as { choices: [{ message: { content: string } }] };
+    return body.choices[0].message.content;
+  };
+  // Words are asked before the act. They never wait for another person's turn.
+  const late = text(request("ben"));
+  const first = await api.send(url, words(71));
+  expect(first.headers.get("x-noopolis-applied-tick")).toBe("2");
+  expect(await first.text()).toContain("We sell phones.");
+  expect(await text(words(72))).toBe("");
+  expect(await late).toContain("wait");
+  expect(api.verify()).toMatchObject({ commands: 1, local: 1, words: 2 });
+  expect(api.choices().map(c => c.agent)).toEqual(["ben"]);
+  const swapped = recordedEndpoint([spoken, a], "seed", "local", 0);
+  await expect(swapped.send(url, request("anne", { seed: 71 }))).rejects.toThrow("Unmatched");
+  const unused = recordedEndpoint([spoken, a], "seed", "local", 0);
+  await unused.send(url, words(71));
+  expect(unused.verify).toThrow("missing decisions");
+});
+
+test("keeps a model-made act a command, skips a dropped choice, and declines a tape that contradicts itself", () => {
+  const open = (...events: Record<string, unknown>[]) => recordedEndpoint(events, "seed", "local", 0);
+  const waiting = open({ ...choice, route: "legacy" }, a);
+  expect(waiting.verify).toThrow("missing decisions");
+  expect(open({ ...choice, applied: false, dropped: "moved" }, choice, a).verify()).toMatchObject({ local: 1 });
+  for (const events of [[choice], [choice, b], [choice, { ...a, verb: "wait" }], [choice, { ...a, params: { text: "No." } }], [choice, { ...a, tick: 3 }],
+    [choice, choice, a], [{ ...choice, words: [{ seed: 71 }] }, a], [{ ...choice, version: undefined }, a]])
+    expect(() => open(...events)).toThrow("personal choice");
+  expect(() => open({ ...choice, words: [{ seed: 71, reply: "a", accepted: false }, { seed: 71, reply: "b", accepted: true }] }, a)).toThrow("Ambiguous");
+});

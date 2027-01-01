@@ -94,3 +94,16 @@ test("never infer recovery from a refusal, later decision, orphan, ambiguous bat
   c.finishTick();
   assert.equal(c.counts.nextOther, 1);
 });
+
+test("a personal choice explains a command without a model request", () => {
+  const c = commandCoverage();
+  const act = { tick: 3, agent: "anne", kind: "verb", verb: "use", round: 1, ok: true };
+  c.record({ ...act, kind: "personal-choice", route: "local" });
+  c.record(act);
+  c.record({ ...act, agent: "ben" });
+  c.record({ ...act, kind: "personal-choice", agent: "cleo", route: "legacy" });
+  c.record({ ...act, agent: "cleo" });
+  c.finishTick();
+  assert.deepEqual([c.counts.recorded, c.counts.local, c.counts.withoutRequest], [3, 1, 2]);
+  assert.match(coverageLine(c.counts), /Chosen without a request 1/);
+});
