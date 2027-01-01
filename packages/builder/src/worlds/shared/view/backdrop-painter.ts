@@ -5,10 +5,10 @@
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
 // planted once its tiles in view are built, and count as pending until then. A house with a photo front stands in two
 // tiles, as built and as photographed: the built one draws until the picture is on the graphics card.
-import { chosenLook, frameWork, renderLook } from "../../core/index.ts";
+import { chosenLook, frameWork, qualityChoice, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { automaticPhone, zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
@@ -19,7 +19,7 @@ const LOD_FADE = 250;
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
-    day?: number, glow?: number, sun?: Vec3, replaced?: readonly number[]): BackdropDraw | null;
+    day?: number, glow?: number, sun?: Vec3, replaced?: readonly number[], tick?: number): BackdropDraw | null;
   stats(): TileStats | null;
   // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
   hidden(): ReadonlySet<number>;
@@ -64,14 +64,16 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
   const released: MapTile[] = [];
   let idle: number | undefined;
+  let previous: AxisView | undefined, previousTick: number | undefined, still = 0;
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   let refining: Backdrop | null = null, settle = false;
   return {
-    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = []) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = [], tick) {
       settle = false;
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
       if (source !== backdrop || photos !== withPhotos) {
+        previous = undefined;
         const refines = Boolean(source && tiles && backdrop?.refines === tiles.source && photos === withPhotos);
         photos = withPhotos;
         if (refines) {
@@ -97,8 +99,15 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       }
       shown = show;
       const stream = tiles, district = !stream || zoomDetail(stream, view) >= 1;
+      // On a slow phone, finding the visible tiles can take the entire slice. Once both the
+      // camera and clock stand still, spend up to 9 ms on map work instead of repainting the
+      // same street after each generator step. A gesture or a live tick restores the usual limit.
+      still = show && tick !== undefined && tick === previousTick && view === previous ? still + 1 : 0;
+      previous = view;
+      previousTick = tick;
+      const settling = still >= 3 && automaticPhone() && qualityChoice() === "auto" && (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
       const drawn = stream && show
-        ? frameWork("tiles", ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook()))
+        ? frameWork(settling ? "stillTiles" : "tiles", ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook()))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {
@@ -202,6 +211,7 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
     clear() {
       canvas?.removeEventListener("webglcontextrestored", restore);
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
+      previous = undefined;
       tiles?.clear();
       fixed = {};
       tiles = source = trees = picked = plant = refining = null;
