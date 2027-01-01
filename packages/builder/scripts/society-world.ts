@@ -142,26 +142,30 @@ export function createWorld(options: WorldOptions) {
     return actions.length ? [{ label: item.label, item, actions }] : [];
   });
   const newId = (label: string): string => "item-" + (itemCount += 1) + "-" + label.replace(/\W+/g, "-");
-  /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
-  function settle(previous: ReadonlyMap<string, string | undefined>): void {
-    if (!previous.size && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
-    if (!previous.size && (inventory.length || options.places.some(p => p.kind === "home")) && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory, laptops: true, sofaBooks: true });
+  /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready.
+   * The `first` step after a reload finds people in the visit they were saved in: that is no arrival. */
+  function settle(previous: ReadonlyMap<string, string | undefined>, first = !previous.size): void {
+    if (first && (parcels.length || options.places.some(isBrowseableShop)) && !record.some(e => e.kind === "delivery-stock")) log("delivery-stock", { items: parcels });
+    if (first && (inventory.length || options.places.some(p => p.kind === "home")) && !record.some(e => e.kind === "portable-stock")) log("portable-stock", { items: inventory, laptops: true, sofaBooks: true });
     for (const [id, agent] of state) {
       if (isSleeping(id) && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;
-      if (now === previous.get(id)) continue;
+      if (now === previous.get(id)) {
+        if (first && now && agent.spot) options.onSpot?.(id, now, zoneOf(id) ?? agent.spot);
+        continue;
+      }
       const oldShop = previous.get(id) ? shopFloors.get(previous.get(id)!) : undefined;
       if (oldShop && abandonBasket(oldShop, id)) log("abandon-basket", { agent: id, place: previous.get(id) });
       const hereNow = placeOf(id);
       agent.place = now;
-      agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow) ?? hereNow.setup.work)) ? postSpot(hereNow) : previous.size > 0 && shopFloorOf(hereNow) ? "entrance" : previous.size > 0 && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;
+      agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow) ?? hereNow.setup.work)) ? postSpot(hereNow) : !first && shopFloorOf(hereNow) ? "entrance" : !first && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;
       agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) {
         const room = agent.spot && (roomOf(id) ?? agent.spot);
         log("arrive", { agent: id, place: now, ...(room && { spot: agent.spot, room }) });
         if (room) options.onSpot?.(id, now, zoneOf(id) ?? room);
-        if (previous.size > 0) {
+        if (!first) {
           options.wake(id, "arrived");
           for (const [otherId] of state) if (otherId !== id && !isSleeping(otherId) && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
         }

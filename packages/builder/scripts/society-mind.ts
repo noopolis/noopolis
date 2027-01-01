@@ -344,7 +344,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const tickNow = next.tick ?? 0;
       world.clock(tickNow);
       travel.settle(next.travel, companions.refused);
-      if (first) world.settle(new Map());
+      if (first) world.settle(before, first);
       sleepBridge.step();
       if (!first) world.settle(before);
       writing.advance();
