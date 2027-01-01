@@ -24,6 +24,11 @@ describe("street walkers LOD and crowd assembly", () => {
   const project = validateSociety(amsterdamSociety());
   const city = cityMapScene(project, false, false);
   const walkers = createStreetWalkers(city, project);
+  /** Draws an instant until everyone in it has their place: a frame works out the room beside some of the walks only,
+   *  and no crowd is kept before all of it is known. */
+  const settle = (input: Parameters<typeof walkers.prepare>[0]): void => {
+    for (let frames = 0; walkers.prepare(input).coming; frames++) assert.ok(frames < 2000, "the crowd never settles");
+  };
 
   it("draws walkers as far dots at 100% and 400% zoom and as individual 3D robots at street zoom", () => {
     const cam100 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
@@ -59,6 +64,9 @@ describe("street walkers LOD and crowd assembly", () => {
     t.onTestFinished(() => place.mockRestore());
     const camera = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: .16, orbitPan: { x: 0, y: 0 } }, 1440, 900);
     const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null };
+    settle(input);
+    walkers.prepare({ ...input, renderTick: 9 });
+    place.mockClear();
     const first = walkers.prepare(input).dots!;
     const dots = first.data.slice();
     assert.deepEqual(walkers.prepare(input).dots!.data, dots);
@@ -74,6 +82,9 @@ describe("street walkers LOD and crowd assembly", () => {
     t.onTestFinished(() => { lanes.mockRestore(); squares.mockRestore(); });
     const camera = eyeCamera([0, 15, 5], 0, .45, 54, 1440, 900);
     const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 11, overlay: undefined, selectedId: null };
+    settle(input);
+    walkers.prepare({ ...input, renderTick: 10 });
+    lanes.mockClear(); squares.mockClear();
     const first = walkers.prepare(input), bodies = first.robots.slice(), dots = first.dots?.data.slice();
     const held = walkers.prepare(input);
     assert.deepEqual(held.robots, bodies);

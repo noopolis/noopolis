@@ -23,6 +23,14 @@ test("5,000 pedestrian markers render in one instanced draw call and dispose GPU
           canvas.style.width = "1280px";
           canvas.style.height = "800px";
           document.body.append(canvas);
+          // Counted from before the renderer opens its context, which keeps the draw calls it finds there (draw-groups.ts).
+          const proto = WebGL2RenderingContext.prototype;
+          let instancedDraws = 0;
+          const orig = proto.drawElementsInstanced;
+          proto.drawElementsInstanced = function(...args) {
+            instancedDraws++;
+            return orig.apply(this, args);
+          };
           const renderer = sceneRenderer(canvas);
           if (!renderer) throw new Error("No WebGL context");
           renderer.prepare(1280, 800, 1);
@@ -50,13 +58,7 @@ test("5,000 pedestrian markers render in one instanced draw call and dispose GPU
           // A long task is reported when it ends. Finish the setup task
           // before observing the 30 animated frames, including their uploads.
           await new Promise(requestAnimationFrame);
-          const proto = WebGL2RenderingContext.prototype;
-          let instancedDraws = 0;
-          const orig = proto.drawElementsInstanced;
-          proto.drawElementsInstanced = function(...args) {
-            instancedDraws++;
-            return orig.apply(this, args);
-          };
+          instancedDraws = 0;
 
           const longTasks = [];
           const obs = new PerformanceObserver((list) => {

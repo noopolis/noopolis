@@ -56,7 +56,9 @@ const YIELD = 1.05 * METRE;
 const SHIFTED = 4 * METRE;
 /** How much nearer two walks may come within `TURN` and still run along each other. */
 const LEVEL = .15;
-const NODES_A_FRAME = 200;
+/** The nodes worked out in a frame of a display that keeps up, and the longest wait between two frames that counts: after
+ *  a frame that took long, as much is worked out as in the frames a display that keeps up draws meanwhile. */
+const NODES_A_FRAME = 200, FRAME_MS = 1000 / 60, LONGEST_MS = 1000;
 
 interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; inside: Uint8Array; count: number; step: number; from: number; to: number; next: number; room?: WalkRoom; strip: WalkRoom }
 
@@ -66,10 +68,15 @@ export class CrowdRoom {
   private readonly works = new WeakMap<WalkPolyline, Work>();
   private known: ReturnType<typeof lineIndex> | undefined;
   private left = 0;
+  private begun = Infinity;
   constructor(index: CrowdWalkIndex, ground: CrowdGround) { this.index = index; this.ground = ground; }
 
   /** A new frame may work out some more of the room. */
-  begin(nodes = NODES_A_FRAME): void { this.left = nodes; }
+  begin(nodes?: number): void {
+    const now = performance.now(), waited = this.settled ? 0 : Math.min(LONGEST_MS, now - this.begun);
+    this.begun = now;
+    this.left = nodes ?? Math.round(NODES_A_FRAME * Math.max(1, waited / FRAME_MS));
+  }
 
   /** Whether everything asked for since `begin` is worked out: the next frame would get the same. */
   get settled(): boolean { return this.left > 0; }

@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { populations } from "../../../core/index.ts";
-import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { driver, launchChrome, softwareGl } from "../../../../../scripts/chrome-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
 import { showWorldHud } from "../../../../../scripts/world-toolbox-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
@@ -26,7 +26,7 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  const url = new URL("../../../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
+  const url = new URL("../../../../../dist/offline.html?page=canvas&project=" + project.id + (softwareGl ? "" : "&quality=high") + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
   const pane = page.locator(".orbit-pane[data-live-tick]");

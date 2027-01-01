@@ -3,7 +3,7 @@
 // else under the areas its districts are named for, else under the area where visitors arrive. The rest of the city is
 // the overview from afar and pages streamed in by the view as the camera comes near (three/city-paged-backdrop.ts).
 import { insideRing, type Society } from "@noopolis/model";
-import { loadCityOverviewFile, loadCityPageFiles, pagedText, providePagedText, setCityMapFiles } from "#city-maps";
+import { cityMapFiles, loadCityOverviewFile, loadCityPageFiles, pagedText, providePagedText, setCityMapFiles } from "#city-maps";
 import { decodeCityMapSliced, type CityMap } from "./city-map-data.ts";
 import { clipPolygonPieces, signedArea } from "./city-map-clip.ts";
 import { mergeCityMapFiles } from "./city-map-merge.ts";
@@ -93,7 +93,10 @@ export function workingReady(city: City, project: Society): boolean {
 export async function loadWorkingMap(city: City, project: Society): Promise<void> {
   const overview = await loadCityOverview(city.id);
   const keys = workingPages(city, overview, project), joined = keys.join(",");
-  if (working.get(city.id) === joined) return;
+  if (working.get(city.id) === joined) {
+    if (cityMapFiles(city.id)) return;
+    working.delete(city.id); // Another city opened meanwhile and let the files go (releaseCityMaps).
+  }
   // A page the offline file leaves out is left out of the working map too.
   const loaded = await Promise.allSettled(keys.map((key) => loadCityPageFiles(city.id, key)));
   // The preview and layout share the page requests. Keep the first published map and its decoded geometry.

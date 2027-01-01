@@ -34,6 +34,8 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   societyId?: string | null | undefined;
   // A project just made from a template or a pick: a real city offers its tour once it has loaded. Never saved.
   cityTourOffer?: boolean;
+  // The start card's "Take a tour", kept until the town's view plays it. Never saved.
+  cityTourAsked?: boolean;
   focus: string;
   selected?: string | null;
   tab?: InspectorTab;

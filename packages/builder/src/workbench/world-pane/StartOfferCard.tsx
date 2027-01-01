@@ -50,6 +50,7 @@ export function StartOfferCard({ project, ui }: { project: Society; ui: ProjectV
   const needsProvider = models.length === 0;
   function startTour(): void {
     dismiss();
+    ui.cityTourAsked = true;
     window.dispatchEvent(new CustomEvent("noopolis:start-tour"));
   }
   return (

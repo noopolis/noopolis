@@ -22,6 +22,8 @@ export interface StreetUi extends WorldUi, CameraPose {
   cityTourSeen?: boolean;
   // A project just opened new: a real city offers its tour (city-director.ts).
   cityTourOffer?: boolean;
+  // A viewer asked for the town's tour, maybe before the view was there to play it: it starts once the view can draw.
+  cityTourAsked?: boolean;
   // A real city's tour is playing: a view mounted again (a place opened or closed) picks it up.
   cityTourPlaying?: boolean;
   shelf?: unknown;

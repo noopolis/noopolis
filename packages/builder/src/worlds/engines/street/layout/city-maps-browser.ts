@@ -44,16 +44,16 @@ const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promis
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => loaded.get(cityFolder(id));
 
-/** Raw JSON text of an embedded offline city map element registered by offline.html, or null outside it. */
-export const offlineCityMapText = (id: string): string | null =>
-  (globalThis as OfflineCityHost).__noopolisCityMap?.(id) ?? null;
+// The texts a worker was handed. It gets each once and cannot read the document, so they stay when a map is let go.
+const given = new Map<string, string>();
 
-/** Decodes raw offline city map JSON handed to a worker so the worker never needs DOM access or inlined JS maps. */
+/** Raw JSON text of an offline city map: handed to this worker, or embedded in offline.html; null outside it. */
+export const offlineCityMapText = (id: string): string | null =>
+  given.get(id) ?? (globalThis as OfflineCityHost).__noopolisCityMap?.(id) ?? null;
+
+/** Hands a worker the raw offline city map JSON, so it never needs DOM access or inlined JS maps. */
 export function provideCityMapFiles(id: string, text: string): void {
-  if (loaded.has(id)) return;
-  const files = JSON.parse(text) as CityMapFiles;
-  loaded.set(id, files);
-  pending.set(id, Promise.resolve(files));
+  given.set(id, text);
 }
 
 const isMainThread = (): boolean => !("importScripts" in globalThis) && "addEventListener" in globalThis;

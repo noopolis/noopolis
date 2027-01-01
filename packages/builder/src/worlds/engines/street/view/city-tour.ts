@@ -79,7 +79,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
           : "Play tour";
   }
   function stop(): void {
-    pending = false;
+    pending = state.cityTourAsked = false;
     cancelAnimationFrame(nextFrame);
     clearTimeout(timer);
     if (active) {
@@ -132,7 +132,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
   }
   function play(initial = false): void {
     if (!camera() || state.cityPlan) return;
-    pending = false;
+    pending = state.cityTourAsked = false;
     active = true;
     played = true;
     if (motion.matches) {
@@ -155,7 +155,9 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
     );
   }
   function ready(): void {
-    if (pending && !document.hidden && camera()) play(true);
+    if (document.hidden || !camera()) return;
+    if (state.cityTourAsked) play();
+    else if (pending) play(true);
   }
   const panel = pane.closest(".map-panel");
   if (!panel) throw new Error("The city pane sits outside a map panel");
