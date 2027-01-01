@@ -72,3 +72,14 @@ test("counts an offer, a deposit and a pickup separately from a payment, with in
     extra: 2, newRound: 1, unknown: 1, sameRound: 0 });
   expect(get(rows).rows[0]?.steps.map(s => s.kind)).toEqual(["hand", "leave-item", "transfer"]);
 });
+
+test("reports an offer drawn back in the same second as another object action", () => {
+  const back = row("withdraw-offer", { item: "phone", to: "b", reason: "pickup" });
+  const [item, command] = take("drawing book", 16);
+  // One command draws one object back and takes another. It stays one action, and the drawn back object is counted beside it.
+  expect(get([wake, back, item, command]).summary).toMatchObject({ recorded: 1, confirmed: 1, extra: 0, withdrawn: 1, withdrawnBeside: 1 });
+  const [check, used] = balance(17);
+  expect(get([wake, check, back, used]).summary).toMatchObject({ confirmed: 1, extra: 0, withdrawnBeside: 1 });
+  for (const rows of [[back, ...later([item, command])], [{ ...back, agent: "b" }, item, command], [back, item, { ...command, ok: false }], [back, row("session"), item, command]])
+    expect(get([wake, ...rows]).summary).toMatchObject({ withdrawn: 1, withdrawnBeside: 0 });
+});

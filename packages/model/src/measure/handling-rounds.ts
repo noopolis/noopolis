@@ -26,7 +26,7 @@ function matches(kind: Kind, e: MeasureWorldEvent) {
  * effect with the next successful matching receipt for that actor and tick.
  * A wake, decision boundary, reset or unrelated command breaks the link. */
 export function handlingIndex() {
-  const evidence: { recorded: number; steps: HandlingStep[] } = { recorded: 0, steps: [] };
+  const evidence: NonNullable<BehaviorTrace["handlingSteps"]> = { recorded: 0, steps: [], withdrawn: [] };
   const pending = new Map<string, Omit<HandlingStep, "round" | "command"> | null>();
   const wakes = new Map<string, number>();
   let session = 0, previous = -1;
@@ -51,6 +51,7 @@ export function handlingIndex() {
       else wakes.delete(agent);
       return;
     }
+    if (e.kind === "withdraw-offer" && tick !== undefined) evidence.withdrawn.push({ agent, session, tick });
     const kind = effect(e);
     if (kind) {
       evidence.recorded++;
@@ -77,14 +78,16 @@ function relation(previous: HandlingStep, next: HandlingStep) {
 }
 
 /** Human activity labels can overlap. A pile of items can move together.
- * Keep sequential feedback, same-response tools and separate decisions distinct. */
+ * Keep sequential feedback, same-response tools and separate decisions distinct.
+ * One command can draw an offered object back and take another. That is one
+ * action. Count the withdrawn object beside it. */
 export function handlingRounds(trace: BehaviorTrace) {
-  const { recorded, steps } = trace.handlingSteps ?? { recorded: 0, steps: [] };
+  const { recorded, steps, withdrawn } = trace.handlingSteps ?? { recorded: 0, steps: [], withdrawn: [] };
   const resolutionSec = trace.simSecondsPerTick ?? null;
   const bins = new Map<string, HandlingStep[]>(), previous = new Map<string, HandlingStep>();
-  const adjacent = [];
+  const adjacent = [], second = (e: (typeof withdrawn)[number]) => JSON.stringify([e.session, e.agent, e.tick]);
   for (const step of steps) {
-    const key = JSON.stringify([step.session, step.agent, step.tick]);
+    const key = second(step);
     const bin = bins.get(key) ?? [];
     bin.push(step);
     bins.set(key, bin);
@@ -107,5 +110,6 @@ export function handlingRounds(trace: BehaviorTrace) {
     rows.push({ earlier: first.t, t: first.t, clock: first.clock, agent: first.agent, steps: group, transitions });
   }
   return { rows, adjacent, summary: { recorded, confirmed: steps.length, bins: bins.size, multiple: rows.length,
-    extra: steps.length - bins.size, ...links, adjacent: adjacent.length, resolutionSec } };
+    extra: steps.length - bins.size, ...links, adjacent: adjacent.length,
+    withdrawn: withdrawn.length, withdrawnBeside: withdrawn.filter(e => bins.has(second(e))).length, resolutionSec } };
 }

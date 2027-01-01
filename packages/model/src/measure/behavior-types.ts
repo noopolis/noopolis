@@ -256,7 +256,7 @@ export interface BehaviorTrace {
   openingAccountIds?: string[];
   openingDeliveries?: { owner: string; item: string; count: number; forAgent: string }[];
   transfers?: TransferEvent[];
-  handlingSteps?: { recorded: number; steps: HandlingStep[] };
+  handlingSteps?: { recorded: number; steps: HandlingStep[]; withdrawn: Pick<HandlingStep, "agent" | "session" | "tick">[] };
   portableStock?: PortableItem[];
   laptopStock?: boolean;
   sofaBooks?: boolean;
