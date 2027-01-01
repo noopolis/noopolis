@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
-import { idleFor, painted, playToTick } from "../../../../../scripts/time-driver.ts";
+import { idleFor, installPacedClock, painted, playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { downloadProjectZip, sessionDownload } from "../../../../../scripts/session-download-driver.ts";
 
@@ -31,7 +31,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   const context = await browser.newContext({ offline: true, reducedMotion: "reduce", viewport: { width: 1120, height: 740 } });
   const page = await context.newPage(), errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.clock.install();
+  await installPacedClock(page);
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);

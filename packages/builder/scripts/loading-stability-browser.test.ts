@@ -7,6 +7,7 @@ import type { Browser } from "playwright-core";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { launchChrome } from "./chrome-driver.ts";
 import { serveDist, type StaticSite } from "./static-site-driver.ts";
+import { leaveUndrawn } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -100,6 +101,8 @@ describe.skipIf(!driver)("loading without moving", () => {
       const society = validateSociety(registryDocument("society/" + slug));
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       try {
+        // The test reads boxes and cameras, never a picture.
+        await leaveUndrawn(page);
         await page.addInitScript(watch, { chrome: shellChrome.flatMap(([shell, app]) => [shell, app]), controls });
         await openWithWorkspace(page, site.origin + "canvas/?project=" + society.id + "#world",
           { ...emptyWorkspace(), active: society.id, societies: [society] });

@@ -1,6 +1,6 @@
 // Waiting on the page's own time instead of the wall clock. A test never sleeps: it waits for a signal the
 // page gives, or, to show that nothing happens for a while, runs the page's timers on Playwright's clock.
-import type { Page } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 
 // Runs in the page: each animation frame waits until the graphics process has drawn it, as on a real screen.
 function pacedFrames(): void {
@@ -16,12 +16,14 @@ function pacedFrames(): void {
 }
 
 // Playwright's clock stays in the page once a test has used it, and its frames come every 16 ms however long the drawing
-// takes: on software graphics they pile up for minutes. This holds them to the drawing, also after a reload.
-const paced = new WeakSet<Page>();
+// takes: on software graphics they pile up for minutes. This holds them to the drawing, also after a reload and in every
+// page opened later: the clock belongs to the whole browser context.
+const paced = new WeakSet<BrowserContext>();
 async function paceNextLoads(page: Page): Promise<void> {
-  if (paced.has(page)) return;
-  paced.add(page);
-  await page.addInitScript(pacedFrames);
+  const context = page.context();
+  if (paced.has(context)) return;
+  paced.add(context);
+  await context.addInitScript(pacedFrames);
 }
 
 // Stops the page clock a moment ahead of its current time. Pausing at the time the page reports would land in
@@ -98,6 +100,23 @@ async function drawWorld(page: Page, on: boolean): Promise<void> {
   }, on);
 }
 
+/** Opens every later document of `page` with its WebGL draw calls left out. Layers, tiles, cameras, labels and the engine
+ *  run as always: for a test that reads boxes and states and never a picture, which takes seconds on software graphics. */
+export async function leaveUndrawn(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const still = (target: object, calls: RegExp): void => {
+      for (const name in target) if (calls.test(name)) Reflect.set(target, name, () => {});
+    };
+    const proto = WebGL2RenderingContext.prototype, extension = proto.getExtension as (name: string) => object | null;
+    still(proto, /^draw(Arrays|Elements|RangeElements)/);
+    Reflect.set(proto, "getExtension", function (this: WebGL2RenderingContext, name: string): object | null {
+      const found = extension.call(this, name);
+      if (found && name === "WEBGL_multi_draw") still(found, /^multiDraw/);
+      return found;
+    });
+  });
+}
+
 // Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
 // Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
 // for the dock to show the next tick before the clock moves again, so no step can start in between.
@@ -151,7 +170,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650, { passi
 
 // Runs `ms` of the page's timers and animation frames at once, then lets time flow again. Every timer the page
 // scheduled in that window has fired when it returns. The page must have installed the clock before it loaded
-// (`page.clock.install()`), which leaves time flowing normally until this call.
+// (`installPacedClock`), which leaves time flowing normally until this call.
 // `passing: "undrawn"` skips WebGL draw calls during the window while running every timer, frame callback and
 // DOM update, for checks that verify no tour or state transition fires over several seconds on software graphics.
 export async function idleFor(page: Page, ms: number, { passing = "drawn" }: { passing?: "drawn" | "undrawn" } = {}): Promise<void> {
