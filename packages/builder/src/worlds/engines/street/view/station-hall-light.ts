@@ -1,4 +1,5 @@
 // The light of an authored station hall (Detailed look only): milky daylight on the trains in it, and its lamps on trains and people after dusk.
+import { qualityChoice } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { automaticPhone, type TrafficInstance } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -8,7 +9,7 @@ import { worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import { hallOpen } from "../three/station-place-glb.ts";
 import { lightStations } from "../three/berlin-station-models.ts";
 import { birHakeimHall, type BirHakeimFrame } from "../three/station-place-paris.ts";
-import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
+import { clearStationScreenCaches, retainStationScreens } from "../three/station-screens-kit.ts";
 
 export { hallOpen };
 
@@ -36,7 +37,10 @@ export function heldBoards() {
   return (overview: boolean, tick: number, place: string, build: () => TrafficInstance[]): TrafficInstance[] => {
     if (overview || !automaticPhone()) { kept = undefined; return overviewBoards(overview, build); }
     const now = performance.now();
-    if (!kept || kept.place !== place || now - kept.at >= BOARDS_HOLD || Math.abs(tick - kept.tick) > BOARDS_TICKS) kept = { boards: build(), at: now, tick, place };
+    if (!kept || kept.place !== place || now - kept.at >= BOARDS_HOLD || Math.abs(tick - kept.tick) > BOARDS_TICKS) {
+      kept = { boards: build(), at: now, tick, place };
+      if (qualityChoice() === "auto" && globalThis.navigator?.maxTouchPoints > 0) retainStationScreens(kept.boards);
+    }
     return kept.boards;
   };
 }
