@@ -64,8 +64,9 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    // The lazy Basis chunk must also work in the single-file offline build without fetching siblings.
-    assetsInlineLimit: file => /\/libs\/basis\/basis_transcoder\.(js|wasm)$|\.ktx2$/.test(file) ? true : undefined,
+    // The lazy Basis chunk must also work in the single-file offline build without fetching siblings. The pictures it
+    // reads stay files: as script text the page keeps them for good. The offline file carries them (vite-static.ts).
+    assetsInlineLimit: file => /\/libs\/basis\/basis_transcoder\.(js|wasm)$/.test(file) ? true : undefined,
     cssCodeSplit: false,
     modulePreload: false,
     rollupOptions: { treeshake: { moduleSideEffects: actsOnLoad } },

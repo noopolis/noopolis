@@ -64,8 +64,9 @@ test("an offline chunk names its file assets from the page, since a blob module'
     "index.html": { fileName: "index.html", source: '<head><link rel="stylesheet" href="./assets/app.css"></head><body><div id="app"></div></body>' },
     "assets/app.js": { fileName: "assets/app.js", type: "chunk", isEntry: true, dynamicImports: ["assets/scene.js"], code: 'import("./scene.js")' },
     "assets/saloon-mid-close-abc.glb": { fileName: "assets/saloon-mid-close-abc.glb", source: new Uint8Array([0, 1, 2]) },
+    "assets/foliage-abc.ktx2": { fileName: "assets/foliage-abc.ktx2", source: new Uint8Array([3, 4, 5]) },
     "assets/scene.js": { fileName: "assets/scene.js", type: "chunk",
-      code: `export const car=new URL("saloon-mid-close-abc.glb",import.meta.url).href,station=new URL("berlin-hbf-near-xyz.glb",import.meta.url).href,hero=""+new URL("hero-abc.glb",import.meta.url).href,tile=${data}.href` },
+      code: `export const leaves=new URL("foliage-abc.ktx2",import.meta.url).href,car=new URL("saloon-mid-close-abc.glb",import.meta.url).href,station=new URL("berlin-hbf-near-xyz.glb",import.meta.url).href,hero=""+new URL("hero-abc.glb",import.meta.url).href,tile=${data}.href` },
     "assets/app.css": { fileName: "assets/app.css", source: "" },
   });
   const scene = outputs.get("offline.html")?.match(/id="noopolis-module-scene\.js">([^<]*)<\/script>/)?.[1] ?? "";
@@ -74,6 +75,7 @@ test("an offline chunk names its file assets from the page, since a blob module'
   assert.ok(scene.includes('new URL("./assets/berlin-hbf-near-xyz.glb",location.href)'), "landmarks remain external");
   assert.ok(scene.includes('new URL("./assets/hero-abc.glb",location.href)'), scene);
   assert.ok(scene.includes('new URL("data:model/gltf-binary;base64,AAEC")'), "a distance file is carried by the offline page");
+  assert.ok(scene.includes('leaves=new URL("data:image/ktx2;base64,AwQF").href'), "a GPU picture is carried by the offline page");
   assert.ok(scene.includes(data), "a data URL needs no base and stays as it was");
   assert.equal(new URL("./assets/hero-abc.glb", "file:///app/offline.html?page=canvas").href, "file:///app/assets/hero-abc.glb");
 });
