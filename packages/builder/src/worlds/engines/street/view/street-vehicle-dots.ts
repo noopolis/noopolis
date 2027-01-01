@@ -1,5 +1,6 @@
 // How the street view draws road vehicles as dots from afar: cabin lengths, the dot-to-mesh fade and dot colours.
 import type { GroupColorKey } from "../../../shared/layout/index.ts";
+import type { TrafficPose } from "../../../shared/three/index.ts";
 
 export function vehicleCabinHalfLength(mode: string | undefined): number {
   if (mode === "train" || mode === "rail") return 2.4;
@@ -32,4 +33,20 @@ export function hashId(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+/** Who is named aboard, the driver first. Only the first MAX_VEHICLE_DOTS are drawn, and a full train lists hundreds. */
+export function namedRiders({ driver, passengers }: TrafficPose): readonly string[] {
+  const riders: string[] = typeof driver === "string" && driver ? [driver] : [];
+  if (Array.isArray(passengers)) for (const r of passengers) {
+    if (riders.length >= MAX_VEHICLE_DOTS) break;
+    if (typeof r === "string" && r && !riders.includes(r)) riders.push(r);
+  }
+  return riders;
+}
+
+/** How many riders draw as dots: the most of the named and the reported ones. */
+export function ridersShown({ riderCount, crowdRiders }: TrafficPose, named: number): number {
+  const reported = [riderCount, crowdRiders].find((n): n is number => typeof n === "number" && Number.isFinite(n)) ?? 0;
+  return Math.min(MAX_VEHICLE_DOTS, Math.max(named, Math.round(reported)));
 }

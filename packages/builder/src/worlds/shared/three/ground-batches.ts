@@ -43,39 +43,40 @@ export class GroundRun extends Mesh<BufferGeometry, Material> {
 // whole city's empty capacity in the same frame.
 type GroundLayout = typeof groundLayout | typeof terrainGroundLayout;
 
+const EMPTY = new Float32Array();
+
 class Page {
   readonly geometry = new BufferGeometry();
-  readonly floats: number;
-  private readonly layout: GroundLayout;
+  readonly buffer: InterleavedBuffer;
   private readonly free: Space[];
-  private readonly capacity: number;
-  private buffer?: InterleavedBuffer;
+  private staging?: WeakRef<Float32Array>;
 
   constructor(capacity: number, floats: number, layout: GroundLayout) {
-    this.capacity = capacity;
-    this.floats = floats;
-    this.layout = layout;
     this.free = [{ start: 0, count: capacity }];
+    const buffer = this.buffer = new InterleavedBuffer(new Float32Array(capacity * floats), floats);
+    buffer.setUsage(DynamicDrawUsage);
+    buffer.onUpload(() => {
+      buffer.clearUpdateRanges();
+      this.staging = new WeakRef(buffer.array as Float32Array);
+      buffer.array = EMPTY;
+    });
+    let offset = 0;
+    for (const [name, width] of layout) {
+      this.geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, width, offset));
+      offset += width;
+    }
   }
 
   store(tile: MapTile, vertices: Float32Array): number | undefined {
     const slot = this.free.findIndex(s => s.count >= tile.ground);
     if (slot < 0) return;
-    if (!this.buffer) {
-      const buffer = new InterleavedBuffer(new Float32Array(this.capacity * this.floats), this.floats);
-      buffer.setUsage(DynamicDrawUsage);
-      buffer.onUpload(() => buffer.clearUpdateRanges());
-      let offset = 0;
-      for (const [name, width] of this.layout) {
-        this.geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, width, offset));
-        offset += width;
-      }
-      this.buffer = buffer;
-    }
-    const space = this.free[slot]!, first = space.start * this.floats;
-    topFirstGround(vertices, tile.layers, this.floats, this.buffer.array as Float32Array, first);
-    this.buffer.addUpdateRange(first, vertices.length);
-    this.buffer.needsUpdate = true;
+    const buffer = this.buffer, space = this.free[slot]!, first = space.start * buffer.stride;
+    // After the first upload only the changed ranges go to the GPU. Keep the same page
+    // size for updates, but let the staging array go between bursts of tile arrivals.
+    if (!buffer.array.length) buffer.array = this.staging?.deref() ?? new Float32Array(buffer.count * buffer.stride);
+    topFirstGround(vertices, tile.layers, buffer.stride, buffer.array as Float32Array, first);
+    buffer.addUpdateRange(first, vertices.length);
+    buffer.needsUpdate = true;
     const start = space.start;
     space.start += tile.ground;
     space.count -= tile.ground;
@@ -97,7 +98,8 @@ class Page {
   }
 
   get empty(): boolean {
-    return this.free.length === 1 && this.free[0]!.start === 0 && this.free[0]!.count === this.capacity;
+    // Adjacent spaces coalesce on drop, so a completely free page has one full-length span.
+    return this.free[0]?.count === this.buffer.count;
   }
 }
 
@@ -124,7 +126,7 @@ export class GroundBatches {
     const layout = floats === groundFloats ? groundLayout : floats === terrainGroundFloats ? terrainGroundLayout : null;
     if (!layout || !tile.ground || tile.ground > this.capacity) return false;
     for (const page of this.pages) {
-      if (page.floats !== floats) continue;
+      if (page.buffer.stride !== floats) continue;
       const start = page.store(tile, vertices);
       if (start === undefined) continue;
       this.offsets.set(tile, { page, start });

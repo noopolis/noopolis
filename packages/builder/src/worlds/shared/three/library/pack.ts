@@ -19,6 +19,8 @@ export interface LibraryPerson {
   readonly falls?: 1;
   /** The same sizes in that shape (`laySeats`). */
   readonly seats?: readonly [Range, Range, Range, Range];
+  /** A dozen triangles for who is a few pixels tall, standing and seated (far-body.ts). */
+  readonly far?: readonly [stands: Range, sits: Range];
   readonly clips: Readonly<Record<string, Clip>>;
   /** Mean colours as made, linear. */
   readonly skin: Triple; readonly hair: Triple; readonly upper: Triple; readonly lower: Triple;

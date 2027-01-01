@@ -129,11 +129,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     clear(): void } =
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
-  const backdrop = backdropPainter(), home = new FlatLayer();
+  let redraw: PaintInput["again"];
+  const backdrop = backdropPainter(canvas, () => redraw?.()), home = new FlatLayer();
   let posed: ReadonlyMap<string, PosedBody> = new Map(), crown: ScenePainter["crown"] = () => undefined;
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
-    if (!array) floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
+    if (!array) {
+      // Derive untouched meshes directly in upload format. Already edited vertices keep their changes.
+      mesh.deriveVertices(Infinity, true);
+      floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
+    }
     return array;
   };
   // A skinned model's bones, baked once from its rest vertices.
@@ -178,6 +183,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 
   return {
     paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
+      redraw = again;
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -214,7 +220,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
-      const count = mesh.vertices.length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const count = vertices(mesh).length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
       const baseHidden = shut?.size ? ownHidden?.size ? new Set([...ownHidden, ...shut]) : shut : ownHidden;
       const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
       const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
@@ -339,7 +345,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 // Upload the finished scene while the graphics programs link. The street mount owns the painter
 // from the start of layout and disposes it if the mount is abandoned.
 export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | void, mesh: SceneMesh, floor?: SceneMesh): Steps<void> {
-  while (!mesh.deriveVertices(750)) yield;
+  while (!mesh.deriveVertices(750, true)) yield;
   if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
   yield warm;
   while (!painter.use()) yield;
@@ -349,12 +355,10 @@ export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | v
     yield;
     painter.warmAncient?.();
   }
-  if (mesh.backdrop?.horizon) {
-    const horizon = mesh.backdrop.horizon();
-    if (horizon) {
-      yield;
-      painter.uploadHorizon?.(horizon);
-    }
+  const horizon = mesh.backdrop?.horizon?.();
+  if (horizon) {
+    yield;
+    painter.uploadHorizon?.(horizon);
   }
   if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
   yield Promise.resolve();

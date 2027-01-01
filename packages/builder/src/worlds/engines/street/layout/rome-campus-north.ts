@@ -4,7 +4,7 @@
 // (Arcus Novus & Arch of Claudius / Aqua Virgo), Athenaeum of Hadrian, Porticoes, Tombs & Pons Neronianus piers.
 import { ancientPaint, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { ancientAuditoriumComplex } from "./ancient-basilica-kit.ts";
-import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
+import { ancientColumnRow, ancientCourtRoof, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
 import {
   ancientQuadriga, egyptianObelisk, enthronedStatue, standingStatue, statuePedestal,
 } from "./ancient-statue-kit.ts";
@@ -89,11 +89,7 @@ export function drawDivorum(m: CitySolids, map: CityMap, b: MapBuilding): number
   for (const e of edgesOf(inner)) {
     ancientColumnRow(m, e.a, e.b, Math.max(6, Math.round(e.length / m2u(7.5))), pod, colH, m2u(0.36), "corinthian", marble, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    m.face([[outer[i]![0], pod + colH + m2u(2.0), outer[i]![1]], [outer[j]![0], pod + colH + m2u(2.0), outer[j]![1]],
-      [inner[j]![0], pod + colH + m2u(0.6), inner[j]![1]], [inner[i]![0], pod + colH + m2u(0.6), inner[i]![1]]], roof, 0.92);
-  }
+  ancientCourtRoof(m, outer, inner, pod + colH + m2u(2.0), pod + colH + m2u(0.6), roof, 0.92);
   // Sacred grove beds & twin facing Flavian marble temples (Divus Vespasianus & Divus Titus)!
   const [gx, gz] = f.at(0, 0);
   m.box(gx, pod, gz, (f.halfU - wing) * 1.4, m2u(0.24), (f.halfV - wing) * 1.1, L.foliage, f.yaw);
@@ -127,11 +123,7 @@ export function drawPorticusMinucia(m: CitySolids, map: CityMap, b: MapBuilding)
     const cols = Math.max(8, Math.round(e.length / m2u(6.5)));
     ancientColumnRow(m, e.a, e.b, cols, pod, colH, m2u(0.38), "doric", trav, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    m.face([[outer[i]![0], pod + colH + m2u(2.2), outer[i]![1]], [outer[j]![0], pod + colH + m2u(2.2), outer[j]![1]],
-      [inner[j]![0], pod + colH + m2u(0.6), inner[j]![1]], [inner[i]![0], pod + colH + m2u(0.6), inner[i]![1]]], roof, 0.91);
-  }
+  ancientCourtRoof(m, outer, inner, pod + colH + m2u(2.2), pod + colH + m2u(0.6), roof, 0.91);
   // Timber/marble grain-dole distribution counters (ostia) along N and S colonnade galleries!
   for (const side of [-1, 1] as const) {
     for (let k = -4; k <= 4; k++) {
@@ -315,11 +307,7 @@ export function drawPorticusSmall(m: CitySolids, map: CityMap, b: MapBuilding, w
   for (const e of edgesOf(inner)) {
     ancientColumnRow(m, e.a, e.b, Math.max(5, Math.round(e.length / m2u(6.5))), pod, colH, m2u(0.35), "corinthian", marble, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    m.face([[outer[i]![0], pod + colH + m2u(1.8), outer[i]![1]], [outer[j]![0], pod + colH + m2u(1.8), outer[j]![1]],
-      [inner[j]![0], pod + colH + m2u(0.5), inner[j]![1]], [inner[i]![0], pod + colH + m2u(0.5), inner[i]![1]]], roof, 0.9);
-  }
+  ancientCourtRoof(m, outer, inner, pod + colH + m2u(1.8), pod + colH + m2u(0.5), roof, 0.9);
   const [gx, gz] = f.at(0, 0);
   m.box(gx, pod, gz, Math.max(m2u(6), (f.halfU - wing) * 1.4), m2u(0.22), Math.max(m2u(6), (f.halfV - wing) * 1.4), L.foliage, f.yaw);
   if (withStatue) {

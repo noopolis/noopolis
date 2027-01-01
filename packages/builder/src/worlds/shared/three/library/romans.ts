@@ -139,8 +139,8 @@ export function seatRomans(house: HouseFrame, canvas: object): boolean {
 async function load(): Promise<void> {
   const { loadPeopleFile } = await import("#library-people"), [bytes, bones] = await Promise.all([loadPeopleFile("romans"), loadPeopleFile("roman-joints")]);
   if (!bytes || !bones) return;
-  const [{ readPeople }, { houseCrowd }, { figureCrown: crown }, { withLive }, { Puppet, readJoints }] = await Promise.all([import("./pack.ts"), import("./house-crowd.ts"), import("./crown.ts"), import("./live.ts"), import("./puppet.ts")]);
-  const data = withLive(withChildren(await readPeople(bytes)), LIVE), joints = await readJoints(bones), made = new Map<string, Puppet>();
+  const [{ readPeople }, { houseCrowd }, { figureCrown: crown }, { withLive }, { Puppet, readJoints }, { withFar }] = await Promise.all([import("./pack.ts"), import("./house-crowd.ts"), import("./crown.ts"), import("./live.ts"), import("./puppet.ts"), import("./far-body.ts")]);
+  const data = withLive(withFar(withChildren(await readPeople(bytes))), LIVE), joints = await readJoints(bones), made = new Map<string, Puppet>();
   puppets = (person) => { let one = made.get(person.id); const rest = joints.get(person.id); if (!one && rest) made.set(person.id, one = new Puppet(person, data, rest)); return one; };
   library = { data, Crowd: houseCrowd(), crown, dress };
   guest.library = library;

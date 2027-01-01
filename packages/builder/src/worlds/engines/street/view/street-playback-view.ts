@@ -29,7 +29,7 @@ import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
 import { bodyCrowns, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
-import { StreetRepaint } from "./street-repaint.ts";
+import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
 
@@ -267,7 +267,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
-    const ratio = camera.w < 640 && doralDrawing(city.mapCity) ? Math.min(pixelRatio(), 1.4) : pixelRatio(), arena = colosseumDraw(cityMap, (b) => {
+    const ratio = camera.w < 640 && doralDrawing(city.mapCity) ? Math.min(pixelRatio(camera), 1.4) : pixelRatio(camera), arena = colosseumDraw(cityMap, (b) => {
       const id = opensAs(cityMap!, b.index, city.buildings);
       return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), square: city.buildings.get("colosseum-plaza"), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
     });
@@ -296,8 +296,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending && !mapTiles.asyncOnly) queue();
     }
-    live.paint(cut);
-    heatmap.draw(camera, ratio);
+    if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
+    live.paint(cut); heatmap.draw(camera, ratio);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
@@ -313,6 +313,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     else paint();
   });
   function queue(cameraChanged = false): void { cameraDirty ||= cameraChanged; repaint.queue(cameraChanged); }
+  redrawWhenRestored(canvas, () => queue(true), hoverAbort.signal);
   const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue()), onLibraryLoaded(() => queue())];
   const view: StreetPlayback = {
     walkers: () => traffic,

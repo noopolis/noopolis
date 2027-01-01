@@ -79,17 +79,14 @@ export async function cacheSession(key: string, prepared: PreparedInput): Promis
   const db = await open();
   if (!db || !prepared.input) return;
   try {
-    const entries = db.transaction(store, "readwrite").objectStore(store);
-    await request(entries.put({ key, at: Date.now(), prepared } satisfies Entry));
-    let extra = await request(entries.count()) - keep;
-    if (extra <= 0) return;
-    // Oldest first, reading keys only.
-    const cursor = entries.index("at").openKeyCursor();
-    cursor.onsuccess = () => {
-      const at = cursor.result;
-      if (!at || extra-- <= 0) return;
-      entries.delete(at.primaryKey);
-      at.continue();
+    const tx = db.transaction(store, "readwrite"), entries = tx.objectStore(store);
+    entries.put({ key, at: Date.now(), prepared } satisfies Entry);
+    // The small index gives us the oldest primary keys without reading any compiled inputs.
+    const keys = entries.index("at").getAllKeys();
+    keys.onsuccess = () => {
+      for (const old of keys.result.slice(0, -keep)) entries.delete(old);
     };
+    // A failed put can cancel the key request before the transaction itself aborts.
+    await new Promise<Event>(done => { tx.oncomplete = tx.onabort = done; });
   } catch { /* storage full or blocked: the next visit compiles again */ }
 }

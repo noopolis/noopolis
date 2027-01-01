@@ -68,6 +68,11 @@ it("replaces only the landmark span and reuses a still view's depth and normal s
   }
   expect(emit).toHaveBeenCalledTimes(2);
   expect(renderer.render).toHaveBeenCalledTimes(1);
+  // A still view sends nothing to the card again: the still city (still-layer.ts) would be drawn anew each time.
+  const card = emit.mock.lastCall![0] as BufferGeometry, version = (card.getAttribute("particleAlpha") as InterleavedBufferAttribute).data.version;
+  far.begin(frame(2)); far.landmarks(tile, ranges, emit);
+  expect(emit).toHaveBeenCalledTimes(3);
+  expect((card.getAttribute("particleAlpha") as InterleavedBufferAttribute).data.version).toBe(version);
   far.dispose();
   materials.dispose();
 });

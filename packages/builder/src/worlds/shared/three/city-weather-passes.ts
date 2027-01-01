@@ -101,7 +101,7 @@ export class CloudPasses {
 
   // Brings the noise, shadows and (with `fade` above zero) the clouds up to date for this frame. False when there
   // are no clouds to composite.
-  update(renderer: WebGLRenderer, sky: SkyFrame, view: AxisView, level: CloudLevel, fade: number): boolean {
+  update(renderer: WebGLRenderer, sky: SkyFrame, view: AxisView, level: CloudLevel, fade: number, share = 1): boolean {
     const previous = renderer.getRenderTarget();
     this.upload(sky.map);
     const refreshed = this.refreshNoise(renderer, sky, level);
@@ -129,7 +129,7 @@ export class CloudPasses {
     if (fade > 0) {
       this.lookFrom(sky, view, level, fade);
       renderer.getDrawingBufferSize(this.size);
-      const w = Math.max(1, Math.round(this.size.x * level.buffer)), h = Math.max(1, Math.round(this.size.y * level.buffer));
+      const w = Math.max(1, Math.round(this.size.x * share * level.buffer)), h = Math.max(1, Math.round(this.size.y * share * level.buffer));
       if (!this.clouds) {
         this.clouds = new WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter });
         (this.composite.uniforms["clouds"] as IUniform).value = this.clouds.texture;
