@@ -89,7 +89,7 @@ export function prepareGoalWorld(
   return { startMinute, ticks: Math.max(30, Math.ceil(1440 / step)) };
 }
 
-export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): void {
+export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined, legacy = false): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
@@ -111,7 +111,8 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
     const [tx = 0, ty = 0, tz = 0] = target;
     // Flats at the same entrance share one sidewalk exit. A stop may have snapped to
     // a node beside that door from another street, so proximity alone is insufficient.
-    const door = located.siteId && Array.isArray(located.door) ? JSON.stringify([located.siteId, tx, ty, tz]) : undefined;
+    // A save from before inputs were kept gave each flat its own exit.
+    const door = !legacy && located.siteId && Array.isArray(located.door) ? JSON.stringify([located.siteId, tx, ty, tz]) : undefined;
     const shared = door === undefined ? undefined : entrances.get(door);
     if (shared !== undefined) {
       place.at = shared;
@@ -172,6 +173,7 @@ export function installResidentGoals(
   /** Each person's trips before the rulebook reshaped their day. A resident's opening wake is read from these, so a
    *  rule that changes a day later on (a What if arm's rule from its moment) leaves the opening the same. */
   unruled?: ReadonlyMap<string, readonly Trip[] | undefined>,
+  legacy = false,
 ): boolean {
   if (!project.people.length) return false;
   const streets = getStreets();
@@ -179,7 +181,7 @@ export function installResidentGoals(
   const speedScale = worldUnitsPerMeter(streetScale);
   const stepSeconds = tickMinutes(world.clock) * 60;
 
-  bindAllPlaceWalkNodes(world, session, streets);
+  bindAllPlaceWalkNodes(world, session, streets, legacy);
   if (world.navigation?.links?.length) {
     world.navigation.foot_spacing ??= DEFAULT_FOOT_DIAMETER * streetScale;
     world.navigation.foot_detail ??= "adaptive";

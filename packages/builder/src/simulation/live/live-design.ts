@@ -200,9 +200,9 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     legacyOpening,
   );
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
-    project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])));
+    project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])), legacyOpening);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
-  if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
+  if (steered) bindAllPlaceWalkNodes(world, session, getStreets(), legacyOpening);
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets, legacyOpening);
   const crowdIds = gatewayAliases && Object.keys(world.cohorts ?? {});
