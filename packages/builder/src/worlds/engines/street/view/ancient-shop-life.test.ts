@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
-import { groundSurfaceY } from "../layout/city-ground-level.ts";
+import { bumpGroundTrianglesVersion, groundSurfaceY } from "../layout/city-ground-level.ts";
 import { shopLife } from "./ancient-shop-life.ts";
 
 afterEach(() => pinLook(null));
@@ -21,7 +21,16 @@ test("people stand and talk at the open shops of Rome, in the Detailed look, as 
     expect(Math.abs(y! - groundSurfaceY(map, x!, z!))).toBeLessThan(0.01);
   }
   // The same figures again, not new ones each frame.
-  expect(shopLife(map, 720, camera)[0]).toBe(day[0]);
+  const repeated = shopLife(map, 720, camera);
+  expect(repeated[0]).toBe(day[0]);
+  expect(shopLife(map, 721, camera)).toBe(repeated);
+  const turned = eyeCamera([-32.8, 7.1, 53.2], 0, 0, 52, 1280, 744, 4000);
+  expect(shopLife(map, 721, turned)).not.toBe(repeated);
+  const back = shopLife(map, 720, camera);
+  expect(back).toEqual(day);
+  bumpGroundTrianglesVersion(map);
+  expect(shopLife(map, 720, camera)).not.toBe(back);
+  expect(shopLife(map, 1330, camera)).toEqual(late);
   pinLook("current");
   expect(shopLife(map, 720, camera)).toEqual([]);
 }, 60_000);

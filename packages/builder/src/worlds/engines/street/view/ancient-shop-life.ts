@@ -43,19 +43,33 @@ function people(map: CityMap, shop: LitShop, pick: number, index: number): reado
   return cached.poses;
 }
 
+// Keep only the last view per map. A new terrain tile can move feet even when the camera is still.
+interface ShopView {
+  ex: number; ez: number; real: boolean;
+  minX: number; maxX: number; minZ: number; maxZ: number;
+  share: number; version: number; poses: readonly NightPose[];
+}
+const views = new WeakMap<CityMap, ShopView>();
+
 /** The people at the shops this camera sees. */
 export function shopLife(map: CityMap, minute: number, camera: SceneCamera): readonly NightPose[] {
   const share = shopTrade(minute);
   if (!share || renderLook() !== "detailed") return [];
   const [ex = 0, , ez = 0] = camera.perspective?.eye ?? [], real = !!camera.perspective;
   const [minX, maxX, minZ, maxZ] = visibleGroundBounds(camera, WALK_Y + map.groundOffset(ex, ez), 4);
+  const last = views.get(map), version = map.hasTerrain ? groundTrianglesVersion(map) : 0;
+  if (last && last.version === version && last.share === share && last.real === real && last.ex === ex && last.ez === ez &&
+    last.minX === minX && last.maxX === maxX && last.minZ === minZ && last.maxZ === maxZ) return last.poses;
   const poses: NightPose[] = [], { shops } = ancientNight(map);
   for (let i = 0; i < shops.length && poses.length < MOST; i++) {
-    const shop = shops[i]!, [x, z] = shop.at;
-    if (!shop.level || x < minX || x > maxX || z < minZ || z > maxZ) continue;
+    const shop = shops[i]!;
+    if (!shop.level) continue;
+    const x = shop.at[0], z = shop.at[1];
+    if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
     if (real && Math.hypot(x - ex, z - ez) > NEAR) continue;
     const pick = hashOf(i * 7 + 3);
     if ((pick >>> 12) % 1000 < share * 1000) poses.push(...people(map, shop, pick, i));
   }
+  views.set(map, { ex, ez, real, minX, maxX, minZ, maxZ, share, version, poses });
   return poses;
 }
