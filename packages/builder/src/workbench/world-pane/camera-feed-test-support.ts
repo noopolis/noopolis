@@ -1,11 +1,21 @@
-// What the tests of the camera angle and of the map's cones share: the city with its cameras, and the way to a feed.
+// What the tests of the camera pages' views share: cities with cameras, and the way to a feed.
 import type { Page } from "playwright-core";
-import { addCamera, installCameraService, setDuty, validateSociety } from "@noopolis/model";
+import { addCamera, installCameraService, setDuty, validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 
 export const panel = (page: Page) => page.locator(".v33-systems-panel");
 export const angle = (page: Page, which: "overhead" | "desk") => panel(page).locator(`[role="radio"][data-angle="${which}"]`);
 
+/** Amsterdam with its station in City hall and a camera there and in the bank; with the lobby's too, which is off. */
+export function station(lobby?: "on" | "off"): Society {
+  const society = validateSociety(registryDocument("society/amsterdam"));
+  installCameraService(society, "stadhuis");
+  addCamera(society, "herengracht-bank", "Bank");
+  addCamera(society, "stadhuis", "City hall");
+  if (lobby) addCamera(society, "gvb-dispatch", "Lobby").active = lobby === "on";
+  return validateSociety(society);
+}
+export const watch = (page: Page, who: string) => panel(page).getByLabel("Watching as").selectOption(who === "designer" ? "designer" : `role:${who}`);
 /** Amsterdam with cameras in three places, and in a home, which has no front desk or plant. */
 export function society() {
   const s = validateSociety(registryDocument("society/amsterdam"));

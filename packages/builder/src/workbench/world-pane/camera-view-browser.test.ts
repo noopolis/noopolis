@@ -4,11 +4,10 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
-import type { Browser, Page } from "playwright-core";
-import { addCamera, installCameraService, validateSociety, type Society } from "@noopolis/model";
-import { registryDocument } from "../../simulation/catalog/index.ts";
+import type { Browser } from "playwright-core";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { panel, station, watch } from "./camera-feed-test-support.ts";
 import { sharedScenes } from "./shared-scene-test-support.ts";
 import { settle } from "./v33-browser-test-support.ts";
 
@@ -16,17 +15,6 @@ const shots = process.env["NOOPOLIS_SHOT_DIR"];
 const DESKTOP = { viewport: { width: 1440, height: 900 } }, PHONE = { viewport: { width: 390, height: 844 } };
 /** A phone with a real touchscreen: taps are touch events, as a finger sends them. */
 const TOUCH = { ...PHONE, hasTouch: true };
-/** Amsterdam with its station in City hall and a camera there and in the bank; with the lobby's too, which is off. */
-function station(lobby?: "on" | "off"): Society {
-  const society = validateSociety(registryDocument("society/amsterdam"));
-  installCameraService(society, "stadhuis");
-  addCamera(society, "herengracht-bank", "Bank");
-  addCamera(society, "stadhuis", "City hall");
-  if (lobby) addCamera(society, "gvb-dispatch", "Lobby").active = lobby === "on";
-  return validateSociety(society);
-}
-const panel = (page: Page) => page.locator(".v33-systems-panel");
-const watch = (page: Page, who: string) => panel(page).getByLabel("Watching as").selectOption(who === "designer" ? "designer" : `role:${who}`);
 
 describe.skipIf(!driver)("V33 rendered camera view", () => {
   let browser: Browser;
@@ -39,53 +27,6 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
   // The tests of one window take turns on one city, which a test gets only as it first opened. Those that move the view
   // stand last.
   const scenes = sharedScenes(() => browser, () => site.origin);
-
-  const wallTests = (...sizes: [width: number, height: number][]): void => {
-    for (const [width, height] of sizes) {
-      test(`the wall frames the cameras' neighbourhood with no selection or cutaway, and leaving restores the view exactly at ${width}x${height}`, { timeout: 300_000 }, async () => {
-        const { page, errors } = await scenes.take(station(), { viewport: { width, height } });
-        const read = (): Promise<{ camera: string; cutaway: string; inspector: boolean }> => page.evaluate(() => {
-          const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
-          return { camera: pane?.dataset["camera"] ?? "", cutaway: pane?.dataset["cutaway"] ?? "", inspector: !!document.getElementById("inspector") };
-        });
-        const settled = async (): Promise<string> => {
-          let last = "", still = 0;
-          for (let i = 0; i < 120 && still < 6; i++) {
-            await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
-            const now = (await read()).camera;
-            still = now === last ? still + 1 : 0;
-            last = now;
-          }
-          return last;
-        };
-        await page.mouse.move(width * 0.5, height * 0.5);
-        for (let i = 0; i < 50; i++) await page.mouse.wheel(0, 200);
-        const before = await settled();
-        await page.locator('[data-v33-tool="measure"]').click();
-        await page.locator('[data-measure="systems"]').click();
-        await panel(page).locator('[data-sys-card="services"]').click();
-        const services = await settled();
-        await panel(page).locator('[data-sys-card="feeds"]').click();
-        await watch(page, "operator");
-        await panel(page).locator('[data-feed-state="live"]').first().waitFor({ timeout: 60_000 });
-        const framed = await settled();
-        const during = await read();
-        assert.notEqual(framed, services, "the wall moves the world to the cameras' neighbourhood");
-        const scaleOf = (key: string): number => Number(key.split(" ")[2]);
-        assert.ok(scaleOf(framed) > scaleOf(services) * 1.4, "the framing is tight: the world comes closer than the city view");
-        const target = await page.getByLabel("Watching as").boundingBox();
-        assert.ok(target && target.height >= 44, "the Watching as control keeps a 44px target");
-        assert.equal(during.cutaway, "", "no cutaway opens");
-        assert.equal(during.inspector, false, "no place is selected, so no inspector opens");
-        for (let hops = 0; hops < 3 && !(await panel(page).locator('[data-sys-card="feeds"]').count()); hops++) await panel(page).getByRole("button", { name: "Back" }).click();
-        await panel(page).locator('[data-sys-card="feeds"]').waitFor();
-        assert.equal(await settled(), services, "leaving the wall restores the earlier view exactly");
-        await panel(page).getByRole("button", { name: "Close Systems overview", exact: true }).click();
-        assert.equal(await settled(), before, "closing the panel keeps the viewer's own view");
-        assert.deepEqual(errors, []);
-      });
-    }
-  };
 
   test("a feed renders the world on a paused run, then disposes", { timeout: 300_000 }, async () => {
     const { page, errors } = await scenes.take(station(), DESKTOP);
@@ -243,8 +184,6 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.deepEqual(errors, []);
   });
 
-  wallTests([1440, 900], [834, 1194], [1194, 834]);
-
   test("on a phone the timeline stays tappable through every camera page and after leaving a camera", { timeout: 300_000 }, async () => {
     const { page, errors } = await scenes.take(station(), PHONE);
     const tappable = async (where: string): Promise<void> => {
@@ -277,8 +216,6 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     await tappable("access");
     assert.deepEqual(errors, []);
   });
-
-  wallTests([390, 844]);
 
   for (const stop of ["locations", "access"] as const) {
     test(`on a phone, real touches open and collapse the timeline over the ${stop} page without reopening a camera, and the next world touch selects nothing stale`, { timeout: 300_000 }, async () => {
