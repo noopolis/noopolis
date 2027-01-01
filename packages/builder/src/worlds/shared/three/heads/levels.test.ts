@@ -75,6 +75,18 @@ describe("the levels of a head", () => {
     all.dispose();
   });
 
+  it("shows both faces from the normal overhead camera without loading the closest level", async () => {
+    const all = heads(), list: Object3D[] = [], one = wearer(), two = { ...wearer(), character: "almagro/julian" };
+    all.load([one.character, two.character]);
+    await arrive("woman-a-middle"); await arrive("man-b-middle");
+    await vi.waitFor(() => expect(all.ready).toBe(true));
+    all.emit(list, [one, two], { ...room(0), skyEye: { value: [0, 0, 0, 0] }, skyFront: { value: [0, .6, .8] } }, 1, true);
+    expect(list).toHaveLength(4);
+    expect([one.gone.value, two.gone.value]).toEqual([1, 1]);
+    expect(card.asked).toEqual(["woman-a-middle", "man-b-middle"]);
+    all.dispose();
+  });
+
   it("draws its first pictures before it counts as ready, and gives the target of the frame back", async () => {
     const targets: unknown[] = [], frame = {}, all = new RealHeads({ compileAsync: async () => {}, getRenderTarget: () => frame, setRenderTarget: (t: unknown) => { targets.push(t); } } as unknown as WebGLRenderer);
     all.load(["almagro/mara"]);
@@ -87,13 +99,15 @@ describe("the levels of a head", () => {
   });
 
   it("keeps the head of the library when the file does not come", async () => {
-    card.missing.add("woman-a-middle"); card.missing.add("woman-a-near");
+    card.missing.add("woman-a-middle");
     const all = heads(), w = wearer();
     all.load(["almagro/mara"]);
     await vi.waitFor(() => expect(all.ready).toBe(true));
     expect(all.failed("almagro/mara")).toBe(true);
     expect(draw(all, w, 1)).toBe(0);
     expect(w.gone.value).toBe(0);
+    expect(card.asked).toEqual(["woman-a-middle"]);
+    all.dispose();
   });
 
   it("leaves nothing on the card after 20 visits, also when a file arrives after the visitor has left", async () => {

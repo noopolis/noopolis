@@ -267,10 +267,8 @@ export class FlatPeople {
   private dropped = 0;
 
   load(material: RawShaderMaterial, renderer: WebGLRenderer): void {
-    // Real heads are made for a viewer who stands somewhere. A map view from straight above keeps the whole library people.
-    const eye = material.uniforms["skyEye"]?.value as ArrayLike<number> | undefined, stands = !eye || eye[3]! > .5;
     for (const [key, build] of wardrobe) {
-      const old = this.worn.get(key), headed = stands && this.askedHeads !== "failed" && !this.heads?.failed(key);
+      const old = this.worn.get(key), headed = this.askedHeads !== "failed" && !this.heads?.failed(key);
       const same = old?.build === build && old.headed === headed;
       if (old && same && (old.again === undefined || nowMs() < old.again)) continue;
       old?.dispose(!same);
@@ -319,15 +317,14 @@ export class FlatPeople {
   }
 
   readyFor(flat: OpenFlat): boolean {
-    if (flat.lockdown) return this.ready;
+    // The room can open with its original figures while detailed faces are on the way.
+    if (flat.lockdown) return [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
     if (!flat.residents) return true;
     return [...this.wanted].every(k => this.worn.get(k)?.ready());
   }
 
   get ready(): boolean {
-    // Nobody shows before their own head is in: a visitor never sees another face on the way.
-    const heads = this.askedHeads === "failed" || !!this.heads?.ready;
-    return heads && this.worn.size >= wardrobe.size && [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
+    return (this.askedHeads === "failed" || !!this.heads?.ready) && [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
   }
 
   /** Somebody failed and did not come back yet: the old bodies stay, and the page may rest. */
@@ -342,6 +339,7 @@ export class FlatPeople {
   update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, SleeperMotion>, seconds: number, flat: OpenFlat): readonly TrafficItem[] {
     const before = [...this.shown.values()].map(({ resident }) => resident), voices = items.some(({ character: c }) => !!c?.talk && wardrobe.has(c.character));
     this.shown.clear(); this.seconds = seconds;
+    if (flat.lockdown && !this.ready) return items;
     return items.filter(item => {
       const draw = item.character;
       if (!((item.roomLight ?? 0) & 4)) return true;

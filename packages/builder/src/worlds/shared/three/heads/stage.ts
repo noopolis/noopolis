@@ -75,7 +75,10 @@ export class Stage {
     const less = Math.min(1, MOST / Math.max(w, h)), tw = Math.ceil(w * less), th = Math.ceil(h * less), { target, clip } = { target: this.sized(tw, th), clip: new Matrix4() };
     x0 = left / width * 2 - 1; x1 = right / width * 2 - 1; y0 = low / height * 2 - 1; y1 = top / height * 2 - 1;
     clip.set(2 / (x1 - x0), 0, 0, -(x0 + x1) / (x1 - x0), 0, 2 / (y1 - y0), 0, -(y0 + y1) / (y1 - y0), 0, 0, 2 / (z1 - z0), -(z0 + z1) / (z1 - z0), 0, 0, 0, 1).multiply(all);
-    const near = eye.clone().applyMatrix4(new Matrix4().copy(place).invert()), dot = 2 / (Math.abs(camera.projectionMatrix.elements[5]!) * height * less);
+    const near = eye.clone().applyMatrix4(new Matrix4().copy(place).invert()), projection = camera.projectionMatrix.elements;
+    // In a parallel projection the height of a pixel is independent of the distance to the eye.
+    const scale = projection[15] === 1 ? Math.hypot(all.elements[1], all.elements[5], all.elements[9]) * near.length() : Math.abs(projection[5]);
+    const dot = 2 / (scale * height * less);
     head.view(clip, near, dot);
     const U = this.uniforms, mid = p.set(0, 0, 0, 1).applyMatrix4(all);
     U.box.value.set(x0, y0, x1, y1); U.frame.value.set(left, low, tw / w, th / h); U.span.value.set(z0 * .5 + .5, z1 * .5 + .5); U.middle.value = mid.z / mid.w * .5 + .5; U.picture.value = target.texture; U.depths.value = target.depthTexture;

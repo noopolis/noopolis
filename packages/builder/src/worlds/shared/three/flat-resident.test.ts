@@ -57,7 +57,10 @@ test("both residents are ready together, even off camera, and survive rebuilding
     ready.add("jumper-beige");
     await vi.waitFor(() => assert.equal(heads.made, 1));
     step();
-    assert.ok(layer.pending && !oldPad(), "nobody shows before their own head is in");
+    assert.ok(room.ready, "the room opens while the heads are still loading");
+    assert.ok(!room.people.ready, "the detailed bodies wait for their own heads");
+    assert.ok(!layer.pending, "a slow face does not hold up the flat");
+    assert.ok(!room.fade.active, "the old figures keep their bedding until the couple can replace them");
     heads.ready = true;
     await vi.waitFor(() => assert.ok(step()?.ready));
     const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 251);

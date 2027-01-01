@@ -1,5 +1,5 @@
 // Who at home has a real head, which level of it is drawn from where the viewer stands, and how it sits on the body.
-// Nearer than about 2 m the near level, beyond that the middle one, which is in before the room opens (FlatPeople.ready).
+// Nearer than about 2 m the near level, beyond that the middle one, which arrives first.
 // Levels dissolve into each other. Only when a file fails does the head of the library stay.
 import { Camera, Matrix4, Quaternion, Scene, Vector2, Vector3, Vector4, type IUniform, type Object3D, type WebGLRenderer } from "three";
 import { loadHeadFile } from "#real-heads";
@@ -202,11 +202,14 @@ export class RealHeads {
   /** Adds the heads of everybody near to the objects of the frame. `eye`: the viewer, or undefined in a map view. */
   emit(list: Object3D[], people: readonly Wearer[], uniforms: Record<string, IUniform>, seconds: number, phone: boolean): void {
     const at = uniforms["skyEye"]?.value as ArrayLike<number> | undefined, eye = at && at[3]! > .5 ? new Vector3(at[0], at[1], at[2]) : undefined, here: [RealHead, Wearer][] = [];
+    // The overhead camera has parallel rays. Its direction is the same at each face.
+    const front = uniforms["skyFront"]?.value as ArrayLike<number> | undefined;
+    const axis = !eye && front ? new Vector3().fromArray(front).normalize() : undefined;
     for (const w of people) {
       const head = this.of(w.character);
-      if (!head) continue;
+      if (!head || this.failed(w.character)) continue;
       head.stand(w, PIVOT);
-      head.choose(w, eye ? head.eyes.distanceTo(eye) / w.size : Infinity, phone, this.renderer);
+      head.choose(w, eye ? head.eyes.distanceTo(eye) / w.size : axis ? NEAR * 2 : Infinity, phone, this.renderer);
       here.push([head, w]);
     }
     const drawn: { head: RealHead; kept: Kept }[] = [], balls = headShade.headBalls.value;
@@ -220,7 +223,7 @@ export class RealHeads {
       for (const kept of levels) { drawn.push({ head, kept }); list.push(...kept.stage.meshes); }
     }
     const first = drawn[0]?.kept.stage.meshes[0];
-    if (!first || !eye) return;
+    if (!first || (!eye && !axis)) return;
     // Only when the room is drawn is its camera known: the first head to be laid in draws the pictures of all.
     first.onBeforeRender = (renderer, _scene, camera) => {
       const target = renderer.getRenderTarget(), auto = renderer.autoClear;
@@ -228,7 +231,7 @@ export class RealHeads {
       if (target) this.size.set(target.width, target.height); else renderer.getDrawingBufferSize(this.size);
       for (const { head, kept } of drawn) {
         kept.head!.prepare();
-        kept.stage.paint(renderer, camera, kept.head!, head.place, eye, this.size.x, this.size.y);
+        kept.stage.paint(renderer, camera, kept.head!, head.place, eye ?? head.eyes.clone().addScaledVector(axis!, 100), this.size.x, this.size.y);
       }
       renderer.setRenderTarget(target); renderer.autoClear = auto;
     };
