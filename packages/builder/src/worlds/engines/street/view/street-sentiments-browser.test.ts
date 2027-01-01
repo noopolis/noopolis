@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { evaluateSentiment } from "../../../core/index.ts";
-import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { driver, launchChrome, softwareGl } from "../../../../../scripts/chrome-driver.ts";
 import { jumpToRushTime, painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
@@ -43,7 +43,7 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  const url = new URL("../../../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
+  const url = new URL("../../../../../dist/offline.html?page=canvas&project=" + project.id + (softwareGl ? "" : "&quality=high") + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
   const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');

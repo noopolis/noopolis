@@ -148,3 +148,21 @@ test("Robot mind runs 100% LLM agents, offers tour and setup help, and prompts t
   await card.waitFor({ state: "hidden" });
   await page.locator('.city-pane[data-cutaway]:not([data-cutaway=""])').waitFor();
 });
+
+test("a tour asked for before the office is drawn plays once it is", opts, async (t) => {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce", offline: true });
+  // Takes the tour the moment the card is in the page, and notes whether the office could play one by then.
+  await page.addInitScript(() => new MutationObserver((_, watch) => {
+    const tour = [...document.querySelectorAll<HTMLElement>('[data-start-offer="robot-mind"] button')].find((button) => button.textContent === "Take a tour");
+    if (!tour) return;
+    watch.disconnect();
+    document.documentElement.dataset["tourAsked"] = document.querySelector("[data-tour]") ? "drawn" : "early";
+    tour.click();
+  }).observe(document, { childList: true, subtree: true }));
+  await openNewSim(page);
+  await startWorld(page, "Robot mind");
+  await page.locator('html[data-tour-asked="early"]').waitFor();
+  await page.locator('.city-pane[data-cutaway]:not([data-cutaway=""])').waitFor();
+});

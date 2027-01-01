@@ -9,7 +9,7 @@ import type { Page } from "playwright-core";
 import { civicRecording, emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { playToTick } from "../../../scripts/time-driver.ts";
+import { installPacedClock, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 import { sessionDownload } from "../../../scripts/session-download-driver.ts";
 import { distFile } from "../../../scripts/dist-driver.ts";
@@ -24,7 +24,7 @@ async function open(t: TestContext, project: Society, clock = false): Promise<Pa
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.onTestFinished(() => assert.deepEqual(errors, []));
-  if (clock) await page.clock.install();
+  if (clock) await installPacedClock(page);
   const url = new URL("?page=canvas&project=" + project.id + "#world", distFile("offline.html"));
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   return page;

@@ -57,7 +57,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     const hitY = box.y + box.height * 0.85;
 
     // Zoom all the way in to the maximum zoom cap.
-    const previousZoom = await zoomToCap(page, hitX, hitY);
+    const previousZoom = await zoomToCap(page, hitX, hitY, -240, 16);
     assert.ok(previousZoom >= 400, "reached close zoom (" + previousZoom + "%)");
     assert.equal(await pane.getAttribute("data-cutaway"), "", "closest zoom keeps data-cutaway empty");
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
