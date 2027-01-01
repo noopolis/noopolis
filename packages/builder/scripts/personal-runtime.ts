@@ -91,12 +91,13 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     if (here.moving && !here.riding || (me.said.at(-1)?.untilSec ?? 0) > now || world.speech.inProgress(id).length) return;
     next ??= now + 2 + hash(key + "/first") % 26;
     const heard = me.heard.filter(l => !l.read && (l.untilSec ?? now) <= now);
-    const called = heard.some(l => l.called && !l.toward && l.band === "clear" && topicOf(l.text));
+    const offered = world.offers.some(o => o.to === id && world.nextTo(id, o.from)) && !world.activeTasks.has(id);
+    const called = offered || heard.some(l => l.called && !l.toward && l.band === "clear" && topicOf(l.text));
     const atPost = !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
     const onTime = spec.day?.some(l => l.at === view.minute && l.to !== here.place);
     const working = world.activeTasks.has(id);
     // Continue a physical activity or a watch at the post. A fresh address can still interrupt it.
-    if (!called && !onTime && (working || atPost && now - waitingSince < 900 && !heard.length)) return;
+    if (!called && !onTime && !memory.oweItem(now) && (working || atPost && now - waitingSince < 900 && !heard.length)) return;
     if (now < next && !called) return;
     const seed = structuredActionSeed(key + "/choice", ++turn);
     if (here.riding && run?.source === "endpoint" && settings.mode === "words" && spec.body === "llm") {

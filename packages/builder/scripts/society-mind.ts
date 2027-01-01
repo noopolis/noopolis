@@ -13,7 +13,6 @@ import { modelSource, roomWindow, type ModelSource } from "./society-models.ts";
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunFile, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { runRooms } from "./society-networks.ts";
-import type { SocietyEvent } from "./society-events.ts";
 import { spokenLine } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";

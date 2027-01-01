@@ -1,0 +1,63 @@
+import { expect, test } from "vitest";
+import { personalMemory } from "./personal-facts.ts";
+import { personalChoice, type Option } from "./personal-choice.ts";
+import { wordings } from "./personal-speech.ts";
+import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { createWorld, worldPlace } from "./society-world.ts";
+
+const person = (id: string, other: string): AgentMindSpec => ({
+  id, name: id, body: "mechanical", rules: "deterministic", home: "flat", voice: false,
+  knows: [other], traits: ["warm"], ties: [{ other, type: "Is partnered with", strength: 5 }],
+});
+function pair() {
+  const a = person("Alex", "Sam"), b = person("Sam", "Alex");
+  const places = [worldPlace({ id: "flat", name: "Home", kind: "home" })];
+  const view: WorldView = { places, minute: 560, time: "09:20", tick: 0, where: () => ({ moving: false, place: "flat" }) };
+  const w = createWorld({ seed: "two", agents: [a,b], places, view, wake() {} });
+  w.settle(new Map());
+  const hear = (speaker: string, to: string, text: string) =>
+    w.of(to).heard.push({ band: "clear", line: "cue", called: true, speaker, text, who: speaker, place: "flat", minute: 560, read: false });
+  return { a,b,w,view,hear };
+}
+test("a greeting between two people ends with a single reply across sixty seconds", () => {
+  const { a, b, w, view, hear } = pair();
+  const first = personalMemory(a, "two"), second = personalMemory(b, "two");
+  const greeting: Option = { verb: "say", params: { to: "@sam" }, drive: "company", goal: "greet", finish: true,
+    speech: { act: "greet", listener: b.id, topic: "hello" } };
+  first.remember(greeting, w.seconds(), true, false, 150);
+  hear(a.id,b.id,"Good morning.");
+  let replies = 0;
+  for (let t = 0; t < 60; t++) {
+    view.tick = t; view.simTimeSec = 33600 + t;
+    for (const [me, them, memory] of [[b,a,second],[a,b,first]] as const) {
+      const facts = memory.observe(w, view, undefined);
+      const o = personalChoice(facts,t,{ mode: "plain" }).chosen.option;
+      if (!o.speech) continue;
+      expect(o.speech.act).toBe("answer");
+      memory.remember(o, facts.now, true, false, 150);
+      hear(me.id, them.id, wordings(o.speech)[0]!);
+      replies++;
+    }
+  }
+  expect(replies).toBe(1);
+});
+test("only the holder can offer a requested tool, then the promise survives desk work", () => {
+  const { a,b,w,view,hear } = pair();
+  a.goal = "I need cardboard for the private craft project.";
+  const borrower = personalMemory(a,"two"), lender = personalMemory(b,"two");
+  const before = borrower.observe(w, view, undefined);
+  w.addItem(b.id,{ id:"s",kind:"tool",label:"scissors",count:1 });
+  const after = borrower.observe(w, view, undefined);
+  expect(after).toEqual(before);
+  expect(JSON.stringify(after)).not.toContain("private craft");
+  const ask = after.legal.find(o => o.speech?.topic === "request")?.speech;
+  expect(ask?.fact).toBe("scissors");
+  w.activeTasks.set(b.id,{ taskId:"t", agent:b.id,place:"flat",room:"living room",prop:"desk",action:"use laptop",startedSec:w.seconds(),durationSec:300 });
+  hear(a.id,b.id,wordings(ask!)[0]!);
+  const choice = () => personalChoice(lender.observe(w,view,undefined),4,{ mode:"plain" }).chosen.option;
+  const reply=choice();
+  expect(reply.speech?.act).toBe("offer");
+  lender.remember(reply,w.seconds(),true,true,150);
+  expect(lender.oweItem(w.seconds())).toBe(true);
+  expect(choice()).toMatchObject({ verb:"hand", params:{item:"scissors",to:"@alex"},basis:"request" });
+});

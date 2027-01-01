@@ -5,7 +5,7 @@ import type { Speech, Topic } from "./personal-choice.ts";
 export function topicOf(text: string): Topic | undefined {
   if (/^(?:Morning to you too|Hi there|Hey|Hey, |Give me a second)\b/i.test(text) && !text.includes("?") && !/^Hey there/i.test(text)) return undefined;
   if (/^I(?:'m (?:off|heading out)| have to go)|need to get going/i.test(text)) return "leaving";
-  if (/^(hi|hey|hello|morning|good morning)\b/i.test(text)) return "hello";
+  if (!text.includes("?") && /^(hi|hey|hello|morning|good morning)\b/i.test(text)) return "hello";
   if (/^(?:please |could (?:you|I) |can (?:you|I) |would you )?(?:borrow|pass|hand|lend|give|bring|help)\b/i.test(text)) return "request";
   if (!text.includes("?")) return undefined;
   if (/\b(?:pay|checkout|check out)\b/i.test(text)) return "payment";
@@ -22,12 +22,15 @@ export function wordings(s: Speech) {
   const fact = s.fact;
   switch (s.act) {
     case "greet": return ["Morning.", "Hey there.", "Good morning.", "Hi."];
-    case "ask": return s.topic === "food" ? ["Have you eaten?", "Want some breakfast?", "Are you hungry?"]
+    case "ask": if (s.topic === "request" && fact) return ["Can I borrow some " + fact + "?", "Could you pass me the " + fact + "?"];
+      return s.topic === "food" ? ["Have you eaten?", "Want some breakfast?", "Are you hungry?"]
       : s.topic === "stock" && fact ? ["Do you have " + fact + "?", "Is there any " + fact + "?"]
       : ["How are you doing?", "Everything okay?", "How's your morning going?"];
     case "part": return ["I'm off now.", "I have to go.", "I'm heading out."];
     case "decline": return ["Not right now, sorry.", "Sorry, I can't.", "Not just yet."];
-    case "offer": return fact ? ["Here's the " + fact + ".", "This " + fact + " is for you."] : ["Here you go.", "For you."];
+    case "offer":
+      if (fact && /(?:pencils|crayons|scissors|keys|glasses)$/i.test(fact)) return ["Here are the " + fact + ".", "Sure, take the " + fact + "."];
+      return fact ? ["Here's the " + fact + ".", "This " + fact + " is for you."] : ["Here you go.", "For you."];
     case "tell": return fact ? [fact + ".", "Hey, " + fact + "."] : ["Just a moment.", "One moment."];
     case "answer":
       switch (s.topic) {

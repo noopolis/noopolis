@@ -1,10 +1,10 @@
-import { packageLabel, reachOf, spotDistance } from "@noopolis/model";
+import { requiresBothHands, cardboardSupply, DRAWING_PAPER, packageLabel, reachOf, spotDistance } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { interests, rhythms, snapshotNeeds, workLength } from "./personal-interests.ts";
 import { visitPlan } from "./society-continuity.ts";
 import { deriveHabitProfile } from "./society-sleep.ts";
 import { deriveCognitiveStyle } from "./society-psyche.ts";
-import { handsFull } from "./society-carrying.ts";
+import { cannotGive, handsFull } from "./society-carrying.ts";
 import { supportedOffers } from "./society-offers.ts";
 import type { BodyBudget } from "./society-interoception.ts";
 import type { World } from "./society-world.ts";
@@ -69,6 +69,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
   let needs: Needs = { hunger: .1 + .27 * draw("breakfast"), tiredness: .08 + .23 * draw("rest"), company: .22 + .6 * draw("company"), duty: .25 + .55 * p.diligence,
     curiosity: .15 + .63 * p.openness, comfort: .23 + .5 * draw("comfort") };
   let kettle: "hot" | "poured" | undefined, inspected = false;
+  const searched = new Set<string>(), requested = new Set<string>();
   let awaiting = 0, lastTalk = -Infinity;
   let promised: { item: string; to: string; until: number } | undefined;
   const fresh = (map: Map<string, number>, who: string, now: number) => now - (map.get(who) ?? -Infinity) < 1800;
@@ -92,6 +93,16 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       const warmth = tie?.strength !== undefined ? tie.strength / 5 : familiar ? .55 : .05;
       return { id: other, familiar, warmth, greeted: fresh(greeted, other, now) };
     });
+    const carried = (label: RegExp) => me.items.some(i => label.test(i.label));
+    const here = world.propContext(id);
+    const drawing = jobs.has("drawing") && (me.items.some(i => DRAWING_PAPER.test(i.label)) || !!here.paper.length);
+    const cutting = jobs.has("cut") && (spec.age ?? 18) >= 13;
+    const missingTool = drawing && !here.drawing.length && !carried(/pencil|crayon/i) ? "pencils"
+      : cutting && !here.scissors ? "scissors" : undefined;
+    const supply = (item: string) => missingTool === "pencils" ? /pencil|crayon/i.test(item)
+      : missingTool === "scissors" && /scissors/i.test(item);
+    const nearTool = fields["take.item"]?.find(supply);
+    if (place?.id === spec.home && room && !nearTool && missingTool) searched.add(missingTool + "/" + room);
     let cue: PersonalFacts["cue"];
     for (const line of me.heard) {
       if (line.read || (line.untilSec ?? now) > now) continue;
@@ -103,7 +114,9 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       const topic = topicOf(line.text);
       if (!topic || topic === "hello" && who.greeted) continue;
       if (topic === "request" || topic === "hello" || line.text.includes("?") || topic === "leaving") {
-        const request = topic === "request" && me.items.find(x => x.kind !== "money" && line.text.toLowerCase().includes(x.label.toLowerCase()));
+        const words = line.text.toLowerCase().split(/[^a-z]+/);
+        const request = topic === "request" && me.items.find(x => x.kind !== "money" && (line.text.toLowerCase().includes(x.label.toLowerCase())
+          || /pencils?$/i.test(x.label) && words.includes("pencils")));
         cue = { source: line.line, speaker: who.id, topic, ...(request && { request: packageLabel(request) }) };
         break;
       }
@@ -111,21 +124,27 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
     const waitingReason = busy ? "finish current work" : now < awaiting ? "listen for reply"
       : place && (world.isStaff(id, place) || spec.stationary) ? "on duty at " + place.name
       : place?.kind !== "home" ? "watch for activity" : "short rest";
-    const legal: Option[] = [{ verb: "wait", params: { for: waitingReason }, drive: "tiredness", goal: "pause", finish: true }];
+    const legal: Option[] = [{ verb: "wait", params: waitingReason === "short rest" ? {} : { for: waitingReason }, drive: "tiredness", goal: "pause", finish: true }];
     const add = (o: Option) => {
       if (!menu.unavailable?.includes(o.verb)) legal.push(o);
     };
     const speak = (s: Speech, basis?: Option["basis"]) => add({ verb: "say", params: { to: handle(s.listener) },
       goal: s.act, drive: "company", finish: true, speech: s, ...(basis && { basis }) });
-    const canGive = (item: string, to: string) => fields["hand.item"]?.includes(item)
-      && (menu.dependent?.["hand.to"]?.options[item] ?? fields["hand.to"])?.includes(handle(to));
+    const canGive = (item: string, to: string) => {
+      const owned = me.items.find(x => x.kind !== "money" && packageLabel(x) === item);
+      const task = world.activeTasks.get(id);
+      if (!owned || cannotGive(me, owned, 1, true) || task && (task.toolId === owned.id || task.materialId === owned.id
+        || requiresBothHands(task.prop, task.action))) return false;
+      return fields["hand.item"]?.includes(item) && (menu.dependent?.["hand.to"]?.options[item] ?? fields["hand.to"])?.includes(handle(to));
+    };
     const reached = visitPlan(world, spec, view).reached;
     const leg = [...spec.day ?? []].sort((a,b) => a.at-b.at).find(l => l.at >= view.minute - 30 && l.to !== place?.id && !reached.has(l.at));
     const destination = leg && world.places.get(leg.to)?.name;
     const due = leg && destination ? { goal: "visit/" + leg.to, seconds: (leg.at - view.minute) * 60 - now % 60 } : undefined;
     const departing = !!due && due.seconds <= 0 && !!destination && !!fields["go.to"]?.includes(destination);
-    const carried = (label: RegExp) => me.items.some(i => label.test(i.label));
     const wants = (goal: string) => {
+      if (goal === "drawing") return drawing;
+      if (goal === "cut") return cutting;
       if (goal === "drink") return !kettle && p.habit !== "milk";
       if (goal === "rest") return needs.tiredness > .45;
       if (goal === "eat") return needs.hunger > .3;
@@ -140,6 +159,13 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
     if (!busy || departing) {
       if (departing && due && destination) add({ verb: "go", params: { to: destination }, goal: due.goal, drive: "duty", finish: true });
       if (!spec.stationary && place?.kind === "home") for (const to of fields["go.to"] ?? []) {
+        // A familiar work surface is a place to look. Nobody can see through a wall.
+        if (to === "kitchen" && place.id === spec.home && !nearTool && ((missingTool && !searched.has(missingTool + "/" + to))
+          || (cutting && here.scissors && !recent.some(r => r.goal === "cut")))) {
+          add({ verb: "go", params: { to }, goal: missingTool ? "tools" : "cut", drive: "duty", finish: false, motive: "look at the work table" });
+        }
+        if (room === "bathroom" && to === "living room" && !recent.some(r => r.goal === "leave bathroom" && r.ok))
+          add({ verb: "go", params: { to }, goal: "leave bathroom", drive: "comfort", finish: true, motive: "finished washing" });
         for (const [goal, drive] of places[to] ?? []) {
           if (!wants(goal) || to === "bathroom" && world.bathroomRefusal(id)) continue;
           const why = motive(goal);
@@ -159,20 +185,19 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
         add(use);
       }
       for (const item of fields["take.item"] ?? []) {
-        const tool = jobs.has("drawing") && !carried(/pencil|crayon/i) && /pencil|crayon/i.test(item)
-          || jobs.has("cut") && !carried(/scissors/i) && /^scissors$/i.test(item);
-        if (tool && !handsFull(me)) add({ verb: "take", params: { item }, goal: "tools", drive: "duty", finish: true, motive: "needed for my work" });
+        const material = cutting && here.scissors && !here.cardboard.length && cardboardSupply(item);
+        if ((supply(item) || material) && !handsFull(me)) add({ verb: "take", params: { item }, goal: "tools", drive: "duty", finish: true, motive: "needed for my work" });
       }
       for (const offer of supportedOffers(world.offers, world.state)) if (offer.to === id && world.nextTo(id, offer.from)
         && offer.item.kind !== "money" && !handsFull(me, offer.item) && fields["take.item"]?.includes(packageLabel(offer.item)))
         add({ verb: "take", params: { item: packageLabel(offer.item) }, goal: "accept", drive: "duty", finish: true, basis: "offer" });
-      if (promised && promised.until > now && canGive(promised.item, promised.to)) add({ verb: "hand", params: { item: promised.item, to: handle(promised.to) },
-        goal: "give", drive: "duty", finish: true, basis: "request" });
     }
+    if (promised && promised.until > now && canGive(promised.item, promised.to)) add({ verb: "hand", params: { item: promised.item, to: handle(promised.to) },
+      goal: "give", drive: "duty", finish: true, basis: "request" });
     if (cue) {
       const { topic, speaker: listener, source, request } = cue;
       if (topic === "request") {
-        if (request && !busy && !departing && canGive(request, listener)) speak({ act: "offer", listener, topic, source, fact: request }, "request");
+        if (request && !departing && canGive(request, listener)) speak({ act: "offer", listener, topic, source, fact: request }, "request");
         else speak({ act: "decline", listener, topic, source });
       } else {
         const fact = topic === "payment" && world.shopFloor(place)?.baskets.get(id)?.length ? "ready"
@@ -182,7 +207,11 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
     } else for (const other of inEarshot) {
       const listener = other.id;
       if (!other.familiar || other.warmth < .4) continue;
-      if (departing && !recent.some(r => r.goal === "part" && r.ok)) speak({ act: "part", listener, topic: "leaving" });
+      const tie = spec.ties?.find(t => t.other === listener);
+      const child = tie && /parent of/i.test(tie.type) && !tie.inward;
+      if (missingTool && !(missingTool === "scissors" && child) && !nearTool && !busy && !departing && !requested.has(missingTool) && now >= awaiting && world.nextTo(id, listener))
+        speak({ act: "ask", listener, topic: "request", fact: missingTool });
+      else if (departing && !recent.some(r => r.goal === "part" && r.ok)) speak({ act: "part", listener, topic: "leaving" });
       else if (!other.greeted && now - lastTalk > 25 && needs.company > .3) speak({ act: "greet", listener, topic: "hello" });
       else if (kettle === "hot" && room === "kitchen" && now - lastTalk > 25 && !recent.some(r => r.goal === "tell"))
         speak({ act: "tell", listener, topic: "food", fact: "I made " + p.habit });
@@ -194,7 +223,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
     const tastes: Record<string, number> = {};
     for (const { goal } of legal) tastes[goal] = 2.4 * draw(goal) - 1 + (goal === "work" ? p.diligence - .4 : 0);
     const facts: PersonalFacts = { now, actor: id, role: spec.role ?? "", room, needs, persona: { ...p, habit: p.habit === "milk" ? "wash" : "drink", tastes },
-      busy, departing, rates, waitingReason, options: legal.length, waitingForReply: now < awaiting, inEarshot, ...(intention && { intention }), ...(due && { due }), ...(cue && { cue }), recent, legal };
+      busy, departing, rates, projects: [...jobs.keys()], searched: [...searched], ...(missingTool && { missingTool }), waitingReason, options: legal.length, waitingForReply: now < awaiting, inEarshot, ...(intention && { intention }), ...(due && { due }), ...(cue && { cue }), recent, legal };
     return JSON.parse(JSON.stringify(facts, (_, v) => typeof v === "number" ? round(v) : v)) as PersonalFacts;
   }
   function remember(o: Option, now: number, ok: boolean, active: boolean, patience: number) {
@@ -205,6 +234,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       greeted.set(s.listener, now);
       lastTalk = now;
       needs.company = round(needs.company * .52);
+      if (s.act === "ask" && s.topic === "request" && s.fact) requested.add(s.fact);
       if (s.act === "ask") { asked.set(s.listener, now); awaiting = now + 15; }
       if (s.act === "offer" && s.fact) promised = { item: s.fact, to: s.listener, until: now + 20 };
     } else if (o.verb !== "wait") {
@@ -213,11 +243,12 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       if (o.verb === "use" && o.goal === "drink") kettle = "hot";
       if (o.goal === "pour") kettle = "poured";
       if (o.goal === "sip") kettle = undefined;
+      if (o.verb === "hand" && active) return;
       if (!o.finish || active) {
         current = active ? o.drive : undefined;
         intention = { goal: o.goal, source: actKey(o), since: now, until: now + patience };
       } else { intention = undefined; needs[o.drive] = round(needs[o.drive] * .55); }
     }
   }
-  return { observe, remember };
+  return { observe, remember, oweItem: (now: number) => !!promised && now < promised.until };
 }

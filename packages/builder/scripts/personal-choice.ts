@@ -60,6 +60,9 @@ export interface PersonalFacts {
   waitingReason?: string;
   options?: number;
   rates?: Needs;
+  projects?: readonly string[];
+  missingTool?: string;
+  searched?: readonly string[];
   inEarshot: readonly { id: string; warmth: number; greeted: boolean; familiar: boolean }[];
   intention?: Intention;
   due?: { goal: string; seconds: number };
@@ -108,6 +111,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     add(o.drive, 3.8 * f.needs[o.drive]);
     add("preference", (p.tastes[o.goal] ?? 0) * (settings.weights ?? 1));
     if (o.motive) add(o.motive, 2.4 + p.diligence);
+    if (o.goal === "tools" && f.missingTool) add("missing " + f.missingTool, 2);
     if (o.goal === p.habit && !same.length) add("habit", 1.65);
     if (intent?.goal === o.goal && !s) add("intention", 4 + p.diligence);
     if (o.finish && !s) add("within reach", .55);
@@ -134,6 +138,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
         if (s.act === "ask" && f.waitingForReply) add("already asked", -20);
         if (s.act === "tell" && s.fact) add("news", 1.9);
         if (s.act === "ask") add("curiosity", p.openness);
+        if (s.topic === "request" && s.fact && f.missingTool === s.fact) add("need for my work", 4.5);
         if (s.act === "offer" && !o.basis) add("unmotivated", -20);
       }
     }
