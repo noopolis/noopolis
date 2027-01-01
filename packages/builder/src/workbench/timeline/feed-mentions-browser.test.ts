@@ -10,7 +10,7 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { painted, playToTick } from "../../../scripts/time-driver.ts";
+import { installPacedClock, painted, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 import { pressShiftWorld } from "../../simulation/catalog/press-shift-test-support.ts";
 
@@ -46,7 +46,7 @@ async function openWorld(t: TestContext, project: Society): Promise<Page> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.onTestFinished(() => assert.deepEqual(errors, []));
-  await page.clock.install();
+  await installPacedClock(page);
   const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();

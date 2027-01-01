@@ -7,7 +7,7 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { cityLimit, launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { idleFor } from "../../../../../scripts/time-driver.ts";
+import { idleFor, installPacedClock } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -92,7 +92,7 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 }, offline: true });
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.clock.install();
+  await installPacedClock(page);
   await page.goto(new URL("../../../../../dist/offline.html", import.meta.url).href);
   await page.locator('[data-action="start-template"][data-id="society-amsterdam"]').click();
   const city = page.locator('.orbit-pane[data-skin="amsterdam"]');
