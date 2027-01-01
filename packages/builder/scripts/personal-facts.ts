@@ -229,9 +229,9 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
         if (room === "bathroom" && to === "living room" && !recent.some(r => r.goal === "leave bathroom" && r.ok))
           add({ verb: "go", params: { to }, goal: "leave bathroom", drive: "comfort", finish: true, motive: "finished washing" });
         for (const [goal, drive] of places[to] ?? []) {
-          if (!wants(goal) || to === "bathroom" && world.bathroomRefusal(id)) continue;
+          if (!wants(goal)) continue;
           const why = motive(goal);
-          if (!recent.some(r => r.goal === goal && now - r.at < 360))
+          if (!recent.some(r => r.ok && r.goal === goal && now - r.at < 360))
             add({ verb: "go", params: { to }, goal, drive, finish: false, ...(why && { motive: why }) });
         }
       }
@@ -327,7 +327,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
   function remember(world: World, view: WorldView, o: Option, now: number, refusal: string | undefined, active: boolean, patience: number) {
     const ok = refusal === undefined;
     recent.push({ key: actKey(o), goal: o.goal, at: now, ok });
-    if (!ok) { refusals.note(world, o, refusal); if (o.goal === intention?.goal) intention = undefined; return; }
+    if (!ok) { refusals.note(world, o, refusal, needs.comfort); if (o.goal === intention?.goal) intention = undefined; return; }
     pace?.remember(o,now);
     sharing?.remember(o,now);
     if (o.params.action === "nod" && o.target) {

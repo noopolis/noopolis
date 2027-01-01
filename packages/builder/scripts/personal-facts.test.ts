@@ -89,3 +89,35 @@ test("an expression never observes the listener's hidden tools", () => {
   expect(m.observe(w,view,undefined)).toEqual(first);
   expect(first.legal.some(o => o.speech?.expression?.reason==="cut")).toBe(true);
 });
+
+test("a hidden occupant changes no choice and only a real visit can test the bathroom door", () => {
+  const { a,b,w,view } = pair();
+  w.of(a.id).spot = "living room";
+  const observe = (spot: string) => {
+    w.of(b.id).spot = spot;
+    return Array.from({length:12},(_,i) => personalMemory(a,String(i),true).observe(w,view,undefined));
+  };
+  const away = observe("bedroom"), inside = observe("bathroom");
+  expect(away.some(f=>f.legal.some(o=>o.params.to==="bathroom"))).toBe(true);
+  expect(inside).toEqual(away);
+  expect(w.targets(a.id).fields["go.to"]).toContain("bathroom");
+});
+
+test("a door refusal can expire after waiting even if the hidden occupant has not moved", () => {
+  const { a,b,w,view } = pair();
+  w.of(a.id).spot = "living room";
+  w.of(b.id).spot = "bathroom";
+  const memory = personalMemory(a,"two");
+  const door: Option = {verb:"go",params:{to:"bathroom"},goal:"wash",drive:"comfort",finish:false};
+  const retry = () => memory.observe(w,view,undefined).legal.some(o=>o.params.to==="bathroom");
+  const start = w.seconds();
+  const why = w.bathroomRefusal(a.id);
+  expect(why).toMatch(/door is shut/);
+  memory.remember(w,view,door,start,why,false,150);
+  view.simTimeSec = start+1;
+  w.of(b.id).spot = "bedroom";
+  expect(retry()).toBe(false);
+  w.of(b.id).spot = "bathroom";
+  view.simTimeSec = start+301;
+  expect(retry()).toBe(true);
+});

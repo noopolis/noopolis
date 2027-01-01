@@ -66,7 +66,7 @@ export interface PersonalFacts {
   options?: number;
   nearby?: import("./personal-surroundings.ts").Nearby;
   /** Acts the world refused, left out of the options until this person learns something new about the reason. */
-  refused?: readonly { act: string; why: string; inUse?: InUse }[];
+  refused?: readonly { act: string; why: string; inUse?: Omit<InUse,"untilSec"> }[];
   rates?: Needs;
   projects?: readonly string[];
   missingTool?: string;

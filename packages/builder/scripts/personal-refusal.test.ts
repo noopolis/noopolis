@@ -69,6 +69,9 @@ test.each(["sees", "hears"])("an empty shelf is tried once, until the person %s 
   } else {
     m.world.of("ben").spot = m.world.of("ana").spot;
     m.world.speak("ben", "Ana, I bought yerba.", "normal");
+    // Deliver the news, then leave the doorway clear for the rest of the supply test.
+    await m.pass(5);
+    m.world.of("ben").spot = "living room";
   }
   await m.pass(1500);
   expect(m.refused()).toHaveLength(1);
