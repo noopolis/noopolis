@@ -93,7 +93,8 @@ async function watch(context: BrowserContext): Promise<BrowserContext> {
 
 // Headless Chrome on Linux gives a reloaded file:// page the localStorage of an earlier document about half the
 // time (often none), so a reload lands on the home page with an empty workspace. Treating file:// pages as one
-// origin keeps every reload on the storage the previous document wrote.
+// origin keeps every reload on the storage the previous document wrote. A second tab still opens without it about one
+// time in sixteen, and never on a web address: a test with two tabs serves the build (static-site-driver.ts).
 const fileOrigin = ["--allow-file-access-from-files"];
 
 function chromeArgs(options: LaunchOptions, gl: "env" | "software" = "env", allowFileAccess = true): { args: string[]; ignoreDefaultArgs?: string[] } {
