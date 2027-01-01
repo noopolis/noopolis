@@ -8,6 +8,7 @@ import { must } from "../shared/layout/layout-test-support.ts";
 import { harness, type Engine } from "./live-world-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { pageAssets } from "../../../scripts/page-assets-driver.ts";
+import { drawWorld } from "../../../scripts/time-driver.ts";
 
 // Mounts the real world engines in headless Chrome and reads their own canvases.
 // Set NOOPOLIS_LIVE_ARTIFACTS to a local folder to keep the rendered pages as PNG files.
@@ -203,10 +204,13 @@ test("a resident with two apartments appears only on the occupied floor", option
   assert.equal(await seat.isVisible(), false);
   const unoccupied = await mesh(page);
   // Finish the walk up the stairs and into the apartment before checking its occupied seat.
+  // The pictures on the way take minutes on software graphics; only the one after the walk is compared.
+  await drawWorld(page, false, "canvas#orbit");
   await page.evaluate(person => {
     for (let tick = 1; tick <= 90; tick++)
       window.world.graph.setLiveFrame({ tick, tickSeconds: 1, agents: [{ id: person, place: "home-2" }] });
   }, id);
+  await drawWorld(page, true, "canvas#orbit");
   await seat.waitFor({ state: "visible" });
   assert.notEqual(await mesh(page), unoccupied);
 });
