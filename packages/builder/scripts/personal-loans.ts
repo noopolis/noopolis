@@ -1,6 +1,6 @@
 /** Requests name a thing. Do not copy motives, pronouns or a private goal into a line. */
 export function loanLabel(label: string) {
-  const name = label.trim().toLowerCase();
+  const name = label.trim().toLowerCase().replace(/^\p{Lu}[\p{L}-]*['’]s\s+/iu,"");
   return /^(?:(?:colou?red )?pencils?|crayons?)$/.test(name) ? "pencils" : name;
 }
 export function requestedItem(text: string) {
