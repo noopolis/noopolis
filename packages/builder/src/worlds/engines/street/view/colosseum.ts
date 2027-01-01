@@ -93,7 +93,7 @@ export const colosseumView = (map: CityMap | undefined): ArenaView | undefined =
 export const colosseumStands = (city: string | undefined): boolean => city === "rome" && instead && renderLook() === "detailed";
 
 /** The people of the new body: in their seats, and on their way in and out. */
-export function colosseumPeople(map: CityMap | undefined, minute: number, camera: SceneCamera): DrawnStands | undefined {
+export function colosseumPeople(map: CityMap | undefined, minute: number, camera: SceneCamera, canvas: object): DrawnStands | undefined {
   const arena = arenaOf(map);
-  return standing && arena?.live ? arena.live.people(camera, minute, bare) : undefined;
+  return standing && arena?.live ? arena.live.people(camera, minute, bare, canvas) : undefined;
 }

@@ -198,7 +198,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const landmarkModels = zoomDetail(canvas, camera) < 2 ? [] : [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stoneGlbDraws(cityMap, camera, cut?.id === undefined ? undefined : city.places.get(cut.id)?.building ?? city.buildings.get(cut.id)), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
-    const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady);
+    const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady, queue);
     // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));

@@ -19,17 +19,18 @@ export const dressOf = (rank: string, row: number, roll: number): Dress => {
 };
 
 export interface Face { readonly head: number; readonly tint: number }
-interface Placed { readonly rank: string; readonly row: number; readonly bay: number; readonly at: readonly [number, number, number]; readonly dress: Dress }
+interface Placed<D> { readonly rank: string; readonly row: number; readonly bay: number; readonly at: readonly [number, number, number]; readonly dress: D }
 /** Nobody has the face of somebody nearer than this, metres. */
 export const APART = 5;
 
 /** A head and its colours for every seat. `heads`: how many heads go with a dress, and the group that shares them; `tints`: how
  *  many colours of hair and skin a head comes in. The same head in the same colours never sits within `APART`, and among
- *  the heads left the one farthest off is taken. `unit`: metres to a world unit. */
-export function facesOf(seats: readonly Placed[], heads: (dress: Dress) => { readonly group: string; readonly count: number }, tints: number, unit: number): Face[] {
+ *  the heads left the one farthest off is taken. `unit`: metres to a world unit; `order` and `bays`: the ranks from the arena up, and into how many parts the ring is cut. */
+export function facesOf<D = Dress>(seats: readonly Placed<D>[], heads: (dress: D) => { readonly group: string; readonly count: number }, tints: number, unit: number,
+  order: readonly string[] = RANKS.map(({ id }) => id), bays = BAYS): Face[] {
   // Who sits near: the places of the same rank and the ones above and below it, by bay.
-  const cells = new Map<number, number[]>(), order = RANKS.map(({ id }) => id as string), faces: Face[] = [], groups = seats.map(({ dress }) => heads(dress));
-  const cell = (rank: string, bay: number): number => order.indexOf(rank) * BAYS + (bay + BAYS) % BAYS;
+  const cells = new Map<number, number[]>(), faces: Face[] = [], groups = seats.map(({ dress }) => heads(dress));
+  const cell = (rank: string, bay: number): number => order.indexOf(rank) * bays + (bay + bays) % bays;
   const near = new Float32Array(64), used = new Uint32Array(64), far = (APART / unit) ** 2;
   seats.forEach((seat, i) => {
     const { group, count } = groups[i]!, level = Math.max(0, order.indexOf(seat.rank));

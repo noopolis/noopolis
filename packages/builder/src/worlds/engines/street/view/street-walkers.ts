@@ -6,7 +6,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import { actOf, wantsLibrary, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, calmsCrowd, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -73,7 +73,7 @@ export interface WalkerFrameInput {
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
   /** Where the library dresses the crowd: world units a metre and whom it dresses. */
-  readonly library?: { readonly unit: number; readonly of?: unknown; wears(id: string): boolean; readonly dress?: ((id: string) => Choice | undefined) | undefined } | undefined;
+  readonly library?: { readonly unit: number; readonly of?: unknown; wears(id: string): boolean; readonly dress?: ((id: string, child?: boolean) => Choice | undefined) | undefined } | undefined;
   readonly looks?: LiveLooks | undefined; // What the crowd of an old city wears gives their dots a colour.
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
@@ -159,7 +159,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const groupFades = eye && city.mapCity === "rome" && renderLook() === "detailed";
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale), dotLift = 0.55 * scale;
       const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
-      const calmCrowd = !library && wantsLibrary(city.mapCity);
+      const calmCrowd = !library && calmsCrowd(city.mapCity);
       const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
       let dotCount = 0, drawnWalkers = 0, coming = false, beyond = false; // Beyond the canvas too, for the next views.
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
@@ -184,7 +184,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!beyond && (screenY < -cyclePad || screenY > h + bottomPad) || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
         // In a city of one period, who has no finished dress keeps their mark and figure.
-        const marked = named || guide || id === selectedId, wears = library?.dress?.(id), dresses = library && (!library.dress || wears && !child), small = dresses && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
+        const marked = named || guide || id === selectedId, wears = library?.dress?.(id, child), dresses = library && (!library.dress || wears && (!child || moving && !existing?.inside)), small = dresses && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
         if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, wears, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
             act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
         let { dotAlpha, robotAlpha } = dresses && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;

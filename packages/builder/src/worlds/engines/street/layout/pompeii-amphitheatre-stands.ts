@@ -60,6 +60,8 @@ function blocksOf(seats: readonly AmphitheatreSeat[]): SeatBlock[] {
     return { ...around(places.map((i) => seats[i]!.at)), places, corners: [seats[low]!.at, seats[high]!.at], offset: (k * 0.618) % 1 };
   });
 }
+/** The blocks of the house on a day with a show. */
+export function seatBlocks(map: CityMap, b: MapBuilding, data?: VenueData): readonly SeatBlock[] { const hours = showHours(data); return hours ? turnsOf(map, b, hours).blocks : []; }
 const moments = new WeakMap<SeatBlock, Moment>();
 function momentOf(block: SeatBlock, { come, go, about, street, streets }: Turns, minute: number): Moment {
   const moment = Math.floor(minute * MOMENTS + block.offset), hit = moments.get(block);

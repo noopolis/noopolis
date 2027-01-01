@@ -21,7 +21,8 @@ export interface Moment {
 export const SITTING = .41;
 const ANKLE = .087, CHANGE = .35;
 /** What is borne by its number in the file of arms, and where the helmet sits from the joint of the head. */
-const HELMET = 0, SHIELD = 1, SPEAR = 2, ON_HEAD: P = [0, -.122, -.005], BUTT = .776;
+export const ON_HEAD: P = [0, -.122, -.005];
+const HELMET = 0, SHIELD = 1, SPEAR = 2, BUTT = .776;
 /** The number of the file of the trumpet, and how far from its mouthpiece the hands are. */
 const TRUMPET = 2, HANDS = [.2, .52] as const;
 
@@ -117,7 +118,7 @@ function armed(body: Puppet, doing: HandAt["doing"], beat: number, n: number, bo
 }
 
 /** The long trumpet at his lips, or upright before his shoulder until it is time. */
-function blows(body: Puppet, calls: boolean, borne: Float32Array): void {
+export function blows(body: Puppet, calls: boolean, borne: Float32Array): void {
   if (calls) { body.bend(-.1); body.look(-.06); }
   const from: P = calls ? body.lips() : [-.2, .72, .24], way: P = calls ? unitVector([-.04, .16, 1]) : unitVector([-.1, 1, .06]), on = (d: number): P => [from[0] + way[0] * d, from[1] + way[1] * d, from[2] + way[2] * d];
   body.grip("right", on(HANDS[0]), way, calls ? [0, 1, .2] : [.4, 0, .9], [-1, -.8, -.2], .012); body.grip("left", on(HANDS[1]), way, calls ? [0, 1, 0] : [-.5, 0, .85], [1, -.8, -.2], .012);

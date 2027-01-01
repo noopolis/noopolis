@@ -5,8 +5,12 @@ import type { Act, Choice, Figure } from "./frame.ts";
 export interface House {
   /** x, y of the feet and z of each, and the way they face. */
   readonly at: Float32Array; readonly ahead: Float32Array;
+  /** Where the rows are lower than a seat: how far each sits under where they stand, world units. */
+  readonly sink?: Float32Array;
   /** World units a metre. */
   readonly unit: number;
+  /** The most of them drawn as single figures and in the light body, where fewer than usual do. */
+  readonly most?: readonly [close: number, next: number];
   readonly who: readonly Choice[];
   readonly blocks: readonly { readonly first: number; readonly count: number }[];
 }
@@ -15,6 +19,8 @@ export interface HouseFrame {
   /** The blocks in sight, who of all is on their seat (1), and what somebody does now, a number of `ACTS`. */
   readonly seen: readonly number[]; readonly there: Uint8Array; does(person: number): number;
   readonly walkers: readonly Figure[];
+  /** Everybody in the arena by their id: nobody else draws them in this frame. */
+  readonly staged?: ReadonlySet<string>;
   /** Draws again: what is still loading shows also while the clock stands still. */
   again(): void;
 }
