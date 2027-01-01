@@ -1,7 +1,8 @@
+import { sha256Hex } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 import type { Verb } from "./society-verbs.ts";
 
-export const PERSONAL_RULE = "personal-v1";
+export const PERSONAL_CHOICE_VERSION = "personal-v1";
 export type Drive = "hunger" | "tiredness" | "company" | "duty" | "curiosity" | "comfort";
 export type Needs = Record<Drive, number>;
 export type SpeechAct = "greet" | "answer" | "ask" | "tell" | "decline" | "offer" | "part";
@@ -150,5 +151,9 @@ export function personalChoice(f: PersonalFacts, seed: number, settings: Persona
       if (ticket < 0) { chosen = r; break; }
     }
   }
-  return { version: PERSONAL_RULE, seed, ranked, chosen };
+  return { version: PERSONAL_CHOICE_VERSION, seed, ranked, chosen };
+}
+
+export function legalDigest(legal: readonly Option[]) {
+  return sha256Hex(JSON.stringify(legal)).slice(0, 16);
 }

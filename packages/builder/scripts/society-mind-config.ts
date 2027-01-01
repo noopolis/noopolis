@@ -1,3 +1,4 @@
+import type { PersonalSettings } from "./personal-choice.ts";
 export type MindFidelityPreset = "lite" | "everyday" | "deep";
 export type PsycheLens = "none" | "jungian" | "bdi" | "ifs" | "big5";
 export type DeliberationMode = "s1" | "adaptive" | "s2";
@@ -19,6 +20,7 @@ export interface MindFeatures {
 }
 
 export interface MindConfigInput {
+  personal?: PersonalSettings;
   preset?: MindFidelityPreset;
   psyche?: PsycheLens;
   deliberation?: DeliberationMode;
