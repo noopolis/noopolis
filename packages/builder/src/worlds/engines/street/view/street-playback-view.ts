@@ -29,6 +29,7 @@ import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
 import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
+import { dragTraffic } from "./street-drag-traffic.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
@@ -134,10 +135,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let camera: SceneCamera | undefined, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let sections: readonly BuildingSection[] | undefined, lastFraming = 0;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
-  let cameraDirty = false;
-  let hoveredAgent: string | null = null, hoverRaf = 0;
-  const space = canvas.parentElement;
-  const hoverAbort = new AbortController();
+  let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
+  const space = canvas.parentElement, hoverAbort = new AbortController();
+  const placeTraffic = dragTraffic(live, space, hoverAbort.signal, queue);
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   const bodyIdOf = (actor: StreetActor | null): string | null => {
     if (!actor || actor.service || actor.driver) return null;
@@ -198,7 +198,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const landmarkModels = zoomDetail(canvas, camera) < 2 ? [] : [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stoneGlbDraws(cityMap, camera, cut?.id === undefined ? undefined : city.places.get(cut.id)?.building ?? city.buildings.get(cut.id)), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
-    const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady, queue);
+    const drawn = placeTraffic(cut, camera, ui.selected, hbfGlbReady, queue);
     // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
