@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
-import { Mesh, MeshStandardMaterial, PerspectiveCamera, type WebGLRenderer } from "three";
+import { expect, test, vi } from "vitest";
+import { Mesh, MeshStandardMaterial, PerspectiveCamera, type Scene, type WebGLRenderer } from "three";
+import { clearRetryPause } from "../../core/index.ts";
 import { RoomFade } from "./flat-fade.ts";
+import { onLibraryLoaded } from "./library/frame.ts";
 
 test("the moving camera keeps a complementary mask, including late frames and a reversal", () => {
   const fade = new RoomFade();
@@ -102,4 +104,45 @@ test("warmStep compiles and primes at most one far mesh per frame ahead of the f
   fade.dispose();
   a.geometry.dispose(); (a.material as MeshStandardMaterial).dispose();
   b.geometry.dispose(); (b.material as MeshStandardMaterial).dispose();
+});
+
+/** One thing to warm. `fault`: how its first try ends. */
+function failing(fault: "compile throws" | "drawing throws" | "hangs") {
+  vi.useFakeTimers();
+  const fade = new RoomFade(), camera = new PerspectiveCamera(), material = new MeshStandardMaterial(), mesh = new Mesh(undefined, material), asked: unknown[] = [], late: (() => void)[] = [], news = vi.fn(), stop = onLibraryLoaded(news);
+  let drawn = 0, spent = false;
+  const fails = (kind: typeof fault): boolean => { const now = kind === fault && !spent; spent ||= now; return now; };
+  const renderer = { getScissor: (v: unknown) => v, getScissorTest: () => false, setScissorTest() {}, setScissor() {},
+    compileAsync: ({ children: [what] }: Scene) => {
+      asked.push((what as Mesh).material);
+      if (fails("compile throws")) throw new Error("no compiler");
+      return fails("hangs") ? new Promise<void>((done) => { late.push(done); }) : Promise.resolve();
+    },
+    render: () => { if (fails("drawing throws")) throw new Error("no drawing"); drawn++; } } as unknown as WebGLRenderer;
+  fade.watch(mesh);
+  return { fade, mesh, material, asked, late, news, drawn: () => drawn,
+    steps: async (count = 6) => { for (let i = 0; i < count; i++) { fade.warmStep(renderer, camera); expect(mesh.material, "its own look is back after each step").toBe(material); await vi.advanceTimersByTimeAsync(16); } },
+    end: () => { fade.dispose(); stop(); clearRetryPause(); mesh.geometry.dispose(); material.dispose(); expect(vi.getTimerCount()).toBe(0); vi.useRealTimers(); } };
+}
+
+test.each(["compile throws", "drawing throws"] as const)("cuts no frame off, waits out a pause and goes on with the same program: %s", async (fault) => {
+  const { fade, asked, drawn, steps, end } = failing(fault);
+  await steps(); expect([fade.warming, fade.stuck, fade.busy, asked.length, drawn()]).toEqual([true, true, false, 1, 0]);
+  await vi.advanceTimersByTimeAsync(5000); expect([fade.stuck, fade.busy]).toEqual([false, true]);
+  await steps(); expect([fade.warming, fade.stuck, fade.busy, asked.length, drawn()]).toEqual([false, false, false, 2, 1]);
+  expect(asked[1]).toBe(asked[0]); end();
+});
+
+test("a program that hangs is stuck after its time, is not asked for again, and is heard of when it comes", async () => {
+  const { fade, asked, late, news, drawn, steps, end } = failing("hangs");
+  await steps(); expect([fade.stuck, fade.busy]).toEqual([false, false]);
+  await vi.advanceTimersByTimeAsync(15_000); await steps(); expect([fade.warming, fade.stuck, fade.busy, asked.length]).toEqual([true, true, false, 1]);
+  late[0]!(); await vi.advanceTimersByTimeAsync(0); expect(news).toHaveBeenCalledTimes(1); expect([fade.stuck, fade.busy]).toEqual([false, true]);
+  await steps(); expect([fade.warming, asked.length, drawn()]).toEqual([false, 1, 1]); end();
+});
+
+test("nothing is heard of a program that comes after the room was left, and its pause ends with the room", async () => {
+  const hung = failing("hangs"); await hung.steps(); hung.fade.dispose(); hung.news.mockClear();
+  hung.late[0]!(); await vi.advanceTimersByTimeAsync(20_000); expect(hung.news).not.toHaveBeenCalled(); expect([hung.fade.warming, hung.fade.stuck]).toEqual([false, false]); hung.end();
+  const thrown = failing("compile throws"); await thrown.steps(); thrown.fade.dispose(); expect(thrown.fade.stuck).toBe(false); thrown.end();
 });

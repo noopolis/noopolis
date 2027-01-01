@@ -7,6 +7,7 @@ import { lidDeclare, lidFragment, lidVertex, measureLids, toneDeclare } from "./
 import { nightFragment, nightVertex } from "./flat-night.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { ResidentMetrics } from "./library/near.ts";
+import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 export interface ApparelStyle {
@@ -249,3 +250,23 @@ export class Spectacles {
   }
   dispose(): void { this.frame?.geometry.dispose(); this.fitted?.geometry.dispose(); }
 }
+
+// Calm cotton night T-shirt and pyjama trouser pairs (linear RGB).
+const nightwear: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] = [
+  [[.14, .21, .27], [.10, .14, .20]],
+  [[.34, .24, .22], [.22, .17, .20]],
+  [[.19, .26, .23], [.13, .17, .17]],
+  [[.28, .25, .21], [.17, .16, .15]],
+  [[.22, .20, .28], [.14, .14, .20]],
+  [[.32, .29, .25], [.16, .19, .23]],
+];
+const nightPair = (id: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return nightwear[(h >>> 0) % nightwear.length]!;
+};
+export const nightStyle = (home: HomeResident | undefined, metrics: ResidentMetrics | undefined): ApparelStyle | undefined => {
+  if (!home || !metrics) return;
+  const [shirt, pant] = nightPair(home.id);
+  return { metrics, hair: home.hair, shirt, pant };
+};

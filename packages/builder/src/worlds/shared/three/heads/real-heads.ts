@@ -3,7 +3,9 @@
 // Levels dissolve into each other. Only when a file fails does the head of the library stay.
 import { Camera, Matrix4, Quaternion, Scene, Vector2, Vector3, Vector4, type IUniform, type Object3D, type WebGLRenderer } from "three";
 import { loadHeadFile } from "#real-heads";
+import { PATIENCE_MS } from "../flat-patience.ts";
 import { headShade } from "../head-shade.ts";
+import { notifyLibrary } from "../library/frame.ts";
 import { Face, type Look } from "./face.ts";
 import { readHead } from "./file.ts";
 import { Head } from "./head.ts";
@@ -36,25 +38,42 @@ const EYES = new Vector3(0, -.0075, .067), PIVOT = [0, -.082, -.025] as const;
 type Level = 0 | 1 | 2;
 
 class Kept {
+  /** Null for good once its file or a program failed or took too long. */
   head: Head | null | undefined;
+  private readonly limit = setTimeout(() => { this.end(null); }, PATIENCE_MS);
   readonly stage = new Stage();
   used = performance.now();
   /** Drawn in the last frame: only then may its light follow the room slowly. */
   lit = false;
-  gone = false;
   /** Its first pictures are drawn, so showing it costs no more than any later frame. */
-  primed = false;
-  constructor(file: string, near: boolean, renderer: WebGLRenderer) { void this.load(file + (near ? "-near" : "-middle"), near, renderer).catch(() => { this.head = null; }); }
-  private async load(name: string, near: boolean, renderer: WebGLRenderer): Promise<void> {
+  private primed: boolean;
+  constructor(file: string, near: boolean, renderer: WebGLRenderer) { this.primed = typeof renderer.compileAsync !== "function"; void this.load(file + (near ? "-near" : "-middle"), near, renderer).catch(() => null).then((head) => { this.end(head); }); }
+  private async load(name: string, near: boolean, renderer: WebGLRenderer): Promise<Head | null> {
     const bytes = await loadHeadFile(name);
-    if (!bytes || this.gone) { this.head = null; return; }
+    if (!bytes || this.head === null) return null;
     const head = new Head(renderer, await headModel(await readHead(bytes)), near);
     const probe = new Scene();
     probe.children = [...this.stage.meshes];
-    await Promise.all([head.build(), renderer.compileAsync?.(probe, new Camera())]);
-    if (this.gone) head.dispose(); else this.head = head;
+    try { await Promise.all([head.build(), renderer.compileAsync?.(probe, new Camera())]); } catch { head.dispose(); return null; }
+    return head;
   }
-  dispose(): void { this.gone = true; this.head?.dispose(); this.head = null; this.stage.dispose(); }
+  /** The first end counts. A head that comes after it is given back. */
+  private end(head: Head | null): void {
+    if (this.head !== undefined) { head?.dispose(); return; }
+    clearTimeout(this.limit); this.head = head;
+    notifyLibrary();
+  }
+  /** On the card, and waits for its first pictures. */
+  get fresh(): boolean { return !!this.head && !this.primed; }
+  /** May be shown. */
+  get fit(): boolean { return !!this.head && this.primed; }
+  /** Draws its first pictures. One that cannot be drawn is given up. */
+  prime(renderer: WebGLRenderer): void {
+    const target = renderer.getRenderTarget(), head = this.head!;
+    try { head.prepare(); head.wake(); this.primed = true; } catch { head.dispose(); this.head = null; } finally { renderer.setRenderTarget(target); }
+    notifyLibrary();
+  }
+  dispose(): void { clearTimeout(this.limit); this.head?.dispose(); this.head = null; this.stage.dispose(); }
 }
 
 class RealHead {
@@ -101,7 +120,7 @@ class RealHead {
   choose(w: Wearer, distance: number, phone: boolean, renderer: WebGLRenderer): void {
     const slack = (level: Level): number => this.next >= level ? SLACK : 1, now = performance.now();
     const want: Level = distance < Infinity ? distance < NEAR * slack(2) && !phone ? 2 : 1 : 0;
-    const have = (level: Level): boolean => !level || !!this.hold(level, renderer).head;
+    const have = (level: Level): boolean => !level || this.hold(level, renderer).fit;
     // The middle level comes first: it is small and stands in until the near one is there. Then it may leave the card.
     const middle = want > 0 && (want === 1 || this.shown !== 2 || this.next !== 2) && have(1), ready: Level = want === 2 && have(2) ? 2 : middle ? 1 : want ? this.next : 0;
     if (!this.shown && !this.next && ready) this.shown = this.next = ready; // the first head they show is their own
@@ -171,18 +190,12 @@ export class RealHeads {
 
   /** Whether each of them has a head to show, or never will. */
   get ready(): boolean {
-    const live = typeof this.renderer.compileAsync === "function";
-    return [...this.heads.values()].every((of) => { const { head, primed } = of.standing(this.renderer); return head === null || !!head && (primed || !live); });
+    return [...this.heads.values()].every((of) => { const { head, fit } = of.standing(this.renderer); return head === null || fit; });
   }
 
   /** Draws the first pictures of one new head outside the view; false when there is none. Call it once a frame. */
   warmStep(): boolean {
-    for (const of of this.heads.values()) for (const kept of of.held()) if (kept.head && !kept.primed) {
-      const target = this.renderer.getRenderTarget();
-      kept.head.prepare(); kept.head.wake(); kept.primed = true;
-      this.renderer.setRenderTarget(target);
-      return true;
-    }
+    for (const of of this.heads.values()) for (const kept of of.held()) if (kept.fresh) { kept.prime(this.renderer); return true; }
     return false;
   }
 

@@ -21,14 +21,24 @@ export function halved(texture: CompressedTexture): CompressedTexture {
 }
 
 /** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. `small`: the near
- *  bodies take theirs at half size. */
+ *  bodies take theirs at half size. Each picture ends once: also where the decoder is closed on it, which itself says
+ *  nothing then. What it still hands over afterwards, or a second time, is given back. */
 export interface PictureReader { readonly small?: boolean; open(bytes: Uint8Array, half?: boolean): Promise<Texture>; dispose(): void }
 export function pictureReader(renderer: WebGLRenderer, small = false): PictureReader {
   let loader: KTX2Loader | undefined;
+  const at = new Set<(e: unknown) => void>();
   return {
     small,
-    open: (bytes, half) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, (texture) => done(half ? halved(texture) : texture), failed); }),
-    dispose() { loader?.dispose(); loader = undefined; },
+    open: (bytes, half) => new Promise((done, failed) => {
+      const stop = (e: unknown): void => { at.delete(stop); failed(e as Error); };
+      at.add(stop);
+      try {
+        (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, (texture) => {
+          if (at.delete(stop)) done(half ? halved(texture) : texture); else texture.dispose();
+        }, stop);
+      } catch (e) { stop(e); }
+    }),
+    dispose() { loader?.dispose(); loader = undefined; for (const stop of [...at]) stop(new Error("decoder closed")); },
   };
 }
 
@@ -50,6 +60,7 @@ export async function openFolds(bytes: Uint8Array, small = false): Promise<Textu
 }
 
 export interface ComingPicture extends IUniform<Texture | null> {
+  readonly over: Promise<void>;
   readonly failed: boolean;
   /** Opens it once more, as the card needs after a graphics reset. */
   again(): void;
@@ -59,13 +70,13 @@ export interface ComingPicture extends IUniform<Texture | null> {
 export function pictureOf(open: () => Promise<Texture>, sharp = 1, onDone?: () => void): ComingPicture {
   let turn = 0;
   const made = {
-    value: null as Texture | null, failed: false,
+    value: null as Texture | null, failed: false, over: Promise.resolve(),
     dispose(): void { turn++; made.value?.dispose(); made.value = null; },
     again(): void {
       made.dispose();
       made.failed = false;
       const mine = turn;
-      open().then((texture) => {
+      made.over = open().then((texture) => {
         if (mine !== turn) return texture.dispose();
         texture.anisotropy = sharp;
         made.value = texture;

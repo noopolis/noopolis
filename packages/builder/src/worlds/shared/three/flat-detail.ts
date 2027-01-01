@@ -67,7 +67,7 @@ export class FlatLayer {
     if (live) {
       room.prepare(flat, roster, joints);
       const ready = room.ready;
-      if (!ready && !room.people.failed) this.pending = true;
+      if (!ready && !room.resting) this.pending = true;
       share = room.fade.request(flat.near && ready, now);
       if (room.fade.active) this.pending = true;
       if (this.pending) bodies.pending = true;

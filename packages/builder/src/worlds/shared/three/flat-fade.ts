@@ -1,4 +1,7 @@
 import { DirectionalLight, HemisphereLight, Mesh, Scene, Vector4, type Camera, type Material, type Object3D, type WebGLRenderer } from "three";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
+import { PATIENCE_MS } from "./flat-patience.ts";
+import { notifyLibrary } from "./library/frame.ts";
 import { lodFadeChunk } from "./shader-chunks.ts";
 
 // A zero-area scissor can discard the draw before the driver creates its
@@ -20,6 +23,7 @@ export function primeRoom(renderer: WebGLRenderer, camera: Camera, probe: Scene,
   }
 }
 
+let fades = 0;
 // Both sides draw through the current camera. Positive and negative shares
 // select complementary cells of the same screen-space matrix.
 export class RoomFade {
@@ -31,12 +35,22 @@ export class RoomFade {
   private readonly copies = new Map<Material, Material>();
   private readonly primed = new WeakSet<Mesh>();
   private readonly watched = new Set<Mesh>();
-  private compiling: { mesh: Mesh; done: boolean } | null = null;
+  private compiling: { mesh: Mesh; since: number; done: boolean } | null = null;
+  /** After a program or a first drawing that threw: from when on it tries again. */
+  private readonly pause = `fade:${++fades}`;
+  private again = 0;
   private readonly probe = new Scene();
   private readonly lights = new Scene().add(new HemisphereLight(), new DirectionalLight());
 
   get active(): boolean { return this.near.value !== Number(this.toward); }
   get warming(): boolean { return this.watched.size > 0 || this.compiling !== null; }
+  /** It waits for the end of a pause, or for a program that hangs. That one is not asked for again; the page hears of it if it comes. */
+  get stuck(): boolean {
+    const { compiling: job } = this, now = nowMs();
+    return job ? !job.done && now - job.since >= PATIENCE_MS : this.watched.size > 0 && now < this.again;
+  }
+  /** Ready for a step that only a painted frame takes. */
+  get busy(): boolean { return this.warming && !this.stuck && this.compiling?.done !== false; }
 
   request(close: boolean, now = performance.now()): number {
     const delta = Math.max(0, now - this.updated) / 220;
@@ -92,40 +106,30 @@ export class RoomFade {
       this.watched.clear();
       return false;
     }
-    if (this.compiling) {
-      if (!this.compiling.done) return true;
-      const { mesh } = this.compiling;
-      this.compiling = null;
-      const orig = this.originals.get(mesh) ?? mesh.material;
-      mesh.material = this.maskedMaterial(orig);
-      this.probe.children = [...this.lights.children, mesh];
-      try {
-        primeRoom(renderer, camera, this.probe, mesh);
-      } finally {
-        this.probe.children = [];
-        mesh.material = this.originals.has(mesh) ? this.maskedMaterial(orig) : orig;
-      }
-      this.primed.add(mesh);
-      return true;
-    }
-    const next = this.watched.values().next();
-    if (next.done) return false;
-    const mesh = next.value;
+    const job = this.compiling, mesh = job ? job.mesh : this.watched.values().next().value;
+    if (job && !job.done) return true;
+    if (!mesh || this.stuck) return false;
     this.watched.delete(mesh);
-    if (this.primed.has(mesh)) return this.watched.size > 0;
+    this.compiling = null;
     const orig = this.originals.get(mesh) ?? mesh.material;
     mesh.material = this.maskedMaterial(orig);
-    this.probe.children = [mesh];
-    let pending: Promise<unknown> | undefined;
+    this.probe.children = job ? [...this.lights.children, mesh] : [mesh];
     try {
-      pending = renderer.compileAsync(this.probe, camera, this.lights);
+      if (job) {
+        primeRoom(renderer, camera, this.probe, mesh);
+        this.primed.add(mesh); clearRetryPause(this.pause);
+      } else {
+        const asked = { mesh, since: nowMs(), done: false };
+        const done = (): void => { if (this.compiling === asked) { asked.done = true; notifyLibrary(); } };
+        void renderer.compileAsync(this.probe, camera, this.lights).then(done, done);
+        this.compiling = asked;
+      }
+    } catch {
+      this.watched.add(mesh); this.again = nextRetryAt(this.pause);
     } finally {
       this.probe.children = [];
       mesh.material = this.originals.has(mesh) ? this.maskedMaterial(orig) : orig;
     }
-    const job = { mesh, done: false };
-    this.compiling = job;
-    void pending.then(() => { job.done = true; }, () => { job.done = true; });
     return true;
   }
 
@@ -140,6 +144,7 @@ export class RoomFade {
     this.copies.clear();
     this.watched.clear();
     this.compiling = null;
+    this.again = 0; clearRetryPause(this.pause);
     for (const light of this.lights.children) (light as HemisphereLight | DirectionalLight).dispose();
   }
 }

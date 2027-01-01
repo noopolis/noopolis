@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Matrix4, Mesh, Vector3, type Object3D, type WebGLRenderer } from "three";
+import { onLibraryLoaded } from "../library/frame.ts";
 import { RealHeads, type Wearer } from "./real-heads.ts";
 
 // What is on the card, by the name of its file. The heads themselves need a real graphics card.
-const card = vi.hoisted(() => ({ held: [] as string[], asked: [] as string[], wait: new Map<string, () => void>(), missing: new Set<string>(), stages: 0, pictures: new Set<object>() }));
+const card = vi.hoisted(() => ({ held: [] as string[], asked: [] as string[], wait: new Map<string, () => void>(), missing: new Set<string>(), stages: 0, pictures: new Set<object>(), bad: false }));
 vi.mock("#real-heads", () => ({ loadHeadFile: async (name: string) => {
   card.asked.push(name);
   if (card.missing.has(name)) return undefined;
@@ -15,7 +16,7 @@ vi.mock("./model.ts", () => ({ headModel: async (name: string) => name }));
 vi.mock("./head.ts", () => ({ Head: class {
   readonly name: string;
   constructor(_: unknown, name: string) { this.name = name; card.held.push(name); }
-  async build() {} wake() {} setPose() {} setLight() {} prepare() {}
+  async build() {} wake() {} setPose() {} setLight() {} prepare() { if (card.bad) throw new Error("no drawing"); }
   dispose() { card.held.splice(card.held.indexOf(this.name), 1); }
 } }));
 vi.mock("./stage.ts", async () => { const three = await import("three"); return { Stage: class {
@@ -111,5 +112,52 @@ describe("the levels of a head", () => {
       expect(card.held).toEqual([]);
       expect(card.stages).toBe(0);
     }
+  });
+});
+
+describe("a head that fails", () => {
+  const frame = {}, targets: unknown[] = [], made: RealHeads[] = [], news = vi.fn();
+  let stop = (): void => {};
+  const heads = (program: () => Promise<void> = async () => {}): RealHeads => {
+    const all = new RealHeads({ compileAsync: program, getRenderTarget: () => frame, setRenderTarget: (t: unknown) => { targets.push(t); } } as unknown as WebGLRenderer);
+    made.push(all); all.load(["almagro/mara"]); return all;
+  };
+  beforeEach(() => { vi.restoreAllMocks(); vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }); card.held.length = card.asked.length = targets.length = 0; card.wait.clear(); card.missing.clear(); card.stages = 0; card.bad = false; news.mockClear(); stop = onLibraryLoaded(news); });
+  afterEach(() => { stop(); for (const all of made.splice(0)) all.dispose(); card.bad = false; expect(card.held).toEqual([]); expect(card.stages).toBe(0); expect(vi.getTimerCount()).toBe(0); vi.useRealTimers(); });
+
+  it("is given up when its file hangs, the page hears of it, and what comes later is given back", async () => {
+    const all = heads();
+    await vi.advanceTimersByTimeAsync(14_000); expect(all.ready).toBe(false); expect(news).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000); expect(all.ready).toBe(true); expect(all.failed("almagro/mara")).toBe(true); expect(news).toHaveBeenCalledTimes(1);
+    await arrive("woman-a-middle"); expect(card.held).toEqual([]); expect(all.failed("almagro/mara")).toBe(true); expect(news).toHaveBeenCalledTimes(1);
+  });
+
+  it("is given up when its program hangs", async () => {
+    const late: (() => void)[] = [], all = heads(() => new Promise((done) => { late.push(done); }));
+    await arrive("woman-a-middle"); expect(all.ready).toBe(false);
+    await vi.advanceTimersByTimeAsync(15_000); expect(all.ready).toBe(true); expect(all.failed("almagro/mara")).toBe(true);
+    late[0]!(); await vi.advanceTimersByTimeAsync(0); expect(card.held).toEqual([]);
+  });
+
+  it("is given up when its program throws, and leaves nothing on the card", async () => {
+    const all = heads(() => { throw new Error("no compiler"); });
+    await arrive("woman-a-middle"); await vi.waitFor(() => expect(all.failed("almagro/mara")).toBe(true));
+    expect(all.ready).toBe(true); expect(card.held).toEqual([]); expect(news).toHaveBeenCalledTimes(1);
+  });
+
+  it("is given up when its first pictures throw, without cutting the frame off", async () => {
+    const all = heads(); card.bad = true;
+    await arrive("woman-a-middle"); await vi.waitFor(() => expect(news).toHaveBeenCalledTimes(1));
+    expect(all.warmStep()).toBe(true); expect(news).toHaveBeenCalledTimes(2); expect(targets).toEqual([frame]); expect(card.held).toEqual([]);
+    expect([all.ready, all.failed("almagro/mara"), all.warmStep()]).toEqual([true, true, false]);
+  });
+
+  it("leaves the middle head in its place when the first pictures of the near one throw", async () => {
+    const all = heads(), w = wearer(), draw = (): number => { const list: Object3D[] = []; all.emit(list, [w], room(1), performance.now() / 1000, false); return list.length / 2; };
+    await arrive("woman-a-middle"); await vi.waitFor(() => expect(all.warmStep()).toBe(true));
+    expect(draw()).toBe(1); card.bad = true; news.mockClear();
+    await arrive("woman-a-near"); await vi.waitFor(() => expect(news).toHaveBeenCalledTimes(1));
+    for (let i = 0; i < 60; i++) { expect(draw()).toBe(1); expect(w.gone.value).toBe(1); all.warmStep(); await vi.advanceTimersByTimeAsync(16); }
+    expect(card.held).toEqual(["woman-a-middle"]); expect(all.failed("almagro/mara")).toBe(false);
   });
 });
