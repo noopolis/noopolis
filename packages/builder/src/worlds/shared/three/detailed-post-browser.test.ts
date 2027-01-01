@@ -112,6 +112,7 @@ test("a roof's shadow gets the evening look and a dark wall foot, and the floor 
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: { contents: `
     import { BufferAttribute, BufferGeometry, DoubleSide, GLSL3, Mesh, RawShaderMaterial, Scene, WebGLRenderer } from "three";
+    import { pinQuality } from "../../core/index.ts";
     import { eyeCamera } from "../layout/index.ts";
     import { AxisCamera } from "./axis-camera.ts";
     import { DetailedPostPass } from "./detailed-post.ts";
@@ -125,6 +126,7 @@ test("a roof's shadow gets the evening look and a dark wall foot, and the floor 
       geometry.setAttribute("position", new BufferAttribute(new Float32Array([a, b, c, a, c, d].flat()), 3)); mesh.frustumCulled = false;
       return mesh;
     };
+    pinQuality("high"); // software graphics would pick the tier without shadow maps
     window.eveningFloor = () => {
       const renderer = new WebGLRenderer({ preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
       renderer.setSize(W, H, false); renderer.autoClear = false;
