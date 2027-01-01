@@ -169,9 +169,9 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
   return finishSteps(visibleCrowdSteps(input));
 }
 
-export function* visibleCrowdSteps(input: VisibleCrowdInput): WorkSteps<number> {
+export function* visibleCrowdSteps(input: VisibleCrowdInput, budgetMs = Infinity): WorkSteps<number> {
   const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, room, emit } = input;
-  room?.begin();
+  room?.begin(undefined, budgetMs);
   const maxTotal = input.maxTotal ?? DEFAULT_MAX_TOTAL;
   const maxPerPlace = input.maxPerPlace ?? DEFAULT_MAX_PER_PLACE;
   if (maxTotal <= 0) return 0;
@@ -264,14 +264,14 @@ export function* visibleCrowdSteps(input: VisibleCrowdInput): WorkSteps<number> 
       }
       const lanes = { room, share: input.share, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
       for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
-        if (p % 256 === 0) yield;
+        if (budgetMs !== Infinity && p % 256 === 0) yield;
         const poly = index.polylines[p]!;
         if (poly.maxX < minX - CROWD_REACH || poly.minX > maxX + CROWD_REACH || poly.maxZ < minZ - CROWD_REACH || poly.minZ > maxZ + CROWD_REACH) continue;
         if (view && outOfGroundView(view, poly.minX - CROWD_REACH, poly.maxX + CROWD_REACH, poly.minZ - CROWD_REACH, poly.maxZ + CROWD_REACH)) continue;
         const expected = density * poly.weight + (p < coreEnd ? routeShare : 1) * loads[p]!, tour = tours?.get(poly);
         if (expected > 0 || tour) {
           placed += placeLanes(lanes, poly, expected, tour, maxTotal - placed);
-          yield;
+          if (budgetMs !== Infinity) yield;
         }
       }
     }

@@ -106,8 +106,8 @@ it("resumes a pavement after a slow frame and reuses the finished path until the
     const expected = full.of(walk);
     const room = new CrowdRoom(index, { ...ground, stamp: () => stamp,
       blocked(...args) { now += .1; probes++; return ground.blocked(...args); },
-    }, 2);
-    const slice = () => { now += 1000; room.begin(); return room.of(walk); };
+    });
+    const slice = () => { now += 1000; room.begin(undefined, 2); return room.of(walk); };
     const strip = slice();
     expect(room.settled).toBe(false);
     expect(slice()).toBe(strip);
@@ -120,5 +120,9 @@ it("resumes a pavement after a slow frame and reuses the finished path until the
     stamp++;
     expect(slice()).toBe(done);
     expect(probes).toBeGreaterThan(spent);
+    // A normal paint resumes at the regular rate, even after the touch budget ran out.
+    room.begin(Infinity);
+    expect(room.of(walk)).not.toBe(done);
+    expect(room.settled).toBe(true);
   } finally { clock.mockRestore(); }
 });

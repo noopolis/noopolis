@@ -70,17 +70,14 @@ export class CrowdRoom {
   private left = 0;
   private begun = Infinity;
   private remaining = Infinity;
-  private readonly budget: number;
-  constructor(index: CrowdWalkIndex, ground: CrowdGround, budgetMs = Infinity) {
-    this.index = index; this.ground = ground; this.budget = budgetMs;
-  }
+  constructor(index: CrowdWalkIndex, ground: CrowdGround) { this.index = index; this.ground = ground; }
 
   /** A new frame may work out some more of the room. */
-  begin(nodes?: number): void {
-    const now = performance.now(), waited = this.settled ? 0 : Math.min(LONGEST_MS, now - this.begun);
+  begin(nodes?: number, budgetMs = Infinity): void {
+    const now = performance.now(), waited = this.settled || this.remaining <= 0 ? 0 : Math.min(LONGEST_MS, now - this.begun);
     this.begun = now;
     // A slow frame must not buy another long frame on a phone. Keep the next node for later.
-    this.remaining = this.budget;
+    this.remaining = budgetMs;
     this.left = nodes ?? Math.round(NODES_A_FRAME * Math.max(1, waited / FRAME_MS));
   }
 

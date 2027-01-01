@@ -136,7 +136,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   let stationStands = false;
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
-    const drawn = yield* live.trafficSteps(undefined, view, ui.selected, stationStands, queue);
+    const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
     painter.paint({ camera: view, ratio: 1, mesh: city.mesh, traffic: [...drawn.items.filter(item => !item.underground), ...drawn.crowd],
       dots: drawn.dots, people: drawn.people, lighting: live.lighting, motion: live.motion, selected: ui.selected }, true);

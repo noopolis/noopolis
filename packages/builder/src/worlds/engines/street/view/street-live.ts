@@ -72,7 +72,7 @@ export interface StreetLive {
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null, stationStands?: boolean, again?: () => void): DrawnTraffic; // stationStands: the station model is drawn, with floors for its people
-  trafficSteps(...args: Parameters<StreetLive["traffic"]>): WorkSteps<DrawnTraffic>;
+  trafficSteps(pavementMs: number, ...args: Parameters<StreetLive["traffic"]>): WorkSteps<DrawnTraffic>;
   prepare(overlay: StreetCut | undefined, viewer?: string): void;
   paint(overlay: StreetCut | undefined): void; dispose(): void;
 }
@@ -325,8 +325,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     stationOccupancy(underground, maxDepthMetres) {
       return undergroundStationRiders(underground, poses, vehicleTraffic, scale, layer.frame?.renderTick ?? 0, maxDepthMetres).length;
     },
-    traffic(...args) { return finishSteps(this.trafficSteps(...args)); },
-    *trafficSteps(overlay, camera, selectedId, stationStands = true, again = () => {}) {
+    traffic(...args) { return finishSteps(this.trafficSteps(Infinity, ...args)); },
+    *trafficSteps(pavementMs, overlay, camera, selectedId, stationStands = true, again = () => {}) {
       const frame = layer.frame, walkersNow = visibleWalkers;
       const floor = overlay?.inside?.index, openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
       const maxDepthMetres = openUnderground && overlay?.inside?.base !== undefined
@@ -368,7 +368,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         crowd: frame?.crowd, walkLinks: frame?.walkLinks, cycleLinks: frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (frame?.tick ?? renderTick), tickSeconds: frame?.tickSeconds,
         renderTick: crowdClock(renderTick, frame?.tickSeconds), overlay, selectedId, library, looks,
-      });
+      }, pavementMs);
       yield;
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...clearOfOpenHall(prepared.vehicles, hidden), ...interior, ...props, ...stationRiders]

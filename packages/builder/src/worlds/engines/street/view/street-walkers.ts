@@ -76,7 +76,7 @@ export interface WalkerFrameInput {
 export interface StreetWalkers {
   prepareCrowd(): WorkSteps<void>;
   prepare(input: WalkerFrameInput): PreparedWalkers;
-  prepareSteps(input: WalkerFrameInput): WorkSteps<PreparedWalkers>;
+  prepareSteps(input: WalkerFrameInput, pavementMs?: number): WorkSteps<PreparedWalkers>;
 }
 const MAX_CROWD_DRAW = 20_000;
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
@@ -145,7 +145,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
     prepare(input) { return finishSteps(this.prepareSteps(input)); },
-    *prepareSteps({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }) {
+    *prepareSteps({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }, pavementMs) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const cached = prior; prior = undefined; // A cancelled placement may already have overwritten the dot buffer.
@@ -374,7 +374,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
                 person([at, group, id, moving, size, guide, child]);
                 if (wide && far.length === before) marked.push([Float64Array.from(at), group, id, moving, size, guide, child]);
               },
-            });
+            }, pavementMs);
             beyond = false;
             return marked;
           };
