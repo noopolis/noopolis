@@ -1,7 +1,7 @@
 // One open page that several tests of a file take in turn. Opening a city is most of what a short test costs on a machine
-// without a graphics card, so the page stays open, but only while it is provably as it was when it opened: after each test
-// it is tidied and its state read again. A page that differs in anything, or whose test failed, is closed, and the next
-// test opens its own. What one test leaves behind can therefore neither break nor excuse the next.
+// without a graphics card, so the page stays open, but only while it is provably as it was when it opened: before the next
+// test takes it, it is tidied and its state read again. A page that differs in anything, or whose test failed, is closed,
+// and the next test opens its own. What one test leaves behind can therefore neither break nor excuse the next.
 import { isDeepStrictEqual } from "node:util";
 
 export interface SharedPageRules<P, S> {
@@ -15,10 +15,10 @@ export interface SharedPageRules<P, S> {
 interface Kept { key: string; page: unknown; opening: unknown; rules: SharedPageRules<unknown, unknown> }
 
 export interface SharedPage {
-  /** The kept page if it was opened for the same `key`, else a new one. */
+  /** The kept page if it was opened for the same `key` and the test before left nothing, else a new one. */
   take<P, S>(key: string, rules: SharedPageRules<P, S>): Promise<P>;
-  /** Ends a test's turn: keeps the page if the test passed and left nothing. Says why a page was let go. */
-  give(passed: boolean): Promise<string | undefined>;
+  /** Ends a test's turn. The page of a failed test is closed at once. */
+  give(passed: boolean): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -30,16 +30,36 @@ function changed(before: unknown, after: unknown): string[] {
     .map((name) => `${name} (${brief(a[name])} became ${brief(b[name])})`);
 }
 
-export function sharedPage(wait = 250): SharedPage {
+/** `told` hears why a page was let go instead of serving the next test. */
+export function sharedPage(told: (why: string) => void = () => {}, wait = 250): SharedPage {
   let kept: Kept | undefined;
   const drop = async (): Promise<void> => {
     const old = kept;
     kept = undefined;
     await old?.rules.close(old.page);
   };
+  /** What the test before left on the page, or undefined. */
+  async function leftOn({ page, opening, rules }: Kept): Promise<string | undefined> {
+    try {
+      await rules.tidy(page);
+      let left = changed(opening, await rules.state(page));
+      // Some of it is written a moment late, such as the address and the saved design. What stays the same is there to stay.
+      for (let same = 0; left.length && same < 4;) {
+        await new Promise((done) => setTimeout(done, wait));
+        const now = changed(opening, await rules.state(page));
+        same = isDeepStrictEqual(now, left) ? same + 1 : 0;
+        left = now;
+      }
+      return left.length ? "its test left another " + left.join(", ") : undefined;
+    } catch (error) { return "it could not be tidied: " + String(error).split("\n").slice(0, 4).join(" "); }
+  }
   return {
     async take<P, S>(key: string, rules: SharedPageRules<P, S>): Promise<P> {
-      if (kept?.key === key) return kept.page as P;
+      if (kept?.key === key) {
+        const why = await leftOn(kept);
+        if (!why) return kept.page as P;
+        told(why);
+      }
       await drop();
       const page = await rules.open();
       kept = { key, page, opening: undefined, rules: rules as unknown as Kept["rules"] };
@@ -47,23 +67,9 @@ export function sharedPage(wait = 250): SharedPage {
       return page;
     },
     async give(passed) {
-      if (!kept) return undefined;
-      let why = "its test failed";
-      if (passed) {
-        try {
-          await kept.rules.tidy(kept.page);
-          let left = changed(kept.opening, await kept.rules.state(kept.page));
-          // Some of it is written a moment late, such as the address and the saved design.
-          for (let i = 0; i < 20 && left.length; i++) {
-            await new Promise((done) => setTimeout(done, wait));
-            left = changed(kept.opening, await kept.rules.state(kept.page));
-          }
-          if (!left.length) return undefined;
-          why = "its test left another " + left.join(", ");
-        } catch (error) { why = "it could not be tidied: " + String(error).split("\n").slice(0, 4).join(" "); }
-      }
+      if (passed || !kept) return;
+      told("its test failed");
       await drop();
-      return why;
     },
     close: drop,
   };

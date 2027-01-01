@@ -79,9 +79,9 @@ async function tidy({ page }: Scene): Promise<void> {
 
 export interface SharedScenes { take(society: Society, size?: BrowserContextOptions): Promise<Scene>; close(): Promise<void> }
 
-/** `take` gives a test the city of `society`, in a window as `size` says, and takes it back when the test ends. */
+/** `take` gives a test the city of `society`, in a window as `size` says. The next test gets the same one only if nothing was left on it. */
 export function sharedScenes(browser: () => Browser, origin: () => string): SharedScenes {
-  const shared: SharedPage = sharedPage();
+  const shared: SharedPage = sharedPage((why) => console.log(`This test opens its own city, as the one before cannot serve: ${why}.`));
   return {
     async take(society, size = { viewport: { width: 1440, height: 900 } }) {
       const rules: SharedPageRules<Scene, Awaited<ReturnType<typeof stateOf>>> = {
@@ -94,8 +94,8 @@ export function sharedScenes(browser: () => Browser, origin: () => string): Shar
       };
       const scene = await shared.take(JSON.stringify([size, society]), rules);
       onTestFinished(async ({ task }) => {
-        const passed = task.result?.state !== "fail", why = await shared.give(passed);
-        if (why) console.log(`The next test opens its own city: ${why} (${task.name}).`);
+        const passed = task.result?.state !== "fail";
+        await shared.give(passed);
         if (passed) assert.deepEqual(scene.errors, [], "errors after the test");
       });
       return scene;
