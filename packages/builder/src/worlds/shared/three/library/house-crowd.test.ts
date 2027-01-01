@@ -151,8 +151,12 @@ describe("a full house", () => {
     wait(350 / 6); frame(); expect([read()[0], read()[4]]).toEqual([first + 1, first]); expect(read()[3]).toBeCloseTo(.5);
     wait(400); frame(); expect(within(read()[0]!, clap)).toBe(true); expect(read()[3]).toBe(0);
     does = 0; frame(); wait(350 / 4); frame(); expect([read()[0], read()[4]]).toEqual([first + 3, first + 4]);
+    // Leaning forward joins at the second of them, in the time of two pieces.
+    wait(400); frame(); does = 1; frame(); wait(500); frame(); does = 2; frame(); wait(350 / 6); frame(); expect(read()[0]).toBe(first + 1); expect(within(read()[4]!, data.persons[0]!.clips["lean"]!)).toBe(true); expect(read()[3]).toBeCloseTo(1 - .5 ** 1.3);
+    wait(350 / 4); frame(); expect([read()[0], read()[4]]).toEqual([first + 2, first + 1]); expect(read()[3]).toBeCloseTo(.5);
+    wait(400); frame(); does = 1; frame(); wait(350 * .9); frame(); expect(read()[4]).toBe(first + 1); expect(within(read()[0]!, data.persons[0]!.clips["lean"]!)).toBe(true);
     // To raise the arms from the lap is a change as before.
-    wait(400); frame(); does = 3; frame(); wait(100); frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[0]).toBeLessThan(first);
+    wait(400); frame(); does = 0; frame(); wait(400); frame(); does = 3; frame(); wait(100); frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[0]).toBeLessThan(first);
     crowd.dispose();
   });
   it("tells every size how much too low a step is, and nobody who stands", async () => {

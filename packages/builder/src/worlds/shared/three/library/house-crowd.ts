@@ -7,7 +7,7 @@ import { phoneTier } from "../quality.ts";
 import type { ShadowCaster } from "../sun-shadow-pass.ts";
 import { LibraryCrowd, sharedCorners } from "./crowd.ts";
 import { FAR_CORNERS, FAR_GROWN } from "./far-body.ts";
-import { parted, sitsIn, sizeOf, type Shown } from "./figure.ts";
+import { parted, partsAt, sitsIn, sizeOf, type Shown } from "./figure.ts";
 import { holding, type Figure, type Library, type PeopleDraws, type Choice } from "./frame.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import type { Clip, PeopleData } from "./pack.ts";
@@ -15,7 +15,7 @@ import { Rows } from "./rows.ts";
 import { pictureReader, type PictureReader } from "./textures.ts";
 
 /** The first act on one's feet, and the one that leads there and back. */
-const UP = 4, RISE = 6, SIT = 0, CLAP = 2;
+const UP = 4, RISE = 6, CLAP = 2;
 /** Seconds to stand up or sit down, and to change from one motion to another. */
 const RISE_LONG = 1.1, CHANGE = .35;
 const TALL = 1.75;
@@ -107,10 +107,10 @@ class HouseCrowd implements PeopleDraws {
         close.push(f);
         continue;
       }
-      const left = 1 - (clock - since[i]!) / CHANGE, f = this.at, keys = act[i] === CLAP && was[i] === SIT || act[i] === SIT && was[i] === CLAP ? c.person.clips["part"] : undefined;
+      const left = 1 - (clock - since[i]!) / CHANGE, f = this.at, clips = this.clipsOf(c), parts = left > 0 ? partsAt(c.person, clips[was[i]!]!, clips[act[i]!]!) : 0;
       this.show(c, act[i]!, i, seconds, now);
       if (left > 0) this.show(c, was[i]!, i, seconds, before);
-      const rest = left <= 0 ? 0 : keys ? parted(keys, act[i] === CLAP, 1 - left, now, before) : left * left * (3 - 2 * left);
+      const rest = left <= 0 ? 0 : parts ? parted(c.person.clips["part"]!, parts, act[i] === CLAP, 1 - left, now, before) : left * left * (3 - 2 * left);
       f.x = at[i * 3]!; f.y = at[i * 3 + 1]! - sunk; f.low = sunk / unit; f.z = at[i * 3 + 2]!; f.ahead = ahead[i * 2]!; f.across = ahead[i * 2 + 1]!; f.unit = unit;
       const [first, corners] = sizeOf(c.person, level, sitsIn(ACTS[act[i]!]!, raised[i]!));
       rows[level - 1]!.add(f, c, level === 4 ? c.size * FAR_GROWN : c.size, now, left > 0 ? before : now, rest, first, corners);
@@ -118,11 +118,15 @@ class HouseCrowd implements PeopleDraws {
     if (this.figures.size > 4 * MOST_CLOSE) this.figures.clear();
   }
 
+  private clipsOf({ person }: Choice): readonly Clip[] {
+    let clips = this.clips.get(person);
+    if (!clips) this.clips.set(person, clips = ACTS.map((name) => person.clips[name] ?? person.clips["sit"]!));
+    return clips;
+  }
+
   /** The two frames somebody shows of an act: by the clock, or on the way up by how far they are. */
   private show(c: Choice, act: number, i: number, seconds: number, out: Shown): void {
-    let clips = this.clips.get(c.person);
-    if (!clips) this.clips.set(c.person, clips = ACTS.map((name) => c.person.clips[name] ?? c.person.clips["sit"]!));
-    const [first, frames, long] = clips[act]!, at = act === RISE ? this.raised[i]! * (frames - 1) : (seconds + c.offset) / long, whole = Math.floor(at), one = ((whole % frames) + frames) % frames;
+    const [first, frames, long] = this.clipsOf(c)[act]!, at = act === RISE ? this.raised[i]! * (frames - 1) : (seconds + c.offset) / long, whole = Math.floor(at), one = ((whole % frames) + frames) % frames;
     out.a = first + one; out.b = first + (act === RISE ? Math.min(one + 1, frames - 1) : (one + 1) % frames); out.mix = at - whole;
   }
 
