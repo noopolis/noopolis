@@ -35,7 +35,8 @@ export async function reconstruct(run: string, target: string, engine: string | 
   const args = parseRunArgs([target, "--structured-actions", "--endpoint", offlineEndpoint, "--model", "replay",
     ...Object.entries(settings).flatMap(([k, v]) => ["--" + k, v])]);
   const source = await replaySource(run, args.ticks);
-  if (engine === undefined) checkRule(source.worldEvents);
+  // Another checkout brings its own rule.
+  checkRule(source.worldEvents, engine === undefined ? undefined : null);
   const endpoint = source.offline ? silentEndpoint(source.worldEvents) : recordedEndpoint(source.worldEvents, source.seed, source.model, source.temperature ?? 0.55, 20_000, capture);
   const scratch = await mkdtemp(join(tmpdir(), "noopolis-replay-"));
   const original = globalThis.fetch;

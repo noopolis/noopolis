@@ -36,10 +36,12 @@ function personalChoices(events: readonly Record<string, unknown>[]) {
   return { acts, words };
 }
 
-/** Say it plainly when a tape needs another rule. The byte check alone would only report a first difference. */
-export function checkRule(events: readonly Record<string, unknown>[], version: string = PERSONAL_CHOICE_VERSION) {
-  const other = events.find(e => e.kind === "personal-choice" && e.version !== version);
-  if (other) throw Error("These choices were made with rule " + String(other.version) + ". This checkout has " + version + ".");
+/** Say it plainly when a tape needs another rule, or has acts that cannot repeat exactly. The byte check alone would only report a first difference. */
+export function checkRule(events: readonly Record<string, unknown>[], version: string | null = PERSONAL_CHOICE_VERSION) {
+  if (events.some(e => e.kind === "personal-choice" && e.route === "legacy"))
+    throw Error("Somebody was riding and acted outside the personal choice. Such a recording cannot replay exactly.");
+  const other = version !== null && events.find(e => e.kind === "personal-choice" && e.version !== version);
+  if (other) throw Error("These choices were made with rule " + String(other.version) + ". This checkout has " + String(version) + ".");
 }
 
 /** A run without a provider asks for nothing. Any request means that the replay left the tape. */

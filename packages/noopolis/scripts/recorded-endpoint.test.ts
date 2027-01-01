@@ -210,6 +210,9 @@ test("a recording without a provider accepts no request at all, and another rule
   expect(api.verify).toThrow("sent a request");
   checkRule([choice, a]);
   expect(() => checkRule([{ ...choice, version: "personal-v0" }, a])).toThrow("personal-v0");
+  checkRule([{ ...choice, version: "personal-v0" }, a], null);
+  for (const version of [undefined, null]) expect(() => checkRule([{ ...choice, route: "legacy" }, a], version)).toThrow("riding");
+  checkRule([a, b]);
 });
 
 test("marks only the words that arrived after the last step", async () => {
