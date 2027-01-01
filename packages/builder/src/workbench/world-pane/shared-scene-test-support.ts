@@ -1,5 +1,5 @@
 // A city the camera tests share while it stays as it opened (shared-page-driver.ts). Its state is the saved design, the
-// run's tick, the world's view, every panel and canvas in the page, what the browser keeps, and the frame listeners.
+// run's tick, the world's view, every panel, canvas and switched on control in the page, what the browser keeps, and the frame listeners.
 import assert from "node:assert/strict";
 import type { Browser, BrowserContextOptions, Page } from "playwright-core";
 import { onTestFinished } from "vitest";
@@ -54,6 +54,10 @@ const stateOf = async ({ page, errors }: Scene) => {
       playing: !!document.querySelector('[aria-label="Pause live simulation"]'),
       panels: [".v33-systems-panel", "#inspector", '[class*="v33-tool-dock-"]', "dialog[open]", '.live-timeline-toggle[aria-expanded="true"]', "html[data-camera-focus]", ".v33-cam-render"]
         .filter((selector) => document.querySelector(selector)),
+      // Every control that is on or open, by its name, and whether the world's own card shows.
+      on: [...document.querySelectorAll('[aria-pressed="true"], [aria-expanded="true"], [aria-checked="true"], [aria-selected="true"], details[open]')]
+        .filter((el) => !el.closest(".v33-cam-render")).map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40) ?? "").sort(),
+      card: getComputedStyle(document.querySelector(".orbit-pane > .world-hud") ?? document.body).display,
       canvases: document.querySelectorAll("canvas").length, listeners: Number(Reflect.get(window, "__liveListeners") ?? 0),
     };
   }) };
@@ -64,6 +68,8 @@ async function tidy({ page }: Scene): Promise<void> {
   const close = page.getByRole("button", { name: "Close Systems overview", exact: true });
   if (await close.isVisible()) await close.click();
   await page.locator(".v33-systems-panel").waitFor({ state: "detached" });
+  const trends = page.locator('.world-kpis-expand[aria-expanded="true"]').first();
+  if (await trends.isVisible()) await trends.click({ timeout: 5_000 });
   const inspector = page.locator('#inspector [data-action="close-inspector"]').first();
   if (await inspector.isVisible()) await inspector.click({ timeout: 5_000 });
   const tool = page.locator('[data-v33-tool][aria-pressed="true"], [data-v33-tool][aria-expanded="true"]').first();
