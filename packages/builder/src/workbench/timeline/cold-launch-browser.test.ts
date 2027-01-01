@@ -40,7 +40,20 @@ for (const device of ["desktop", "phone"] as const) {
     } finally { release(); }
 
     await page.locator(".live-dock[data-live-tick]").waitFor({ state: "attached" });
-    await press(page.getByRole("button", { name: "Explore by myself", exact: true }).filter({ visible: true }).first());
+    const explore = page.getByRole("button", { name: "Explore by myself", exact: true }).filter({ visible: true }).first();
+    if (phone) {
+      await explore.waitFor();
+      await page.locator(".orbit-pane > .gesture-hint").waitFor({ state: "hidden" });
+      const offer = page.locator(".orbit-pane .city-story-card:visible");
+      const box = await offer.boundingBox();
+      assert.ok(box && box.height <= 60, "the tour choices fit one line");
+      const onMap = await page.evaluate(({ x, y, height }) =>
+        !!document.elementFromPoint(x + 2, y + height / 2)?.closest(".orbit-space"), box);
+      assert.ok(onMap, "a drag on the empty edge reaches the map");
+      assert.equal(await offer.getByRole("button", { name: "Help me add an agent or org", exact: true }).count(), 1);
+    }
+    await press(explore);
+    if (phone) await page.locator(".orbit-pane > .gesture-hint").waitFor({ state: "visible" });
     const residents = /(\d+) agents? travelling\. (\d+) agents? in place/;
     const counts = await page.getByText(residents).first().textContent();
     const match = counts?.match(residents);

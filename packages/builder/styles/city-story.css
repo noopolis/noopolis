@@ -31,6 +31,20 @@
 .city-story-explore, .city-story-resume, .city-story-stop { border: var(--border-width) solid var(--glass-line); background: transparent; color: var(--ink-strong); }
 .city-story-explore:hover, .city-story-resume:hover { background: var(--soft-hover); }
 .city-story-card button:focus-visible, .city-story-resume:focus-visible, .city-story-stop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* Keep the opening map clear for touch. Only the buttons intercept a pan. */
+@media (max-width: 540px) {
+  .orbit-pane[data-tour="offer"] > .gesture-hint { visibility: hidden; }
+  .orbit-pane .city-story-card {
+    top: var(--space-2); transform: translateX(-50%); width: min(358px, calc(100% - 24px));
+    padding: var(--space-1); pointer-events: none;
+  }
+  .orbit-pane .city-story-card :is(.city-story-title, .city-story-text) { display: none; }
+  .orbit-pane .city-story-choices { flex-wrap: nowrap; gap: var(--space-1); }
+  .orbit-pane .city-story-choices button { height: 44px; padding: 0 var(--space-2); pointer-events: auto; }
+  .orbit-pane .city-story-choices .city-story-help { flex: 0 0 44px; font-size: 0; }
+  .orbit-pane .city-story-help::before { content: "?" / ""; font-size: var(--text-lg); }
+}
+
 /* The story card: at the bottom centre, above the playback dock, so the subject the camera centres stays clear of it.
    Each chapter's words fade in as the camera lands; earlier chapters scroll up and fade out at the top edge. */
 .orbit-pane .city-story {
