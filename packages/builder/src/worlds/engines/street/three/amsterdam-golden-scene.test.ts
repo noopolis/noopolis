@@ -17,9 +17,10 @@ const GOLDEN: Golden = {
   // The sides of their roof steps now reach the lower roof, including near the edge.
   // Exposed roof faces remain between higher wings, including over corrected region edges.
   // Stepped roofs add faces to placed buildings. Coplanar overlaps draw once and sides reach the roof base.
-  sceneFaces: 27164,
+  // The stops that became poles (#216) draw 60 faces each: 7 had a shelter of 160 and 4 one of 101, so 864 fewer.
+  sceneFaces: 26300,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
-  scene: "3abdedf038a542c9",
+  scene: "c3eeaa9360036c7d",
   trains: "57c84a2de0f0ab15",
 };
 
