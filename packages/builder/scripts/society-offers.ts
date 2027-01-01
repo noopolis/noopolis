@@ -24,9 +24,9 @@ type Reason = "offer" | "pickup" | "use" | "payment" | "put down" | "phone";
 
 /** The arm goes back with the object still in it. The world records it and the holder knows it. */
 export function drawBack(world: Hands, id: string, reason: Reason, which: (offer: Offer) => boolean) {
-  const withdrawn = world.offers?.filter(o => o.from === id && which(o)) ?? [];
+  const offers = world.offers ?? [], withdrawn = offers.filter(o => o.from === id && which(o));
   if (!withdrawn.length) return "";
-  world.offers = world.offers?.filter(o => !withdrawn.includes(o));
+  world.offers = offers.filter(o => !withdrawn.includes(o));
   for (const o of withdrawn) world.log("withdraw-offer", {
     agent: id, item: o.item.label, to: o.to, place: o.place, transferId: o.transferId, reason,
   });
