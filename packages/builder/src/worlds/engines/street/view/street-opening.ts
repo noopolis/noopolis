@@ -96,10 +96,23 @@ export function releaseCityData(keepCity?: string): void {
   if (keepCity !== "amsterdam") releaseAmsterdamStreetAssets();
 }
 
+const openCities = new Map<object, string>();
+/** Keeps a city's data while a view draws it, and releases what no open view draws. The returned call closes the view:
+ *  another one on the page (the world beside a camera feed) still reads the same map. */
+export function holdCityData(city: string): () => void {
+  const view = {}, releaseUnheld = (): void => {
+    const held = new Set(openCities.values());
+    if (held.size < 2) releaseCityData([...held][0]);
+  };
+  openCities.set(view, city);
+  releaseUnheld();
+  return () => { if (openCities.delete(view)) releaseUnheld(); };
+}
+
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
-  releaseCityData(sceneLayout(project));
+  const releaseCity = holdCityData(sceneLayout(project));
   openDetail(sceneLayout(project));
   const painter = scenePainter(canvas);
   const roofs = realRoofs(sceneLayout(project));
@@ -120,8 +133,8 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     const floor = yield* openingFloor(city, project, ui, space);
     yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
     ready = true;
-    return { ...floor, city, navigation, playback, painter, roofs };
+    return { ...floor, city, navigation, playback, painter, roofs, releaseCity };
   } finally {
-    if (!ready) { playback?.dispose(); painter.dispose(); }
+    if (!ready) { playback?.dispose(); painter.dispose(); releaseCity(); }
   }
 }

@@ -62,7 +62,8 @@ test("quay reflections start below the actual panels in both the supersampled sc
   const bundle = await build({ stdin: { contents: `
     import {sceneRenderer} from "./scene-renderer.ts";
     import {MapTile} from "./map-tile.ts";
-    import {pinCinematicLighting,pinQuality} from "../../core/index.ts";
+    import {pinCinematicLighting,pinLook,pinQuality} from "../../core/index.ts";
+    pinLook("current"); // film light belongs to this look
     window.sample = () => (${sample.toString()})(sceneRenderer, MapTile, pinCinematicLighting, pinQuality);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await launchChrome();
@@ -140,7 +141,8 @@ test("orthographic pans keep reduced-resolution canal reflections steady", {
   const bundle = await build({ stdin: { contents: `
     import {sceneRenderer} from "./scene-renderer.ts";
     import {MapTile} from "./map-tile.ts";
-    import {pinCinematicLighting,pinQuality} from "../../core/index.ts";
+    import {pinCinematicLighting,pinLook,pinQuality} from "../../core/index.ts";
+    pinLook("current"); // film light belongs to this look
     window.panSample = () => (${panStability.toString()})(sceneRenderer, MapTile, pinCinematicLighting, pinQuality);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await launchChrome();

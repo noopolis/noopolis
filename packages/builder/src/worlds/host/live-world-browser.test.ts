@@ -7,6 +7,7 @@ import type { LiveFrame } from "../../simulation/live/index.ts";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { harness, type Engine } from "./live-world-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { pageAssets } from "../../../scripts/page-assets-driver.ts";
 
 // Mounts the real world engines in headless Chrome and reads their own canvases.
 // Set NOOPOLIS_LIVE_ARTIFACTS to a local folder to keep the rendered pages as PNG files.
@@ -19,7 +20,7 @@ async function open(t: TestContext, viewport = { width: 1180, height: 780 }, dev
   const bundle = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)), sourcefile: "live-harness.js" },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
-    loader: { ".avif": "dataurl", ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
+    loader: pageAssets,
   });
   const file = (ext: string) => must(bundle.outputFiles.find((f) => f.path.endsWith(ext))).text;
   const browser = await launchChrome();

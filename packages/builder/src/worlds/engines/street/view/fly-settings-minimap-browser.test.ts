@@ -4,12 +4,18 @@ import { test } from "vitest";
 import type { Page } from "playwright-core";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { cityLimit, driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { choosePlace, openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const appUrl = new URL("../../../../../dist/offline.html", import.meta.url);
+
+async function waitWorldSettled(page: Page): Promise<void> {
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor();
+}
 
 interface ObservedTransition {
   kinds: string[];
@@ -57,7 +63,7 @@ async function followViaFinder(page: Page, personName: string): Promise<void> {
   await follow.click();
 }
 
-test("follow from far flies smoothly, Cut fades instead, settings persist, and minimap navigates", { skip: !driver, timeout: 120000 }, async (t) => {
+test("follow from far flies smoothly, Cut fades instead, settings persist, and minimap navigates", { skip: !driver, timeout: cityLimit(120_000) }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = amsterdamSociety();
@@ -74,16 +80,16 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
   const pane = page.locator(".orbit-pane");
-  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
+  await waitWorldSettled(page);
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
 
   // The V33 map dock: the minimap in the bottom-left corner with the map credit across its top, clear of other
   // panels. Hovering it opens the full credit, Layers with Street plan, and fit, zoom and camera, stacked above it.
   await page.locator(".map-dock").hover();
-  await page.locator(".map-dock .map-dock-camera").evaluate((el) => new Promise<void>((done) => {
-    const wait = (): void => { if (getComputedStyle(el).opacity === "1") done(); else requestAnimationFrame(wait); };
-    wait();
-  }));
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".map-dock .map-dock-camera");
+    return !!el && getComputedStyle(el).opacity === "1";
+  });
   const dockCheck = await page.evaluate(() => {
     const paneRect = document.querySelector(".orbit-pane")!.getBoundingClientRect();
     const dock = document.querySelector(".map-dock")!;
@@ -179,12 +185,13 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await dialog.waitFor({ state: "detached" });
 
   await page.reload();
-  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
+  await waitWorldSettled(page);
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
   await page.getByRole("button", { name: "App settings", exact: true }).click();
   await dialog.getByRole("heading", { name: "Settings" }).waitFor();
   assert.equal(await dialog.getByRole("radio", { name: "Cut" }).getAttribute("aria-checked"), "true");
   await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.waitFor({ state: "detached" });
 
   // 3. Follow with Cut setting fades instead of flying.
   await installTransitionObserver(page);

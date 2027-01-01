@@ -13,7 +13,7 @@ import { RESIDENT_SCALE } from "../layout/city-map-levels.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { buildSessionRoadTraffic } from "../layout/street-traffic-placement.ts";
-import { sampleRoadRoute } from "../layout/street-traffic-routes.ts";
+import { buildLegacyRoadRoutes, sampleRoadRoute } from "../layout/street-traffic-routes.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { LAYERS, Layer, groundPalette, type GroundPalette } from "./city-ground-layers.ts";
@@ -38,7 +38,10 @@ export interface CityRoadSurfaceStats {
 }
 
 export interface CityRoadVehicleStats {
-  readonly routesVisited: number;
+  /** The single streets cars drive, before the ones that go on into each other are joined into longer routes. */
+  readonly streets: number;
+  readonly streetLength: number;
+  readonly routeLength: number;
   readonly samples: number;
   readonly headingJumps: number;
   readonly maxHeadingJumpDeg: number;
@@ -219,6 +222,7 @@ export function auditCityRoads(cityId: string): CityRoadAudit {
     driveSide: settings?.trafficDriveSide, signals: settings?.trafficSignals,
     places: settings?.trafficPlaces, road: settings?.trafficRoad,
   });
+  const separate = buildLegacyRoadRoutes(settings?.trafficRoad, driveSide, RESIDENT_SCALE);
   const wayGrid = new DrivableWayGrid(map);
   const scale = RESIDENT_SCALE;
   const carHalfW = 0.52 * scale;
@@ -288,7 +292,8 @@ export function auditCityRoads(cityId: string): CityRoadAudit {
     cityId, driveSide,
     surface: { junctionsVisited, widthChangesVisited, surfaceGaps, unfilletedInnerCorners, outerMitreSpikes, untaperedWidthSteps, protrudingOverlaps },
     vehicles: {
-      routesVisited: view?.routes.length ?? 0, samples, headingJumps,
+      streets: separate.routes.length, streetLength: separate.totalLength,
+      routeLength: (view?.routes ?? []).reduce((sum, route) => sum + route.length, 0), samples, headingJumps,
       maxHeadingJumpDeg: Math.round(maxHeadingJumpDeg * 10) / 10,
       lateralJumps, maxLateralJump: Math.round(maxLateralJump * 1000) / 1000,
       centreLineCrossings, kerbCrossings, snappingLaneChanges,
