@@ -7,7 +7,7 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { cityLimit, launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { idleFor, installPacedClock } from "../../../../../scripts/time-driver.ts";
+import { idleFor, installPacedClock, leaveUndrawn } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -37,6 +37,8 @@ test("a metropolis resident is visible in the apartment, on the commute and at w
     await mkdir(dir, { recursive: true });
     await page.screenshot({ path: path.join(dir, name + ".png") });
   };
+  // The test reads where the residents are; only the captures need a picture.
+  if (!process.env.NOOPOLIS_LIVE_ARTIFACTS) await leaveUndrawn(page);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.context().setOffline(true);

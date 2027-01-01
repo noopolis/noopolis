@@ -100,6 +100,23 @@ async function drawWorld(page: Page, on: boolean): Promise<void> {
   }, on);
 }
 
+/** Opens every later document of `page` with its WebGL draw calls left out. Layers, tiles, cameras, labels and the engine
+ *  run as always: for a test that reads boxes and states and never a picture, which takes seconds on software graphics. */
+export async function leaveUndrawn(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const still = (target: object, calls: RegExp): void => {
+      for (const name in target) if (calls.test(name)) Reflect.set(target, name, () => {});
+    };
+    const proto = WebGL2RenderingContext.prototype, extension = proto.getExtension as (name: string) => object | null;
+    still(proto, /^draw(Arrays|Elements|RangeElements)/);
+    Reflect.set(proto, "getExtension", function (this: WebGL2RenderingContext, name: string): object | null {
+      const found = extension.call(this, name);
+      if (found && name === "WEBGL_multi_draw") still(found, /^multiDraw/);
+      return found;
+    });
+  });
+}
+
 // Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
 // Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
 // for the dock to show the next tick before the clock moves again, so no step can start in between.
