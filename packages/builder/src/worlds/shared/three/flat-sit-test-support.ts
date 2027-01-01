@@ -115,7 +115,7 @@ export const armTurns = (who: Sitter, side: 1 | -1): { shoulder: number; wrist: 
 export const clothesOf = async (tall: boolean): Promise<NearBody> => readNear((await loadHeadFile(tall ? "jumper-beige-home" : "jumper-white-home"))!);
 
 /** Every corner of a body, where the four bones that hold it put it now (as the drawing does), and the bone that holds it most. */
-export function skinned(body: NearBody, sitter: Sitter): { places: Float32Array; bones: Uint8Array } {
+export function skinned(body: NearBody, sitter: Pick<Sitter, "point">): { places: Float32Array; bones: Uint8Array } {
   const n = body.places.length / 4, places = new Float32Array(n * 3), bones = new Uint8Array(n), [low, reach] = body.span, p = new Vector3(), sum = new Vector3();
   for (let i = 0; i < n; i++) {
     let most = -1;

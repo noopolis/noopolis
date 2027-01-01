@@ -7,6 +7,7 @@ import type { Night, SleeperMotion } from "./sleep-poses.ts";
 import { rigTargets, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
 
 import { closeHand, type Grip, type HandProp } from "./flat-fingers.ts";
+import { holdTool, turnWithGrip, type ToolHold } from "./flat-holds.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { turnHead, type Heed } from "./flat-life.ts";
 import { aim, alignFrame, solveArm } from "./flat-limbs.ts";
@@ -18,6 +19,7 @@ import type { ResidentMetrics } from "./library/near.ts";
 export interface ResidentDraw extends PersonCharacterDraw {
   metre?: number;
   fittedSeat?: boolean;
+  holds?: readonly [ToolHold, ToolHold];
   /** The deep sofa this one sits back in. */
   lounge?: Lounge;
   prop?: HandProp | undefined;
@@ -299,6 +301,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       w.copy(contact).addScaledVector(palm, -radius);
       tip.copy(contact);
     }
+    const tool = taller && working && draw.holds?.[i];
+    const heldTool = tool && tool.weight ? holdTool(tool, grip(i), w, pole, s) : undefined;
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     if (sleeping && night) {
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());
@@ -342,6 +346,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       fingers.premultiply(new Quaternion().setFromAxisAngle(axis, twist));
       lower.premultiply(new Quaternion().setFromAxisAngle(posedLower.clone().normalize(), twist * .6));
     }
+    if (heldTool) turnWithGrip(heldTool, fingers, posedHand, lower, bindLower, posedLower);
     put(dst, a, a, girdle, collar, place(collar, bind.waist, chest, waist));
     put(dst, a + 1, a + 1, upper, shoulder, s);
     put(dst, a + 2, a + 3, lower, elbow, e);
@@ -349,7 +354,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     // An empty hand is never flat: the fingers hang half closed, in sleep a little more, and give way where they touch.
     const bend = close ?? (soft || (draw.grip === "cook" ? 1 : draw.grip === "wash" ? .33 + .14 * Math.sin(draw.time * 8 + sign)
       : draw.grip || draw.held?.[i] ? .46 : draw.sleep ? .42 * (1 - (night ? held(night) * night.strength : 0)) : .26));
-    closeHand(a, sign, taller, bend, fingers, wrist, w, (b, q, from, to) => put(dst, b, b, q, from, to));
+    closeHand(a, sign, taller, bend, fingers, wrist, w, (b, q, from, to) => put(dst, b, b, q, from, to), heldTool);
     // Place a planted sole before solving the two rigid links. The seated look has
     // different rest proportions, so copying its knee directly would stretch the shin.
     let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);

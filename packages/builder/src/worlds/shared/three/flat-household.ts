@@ -159,7 +159,7 @@ export function household(flat: OpenFlat, plan: Plan, material: RawShaderMateria
       all.append(kitchenModule(f, unit), matrix);
       if (f === rack) all.append(drainingBoard(), matrix);
       if (f === bread) {
-        all.append(loaf(), matrix);
+        all.append(loaf(), matrix.clone().multiply(new Matrix4().makeTranslation(.038, 0, -.24)));
         all.append(kettle(), matrix.clone().multiply(new Matrix4().makeTranslation(-.12, .9, -.119))
           .scale(new Vector3(unit / f.scale[0]!, 1, unit / f.scale[2]!)));
       }
