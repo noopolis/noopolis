@@ -1,21 +1,23 @@
 // Idle-slice scheduler that prepares street building floors and weather surfaces before the first live frame.
-import { frameWork } from "../../../core/index.ts";
+import { automaticPhone } from "../../../shared/three/index.ts";
+import { frameWork, qualityChoice } from "../../../core/index.ts";
 
 export interface IdlePreparer {
   whenPrepared(waitForRealMap: boolean): Promise<void> | null;
   dispose(): void;
 }
 
-export function createIdlePreparer(steps: Generator<Promise<unknown> | void, void>): IdlePreparer {
+export function createIdlePreparer(steps: Generator<Promise<unknown> | void, void>, opening = true): IdlePreparer {
   const waitIdle = { timeout: 100 }, idling = "requestIdleCallback" in globalThis;
-  let idle: number | undefined, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, prepared = false, hurry = false;
+  let idle: number | undefined, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, prepared = false;
+  let work: "prepare" | "firstFrame" | "phoneOpening" = "prepare";
   const onPrepared: (() => void)[] = [];
   const schedule = (): void => {
     if (stopped) return;
-    if (hurry) timer = setTimeout(() => { timer = undefined; prepare(); });
+    if (work !== "prepare") timer = setTimeout(() => { timer = undefined; prepare(); });
     else idle = requestIdleCallback(prepare, waitIdle);
   };
-  const prepare = (deadline?: IdleDeadline): void => frameWork(hurry ? "firstFrame" : "prepare", ms => {
+  const prepare = (deadline?: IdleDeadline): void => frameWork(work, ms => {
     idle = undefined;
     if (!ms) { schedule(); return; }
     const started = performance.now();
@@ -42,8 +44,9 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
   return {
     whenPrepared(waitForRealMap) {
       if (prepared || !idling || !waitForRealMap) return null;
-      if (!hurry) {
-        hurry = true;
+      if (work === "prepare") {
+        work = opening && automaticPhone() && qualityChoice() === "auto" && globalThis.navigator?.maxTouchPoints > 0
+          ? "phoneOpening" : "firstFrame";
         if (idle !== undefined) { cancelIdleCallback(idle); schedule(); }
       }
       return new Promise<void>((done) => onPrepared.push(done));
@@ -65,7 +68,7 @@ export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, 
   return {
     ask() {
       if (running || disposed) return ready;
-      const run = running = createIdlePreparer(steps());
+      const run = running = createIdlePreparer(steps(), false);
       ready = run.whenPrepared(true);
       if (ready) void ready.then(() => { running = undefined; ready = null; });
       else running = undefined;

@@ -147,7 +147,9 @@ it("gives a still phone time to finish a tile but keeps the normal slice for mot
   try {
     const city = mockBackdrop({ ...mockSource(1), step: end => deadlines.push(end) }, mockTrees(4));
     const camera = plan(2);
-    const draw = (tick: number, view = camera) => painter.frame(city, view, true, null, null, [], 0, 0, undefined, [], tick);
+    const draw = (tick: number | undefined, view = camera) => painter.frame(city, view, true, null, null, [], 0, 0, undefined, [], tick);
+    for (let i = 0; i < 4; i++) draw(undefined);
+    expect(deadlines.splice(0)).toEqual([4, 4, 4, 9]);
     for (let i = 0; i < 5; i++) draw(1);
     draw(2);
     for (let i = 0; i < 4; i++) draw(2);
