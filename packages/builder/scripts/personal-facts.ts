@@ -1,3 +1,4 @@
+import { attention } from "./personal-attention.ts";
 import { conversation, conversationTopic } from "./personal-conversation.ts";
 import { requiresBothHands, cardboardSupply, DRAWING_PAPER, packageLabel, reachOf, spotDistance } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
@@ -66,6 +67,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
   const talk = personal ? conversation(spec) : undefined;
   const { id } = spec, p = disposition(spec, seed), profile = [spec.role, ...spec.traits ?? [], id].join("/");
   const draw = (tag: string) => unit(seed + "/" + profile + "/" + tag);
+  const focus = personal ? attention(p.sociability, draw) : undefined;
   const jobs = interests(spec), rates = snapshotNeeds(rhythms(p, draw));
   const refusals = refusedActs(id);
   let trip: { option: Option; to: string; asked?: boolean } | undefined;
@@ -76,7 +78,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     curiosity: .15 + .63 * p.openness, comfort: .23 + .5 * draw("comfort") };
   let kettle: "hot" | "poured" | undefined, inspected = false;
   const searched = new Set<string>(), requested = new Set<string>();
-  let awaiting = 0, lastTalk = -Infinity;
+  let firstObservation = Infinity, awaiting = 0, lastTalk = -Infinity;
   let promised: { item: string; to: string; until: number } | undefined;
   const fresh = (map: Map<string, number>, who: string, now: number) => now - (map.get(who) ?? -Infinity) < 1800;
   function observe(world: World, view: WorldView, body: BodyBudget | undefined): PersonalFacts {
@@ -84,6 +86,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     const place = world.placeOf(id), room = world.zoneOf(id) ?? me.spot ?? "";
     needs = advanceNeeds(needs, now - (previous ?? now), current, rates);
     previous = now;
+    firstObservation = Math.min(firstObservation, now);
     if (body) {
       needs.hunger = Math.max(needs.hunger, body.hunger);
       needs.tiredness = Math.max(needs.tiredness, body.fatigue);
@@ -97,11 +100,11 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     const inEarshot = [...world.handles.keys()].filter(who => inReach(world, id, who) && fields["say.to"]?.includes(handle(who))).map(other => {
       const tie = spec.ties?.find(t => t.other === other), familiar = !!tie || !!spec.knows?.includes(other);
       const warmth = tie?.strength !== undefined ? tie.strength / 5 : familiar ? .55 : .05;
-      return { id: other, familiar, warmth, greeted: fresh(greeted, other, now) };
+      return { id: other, familiar, warmth, greeted: focus ? focus.met(other) : fresh(greeted, other, now) };
     });
     const carried = (label: RegExp) => me.items.some(i => label.test(i.label));
     const here = world.propContext(id);
-    const drawing = jobs.has("drawing") && (me.items.some(i => DRAWING_PAPER.test(i.label)) || !!here.paper.length);
+    const drawing = jobs.has("drawing") && (menu.dependent?.["use.action"]?.options.pencils?.includes("draw") || me.items.some(i => DRAWING_PAPER.test(i.label)) || !!here.paper.length);
     const cutting = jobs.has("cut") && (spec.age ?? 18) >= 13;
     const missingTool = drawing && !here.drawing.length && !carried(/pencil|crayon/i) ? "pencils"
       : cutting && !here.scissors ? "scissors" : undefined;
@@ -119,13 +122,13 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       if (!who) continue;
       awaiting = 0;
       const topic = talk ? conversationTopic(line.text) : topicOf(line.text);
-      if (!topic || topic === "hello" && who.greeted) continue;
+      if (!topic || topic === "hello" && (focus ? fresh(greeted, who.id, now) : who.greeted)) continue;
       if (topic === "request" || topic === "hello" || line.text.includes("?") || topic === "leaving") {
         const words = line.text.toLowerCase().split(/[^a-z]+/);
         const request = topic === "request" && me.items.find(x => x.kind !== "money" && (line.text.toLowerCase().includes(x.label.toLowerCase())
           || /pencils?$/i.test(x.label) && words.includes("pencils")));
         requestedTool = talk?.requested(line.text);
-        cue = { source: line.line, speaker: who.id, topic, ...(request && { request: packageLabel(request) }) };
+        cue = { ...(focus && { delay: focus.delay(line, world.activeTasks.get(id)) }), source: line.line, speaker: who.id, topic, ...(request && { request: packageLabel(request) }) };
         break;
       }
     }
@@ -237,7 +240,10 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       else if (!other.greeted && now - lastTalk > 25 && needs.company > .3) speak({ act: "greet", listener, topic: "hello" });
       else if (kettle === "hot" && room === "kitchen" && now - lastTalk > 25 && !recent.some(r => r.goal === "tell"))
         speak({ act: "tell", listener, topic: "food", fact: "I made " + p.habit });
-      else if (other.greeted && !fresh(asked,listener,now) && now - lastTalk > 65 && p.openness > .45 && needs.company > .24)
+      else if (other.greeted && !fresh(asked,listener,now) && (focus
+        ? now - (Number.isFinite(lastTalk) ? lastTalk : firstObservation) > 40 + 75 * (1 - p.sociability)
+          && needs.company + p.openness * .3 > .48 && !departing && now >= awaiting
+        : now - lastTalk > 65 && p.openness > .45 && needs.company > .24))
         speak({ act: "ask", listener, topic: needs.hunger > .4 ? "food" : "wellbeing" });
       else if (other.greeted && now - lastTalk > 75 && needs.tiredness > .65 && !recent.some(r => r.goal === "tell"))
         speak({ act: "tell", listener, topic: "wellbeing", fact: "I'm tired" });
@@ -281,5 +287,5 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     if (trip && !trip.asked) refusals.note(world, trip.option, why);
     trip = undefined;
   }
-  return { observe, remember, blocked, talk, oweItem: (now: number) => !!promised && now < promised.until };
+  return { observe, remember, blocked, talk, focus, oweItem: (now: number) => !!promised && now < promised.until };
 }

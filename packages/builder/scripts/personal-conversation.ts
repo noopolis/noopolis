@@ -13,7 +13,7 @@ export function conversationTopic(text: string): Topic | undefined {
 }
 
 interface Loan { item: string; from: string; at: number }
-interface News { listener: string; time: number; subject?: string; age?: number }
+export interface News { listener: string; time: number; subject?: string; age?: number }
 export function conversation(spec: AgentMindSpec) {
   const { id } = spec;
   const seen = new Map<string, number>(), lenders = new Map<string, Loan>(), offers = new Map<string, Loan>();
@@ -49,7 +49,10 @@ export function conversation(spec: AgentMindSpec) {
   }
   function expression(world: World, s: Speech, requested?: string): Expression {
     const me = world.of(id), work = world.activeTasks.get(id), now = world.seconds();
-    const e: Expression = { manner: mannerOf(spec), relation: relationTo(spec, s.listener), recent: me.said.slice(-2).map(l => l.text) };
+    const e: Expression = { manner: mannerOf(spec), relation: relationTo(spec, s.listener), recent: [
+      ...me.said.slice(-2).map(l => l.text),
+      ...me.heard.filter(l => l.band === "clear" && (l.untilSec ?? now) <= now).slice(-2).map(l => l.text),
+    ] };
     if (s.act === "decline" && requested) {
       e.item = requested;
       const owned = me.items.find(x => tool(x.label) === requested);

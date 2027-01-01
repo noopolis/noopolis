@@ -71,7 +71,7 @@ export interface PersonalFacts {
   inEarshot: readonly { id: string; warmth: number; greeted: boolean; familiar: boolean }[];
   intention?: Intention;
   due?: { goal: string; seconds: number };
-  cue?: { source: string; speaker: string; topic: Topic; request?: string };
+  cue?: { delay?: number; source: string; speaker: string; topic: Topic; request?: string };
   recent: readonly { key: string; goal: string; at: number; ok: boolean }[];
   legal: readonly Option[];
 }
@@ -110,7 +110,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
   const wait = o.verb === "wait";
   if (wait) {
     add(f.busy ? "finish current work" : f.waitingForReply ? "listen for reply" : f.waitingReason ?? "rest",
-      f.busy ? 9 : f.waitingForReply ? 8 : 1.65 - Math.min(1.6, repeats.length * .8));
+      f.busy ? settings.expression ? 3.8 + 1.8 * p.diligence : 9 : f.waitingForReply ? 8 : 1.65 - Math.min(1.6, repeats.length * .8));
   }
   else {
     add(o.drive, 3.8 * f.needs[o.drive]);

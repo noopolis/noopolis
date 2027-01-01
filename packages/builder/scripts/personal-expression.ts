@@ -53,7 +53,8 @@ function grounded(s: Speech, e: Expression) {
       : e.evidence === "offered" ? "Can I take those " + item + "?"
       : young && e.relation === "parent" ? "Can I have some " + item + "?"
       : direct ? "Can I borrow the " + item + "?" : "Could I borrow some " + item + "?";
-    return [question + " " + why, why + " " + question].map(line => line.trim());
+    const first = why.startsWith("I need them") ? "I want to draw." : why;
+    return [question + " " + why, first + " " + question].map(line => line.trim());
   }
   if (s.act === "decline") {
     if (e.reason === "seenKitchen" && item) return ["I saw the " + item + " in the kitchen.", "Last I saw the " + item + ", they were in the kitchen."];
@@ -73,7 +74,7 @@ function grounded(s: Speech, e: Expression) {
     return ["Thanks for the " + item + ".", "Thank you for the " + item + "."];
   if (e.reason === "made" && item && s.act === "tell") return ["I made " + item + ".", "I've made some " + item + "."];
   if (e.reason === "scheduled" && item && s.act === "tell")
-    return ["I've got a trip to " + item + " planned.", "I'm due at " + item + " later."];
+    return ["I've got a trip to " + item + " planned.", "I'm planning to go to " + item + " later."];
   if (e.reason === "tired" && s.act === "tell") return ["I'm feeling tired.", "I'm tired today."];
   if (s.act === "greet" && e.manner) {
     if (warm && familiar) return ["Morning, love.", "Good morning, love."];

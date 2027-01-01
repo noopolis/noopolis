@@ -61,3 +61,12 @@ test("only the holder can offer a requested tool, then the promise survives desk
   expect(lender.oweItem(w.seconds())).toBe(true);
   expect(choice()).toMatchObject({ verb:"hand", params:{item:"scissors",to:"@alex"},basis:"request" });
 });
+test("an absent tool permits uncertainty, never a claim about a nearby person's supplies", () => {
+  const { a,b,w,view,hear } = pair();
+  const memory = personalMemory(b, "two", true);
+  w.addItem(a.id, { id: "p", kind: "tool", label: "pencils", count: 1 });
+  hear(a.id,b.id,"I want to draw. Can I have some pencils?");
+  const answer = personalChoice(memory.observe(w, view, undefined), 4, { mode:"plain", expression:"personal" }).chosen.option.speech;
+  expect(answer?.expression).toMatchObject({ reason:"missing", item:"pencils" });
+  expect(wordings(answer!).every(s => /don't have|haven't got/.test(s))).toBe(true);
+});

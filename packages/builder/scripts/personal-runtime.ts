@@ -1,3 +1,4 @@
+import { handsFull } from "./society-carrying.ts";
 import { conversationTopic, stillTrue } from "./personal-conversation.ts";
 import type { AgentMindSpec, BodyAction, WorldView } from "./society-bodies.ts";
 import { hash } from "./society-bodies.ts";
@@ -85,6 +86,8 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     if (fault) throw fault;
     if (acting) return;
     const now = world.seconds(), askedTick = tick();
+    const focus = memory.focus, workNow = world.activeTasks.get(id);
+    if (focus && !world.sleeping(id)) focus.notice(now, [...world.handles.keys()].filter(who => inReach(world, id, who)), world.of(id).heard, world.nameOf);
     if (pending) {
       const { proposal, result } = pending;
       if (!result || result.cutoff || (result.due ?? 0) > askedTick) return;
@@ -97,19 +100,24 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     if (here.moving && !here.riding || (me.said.at(-1)?.untilSec ?? 0) > now || world.speech.inProgress(id).length) return;
     next ??= now + 2 + hash(key + "/first") % 26;
     const heard = me.heard.filter(l => !l.read && (l.untilSec ?? now) <= now);
-    const offered = world.offers.some(o => o.to === id && world.nextTo(id, o.from)) && !world.activeTasks.has(id);
-    const called = offered || heard.some(l => l.called && !l.toward && l.band === "clear" && (memory.talk ? conversationTopic : topicOf)(l.text));
+    const offered = !workNow && world.offers.some(o => o.to === id && world.nextTo(id, o.from) && (!focus || !handsFull(me, o.item)));
+    const addressed = heard.find(l => l.called && !l.toward && l.band === "clear" && (memory.talk ? conversationTopic : topicOf)(l.text));
+    if (focus && addressed && now - (addressed.untilSec ?? 0) < focus.delay(addressed, workNow)) return;
+    const called = offered || !!addressed;
     const atPost = !here.riding && !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
     const onTime = spec.day?.some(l => l.at === view.minute && l.to !== here.place);
     const working = world.activeTasks.has(id);
     // Continue a physical activity or a watch at the post. A fresh address can still interrupt it.
-    if (!called && !onTime && !memory.oweItem(now) && (working || atPost && now - waitingSince < 900 && !heard.length)) return;
+    const thought = focus && now >= next && focus.thought(now, workNow);
+    if (!thought && !called && !onTime && !memory.oweItem(now) && (working || atPost && now - waitingSince < 900 && !heard.length)) return;
     if (now < next && !called) return;
-    const seed = structuredActionSeed(key + "/choice", ++turn);
+    const seed = structuredActionSeed(key + "/choice", turn + 1);
     me.waitingFor = undefined;
     const input = memory.observe(world, view, hooks.needs(id));
     const { chosen, version } = personalChoice(input, seed, settings);
     const { legal, ...facts } = input, { option, reasons } = chosen, speech = option.speech;
+    if (thought && !called && option.verb === "wait") return;
+    turn++;
     const tape = { version, seed, goal: option.goal, legalDigest: legalDigest(legal), facts, reasons, askedTick, beat: at,
       ...(speech?.expression && { expression: speech.expression }),
       ...(speech && { speechAct: speech.act, listener: speech.listener, topic: speech.topic, ...(speech.fact && { fact: speech.fact }) }) };
