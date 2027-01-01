@@ -70,7 +70,7 @@ test("a real map's layout goes back before its session even when the session was
     page.postMessage({ type: "compile", id: 1, project } satisfies CompileRequest);
     page.postMessage({ type: "lay-out", id: 2, project } satisfies CompileRequest);
     await compiled;
-    assert.deepEqual(replies, ["layout", "floors", "end", "compiled"]);
+    assert.deepEqual(replies, ["design,layout", "design,floors", "end", "compiled"]);
   } finally { page.close(); worker.close(); }
 }, 120_000);
 
