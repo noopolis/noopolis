@@ -1,0 +1,154 @@
+import { hash } from "./society-bodies.ts";
+import type { Verb } from "./society-verbs.ts";
+
+export const PERSONAL_RULE = "personal-v1";
+export type Drive = "hunger" | "tiredness" | "company" | "duty" | "curiosity" | "comfort";
+export type Needs = Record<Drive, number>;
+export type SpeechAct = "greet" | "answer" | "ask" | "tell" | "decline" | "offer" | "part";
+export type Topic = "hello" | "wellbeing" | "food" | "time" | "request" | "thanks" | "leaving" | "payment" | "work" | "stock";
+export interface PersonalSettings {
+  mode: "plain" | "words";
+  weights?: number;
+  temperature?: number;
+  patience?: number;
+  boredom?: number;
+}
+export interface Speech {
+  act: SpeechAct;
+  listener: string;
+  topic: Topic;
+  fact?: string;
+  source?: string;
+}
+export interface Option {
+  verb: Verb;
+  params: Record<string, string>;
+  goal: string;
+  drive: Drive;
+  /** A final step, or a means such as entering the kitchen. */
+  finish: boolean;
+  speech?: Speech;
+  basis?: "request" | "return" | "delivery" | "offer";
+  target?: string;
+  requiresSec?: number;
+}
+export interface Intention {
+  goal: string;
+  since: number;
+  until: number;
+  source: string;
+}
+export interface Persona {
+  sociability: number;
+  diligence: number;
+  openness: number;
+  tastes: Record<string, number>;
+  habit: string;
+}
+export interface PersonalFacts {
+  now: number;
+  actor: string;
+  role: string;
+  room: string;
+  needs: Needs;
+  persona: Persona;
+  busy: boolean;
+  departing: boolean;
+  waitingForReply: boolean;
+  inEarshot: readonly { id: string; warmth: number; greeted: boolean; familiar: boolean }[];
+  intention?: Intention;
+  due?: { goal: string; seconds: number };
+  cue?: { source: string; speaker: string; topic: Topic; request?: string };
+  recent: readonly { key: string; goal: string; at: number; ok: boolean }[];
+  legal: readonly Option[];
+}
+export interface Reason { fact: string; points: number; share: number }
+export interface Ranked { option: Option; score: number; reasons: Reason[] }
+export const actKey = (o: Option) => [o.verb, ...Object.keys(o.params).sort().map(k => o.params[k]), o.speech?.act, o.speech?.topic].join("/");
+const bounded = (x: number) => Math.min(1, Math.max(0, x));
+
+/** Recovery is continuous, independent of how often the person wakes. */
+export function advanceNeeds(n: Needs, seconds: number, active?: Drive): Needs {
+  const next = { ...n };
+  const periods: Needs = { hunger: 10800, tiredness: 43200, company: 1700, duty: 3200, curiosity: 900, comfort: 2100 };
+  for (const k of Object.keys(periods) as Drive[]) {
+    const t = Math.max(0, seconds);
+    next[k] = bounded(k === active ? n[k] * Math.exp(-t / 100) : 1 - (1 - n[k]) * Math.exp(-t / periods[k]));
+  }
+  return next;
+}
+
+function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked {
+  const reasons: Reason[] = [];
+  let total = 0, magnitude = 0;
+  function add(fact: string, value: number) {
+    const points = Math.round(value * 1000) / 1000;
+    if (!points) return;
+    total += points;
+    magnitude += Math.abs(points);
+    reasons.push({ fact, points, share: 0 });
+  }
+  const p = f.persona, age = f.now, s = o.speech;
+  const repeats = f.recent.filter(a => a.key === actKey(o));
+  const recent = repeats.at(-1);
+  const same = f.recent.filter(a => a.goal === o.goal && a.ok && age - a.at < 360);
+  const intent = f.intention && f.intention.until > age ? f.intention : undefined;
+  const due = f.due, imminent = due && due.seconds <= 0;
+  const wait = o.verb === "wait";
+  if (wait) add(f.busy ? "finish current work" : f.waitingForReply ? "listen for reply" : "rest", f.busy ? 9 : f.waitingForReply ? 8 : 1.65);
+  else {
+    add(o.drive, 3.8 * f.needs[o.drive]);
+    add("preference", (p.tastes[o.goal] ?? 0) * (settings.weights ?? 1));
+    if (o.goal === p.habit && !same.length) add("habit", 1.65);
+    if (intent?.goal === o.goal && !s) add("intention", 4 + p.diligence);
+    if (o.finish && !s) add("within reach", .55);
+    if (o.verb === "go" && !o.finish && !intent && o.goal !== p.habit) add("effort", -.55);
+    if (due && o.goal === due.goal && !s) add("time to leave", imminent || f.departing ? 14 : due.seconds <= 90 ? 5 : -8);
+    if (due && o.requiresSec && due.seconds < o.requiresSec) add("not enough time", -6);
+    if (o.basis) add(o.basis, o.basis === "request" ? 11 : 6);
+    if (o.verb === "hand" && !o.basis) add("no reason to give", -30);
+    if (recent && !recent.ok && age - recent.at < 90) add("refused recently", -22);
+    if (recent && age - recent.at < 420) add("recent repetition", -(settings.boredom ?? 4) * Math.max(.4, 1 - (age - recent.at) / 480) * repeats.length);
+    if (same.length && !intent && !s) add("already done", -2.6);
+  }
+  if (s) {
+    const person = f.inEarshot.find(x => x.id === s.listener);
+    if (!person) add("out of reach", -40);
+    else {
+      add("relationship", person.warmth * 1.4);
+      add("sociability", p.sociability * 1.5);
+      if (s.source && s.source === f.cue?.source && s.listener === f.cue.speaker) add("addressed", 12);
+      else {
+        if (person.greeted && s.act === "greet") add("already greeted", -20);
+        if (s.act === "part" && !f.departing) add("no departure", -20);
+        if (s.act === "part" && f.departing) add("say goodbye", 15);
+        if (s.act === "ask" && f.waitingForReply) add("already asked", -20);
+        if (s.act === "tell" && s.fact) add("news", 1.9);
+        if (s.act === "ask") add("curiosity", p.openness);
+        if (s.act === "offer" && !o.basis) add("unmotivated", -20);
+      }
+    }
+  }
+  for (const r of reasons) r.share = Math.abs(r.points) / magnitude;
+  return { option: o, score: Math.round(total * 1000) / 1000, reasons };
+}
+
+/** One bounded observation, no clock, transport, world or mutable random source. */
+export function personalChoice(f: PersonalFacts, seed: number, settings: PersonalSettings) {
+  const ranked = f.legal.map(o => score(f, o, settings)).sort((a, b) => b.score - a.score
+    || hash(seed + actKey(a.option)) - hash(seed + actKey(b.option)));
+  const first = ranked[0];
+  if (!first) throw Error("Personal choice needs a legal action");
+  const temperature = settings.temperature ?? 0;
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 1) throw Error("Invalid personal temperature");
+  let chosen = first;
+  if (temperature > 0) {
+    const weights = ranked.map(r => Math.exp((r.score - first.score) / temperature));
+    let ticket = (hash("draw/" + seed) / 2 ** 32) * weights.reduce((sum, w) => sum + w, 0);
+    for (const [i, r] of ranked.entries()) {
+      ticket -= weights[i] ?? 0;
+      if (ticket < 0) { chosen = r; break; }
+    }
+  }
+  return { version: PERSONAL_RULE, seed, ranked, chosen };
+}

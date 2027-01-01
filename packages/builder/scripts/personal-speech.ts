@@ -1,0 +1,67 @@
+import { hash } from "./society-bodies.ts";
+import type { Speech, Topic } from "./personal-choice.ts";
+
+/** Interpret just the words that reached this person. No access to anyone's prompt. */
+export function topicOf(text: string): Topic | undefined {
+  if (/\b(?:borrow|pass|hand|lend|give|bring|help)\b/i.test(text)) return "request";
+  if (/\b(?:pay|checkout|check out)\b/i.test(text)) return "payment";
+  if (/what time|when (?:is|do)/i.test(text)) return "time";
+  if (/available|in stock|where.*(?:milk|bread|eggs)/i.test(text)) return "stock";
+  if (/hungry|breakfast|coffee|mate\b|tea\b|food|eat\b/i.test(text)) return "food";
+  if (/how (?:is|are|was)|how's|okay\?/i.test(text)) return "wellbeing";
+  if (/^(hi|hey|hello|morning|good morning)\b/i.test(text)) return "hello";
+  if (/running late|need to get going|I'm off/i.test(text)) return "leaving";
+  return text.includes("?") ? "work" : undefined;
+}
+
+/** A closed wording grammar. Only an observed slot can introduce a factual claim.
+ * Nothing generated is copied to the world unless the entire line is licensed. */
+export function wordings(s: Speech) {
+  const fact = s.fact;
+  switch (s.act) {
+    case "greet": return ["Morning.", "Hey there.", "Good morning.", "Hi."];
+    case "ask": return s.topic === "food" ? ["Have you eaten?", "Want some breakfast?", "Are you hungry?"]
+      : s.topic === "stock" && fact ? ["Do you have " + fact + "?", "Is there any " + fact + "?"]
+      : ["How are you doing?", "Everything okay?", "How's your morning going?"];
+    case "part": return ["I'm off now.", "I have to go.", "I'm heading out."];
+    case "decline": return ["Not right now, sorry.", "Sorry, I can't.", "Not just yet."];
+    case "offer": return fact ? ["Here's the " + fact + ".", "This " + fact + " is for you."] : ["Here you go.", "For you."];
+    case "tell": return fact ? [fact + ".", "Hey, " + fact + "."] : ["Just a moment.", "One moment."];
+    case "answer":
+      switch (s.topic) {
+        case "hello": return ["Morning to you too.", "Hi there.", "Hey."];
+        case "leaving": return ["Take care.", "See you.", "Bye."];
+        case "wellbeing": return fact === "tired" ? ["A bit tired.", "I'm tired."] : ["Fine, thanks.", "I'm okay, thanks.", "Pretty good."];
+        case "food": return fact === "hungry" ? ["I'm hungry.", "Yes, I could eat."] : ["I'm okay for now.", "No thanks."];
+        case "payment": return fact === "ready" ? ["Yes, I'm ready to pay.", "Yes, please."] : ["Not yet, thanks.", "I'm still looking."];
+        case "time": if (fact) return ["At " + fact + ".", "It's at " + fact + "."]; break;
+        case "request": return ["Sure.", "Okay.", "Of course."];
+        case "thanks": return ["Thanks.", "Thank you."];
+        case "stock": if (fact) return ["Yes, " + fact + ".", "It's " + fact + "."]; break;
+      }
+      return ["I'm not sure.", "I don't know.", "I'm not certain."];
+  }
+}
+
+export function speechPrompt(s: Speech, seed: number, retry: boolean) {
+  const lines = wordings(s);
+  const start = hash(seed + "/order") % lines.length;
+  return {
+    system: "Choose one allowed way to speak. Return only that exact line, no quotes or explanation.",
+    prompt: [s.act, s.topic, s.fact ?? "", retry ? "Copy one line exactly." : "Use everyday speech.", ...lines.slice(start), ...lines.slice(0, start)].join("\n"),
+  };
+}
+export type SayLine = (system: string, prompt: string, signal: AbortSignal) => Promise<string>;
+export async function express(s: Speech, seed: number, ask: SayLine | undefined, signal: AbortSignal) {
+  const lines = wordings(s);
+  let attempts = 0;
+  while (ask && attempts < 2 && !signal.aborted) {
+    const { system, prompt } = speechPrompt(s, seed, attempts > 0);
+    attempts++;
+    try {
+      const line = (await ask(system, prompt, signal)).trim();
+      if (lines.includes(line)) return { line, attempts, route: "words" as const };
+    } catch { if (signal.aborted) break; }
+  }
+  return { line: lines[hash(seed + "/plain") % lines.length] ?? "Sorry.", attempts, route: attempts ? "fallback" as const : "plain" as const };
+}
