@@ -11,6 +11,7 @@ import type { ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import type { EditorSurfaceProps } from "./EditorSurface.tsx";
 import { browsingPage, loadedWorkbench } from "./lazy-workbench.ts";
+import { PickerPreview } from "./PickerPreview.tsx";
 
 export interface AppProps {
   data: LibraryWorkspace;
@@ -27,7 +28,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate, 
   // The scene picker loads on its own. The workbench supplies the editor, Library, presets and folder picker.
   const workbench = loadedWorkbench();
   if (browsingPage(ui.page) || ui.page === "library")
-    return <BrowseWorkspace data={data} project={project} ui={ui} onCreate={onCreate} starter={isSceneStart(ui) ? sceneStarter : workbench?.StartProject}
+    return <BrowseWorkspace data={data} project={project} ui={ui} onCreate={onCreate} starter={isSceneStart(ui) ? sceneStarter ?? PickerPreview : workbench?.StartProject}
       library={workbench?.libraryPage} libraries={libraries} onAction={onAction} />;
   if (!workbench) return null;
   return <workbench.EditorWorkspace data={data} project={project} ui={ui} editor={editor} onAction={onAction} />;

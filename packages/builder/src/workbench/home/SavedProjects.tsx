@@ -7,14 +7,16 @@ import { count } from "@noopolis/ui";
 import { Action, DockCard, Icon } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 
-function ProjectRow({ project, active, onOpen }: { project: Society; active: boolean; onOpen?: () => void }): React.JSX.Element {
+function ProjectRow({ project, active, cover, onOpen }: {
+  project: Society; active: boolean; cover?: string | undefined; onOpen?: () => void;
+}): React.JSX.Element {
   const kind = projectKindOf(project);
   const [opening, setOpening] = React.useState(false);
   return (
     <div className={"project-row" + (active ? " is-active" : "")}>
       <DockCard
         className="recent-project"
-        art={<Icon name={kind.icon} />}
+        art={cover ? <img className="saved-project-cover" src={cover} alt="" width="48" height="30" loading="lazy" /> : <Icon name={kind.icon} />}
         title={project.name}
         detail={opening ? "Opening project…" : kind.name + " · " + count(project.people.length, "agent")}
         mark="right"
@@ -34,7 +36,7 @@ function ProjectRow({ project, active, onOpen }: { project: Society; active: boo
   );
 }
 
-export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewState }): React.JSX.Element {
+export function SavedProjects({ data, ui, coverFor }: { data: LibraryWorkspace; ui: ViewState; coverFor?: (project: Society) => string }): React.JSX.Element {
   const browsing = ui.start === "saved";
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -109,7 +111,7 @@ export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewSt
 
       <div className="recent-list" id="saved-project-list">
         {projects.map((project) => (
-          <ProjectRow key={project.id} project={project} active={project.id === data.active} />
+          <ProjectRow key={project.id} project={project} active={project.id === data.active} cover={coverFor?.(project)} />
         ))}
         <p className="no-projects" hidden={projects.length > 0}>
           No saved projects yet.

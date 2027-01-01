@@ -3,7 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Plugin } from "vite";
 import { legacyPages, pagePaths } from "@noopolis/model";
-import { shellSkeleton, type ShellPage } from "../src/app/index.ts";
+import { shellSkeleton, type PickerCard, type ShellPage } from "../src/app/index.ts";
 
 const app = /<div id="app">[\s\S]*?<!--\/shell--><\/div>|<div id="app"><\/div>/;
 const pages: readonly string[] = ["home", "library", "about", "map", "agents"];
@@ -15,9 +15,9 @@ export function routePage(route: string): ShellPage {
 }
 
 /** The page HTML with the static shell of `page` inside #app. */
-export function withShell(html: string, page: ShellPage): string {
+export function withShell(html: string, page: ShellPage, cards?: readonly PickerCard[]): string {
   if (!app.test(html)) throw Error("The page has no #app to render the shell into.");
-  return html.replace(app, () => '<div id="app">' + renderToStaticMarkup(shellSkeleton(page)) + "<!--/shell--></div>");
+  return html.replace(app, () => '<div id="app">' + renderToStaticMarkup(shellSkeleton(page, cards)) + "<!--/shell--></div>");
 }
 
 // The page a request opens: the first path segment (canvas/, library/, ...) or the offline file's ?page=.
