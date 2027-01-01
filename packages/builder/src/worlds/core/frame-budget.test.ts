@@ -65,6 +65,12 @@ it("lets the opening phone map place people once per frame even when tiles take 
   expect(budget.slice("tiles")).toBe(0);
   budget.begin(74, "detailed");
   expect(budget.slice("phoneOpening")).toBe(8);
+  expect(budget.slice("tiles")).toBeCloseTo(2.2);
+  expect(budget.slice("stillTiles")).toBe(14);
+  budget.charge("stillTiles", 10);
+  expect(budget.slice("stillTiles")).toBe(4);
+  budget.begin(108, "detailed");
+  expect(budget.slice("stillTiles")).toBe(9);
 });
 
 it("resumes a busy decoder next frame and cancels superseded files before reading them", async () => {

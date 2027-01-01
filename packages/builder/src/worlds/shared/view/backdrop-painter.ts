@@ -100,7 +100,7 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       shown = show;
       const stream = tiles, district = !stream || zoomDetail(stream, view) >= 1;
       // On a slow phone, finding the visible tiles can take the entire slice. Once both the
-      // camera and clock stand still (also before the first tick), spend up to 9 ms on map work instead of repainting the
+      // camera and clock stand still, including before the first tick, avoid repainting the
       // same street after each generator step. A gesture or a live tick restores the usual limit.
       still = show && tick === previousTick && view === previous ? still + 1 : 0;
       previous = view;

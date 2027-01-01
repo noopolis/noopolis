@@ -13,6 +13,7 @@ export class FrameBudget {
   private room = 4;
   private spent = 0;
   private reserved = 0;
+  private opening = false;
   private software = false;
   private lastGap = 0;
   private pace = 1;
@@ -41,8 +42,10 @@ export class FrameBudget {
     const streaming = Math.min(1.25, this.room / 2);
     const active = this.software ? softwareLimits : limits;
     this.reserved = this.used.prepare ? Math.min(active.prepare * this.pace, this.room - streaming) : 0;
+    this.opening = this.used.phoneOpening > 0;
     this.spent = 0;
-    this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = 0;
+    this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = 0;
+    this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = 0;
   }
 
   allowance(work: Work): number {
@@ -51,6 +54,9 @@ export class FrameBudget {
     // resident floors one bounded slice across all callbacks until the city can go live.
     if (!this.software && work === "phoneOpening") return Math.max(0, limits.phoneOpening - this.used.phoneOpening);
     const hold = work === "tiles" || work === "stillTiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
+    // While placing residents, finish more of the stationary map per draw. Movement
+    // uses the normal tile budget and a frame without opening work clears the boost.
+    if (!this.software && work === "stillTiles" && this.opening) return Math.max(0, 14 - this.spent - hold);
     // Once the first simulation frame is waiting, floor placement is on its critical path. It may use up to
     // half a refresh interval, counting all work already charged to this frame.
     // A stationary map may also finish a longer slice, shared across every repaint of the same frame.
@@ -61,7 +67,8 @@ export class FrameBudget {
   // Reserve one step for queued work even if mandatory layout overran. The exception is per kind,
   // not per file: ten model downloads completing together must not force ten first steps.
   slice(work: Work): number {
-    return this.allowance(work) || ((work === "decode" || work === "prepare" || work === "firstFrame" || work === "phoneOpening") && !this.used[work] ? .01 : 0);
+    const queued = work === "decode" || work === "prepare" || work === "firstFrame" || work === "phoneOpening";
+    return this.allowance(work) || (queued && !this.used[work] ? .01 : 0);
   }
 
   charge(work: Work, ms: number): void {
