@@ -11,7 +11,7 @@ import { clipOf, Motions, onRide, showClip, sitsIn, sitting, sizeOf, type Shown 
 import { holding, notifyLibrary, type Figure, type Choice } from "./frame.ts";
 import { LiveFrames } from "./live.ts";
 import { NearPeople } from "./near.ts";
-import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
+import { BACK, HAND, type Held, type LibraryPerson, type PeopleData } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex, spotFragment, spotVertex } from "./shader.ts";
 import { peopleTextures, pictureReader, textureBytes, type PeopleTextures, type PictureReader } from "./textures.ts";
@@ -46,15 +46,20 @@ export function tallOn(view: AxisView, f: Pick<Figure, "x" | "y" | "z" | "unit">
   return away < -1.2 * f.unit ? -1 : TALL * f.unit * p.focal / Math.max(away, .3 * f.unit);
 }
 
+const shared = new WeakMap<readonly LibraryPerson[], number[][]>();
 /** The corners the triangles of a body size take: one that is the same as an earlier one for everybody is worked out once. */
 export function sharedCorners({ persons, shape }: PeopleData, level: 0 | 1 | 2 | 3, corners: number): number[] {
+  let levelsOf = shared.get(persons);
+  if (!levelsOf) shared.set(persons, levelsOf = []);
+  const known = levelsOf[level];
+  if (known) return known;
   const same = (i: number, j: number): boolean => persons.every(({ levels }) => {
     const [first, count] = levels[level], a = (first + i) * 8, b = (first + j) * 8;
     if (i >= count) return true;
     for (let part = 0; part < 8; part++) if (shape[a + part] !== shape[b + part]) return false;
     return true;
   });
-  return Array.from({ length: corners }, (_, i) => { let j = 0; while (j < i && !same(i, j)) j++; return j; });
+  return levelsOf[level] = Array.from({ length: corners }, (_, i) => { let j = 0; while (j < i && !same(i, j)) j++; return j; });
 }
 
 export class LibraryCrowd {
@@ -79,7 +84,7 @@ export class LibraryCrowd {
     this.canvas.addEventListener("webglcontextrestored", this.restore);
     const phone = automaticPhone();
     this.textures = peopleTextures(data, reader, notifyLibrary, phone);
-    const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
+    const own = { motionMap: { value: this.textures.motion }, shapeMap: this.textures.shape, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
     const solid = (seats: boolean): RawShaderMaterial => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false, seats), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
     const kinds = data.persons.some((p) => p.seats) ? [true, false] : [false];
@@ -196,7 +201,7 @@ export class LibraryCrowd {
   /** What all bodies, hair, motions and pictures take on the card together: never over MOST_BYTES. */
   bytes(): number {
     const { motion, shape, picture, zones } = this.textures;
-    return [motion, shape, picture.value, zones.value].reduce((all, t) => all + textureBytes(t), 0) + this.rows().reduce((all, r) => all + r.bytes(), 0) + this.near.bytes() + this.arms.bytes();
+    return [motion, shape.value, picture.value, zones.value].reduce((all, t) => all + textureBytes(t), 0) + this.rows().reduce((all, r) => all + r.bytes(), 0) + this.near.bytes() + this.arms.bytes();
   }
 
   dispose(): void {

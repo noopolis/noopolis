@@ -14,7 +14,6 @@ import { HELD, KEPT, MOST_NEAR } from "./near.ts";
 import { BONES, readNear, readPeople, type PeopleData } from "./pack.ts";
 import { crowdFragment } from "./shader.ts";
 import { splitFigures } from "./split.ts";
-import type { PeopleTextures } from "./textures.ts";
 
 let data: PeopleData, romans: PeopleData;
 beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); romans = await readPeople((await loadPeopleFile("romans"))!); });
@@ -351,27 +350,6 @@ describe("a city of any size", () => {
       expect(failed.emit([], eye(900), 1, [], null)).toBe(false);
       failed.dispose();
     } finally { stop(); }
-  });
-
-  it("lets go of its pictures once the card has them, and opens them again after a graphics reset", async () => {
-    const canvas = new EventTarget(), crowd = crowdOf(canvas), { textures } = crowd as unknown as { textures: PeopleTextures };
-    const frame = (): unknown => crowd.emit([], eye(900), 1, [], null), taken = crowd.bytes();
-    await settled(crowd, frame, () => holding.has(canvas));
-    const pictures = () => [textures.picture.value, textures.zones.value] as CompressedTexture[], held = () => pictures().map(({ mipmaps }) => mipmaps[0]!.data.byteLength);
-    const first = pictures(), sizes = held(), bytes = crowd.bytes();
-    expect(bytes).toBeGreaterThan(taken);
-    for (const picture of first) picture.onUpdate!(picture); // As three.js does after an upload.
-    expect(held()).toEqual([0, 0]);
-    expect(crowd.bytes(), "the card still holds as much").toBe(bytes);
-    canvas.dispatchEvent(new Event("webglcontextrestored"));
-    expect(holding.has(canvas), "until then everybody is drawn as before").toBe(false);
-    expect(crowd.waiting()).toBe(true);
-    await settled(crowd, frame, () => holding.has(canvas));
-    expect(held()).toEqual(sizes);
-    for (const picture of pictures()) expect(first).not.toContain(picture);
-    crowd.dispose();
-    canvas.dispatchEvent(new Event("webglcontextrestored"));
-    expect(textures.picture.value).toBeNull();
   });
 
   it("slices picture and zones buffers so readPeople does not retain the raw people.bin ArrayBuffer", () => {

@@ -2,6 +2,7 @@
 import { CompressedTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RedFormat, RGBAIntegerFormat, ShortType, Texture, UnsignedIntType, type IUniform, type WebGLRenderer } from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { dropLevels, levelBytes } from "../card-pictures.ts";
+import { findTops } from "./crown.ts";
 import { MOTION_WIDTH, SHAPE_WIDTH, type PeopleData } from "./pack.ts";
 
 /** What a texture takes on the card. */
@@ -73,8 +74,10 @@ export function lighter(texture: Texture): Texture {
   return texture;
 }
 
+const NONE = new Uint32Array(0);
+
 export interface PeopleTextures {
-  readonly motion: DataTexture; readonly shape: DataTexture;
+  readonly motion: DataTexture; readonly shape: IUniform<Texture | null>;
   readonly picture: IUniform<Texture | null>; readonly zones: IUniform<Texture | null>;
   ready(): boolean;
   failed(): boolean;
@@ -89,14 +92,22 @@ export function peopleTextures(data: PeopleData, reader: PictureReader, onDone?:
     t.internalFormat = name; t.minFilter = t.magFilter = NearestFilter; t.unpackAlignment = 4; t.needsUpdate = true;
     return t;
   };
-  const motion = whole(data.motion, MOTION_WIDTH, ShortType, "RGBA16I"), shape = whole(data.shape, SHAPE_WIDTH, UnsignedIntType, "RGBA32UI");
+  const motion = whole(data.motion, MOTION_WIDTH, ShortType, "RGBA16I");
+  const shape = pictureOf(async () => {
+    const t = whole(data.shape.length || !data.again ? data.shape : await data.again(), SHAPE_WIDTH, UnsignedIntType, "RGBA32UI");
+    if (data.again) t.onUpdate = () => {
+      findTops(data);
+      data.shape = NONE; t.image.data = NONE;
+    };
+    return t;
+  }, 1, onDone);
   const open = async (bytes: Uint8Array): Promise<Texture> => {
     const texture = await reader.open(bytes);
     if (light) lighter(texture);
     return texture instanceof CompressedTexture ? dropLevels(texture) : texture;
   };
   const picture = pictureOf(() => open(data.picture), 4, onDone), zones = pictureOf(() => open(data.zones), 4, onDone);
-  return { motion, shape, picture, zones, ready: () => !!picture.value && !!zones.value, failed: () => picture.failed || zones.failed,
-    again() { for (const p of [picture, zones]) p.again(); },
+  return { motion, shape, picture, zones, ready: () => !!shape.value && !!picture.value && !!zones.value, failed: () => shape.failed || picture.failed || zones.failed,
+    again() { for (const p of [shape, picture, zones]) p.again(); },
     dispose() { for (const t of [motion, shape, picture, zones]) t.dispose(); } };
 }
