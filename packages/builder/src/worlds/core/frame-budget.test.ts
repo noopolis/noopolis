@@ -51,6 +51,22 @@ it("shares the first live frame allowance with work already done and subsequent 
   expect(budget.slice("tiles")).toBe(0);
 });
 
+it("lets the opening phone map place people once per frame even when tiles take the shared slice", () => {
+  const budget = new FrameBudget();
+  budget.begin(40, "detailed");
+  budget.charge("tiles", 12);
+  expect(budget.slice("firstFrame")).toBe(.01);
+  expect(budget.slice("phoneOpening")).toBe(8);
+  budget.charge("phoneOpening", 2);
+  budget.begin(40, "detailed");
+  expect(budget.slice("phoneOpening")).toBe(6);
+  budget.charge("phoneOpening", 6);
+  expect(budget.slice("phoneOpening")).toBe(0);
+  expect(budget.slice("tiles")).toBe(0);
+  budget.begin(74, "detailed");
+  expect(budget.slice("phoneOpening")).toBe(8);
+});
+
 it("resumes a busy decoder next frame and cancels superseded files before reading them", async () => {
   const timeline = { currentTime: 50 };
   let callback: (() => void) | undefined, now = 0, count = 0;

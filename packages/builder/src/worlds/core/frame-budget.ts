@@ -3,9 +3,9 @@
 import { renderLook } from "./look.ts";
 import { finishSteps, type WorkSteps } from "./steps.ts";
 
-type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame";
-const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8 };
-const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150 };
+type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame" | "phoneOpening";
+const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8, phoneOpening: 8 };
+const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150, phoneOpening: 150 };
 const SOFTWARE_ROOM = 500, SOFTWARE_ROOM_MAX = 4000;
 
 export class FrameBudget {
@@ -16,7 +16,7 @@ export class FrameBudget {
   private software = false;
   private lastGap = 0;
   private pace = 1;
-  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0 };
+  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0, phoneOpening: 0 };
 
   setSoftware(enabled: boolean): void {
     this.software = enabled;
@@ -42,11 +42,14 @@ export class FrameBudget {
     const active = this.software ? softwareLimits : limits;
     this.reserved = this.used.prepare ? Math.min(active.prepare * this.pace, this.room - streaming) : 0;
     this.spent = 0;
-    this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = 0;
+    this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = this.used.phoneOpening = 0;
   }
 
   allowance(work: Work): number {
     const active = this.software ? softwareLimits : limits;
+    // The opening map often spends the entire shared allowance on tiles. Give the first
+    // resident floors one bounded slice across all callbacks until the city can go live.
+    if (!this.software && work === "phoneOpening") return Math.max(0, limits.phoneOpening - this.used.phoneOpening);
     const hold = work === "tiles" || work === "stillTiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
     // Once the first simulation frame is waiting, floor placement is on its critical path. It may use up to
     // half a refresh interval, counting all work already charged to this frame.
@@ -58,7 +61,7 @@ export class FrameBudget {
   // Reserve one step for queued work even if mandatory layout overran. The exception is per kind,
   // not per file: ten model downloads completing together must not force ten first steps.
   slice(work: Work): number {
-    return this.allowance(work) || ((work === "decode" || work === "prepare" || work === "firstFrame") && !this.used[work] ? .01 : 0);
+    return this.allowance(work) || ((work === "decode" || work === "prepare" || work === "firstFrame" || work === "phoneOpening") && !this.used[work] ? .01 : 0);
   }
 
   charge(work: Work, ms: number): void {
