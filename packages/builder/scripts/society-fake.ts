@@ -2,7 +2,7 @@
 // While its wake says it reaches a network, a wake starts there (the first agent posts a note once, the others read).
 // A body whose profile instructions hold a "Script:" plays it instead, one verb per wake: steps are
 // `verb {json}` joined by " | ", and a step the world refuses ("Nobody is close enough...") is tried again next wake.
-// A hand that took something uses it in the same wake. Words that nobody could hear are said once more.
+// A hand that took something uses it in the same wake. A shout that nobody could hear is called once more.
 // The narrator reads the time, place and action it was given and says them back in one line.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
@@ -100,8 +100,9 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
     if (spec && steps.length) {
       const result = lastToolText(context);
       if (result !== null) {
-        const again = REFUSED.test(result) || UNHEARD.test(result) && unheard !== step;
-        if (UNHEARD.test(result)) unheard = step;
+        const missed = UNHEARD.test(result) && steps[step]?.arguments["volume"] === "shout";
+        const again = REFUSED.test(result) || missed && unheard !== step;
+        if (missed) unheard = step;
         if (!again) step += 1;
         if (again || steps[step - 1]?.name !== "take" || steps[step]?.name !== "use") return reply([{ type: "text", text: again ? "Not yet." : "Done." }]);
       }
