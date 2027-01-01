@@ -65,6 +65,7 @@ export interface HeadlessOptions {
   outDir?: string;
   councilMode?: CouncilMode;
   mindConfig?: MindConfigInput;
+  personalReplay?: boolean;
   caller?: string;
   historyWakes?: number;
   /** Total extra wall-clock holds for 429/503 Retry-After responses. Off by default. */
@@ -106,7 +107,7 @@ async function design(target: string): Promise<{ project: Society; root: string 
 
 function compile(project: Society, options: HeadlessOptions, seed: string) {
   const agents = project.people.filter((person) => person.mind && !isStationary(person)
-    && (agentBody(project, person) !== "mechanical" || (person.mind.rules ?? "deterministic") === "stochastic"))
+    && (options.mindConfig?.personal || agentBody(project, person) !== "mechanical" || (person.mind.rules ?? "deterministic") === "stochastic"))
     .map((person) => person.id).sort();
   const liveSession = { ...project.liveSession, ...(agents.length && { agents }) };
   const seconds = options.simSecondsPerTick ?? (options.days !== undefined ? 60 : undefined);
@@ -291,10 +292,10 @@ async function execute(options: HeadlessOptions) {
     const ledgerFor = runLedgers();
     const mind: SocietyModule = { ...base, openBrowserMemory: (opts) => base.openBrowserMemory({ ...opts, ledger: "memory", ledgerFor }) };
     const spec = headlessSocietyInput(project);
-    const models = Object.fromEntries(spec.agents.filter((agent) => agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
+    const models = Object.fromEntries(spec.agents.filter((agent) => options.mindConfig?.personal || agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
     const society = await startSociety(mind, {
       ...spec, captureTraining: options.includePrivate ?? false, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0, councilMode,
-      ...(options.mindConfig && { mindConfig: options.mindConfig }),
+      ...(options.mindConfig && { mindConfig: options.mindConfig }), personalReplay: !!options.personalReplay,
       post(event) {
         indoors.note(event);
         if (event.kind !== "act" || !event.go || !event.agent) return;
@@ -307,7 +308,11 @@ async function execute(options: HeadlessOptions) {
     let checkedCalls = 0, checkedWorld = 0;
     const measure = createLedgerMeasureReducer();
     try {
+      const paced = options.mindConfig?.personal?.mode === "words" && !options.personalReplay;
+      const epoch = performance.now();
       for (let index = 0; index < totalTicks; index++) {
+        const delay = paced ? epoch + index * simSecondsPerTick * 1000 - performance.now() : 0;
+        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
         tick = index;
         const due = waiting.filter((entry) => entry.due <= index).map((entry) => entry.act);
         waiting = waiting.filter((entry) => entry.due > index);

@@ -48,13 +48,13 @@ export interface SocietyOptions {
   models: Record<string, RunModel>; narrator: RunModel | null; local: LocalAsk | null; seed: string; beatMs: number;
   startDate?: string | undefined; calendarPlace?: ApplausePlace | undefined; focusPlace?: string | undefined; clothing?: DressRules | undefined;
   contagion?: ContagionConfig | undefined; councilMode?: "always" | "selective" | undefined;
-  mindConfig?: MindConfigInput | undefined; captureTraining?: boolean;
+  personalReplay?: boolean; mindConfig?: MindConfigInput | undefined; captureTraining?: boolean;
   post: (event: SocietyEvent) => void;
 }
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export type { AgentHistory, BodyGo, Decision, HistoryMessage, WorldObservation };
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
-  const { agents, post, networks = [] } = options;
+  const { agents, post, networks = [], packages = [] } = options;
   const sources = new Map<string, Promise<ModelSource>>();
   function sourceOf(run: RunModel) {
     const existing = sources.get(run.ref);
@@ -83,7 +83,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const spec = agents.find((agent) => agent.id === id);
     if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", ...(to && { to }), act_id: "mind-" + id + "-leave-" + beat } });
   };
-  const packages = options.packages ?? [];
   const onSpot = (agent: string, place: string, room: string, onBed = false): void => {
     if (!stopped) post({ kind: "spot", agent, place, room, ...(onBed && { onBed }) });
   };
@@ -125,9 +124,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const snapshotHoldings = (): void => { holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn(); };
-  const decided = new Map<string, BodyAction>();
+  const decided = new Map<string, BodyAction>(), seenInspects = new Set<string>();
   const wakeSnap = new Map<string, { place?: string | undefined; simSec?: number | undefined }>();
-  const seenInspects = new Set<string>();
   const homeOf = new Map(agents.map((agent) => [agent.id, agent.home])), autonomous = new Set(agents.filter(a => a.body === "llm").map(a => a.id));
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, agent => autonomy.tasks.current(agent)?.action ?? view.where(agent).activity);
@@ -135,18 +133,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const writing = textComposer(world, options.seed, flight.track, error => state(scrub(error)), autonomy.tasks,
     event => { if (!stopped) post(event); });
   const sawText: TextObserver = (from, to, text) => { cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); cognition.onPhone(to, text); };
-  const llmSession = async (spec: AgentMindSpec) => {
-    let open = sessions.get(spec.id);
-    if (open) return open;
-    const run = options.models[spec.id];
-    if (!run) throw Error(spec.name + " has no model. Add one in Settings > Providers.");
-    const source = await sourceOf(run);
-    const wake = { current: spec.id + "-wake-0" };
-    const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
-    const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run, () => step.round);
-    const pace = handlingPace(run, world, spec.id, (id, tick) => { snapshotHoldings(); return turns.wait(id, tick); }, () => observed?.tick === undefined ? Infinity : view.simSecondsPerTick ?? 1);
-    const verbs = verbTools({
-      pace, mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
+  const makeVerbs = (spec: AgentMindSpec, step: { context?: Parameters<StreamFn>[1]; reply: string; round: number },
+    extra: Pick<import("./society-verbs.ts").VerbOptions, "pace" | "personalChoice">) => verbTools({
+      ...extra, mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
       followTarget: (id, guest) => companions.followTarget(id, guest),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
@@ -182,9 +171,19 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       },
       staleSay: id => staleSpeech(wakeSnap.get(id), view, world.passingNear(id), id),
     }, spec.id);
+  const llmSession = async (spec: AgentMindSpec) => {
+    let open = sessions.get(spec.id);
+    if (open) return open;
+    const run = options.models[spec.id];
+    if (!run) throw Error(spec.name + " has no model. Add one in Settings > Providers.");
+    const source = await sourceOf(run);
+    const wake = { current: spec.id + "-wake-0" };
+    const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
+    const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run, () => step.round);
+    const pace = handlingPace(run, world, spec.id, (id, tick) => { snapshotHoldings(); return turns.wait(id, tick); }, () => observed?.tick === undefined ? Infinity : view.simSecondsPerTick ?? 1);
+    const verbs = makeVerbs(spec, step, pace ? { pace } : {});
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
     const bank = agentMemory(mind, spec.id);
-    // Live endpoint sessions use automatic associative recall + salient persistence, so omit unused heavy Mneme tool schemas.
     const base = run.source === "endpoint" ? verbs : [...verbs, ...bank.tools];
     const session = new mind.Session({
       getApiKey: () => source.key || "none", model: source.model,

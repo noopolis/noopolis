@@ -26,6 +26,7 @@ export { VERBS, type Verb } from "./society-turn-evidence.ts";
 export interface VerbOptions extends UseHooks, ShopHooks {
   /** One model response can request several tools before any result is known. */
   modelRound?: () => number;
+  personalChoice?: Record<string, unknown>;
   /** Gives each physical step in that response its own second. */
   pace?: Pick<HandlingPace, "ready" | "ended">;
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
@@ -358,6 +359,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
       const waited = verb === "go" && ok && effects.some(e => e.kind === "wait") && !effects.some(e => ["spot", "go", "board", "leave"].includes(e.kind));
+      if (options.personalChoice) world.log("personal-choice", { ...options.personalChoice, agent: agentId, verb, params });
       world.log("verb", { agent: agentId, verb, params, result, ok, ...(waited && { effect: "wait" }), ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
   };
