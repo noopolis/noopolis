@@ -22,9 +22,16 @@ export interface NewSimulationProps {
 
 export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React.JSX.Element {
   const items = React.useMemo(() => buildNewSimItems(data), [data]);
-  const [activeFilter, setActiveFilter] = React.useState<NewSimFilter>("all");
-  const [openId, setOpenId] = React.useState<string | null>(() => initialNewSimId(items, ui.start));
-  const [optionsOpen, setOptionsOpen] = React.useState(false);
+  const earlyFilter = ui.earlyPicker?.filter;
+  const [activeFilter, setActiveFilter] = React.useState<NewSimFilter>(
+    earlyFilter === "ready" || earlyFilter === "cities" || earlyFilter === "more" ? earlyFilter : "all",
+  );
+  const [openId, setOpenId] = React.useState<string | null>(() => {
+    const choice = ui.earlyPicker?.choice;
+    if (choice === "") return null;
+    return items.find((item) => item.choiceId === choice)?.id ?? initialNewSimId(items, ui.start);
+  });
+  const [optionsOpen, setOptionsOpen] = React.useState(ui.earlyPicker?.intent === "options");
   const [inputMode, setInputMode] = React.useState<"pointer" | "keyboard">("pointer");
   const [customName, setCustomName] = React.useState("");
   const [residentsMode, setResidentsMode] = React.useState<"populated" | "empty">("populated");
@@ -36,7 +43,7 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
   const optionsBtnRef = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
-    if (ui.start === "organization" || ui.start === "team" || ui.start === "organization-review" || ui.start === "team-review") {
+    if (!ui.earlyPicker && (ui.start === "organization" || ui.start === "team" || ui.start === "organization-review" || ui.start === "team-review")) {
       const next = initialNewSimId(items, ui.start);
       setActiveFilter("all");
       setOpenId(next);
@@ -46,7 +53,7 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
       setCityStartId("");
       setAreaId("");
     }
-  }, [ui.start, items]);
+  }, [ui.start, ui.earlyPicker, items]);
 
   const active = items.find((item) => item.id === openId) ?? items[0]!;
   const cityOptions = React.useMemo(() => (active.city ? cityStarts(active.city) : []), [active.city]);

@@ -40,7 +40,7 @@ export default defineConfig({
     marketplace(),
     generatedFiles(),
     asciiScripts(),
-    staticPages(),
+    staticPages({ fastPicker: true }),
   ],
   // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts). The browser
   // model engines get chunks of their own, which the offline file loads from jsDelivr instead (ENGINE_CHUNKS).

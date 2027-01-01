@@ -14,14 +14,18 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   hook(plugin, "configResolved").call(undefined, { base: "./" });
   const outputs = new Map<string, string>();
   const context = { emitFile: ({ fileName, source }: { fileName: string; source: string }) => outputs.set(fileName, source) };
+  const home = { fileName: "index.html", source: '<head><link rel="stylesheet" href="./assets/app.css"></head><body><div id="app"></div></body>' };
   await hook(plugin, "generateBundle").call(context, {}, {
-    "index.html": { fileName: "index.html", source: '<head><link rel="stylesheet" href="./assets/app.css"></head><body><div id="app"></div></body>' },
+    "index.html": home,
     "assets/app.js": { fileName: "assets/app.js", type: "chunk", isEntry: true, dynamicImports: ["assets/scene.js"], code: 'import("./scene.js")' },
     "assets/scene.js": { fileName: "assets/scene.js", type: "chunk", code: "export const scene = 1" },
     "assets/app.css": { fileName: "assets/app.css", source: style },
     "assets/city.webp": { fileName: "assets/city.webp", source: Buffer.from([1, 2, 3]) },
   });
   const offline = outputs.get("offline.html");
+  assert.match(home.source, /data-shell="static"/);
+  assert.doesNotMatch(home.source, /picker-card-data|picker-boot/);
+  assert.doesNotMatch(offline ?? "", /picker-card-data|picker-boot/);
   assert.ok(offline?.includes(`<style>.mark{background:${svg},${otherSvg},url(data:image/webp;base64,AQID)}</style>`));
   assert.ok(offline?.includes('<script type="application/json" id="noopolis-city-map-amsterdam">'), "amsterdam map embedded as inert JSON");
   assert.ok(offline?.includes('<script type="application/json" id="noopolis-city-map-tokyo">'), "tokyo map embedded as inert JSON");
@@ -110,4 +114,15 @@ test("every offline worker starts as a classic script with its chunks inlined, s
   new Function("self", worker("arm-worker-c3.js"))(scope);
   assert.deepEqual(await scope.done, { gzip: "x" });
   assert.ok(!worker("arm-worker-c3.js").includes('import("'), "no chunk import is left");
+});
+
+test("the website build rejects a home page without its app script or stylesheet", async () => {
+  const plugin = staticPages({ fastPicker: true });
+  const script = '<script type="module" src="./assets/index.js"></script>';
+  const style = '<link rel="stylesheet" href="./assets/app.css">';
+  for (const tag of [script, style]) {
+    const home = { fileName: "index.html", source: '<head>' + tag + '</head><body><div id="app"></div></body>' };
+    await assert.rejects(async () => hook(plugin, "generateBundle").call({}, {}, { "index.html": home }),
+      /The picker needs the built app's script and stylesheet/);
+  }
 });

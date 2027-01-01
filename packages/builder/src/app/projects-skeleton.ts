@@ -1,5 +1,7 @@
 // Plain React elements keep the loading frame available to the static HTML build.
 import { createElement as h } from "react";
+import { earlyPickerCards } from "./picker-card-markup.ts";
+import type { PickerCard } from "./picker-card.ts";
 
 const status = () => h("p", { className: "ui-sr-only", role: "status" }, "Loading projects…");
 const line = (short = false) => h("span", { className: "skeleton skeleton-text" + (short ? " short" : "") });
@@ -33,7 +35,15 @@ function row(key: number, expanded: boolean) {
           h("div", { className: "ns-cover-col" }, block("ns-cover-frame"))))));
 }
 
-export function openingScene() {
+export function openingScene(cards?: readonly PickerCard[]) {
+  if (cards) {
+    return h("section", { className: "viewport welcome-canvas v34-scene-canvas early-projects", "aria-label": "New simulation" },
+      h("div", { className: "v34-scene-host" }, h("div", { className: "ns-root" },
+        h("div", { className: "ns-wrap" }, earlyPickerCards(cards),
+          h("div", { className: "ns-load-error", hidden: true },
+            h("p", { role: "alert" }, "Could not load the simulation choices."),
+            h("button", { type: "button", className: "button quiet" }, "Retry"))))));
+  }
   return h("section", { className: "viewport welcome-canvas v34-scene-canvas projects-skeleton", "aria-label": "New simulation" },
     status(),
     h("div", { className: "v34-scene-host" }, h("div", { className: "ns-root" },
