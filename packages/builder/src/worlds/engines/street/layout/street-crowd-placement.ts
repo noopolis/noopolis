@@ -1,7 +1,7 @@
 // Pure, view-only, deterministic crowd placement for drawing unrecorded Simfile cohort members
 // inside the current camera frustum. Never imports simulation, runtime, ledger, DOM or three.js,
 // so camera moves can never influence simulation outcomes or session digests.
-import { inGroundView, outOfGroundView, type GroupColorKey } from "../../../shared/layout/index.ts";
+import { inGroundView, outOfGroundView, pointInRing, type GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
   type CorridorBounds, type CrowdDistrict, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex, type WalkPolyline,
@@ -338,8 +338,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
             const row = (Math.floor(slot / cols) + Math.floor(travel / gap)) % rows;
             const sx = area.x - area.halfW + (col + 0.5) * ((area.halfW * 2) / cols);
             const sz = area.z - area.halfD + (row + 0.5) * ((area.halfD * 2) / rows);
-            // The box round a square can hold a building beside it: whoever would stand in it stays on the path.
-            if (!wallBlocked?.(sx, sz)) { x = sx; z = sz; }
+            // The box round a square also holds the streets and houses beside it: whoever would stand there stays on the path.
+            if ((!area.ring || pointInRing([sx, sz], area.ring)) && !area.obstructed?.(sx, sz) && !wallBlocked?.(sx, sz)) { x = sx; z = sz; }
           }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
