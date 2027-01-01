@@ -149,6 +149,15 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       assert.equal(await opening.getAttribute("aria-busy"), "true");
       assert.equal(await opening.isDisabled(), true);
       assert.equal(await page.locator('link[rel="prefetch"][href*="cities/"]').count(), 0);
+      await page.evaluate(() => {
+        const observer = new MutationObserver((changes) => {
+          if (!changes.some(({ target }) => target instanceof Element && target.matches(".opening-world-cover[data-world-ready]"))) return;
+          const pane = document.querySelector<HTMLElement>("#app .orbit-pane");
+          document.documentElement.dataset["tilesAtReveal"] = pane?.dataset["mapTilesPending"] ?? "unknown";
+          observer.disconnect();
+        });
+        observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-world-ready"] });
+      });
       unblock();
       await page.waitForURL(/\/canvas\/?\?project=/);
       await frame.waitFor({ state: "detached" });
@@ -158,6 +167,9 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       assert.equal(saved, 1);
       const realFrame = page.locator('#app .orbit-pane[data-world-layer="meshes"][data-camera]');
       await realFrame.waitFor({ timeout: 60_000 });
+      await page.locator("#app .opening-world-cover").waitFor({ state: "detached", timeout: 60_000 });
+      assert.equal(await page.locator("html").getAttribute("data-tiles-at-reveal"), "0",
+        "the city reveals only after the visible map tiles have drawn");
       const realCamera = (await realFrame.getAttribute("data-camera"))!.split(" ").slice(2, 5).map(Number);
       assert.equal(realCamera.length, 3);
       assert.ok(realCamera.every((value, i) => Math.abs(value - previewCamera[i]!) < .5),

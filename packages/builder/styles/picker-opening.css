@@ -40,7 +40,7 @@
   position: absolute;
   z-index: 1;
   right: var(--float-inset);
-  bottom: calc(var(--float-inset) + 64px);
+  bottom: calc(var(--float-inset) + 100px);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--glass-strong);

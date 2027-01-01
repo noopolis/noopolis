@@ -179,13 +179,6 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       if (pane) preview?.engineDrawn(pane);
       preview?.dispose();
       layer("meshes");
-      const openingPicture = surface.querySelector<HTMLElement>(".opening-world-cover");
-      if (openingPicture) {
-        openingPicture.dataset["worldReady"] = "";
-        const transitions = openingPicture.getAnimations();
-        if (transitions.length) void Promise.allSettled(transitions.map(({ finished }) => finished)).then(() => openingPicture.remove());
-        else openingPicture.remove();
-      }
       const tiered = pane;
       shownQuality = () => { if (tiered) tiered.dataset["quality"] = worlds.displayQuality().tier; };
       shownLook = () => { if (tiered) tiered.dataset["look"] = worlds.displayLook(); };

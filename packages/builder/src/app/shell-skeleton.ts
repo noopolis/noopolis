@@ -63,7 +63,7 @@ const crumbs = (opening: boolean): ReactElement => h("div", { className: "v33-cr
   h("span", { className: "v33-back" }, glyph("left"), h("span", null, "My projects")),
   h("span", { className: "topbar-slash" }),
   h("div", { className: "topbar-project" }, opening
-    ? h("button", { type: "button", className: "v33-project-trigger", disabled: true }, h("span", { className: "opening-project-name" }), glyph("down"))
+    ? h("button", { type: "button", className: "v33-project-trigger", disabled: true }, h("span", { className: "opening-project-name project-nameplate" }), glyph("down"))
     : block("skeleton-name")));
 const rail = (): ReactElement => h("aside", { className: "rail" },
   h("div", { className: "rail-top" },
