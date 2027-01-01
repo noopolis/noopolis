@@ -1,4 +1,5 @@
 import type { Expression } from "./personal-expression.ts";
+import type { InUse } from "./society-servings.ts";
 import { sha256Hex } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 import type { Verb } from "./society-verbs.ts";
@@ -64,7 +65,7 @@ export interface PersonalFacts {
   waitingReason?: string;
   options?: number;
   /** Acts the world refused, left out of the options until this person learns something new about the reason. */
-  refused?: readonly { act: string; why: string }[];
+  refused?: readonly { act: string; why: string; inUse?: InUse }[];
   rates?: Needs;
   projects?: readonly string[];
   missingTool?: string;

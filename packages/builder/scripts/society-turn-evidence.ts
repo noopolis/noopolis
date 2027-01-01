@@ -1,3 +1,4 @@
+import { laidOut } from "./society-servings.ts";
 import { RECENT } from "./society-recap-history.ts";
 import { walkingSecondsLeft } from "./society-home-rooms.ts";
 import { addressCue } from "./society-speech-delivery.ts";
@@ -29,7 +30,7 @@ export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take
 export type Verb = (typeof VERBS)[number];
 
 const EFFECTS: Record<Verb, readonly string[]> = {
-  say: ["say", "phone-draft", "phone", "post"], use: ["used", "bank", "balance", "dress", "pick"],
+  say: ["say", "phone-draft", "phone", "post"], use: ["used", "gesture", "bank", "balance", "dress", "pick"],
   go: ["spot", "go", "leave", "board", "wait"], leave: ["leave"], wait: ["wait"],
   hand: ["hand", "return-item", "leave-item"], take: ["take", "pick", "used"], read: [],
 };
@@ -37,7 +38,7 @@ const EFFECTS: Record<Verb, readonly string[]> = {
 // Asynchronous completion belongs to the earlier choice to type.
 const currentAction = (e: WorldEntry) => e.kind !== "phone" || !e.composed;
 
-const acts = new Set(["go", "leave", "board", "used", "hand", "leave-item", "return-item", "take", "phone-draft", "phone", "post", "bank", "pick", "spot"]);
+const acts = new Set(["go", "leave", "board", "used", "gesture", "hand", "leave-item", "return-item", "take", "phone-draft", "phone", "post", "bank", "pick", "spot"]);
 export function physicalTurn(own: readonly WorldEntry[]) {
   return own.some(e => currentAction(e) && acts.has(e.kind));
 }
@@ -108,8 +109,8 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const past = recentExperience(world, id, view.minute, audibleFor(world, id, view.minute).selected, finished);
   const atHome = world.placeOf(id)?.kind === "home";
   const walking = walkingSecondsLeft(world, id) > 0;
-  const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
-  const pickups = atHome ? (reachable?.length ? (walking ? "In sight ahead: " : "Within reach to take now: ") + reachable.join(", ") + "."
+  const reachable = atHome ? laidOut(world, id) : [];
+  const pickups = atHome ? (reachable.length ? (walking ? "In sight ahead: " : "Within reach to take now: ") + reachable.join(", ") + "."
     : "Nothing is laid out or held out for you to take.") : "";
   const paused = atHome ? world.workProgress.describe(id, world.placeOf(id)?.id ?? "", world.roomOf(id) ?? "", world.seconds()) : [];
   const ongoing = world.speech.inProgress(id).length ? SPEECH_UNDERWAY : "";

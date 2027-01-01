@@ -45,7 +45,9 @@ export function recordPantry(ev: Record<string, unknown>, point: Point & { seq: 
     ...(ev.action === "pantry-restocked" && count && Number.isSafeInteger(count) && count > 0 ? { addition: { ...changes, count } } : {}),
     ...(ev.action === "pantry-withdrawn" && { withdrawal: { ...changes, removed: number(ev.removed) ?? 0,
       ...(str(ev.forAgent) && { forAgent: str(ev.forAgent) }) } }),
-    ...(ev.action === "pantry-consumed" || ev.action === "pantry-prepared" ? { portion: { taskId, item, remaining } } : {}),
+    ...(ev.action === "pantry-consumed" || ev.action === "pantry-prepared" ? { portion: { taskId, item, remaining, count: number(ev.portions) ?? 1 } } : {}),
+    // A plate carried away was cooked food, whatever its name.
+    ...(ev.action === "pantry-served" && { portion: { taskId, item: "prepared", remaining, count: number(ev.removed) ?? 0 } }),
   };
 }
 

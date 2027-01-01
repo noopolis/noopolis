@@ -12,7 +12,8 @@ export interface HeardLine extends Heard { toward?: { id: string; name: string }
 /** A line an agent said aloud. */
 export interface SaidLine { addressed?: string; untilSec?: number; line: string; minute: number; place: string; text: string }
 export interface Offer { transferId?: string; from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
-export interface Left { openingItem?: string; transferId?: string; place: string; spot?: string | undefined; item: Item }
+/** A `pile` is counted supplies: a hand takes as many as it asks for. */
+export interface Left { pile?: boolean; openingItem?: string; transferId?: string; place: string; spot?: string | undefined; item: Item }
 export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }
 
 export interface AgentState {
@@ -30,6 +31,8 @@ export interface AgentState {
   said: SaidLine[];
   /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
   notes: string[];
+  /** Gestures made toward this person that they saw. */
+  gestures?: import("./society-gesture.ts").GestureSeen[];
   tillNotices?: { payment: string; notice: string }[];
   seenSigns: Set<string>;
   waitingFor?: string | undefined;

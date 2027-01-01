@@ -149,6 +149,7 @@
     "scripts/in-world.ts",
     "scripts/mind-payload.json",
     "scripts/mind-payload.ts",
+    "scripts/personal-*.ts",
     "scripts/society-*.ts",
     "!scripts/*.test.ts",
     "!src/app/",

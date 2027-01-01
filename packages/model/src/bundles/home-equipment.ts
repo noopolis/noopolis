@@ -15,6 +15,7 @@ export function requiresBothHands(prop: string, action: string): boolean {
     case "sewing table": return action === "sew mask" || action === "hem";
     case "table": return action === "cut cardboard";
     case "window": return action === "applaud";
+    case "shelf": return action.startsWith("restock ");
     case "sink": return action === "wash hands";
     default: return false;
   }

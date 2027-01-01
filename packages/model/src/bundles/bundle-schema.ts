@@ -110,6 +110,8 @@ export const bundleSchema = z.object({
   roles: z.object({ staff: label, visitor: label }).optional(),
   /** A transit stop: the city's bus and train lines board and let riders off for this place. */
   stop: z.boolean().optional(),
+  /** Supplies at one spot and the jobs staff do with them, each a param ("{stock}"). */
+  work: z.object({ at: label, stock: label, jobs: label }).optional(),
   capacity: numberish.optional(),
   /** What this place's till (its owner's account) holds when a run starts. */
   till: numberish.optional(),

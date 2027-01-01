@@ -15,12 +15,26 @@ const cafe: AttachedBundle[] = [
 describe("bundles", () => {
   it("lists the starters, the wardrobe and the banking bundles, and offers only those a browser run carries out", () => {
     for (const bundle of starterBundles.values()) expect(bundleSchema.parse(bundle)).toEqual(bundle);
-    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "household-items", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "household-items", "counter-service", "work-stock", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
       "wardrobe", "cash-machine", "payroll", "phone-banking"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("boardable-vehicle");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("wardrobe");
     expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);
+  });
+
+  it("reads supplies and jobs at a work desk, and the people who work there are its staff", () => {
+    const room = { bundle: "room-with-rules", params: { spots: ["window"] } };
+    const params = { at: "bench", stock: ["soap 4", "cloth"], jobs: ["pack a kit: soap 2, cloth = kit, room for 3, 2m"] };
+    const setup = placeSetup([room, { bundle: "work-stock", params }], { members: ["ana"] });
+    expect(setup.spots.map((spot) => spot.name)).toEqual(["window", "bench"]);
+    expect(setup.staff).toEqual(["ana"]);
+    expect(setup.work).toEqual({ at: "bench", stock: [{ label: "soap", count: 4 }, { label: "cloth", count: 1 }],
+      jobs: [{ action: "pack a kit", uses: [{ label: "soap", count: 2 }, { label: "cloth", count: 1 }], gives: { label: "kit", count: 1 }, room: 3, seconds: 120 }] });
+    const wrong = { bundle: "work-stock", params: { ...params, jobs: ["pack a kit"] } };
+    expect(placeSetup([room, wrong]).work?.jobs).toEqual([]);
+    expect(checkBundles([room, wrong], "place")).toEqual([{ bundle: "work-stock", message: "Work stock cannot read the job “pack a kit”. Write: pack a kit: mask 2, soap 1 = kit 1, room for 3, 2m." }]);
+    expect(checkBundles([room, { bundle: "work-stock", params }], "place")).toEqual([]);
   });
 
   it("keeps notices separate from the finite supply at the door", () => {
