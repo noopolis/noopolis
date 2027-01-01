@@ -23,7 +23,10 @@ describe("real-city road junctions, merges and vehicle paths", () => {
       const audit = auditCityRoads(id);
       expect(audit.driveSide).toBe(driveSide);
       expect(audit.surface.junctionsVisited).toBeGreaterThan(500);
-      expect(audit.vehicles.routesVisited).toBeGreaterThan(20);
+      // Streets that go on into each other are driven as one route, so the number of routes says little about a small
+      // centre (27 streets of Florence make 16 routes). Together the routes still have to drive every street.
+      expect(audit.vehicles.streets).toBeGreaterThan(20);
+      expect(audit.vehicles.routeLength / audit.vehicles.streetLength).toBeGreaterThan(0.99);
       expect(audit.vehicles.samples).toBeGreaterThan(5000);
 
       // (a) Road surface quality at every junction and width/lane-count change.

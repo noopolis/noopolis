@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
-import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { cityLimit, driver, launchChrome, softwareGl } from "../../../../../scripts/chrome-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
@@ -9,19 +9,20 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { shotWorld, vehicleObstacles, type ShotVehicle } from "../layout/street-shot-world.ts";
 import type { Vec3 } from "../layout/street-shot.ts";
 
-test("Amsterdam: see through a resident, exit, then walk clear of a facade and a bus", { skip: !driver, timeout: 180_000 }, async t => {
+test("Amsterdam: see through a resident, exit, then walk clear of a facade and a bus", { skip: !driver, timeout: cityLimit(180_000) }, async t => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: softwareGl ? 1 : 2 });
   const project = amsterdamSociety();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: "anneke-de-vries",
     cityAnchor: [0, .33, 0], yaw: 0, tilt: .65, zoom: 0.3, outline: false, inspectorOpen: false, cityTourSeen: true };
-  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const quality = softwareGl ? "" : "&quality=high";
   const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}${quality}&capture=landing#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] },
     { ["noopolis.view.v2." + project.id]: JSON.stringify(view) });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor();
   const pane = page.locator(".orbit-pane"), button = page.locator(".map-dock-camera .first-person");
   const tiles = async (): Promise<string> => `${await pane.getAttribute("data-map-tiles")}/${await pane.getAttribute("data-map-tiles-pending")}`;
   const done = async (mode: string): Promise<void> => {

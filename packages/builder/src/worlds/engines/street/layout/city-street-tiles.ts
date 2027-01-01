@@ -55,10 +55,7 @@ export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefin
       indexes.set(city, decoded);
       return decoded;
     })
-    .catch(() => {
-      pendingIndex.delete(city);
-      return undefined;
-    })
+    .catch(() => undefined)
     .finally(() => { loadingIndexes.delete(city); });
   pendingIndex.set(city, job);
   return job;
@@ -67,14 +64,15 @@ export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefin
 /**
  * Ensures the street tile `(col, row)` is fetched on demand when Detailed look is active.
  * Returns `true` while the tile or index is still loading (so MapTiles waits before building that detail tile),
- * and `false` once ready (or immediately in Default look without issuing any network request).
+ * and `false` once ready (or immediately in Default look without issuing any network request). Where the index cannot
+ * come, as in the offline file, the tile is built without the street's own things until the city is opened again.
  */
 export function requestStreetTile(city: string, col: number, row: number): boolean {
   if (!streetDataEnabled(city)) return false;
   const idx = indexes.get(city);
   if (!idx) {
     void loadStreetIndex(city);
-    return true;
+    return loadingIndexes.has(city);
   }
   const slot = `${col}_${row}`;
   if (!idx.tiles.has(slot)) return false;

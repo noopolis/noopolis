@@ -119,6 +119,8 @@ test("a view that opens detailed has a canvas without smoothing, and still smoot
       contents: `
         import { sceneRenderer } from "./scene-renderer.ts";
         import { pinLook } from "../../core/look.ts";
+        import { pinQuality } from "../../core/quality.ts";
+        pinQuality("high"); // software graphics would pick the tier without smoothing
         window.__openIn = (look) => {
           pinLook(look);
           const canvas = document.createElement("canvas"), renderer = sceneRenderer(canvas);

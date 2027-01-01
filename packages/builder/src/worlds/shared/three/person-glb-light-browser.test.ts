@@ -24,7 +24,8 @@ async function sample({ make, quality, look, cinematic, light, mode, part, round
   for (let i = 0; i < shape.length; i += 6) shape.set([1, 3, 5].map((k) => parseInt(tone.slice(k, k + 2), 16) / 255), i + 3);
   const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 }, one = [1, 1, 1] as const;
   const roof = new Float32Array([[-4, -4], [4, -4], [4, 4], [-4, -4], [4, 4], [-4, 4]].flatMap(([x, z]) => [x!, 3, z!, .5, .5, .5]));
-  quality("high");
+  // A canvas is smoothed or not by the look it opens in, so both renderers compared below open in the same one.
+  quality("high"); look("current");
   const canvas = document.createElement("canvas"), renderer = make(canvas)!, gl = canvas.getContext("webgl2")!;
   const frameOf = (minute: number, side: number, roofed: boolean): SceneFrame => ({
     view: { w, h, scale, ox: w / 2, oy: h / 2 + 75, right: [side, 0, 0], down: [0, -.98, .2 * side], front: [0, .2, .98 * side] },
