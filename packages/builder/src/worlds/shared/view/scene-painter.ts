@@ -213,15 +213,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         try { return bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)); }
         finally { if (baseLooks === undefined) delete mesh.looks; else mesh.looks = baseLooks; }
       });
+      const seconds = idleTime(motion, motionTick(motion)) ?? 0;
+      // The room replaces plain bodies and covers before we batch the remaining traffic.
+      const flat = trafficOnly ? undefined : home.prepare(overlay?.flat, fleet, bodies, seconds, roster, loaded?.data.joints);
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
-      const seconds = idleTime(motion, motionTick(motion)) ?? 0;
       const crowd = loaded ? { library: loaded, figures: visitors?.figures ?? split?.figures ?? [], seconds } : visitors && { ...visitors, seconds };
       if (trafficOnly) {
         renderer.refreshTraffic?.({ view: c, traffic: moving, dots, ...(crowd && { people: crowd }) });
         return false;
       }
-      const flat = home.prepare(overlay?.flat, fleet, bodies, seconds, roster, loaded?.data.joints);
       posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
