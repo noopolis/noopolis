@@ -24,6 +24,10 @@ function map() {
   const space = new Surface(), win = new EventTarget();
   vi.stubGlobal("Element", Surface);
   vi.stubGlobal("window", win);
+  vi.stubGlobal("MouseEvent", Event);
+  let frame: FrameRequestCallback | undefined, stamp = 0;
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frame = fn; return 1; });
+  vi.stubGlobal("cancelAnimationFrame", () => { frame = undefined; });
   const ui = { yaw: .45, tilt: .6, zoom: 2, orbitPan: { x: 16, y: -7 }, cameraTool: "orbit" };
   const camera = () => sceneCamera([-100, 100, -100, 100], 5, ui, 390, 844);
   const open = vi.fn();
@@ -34,7 +38,9 @@ function map() {
   }, new AbortController().signal);
   const send = (type: string, pointerId: number, clientX: number, clientY: number) => {
     const target = type === "pointerdown" || type === "click" ? space : win;
-    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, "timeStamp", { value: stamp += 16 });
+    target.dispatchEvent(Object.assign(event, {
       pointerId, pointerType: "touch", clientX, clientY, button: 0, detail: 1,
     }));
   };
@@ -46,7 +52,7 @@ function map() {
       assert.ok(error < limit, `ground error ${error} px`);
     };
   }
-  return { send, track, ui, open };
+  return { send, track, ui, open, advance: (ms: number) => frame?.(performance.now() + ms) };
 }
 
 test("touch pans regardless of desktop tool and continues when either finger lifts", () => {
@@ -111,4 +117,38 @@ test("a label selects on tap but never after a drag", () => {
     vi.advanceTimersByTime(500);
     assert.equal(open.mock.calls.length, dx === 1 ? 1 : 0);
   }
+});
+
+test("double tap and second-tap drag zoom at the tap without selecting", () => {
+  vi.useFakeTimers();
+  for (const dy of [0, 120, -120]) {
+    const { send, open, track, ui } = map();
+    const check = track(134, 200);
+    for (const amount of [0, dy]) {
+      send("pointerdown", 1, 134, 200);
+      send("pointermove", 1, 134, 200 + amount);
+      send("pointerup", 1, 134, 200 + amount);
+      send("click", 1, 134, 200 + amount);
+    }
+    vi.advanceTimersByTime(500);
+    assert.equal(open.mock.calls.length, 0);
+    assert.equal(ui.zoom, dy < 0 ? 1 : 4);
+    check(134, 200, 1);
+  }
+});
+
+test("a flick decelerates until a new contact stops it", () => {
+  const { send, ui, advance } = map();
+  send("pointerdown", 1, 120, 310);
+  send("pointermove", 1, 140, 310);
+  send("pointerup", 1, 140, 310);
+  const x = ui.orbitPan.x;
+  advance(40);
+  const y = ui.orbitPan.x;
+  advance(80);
+  const z = ui.orbitPan.x;
+  assert.ok(z > y && y > x && z - y < y - x);
+  send("pointerdown", 1, 120, 310);
+  advance(120);
+  assert.equal(ui.orbitPan.x, z);
 });
