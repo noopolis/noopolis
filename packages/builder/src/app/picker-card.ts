@@ -14,7 +14,6 @@ export interface PickerCard {
   who: string;
   cover: string;
   layout?: string | undefined;
-  mapAsset?: string | undefined;
   skin?: string | undefined;
 }
 

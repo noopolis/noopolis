@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -9,23 +8,6 @@ import { buildPickerCatalog } from "./build-picker-catalog.ts";
 
 const builder = fileURLToPath(new URL("../", import.meta.url));
 type Emit = (name: string, source: string) => void;
-
-async function cityAssets(): Promise<Map<string, string>> {
-  const root = path.resolve(builder, "../registry/cities");
-  const cities = await readdir(root);
-  const files = await Promise.all(cities.sort().map(async (folder) => {
-    const dir = path.join(root, folder);
-    const raw = await readFile(path.join(dir, "city.json"), "utf8").catch(() => undefined);
-    if (!raw) return;
-    const city = JSON.parse(raw) as { layout?: string; map?: { pages?: unknown } };
-    const file = city.map?.pages ? "overview.json" : "map.json";
-    if (!city.layout || !await access(path.join(dir, file)).then(() => true, () => false)) return;
-    return [city.layout, "cities/" + folder + "/" + file] as const;
-  }));
-  const result = new Map<string, string>();
-  for (const pair of files) if (pair && !result.has(pair[0])) result.set(...pair);
-  return result;
-}
 
 export async function buildFastPicker(emit: Emit, assetNames: readonly string[]) {
   const font = assetNames.find((name) => /\/dm-sans-latin-wght-normal-.*\.woff2$/.test(name));
@@ -58,11 +40,10 @@ export async function buildFastPicker(emit: Emit, assetNames: readonly string[])
   const css = result.get("picker-critical"), script = result.get("picker-boot");
   if (!css || !script) throw Error("The picker boot files were not generated.");
   const catalog: PickerCard[] = JSON.parse(await buildPickerCatalog());
-  const maps = await cityAssets();
   const cards = catalog.map((card) => {
     const name = path.posix.basename(card.cover, ".webp");
     const cover = card.cover.startsWith("assets/") && assetNames.find((file) => file.startsWith("assets/" + name + "-") && file.endsWith(".webp"));
-    return { ...card, cover: cover || card.cover, mapAsset: card.layout ? maps.get(card.layout) : undefined };
+    return { ...card, cover: cover || card.cover };
   });
   return { cards, css, script };
 }

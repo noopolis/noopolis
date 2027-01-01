@@ -141,6 +141,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       const opening = page.getByRole("button", { name: "Opening Amsterdam…" });
       assert.equal(await opening.getAttribute("aria-busy"), "true");
       assert.equal(await opening.isDisabled(), true);
+      assert.equal(await page.locator('link[rel="prefetch"][href*="cities/"]').count(), 0);
       unblock();
       await page.waitForURL(/\/canvas\/?\?project=/);
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").societies?.length, STORAGE);

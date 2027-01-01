@@ -104,25 +104,14 @@ function clearPendingOptions(frame: HTMLElement): void {
   delete frame.dataset["pickerIntentChoice"];
 }
 
-export function startPickerFrame(frame: HTMLElement, warm: (choice: PickerCard) => void): void {
+export function startPickerFrame(frame: HTMLElement, warm: () => void): void {
   const cards = readCardData();
   showSaved(frame, cards);
   const known = new Map(cards.map((card) => [card.choiceId, card]));
-  const maps = new Set<string>();
-  const prefetch = (event: Event, includeMap = false): void => {
+  const prefetch = (event: Event): void => {
     if (!(event.target instanceof Element)) return;
     const id = event.target.closest<HTMLElement>("[data-early-choice]")?.dataset["earlyChoice"];
-    const card = id && known.get(id);
-    if (!card) return;
-    warm(card);
-    if (includeMap && card.mapAsset && !maps.has(card.mapAsset)) {
-      maps.add(card.mapAsset);
-      const hint = document.createElement("link");
-      hint.rel = "prefetch";
-      hint.as = "fetch";
-      hint.href = card.mapAsset;
-      document.head.append(hint);
-    }
+    if (id && known.has(id)) warm();
   };
   frame.addEventListener("pointerover", prefetch, { passive: true });
   frame.addEventListener("pointerdown", prefetch, { passive: true });
@@ -153,14 +142,14 @@ export function startPickerFrame(frame: HTMLElement, warm: (choice: PickerCard) 
     const card = row && known.get(row.dataset["earlyChoice"] ?? "");
     if (row && card) {
       clearPendingOptions(frame);
-      prefetch(event, true);
+      warm();
       return toggleRow(frame, row, card);
     }
     const action = event.target.closest<HTMLButtonElement>("[data-picker-launch], [data-picker-options]");
     const choice = action?.dataset["pickerLaunch"] ?? action?.dataset["pickerOptions"];
     if (action && choice && !action.disabled) {
       clearPendingOptions(frame);
-      prefetch(event, true);
+      warm();
       frame.dataset["pickerIntentChoice"] = choice;
       const launching = action.hasAttribute("data-picker-launch");
       frame.dataset["pickerIntent"] = launching ? "launch" : "options";
