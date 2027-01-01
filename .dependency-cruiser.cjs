@@ -46,7 +46,7 @@ const ENTRY_POINTS = [
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
   "^packages/builder/blender/.+\\.mjs$", // offline Blender asset texture generators
-  "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills|pages-release-marker|ci-plan|ci-ffmpeg|commit-policy|summarize-nightly|run-nightly-shard|vitest-software-gl)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
+  "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills|pages-release-marker|ci-plan|ci-ffmpeg|commit-policy|summarize-nightly|run-nightly-shard|shard-times|vitest-software-gl)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
   "^packages/model/scripts/interaction-controls/(access|turns|middle|reuse|rhythm|requests|plans|pace|meals|handling|exchanges|details|wording|question-access|speech-places)\\.ts$", // commands for the interaction reference samples
   "^packages/noopolis/scripts/interaction-(timeline|review|history|length|replies|mutations|texts|overheard|groceries|audience|replay|observe|decisions|compare)\\.ts$", // local recording review commands
   "^packages/noopolis/scripts/(check-simulation|agent-smoke)\\.ts$", // the skill's check and the agent smoke run, run with node

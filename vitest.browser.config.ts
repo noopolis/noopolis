@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { mergeConfig } from "vitest/config";
+import { ShardByTime } from "./scripts/shard-by-time.ts";
 import base from "./vitest.config.ts";
 
 // The browser tests launch headless Chrome through this Playwright package; without it they skip.
@@ -16,4 +17,6 @@ const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER && !process.env.NOOPOLIS_G
 // about that look opens in the plain one there; manifest-browser.test.ts still opens every engine in the default.
 if (softwareGl) process.env.NOOPOLIS_LOOK ||= "current";
 const defaultMaxWorkers = softwareGl ? 1 : Math.max(1, Math.floor(availableParallelism() / 2) - 1);
-export default mergeConfig(base, { test: { maxWorkers: base.test?.maxWorkers ?? defaultMaxWorkers } });
+export default mergeConfig(base, {
+  test: { maxWorkers: base.test?.maxWorkers ?? defaultMaxWorkers, sequence: { sequencer: ShardByTime } },
+});

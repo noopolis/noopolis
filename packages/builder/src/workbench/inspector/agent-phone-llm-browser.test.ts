@@ -42,6 +42,7 @@ async function select(page: Page): Promise<void> {
 
 test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { skip: !driver, timeout: 900000 }, async (t) => {
   const project = validateSociety(registryDocument("society/amsterdam"));
+  delete project.population; // the residents carry the phones; the crowd has none
   const anneke = project.people.find((p) => p.id === ID);
   assert.ok(anneke, "Anneke lives in Amsterdam");
   const wim = project.people.find((p) => p.id === "wim-jansen");

@@ -33,6 +33,7 @@ interface MoonDisc {
 function nightProject(phase: MoonPhaseShot) {
   const instant = moonShotInstants[phase];
   const project = amsterdamSociety();
+  delete project.population; // the pictures are of the sky, and of moonlight on the houses
   const minute = instant.hour * 60 + instant.minute;
   project.liveSession = { ...project.liveSession, speed: 1, startMinute: minute };
   project.liveWeather = { mode: "climate", preset: "temperate", day: weatherDayOffset(instant) };

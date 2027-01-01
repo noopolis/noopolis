@@ -162,6 +162,9 @@ for (const file of files) {
       assert.equal(testJob.strategy?.["fail-fast"], false);
       assert.equal(testJob.strategy?.["max-parallel"], 8);
       assert.ok(Array.isArray(testJob.strategy?.matrix?.shard) && testJob.strategy.matrix.shard.length >= 4);
+      const parts = testJob.strategy.matrix.shard.length;
+      assert.deepEqual(testJob.strategy.matrix.shard, Array.from({ length: parts }, (_, i) => `${i + 1}/${parts}`));
+      assert.ok(summaryJob.steps?.some((step) => step.env?.EXPECTED_SHARDS === String(parts)), "the summary waits for every part");
       const testSteps = testJob.steps ?? [];
       const ffmpegCacheIndex = testSteps.findIndex(s => s.uses?.startsWith("actions/cache@"));
       const ffmpegIndex = testSteps.findIndex(s => s.name === "Ensure FFmpeg is installed");
