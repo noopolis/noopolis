@@ -83,6 +83,7 @@ export * from "./body-gait.ts";
 export { animalStep, catTune } from "./animal-stride.ts";
 export * from "./body-idle.ts";
 export * from "./body-idle-pose.ts";
+export { swing } from "./idle-signals.ts";
 export * from "./body-skeleton.ts";
 export * from "./body-pose.ts";
 export * from "./person-rig-targets.ts";

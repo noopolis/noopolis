@@ -21,4 +21,5 @@ export * from "./world-contract.ts";
 export * from "./world-debug.ts";
 export * from "./world-engine.ts";
 export * from "./frame-budget.ts";
+export { clearRetryPause, nextRetryAt, nowMs, onRetryWake } from "./retry-pause.ts";
 export * from "./zoom-detail.ts";

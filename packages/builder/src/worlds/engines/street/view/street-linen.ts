@@ -4,6 +4,7 @@ import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
 import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
+import { seatShift, type SeatProgress } from "./street-seat-shift.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -20,10 +21,24 @@ function wake(schedule: Schedule, home: string, id: string): number {
   return lo;
 }
 
+export function sleepPartners(project: Pick<Society, "people" | "relations">): ReadonlyMap<string, string> {
+  const partners = new Map<string, string>();
+  const adults = new Set(project.people.filter(p => p.householdRole !== "child" &&
+    p.age !== undefined && p.age >= 18).map(p => p.id));
+  for (const { type, from, to } of project.relations) {
+    if (type !== "Is partnered with" || !adults.has(from) || !adults.has(to)) continue;
+    partners.set(from, to);
+    partners.set(to, from);
+  }
+  return partners;
+}
+
 export function streetLinen(project: Society, schedule: Schedule) {
   const modern = modernHome(project);
   const lockdown = coupleFlat(project);
   const homes = new Map<string, string>();
+  const partners = sleepPartners(project);
+  const seats: SeatProgress = new Map();
   let near = false;
   let previous: readonly PlacedBed[] | undefined, previousDay = -1, seed: string | undefined;
   let plans: LinenPlan[] = [];
@@ -82,6 +97,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
       return state;
     });
     cut.flat = { beds: states, fixtures, near, preload, lockdown, ...(residents && { residents: true }), floor: cut.inside, eye: camera.perspective?.eye };
+    if (near) cut.flat.night = { minute: day * 1440 + minute, seed: project.worldFiles?.Simfile ? seed! : "home", partners };
     if ((lockdown || residents) && near) {
       const night = new Set<string>();
       for (const [id, home] of homes) if (minute < wake(schedule, home, id) + 6) night.add(id);
@@ -127,7 +143,8 @@ export function streetLinen(project: Society, schedule: Schedule) {
     },
     // The street pose can predate the first view of this floor. A seek into a
     // chore must use the same standing anchor as the walk to the mattress.
-    place(pose: StreetPose, minute?: number): StreetPose {
+    place(pose: StreetPose, frame?: NormalizedLiveFrame | null): StreetPose {
+      const minute = frame?.daylight?.minute ?? frame?.localMinute;
       const home = homes.get(pose.id);
       if (!home || minute === undefined) return pose;
       let spot: HouseRoutineSpot | undefined;
@@ -137,7 +154,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
         if (before?.posture === "seated" && Math.hypot(pose.at[0]! - before.at[0], pose.at[2]! - before.at[2]) < .24 * before.scale)
           spot = before;
       }
-      if (!spot) return pose;
+      if (!spot) return lockdown ? seatShift(pose, m => houseSpot(home, pose.id, m), frame, seats) : pose;
       const placed: StreetPose = { ...pose, ...spot, moving: false, seated: false };
       if (spot.rest?.act === "linen") delete placed["activity"];
     delete placed.sit;

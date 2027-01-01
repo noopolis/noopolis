@@ -1,4 +1,5 @@
 import { BufferAttribute, Matrix4, Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
+import { headShade, headShadeChunk } from "./head-shade.ts";
 import { indoorChunk, lodFadeChunk } from "./shader-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { homeLight } from "./flat-light.ts";
@@ -6,6 +7,7 @@ import { lidDeclare, lidFragment, lidVertex, measureLids, toneDeclare } from "./
 import { nightFragment, nightVertex } from "./flat-night.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { ResidentMetrics } from "./library/near.ts";
+import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 export interface ApparelStyle {
@@ -48,12 +50,16 @@ function paintHands(mesh: Mesh, tall: boolean, material: RawShaderMaterial): voi
   g.setAttribute("foam", new BufferAttribute(mask, 1, true));
 }
 
+// Sleep shirts: his and hers.
+const shirts = ["vec3(.109,.192,.237)", "vec3(.395,.252,.218)"] as const;
+
 // This body belongs to a resident. Only its two private materials receive the indoor wardrobe.
 // Dress the legs down to the ankles and soften the shoes to socks while the resident is in bed.
-export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }, style?: ApparelStyle, face = style?.metrics): void {
+// `own`: clothes made for this resident (flat-body.ts) have their day colours in the picture and tell trousers from sweater themselves.
+export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }, style?: ApparelStyle, face = style?.metrics, own = false, air = { value: 0 }): void {
   const m = style?.metrics, ratio = m?.ratio ?? 1;
   const hipY = num((tall ? .94 : .87) * ratio), ankleX = num(m?.ankleX ?? (tall ? .195 : .168));
-  const shirtCloth = style ? vec3(style.shirt) : (tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)");
+  const shirtCloth = style ? vec3(style.shirt) : shirts[tall ? 0 : 1];
   const pantCloth = style ? vec3(style.pant) : (tall ? "vec3(.113,.148,.22)" : "vec3(.29,.215,.287)");
   const hatVert = m?.hatted
     ? `if(inBed>.5 && j.x==54 && p.y>${num(m.eyeY + .026)}){
@@ -77,13 +83,13 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
   }`
     : "";
   const sockCond = style ? "if(inBed>.5 && (j.x==61 || j.x==64)){" : "if(j.x==61 || j.x==64){";
-  const awakeLower = style ? "" : `else if(local.y>.126){
+  const awakeLower = style || own ? "" : `else if(local.y>.126){
       vec3 thread=${tall ? "vec3(.045,.058,.094)" : "vec3(.135,.124,.116)"};
       float waist=smoothstep(.761,.853,local.y);
       c=mix(thread*(.7+dot(c,vec3(.36))*.65),c,.18*(1.-waist));
     }`;
   const lowerCond = style ? "if(inBed>.5){" : "if(inBed>.5 || local.y<.125){";
-  const maraJeans = style || tall ? "" : `if(inBed<.5 && local.y>.78 && local.y<.948 && abs(local.x)<.241 && c.b>c.r*1.12 && vKind==0){
+  const maraJeans = style || own || tall ? "" : `if(inBed<.5 && local.y>.78 && local.y<.948 && abs(local.x)<.241 && c.b>c.r*1.12 && vKind==0){
     c=vec3(.135,.124,.116)*(.7+dot(c,vec3(.24)));
   }`;
   const julianStubble = style || !tall ? "" : `if(vKind==0 && skin>.3 && local.z>.03 && local.y>1.481 && local.y<1.6){
@@ -102,10 +108,16 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     material.uniforms["inBed"] = sleeping;
     material.uniforms["eyelids"] = eyelids;
     material.uniforms["lather"] = foam;
-    material.vertexShader = material.vertexShader.replace("void main(){", `in float foam; out vec4 garment; out float palmArea; uniform float inBed;\n${shut ? lidVertex(shut) : ""}void main(){`)
+    material.uniforms["air"] = air;
+    Object.assign(material.uniforms, headShade);
+    material.vertexShader = material.vertexShader.replace("void main(){", `in float foam; out vec4 garment; out float palmArea; uniform float inBed; uniform float air;\n${shut ? lidVertex(shut) : ""}void main(){`)
       .replace("ivec4 j=bones();", `ivec4 j=bones();
+        // The ribs widen with the breath, most at the front.
+        if(air>0.) p+=vec3(sign(p.x)*.0022*smoothstep(.04,.13,abs(p.x)),0.,.0055*smoothstep(-.02,.1,p.z))*air*smoothstep(${tall ? "1.06,1.24" : "1.,1.17"},p.y)*(1.-smoothstep(${tall ? "1.36,1.46" : "1.29,1.39"},p.y))*(1.-smoothstep(.17,.21,abs(p.x)));
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
+        ${own ? `// Soft cloth lies a little flatter under the duvet, but not at the wrists and the bare neck.
+        if(inBed>.5) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
         ${sockCond}
@@ -121,7 +133,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     // adjacent plaster, even when the missing wall faces the rising sun.
     const home = !!material.uniforms["homeField"];
     material.fragmentShader = material.fragmentShader
-      .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + (home ? homeLight : "") + "void main(){ if(lodHidden()) discard;")
+      .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + headShadeChunk + (home ? homeLight : "") + "void main(){ if(lodHidden()) discard;")
       .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\n" + (shut ? lidDeclare(shut) + toneDeclare(shut) : "") + "\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
 ${shut ? lidFragment(shut) : ""}
@@ -136,21 +148,58 @@ ${shut ? lidFragment(shut) : ""}
     float film=.54+.35*bubbles;
     c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
   }
+  ${own ? `// In bed the sweater is a sleep shirt. Keep the skin tone at the neck.${tall ? "" : `
+  if(inBed>.5 && vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard; // nobody sleeps in pearls`}
+  if(inBed>.5 && vKind!=3 && w.z<.5 && local.y>.5){
+    float knit=.017*cos(321.*local.x+local.y*13.)*(1.-smoothstep(.002,.009,fwidth(local.x)));
+    c=mix(${shirtCloth}*(1.+knit)*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity),c,smoothstep(.15,.5,skin));${tall ? "" : `
+    // Replace the shadow of the pearls with the surrounding skin tone.
+    if(skin>.3 && abs(local.x)<.12 && local.y>1.2 && local.y<1.43) c=mix(vec3(.5,.3,.18),c,smoothstep(.15,.52,c.r))*vec3(1.12,1.22,1.4);`}
+  }` : ""}
   ${shut && face ? nightFragment(face, shirtCloth) : ""}
   ${maraJeans}
-  if(garment.w>.5 && vKind==0){
+  if(${own ? "(inBed>.5 && w.z>.5 || garment.w>.5 && local.y<.125)" : "garment.w>.5"} && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
     ${lowerCond}
       float stripe=sin(local.x*410.)*sin(local.z*380.);
       vec3 cotton=${pantCloth};
-      c=mix(cotton*(1.+stripe*.085),vec3(.54,.51,.46)*knit,1.-smoothstep(.119,.125,local.y));
+      c=mix(${own ? "inBed<.5 ? c : " : ""}cotton*(1.+stripe*.085),vec3(.54,.51,.46)*knit,1.-smoothstep(.119,.125,local.y));
     }${awakeLower}
   }
   ${julianStubble}
   fragColor=vec4(cityLight`)
       .replace(/cityLight\(toScreen\(c\),N,vRoom[^)]*\)/, home
-        ? "skyTint(toScreen(c)*(homeLightAt(skyWorld,N)*.89+vec3(.14,.129,.125)))"
-        : "skyTint(toScreen(c)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
+        ? "skyTint(toScreen(c)*headShadow(skyWorld,N)*(homeLightAt(skyWorld,N)*.89+vec3(.14,.129,.125)))"
+        : "skyTint(toScreen(c)*headShadow(skyWorld,N)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
+  }
+}
+
+// Bare hands take the light as the face does (heads/light.ts): a lighter and a darker side, and a little shine of the skin.
+const handLight = (light: "homeLightAt" | "roomLight"): string => `vec3 handLight(vec3 P,vec3 N,float bare){
+  vec3 light=${light}(P,N);
+  if(bare<=0.) return light;
+  vec3 V=normalize(skyEye.xyz-P);
+  float shine=skyEye.w>.5 ? .14*pow(max(dot(N,normalize(V+headLamp)),0.),14.) : 0.;
+  return light*(1.+bare*shine)+bare*.3*(light-${light}(P,-N));
+}
+void main(){`;
+/** The head, the hair and the bare neck above `cut` (metres) leave dot by dot as `gone` goes to 1: a real head takes their place (heads/).
+ *  In bed the stiff collar above `collar` goes too: it would stand in the air beside a turned head. */
+export function giveWay(mesh: Mesh, gone: { value: number }, cut: number, collar = 9, ownHands = false, tall = false): void {
+  for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    if (!(material instanceof RawShaderMaterial)) continue;
+    material.uniforms["gone"] = gone;
+    const light = material.uniforms["homeField"] ? "homeLightAt" : "roomLight";
+    material.vertexShader = material.vertexShader.replace("void main(){", "out float headShare;\nvoid main(){")
+      .replace("palmArea=(j.x", "headShare=0.; for(int i=0;i<4;i++) { if(j[i]>=54 && j[i]<=58) headShare+=weights[i]; else if(j[i]>=10 && j[i]<30 || j[i]>=34 && j[i]<54) headShare-=weights[i]; }\n        palmArea=(j.x");
+    material.fragmentShader = material.fragmentShader.replace("void main(){", "in float headShare; uniform float gone; float bare=0.;\n" + handLight(light))
+      .replace(`${light}(skyWorld,N)`, "handLight(skyWorld,N,bare)")
+      .replace("  vec3 local=garment.xyz;", `  vec3 local=garment.xyz;
+  float dots=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  if(gone>dots && (headShare>.5 || (skin>.3 ? local.y>${cut.toFixed(3)}+.01*(dots-.5) : w.x>.5))) discard;
+  if(inBed*gone>.5 && skin<.3 && local.y>${collar.toFixed(3)}) discard;
+  if(skin>.3) bare=gone*clamp(-headShare*2.-.6,0.,1.);
+  c*=mix(vec3(1.),${ownHands ? tall ? "vec3(1.,.96,1.)" : "vec3(.97,.87,.94)" : "vec3(.78)"},bare); // match the hands to the face`);
   }
 }
 
@@ -166,15 +215,31 @@ function roundFrames(material: RawShaderMaterial) {
   return p.mesh(material);
 }
 
+/** Where the rims of glasses made to measure sit on the body at rest: half their distance, height, depth, radius. Their shadow on the face reads it too. */
+export const fittedRims = [.0312, 1.5455, .1015, .0222] as const;
+
+// The same pair for a real head: smaller rims close to the face. Each arm is one curve from the rim round the hinge to behind the ear.
+function fittedFrames(material: RawShaderMaterial) {
+  const p = new Pieces(), walnut = 0x472e28, [x, y, z, r] = fittedRims;
+  for (const side of [-1, 1]) {
+    p.ring(walnut, side * x, y, z, r, .00135, 0);
+    p.wire(walnut, [[.0502, 1.5564, .1012], [.0572, 1.5563, .1008], [.0632, 1.5557, .0982], [.0668, 1.5552, .092], [.0694, 1.5549, .076], [.0732, 1.5546, .046], [.0765, 1.5542, .018],
+      [.0778, 1.5528, -.002], [.077, 1.5475, -.0155], [.0752, 1.539, -.0245]].map(([a, b, c]) => [side * a!, b!, c!]), .00145);
+  }
+  p.wire(walnut, [[-.0098, 1.5508, .1022], [-.005, 1.5533, .1036], [0, 1.5541, .1041], [.005, 1.5533, .1036], [.0098, 1.5508, .1022]], .00135);
+  return p.mesh(material);
+}
+
 export class Spectacles {
   private frame?: Mesh;
+  private fitted?: Mesh;
   private matrix = new Matrix4();
   private turn = new Quaternion();
   private shift = new Vector3();
   private scale = new Vector3(1, 1, 1);
 
-  show(list: Object3D[], material: RawShaderMaterial, item: Pick<TrafficItem, "at" | "turn">, data: Int16Array, size: number): void {
-    const frame = this.frame ??= roundFrames(material), head = 54 * 8;
+  show(list: Object3D[], material: RawShaderMaterial, item: Pick<TrafficItem, "at" | "turn">, data: Int16Array, size: number, real = false): void {
+    const frame = real ? this.fitted ??= fittedFrames(material) : this.frame ??= roundFrames(material), head = 54 * 8;
     frame.material = material;
     this.turn.fromArray(data, head).normalize();
     this.shift.fromArray(data, head + 4).multiplyScalar(4 / 32767);
@@ -183,5 +248,25 @@ export class Spectacles {
     frame.matrixWorld.multiply(this.matrix.compose(this.shift, this.turn, this.scale));
     list.push(frame);
   }
-  dispose(): void { this.frame?.geometry.dispose(); }
+  dispose(): void { this.frame?.geometry.dispose(); this.fitted?.geometry.dispose(); }
 }
+
+// Calm cotton night T-shirt and pyjama trouser pairs (linear RGB).
+const nightwear: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] = [
+  [[.14, .21, .27], [.10, .14, .20]],
+  [[.34, .24, .22], [.22, .17, .20]],
+  [[.19, .26, .23], [.13, .17, .17]],
+  [[.28, .25, .21], [.17, .16, .15]],
+  [[.22, .20, .28], [.14, .14, .20]],
+  [[.32, .29, .25], [.16, .19, .23]],
+];
+const nightPair = (id: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return nightwear[(h >>> 0) % nightwear.length]!;
+};
+export const nightStyle = (home: HomeResident | undefined, metrics: ResidentMetrics | undefined): ApparelStyle | undefined => {
+  if (!home || !metrics) return;
+  const [shirt, pant] = nightPair(home.id);
+  return { metrics, hair: home.hair, shirt, pant };
+};

@@ -79,7 +79,7 @@ test("the keeper turns to the basket after lifting the linen and returns to a di
   assert.ok(drop.pose!.every(Number.isFinite));
 });
 
-test("fingers bend at successive joints on the handle and loosen under running water", () => {
+test("fingers bend at successive joints on the handle, loosen under running water and hang half closed when empty", () => {
   const character = atCounter(actor, f("cooker-60"), cooking(9)).character!;
   const pose = (grip: "cook" | "wash" | undefined) => {
     const data = new Int16Array(67 * 8);
@@ -89,7 +89,12 @@ test("fingers bend at successive joints on the handle and loosen under running w
   const open = pose(undefined), cookingHand = pose("cook"), wash = pose("wash");
   for (const i of [12, 16, 20, 24, 36, 40, 44, 48]) {
     const segment = (pose: Int16Array, j = i) => pose.slice(j * 8, j * 8 + 4);
-    assert.deepEqual(segment(open), segment(open, i + 1));
+    const [empty, closed] = [open, cookingHand].map(pose => {
+      const [a, b] = [segment(pose), segment(pose, i + 1)].map(q => new Quaternion().fromArray([...q]).normalize());
+      return a!.angleTo(b!);
+    });
+    assert.ok(empty! > .12 && empty! < .35, "empty hand bends " + empty);
+    assert.ok(closed! > 2 * empty!, "hand on the handle bends " + closed);
     assert.notDeepEqual(segment(cookingHand), segment(cookingHand, i + 1));
     assert.notDeepEqual(segment(cookingHand), segment(wash));
   }

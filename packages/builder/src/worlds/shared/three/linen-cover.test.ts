@@ -1,3 +1,4 @@
+import { residentContacts } from "./sleep-contact-test-support.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RawShaderMaterial, SkinnedMesh, Vector3, type Mesh, type Object3D } from "three";
@@ -361,4 +362,24 @@ test("other modern sleepers (3-berth family, GLB adults and child, procedural do
       }
     }
   } finally { setRenderLook("current"); }
+}, 30000);
+
+test("the finished cover clears the weighted resident vertices at rest and in a turn", async () => {
+  const pose = await residentContacts(), metre = .709;
+  for (const name of ["side", "curled", "reaching", "back", "raised", "stomach", "spoon", "shoulder", "facing", "backs"] as const) {
+    for (const [phase, delta] of [[1, -.12], [1, .12], [.4, .12], [.55, -.12], [.9, -.12]] as const) {
+      const { people, readers } = pose(berths, metre, name, phase, delta);
+      const surface = sheetSurface(linenAt(plan, 180), people, metre, 0, true);
+      let maximum = 0, count = 0;
+      for (const read of readers) read((x, y, z) => {
+        if (z < surface.hemAt(x) + .01) return;
+        const top = surface.heightAt(x, z);
+        assert.ok(top !== undefined, "missing fabric over a covered limb");
+        maximum = Math.max(maximum, (y - top) / metre);
+        count++;
+      });
+      assert.ok(count > 1000);
+      assert.ok(maximum < (phase === 1 ? .005 : .015), name + " at " + phase + " overlaps by " + maximum);
+    }
+  }
 }, 30000);

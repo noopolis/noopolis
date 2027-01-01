@@ -1,50 +1,60 @@
 import type { BodyTraffic } from "./body-parts.ts";
-import { DataTexture, NearestFilter, Quaternion, Vector3, Vector4, RGBAIntegerFormat, ShortType, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
-import { loadResidentBody } from "./library/index.ts";
+import { DataTexture, NearestFilter, Quaternion, RGBAIntegerFormat, ShortType, Vector3, Vector4, type Camera, type IUniform, type Object3D, type RawShaderMaterial, type Scene, type WebGLRenderer } from "three";
+import { loadResidentBody, type NearResident } from "./library/index.ts";
+import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
-import { clothes, Spectacles, type ApparelStyle } from "./flat-apparel.ts";
+import { residentClothes } from "./flat-body.ts";
+import { clothes, fittedRims, giveWay, nightStyle, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
 import { mattressTop } from "./flat-furniture.ts";
+import { Attention, between, breathAt, heavyLids } from "./flat-life.ts";
 import { HeldProps, placeProp, propFrame } from "./flat-props.ts";
 import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";
+import type { RealHeads, Wearer } from "./heads/index.ts";
+import { phoneTier } from "./quality.ts";
 import type { TrafficItem } from "./scene-input.ts";
-import { smooth } from "../../core/index.ts";
-import type { BedMotion, OpenFlat } from "../layout/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, smooth } from "../../core/index.ts";
+import { begin, PATIENCE_MS } from "./flat-patience.ts";
+import { notifyLibrary } from "./library/frame.ts";
+import { pillowOutline } from "./sleep-joints.ts";
+import type { SleeperMotion } from "./sleep-poses.ts";
+import { linenFrame, type OpenFlat, type Triple } from "../layout/index.ts";
 
-interface Build { file: string; tall: boolean; day: number; night: number; home?: HomeResident }
+interface Build {
+  file: string; tall: boolean; day: number; night: number; home?: HomeResident;
+  /** The bare skin above this height (metres) belongs to a real head. Without it the whole body stays. */
+  neck?: number;
+  /** The top of what stays of a stiff collar in bed. */
+  collar?: number;
+}
 // Bind to the assigned character, never a person's display name or their order on the floor.
 const wardrobe = new Map<string, Build>([
-  ["almagro/mara", { file: "jumper-white", tall: false, day: 0x427aa4, night: 0x857186 }],
-  ["almagro/julian", { file: "jumper-beige", tall: true, day: 0x8d8174, night: 0x968577 }],
+  ["almagro/mara", { file: "jumper-white", tall: false, day: 0x427aa4, night: 0x857186, neck: 1.39, collar: 1.425 }],
+  ["almagro/julian", { file: "jumper-beige", tall: true, day: 0x8d8174, night: 0x968577, neck: 1.35 }],
 ]);
-// Calm cotton night T-shirt and pyjama trouser pairs (linear RGB).
-const nightwear: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] = [
-  [[.14, .21, .27], [.10, .14, .20]],
-  [[.34, .24, .22], [.22, .17, .20]],
-  [[.19, .26, .23], [.13, .17, .17]],
-  [[.28, .25, .21], [.17, .16, .15]],
-  [[.22, .20, .28], [.14, .14, .20]],
-  [[.32, .29, .25], [.16, .19, .23]],
-];
-const nightPair = (id: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return nightwear[(h >>> 0) % nightwear.length]!;
-};
 export const isFlatResident = (character?: string): boolean =>
   !!character && (wardrobe.has(character) || character.startsWith("library:"));
 const still = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
 const natural = 0x808080;
+/** A skin tone (1 as made) in the numbers of the library's inks. */
+const inkOf = (tone: Vector3): number => tone.toArray().reduce((ink, t, i) => ink | Math.min(255, Math.round(128 * Math.sqrt(t))) << 8 * i, 0);
 
+type Worn = NearResident & { metrics?: ResidentMetrics };
 class Resident {
+  private outline?: ReturnType<typeof pillowOutline>;
   private readonly data = new Int16Array(67 * 8);
   private readonly motion = new DataTexture(this.data, 134, 1, RGBAIntegerFormat, ShortType);
-  private body: Awaited<ReturnType<typeof loadResidentBody>>;
+  private body: Worn | undefined;
+  /** Whether they may wear their own clothes, which have no head: only with a real head. */
+  readonly headed: boolean;
+  private dressed = false;
   private gone = false;
   private warmState: "loading" | "loaded" | "compiling" | "compiled" | "primed" = "loading";
   private readonly canCompile: boolean;
   private readonly foam = { value: 0 };
   private readonly eyelids = { value: 0 };
+  private readonly air = { value: 0 };
+  private readonly attention = new Attention();
   private readonly sleeping = { value: 0 };
   readonly feet = [new Vector4(), new Vector4()];
   private readonly sole = new Vector3();
@@ -53,56 +63,106 @@ class Resident {
   private size = 0;
   private readonly props = new HeldProps();
   private held?: { item: TrafficItem; draw: ResidentDraw; floor: number };
-  private readonly requested = performance.now();
   failed = false;
+  /** From when on they may be asked for again. */
+  again?: number;
+  /** A later try: the page does not paint on for it, it goes on by the news of its own steps. */
+  private later: boolean;
+  private readonly pause: string | undefined;
+  private left = PATIENCE_MS;
+  private limit?: { timer: ReturnType<typeof setTimeout>; since: number };
   private wearing: TrafficItem | undefined;
+  private readonly headless = { value: 0 };
+  private readonly tone = new Vector3(1, 1, 1);
+  /** What a real head needs to know of the body it sits on. */
+  wearer: Wearer | undefined;
   readonly build: Build;
 
-  constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer, joints?: readonly string[]) {
-    this.build = build;
+  constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer, headed: boolean, joints?: readonly string[], pause?: string, later = false) {
+    this.headed = headed; this.build = build; this.pause = pause; this.later = later;
     this.canCompile = typeof renderer.compileAsync === "function";
     this.motion.minFilter = this.motion.magFilter = NearestFilter;
     this.motion.internalFormat = "RGBA16I";
+    this.motion.needsUpdate = true; // on the card before the first warming draw, which reads whole numbers
     const own = { ...uniforms, ...(uniforms["viewEye"] ? {} : uniforms["skyEye"] ? { viewEye: uniforms["skyEye"] } : {}), motionMap: { value: this.motion }, strandPixel: { value: .001 } };
-    const req = build.home
+    const library = (): Promise<Worn | undefined> => build.home
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);
-    void req.then(body => {
-      if (this.gone) body?.dispose();
-      else if (body) {
-        let style: ApparelStyle | undefined;
-        if (build.home && body.metrics) {
-          const [shirt, pant] = nightPair(build.home.id);
-          style = { metrics: body.metrics, hair: build.home.hair, shirt, pant };
-        }
-        clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids, style, body.metrics);
-        this.body = body;
-        this.warmState = this.canCompile ? "loaded" : "primed";
-      } else this.failed = true;
-    }, () => { this.failed = true; });
+    const start = !headed ? library : async (): Promise<Worn | undefined> => {
+      const made = await residentClothes(build.file, own, phoneTier()).catch(() => undefined);
+      this.dressed = !!made;
+      return made ?? library();
+    };
+    void this.load(() => begin(renderer, build.file, start, (work) => work.then((body) => body?.over))).catch(() => { this.fail(); });
+  }
+
+  private async load(start: () => Promise<Worn | undefined>): Promise<void> {
+    this.wait();
+    const { build } = this, body = await start();
+    if (this.gone || this.failed) { body?.dispose(); return; }
+    if (!body) { this.fail(); return; }
+    // From here on it is given back by `fail` or `dispose`, whatever happens to it.
+    this.body = body;
+    clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids, nightStyle(build.home, body.metrics), body.metrics, this.dressed, this.air);
+    if (build.neck) giveWay(body.rows.mesh, this.headless, build.neck, build.collar, this.dressed, build.tall);
+    this.warmState = this.canCompile ? "loaded" : "primed";
+    const came = await body.settled;
+    if (this.gone || this.failed) return;
+    if (came === false) { this.fail(); return; }
+    this.came();
+    notifyLibrary();
+  }
+
+  private wait(): void { this.limit = { timer: setTimeout(() => { this.fail(); }, Math.max(0, this.left)), since: nowMs() }; }
+  private came(): void {
+    if (!this.limit) return;
+    clearTimeout(this.limit.timer); this.left -= nowMs() - this.limit.since;
+    delete this.limit;
+  }
+
+  /** The one bad end of a try: all of it is given back, and the pause begins. */
+  private fail(): void {
+    if (this.gone || this.failed) return;
+    this.came(); this.failed = true;
+    this.release();
+    if (this.pause) this.again = nextRetryAt(this.pause);
+    notifyLibrary();
+  }
+  private release(): void { const { body } = this; this.body = undefined; body?.dispose(); }
+
+  /** Nobody paints on for them. */
+  get quiet(): boolean { return this.failed || this.later; }
+  /** What the next painted frame does for them. */
+  get next(): "wait" | "work" | "done" {
+    if (this.failed || this.warmState === "primed") return "done";
+    return this.body?.ready() && this.warmState !== "compiling" ? "work" : "wait";
   }
 
   ready(): boolean {
-    if (this.body?.ready() && this.warmState === "primed") return true;
-    if (!this.body && performance.now() - this.requested > 15000) this.failed = true;
-    return false;
+    if (!this.body?.ready() || this.warmState !== "primed") return false;
+    if (this.later) { this.later = false; clearRetryPause(this.pause); }
+    return true;
   }
 
-  warmStep(renderer: WebGLRenderer, camera: Camera, probe: Scene): "wait" | "work" | "done" {
-    if (this.failed) return "done";
-    if (this.warmState === "primed") return "done";
-    if (!this.body?.ready()) return "wait";
-    if (this.warmState === "compiling") return "wait";
+  /** Whether a step was taken. */
+  warmStep(renderer: WebGLRenderer, camera: Camera, probe: Scene): boolean {
+    if (this.next !== "work" || !this.body) return false;
     if (this.warmState === "loaded") {
       this.warmState = "compiling";
       probe.children = [this.body.rows.mesh];
       let p: Promise<unknown>;
-      try { p = renderer.compileAsync(probe, camera); } finally { probe.children = []; }
-      void p.then(() => { if (!this.gone) this.warmState = "compiled"; }, () => { if (!this.gone) this.warmState = "compiled"; });
-      return "work";
+      try { p = begin(renderer, this.build.file + "/program", () => renderer.compileAsync(probe, camera)); } catch { this.fail(); return false; } finally { probe.children = []; }
+      this.wait();
+      void p.then(() => {
+        if (this.gone || this.failed) return;
+        this.came(); this.warmState = "compiled";
+        notifyLibrary();
+      }, () => { this.fail(); });
+      return true;
     }
     const { rows } = this.body;
     const saved = rows.count;
+    let drawn = false;
     rows.begin();
     rows.add({ id: "", act: "stand", room: 1, stride: 0, x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: .001 },
       { inks: [natural, natural, natural, natural] }, 1, still, still, 0, 0, 0);
@@ -110,25 +170,35 @@ class Resident {
     probe.children = [rows.mesh];
     try {
       primeRoom(renderer, camera, probe, rows.mesh);
-    } finally {
+      drawn = true;
+    } catch { /* A try that failed, like the others. */ } finally {
       probe.children = [];
       rows.begin();
       rows.geometry.instanceCount = saved;
     }
-    this.warmState = "primed";
-    return "work";
+    if (drawn) this.warmState = "primed"; else this.fail();
+    return drawn;
+  }
+
+  /** Turns the head to the other one while one of the two speaks. */
+  listen(draw: ResidentDraw, other: Resident | undefined, seconds: number, voices: boolean): void {
+    const amount = this.attention.at(draw.id, seconds, voices, !!draw.held), one = this.wearer, two = other?.wearer;
+    if (amount && one && two && !draw.sleep) draw.heed = { toward: between(one, two), amount };
   }
 
   show(item: TrafficItem, draw: ResidentDraw, sleeping: boolean, seconds: number, floor: number): Object3D | undefined {
     if (!this.ready()) return;
+    this.air.value = draw.air = draw.sleep || this.build.home ? 0 : breathAt(seconds, draw.id);
     const { at, turn, scale } = item, home = this.build.home, metrics = home ? this.body!.metrics : undefined;
-    if (draw.prop) this.held = { item, draw, floor };
+    // On the way into the deep sofa the hands are still empty.
+    if (draw.prop && (!draw.lounge || (draw.surfaces?.settled ?? 1) === 1)) this.held = { item, draw, floor };
     else delete this.held;
     this.wearing = !home && !this.build.tall && !sleeping ? item : undefined;
     this.sleeping.value = Number(sleeping);
     this.eyelids.value = Number(draw.blink);
     const wash = seconds % 18;
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
+    if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
     this.size = scale * poseResident(this.data, draw, this.build.tall, metrics, home?.choice.size);
     const ankle = metrics?.ankleX ?? (this.build.tall ? .195 : .168);
     // Take the centre of each sole through the same packed ankle pose as the mesh.
@@ -147,11 +217,13 @@ class Resident {
     const { rows } = this.body!;
     rows.begin();
     const inks = home ? home.choice.inks
-      : [natural, natural, sleeping ? this.build.night : this.build.day, sleeping ? 0x7d7575 : natural] as const;
+      : [this.dressed ? natural : inkOf(this.tone), natural, sleeping ? this.build.night : this.build.day, sleeping ? 0x7d7575 : natural] as const;
     rows.add({ id: draw.id, act: "stand", room: 1, stride: 0, x: at[0]!, y: at[1]!, z: at[2]!,
       ahead: turn[0]!, across: turn[1]!, unit: this.size },
-    { inks }, 1, still, still, 0, 0, 0);
+      { inks }, 1, still, still, 0, 0, 0);
     rows.send();
+    this.wearer = { id: draw.id, character: draw.character, data: this.data, at, ahead: turn[0]!, across: turn[1]!, size: this.size,
+      blink: draw.blink && !draw.sleep, lids: draw.sleep ? heavyLids(draw.sleep.exit) : 0, asleep: !!draw.sleep && draw.blink, sees: draw.sees, heed: draw.heed?.amount ?? 0, busy: !!draw.grip || !!draw.targets?.palms, talk: draw.talk, rims: this.wearing && fittedRims, gone: this.headless, tone: this.tone };
     return rows.mesh;
   }
 
@@ -161,16 +233,24 @@ class Resident {
       const prop = draw.prop!, unit = item.scale * draw.metre!;
       const seat = prop === "book" ? mattressTop : .42;
       const mesh = this.props.get(prop, material);
-      placeProp(mesh, item, unit, floor, propFrame(prop, draw.time, seat));
+      placeProp(mesh, item, unit, floor, propFrame(prop, draw.time, seat, draw.lounge));
       list.push(mesh);
     }
-    if (this.wearing) this.glasses.show(list, material, this.wearing, this.data, this.size);
+    if (this.wearing) this.glasses.show(list, material, this.wearing, this.data, this.size, this.headless.value > .5);
   }
 
-  dispose(): void { this.props.dispose(); this.glasses.dispose(); this.gone = true; this.motion.dispose(); this.body?.dispose(); }
+  /** `forget`: nobody asks for them again, so their pause ends too. */
+  dispose(forget = true): void {
+    this.came(); this.gone = true;
+    if (forget && this.pause) clearRetryPause(this.pause);
+    this.props.dispose(); this.glasses.dispose(); this.motion.dispose(); this.release();
+  }
 }
 
+let rooms = 0;
 export class FlatPeople {
+  /** The pauses of this room alone: never those of another canvas with the same person or file. */
+  private readonly pause = `home:${++rooms}:`;
   private readonly worn = new Map<string, Resident>();
   private readonly shown = new Map<string, { body: Object3D; resident: Resident }>();
   private wanted = new Set<string>();
@@ -180,9 +260,25 @@ export class FlatPeople {
     for (const id of roster?.keys() ?? []) this.wanted.add("library:" + id);
   }
 
+  private heads: RealHeads | undefined;
+  private askedHeads: "no" | "asked" | "failed" = "no";
+  private seconds = 0;
+  /** Counts how often the heads were let go: what arrives for an older visit is not taken. */
+  private dropped = 0;
+
   load(material: RawShaderMaterial, renderer: WebGLRenderer): void {
-    for (const [key, build] of wardrobe) if (!this.worn.has(key))
-      this.worn.set(key, new Resident(build, material.uniforms, renderer));
+    for (const [key, build] of wardrobe) {
+      const old = this.worn.get(key), headed = this.askedHeads !== "failed" && !this.heads?.failed(key);
+      const same = old?.build === build && old.headed === headed;
+      if (old && same && (old.again === undefined || nowMs() < old.again)) continue;
+      old?.dispose(!same);
+      this.worn.set(key, new Resident(build, material.uniforms, renderer, headed, undefined, this.pause + key, same));
+    }
+    if (this.askedHeads !== "no") return;
+    this.askedHeads = "asked";
+    const drop = this.dropped;
+    void import("./heads/index.ts").then(({ RealHeads: Heads }) => { if (drop === this.dropped) (this.heads = new Heads(renderer)).load(wardrobe.keys()); },
+      () => { if (drop === this.dropped) { this.askedHeads = "failed"; notifyLibrary(); } /* The heads of the library stay. */ });
   }
 
   sync(roster: ReadonlyMap<string, HomeResident> | undefined, joints: readonly string[] | undefined,
@@ -191,10 +287,11 @@ export class FlatPeople {
     for (const [id, home] of roster ?? []) {
       const key = "library:" + id;
       const existing = this.worn.get(key);
-      if (existing && existing.build.file === home.choice.person.id) continue;
-      existing?.dispose();
+      const same = existing?.build.file === home.choice.person.id;
+      if (existing && same && (existing.again === undefined || nowMs() < existing.again)) continue;
+      existing?.dispose(!same);
       const build: Build = { file: home.choice.person.id, tall: home.choice.person.sex === "m", day: natural, night: natural, home };
-      this.worn.set(key, new Resident(build, material.uniforms, renderer, joints));
+      this.worn.set(key, new Resident(build, material.uniforms, renderer, false, joints, this.pause + key, same));
     }
     for (const [key, person] of this.worn) {
       if (!key.startsWith("library:") || this.wanted.has(key)) continue;
@@ -204,16 +301,12 @@ export class FlatPeople {
   }
 
   warmStep(renderer: WebGLRenderer, camera: Camera, probe: Scene): boolean {
-    let waiting = false;
-    for (const resident of this.worn.values()) {
-      const state = resident.warmStep(renderer, camera, probe);
-      if (state === "work") return true;
-      if (state === "wait") waiting = true;
-    }
-    return waiting;
+    for (const resident of this.worn.values()) if (resident.warmStep(renderer, camera, probe)) return true;
+    return !!this.heads?.warmStep() || this.next === "wait";
   }
 
   releaseOne(): boolean {
+    if (this.askedHeads !== "no") { this.dropHeads(); return false; }
     const first = this.worn.entries().next();
     if (first.done) return true;
     const [key, person] = first.value;
@@ -224,20 +317,29 @@ export class FlatPeople {
   }
 
   readyFor(flat: OpenFlat): boolean {
-    if (flat.lockdown) return this.worn.size >= wardrobe.size && [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
+    // The room can open with its original figures while detailed faces are on the way.
+    if (flat.lockdown) return [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
     if (!flat.residents) return true;
     return [...this.wanted].every(k => this.worn.get(k)?.ready());
   }
 
   get ready(): boolean {
-    return this.worn.size >= wardrobe.size && [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
+    return (this.askedHeads === "failed" || !!this.heads?.ready) && [...wardrobe.keys()].every(k => this.worn.get(k)?.ready());
   }
 
-  get failed(): boolean { return [...this.worn.values()].some(resident => resident.failed); }
+  /** Somebody failed and did not come back yet: the old bodies stay, and the page may rest. */
+  get failed(): boolean { return [...this.worn.values()].some(resident => resident.quiet); }
+  /** What the next painted frame does for their bodies. The heads ask for their own frames. */
+  get next(): "wait" | "work" | "done" {
+    const all = [...this.worn.values()].map(resident => resident.next);
+    return all.includes("work") ? "work" : all.includes("wait") ? "wait" : "done";
+  }
   showing(id: string): boolean { return this.shown.has(id); }
 
-  update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, BedMotion>, seconds: number, flat: OpenFlat): readonly TrafficItem[] {
-    this.shown.clear();
+  update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, SleeperMotion>, seconds: number, flat: OpenFlat): readonly TrafficItem[] {
+    const before = [...this.shown.values()].map(({ resident }) => resident), voices = items.some(({ character: c }) => !!c?.talk && wardrobe.has(c.character));
+    this.shown.clear(); this.seconds = seconds;
+    if (flat.lockdown && !this.ready) return items;
     return items.filter(item => {
       const draw = item.character;
       if (!((item.roomLight ?? 0) & 4)) return true;
@@ -252,8 +354,17 @@ export class FlatPeople {
       const shift = !resident.build.home && sleep?.cover.offset ? .125 * item.scale * sleep.side * (1 - smooth(.43, .69, sleep.exit)) : 0;
       const bed = flat.beds.find(s => s.plan.berths.some(b => b.id === draw.id))?.plan.keeper ?? flat.beds[0]?.plan.keeper;
       const floor = bed ? bed.at[1] - bed.cover.height : item.at[1]!;
-      const body = resident.show(shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
-        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep || !!flat.pyjamas?.has(draw.id), seconds, floor);
+      const at = shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
+        item.at[1]!, item.at[2]! + shift * item.turn[0]!] as Triple } : item;
+      const dressed: ResidentDraw = sleep ? tuckedIn(draw, sleep) : { ...draw };
+      if (!resident.build.home) resident.listen(dressed, before.find(other => other !== resident), seconds, voices);
+      if (sleep?.night && bed) {
+        const pillow = linenFrame(bed).point(0, 0, .064);
+        const dx = pillow[0] - at.at[0]!, dz = pillow[2] - at.at[2]!;
+        const origin: Triple = [dx * item.turn[1]! - dz * item.turn[0]!, 0, dx * item.turn[0]! + dz * item.turn[1]!];
+        dressed.pillow = origin.map(v => v / item.scale) as Triple;
+      }
+      const body = resident.show(at, dressed, !!sleep || !!flat.pyjamas?.has(draw.id), seconds, floor);
       if (!body) return true;
       this.shown.set(draw.id, { body, resident });
       return false;
@@ -261,6 +372,7 @@ export class FlatPeople {
   }
 
   emit(list: Object3D[], material: RawShaderMaterial): void {
+    const wearers = [...this.shown.values()].flatMap(({ resident }) => resident.wearer ?? []);
     const feet = material.uniforms["homeFeet"]?.value as Vector4[] | undefined;
     let count = 0;
     for (const { body, resident } of this.shown.values()) {
@@ -269,10 +381,14 @@ export class FlatPeople {
       resident.accessories(list, material);
     }
     if (feet) while (count < feet.length) feet[count++]!.set(0, 0, 0, 0);
+    this.heads?.emit(list, wearers, material.uniforms, this.seconds, phoneTier());
   }
+
+  private dropHeads(): void { this.heads?.dispose(); this.heads = undefined; this.askedHeads = "no"; this.dropped++; }
 
   dispose(): void {
     for (const person of this.worn.values()) person.dispose();
+    this.dropHeads();
     this.worn.clear(); this.shown.clear(); this.wanted.clear();
   }
 }

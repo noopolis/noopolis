@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { BufferAttribute, Mesh, RawShaderMaterial, type Object3D } from "three";
-import { clothes, Spectacles } from "./flat-apparel.ts";
+import { clothes, giveWay, Spectacles } from "./flat-apparel.ts";
+import { crowdFragment, crowdVertex } from "./library/shader.ts";
 
 test("sleepwear reads the same bone indices in both solid and hair-edge passes, leaving the crowd alone", () => {
-  const basis = new RawShaderMaterial({ vertexShader: "void main(){ivec4 j=bones();}", fragmentShader: "void main(){  fragColor=vec4(cityLight(toScreen(c),N,vRoom),1.);}" });
+  const basis = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) });
   const a = basis.clone(), b = basis.clone(), actor = new Mesh(undefined, [a, b]), sleeping = { value: 0 };
   const foam = { value: .65 };
   const eyelids = { value: 1 };
@@ -23,6 +24,12 @@ test("sleepwear reads the same bone indices in both solid and hair-edge passes, 
     assert.ok(material.fragmentShader.includes("*417."));
     assert.ok(material.fragmentShader.includes("stubble"));
     material.dispose();
+  }
+  // Bare hands under a real head: the light of the room with a lighter and a darker side.
+  giveWay(actor, { value: 1 }, 1.4);
+  for (const { fragmentShader } of actor.material) {
+    assert.ok(fragmentShader.includes("handLight(skyWorld,N,bare) :"));
+    assert.ok(fragmentShader.indexOf("vec3 handLight(") > fragmentShader.indexOf("vec3 roomLight("));
   }
   assert.equal(basis.uniforms["inBed"], undefined);
   actor.geometry.dispose(); basis.dispose();
@@ -76,6 +83,11 @@ test("the dressed resident takes light from the same windows and lamps as the ro
   clothes(actor, { value: 1 }, false);
   assert.ok(material.fragmentShader.includes("homeLightAt(skyWorld,N)"));
   assert.ok(!material.fragmentShader.includes("fragColor=vec4(cityLight"));
+  // Bare hands under a real head take that light too.
+  giveWay(actor, { value: 1 }, 1.4);
+  assert.ok(material.fragmentShader.includes("handLight(skyWorld,N,bare)*.89"));
+  assert.ok(material.fragmentShader.includes("vec3 light=homeLightAt(P,N);"));
+  assert.ok(material.fragmentShader.indexOf("vec3 handLight(") > material.fragmentShader.indexOf("vec3 homeLightAt("));
   actor.geometry.dispose(); material.dispose();
 });
 

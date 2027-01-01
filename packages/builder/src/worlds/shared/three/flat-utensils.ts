@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { TorusGeometry } from "three/src/geometries/TorusGeometry.js";
 import { SphereGeometry } from "three/src/geometries/SphereGeometry.js";
 import { LatheGeometry } from "three/src/geometries/LatheGeometry.js";
+import { TubeGeometry } from "three/src/geometries/TubeGeometry.js";
+import { CatmullRomCurve3 } from "three/src/extras/curves/CatmullRomCurve3.js";
 import type { PlacedFixture } from "../layout/index.ts";
 import { worktop, type Placement, type Utensil } from "./flat-hands.ts";
 
@@ -34,11 +36,19 @@ export class Pieces {
   round(tint: number, x: number, y: number, z: number, r: number, h: number, d: number, roll = 0) {
     this.add(new SphereGeometry(1, 12, 8).scale(r, h, d), tint, x, y, z, 0, roll);
   }
+  /** A rounder one for things held close to the eyes, turned about the upright. */
+  smooth(tint: number, x: number, y: number, z: number, r: number, h: number, d: number, yaw = 0) {
+    this.add(new SphereGeometry(1, 28, 18).scale(r, h, d).rotateY(yaw), tint, x, y, z);
+  }
   cylinder(tint: number, x: number, y: number, z: number, top: number, foot: number, h: number, tilt = 0, roll = 0) {
     this.add(new CylinderGeometry(top, foot, h, 22), tint, x, y, z, tilt, roll);
   }
   ring(tint: number, x: number, y: number, z: number, r: number, radius: number, tilt = Math.PI / 2) {
     this.add(new TorusGeometry(r, radius, 6, 28), tint, x, y, z, tilt);
+  }
+  /** One smooth bent wire through these places. */
+  wire(tint: number, way: readonly (readonly number[])[], radius: number) {
+    this.add(new TubeGeometry(new CatmullRomCurve3(way.map(([x, y, z]) => new Vector3(x, y, z))), 8 * way.length, radius, 8), tint, 0, 0, 0);
   }
   vessel(tint: number, x: number, z: number, curve: number[][], width: number, depth: number, recess = 0) {
     const shape = new LatheGeometry(curve.map(([r, h]) => new Vector2(r, h)), 48);

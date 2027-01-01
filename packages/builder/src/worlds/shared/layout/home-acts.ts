@@ -9,3 +9,11 @@ export type HomeAct = (typeof HOME_ACTS)[number];
 
 /** A home act read back from a loose value, or undefined. */
 export const homeActOf = (value: unknown): HomeAct | undefined => HOME_ACTS.find((act) => act === value);
+
+/** On the way from one act to the next in the same seat: what they did before, and how much of the way is done, 0 to 1. */
+export interface ActShift { from: HomeAct; done: number }
+export function actShiftOf(value: unknown): ActShift | undefined {
+  if (!value || typeof value !== "object" || !("from" in value) || !("done" in value)) return undefined;
+  const from = homeActOf(value.from), { done } = value;
+  return from && typeof done === "number" && done >= 0 && done < 1 ? { from, done } : undefined;
+}

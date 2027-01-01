@@ -109,6 +109,10 @@
       "browser": "./src/worlds/shared/three/library/files-browser.ts",
       "default": "./src/worlds/shared/three/library/files-node.ts"
     },
+    "#real-heads": {
+      "browser": "./src/worlds/shared/three/heads/files-browser.ts",
+      "default": "./src/worlds/shared/three/heads/files-node.ts"
+    },
     "#colosseum-stones": {
       "browser": "./src/worlds/engines/street/three/stone-files-browser.ts",
       "default": "./src/worlds/engines/street/three/stone-files-node.ts"

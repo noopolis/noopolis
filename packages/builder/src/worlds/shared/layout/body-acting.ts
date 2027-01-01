@@ -4,7 +4,7 @@
 // talking, a stretch or a hand to the face now and then, a foot that taps. A pure function of the idle clock (body-idle.ts)
 // and the ids, like every idle signal, so a seek or a replay shows the same pose. Changes spring in closed form
 // (idle-signals.ts springStep): a little overshoot, then still. Looks only.
-import { liveNoise, type SpeechPose } from "../../core/index.ts";
+import { liveNoise, smooth, type SpeechPose } from "../../core/index.ts";
 import { bone, boneOf, skinPoint, type RestSkeleton, type SkeletonMeasures, type Triple } from "./body-skeleton.ts";
 import { apply, euler, mul, skinMatrices, solvePose, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
 import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing } from "./idle-signals.ts";
@@ -260,9 +260,8 @@ const hipsLow = (input: ActInput, solved: SolvedPose): number =>
 const backPoints = (rest: RestSkeleton): Vec3[] => [.5, .58, .66, .72].map((y): Vec3 => [-.095, y + rest.joints[bone.pelvis]![1] - .42, 0]);
 const backMost = (input: ActInput, solved: SolvedPose): number => Math.min(...posed(input, solved, backPoints(input.rest)).map((p) => p[0]));
 
-/** The pose of a person at rest at idle second `t`, solved: the held pose and its change springing in, the fine motion
- * on top, every joint placed. */
-export function act(input: ActInput): Acting {
+/** The held pose at idle second `t` and its change springing in, with the fine motion on top. */
+function moving(input: ActInput): { key: Key; held: HeldPose; pose: BodyPose } {
   const key = keyAt(input, input.t), held = key.build(), here = resolveHands(input.rest, held);
   let pose = here;
   const since = input.t - key.start;
@@ -275,7 +274,14 @@ export function act(input: ActInput): Acting {
       pose = blend(from, here, springStep(since, 2.6 * Math.min(1, .3 / Math.max(far, 1e-3)), .72));
     }
   }
-  let final = layer(input, pose, key.name.split("/")[0]!);
+  return { key, held, pose: layer(input, pose, key.name.split("/")[0]!) };
+}
+
+/** The pose of a person at rest at idle second `t`, solved, every joint placed. On the way from one act to the next it is
+ * between the two, by how much of the way is done and nothing else. */
+export function act(input: ActInput): Acting {
+  const { shift } = input.place, now = moving(input), was = shift && moving({ ...input, place: { ...input.place, act: shift.from } });
+  let final = was ? blend(was.pose, now.pose, smooth(0, 1, shift.done)) : now.pose;
   let solved = solvePose(input.rest, final);
   // Settled back, the back meets the backrest: the hips slide back (or forward) until it touches, never into it, and
   // never so far that the knees sink behind the cushion's edge; on a seat too deep for that, the back reclines the rest.
@@ -295,5 +301,6 @@ export function act(input: ActInput): Acting {
   // The hips never sink into the seat, not even halfway from lying down to sitting up: what would sink lifts.
   const sunk = input.rest.seat - .02 - hipsLow(input, solved);
   if (sunk > 0) solved = solvePose(input.rest, { ...final, root: [final.root[0], final.root[1] + sunk, final.root[2]] });
+  const { held, key } = was && shift.done < .5 ? was : now;
   return { pose: final, solved, props: held.props ?? [], key: key.name };
 }

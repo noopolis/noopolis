@@ -1,6 +1,7 @@
 import { GLSL3, RawShaderMaterial, Vector3, Vector4 } from "three";
 import { lodFadeChunk } from "./shader-chunks.ts";
 import { linenFrame, type PlacedBed } from "../layout/index.ts";
+import { headShade, headShadeChunk } from "./head-shade.ts";
 
 // Work in the room's own coordinates. Derivatives fade the grain and threads before they alias.
 // Both variants keep the city's room lamps, window light, depth and dusk.
@@ -83,12 +84,12 @@ export function flatMaterial(base: RawShaderMaterial, bed: PlacedBed, cotton: bo
   const material = new RawShaderMaterial({
     glslVersion: GLSL3, side: base.side, depthFunc: base.depthFunc, blending: base.blending,
     defines: { ...base.defines, ...(cotton && { BED_COTTON: 1 }), ...(trim && { ROOM_TRIM: 1 }) },
-    uniforms: { ...base.uniforms, flatEye: base.uniforms["skyEye"] ?? { value: new Vector4(0, 0, 0, 0) },
+    uniforms: { ...base.uniforms, ...(cotton && headShade), flatEye: base.uniforms["skyEye"] ?? { value: new Vector4(0, 0, 0, 0) },
       flatOrigin: { value: new Vector3(...origin) }, flatSide: { value: new Vector3(-s, 0, c) },
       flatLength: { value: new Vector3(-c, 0, -s) } },
     vertexShader: cotton || trim ? base.vertexShader.replace("coverage=particleAlpha;", "smoothLit=1.; smoothNormal=mat3(modelMatrix)*normal; coverage=particleAlpha;") : base.vertexShader,
-    fragmentShader: base.fragmentShader.replace("void main(){", relief + "\nvoid main(){")
-      .replace("  bool room=indoorLit", "  flatFinish(ink,N);\n  bool room=indoorLit"),
+    fragmentShader: base.fragmentShader.replace("void main(){", relief + (cotton ? headShadeChunk : "") + "\nvoid main(){")
+      .replace("  bool room=indoorLit", `  flatFinish(ink,N);${cotton ? " ink*=headShadow(lightPoint,N);" : ""}\n  bool room=indoorLit`),
   });
   Object.assign(material.defaultAttributeValues, { particleAlpha: [1] });
   return material;
