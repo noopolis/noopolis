@@ -184,6 +184,9 @@ test("a receiver's run keeps each span it took a link in, ends each once and wit
   assert.deepEqual(ends(withLinkState(running, "wl1", "paused")), [{ link: "wl1", source: "amsterdam", every: 60, until: 100, cause: "paused" }]);
   assert.deepEqual(ends(revokeLink(running, "wl1")), [{ link: "wl1", source: "amsterdam", every: 60, until: 100, cause: "stopped" }]);
   assert.deepEqual(ends(declineLink(running, "wl1")), [{ link: "wl1", source: "amsterdam", every: 60, until: 100, cause: "disconnected" }]);
+  // Declined before the run took in that the link was stopped or paused, it still ends with the reason that came first.
+  const last = (state: WorldLinks): unknown => ends(parseLinks(JSON.stringify(declineLink(state, "wl1"))))[0]?.cause;
+  assert.deepEqual([last(revokeLink(running, "wl1")), last(withLinkState(running, "wl1", "paused")), last(running)], ["stopped", "paused", "disconnected"]);
   const ended: WorldLinks = { ...withLinkState(running, "wl1", "paused"), runs: { berlin: ends(withLinkState(running, "wl1", "paused")) } };
   assert.equal(linkPlan(ended, "berlin", true).changes, false, "pausing again ends nothing more");
   // A resume opens a new span from the minute it resumed on.

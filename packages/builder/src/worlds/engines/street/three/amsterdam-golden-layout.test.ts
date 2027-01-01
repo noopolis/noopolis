@@ -39,7 +39,8 @@ describe("Amsterdam golden: layout", () => {
 
   it("lays the reference society out on the same sites, doors, networks and floors", () => {
     const parts = structuredClone([...cityMapLayoutParts(project)]);
-    check("layoutParts", hash(parts));
+    // The design each part names is the reference society itself, not something laid out.
+    check("layoutParts", hash(parts.map((part) => "layout" in part ? { layout: part.layout } : { floors: part.floors })));
     const { placed } = cityMapLayout(project);
     check("finishes", hash(placed.map(({ site, finish }) => [site.place.id, finish ?? null])));
     check("floors", hash(placed.map(({ site, footprint }) => [site.place.id, footprint?.floors() ?? null])));

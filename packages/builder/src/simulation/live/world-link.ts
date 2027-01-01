@@ -68,8 +68,8 @@ const ENDS: readonly LinkEnd[] = ["paused", "stopped", "disconnected"];
 const isSpan = (value: unknown): value is LinkSpan => {
   const span = value as Partial<LinkSpan> | null;
   return !!span && typeof span.link === "string" && /^[a-z0-9]+$/.test(span.link) && typeof span.source === "string" && EVERY.includes(span.every as LinkEvery)
-    && (span.from === undefined || Number.isFinite(span.from)) && (span.until === undefined) === (span.cause === undefined)
-    && (span.until === undefined || (Number.isFinite(span.until) && ENDS.includes(span.cause as LinkEnd)));
+    && (span.from === undefined || Number.isFinite(span.from)) && (span.cause === undefined ? span.until === undefined : ENDS.includes(span.cause))
+    && (span.until === undefined || Number.isFinite(span.until));
 };
 const isReceipt = (value: unknown): value is LinkReceipt => {
   const receipt = value as Partial<LinkReceipt> | null;
@@ -92,7 +92,7 @@ export function parseLinks(text: string | null): WorldLinks {
 
 const endOf = (state: WorldLinks, span: LinkSpan): LinkEnd => {
   const link = state.links.find((each) => each.id === span.link);
-  return !link ? "disconnected" : link.state === "paused" ? "paused" : !linkAllowed(state, link) ? "stopped" : "disconnected";
+  return !link ? span.cause ?? "disconnected" : link.state === "paused" ? "paused" : !linkAllowed(state, link) ? "stopped" : "disconnected";
 };
 /** The spans `target`'s run takes in now, given the elapsed `minute` its clock shows when a span starts or ends. A
  *  session that has not `played` starts its run again, so its spans start again; one that has keeps what it played. */
@@ -126,11 +126,14 @@ export const allowLink = (state: WorldLinks, id: string): WorldLinks => change(s
 /** The receiver takes its permission back: nothing crosses until it allows the link again. */
 export const revokeLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) =>
   ({ ...state, allows: grant(state.allows, link.target, link.source, false) }));
-/** The link and its permission gone, as a receiver declining it or either side disconnecting leaves them. */
+/** The link and its permission gone, as a receiver declining it or either side disconnecting leaves them. A run that has
+ *  not taken in yet that the link was paused or stopped before keeps that as the reason its span ends. */
 export const declineLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) => {
   const received = { ...state.received };
   delete received[id];
-  return { ...state, links: others(state, id), allows: grant(state.allows, link.target, link.source, false), received };
+  const spans = state.runs[link.target]?.map((span) => span.link === id && span.until === undefined ? { ...span, cause: endOf(state, span) } : span);
+  return { ...state, links: others(state, id), allows: grant(state.allows, link.target, link.source, false), received,
+    runs: spans ? { ...state.runs, [link.target]: spans } : state.runs };
 });
 /** The sender pauses or resumes its link; a resumed link starts again at the receiver's next update. */
 export const withLinkState = (state: WorldLinks, id: string, next: WorldLink["state"]): WorldLinks => change(state, id, () =>

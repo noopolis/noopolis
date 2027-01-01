@@ -260,7 +260,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       if (local) actions.visitScene?.(id === project.id ? null : id, skin);
       if (notify) inspect(personId || id, false, !!next && !building, local);
     }
-    if (next && !target && !district) returnView.remember(ui, camera, { bounds: scopeBounds, height: scopeHeight });
+    if (next && !target && !district) returnView.remember(ui, camera, { id: project.id, bounds: scopeBounds, height: scopeHeight });
     // Inspector and breadcrumb layout can resize the canvas before the first flight frame.
     reframing = true;
     try {
@@ -308,7 +308,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     halt(); flight.cancel(); tip.hide();
     const from = camera, before = space.getBoundingClientRect();
     if (target) {
-      const back = district?.id || project.id;
+      const back = (restore && returnView.scope()?.id) || district?.id || project.id; // a view put back is of what it showed
       ui.focus = back; ui.buildingRoom = null; ui.cityAnchor = null;
       reframing = true;
       try { setScope(back); actions.visitScene?.(back === project.id ? null : back, skin); } finally { reframing = false; }
@@ -337,7 +337,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     boundsOf: (id) => { const building = resolve(id).site?.building; return building && placeBounds(building); },
     visit: (id) => { go(id, null, null, false); }, leave: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } closeInterior(false, true); },
     frontage: (id) => { const b = resolve(id).site?.building; return b && frontageYaw(b); },
-    eye: () => shots.watch(), unwatch: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } }, scope: () => ({ bounds: scopeBounds, height: scopeHeight }), size: () => ({ w: space.clientWidth, h: space.clientHeight }), worldFit: () => worldFit });
+    eye: () => shots.watch(), unwatch: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } }, scope: () => ({ id: district?.id || project.id, bounds: scopeBounds, height: scopeHeight }), size: () => ({ w: space.clientWidth, h: space.clientHeight }), worldFit: () => worldFit });
   const up = (): boolean => landmark && !lock.locked ? go(project.id)
     : lock.locked || (!target && !district) ? false : go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
   function fit(): void {

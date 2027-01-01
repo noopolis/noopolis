@@ -74,8 +74,8 @@ export interface MapLayoutData {
   realStops?: RealTransitPlacementData | undefined;
   legacyStops?: Record<string, PlacedStop> | undefined;
 }
-// What a worker hands the page: the layout, then each building's planned floors by place.
-export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string, FootprintPlan> };
+// What a worker hands the page: the layout, then each building's planned floors by place, both for the design as it was sent.
+export type MapLayoutPart = { design: string } & ({ layout: MapLayoutData } | { floors: Record<string, FootprintPlan> });
 
 let kept: { key: string; data: MapLayoutData; layout: MapLayout } | undefined;
 export const releaseMapLayout = (keepCity?: string): void => { if (kept && (!keepCity || kept.layout.map.city !== keepCity)) kept = undefined; };
@@ -110,18 +110,20 @@ export function onMapLaidOut(listener: () => void): () => void {
 
 /** The parts of a design's layout as a worker hands them over: the layout, then the floors it takes longer to plan. */
 export function* cityMapLayoutParts(project: Society, oldStops = isOldStopsProject(project.id)): Generator<MapLayoutPart> {
-  const { data, layout } = laidOut(project, oldStops);
-  yield { layout: data };
-  yield { floors: Object.fromEntries(layout.placed.flatMap(({ site, footprint }) => footprint ? [[site.place.id, footprint.plan()]] : [])) };
+  const { key: design, data, layout } = laidOut(project, oldStops);
+  yield { design, layout: data };
+  yield { design, floors: Object.fromEntries(layout.placed.flatMap(({ site, footprint }) => footprint ? [[site.place.id, footprint.plan()]] : [])) };
 }
 
-/** Keeps a part a worker worked out for a design: the layout, or its floors where nothing has planned them yet. */
+/** Keeps a part a worker worked out for a design: the layout, or its floors where nothing has planned them yet. A design
+ *  is edited in place, so one that changed while the worker was at it takes nothing: the part lacks its new rooms. */
 export function adoptMapLayoutPart(project: Society, part: MapLayoutPart, oldStops = isOldStopsProject(project.id)): void {
+  const k = keyOf(project, oldStops);
+  if (part.design !== k) return;
   if ("layout" in part) {
     if (keptFor(project, oldStops)) return;
     let arrived = (): void => {};
     const coming = new Promise<void>((done) => { arrived = done; setTimeout(done, FLOORS_WAIT); });
-    const k = keyOf(project, oldStops);
     floorsComing = { key: k, coming, arrived };
     const { city, map } = projectMap(project);
     kept = { key: k, data: part.layout, layout: assemble(project, city, map, part.layout) };
@@ -132,7 +134,7 @@ export function adoptMapLayoutPart(project: Society, part: MapLayoutPart, oldSto
     const plan = part.floors[site.place.id];
     if (plan) footprint?.adopt(plan);
   }
-  if (floorsComing?.key === keyOf(project, oldStops)) {
+  if (floorsComing?.key === k) {
     floorsComing.arrived();
     floorsComing = undefined;
   }
