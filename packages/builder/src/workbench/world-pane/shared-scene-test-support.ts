@@ -64,6 +64,16 @@ async function tidy({ page }: Scene): Promise<void> {
   const close = page.getByRole("button", { name: "Close Systems overview", exact: true });
   if (await close.isVisible()) await close.click();
   await page.locator(".v33-systems-panel").waitFor({ state: "detached" });
+  const inspector = page.locator('#inspector [data-action="close-inspector"]').first();
+  if (await inspector.isVisible()) await inspector.click({ timeout: 5_000 });
+  const tool = page.locator('[data-v33-tool][aria-pressed="true"], [data-v33-tool][aria-expanded="true"]').first();
+  if (await tool.isVisible()) await tool.click({ timeout: 5_000 });
+  // A phone has no such button: there a moved view stays moved, and the next test opens its own city.
+  const fit = page.getByRole("button", { name: "Fit view", exact: true, includeHidden: true }).first();
+  if (await fit.count() && await page.locator("[data-zoom]").first().getAttribute("data-zoom-level") !== "100") {
+    await page.locator(".map-dock").hover({ timeout: 5_000 });
+    await fit.click({ timeout: 5_000 });
+  }
 }
 
 export interface SharedScenes { take(society: Society, size?: BrowserContextOptions): Promise<Scene>; close(): Promise<void> }

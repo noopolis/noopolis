@@ -15,7 +15,7 @@ function fakes() {
 }
 
 test("a page that is as it opened serves the next test, and a panel left open is closed first", async () => {
-  const { opened, rules } = fakes(), shared = sharedPage();
+  const { opened, rules } = fakes(), shared = sharedPage(1);
   (await shared.take("a", rules)).panel = true;
   assert.equal(await shared.give(true), undefined);
   const next = await shared.take("a", rules);
@@ -23,21 +23,21 @@ test("a page that is as it opened serves the next test, and a panel left open is
 });
 
 test("what a test left in the design never reaches the next one", async () => {
-  const { opened, rules } = fakes(), shared = sharedPage();
+  const { opened, rules } = fakes(), shared = sharedPage(1);
   (await shared.take("a", rules)).design.push("lobby");
-  assert.equal(await shared.give(true), "its test left another design");
+  assert.equal(await shared.give(true), 'its test left another design (["bank"] became ["bank","lobby"])');
   assert.deepEqual([opened[0]?.closed, (await shared.take("a", rules)).id], [true, 2]);
 });
 
 test("the page of a failed test is closed even if it looks untouched", async () => {
-  const { opened, rules } = fakes(), shared = sharedPage();
+  const { opened, rules } = fakes(), shared = sharedPage(1);
   await shared.take("a", rules);
   assert.equal(await shared.give(false), "its test failed");
   assert.deepEqual([opened[0]?.closed, (await shared.take("a", rules)).id], [true, 2]);
 });
 
 test("a page that broke, or that was opened for something else, is not used again", async () => {
-  const { opened, rules } = fakes(), shared = sharedPage();
+  const { opened, rules } = fakes(), shared = sharedPage(1);
   (await shared.take("a", rules)).closed = true;
   assert.match(await shared.give(true) ?? "", /could not be tidied: Error: the page is gone/);
   await shared.take("a", rules);

@@ -4,24 +4,26 @@
 import assert from "node:assert/strict";
 import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
-import { addCamera, emptyWorkspace, installCameraService, setCameraView, setDuty, validateSociety } from "@noopolis/model";
+import { addCamera, emptyWorkspace, installCameraService, setDuty, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
-import { openScene, settle } from "./v33-browser-test-support.ts";
+import { sharedScenes } from "./shared-scene-test-support.ts";
+import { settle } from "./v33-browser-test-support.ts";
 
 const panel = (page: Page) => page.locator(".v33-systems-panel");
 const angle = (page: Page, which: "overhead" | "desk") => panel(page).locator(`[role="radio"][data-angle="${which}"]`);
 
-function society(extra?: (s: ReturnType<typeof validateSociety>) => void) {
+/** Amsterdam with cameras in three places, and in a home, which has no front desk or plant. */
+function society() {
   const s = validateSociety(registryDocument("society/amsterdam"));
   installCameraService(s, "stadhuis");
   addCamera(s, "herengracht-bank", "Bank");
   addCamera(s, "stadhuis", "City hall");
   addCamera(s, "gvb-dispatch", "Lobby");
+  addCamera(s, s.teams.find((team) => team.id.startsWith("home-"))?.id ?? "", "Home");
   setDuty(s, s.people[0]?.id ?? "", "operator");
-  extra?.(s);
   return validateSociety(s);
 }
 // Whether each control is whole inside the panel's body as first drawn (no scrolling) and at least a finger tall.
@@ -55,11 +57,94 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
   beforeAll(async () => {
     browser = await launchChrome();
     site = await serveDist();
-    return async () => { await browser.close(); await site.close(); };
+    return async () => { await scenes.close(); await browser.close(); await site.close(); };
+  });
+  // The desktop tests take turns on one city, which a test gets only as it first opened. The one that reloads the page and
+  // the one that plays the world stand last.
+  const scenes = sharedScenes(() => browser, () => site.origin);
+  async function pick(page: Page, which: "overhead" | "desk"): Promise<void> {
+    await angle(page, which).click();
+    await page.waitForFunction((want) => (document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk") === want, which === "desk", { timeout: 90_000 });
+    await page.locator(".v33-cam-render .orbit-pane" + (which === "desk" ? "[data-camera-low]" : ":not([data-camera-low])")).waitFor({ timeout: 90_000 });
+  }
+  /** From any camera page back to the wall, and into a camera again. */
+  async function reopen(page: Page, name: string): Promise<void> {
+    const open = panel(page).getByRole("button", { name: `Open ${name}` });
+    for (let step = 0; step < 5 && !(await open.isVisible()); step++) {
+      if (await page.locator('[data-sys-card="feeds"]').isVisible()) await page.locator('[data-sys-card="feeds"]').click(); else await panel(page).getByRole("button", { name: "Back" }).click();
+    }
+    await open.click();
+    await panel(page).locator('[data-feed="live"]').waitFor({ timeout: 90_000 });
+  }
+
+  test("a place with no front desk and plant says so and keeps the overhead picture; an off camera says when it applies", { timeout: 300_000 }, async () => {
+    const { page, errors } = await scenes.take(society());
+    await openFeed(page, "Home");
+    await angle(page, "desk").click();
+    await panel(page).locator('[data-hint="angle"]').waitFor({ timeout: 90_000 });
+    assert.match(await panel(page).locator('[data-hint="angle"]').innerText(), /no front desk and plant, so the overhead view is shown/);
+    assert.equal((await tileEye(page)).low, false);
+    await panel(page).locator('[data-action="deactivate"]').click();
+    await panel(page).locator('[data-feed="offline"]').waitFor();
+    assert.match(await panel(page).locator('[data-hint="angle"]').innerText(), /when the camera is on/);
+    assert.deepEqual(errors, []);
+    await panel(page).locator('[data-action="activate"]').click();
+    await angle(page, "overhead").click();
+  });
+
+  test("a resident watching cannot change the angle", { timeout: 300_000 }, async () => {
+    const s = society();
+    const person = s.people[0]?.id ?? "";
+    const { page, errors } = await scenes.take(s);
+    await openFeed(page, "Bank");
+    assert.equal(await angle(page, "desk").isDisabled(), false, "the designer previewing a role may");
+    await panel(page).getByLabel("Watching as").selectOption(`resident:${person}`);
+    await panel(page).locator('[data-feed="live"]').waitFor({ timeout: 60_000 });
+    assert.equal(await angle(page, "desk").isDisabled(), true);
+    assert.equal(await angle(page, "overhead").isDisabled(), true);
+    assert.deepEqual(errors, []);
+  });
+
+  // The map's cone must be the lens the feed really renders: same plan direction, whatever the angle or fallback.
+  const lensOf = (page: Page) => page.locator(".v33-cam-render .orbit-pane").first().evaluate((pane) => (pane.getAttribute("data-lens") ?? "").split(" ").map(Number));
+  async function coneFor(page: Page, name: string): Promise<number[]> {
+    for (let step = 0; step < 4 && !(await panel(page).locator('[data-sys-field="locations"]').isVisible()); step++) await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="locations"]').click();
+    await panel(page).locator('[data-map="plan"]').waitFor({ timeout: 60_000 });
+    const id = await panel(page).locator(".v33-cam-pin").evaluateAll((pins, label) => pins.find((pin) => (pin.getAttribute("aria-label") ?? "").endsWith(`, ${label}`))?.getAttribute("data-pin") ?? "", name);
+    return (await panel(page).locator(`[data-cone="${id}"]`).getAttribute("data-facing") ?? "").split(" ").map(Number);
+  }
+  const apart = (a: readonly number[], b: readonly number[]): number => Math.abs(Math.atan2((a[0] ?? 0) * (b[1] ?? 0) - (a[1] ?? 0) * (b[0] ?? 0), (a[0] ?? 0) * (b[0] ?? 0) + (a[1] ?? 0) * (b[1] ?? 0))) * 180 / Math.PI;
+
+  test("the map cone is the rendered lens for the desk view, the overhead switch and the fallback", { timeout: 400_000 }, async () => {
+    const { page, errors } = await scenes.take(society());
+    await openFeed(page, "Lobby");
+    await pick(page, "desk");
+    const seen = await lensOf(page);
+    const cone = await coneFor(page, "Lobby");
+    assert.ok(apart(seen, cone) < 3, `desk: the cone ${cone} is the rendered lens ${seen}`);
+    await reopen(page, "Lobby");
+    await pick(page, "overhead");
+    const flat = await lensOf(page), flatCone = await coneFor(page, "Lobby");
+    assert.ok(apart(flat, flatCone) < 3, `overhead: the cone ${flatCone} is the rendered lens ${flat}`);
+    assert.ok(apart(seen, flat) > 10, "the two angles look different ways");
+    assert.deepEqual(errors, []);
+  });
+
+  test("the map cone follows the overhead fallback where a place has no desk and plant", { timeout: 300_000 }, async () => {
+    const { page, errors } = await scenes.take(society());
+    await openFeed(page, "Home");
+    await angle(page, "desk").click();
+    await panel(page).locator('[data-hint="angle"]').waitFor({ timeout: 90_000 });
+    const seen = await lensOf(page), cone = await coneFor(page, "Home");
+    assert.ok(apart(seen, cone) < 3, `fallback: the cone ${cone} is the rendered lens ${seen}`);
+    assert.deepEqual(errors, []);
+    await reopen(page, "Home");
+    await angle(page, "overhead").click();
   });
 
   test("the designer picks the angle, it is saved and survives a reopen, and Overhead stays the default", { timeout: 300_000 }, async () => {
-    const { page, errors } = await openScene(browser, site.origin, society());
+    const { page, errors } = await scenes.take(society());
     await openFeed(page, "Lobby");
     assert.equal(await angle(page, "overhead").getAttribute("aria-checked"), "true", "a saved camera without a view is overhead");
     assert.deepEqual(await tileEye(page), { eye: null, low: false });
@@ -76,76 +161,11 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     await page.waitForFunction(() => document.querySelector(".v33-cam-render .orbit-pane:not([data-camera-low])") !== null && !document.querySelector(".v33-cam-render")?.hasAttribute("data-eye"), undefined, { timeout: 90_000 });
     assert.deepEqual(await tileEye(page), { eye: null, low: false }, "overhead again");
     assert.deepEqual(errors, []);
-    await page.close();
-  });
-
-  test("a place with no front desk and plant says so and keeps the overhead picture; an off camera says when it applies", { timeout: 300_000 }, async () => {
-    const home = society().teams.find((team) => team.id.startsWith("home-"))?.id ?? "stadhuis";
-    const { page, errors } = await openScene(browser, site.origin, society((s) => { addCamera(s, home, "Home"); }));
-    await openFeed(page, "Home");
-    await angle(page, "desk").click();
-    await panel(page).locator('[data-hint="angle"]').waitFor({ timeout: 90_000 });
-    assert.match(await panel(page).locator('[data-hint="angle"]').innerText(), /no front desk and plant, so the overhead view is shown/);
-    assert.equal((await tileEye(page)).low, false);
-    await panel(page).locator('[data-action="deactivate"]').click();
-    await panel(page).locator('[data-feed="offline"]').waitFor();
-    assert.match(await panel(page).locator('[data-hint="angle"]').innerText(), /when the camera is on/);
-    assert.deepEqual(errors, []);
-    await page.close();
-  });
-
-  test("a resident watching cannot change the angle", { timeout: 300_000 }, async () => {
-    const s = society();
-    const person = s.people[0]?.id ?? "";
-    const { page, errors } = await openScene(browser, site.origin, s);
-    await openFeed(page, "Bank");
-    assert.equal(await angle(page, "desk").isDisabled(), false, "the designer previewing a role may");
-    await panel(page).getByLabel("Watching as").selectOption(`resident:${person}`);
-    await panel(page).locator('[data-feed="live"]').waitFor({ timeout: 60_000 });
-    assert.equal(await angle(page, "desk").isDisabled(), true);
-    assert.equal(await angle(page, "overhead").isDisabled(), true);
-    assert.deepEqual(errors, []);
-    await page.close();
-  });
-
-  // The map's cone must be the lens the feed really renders: same plan direction, whatever the angle or fallback.
-  const lensOf = (page: Page) => page.locator(".v33-cam-render .orbit-pane").first().evaluate((pane) => (pane.getAttribute("data-lens") ?? "").split(" ").map(Number));
-  async function coneFor(page: Page, name: string): Promise<number[]> {
-    for (let step = 0; step < 4 && !(await panel(page).locator('[data-sys-field="locations"]').isVisible()); step++) await panel(page).getByRole("button", { name: "Back" }).click();
-    await panel(page).locator('[data-sys-field="locations"]').click();
-    await panel(page).locator('[data-map="plan"]').waitFor({ timeout: 60_000 });
-    const id = await panel(page).locator(".v33-cam-pin").evaluateAll((pins, label) => pins.find((pin) => (pin.getAttribute("aria-label") ?? "").endsWith(`, ${label}`))?.getAttribute("data-pin") ?? "", name);
-    return (await panel(page).locator(`[data-cone="${id}"]`).getAttribute("data-facing") ?? "").split(" ").map(Number);
-  }
-  const apart = (a: readonly number[], b: readonly number[]): number => Math.abs(Math.atan2((a[0] ?? 0) * (b[1] ?? 0) - (a[1] ?? 0) * (b[0] ?? 0), (a[0] ?? 0) * (b[0] ?? 0) + (a[1] ?? 0) * (b[1] ?? 0))) * 180 / Math.PI;
-
-  test("the map cone is the rendered lens for the desk view, the overhead switch and the fallback", { timeout: 400_000 }, async () => {
-    const desk = society((s) => { const id = s.cameras?.cameras.find((c) => c.name === "Lobby")?.id; if (id) setCameraView(s, id, "desk"); });
-    const { page, errors } = await openScene(browser, site.origin, desk);
-    await openFeed(page, "Lobby");
-    await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk", undefined, { timeout: 90_000 });
-    await page.locator(".v33-cam-render .orbit-pane[data-camera-low]").waitFor({ timeout: 90_000 });
-    const seen = await lensOf(page);
-    const cone = await coneFor(page, "Lobby");
-    assert.ok(apart(seen, cone) < 3, `desk: the cone ${cone} is the rendered lens ${seen}`);
-    for (let step = 0; step < 5 && !(await panel(page).getByRole("button", { name: "Open Lobby" }).isVisible()); step++) {
-      if (await page.locator('[data-sys-card="feeds"]').isVisible()) await page.locator('[data-sys-card="feeds"]').click(); else await panel(page).getByRole("button", { name: "Back" }).click();
-    }
-    await panel(page).getByRole("button", { name: "Open Lobby" }).click();
-    await panel(page).locator('[data-feed="live"]').waitFor({ timeout: 90_000 });
-    await angle(page, "overhead").click();
-    await page.waitForFunction(() => !document.querySelector(".v33-cam-render")?.hasAttribute("data-eye"), undefined, { timeout: 90_000 });
-    await page.locator(".v33-cam-render .orbit-pane:not([data-camera-low])").waitFor({ timeout: 90_000 });
-    const flat = await lensOf(page), flatCone = await coneFor(page, "Lobby");
-    assert.ok(apart(flat, flatCone) < 3, `overhead: the cone ${flatCone} is the rendered lens ${flat}`);
-    assert.ok(apart(seen, flat) > 10, "the two angles look different ways");
-    assert.deepEqual(errors, []);
-    await page.close();
   });
 
   // The main world follows the angle chosen on the open feed, both ways, repeatedly, paused and running, and closing restores it.
   test("switching the angle on the open feed moves the main world as well as the tile, and closing restores the view", { timeout: 500_000 }, async () => {
-    const { page, errors } = await openScene(browser, site.origin, society());
+    const { page, errors } = await scenes.take(society());
     const main = () => page.evaluate(() => {
       const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
       return { camera: pane?.dataset["camera"] ?? "", low: pane?.hasAttribute("data-camera-low") ?? false, lens: (pane?.dataset["lens"] ?? "").split(" ").map(Number) };
@@ -168,7 +188,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     await openFeed(page, "Lobby");
     const overhead = await still();
     assert.equal(overhead.low, false, "an overhead feed leaves the main world overhead");
-    const pick = async (which: "overhead" | "desk"): Promise<Awaited<ReturnType<typeof main>>> => {
+    const pickBoth = async (which: "overhead" | "desk"): Promise<Awaited<ReturnType<typeof main>>> => {
       await angle(page, which).click();
       await page.waitForFunction((want) => (document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk") === want, which === "desk", { timeout: 90_000 });
       if (which === "desk") await page.waitForFunction(() => [...document.querySelectorAll(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"))?.hasAttribute("data-camera-low") === true, undefined, { timeout: 90_000 });
@@ -176,7 +196,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
       return still();
     };
     const check = async (which: "overhead" | "desk", running: string): Promise<void> => {
-      const world = await pick(which);
+      const world = await pickBoth(which);
       const tile = await lensOf(page);
       if (which === "desk") assert.ok(apart(world.lens, tile) < 3, `${running}: the main world looks where the tile does ${world.lens} ${tile}`);
       else { assert.equal(world.low, false, `${running}: the main world is back overhead`); assert.equal(world.camera, overhead.camera, `${running}: the overhead pose is the one it opened with`); }
@@ -188,18 +208,6 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     assert.equal((await still()).camera, before.camera, "closing restores the viewer's own view exactly");
     assert.equal((await main()).low, false);
     assert.deepEqual(errors, []);
-    await page.close();
-  });
-
-  test("the map cone follows the overhead fallback where a place has no desk and plant", { timeout: 300_000 }, async () => {
-    const home = society().teams.find((team) => team.id.startsWith("home-"))?.id ?? "stadhuis";
-    const { page, errors } = await openScene(browser, site.origin, society((s) => { const c = addCamera(s, home, "Home"); setCameraView(s, c.id, "desk"); }));
-    await openFeed(page, "Home");
-    await panel(page).locator('[data-hint="angle"]').waitFor({ timeout: 90_000 });
-    const seen = await lensOf(page), cone = await coneFor(page, "Home");
-    assert.ok(apart(seen, cone) < 3, `fallback: the cone ${cone} is the rendered lens ${seen}`);
-    assert.deepEqual(errors, []);
-    await page.close();
   });
 
   for (const [name, width, height] of [["a small phone", 360, 640], ["a phone", 390, 844]] as const) {
@@ -248,7 +256,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
           return { drawn: Number(cone.getAttribute("data-angle")), want, plain };
         });
       });
-      assert.equal(stretch.length, 3);
+      assert.equal(stretch.length, 4);
       for (const cone of stretch) assert.ok(Math.abs(cone.drawn - cone.want) < 2, `a cone is turned by the map as drawn: ${JSON.stringify(cone)}`);
       assert.ok(stretch.some((cone) => Math.abs(cone.drawn - cone.plain) > 3), `the stretched map matters on ${name}: ${JSON.stringify(stretch)}`);
       assert.deepEqual(errors, []);

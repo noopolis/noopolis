@@ -22,13 +22,15 @@ export interface SharedPage {
   close(): Promise<void>;
 }
 
-/** The names of the parts of the state that differ. */
+const brief = (value: unknown): string => (JSON.stringify(value) ?? "nothing").slice(0, 200);
+/** The parts of the state that differ, before and after. */
 function changed(before: unknown, after: unknown): string[] {
   const a = before as Record<string, unknown>, b = after as Record<string, unknown>;
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((name) => !isDeepStrictEqual(a[name], b[name]));
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((name) => !isDeepStrictEqual(a[name], b[name]))
+    .map((name) => `${name} (${brief(a[name])} became ${brief(b[name])})`);
 }
 
-export function sharedPage(): SharedPage {
+export function sharedPage(wait = 250): SharedPage {
   let kept: Kept | undefined;
   const drop = async (): Promise<void> => {
     const old = kept;
@@ -50,10 +52,15 @@ export function sharedPage(): SharedPage {
       if (passed) {
         try {
           await kept.rules.tidy(kept.page);
-          const left = changed(kept.opening, await kept.rules.state(kept.page));
+          let left = changed(kept.opening, await kept.rules.state(kept.page));
+          // Some of it is written a moment late, such as the address and the saved design.
+          for (let i = 0; i < 20 && left.length; i++) {
+            await new Promise((done) => setTimeout(done, wait));
+            left = changed(kept.opening, await kept.rules.state(kept.page));
+          }
           if (!left.length) return undefined;
           why = "its test left another " + left.join(", ");
-        } catch (error) { why = "it could not be tidied: " + String(error).split("\n")[0]; }
+        } catch (error) { why = "it could not be tidied: " + String(error).split("\n").slice(0, 4).join(" "); }
       }
       await drop();
       return why;
