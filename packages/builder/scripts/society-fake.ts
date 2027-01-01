@@ -2,6 +2,7 @@
 // While its wake says it reaches a network, a wake starts there (the first agent posts a note once, the others read).
 // A body whose profile instructions hold a "Script:" plays it instead, one verb per wake: steps are
 // `verb {json}` joined by " | ", and a step the world refuses ("Nobody is close enough...") is tried again next wake.
+// A hand that took something uses it in the same wake. Words that nobody could hear are said once more.
 // The narrator reads the time, place and action it was given and says them back in one line.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
@@ -70,6 +71,8 @@ export function scriptSteps(brief: string | undefined): { name: string; argument
 /** A verb's answer that means it did not happen, so a script tries the step again. */
 const REFUSED = /^(Nobody|Nothing|You do not|You need|Go to the|Only staff|There is no|No place|You are on the move|.* no longer holds|.* is not close enough)/;
 
+const UNHEARD = /^Said aloud\. Nobody/;
+
 const lastToolText = (context: { messages?: { role: string; content: unknown }[] }): string | null => {
   const last = context.messages?.at(-1);
   if (last?.role !== "toolResult") return null;
@@ -82,7 +85,7 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
   const peer = spec ? agents.find((agent) => agent.id !== spec.id) ?? null : null;
   const market = places.find((place) => /market/i.test(place.name)) ?? places.find((place) => place.kind === "shop");
   const steps = scriptSteps(spec?.brief);
-  let step = 0;
+  let step = 0, unheard = -1;
   return (model, context, options) => {
     // Like a provider, it shows Pi the request it answers, so Daimon's raw training capture records it.
     const seams = (options ?? {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
@@ -97,8 +100,10 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
     if (spec && steps.length) {
       const result = lastToolText(context);
       if (result !== null) {
-        if (!REFUSED.test(result)) step += 1;
-        return reply([{ type: "text", text: REFUSED.test(result) ? "Not yet." : "Done." }]);
+        const again = REFUSED.test(result) || UNHEARD.test(result) && unheard !== step;
+        if (UNHEARD.test(result)) unheard = step;
+        if (!again) step += 1;
+        if (again || steps[step - 1]?.name !== "take" || steps[step]?.name !== "use") return reply([{ type: "text", text: again ? "Not yet." : "Done." }]);
       }
       const next = steps[step];
       return reply(next ? [{ type: "toolCall", id: next.name + "-" + step + "-" + (turn += 1), name: next.name, arguments: next.arguments }] : [{ type: "text", text: "Staying here for now." }]);

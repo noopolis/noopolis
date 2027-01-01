@@ -41,6 +41,27 @@ export function rememberStop(person: AgentState, ride: Riding | undefined, trans
   if (name) person.stopWait = { vehicle: ride.vehicle, line: ride.line, name };
 }
 
+/** Stops wake a passenger who waits for one. Somebody who got aboard and has decided nothing yet
+ * thinks of their stop once, when they have found their place. */
+export function seatThoughts(hash: (text: string) => number) {
+  const rides = new Map<string, { vehicle: string; dueSec: number }>();
+  return {
+    due(id: string, ride: Riding | undefined, person: AgentState, now: number): boolean {
+      if (!aboard(ride)) { rides.delete(id); return false; }
+      const seen = rides.get(id);
+      if (seen?.vehicle !== ride.vehicle) {
+        rides.set(id, { vehicle: ride.vehicle, dueSec: now + 35 + hash(id + "/seat/" + ride.vehicle) % 16 });
+        return false;
+      }
+      if (person.waitingFor || person.stopWait || person.clockWait) seen.dueSec = Infinity;
+      return now >= seen.dueSec;
+    },
+    /** Any decision aboard is a chance to choose the stop. */
+    decided(id: string) { const ride = rides.get(id); if (ride) ride.dueSec = Infinity; },
+    clear() { rides.clear(); },
+  };
+}
+
 export function visitStop(person: AgentState, ride: Riding | undefined, transit: Transit, sleeping: boolean, norm: (text: string) => string) {
   if (ride) person.boarding = undefined;
   const goal = person.stopWait;

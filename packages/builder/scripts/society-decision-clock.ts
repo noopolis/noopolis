@@ -13,6 +13,7 @@ export function decisionClock() {
   const scheduled = new Map<string, { source: Schedule; due: number; delaySec: number }>();
   const reconsidered = new Map<string, string>();
   const paused = new Set<string>();
+  const noticed = new Map<string, string>();
   const selections = new Map<string, { at: number; timing: WakeTiming }>();
 
   function schedule(id: string, now: number, delaySec: number, source: Schedule = "routine") {
@@ -58,12 +59,14 @@ export function decisionClock() {
     const { id } = spec;
     if (physicalTurn(own) || own.some(e => e.kind === "dress" || e.kind === "balance")) { paused.delete(id); return false; }
     const place = world.placeOf(id), me = world.of(id);
-    if (paused.has(id) || spec.stationary || place?.kind !== "home" || place.id !== spec.home || me.outside
-      || me.spot === "doorway" || me.waitingFor || me.clockWait || me.stopWait || world.onLine(id)
+    // Who calls out listens for the answer, wherever they are.
+    const called = place && own.some(e => e.kind === "say" && e.agent === id && e.volume === "shout");
+    const elsewhere = place?.kind !== "home" || place.id !== spec.home || me.outside || me.spot === "doorway";
+    if (paused.has(id) || spec.stationary || elsewhere && !called || me.waitingFor || me.clockWait || me.stopWait || world.onLine(id)
       || walkingSecondsLeft(world, id) || world.activeTasks.has(id) || world.sleeping(id)) return false;
     const waits = own.filter(e => e.kind === "wait" && e.agent === id);
     const said = me.said.at(-1);
-    const spoke = said?.place === place.id && said.untilSec !== undefined
+    const spoke = said?.place === place?.id && said.untilSec !== undefined
       && own.some(e => e.kind === "say" && e.agent === id && e.line === said.line);
     if (waits.length ? (!listened || spoke || waits.some(e => e.for)) : !spoke) return false;
     const delay = Math.max(0, (said?.untilSec ?? 0) - now) + 12 + hash(id + "/pause/" + now) % 9;
@@ -71,11 +74,23 @@ export function decisionClock() {
     return true;
   }
 
+  /** Somebody can choose a long wait while another person holds something out to them. They notice the hand once
+   * more after a few seconds. Whether they take it is their own decision, and the same offer never asks again. */
+  function heldOut(world: World, id: string, now: number, own: readonly WorldEntry[]) {
+    if (!own.some(e => e.kind === "wait" && e.agent === id)) return false;
+    const offer = world.offers.findLast(o => o.to === id && world.nextTo(o.from, id));
+    const key = offer && (offer.transferId ?? [offer.from, offer.item.id, offer.minute].join("/"));
+    if (!key || noticed.get(id) === key || world.sleeping(id)) return false;
+    noticed.set(id, key);
+    schedule(id, now, 5 + hash(id + "/offer/" + key) % 8, "waiting");
+    return true;
+  }
+
   /** A customer who paused without choosing a duration may notice another
    * person at the same counter. Offer one decision per receipt, even if an
    * earlier interruption wins. Neither the action nor a departure is scripted. */
   function afterTurn(world: World, spec: AgentMindSpec | undefined, at: number, now: number, own: readonly WorldEntry[], listened = false) {
-    if (spec && pause(world, spec, now, own, listened)) return true;
+    if (spec && (heldOut(world, spec.id, now, own) || pause(world, spec, now, own, listened))) return true;
     visitor(world, spec, at, now, own);
     if (!spec || spec.stationary || !own.some(e => e.kind === "wait" && e.agent === spec.id)
       || own.some(e => (e.kind === "wait" && e.for) || ["go", "leave", "board", "spot", "phone-draft", "pick", "bank"].includes(e.kind))) return false;
@@ -95,6 +110,6 @@ export function decisionClock() {
 
   return { schedule, afterTurn, select, timing, due: (id: string) => scheduled.get(id)?.due,
     forget(id: string) { scheduled.delete(id); selections.delete(id); paused.delete(id); },
-    reset() { scheduled.clear(); selections.clear(); reconsidered.clear(); paused.clear(); },
+    reset() { scheduled.clear(); selections.clear(); reconsidered.clear(); paused.clear(); noticed.clear(); },
   };
 }

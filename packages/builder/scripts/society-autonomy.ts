@@ -18,6 +18,7 @@ import { listMemories } from "./society-memory.ts";
 import { recallMemories } from "./society-memory-recall.ts";
 import { networkRoom } from "./society-networks.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
+import { seatThoughts } from "./society-transit.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 export type { WakeSignal } from "./society-attention-queue.ts";
@@ -56,7 +57,7 @@ export function createAutonomy(options: AutonomyOptions) {
   const recentRecalls = new Map<string, string[]>();
   const { formatDeltaWake, forget, reset } = roomPrompts(world, view, mind);
   const networks = options.networks ?? [];
-  const street = streetSound();
+  const street = streetSound(), seats = seatThoughts(hash);
   let prevNowSec = -Infinity;
 
   const nowSec = (at: number): number => {
@@ -160,6 +161,7 @@ export function createAutonomy(options: AutonomyOptions) {
       firedLegs.clear();
       table.reset();
       street.reset();
+      seats.clear();
     }
     prevNowSec = now;
     street.observe(world, view);
@@ -185,8 +187,9 @@ export function createAutonomy(options: AutonomyOptions) {
       checkScheduleLegs(spec, at);
       if (signals.get(spec.id)?.reason === "shared table" && !table.stillVisible(spec.id, now)) signals.forgetSignal(spec.id);
       const signal = signals.get(spec.id);
+      const seated = seats.due(spec.id, here.riding, me, now);
       // A call can reach a walker. Movement still constrains what the body can do.
-      if ((here.moving || walkingSecondsLeft(world, spec.id) > 0) && (!signal || signal.priority < 3)) continue;
+      if (((here.moving && !seated) || walkingSecondsLeft(world, spec.id) > 0) && (!signal || signal.priority < 3)) continue;
       const roomKey = roomKeyOf(spec.id, here.place);
       if (signal) {
         if (now < signal.readySec) continue;
@@ -204,7 +207,7 @@ export function createAutonomy(options: AutonomyOptions) {
       if (active && me.clockWait && !me.clockWait.signaled) continue;
       const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
       if (now < restUntil) continue;
-      let due = clock.due(spec.id);
+      let due = seated ? now : clock.due(spec.id);
       if (due === undefined) {
         const peers = peersIn(here.place, spec.id);
         const initialSpan = peers.length ? 75 : 210;
@@ -226,6 +229,7 @@ export function createAutonomy(options: AutonomyOptions) {
       if (item.roomKey && pickedRooms.has(item.roomKey)) continue;
       if (item.roomKey) pickedRooms.add(item.roomKey);
       // A busy room defers everyone else. Only the chosen person had a turn.
+      seats.decided(item.spec.id);
       clock.select(item.spec.id, at, now, item.fromSignal ? signals.get(item.spec.id)?.readySec : undefined);
       if (item.fromSignal) signals.consume(item.spec.id);
       else clock.schedule(item.spec.id, now, organicIntervalSec(item.spec.id));

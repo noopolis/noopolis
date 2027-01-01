@@ -109,3 +109,49 @@ it("delivers the same private cue to both stages and omits it when someone is ta
   world.speech.advance();
   check(true, false);
 });
+
+it("lets somebody who calls out listen for an answer, also away from home", () => {
+  for (const [volume, source] of [["shout", "pause"], ["normal", undefined]] as const) {
+    const { world, view, where, autonomy } = setup();
+    where["nico"] = { place: "shop", moving: false };
+    view.simTimeSec = 0;
+    const prior = world.record.length;
+    world.speak("nico", "A table outside please!", volume);
+    autonomy.recordTurn("nico", 0, world.record.slice(prior).filter(e => e.agent === "nico"));
+    // Others are in the same shop, so Nico can have to let them go first.
+    let at = 1;
+    while (at < 40 && !autonomy.wakeTiming("nico", at)) autonomy.selectWakes(view.simTimeSec = ++at, new Set());
+    expect(autonomy.wakeTiming("nico", at)?.source, volume).toBe(source);
+  }
+});
+
+it("shows a waiting person an item held out to them once, a few seconds later", () => {
+  const { world, where, turn, ready, me } = home();
+  where["diego"] = { place: "flat", moving: false };
+  world.of("diego").spot = me.spot;
+  const item = { id: "cash", kind: "money" as const, label: "cash", count: 4 };
+  world.of("diego").items = [item];
+  world.offers = [{ transferId: "t1", from: "diego", to: "lucia", item, minute: 480, place: "flat", spot: me.spot }];
+  const wait = () => { me.waitingFor = "flat white"; turn("wait", false, "flat white"); };
+  wait();
+  expect(ready(4)).toBeUndefined();
+  expect(ready(13)?.source).toBe("waiting");
+  // The same hand does not ask twice. The next look is the end of the chosen wait.
+  wait();
+  expect(ready(40)).toBeUndefined();
+});
+
+it("lets a new passenger think of their stop once, and not somebody who walks to it or already waits for it", () => {
+  for (const [name, stage, stop, wakes] of [["new", "riding", "", [true, false]], ["walker", "walking", "", [false, false]], ["decided", "riding", "Park", [false, false]]] as const) {
+    const { where, view, autonomy, me } = home();
+    where["lucia"] = { to: "shop", moving: true, riding: { line: "bus", vehicle: "bus/1", board: "s1", stage } };
+    const chosen = (at: number) => {
+      view.simTimeSec = at;
+      return autonomy.selectWakes(at, new Set()).some(a => a.id === "lucia");
+    };
+    chosen(0);
+    if (stop) me.stopWait = { vehicle: "bus/1", line: "bus", name: stop };
+    expect(chosen(30), name).toBe(false);
+    expect([chosen(51), chosen(400)], name).toEqual(wakes);
+  }
+});
