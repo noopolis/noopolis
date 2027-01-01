@@ -8,7 +8,7 @@ function fadeOpeningPicture(pane: HTMLElement): void {
   const picture = pane.querySelector<HTMLElement>(".opening-world-cover");
   if (!picture) return;
   picture.dataset["worldReady"] = "";
-  const transitions = picture.getAnimations();
+  const transitions = pane.querySelector("#orbit")?.getAnimations() ?? [];
   if (transitions.length) void Promise.allSettled(transitions.map(({ finished }) => finished)).then(() => picture.remove());
   else picture.remove();
 }

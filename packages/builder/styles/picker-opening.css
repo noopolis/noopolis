@@ -47,10 +47,12 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.opening-world-cover[data-world-ready] { opacity: 0; pointer-events: none; }
+.opening-world-cover[data-world-ready] { z-index: -1; pointer-events: none; }
+.orbit-space:has(> .opening-world-cover) #orbit { opacity: 0; transition: none; }
+.orbit-space:has(> .opening-world-cover[data-world-ready]) #orbit { opacity: 1; }
 .opening-world-cover canvas { opacity: 0; }
 .opening-world-cover canvas[data-opening-overview] { opacity: 1; background: var(--base); }
 @media (prefers-reduced-motion: no-preference) {
   .opening-world-cover canvas { transition: opacity .16s ease; }
-  .opening-world-cover { transition: opacity .12s linear; }
+  .orbit-space:has(> .opening-world-cover[data-world-ready]) #orbit { transition: opacity .12s linear; }
 }
