@@ -143,3 +143,15 @@ describe("life on an open square", () => {
     assert.doesNotMatch(source, /from\s+["'][^"']*(simulation|three|\/view\/|document|window)/u);
   });
 });
+
+it("reduces only anonymous squares and keeps everyone around a named resident", () => {
+  const count = (people: { id: string; siteId: string }[], share: number) => {
+    const poses: SquarePose[] = [];
+    squareOccupants([square], people, { "dam-square": 24 }, "amsterdam", 4321.5, .7, [0, 100, -60, 60],
+      pose => poses.push(pose), undefined, undefined, share);
+    return poses;
+  };
+  assert.equal(count([], .25).length, 6);
+  const named = [{ id: "roos-dekker", siteId: square.id }];
+  assert.deepEqual(count(named, .25), count(named, 1));
+});

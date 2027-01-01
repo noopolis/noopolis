@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cityHome, validateSociety } from "@noopolis/model";
 import { athensSociety, pompeiiSociety } from "../../../../simulation/cities/index.ts";
-import { liveBodyLooks, pinLook } from "../../../core/index.ts";
+import { liveBodyLooks, pinLook, pinQuality } from "../../../core/index.ts";
 import { DOT_INSTANCE_FLOATS, GROUP_MARKER_RGB, sceneCamera } from "../../../shared/layout/index.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
+import { crowdShare } from "./street-walker-visuals.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 
 describe("the dots of an old city", () => {
@@ -40,4 +41,27 @@ describe("the dots of an old city", () => {
     pinLook("detailed");
     expect(dotsOf(athensSociety)).toEqual(before);
   });
+});
+
+it("only simplifies tiny dots in automatic mode on a touch phone", () => {
+  vi.stubGlobal("innerWidth", 390);
+  vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+  try {
+    expect([2, 3, 5, 7, 9].map(crowdShare)).toEqual([.25, .25, .625, 1, 1]);
+    pinLook("detailed");
+    expect(crowdShare(2)).toBe(1);
+    pinLook(null);
+    pinQuality("low");
+    expect(crowdShare(2)).toBe(1);
+    pinQuality(null);
+    vi.stubGlobal("innerWidth", 1440);
+    expect(crowdShare(2)).toBe(1);
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("navigator", { maxTouchPoints: 0 });
+    expect(crowdShare(2)).toBe(1);
+  } finally {
+    pinLook(null);
+    pinQuality(null);
+    vi.unstubAllGlobals();
+  }
 });
