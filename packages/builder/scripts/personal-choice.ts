@@ -32,6 +32,7 @@ export interface Option {
   basis?: "request" | "return" | "delivery" | "offer";
   target?: string;
   requiresSec?: number;
+  motive?: string;
 }
 export interface Intention {
   goal: string;
@@ -56,6 +57,9 @@ export interface PersonalFacts {
   busy: boolean;
   departing: boolean;
   waitingForReply: boolean;
+  waitingReason?: string;
+  options?: number;
+  rates?: Needs;
   inEarshot: readonly { id: string; warmth: number; greeted: boolean; familiar: boolean }[];
   intention?: Intention;
   due?: { goal: string; seconds: number };
@@ -69,11 +73,11 @@ export const actKey = (o: Option) => [o.verb, ...Object.keys(o.params).sort().ma
 const bounded = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Recovery is continuous, independent of how often the person wakes. */
-export function advanceNeeds(n: Needs, seconds: number, active?: Drive): Needs {
+export function advanceNeeds(n: Needs, seconds: number, active?: Drive, rates?: Needs): Needs {
   const next = { ...n };
   const periods: Needs = { hunger: 10800, tiredness: 43200, company: 1700, duty: 3200, curiosity: 900, comfort: 2100 };
   for (const k of Object.keys(periods) as Drive[]) {
-    const t = Math.max(0, seconds);
+    const t = Math.max(0, seconds) * (rates?.[k] ?? 1);
     next[k] = bounded(k === active ? n[k] * Math.exp(-t / 100) : 1 - (1 - n[k]) * Math.exp(-t / periods[k]));
   }
   return next;
@@ -96,10 +100,14 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
   const intent = f.intention && f.intention.until > age ? f.intention : undefined;
   const due = f.due, imminent = due && due.seconds <= 0;
   const wait = o.verb === "wait";
-  if (wait) add(f.busy ? "finish current work" : f.waitingForReply ? "listen for reply" : "rest", f.busy ? 9 : f.waitingForReply ? 8 : 1.65);
+  if (wait) {
+    add(f.busy ? "finish current work" : f.waitingForReply ? "listen for reply" : f.waitingReason ?? "rest",
+      f.busy ? 9 : f.waitingForReply ? 8 : 1.65 - Math.min(1.6, repeats.length * .8));
+  }
   else {
     add(o.drive, 3.8 * f.needs[o.drive]);
     add("preference", (p.tastes[o.goal] ?? 0) * (settings.weights ?? 1));
+    if (o.motive) add(o.motive, 2.4 + p.diligence);
     if (o.goal === p.habit && !same.length) add("habit", 1.65);
     if (intent?.goal === o.goal && !s) add("intention", 4 + p.diligence);
     if (o.finish && !s) add("within reach", .55);
@@ -110,7 +118,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     if (o.verb === "hand" && !o.basis) add("no reason to give", -30);
     if (recent && !recent.ok && age - recent.at < 90) add("refused recently", -22);
     if (recent && age - recent.at < 420) add("recent repetition", -(settings.boredom ?? 4) * Math.max(.4, 1 - (age - recent.at) / 480) * repeats.length);
-    if (same.length && !intent && !s) add("already done", -2.6);
+    if (same.length && !intent && !s && !o.motive) add("already done", -2.6);
   }
   if (s) {
     const person = f.inEarshot.find(x => x.id === s.listener);
