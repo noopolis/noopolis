@@ -1,6 +1,7 @@
 // Pure, view-only, deterministic crowd placement for drawing unrecorded Simfile cohort members
 // inside the current camera frustum. Never imports simulation, runtime, ledger, DOM or three.js,
 // so camera moves can never influence simulation outcomes or session digests.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { inGroundView, outOfGroundView, pointInRing, type GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
@@ -165,8 +166,12 @@ function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
  * from the run seed and immutable crowd counts. Returns the number of emitted walkers.
  */
 export function placeVisibleCrowd(input: VisibleCrowdInput): number {
+  return finishSteps(visibleCrowdSteps(input));
+}
+
+export function* visibleCrowdSteps(input: VisibleCrowdInput, budgetMs = Infinity): WorkSteps<number> {
   const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, room, emit } = input;
-  room?.begin();
+  room?.begin(undefined, budgetMs);
   const maxTotal = input.maxTotal ?? DEFAULT_MAX_TOTAL;
   const maxPerPlace = input.maxPerPlace ?? DEFAULT_MAX_PER_PLACE;
   if (maxTotal <= 0) return 0;
@@ -251,6 +256,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const routeShare = coreLoad > 0 ? onRoutes / coreLoad : 0;
     const density = (budget - onRoutes) / index.totalWeight;
     if (room) {
+      yield;
       const loads = spreadLoads(index, route.loads);
       if (input.eye) {
         const x = input.eye[0]!, z = input.eye[2]!;
@@ -258,11 +264,15 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       }
       const lanes = { room, share: input.share, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
       for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
+        if (budgetMs !== Infinity && p % 256 === 0) yield;
         const poly = index.polylines[p]!;
         if (poly.maxX < minX - CROWD_REACH || poly.minX > maxX + CROWD_REACH || poly.maxZ < minZ - CROWD_REACH || poly.minZ > maxZ + CROWD_REACH) continue;
         if (view && outOfGroundView(view, poly.minX - CROWD_REACH, poly.maxX + CROWD_REACH, poly.minZ - CROWD_REACH, poly.maxZ + CROWD_REACH)) continue;
         const expected = density * poly.weight + (p < coreEnd ? routeShare : 1) * loads[p]!, tour = tours?.get(poly);
-        if (expected > 0 || tour) placed += placeLanes(lanes, poly, expected, tour, maxTotal - placed);
+        if (expected > 0 || tour) {
+          placed += placeLanes(lanes, poly, expected, tour, maxTotal - placed);
+          if (budgetMs !== Infinity) yield;
+        }
       }
     }
     const squares = pathSquares(index);

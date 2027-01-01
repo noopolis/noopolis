@@ -7,7 +7,7 @@ import { streetPhones } from "./street-phones.ts";
 import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams, type Anchor, type ResolveSite, type UndergroundCutSpec, type SceneCamera, type CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
-import { chosenLook, liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { finishSteps, type WorkSteps, chosenLook, liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -60,13 +60,11 @@ export interface StreetLive {
   readonly warning: string; readonly bedtime: boolean;
   // The neighbourhood applause this frame, for an audio layer, and the scene figures it leaves out (street-applause.ts).
   readonly applause: ApplauseNow | undefined; readonly shut: ReadonlySet<string>;
-  readonly housePhase: HousePhase; readonly lighting: CityLight;
-  readonly motion: LiveLayer["motion"];
+  readonly housePhase: HousePhase; readonly lighting: CityLight; readonly motion: LiveLayer["motion"];
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   readonly frame: NormalizedLiveFrame | null | undefined;
-  readonly visibleWalkers: readonly StreetPose[];
-  readonly vehicleTraffic: readonly TrafficPose[];
+  readonly visibleWalkers: readonly StreetPose[]; readonly vehicleTraffic: readonly TrafficPose[];
   /** The vehicles the last frame drew, parked and road traffic included: a street camera keeps its eye out of them. */
   readonly drawnVehicles: readonly TrafficPose[];
   /** The sky's streams for this frame; `clearSky` leaves the clouds and the rain out (the city tour's shots). */
@@ -74,22 +72,20 @@ export interface StreetLive {
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null, stationStands?: boolean, again?: () => void): DrawnTraffic; // stationStands: the station model is drawn, with floors for its people
+  trafficSteps(pavementMs: number, ...args: Parameters<StreetLive["traffic"]>): WorkSteps<DrawnTraffic>;
   prepare(overlay: StreetCut | undefined, viewer?: string): void;
-  paint(overlay: StreetCut | undefined): void;
-  dispose(): void;
+  paint(overlay: StreetCut | undefined): void; dispose(): void;
 }
 export { countRecordedCohortWalkers };
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity), !!city.mapCity), lookup = streetLocator(city, project, resolve, deferred);
   const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project), linen = linenView(project, lookup);
-  let pendingGuests: Promise<void> | null = null;
-  let surface: ReturnType<typeof streetWeatherSurface> | undefined;
+  let pendingGuests: Promise<void> | null = null, surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
   const definition = city.mapCity ? cityById(city.mapCity).definition : undefined;
-  const roadVehicles = withCarLook(definition?.traffic?.vehicles, project);
-  const looks = liveBodyLooks(project, undefined, city.mapCity);
+  const roadVehicles = withCarLook(definition?.traffic?.vehicles, project), looks = liveBodyLooks(project, undefined, city.mapCity);
   let lastSessionTraffic: unknown, roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {
     if (!canHaveRoadTraffic || !traffic || traffic === lastSessionTraffic) return;
@@ -160,9 +156,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {
-    whenPrepared() {
-      return preparer.whenPrepared(Boolean(city.mapSkip));
-    },
+    whenPrepared() { return preparer.whenPrepared(Boolean(city.mapSkip)); },
     set(frame) {
       pendingGuests = null;
       layer.set(frame);
@@ -331,55 +325,61 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     stationOccupancy(underground, maxDepthMetres) {
       return undergroundStationRiders(underground, poses, vehicleTraffic, scale, layer.frame?.renderTick ?? 0, maxDepthMetres).length;
     },
-    traffic(overlay, camera, selectedId, stationStands = true, again = () => {}) {
+    traffic(...args) { return finishSteps(this.trafficSteps(Infinity, ...args)); },
+    *trafficSteps(pavementMs, overlay, camera, selectedId, stationStands = true, again = () => {}) {
+      const frame = layer.frame, walkersNow = visibleWalkers;
       const floor = overlay?.inside?.index, openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
       const maxDepthMetres = openUnderground && overlay?.inside?.base !== undefined
-        ? (openUnderground.surfaceY - overlay.inside.base) * CITY_UNIT + 0.8
-        : undefined;
+        ? (openUnderground.surfaceY - overlay.inside.base) * CITY_UNIT + 0.8 : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
-      linen.open(overlay, camera, layer.frame, interior);
-      visitors?.(interior, layer.frame, (overlay?.amount ?? 0) > .5 ? overlay?.id : undefined, floor);
+      linen.open(overlay, camera, frame, interior);
+      visitors?.(interior, frame, (overlay?.amount ?? 0) > .5 ? overlay?.id : undefined, floor);
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
-      const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
-      if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
+      const renderTick = frame?.renderTick ?? 0, tickSec = frame?.tickSeconds ?? 5, road = frame && roadMoment(frame);
+      if (frame?.traffic) syncRoadView(frame.traffic);
       const people = wearsLibrary(city.mapCity, canvas, camera) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
       const library = held && { ...people, of: held, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string, child?: boolean) => held.dress!(id, outfitFor(looks, id), looks.profile?.(id)?.presents, child)) };
-      const roadBodies = roadView && road && layer.frame
+      const roadBodies = roadView && road && frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
-          crowdAt: layer.frame.crowd?.at,
-          parkedAt: layer.frame.parkedAt,
-          flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, library: !!library, ...road,
+          crowdAt: frame.crowd?.at,
+          parkedAt: frame.parkedAt,
+          flowsByProfile: frame.flows?.byProfile ?? frame.crowd?.byProfile,
+          seed: project.id, cycleClock: crowdClock(renderTick, frame.tickSeconds), residentScale: street, library: !!library, ...road,
         }, visibleGroundBounds(camera, ROAD_Y, 16), road.tick, scale, architecture)
         : vehicleTraffic;
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-      const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame), map);
+      yield;
+      const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, frame), map);
       const stationRiders = openUnderground ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres) : [];
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
-      const exchange = platformFlows(visibleWalkers, frameVehicles, renderTick, Math.min(5, tickSec));
+      const exchange = platformFlows(walkersNow, frameVehicles, renderTick, Math.min(5, tickSec));
       drawnVehicles = exchange.vehicles;
-      const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
+      yield;
+      const waiting = mergeStationPlatformWalkers(city.mapCity, map, frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
-      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings, again, canvas);
-      const prepared = walkers.prepare({
+      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings, again, canvas);
+      yield;
+      const prepared = yield* walkers.prepareSteps({
         camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
-        crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
-        recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
-        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId, library, looks,
-      });
+        crowd: frame?.crowd, walkLinks: frame?.walkLinks, cycleLinks: frame?.cycleLinks,
+        recordedCohortMoving, progress: 1 + renderTick - (frame?.tick ?? renderTick), tickSeconds: frame?.tickSeconds,
+        renderTick: crowdClock(renderTick, frame?.tickSeconds), overlay, selectedId, library, looks,
+      }, pavementMs);
+      yield;
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...clearOfOpenHall(prepared.vehicles, hidden), ...interior, ...props, ...stationRiders]
         : clearOfOpenHall(prepared.vehicles, hidden);
       const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
+      yield;
       const extraCount = interior.length + stationRiders.length, lampLit = (cars: readonly TrafficInstance[]) => hbfLampLit(map, clearOfOpenHall(cars, hidden), layer.lighting.glow);
       return {
         items: lightHalls(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(lampLit(transit.cars)), map, layer.lighting.glow).concat(lampLit(trains),
           boards(!chosenLook() && !overlay && zoomDetail(canvas, camera) === 0, renderTick, `${overlay?.id}/${floor}`, () => lightHalls(departureBoards.instances(map, renderTick, tickSec), map, layer.lighting.glow).concat(hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), map, camera))),
-          boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots), applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
+          boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (frame?.tickSeconds ?? 1), camera, prepared.robots), applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         crowd: stands.items, dots: prepared.dots, ...(people && { people: { ...people, far: prepared.far ?? [] } }), drawnWalkers: prepared.drawnWalkers + extraCount, coming: prepared.coming, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
       };
     },

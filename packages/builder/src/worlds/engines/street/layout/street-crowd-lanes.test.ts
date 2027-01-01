@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 import { CrowdRoom, type CrowdGround } from "./street-crowd-room.ts";
@@ -95,4 +95,34 @@ describe("the crowd on a pavement's whole width", () => {
     expect([...people(50, again)]).toEqual([...people(50, room)]);
     expect([...people(50, room, "other")]).not.toEqual([...people(50, room)]);
   });
+});
+
+it("resumes a pavement after a slow frame and reuses the finished path until the ground changes", () => {
+  let now = 0, stamp = 0, probes = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const walk = index.polylines[0]!, full = new CrowdRoom(index, ground);
+    full.begin(Infinity);
+    const expected = full.of(walk);
+    const room = new CrowdRoom(index, { ...ground, stamp: () => stamp,
+      blocked(...args) { now += .1; probes++; return ground.blocked(...args); },
+    });
+    const slice = () => { now += 1000; room.begin(undefined, 2); return room.of(walk); };
+    const strip = slice();
+    expect(room.settled).toBe(false);
+    expect(slice()).toBe(strip);
+    expect(room.settled).toBe(false);
+    for (let i = 0; i < expected.count && !room.settled; i++) slice();
+    const done = slice(), spent = probes;
+    expect(done).toEqual(expected);
+    expect(slice()).toBe(done);
+    expect(probes).toBe(spent);
+    stamp++;
+    expect(slice()).toBe(done);
+    expect(probes).toBeGreaterThan(spent);
+    // A normal paint resumes at the regular rate, even after the touch budget ran out.
+    room.begin(Infinity);
+    expect(room.of(walk)).not.toBe(done);
+    expect(room.settled).toBe(true);
+  } finally { clock.mockRestore(); }
 });

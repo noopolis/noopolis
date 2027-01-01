@@ -49,7 +49,8 @@ export interface PaintInput {
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
-  paint(input: PaintInput): boolean;
+  moveCamera?(view: SceneCamera): boolean;
+  paint(input: PaintInput, trafficOnly?: boolean): boolean;
   surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
@@ -88,7 +89,6 @@ interface WeatherSlot extends AirSlot { extent: number }
 interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
   limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
-const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
 const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, first: number, end: number) => (readonly number[])[] = visibleSpans;
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
@@ -126,8 +126,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
   const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"]; sky: Atmosphere["sky"] };
-    clear(): void } =
-    atmosphereOrder();
+    clear(): void } = atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   let redraw: PaintInput["again"];
   const backdrop = backdropPainter(canvas, () => redraw?.()), home = new FlatLayer();
@@ -177,13 +176,17 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     }
     return out;
   };
+  const trafficBatches = (traffic: readonly TrafficItem[] | undefined, camera: SceneCamera): BodyBatch[] => {
+    const batches: BodyBatch[] = [];
+    drawTrafficOpacity(traffic, (items, alpha) => batches.push({ alpha, bodies: instances(items, camera) }));
+    return batches;
+  };
   const spans = (mesh: SceneMesh, hidden: ReadonlySet<string> | null | undefined, first: number, end: number): Span[] =>
     end <= first ? [] : hidden?.size && mesh.figures?.size
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
-
   return {
-    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
-      redraw = again;
+    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }, trafficOnly = false) {
+      if (!trafficOnly) redraw = again;
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -204,7 +207,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (rooms) split.figures.push(...rooms.figures, ...people!.far);
       if (visitors && split) visitors.figures.push(...split.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
-      const baseLooks = mesh.looks, roster = split?.home;
+      const baseLooks = mesh.looks, roster = split?.home, seconds = idleTime(motion, motionTick(motion)) ?? 0;
       if (roster?.size && baseLooks) mesh.looks = Object.assign((id: string) => baseLooks(id), baseLooks, {
         character: (id: string) => baseLooks.character?.(id) ?? (roster.has(id) ? "library:" + id : undefined),
       });
@@ -212,7 +215,12 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         try { return bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)); }
         finally { if (baseLooks === undefined) delete mesh.looks; else mesh.looks = baseLooks; }
       });
-      const flat = home.prepare(overlay?.flat, fleet, bodies, idleTime(motion, motionTick(motion)) ?? 0, roster, loaded?.data.joints);
+      const crowd = loaded ? { library: loaded, figures: visitors?.figures ?? split?.figures ?? [], seconds } : visitors && { ...visitors, seconds };
+      if (trafficOnly) {
+        renderer.refreshTraffic?.({ view: c, traffic: trafficBatches(bodies.traffic, c), dots, ...(crowd && { people: crowd }) });
+        return false;
+      }
+      const flat = home.prepare(overlay?.flat, fleet, bodies, seconds, roster, loaded?.data.joints);
       posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
@@ -243,8 +251,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
           alpha: 1, bodies: instances(bodies.base?.parts, c),
         };
       }
-      const moving: BodyBatch[] = [];
-      byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
+      const moving = trafficBatches(bodies.traffic, c);
       if (flat && home.outgoing.length) moving.push({
         alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value });
       const layers: LayerDraw[] = [];
@@ -290,8 +297,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
-        ...(loaded && { people: { library: loaded, figures: visitors?.figures ?? split?.figures ?? [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
-        ...(visitors && !loaded && { people: { ...visitors, seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
+        ...(crowd && { people: crowd }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       const worn = split && frame.people;
@@ -308,6 +314,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
     },
+    ...(renderer.moveCamera && { moveCamera: renderer.moveCamera }),
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,

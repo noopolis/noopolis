@@ -69,12 +69,15 @@ export class CrowdRoom {
   private known: ReturnType<typeof lineIndex> | undefined;
   private left = 0;
   private begun = Infinity;
+  private remaining = Infinity;
   constructor(index: CrowdWalkIndex, ground: CrowdGround) { this.index = index; this.ground = ground; }
 
   /** A new frame may work out some more of the room. */
-  begin(nodes?: number): void {
-    const now = performance.now(), waited = this.settled ? 0 : Math.min(LONGEST_MS, now - this.begun);
+  begin(nodes?: number, budgetMs = Infinity): void {
+    const now = performance.now(), waited = this.settled || this.remaining <= 0 ? 0 : Math.min(LONGEST_MS, now - this.begun);
     this.begun = now;
+    // A slow frame must not buy another long frame on a phone. Keep the next node for later.
+    this.remaining = budgetMs;
     this.left = nodes ?? Math.round(NODES_A_FRAME * Math.max(1, waited / FRAME_MS));
   }
 
@@ -93,7 +96,18 @@ export class CrowdRoom {
     let work = this.works.get(walk);
     if (!work || work.stamp !== stamp) this.works.set(walk, work = this.start(walk, stamp, work?.room ?? work?.strip));
     if (work.room) return work.room;
-    while (work.next < work.count && this.left > 0) { this.look(walk, work, work.next++); this.left--; }
+    const limited = this.remaining !== Infinity && this.left > 0;
+    let last = limited ? performance.now() : 0;
+    while (work.next < work.count && this.left > 0) {
+      this.look(walk, work, work.next++);
+      this.left--;
+      if (limited) {
+        const now = performance.now();
+        this.remaining -= now - last;
+        if (this.remaining <= 0) this.left = 0;
+        last = now;
+      }
+    }
     if (work.next < work.count) return work.strip;
     work.room = finish(work, walk.halfWidth);
     // Where the way does not fit between a house and what stands beside it, nobody is seen in the wall.
@@ -188,7 +202,7 @@ export class CrowdRoom {
     let from = 0;
     for (let k = 0; k <= Math.max(1, strip); k++) {
       if (open(k)) { from = k; break; }
-      if (open(-k)) { from = -k; break; }
+      if (k && open(-k)) { from = -k; break; }
       if (k === Math.max(1, strip)) {
         work.inside[node] = +this.ground.house(x, z);
         const wide = Math.floor(CROSSING / SAMPLE);
@@ -200,7 +214,7 @@ export class CrowdRoom {
         return;
       }
     }
-    for (const way of [1, -1]) for (let k = way > 0 ? from : from - 1; Math.abs(k) <= SIDE && open(k); k += way)
+    for (const way of [1, -1]) for (let k = way > 0 ? from : from - 1; Math.abs(k) <= SIDE && (k === from || open(k)); k += way)
       free[first + k] = this.ground.thing(x + nx * k * SAMPLE, z + nz * k * SAMPLE) ? 2 : 1;
   }
 

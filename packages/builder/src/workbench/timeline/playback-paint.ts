@@ -202,8 +202,11 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
     if (state.frame !== shown.frame) {
       state.frame = shown.frame;
       state.fraction = 0;
-      state.blend = !reducedMotion() && frameTransition(previous, shown.frame,
-        !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
+      // During a touch redraw the street already places the latest tick in slices. An
+      // interpolated frame per display refresh would repeat the full agent and vehicle walk.
+      const panel = target.closest(".map-panel");
+      state.blend = !reducedMotion() && !(running && panel?.querySelector("[data-touch-view]"))
+        && frameTransition(previous, shown.frame, !!panel?.querySelector("[data-idle-actors]"));
     } else if (!running && state.shown && !(shown.done && shown.frame.scene)) {
       show(state.shown);
       markBlend(target, state.fraction);

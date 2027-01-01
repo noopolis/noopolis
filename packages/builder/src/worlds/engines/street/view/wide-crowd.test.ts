@@ -46,7 +46,7 @@ const settings = { pompeii: pompeiiSociety, amsterdam: amsterdamSociety };
 
 /** A city whose crowd is kept, and whether the canvas shows exactly whom one placed anew for the same input would show. */
 function stage(id: keyof typeof settings, waysAtOnce = true) {
-  const project = validateSociety(settings[id]()), city = cityMapScene(project, false, false), of = {}, place = vi.spyOn(placement, "placeVisibleCrowd");
+  const project = validateSociety(settings[id]()), city = cityMapScene(project, false, false), of = {}, place = vi.spyOn(placement, "visibleCrowdSteps");
   const begin = CrowdRoom.prototype.begin, ways = vi.spyOn(CrowdRoom.prototype, "begin");
   if (waysAtOnce) ways.mockImplementation(function (this: CrowdRoom) { begin.call(this, 1e9); });
   onTestFinished(() => { place.mockRestore(); ways.mockRestore(); pinLook(null); });
