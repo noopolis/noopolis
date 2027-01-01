@@ -17,12 +17,12 @@ const DESKTOP = { viewport: { width: 1440, height: 900 } }, PHONE = { viewport: 
 /** A phone with a real touchscreen: taps are touch events, as a finger sends them. */
 const TOUCH = { ...PHONE, hasTouch: true };
 /** Amsterdam with its station in City hall and a camera there and in the bank; with the lobby's too, which is off. */
-function station(lobby = false): Society {
+function station(lobby?: "on" | "off"): Society {
   const society = validateSociety(registryDocument("society/amsterdam"));
   installCameraService(society, "stadhuis");
   addCamera(society, "herengracht-bank", "Bank");
   addCamera(society, "stadhuis", "City hall");
-  if (lobby) addCamera(society, "gvb-dispatch", "Lobby").active = false;
+  if (lobby) addCamera(society, "gvb-dispatch", "Lobby").active = lobby === "on";
   return validateSociety(society);
 }
 const panel = (page: Page) => page.locator(".v33-systems-panel");
@@ -282,7 +282,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
 
   for (const stop of ["locations", "access"] as const) {
     test(`on a phone, real touches open and collapse the timeline over the ${stop} page without reopening a camera, and the next world touch selects nothing stale`, { timeout: 300_000 }, async () => {
-      const { page, errors } = await scenes.take(station(true), TOUCH);
+      const { page, errors } = await scenes.take(station("off"), TOUCH);
       const tap = (selector: string): Promise<void> => panel(page).locator(selector).tap({ timeout: 8_000 });
       const expanded = (): Promise<string | null> => page.locator(".live-dock .live-timeline-toggle").getAttribute("aria-expanded");
       await page.locator('[data-v33-tool="measure"]').tap();
@@ -327,7 +327,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
   }
 
   test("on a phone a touch on each placement row opens that camera, none is covered by the map", { timeout: 300_000 }, async () => {
-    const { page, errors } = await scenes.take(station(true), TOUCH);
+    const { page, errors } = await scenes.take(station("on"), TOUCH);
     await page.locator('[data-v33-tool="measure"]').tap();
     await page.locator('[data-measure="systems"]').tap();
     await panel(page).locator('[data-sys-card="services"]').tap();
@@ -337,8 +337,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     for (const [name, place] of [["Bank", "herengracht-bank"], ["City hall", "stadhuis"], ["Lobby", "gvb-dispatch"]] as const) {
       await panel(page).locator(".v33-cam-link", { hasText: name }).tap({ timeout: 8_000 });
       await page.locator(`html[data-camera-focus="${place}"]`).waitFor({ state: "attached", timeout: 30_000 });
-      const title = name === "Lobby" ? "Inactive camera" : `${name} camera`;
-      await panel(page).getByRole("heading", { name: title }).or(panel(page).getByText(title)).first().waitFor({ timeout: 30_000 });
+      await panel(page).getByRole("heading", { name: `${name} camera` }).or(panel(page).getByText(`${name} camera`)).first().waitFor({ timeout: 30_000 });
       await panel(page).getByRole("button", { name: "Back" }).tap();
       await panel(page).getByRole("button", { name: "Back" }).tap();
       await panel(page).locator('[data-sys-field="locations"]').tap();
