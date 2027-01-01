@@ -1,15 +1,7 @@
 import { loanLabel, requestedItem } from "./personal-loans.ts";
-import type { Option, Speech } from "./personal-choice.ts";
-import type { Relation } from "./personal-expression.ts";
+import type { Option, Relation, Speech, Subject, SubjectEvidence } from "./personal-types.ts";
 import type { World } from "./society-world.ts";
 
-export type Subject = "drawing" | "playful" | "reading" | "cooking" | "follow" | "plans" | "thanksAgain" | "concern";
-export interface SubjectEvidence {
-  kind: Subject;
-  key: string;
-  source: string;
-  item?: string;
-}
 export interface Sharing {
   listener: string;
   tie: Relation;

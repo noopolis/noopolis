@@ -1,11 +1,7 @@
 // A nod: a small act that needs no words, no hands and no pause in what somebody does.
 import type { World } from "./society-world.ts";
-import type { Acted } from "./society-use.ts";
+import { GESTURES, type Acted } from "./society-world-types.ts";
 
-export const GESTURES = ["nod"] as const;
-export type Gesture = (typeof GESTURES)[number];
-/** What one person saw somebody do toward them. */
-export interface GestureSeen { from: string; action: Gesture; at: number }
 const KEPT = 12;
 
 /** People who can see this person now, each by @name. Sleep and a wall hide a gesture. */

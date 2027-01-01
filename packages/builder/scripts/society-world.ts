@@ -25,7 +25,7 @@ import { aboard, leavableStop, lineNameOf, NO_TRANSIT, rememberStop, stopNameOf,
 import { portableTools, portableStock } from "./society-portable.ts";
 import { createWorkProgress, mealSeconds } from "./society-work-progress.ts";
 import { cityRulebook } from "./society-city-rules.ts";
-import { jobs, jobTargets, type WorkView } from "./society-work-stock.ts";
+import { jobs, jobTargets, type WorkView } from "./society-jobs.ts";
 import { movedThisDecision, offeredThisDecision, sentThisDecision } from "./society-choice-history.ts";
 import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }

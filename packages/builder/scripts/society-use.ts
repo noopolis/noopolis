@@ -18,11 +18,11 @@ import { finishKettle, freeHands, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
 import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor, resolveShopSection, shelfGestures } from "./society-shop-browse.ts";
 import type { World } from "./society-world.ts";
+import type { Acted } from "./society-world-types.ts";
 
-/** Lines for the run log: "withdraws 20 at the cash machine". */
-export type Acted = (agent: string, text: string) => void;
+export type { Acted } from "./society-world-types.ts";
 export interface UseHooks {
-  sessionLength?: import("./personal-pace.ts").SessionLength;
+  sessionLength?: import("./personal-types.ts").SessionLength;
   interruptTask?: (agent: string, reason: string) => void;
   onHomeAction?: (task: Omit<HomeTask, "startedSec">) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;

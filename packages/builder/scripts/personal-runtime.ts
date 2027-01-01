@@ -2,7 +2,7 @@ import { handsFull } from "./society-carrying.ts";
 import { conversationTopic, stillTrue } from "./personal-conversation.ts";
 import type { AgentMindSpec, BodyAction, WorldView } from "./society-bodies.ts";
 import { hash } from "./society-bodies.ts";
-import type { SocietyOptions } from "./society-mind.ts";
+import type { SocietyOptions } from "./society-options.ts";
 import type { BodyBudget } from "./society-interoception.ts";
 import type { World } from "./society-world.ts";
 import type { AgentTool } from "./society-payload.ts";

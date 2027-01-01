@@ -5,7 +5,7 @@ import {
   type Account, type ActionSetup, type ItemSpec, type PaymentFields, type ThingSetup,
 } from "@noopolis/model";
 import type { World, WorldPlace } from "./society-world.ts";
-import type { Acted } from "./society-use.ts";
+import type { Acted } from "./society-world-types.ts";
 
 type Banked = { ok: boolean; text: string };
 const refused = (text: string): Banked => ({ ok: false, text });

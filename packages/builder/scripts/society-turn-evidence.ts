@@ -9,7 +9,7 @@ import { APPLAUSE_CUE, SPEECH_UNDERWAY, type WakeParts, type WakeTiming } from "
 import type { AgentMindSpec, BodyAction, WorldView } from "./society-bodies.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { hasPhone } from "./society-phone.ts";
-import type { HeardLine } from "./society-world-types.ts";
+import { type HeardLine, type Verb } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 /** A sight line is not a receipt. Only count a task cue actually included in this decision. */
@@ -26,8 +26,6 @@ export function logWake(world: World, agent: string, beat: number, text: string,
 
 export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";
 
-export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
-export type Verb = (typeof VERBS)[number];
 
 const EFFECTS: Record<Verb, readonly string[]> = {
   say: ["say", "phone-draft", "phone", "post"], use: ["used", "gesture", "bank", "balance", "dress", "pick"],

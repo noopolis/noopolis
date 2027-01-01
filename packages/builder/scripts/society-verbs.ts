@@ -14,14 +14,15 @@ import { homeRoomOf, resolveHomeRoom, ROOM_WALK_SECONDS, UNAVAILABLE_DURING_ROOM
 import { walkAisle, type ShopHooks } from "./society-aisle-action.ts";
 import { basketTotal, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
-import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
+import { outcomeOf, REVIEW_SPEECH } from "./society-turn-evidence.ts";
+import type { Verb } from "./society-world-types.ts";
 import { holdPhone } from "./society-offers.ts";
 import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type ComposeText, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
 import type { HandlingPace } from "./society-handling-pace.ts";
 
-export { VERBS, type Verb } from "./society-turn-evidence.ts";
+export { VERBS, type Verb } from "./society-world-types.ts";
 
 export interface VerbOptions extends UseHooks, ShopHooks {
   /** One model response can request several tools before any result is known. */

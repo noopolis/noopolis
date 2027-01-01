@@ -1,5 +1,6 @@
 import { expect,test } from "vitest";
-import { localDuties, mealAtHand, readyDrink, type Nearby } from "./personal-surroundings.ts";
+import { localDuties, mealAtHand, readyDrink } from "./personal-surroundings.ts";
+import type { Nearby } from "./personal-types.ts";
 
 const counter: Nearby = { jobs:[], aisles:["bakery"], guests:[], seats:[], servings:[] };
 test("known aisles support inspection, not an assertion that the shelf is empty", () => {

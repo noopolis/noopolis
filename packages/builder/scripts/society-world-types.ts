@@ -32,7 +32,7 @@ export interface AgentState {
   /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
   notes: string[];
   /** Gestures made toward this person that they saw. */
-  gestures?: import("./society-gesture.ts").GestureSeen[];
+  gestures?: GestureSeen[];
   tillNotices?: { payment: string; notice: string }[];
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
@@ -46,3 +46,14 @@ export interface AgentState {
   /** The minute it chose a line, until the frames show it on it. */
   boarding?: number | undefined;
 }
+
+export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
+export type Verb = (typeof VERBS)[number];
+/** Lines for the run log: "withdraws 20 at the cash machine". */
+export type Acted = (agent: string, text: string) => void;
+export const GESTURES = ["nod"] as const;
+export type Gesture = (typeof GESTURES)[number];
+/** What one person saw somebody do toward them. */
+export interface GestureSeen { from: string; action: Gesture; at: number }
+/** Who uses a thing that serves one person at a time, as somebody in the room sees it. */
+export interface InUse { thing: string; by: string; taskId: string; untilSec: number }

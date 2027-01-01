@@ -1,4 +1,4 @@
-import type { PersonalSettings } from "./personal-choice.ts";
+import type { PersonalSettings } from "./personal-types.ts";
 export type MindFidelityPreset = "lite" | "everyday" | "deep";
 export type PsycheLens = "none" | "jungian" | "bdi" | "ifs" | "big5";
 export type DeliberationMode = "s1" | "adaptive" | "s2";

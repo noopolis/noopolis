@@ -1,8 +1,7 @@
 // What the city's rulebook and a place's hours ask of one person now.
-import { closedHours, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
-import type { WorldPlace } from "./society-world.ts";
+import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 
-export function cityRulebook(view: WorldView, specs: ReadonlyMap<string, AgentMindSpec>, places: ReadonlyMap<string, WorldPlace>) {
+export function cityRulebook(view: WorldView, specs: ReadonlyMap<string, AgentMindSpec>, places: ReadonlyMap<string, MindPlace & { setup: { staff: readonly string[] } }>) {
   /** Why the rulebook keeps an agent from a place now, or nothing: home is always open to its own people. */
   const refusal = (id: string, place: string): string | undefined => {
     const home = specs.get(id)?.home;

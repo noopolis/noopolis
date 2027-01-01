@@ -1,5 +1,5 @@
 // Grammar target enums for small browser models (`DecisionTargets`), extracted from `society-world.ts`.
-import { MEAL_LOT } from "./society-servings.ts";
+import { MEAL_LOT } from "./society-pantry.ts";
 import { actionChoices, findItem, itemText, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
