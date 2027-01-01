@@ -38,7 +38,7 @@ export function* drawCoversOnLandInSteps(sink: GroundSink, covers: readonly MapC
   });
   yield;
   sink.carve(Layer.land, (...corners) => {
-    for (const triangle of filed.near(corners.map(([x, , z]): Point2 => [x, z]))) {
+    for (const triangle of filed.near(...corners)) {
       const within = splitBy(corners, triangle, 1e-6)?.within;
       if (within) pieces[owner.get(triangle)!]!.push(within);
     }
