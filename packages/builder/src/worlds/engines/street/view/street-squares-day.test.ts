@@ -30,7 +30,9 @@ interface Watch { x: number; z: number; heading: number; since: number; seen: nu
 
 describe("people staying on a busy square", () => {
   it.each(SQUARES)("never stand frozen on $square through a day", ({ ref, square: SQUARE, busy }) => {
-    const project = validateSociety(registryDocument(ref));
+    const preset = validateSociety(registryDocument(ref));
+    // Both days are read once a sim minute, so both run at Amsterdam's tick: Berlin's own, a third of it, takes three times as long.
+    const project = { ...preset, liveSession: { ...preset.liveSession, simSecondsPerTick: 15 } };
     const city = cityMapScene(project, false, false);
     const dam = city.buildings.get(SQUARE);
     assert.ok(dam?.kind === "park", `${SQUARE} is an open square in the scene`);
