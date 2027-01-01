@@ -87,9 +87,9 @@ export async function installPacedClock(page: Page): Promise<void> {
 
 // Lets the world's canvas take every state change but draw nothing, or draw again. Everything beside the pixels goes on:
 // the engine, the frames the page announces, the labels and the panels.
-async function drawWorld(page: Page, on: boolean): Promise<void> {
-  await page.evaluate((draws) => {
-    const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+export async function drawWorld(page: Page, on: boolean, canvas = '.orbit-pane[data-world-layer="meshes"] canvas#orbit'): Promise<void> {
+  await page.evaluate(([draws, canvas]) => {
+    const gl = document.querySelector<HTMLCanvasElement>(canvas)?.getContext("webgl2");
     if (!gl) return;
     const still = (target: object, names: readonly string[]): void => {
       for (const name of names) if (draws) Reflect.deleteProperty(target, name); else Reflect.set(target, name, () => {});
@@ -97,7 +97,7 @@ async function drawWorld(page: Page, on: boolean): Promise<void> {
     still(gl, ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]);
     const multi = gl.getExtension("WEBGL_multi_draw");
     if (multi) still(multi, ["multiDrawArraysWEBGL", "multiDrawElementsWEBGL", "multiDrawArraysInstancedWEBGL", "multiDrawElementsInstancedWEBGL"]);
-  }, on);
+  }, [on, canvas] as const);
 }
 
 /** Opens every later document of `page` with its WebGL draw calls left out. Layers, tiles, cameras, labels and the engine
