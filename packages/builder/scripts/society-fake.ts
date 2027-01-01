@@ -53,14 +53,14 @@ function leadingObject(text: string): string {
 }
 
 /** The steps of a "Script:" in an agent's brief. The brief goes on after the script, on the same line too. */
-export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
+export function scriptSteps(brief: string | undefined): { name: string; arguments: Record<string, unknown> }[] {
   const script = /Script:[ \t]*([\s\S]*?)(?:\r?\n[ \t]*\r?\n|$)/u.exec(brief ?? "")?.[1] ?? "";
-  const steps: { name: string; arguments: object }[] = [];
+  const steps: { name: string; arguments: Record<string, unknown> }[] = [];
   for (let rest = script.trim(); /^[a-z_]+(\s+\{|\s*(\||$))/.test(rest);) {
     const name = /^[a-z_]+/.exec(rest)![0], after = rest.slice(name.length).trimStart();
     const json = after.startsWith("{") ? leadingObject(after) : "";
     const args: unknown = json ? JSON.parse(json) : {};
-    steps.push({ name, arguments: args && typeof args === "object" ? args : {} });
+    steps.push({ name, arguments: args && typeof args === "object" ? args as Record<string, unknown> : {} });
     const tail = after.slice(json.length).trimStart();
     if (!tail.startsWith("|")) break;
     rest = tail.slice(1).trimStart();
