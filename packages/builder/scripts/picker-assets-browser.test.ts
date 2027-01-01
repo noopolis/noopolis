@@ -9,6 +9,10 @@ import { distFile } from "./dist-driver.ts";
 
 test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the built picker matches the shipped project data and stays within its budgets", async (t) => {
   const html = await readFile(distFile("index.html"), "utf8");
+  assert.doesNotMatch(html, /<template id="opening-editor-template"/);
+  const frame = /<meta name="noopolis-picker-frame" content="\.\/([^"]+)">/.exec(html)?.[1];
+  assert.ok(frame);
+  assert.match(await readFile(distFile(frame), "utf8"), /class="map-stage"/);
   const source = /<script type="application\/json" id="picker-card-data">([^<]+)<\/script>/.exec(html)?.[1];
   assert.ok(source);
   const cards: PickerCard[] = JSON.parse(source);

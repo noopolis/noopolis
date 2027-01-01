@@ -19,7 +19,7 @@ import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { readCardData } from "./picker-boot.ts";
-import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor } from "./picker-opening.ts";
+import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor, warmOpeningFrame } from "./picker-opening.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -38,6 +38,7 @@ type SceneStarter = Awaited<ReturnType<typeof loadNewSimulation>>["NewSimulation
 let sceneStarter: SceneStarter | undefined;
 let sceneLoading: Promise<SceneStarter> | undefined;
 function loadSceneStarter(): Promise<SceneStarter> {
+  if (!sceneLoading) void warmOpeningFrame();
   return sceneLoading ??= loadNewSimulation().then(({ NewSimulation }) => (sceneStarter = NewSimulation));
 }
 if (document.documentElement.dataset["openingScene"]) void loadSceneStarter().catch(() => {});

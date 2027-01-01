@@ -55,7 +55,10 @@ export async function buildFastPicker(emit: Emit, assetNames: readonly string[])
     return { ...card, cover: cover || card.cover,
       openingMap: card.choiceId === "template:society-amsterdam" && mapAsset ? "./" + mapAsset : undefined };
   });
-  return { cards, css, script };
+  const template = shellMarkup("map", undefined, true);
+  const frame = "assets/picker-opening-frame-" + createHash("sha256").update(template).digest("hex").slice(0, 10) + ".html";
+  emit(frame, template);
+  return { cards, css, script, frame: "./" + frame };
 }
 
 type FastPicker = Awaited<ReturnType<typeof buildFastPicker>>;
@@ -69,7 +72,7 @@ export function pickerEntryAssets(html: string): { entry: string; full: string }
   return { entry, full };
 }
 
-export function withFastPicker(html: string, { cards, css, script }: FastPicker,
+export function withFastPicker(html: string, { cards, css, script, frame }: FastPicker,
   { entry, full }: ReturnType<typeof pickerEntryAssets>, workbench?: string): string {
   const data = JSON.stringify(cards).replace(/</g, "\\u003c");
   const boot = `<script>
@@ -118,7 +121,6 @@ if(frame&&document.documentElement.dataset.openingScene){
  }
 }else await import(${JSON.stringify(entry)})
 </script>`;
-  return html.replace(moduleTag, () => boot).replace(styleTag, (link) => "<noscript>" + link + "</noscript>")
-    .replace("</body>", () => '<template id="opening-editor-template">' + shellMarkup("map", undefined, true) + "</template>" +
-      '<script type="application/json" id="picker-card-data">' + data + "</script>" + start + "</body>");
+  return html.replace(moduleTag, () => `<meta name="noopolis-picker-frame" content="${frame}">` + boot).replace(styleTag, (link) => "<noscript>" + link + "</noscript>")
+    .replace("</body>", () => '<script type="application/json" id="picker-card-data">' + data + "</script>" + start + "</body>");
 }

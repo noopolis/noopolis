@@ -118,13 +118,28 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
 
   test("the early phone picker reacts to taps and hands one launch to the app", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
-    let unblock = (): void => {};
+    let releaseFrame = (): void => {}, unblock = (): void => {};
+    const heldFrame = new Promise<void>((done) => { releaseFrame = done; });
     const held = new Promise<void>((done) => { unblock = done; });
     try {
       await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
         await held;
         await route.continue();
       });
+      await page.route(/picker-opening-frame-[^/]+\.html$/, async (route) => {
+        await heldFrame;
+        await route.continue();
+      });
+      await page.addInitScript(() => document.addEventListener("click", (event) => {
+        const button = event.target instanceof Element && event.target.closest("[data-picker-launch]");
+        if (!button) return;
+        const start = performance.now();
+        requestAnimationFrame(() => {
+          if (document.getElementById("opening-editor")?.getClientRects().length) {
+            document.documentElement.dataset["openingFrameMs"] = String(performance.now() - start);
+          }
+        });
+      }, true));
       await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
       const cities = page.getByRole("tab", { name: /Cities/ });
       await cities.tap();
@@ -143,6 +158,14 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       const frame = page.locator("#opening-editor");
       await frame.waitFor();
       assert.equal(await frame.locator(".topbar-project").textContent(), "Amsterdam");
+      const painted = page.locator("html[data-opening-frame-ms]");
+      await painted.waitFor({ state: "attached" });
+      const elapsed = await painted.getAttribute("data-opening-frame-ms");
+      assert.ok(Number(elapsed) <= 100, "the opening frame draws before its markup arrives: " + elapsed + " ms");
+      const fallbackPane = await frame.locator(".orbit-pane").boundingBox();
+      releaseFrame();
+      await frame.locator(".opening-project-name").waitFor();
+      assert.deepEqual(await frame.locator(".orbit-pane").boundingBox(), fallbackPane);
       const paneBefore = await frame.locator(".orbit-pane").boundingBox();
       const preview = frame.locator("canvas[data-opening-overview]");
       await preview.waitFor();
@@ -168,6 +191,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       assert.ok(realCamera.every((value, i) => Math.abs(value - previewCamera[i]!) < .5),
         `the city keeps its opening camera: ${previewCamera.join(" ")} to ${realCamera.join(" ")}`);
     } finally {
+      releaseFrame();
       unblock();
       await page.close();
     }

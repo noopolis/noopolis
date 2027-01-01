@@ -1,5 +1,5 @@
 import { savedPickerCards, type PickerCard } from "./picker-card.ts";
-import { showOpeningEditor } from "./picker-opening.ts";
+import { showOpeningEditor, warmOpeningFrame } from "./picker-opening.ts";
 
 export { clearOpeningEditor } from "./picker-opening.ts";
 
@@ -114,7 +114,10 @@ export function startPickerFrame(frame: HTMLElement, warm: () => void): void {
   const prefetch = (event: Event): void => {
     if (!(event.target instanceof Element)) return;
     const id = event.target.closest<HTMLElement>("[data-early-choice]")?.dataset["earlyChoice"];
-    if (id && known.has(id)) warm();
+    const card = id && known.get(id);
+    if (!card) return;
+    if (card.kind === "society" && card.layout) void warmOpeningFrame();
+    warm();
   };
   frame.addEventListener("pointerover", prefetch, { passive: true });
   frame.addEventListener("pointerdown", prefetch, { passive: true });
