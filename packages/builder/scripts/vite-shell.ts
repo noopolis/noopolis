@@ -14,10 +14,14 @@ export function routePage(route: string): ShellPage {
   return (pages.includes(name) ? name : "home") as ShellPage;
 }
 
+export function shellMarkup(page: ShellPage, cards?: readonly PickerCard[]): string {
+  return renderToStaticMarkup(shellSkeleton(page, cards));
+}
+
 /** The page HTML with the static shell of `page` inside #app. */
 export function withShell(html: string, page: ShellPage, cards?: readonly PickerCard[]): string {
   if (!app.test(html)) throw Error("The page has no #app to render the shell into.");
-  return html.replace(app, () => '<div id="app">' + renderToStaticMarkup(shellSkeleton(page, cards)) + "<!--/shell--></div>");
+  return html.replace(app, () => '<div id="app">' + shellMarkup(page, cards) + "<!--/shell--></div>");
 }
 
 // The page a request opens: the first path segment (canvas/, library/, ...) or the offline file's ?page=.

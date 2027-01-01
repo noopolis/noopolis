@@ -1,4 +1,7 @@
 import { savedPickerCards, type PickerCard } from "./picker-card.ts";
+import { showOpeningEditor } from "./picker-opening.ts";
+
+export { clearOpeningEditor } from "./picker-opening.ts";
 
 let catalog: PickerCard[] | undefined;
 export function readCardData(): PickerCard[] {
@@ -155,7 +158,9 @@ export function startPickerFrame(frame: HTMLElement, warm: () => void): void {
       frame.dataset["pickerIntent"] = launching ? "launch" : "options";
       action.disabled = true;
       action.setAttribute("aria-busy", "true");
-      action.textContent = launching ? "Opening " + (known.get(choice)?.shortName ?? "project") + "…" : "Loading options…";
+      const picked = known.get(choice);
+      action.textContent = launching ? "Opening " + (picked?.shortName ?? "project") + "…" : "Loading options…";
+      if (launching && picked?.kind === "society" && picked.layout) showOpeningEditor(picked.shortName);
     }
   });
 }

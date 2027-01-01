@@ -74,6 +74,13 @@ const card = (): ReactElement => h("header", { className: "map-title world-card"
   h("div", { className: "title-line" }, h("h1", { className: "canvas-heading" }, h("span", { className: "skeleton skeleton-text" }, " "))),
   h("p", null, h("span", { className: "skeleton skeleton-text short" }, " ")));
 
+const tools = (): ReactElement => {
+  const items = [["search", "Find"], ["cube", "Build"], ["vitals", "Measure"]] as const;
+  return h("div", { className: "v33-tools-host", "aria-hidden": "true" },
+    h("div", { className: "v33-tools-bar" }, items.map(([name, label]) =>
+      h("button", { key: name, type: "button", className: "v33-tool-btn", disabled: true }, glyph(name), label))));
+};
+
 // The World page has no rail: the playback bar, minimap and toolbar float over the full-width world.
 function editor(page: ShellPage): ReactElement {
   return h("div", { className: "shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
@@ -88,6 +95,7 @@ function editor(page: ShellPage): ReactElement {
         h("section", { className: "map-panel", "data-pane": "world", "aria-label": "World view" },
           h("div", { className: "map-stage" },
             h("div", { className: "orbit-pane" }, h("div", { className: "world-hud" }, card())),
+            page === "map" && tools(),
             h("div", { className: "skeleton-dock" }, block("skeleton-play"), block("skeleton-line")))))));
 }
 

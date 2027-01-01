@@ -1,0 +1,13 @@
+#opening-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--base);
+}
+
+#opening-editor .topbar-project {
+  color: var(--ink-strong);
+  font-weight: var(--weight-strong);
+}
+
+#opening-editor .world-hud { visibility: hidden; }

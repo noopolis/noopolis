@@ -138,12 +138,19 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.getByRole("tab", { name: /All/ }).tap();
       await page.locator('[data-early-choice="template:society-amsterdam"] .ns-row-trigger').tap();
       await page.getByRole("button", { name: "Start Amsterdam", exact: true }).tap();
-      const opening = page.getByRole("button", { name: "Opening Amsterdam…" });
+      const opening = page.locator('#app button[data-picker-launch="template:society-amsterdam"]');
+      const frame = page.locator("#opening-editor");
+      await frame.waitFor();
+      assert.equal(await frame.locator(".topbar-project").textContent(), "Amsterdam");
+      const paneBefore = await frame.locator(".orbit-pane").boundingBox();
       assert.equal(await opening.getAttribute("aria-busy"), "true");
       assert.equal(await opening.isDisabled(), true);
       assert.equal(await page.locator('link[rel="prefetch"][href*="cities/"]').count(), 0);
       unblock();
       await page.waitForURL(/\/canvas\/?\?project=/);
+      await frame.waitFor({ state: "detached" });
+      const paneAfter = await page.locator("#app .orbit-pane").boundingBox();
+      assert.deepEqual(paneAfter, paneBefore, "the world pane keeps its bounds when the editor takes over");
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").societies?.length, STORAGE);
       assert.equal(saved, 1);
     } finally {

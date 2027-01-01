@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { STORAGE } from "@noopolis/model";
 import type { PickerCard } from "../src/app/index.ts";
 import { buildPickerCatalog } from "./build-picker-catalog.ts";
+import { shellMarkup } from "./vite-shell.ts";
 
 const builder = fileURLToPath(new URL("../", import.meta.url));
 type Emit = (name: string, source: string) => void;
@@ -81,8 +82,10 @@ if(!early){const preload=document.createElement("link");preload.rel="moduleprelo
 const frame=document.querySelector("[data-early-picker]");
 if(frame&&document.documentElement.dataset.openingScene){
  frame.dataset.workspaceKey=${JSON.stringify(STORAGE)};
+ let clearOpening=()=>{};
  try {
-  const {startPickerFrame}=await import(${JSON.stringify(script)});
+  const {startPickerFrame,clearOpeningEditor}=await import(${JSON.stringify(script)});
+  clearOpening=clearOpeningEditor;
   const warm=()=>{${workbench ? "void import(" + JSON.stringify("./" + workbench) + ").catch(()=>{});" : ""}};
   startPickerFrame(frame,warm);
   document.removeEventListener("click",queueClick,true);
@@ -95,6 +98,7 @@ if(frame&&document.documentElement.dataset.openingScene){
  await styled;
  try { await import(${JSON.stringify(entry)}) }
  catch {
+  clearOpening();
   const error=frame.querySelector(".ns-load-error");
   if(error){
    error.hidden=false;
@@ -106,5 +110,6 @@ if(frame&&document.documentElement.dataset.openingScene){
 }else await import(${JSON.stringify(entry)})
 </script>`;
   return html.replace(moduleTag, () => boot).replace(styleTag, (link) => "<noscript>" + link + "</noscript>")
-    .replace("</body>", () => '<script type="application/json" id="picker-card-data">' + data + "</script>" + start + "</body>");
+    .replace("</body>", () => '<template id="opening-editor-template">' + shellMarkup("map") + "</template>" +
+      '<script type="application/json" id="picker-card-data">' + data + "</script>" + start + "</body>");
 }
