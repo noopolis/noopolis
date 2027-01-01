@@ -54,7 +54,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1", input.stopDwells, id => actors.has(id));
   const parkedByPlace = new Map<string, Map<string, number>>(), sessionTraffic = trafficForSession(settings), through = throughStreets(input), underWay = settings.underWay && openingRiders(settings.underWay);
-  let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
+  let observed: Record<string, number | undefined> = {}, stopped: ReadonlyMap<string, string> = new Map();
   function buildStep(sample: SimSample, events: SimEvent[],
     actions: unknown[], messages: unknown[], actResults: unknown[], loop: number): LiveStep {
     populationDay(input, sample, events); through?.add(sample);

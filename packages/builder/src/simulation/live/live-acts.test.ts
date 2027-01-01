@@ -8,7 +8,7 @@ const frame = (stop?: string) => ({
 
 test("a leave waits until the rider's vehicle stands at a stop other than its boarding stop", () => {
   expect([...stoppedRiders(frame())]).toEqual([]);
-  expect([...stoppedRiders(frame("s1"))]).toEqual(["gus"]);
+  expect([...stoppedRiders(frame("s1"))]).toEqual([["gus", "s1"]]);
   const queue = createActQueue();
   queue.add([{ actor: "dev", act_id: "leave-1", action: "leave" }, { actor: "gus", act_id: "go-1", to: "home" }]);
   expect(queue.drain(4, stoppedRiders(frame()))).toEqual([expect.objectContaining({ act_id: "go-1", action: "affordance:go" })]);
@@ -22,7 +22,9 @@ test("a leave Simfile turns down at one stop waits for the next under a fresh ac
   queue.add([{ actor: "dev", act_id: "leave-1", action: "leave", to: "north-press" }]);
   expect(queue.drain(6, stoppedRiders(frame("s2")))).toEqual([expect.objectContaining({ act_id: "leave-1", input: { to: "north-press" } })]);
   queue.settle([{ act_id: "leave-1", accepted: false, code: "unknown_place" }]);
-  expect(queue.drain(7, stoppedRiders(frame()))).toEqual([]);
+  // Asking again at the same stop would hold the doors, and the bus would never leave.
+  for (const tick of [7, 8]) expect(queue.drain(tick, stoppedRiders(frame("s2")))).toEqual([]);
+  expect(queue.drain(8, stoppedRiders(frame()))).toEqual([]);
   expect(queue.drain(9, stoppedRiders(frame("s3")))).toEqual([expect.objectContaining({ act_id: "leave-1-9" })]);
   queue.settle([{ act_id: "leave-1-9", accepted: true }]);
   expect(queue.drain(12, stoppedRiders(frame("s4")))).toEqual([]);
@@ -34,7 +36,7 @@ test("a go names who sets out together, and an empty list names nobody", () => {
   for (const list of ["gus", [""], ["gus", 3], null, {}]) expect(isBodyAct({ ...go, with: list })).toBe(false);
   const queue = createActQueue();
   queue.add([{ ...go, with: ["ada", "gus"] }, { ...go, act_id: "go-2", with: [] }]);
-  expect(queue.drain(4, new Set())).toEqual([
+  expect(queue.drain(4, new Map())).toEqual([
     expect.objectContaining({ action: "affordance:go", input: { to: "market", with: ["ada", "gus"] } }),
     expect.objectContaining({ action: "affordance:go", input: { to: "market" } }),
   ]);
@@ -46,7 +48,7 @@ test("a mid-walk change of destination explicitly asks the engine to replan", ()
   expect(isBodyAct({ ...change, replan: "true" })).toBe(false);
   const queue = createActQueue();
   queue.add([change]);
-  expect(queue.drain(50, new Set())).toMatchObject([{ input: { to: "market", replan: true, with: ["gus"] } }]);
+  expect(queue.drain(50, new Map())).toMatchObject([{ input: { to: "market", replan: true, with: ["gus"] } }]);
 });
 
 test("forward only identified mind decisions and their public result, once", () => {
