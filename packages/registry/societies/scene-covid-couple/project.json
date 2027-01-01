@@ -550,6 +550,22 @@
             }
           },
           {
+            "bundle": "work-stock",
+            "params": {
+              "at": "triage desk",
+              "stock": [
+                "surgical mask 24",
+                "paracetamol strip 10",
+                "isolation leaflet 20",
+                "open call record 4"
+              ],
+              "jobs": [
+                "pack a house call kit: surgical mask 4, paracetamol strip 1, isolation leaflet 2 = house call kit 1, room for 3, 3m",
+                "write up a call record: open call record 1 = finished call record 1, room for 12, 6m"
+              ]
+            }
+          },
+          {
             "bundle": "network-access",
             "params": {
               "networks": [
