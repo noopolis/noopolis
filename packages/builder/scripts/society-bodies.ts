@@ -24,7 +24,7 @@ export interface AgentMindSpec {
   voice: boolean;
   home: string;
   /** The day its home and workplace give it: each leg's minute of the day and where it goes (whereabouts.ts). */
-  day?: { at: number; to: string }[];
+  day?: { at: number; to: string; by?: string }[];
   /** Its household's meals at home (home-meals.ts): it is home at the kitchen table for each. */
   meals?: { kind: string; start: number; end: number }[];
   /** What it holds when the run starts; a phone reaches the internet anywhere. */

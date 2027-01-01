@@ -62,6 +62,8 @@ export interface PersonalFacts {
   waitingForReply: boolean;
   waitingReason?: string;
   options?: number;
+  /** Acts the world refused, left out of the options until this person learns something new about the reason. */
+  refused?: readonly { act: string; why: string }[];
   rates?: Needs;
   projects?: readonly string[];
   missingTool?: string;
@@ -100,7 +102,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     reasons.push({ fact, points, share: 0 });
   }
   const p = f.persona, age = f.now, s = o.speech;
-  const repeats = f.recent.filter(a => a.key === actKey(o));
+  const repeats = f.recent.filter(a => a.ok && a.key === actKey(o));
   const recent = repeats.at(-1);
   const same = f.recent.filter(a => a.goal === o.goal && a.ok && age - a.at < 360);
   const intent = f.intention && f.intention.until > age ? f.intention : undefined;
@@ -123,7 +125,6 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     if (due && o.requiresSec && due.seconds < o.requiresSec) add("not enough time", -6);
     if (o.basis) add(o.basis, o.basis === "request" ? 11 : 6);
     if (o.verb === "hand" && !o.basis) add("no reason to give", -30);
-    if (recent && !recent.ok && age - recent.at < 90) add("refused recently", -22);
     if (recent && age - recent.at < 420) add("recent repetition", -(settings.boredom ?? 4) * Math.max(.4, 1 - (age - recent.at) / 480) * repeats.length);
     if (same.length && !intent && !s && !o.motive) add("already done", -2.6);
   }

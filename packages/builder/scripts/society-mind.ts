@@ -39,7 +39,7 @@ import { mechanicalDress } from "./society-clothing.ts";
 import { restoreWallets } from "./society-wallets.ts";
 import { liveMoney } from "./branch-live-money.ts";
 import { trackHoldings } from "./society-loadout.ts";
-import type { Transit } from "./society-transit.ts";
+import { meetingPlace, type Transit } from "./society-transit.ts";
 export type { SocietyEvent } from "./society-events.ts";
 export type { SocietyOptions } from "./society-options.ts";
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
@@ -205,7 +205,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     personal || spec.body === "llm" ? null : spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
   const records = lineRecords();
   let beat = 0, stopped = false, paused = false;
-  const travel = travelFeedback(world, view, cognition.onBlocked), { last } = travel;
+  const travel = travelFeedback(world, view, (id, why) => { cognition.onBlocked(id, why); if (local) local.blocked(id, why); }), { last } = travel;
   const state = (note: string, agent?: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note, ...(agent && { agent }) });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
@@ -260,7 +260,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       news.present();
       logWake(world, spec.id, at, ask, presented, view, autonomy.wakeTiming(spec.id, at), sales);
       decided.delete(spec.id);
-      wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
+      wakeSnap.set(spec.id, { place: meetingPlace(here), simSec: view.simTimeSec });
       const beforeRecord = world.record.length;
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const recent = world.record.slice(beforeRecord).filter((entry) => entry.agent === spec.id);
@@ -295,7 +295,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (text && !stopped) post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the dress rule", beat: at, time: view.time });
   };
   const local = personal && personalRuntime({ options, settings: personal, world, view, needs: cognition.needs, model: records.model,
-    track: flight.track, wakeSnap, decided, acted, legacy: think,
+    track: flight.track, wakeSnap, decided, acted,
     verbs: (spec, tape) => makeVerbs(spec, { reply: "", round: 1 }, { personalChoice: tape }) });
   const busy = new Set<string>();
   const tick = (): void => {

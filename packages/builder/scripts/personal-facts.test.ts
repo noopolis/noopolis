@@ -24,7 +24,7 @@ test("a greeting between two people ends with a single reply across sixty second
   const first = personalMemory(a, "two"), second = personalMemory(b, "two");
   const greeting: Option = { verb: "say", params: { to: "@sam" }, drive: "company", goal: "greet", finish: true,
     speech: { act: "greet", listener: b.id, topic: "hello" } };
-  first.remember(greeting, w.seconds(), true, false, 150);
+  first.remember(w, view, greeting, w.seconds(), undefined, false, 150);
   hear(a.id,b.id,"Good morning.");
   let replies = 0;
   for (let t = 0; t < 60; t++) {
@@ -34,7 +34,7 @@ test("a greeting between two people ends with a single reply across sixty second
       const o = personalChoice(facts,t,{ mode: "plain" }).chosen.option;
       if (!o.speech) continue;
       expect(o.speech.act).toBe("answer");
-      memory.remember(o, facts.now, true, false, 150);
+      memory.remember(w, view, o, facts.now, undefined, false, 150);
       hear(me.id, them.id, wordings(o.speech)[0]!);
       replies++;
     }
@@ -57,7 +57,7 @@ test("only the holder can offer a requested tool, then the promise survives desk
   const choice = () => personalChoice(lender.observe(w,view,undefined),4,{ mode:"plain" }).chosen.option;
   const reply=choice();
   expect(reply.speech?.act).toBe("offer");
-  lender.remember(reply,w.seconds(),true,true,150);
+  lender.remember(w,view,reply,w.seconds(),undefined,true,150);
   expect(lender.oweItem(w.seconds())).toBe(true);
   expect(choice()).toMatchObject({ verb:"hand", params:{item:"scissors",to:"@alex"},basis:"request" });
 });

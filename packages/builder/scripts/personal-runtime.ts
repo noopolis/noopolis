@@ -7,8 +7,9 @@ import type { World } from "./society-world.ts";
 import type { AgentTool } from "./society-payload.ts";
 import { decisionReceipt, logWake } from "./society-turn-evidence.ts";
 import { walkingSecondsLeft } from "./society-home-rooms.ts";
+import { meetingPlace } from "./society-transit.ts";
 import { structuredActionSeed } from "./society-action-format.ts";
-import { personalChoice, legalDigest, PERSONAL_CHOICE_VERSION, type Option, type PersonalSettings } from "./personal-choice.ts";
+import { personalChoice, legalDigest, type Option, type PersonalSettings } from "./personal-choice.ts";
 import { personalMemory, inReach } from "./personal-facts.ts";
 import { topicOf, wordings } from "./personal-speech.ts";
 import { voiceLine } from "./personal-words.ts";
@@ -25,7 +26,6 @@ interface Hooks {
   wakeSnap: Map<string, { place?: string | undefined; simSec?: number | undefined }>;
   decided: Map<string, BodyAction>;
   acted: (spec: AgentMindSpec, action: BodyAction, at: number) => void;
-  legacy: (spec: AgentMindSpec, at: number) => Promise<void>;
 }
 type Receipt = Awaited<ReturnType<typeof voiceLine>>;
 type Proposal = { option: Option; tape: Record<string, unknown>; seed: number; place: string | undefined };
@@ -45,7 +45,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
   }
   async function apply(p: Proposal, at: number, reply?: Receipt) {
     const { option: o, seed } = p, speech = o.speech, now = world.seconds();
-    if (reply && speech && (world.sleeping(id) || world.placeOf(id)?.id !== p.place || !inReach(world, id, speech.listener))) {
+    if (reply && speech && (world.sleeping(id) || meetingPlace(view.where(id)) !== p.place || !inReach(world, id, speech.listener))) {
       drop(p, reply, "out of reach");
       return;
     }
@@ -72,7 +72,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
       if (o.verb === "wait" && event.ok) { waitingAt = world.placeOf(id)?.id; waitingSince = now; }
       else waitingAt = undefined;
       if (event.ok === true) memory.talk?.remember(o, now);
-      memory.remember(o, now, event.ok === true, world.activeTasks.has(id), settings.patience ?? 150);
+      memory.remember(world, view, o, now, event.ok === true ? undefined : typeof event.result === "string" ? event.result : "", world.activeTasks.has(id), settings.patience ?? 150);
       next = now + (event.ok !== true ? 5 : speech ? speech.act === "part" || speech.act === "offer" ? 3 : 7 + seed % 9
         : o.verb === "go" ? 10 : o.verb === "wait" ? 24 + seed % 10 : 3 + seed % 7);
     } finally { wakeSnap.delete(id); }
@@ -99,20 +99,13 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const heard = me.heard.filter(l => !l.read && (l.untilSec ?? now) <= now);
     const offered = world.offers.some(o => o.to === id && world.nextTo(id, o.from)) && !world.activeTasks.has(id);
     const called = offered || heard.some(l => l.called && !l.toward && l.band === "clear" && (memory.talk ? conversationTopic : topicOf)(l.text));
-    const atPost = !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
+    const atPost = !here.riding && !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
     const onTime = spec.day?.some(l => l.at === view.minute && l.to !== here.place);
     const working = world.activeTasks.has(id);
     // Continue a physical activity or a watch at the post. A fresh address can still interrupt it.
     if (!called && !onTime && !memory.oweItem(now) && (working || atPost && now - waitingSince < 900 && !heard.length)) return;
     if (now < next && !called) return;
     const seed = structuredActionSeed(key + "/choice", ++turn);
-    if (here.riding && run?.source === "endpoint" && settings.mode === "words" && spec.body === "llm") {
-      world.log("personal-choice", { agent: id, beat: at, version: PERSONAL_CHOICE_VERSION, seed, askedTick, route: "legacy", reason: "transit" });
-      next = now + 30;
-      acting = true;
-      void hooks.legacy(spec, at).catch(e => { fault = e; }).finally(() => { acting = false; });
-      return;
-    }
     me.waitingFor = undefined;
     const input = memory.observe(world, view, hooks.needs(id));
     const { chosen, version } = personalChoice(input, seed, settings);
@@ -120,7 +113,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const tape = { version, seed, goal: option.goal, legalDigest: legalDigest(legal), facts, reasons, askedTick, beat: at,
       ...(speech?.expression && { expression: speech.expression }),
       ...(speech && { speechAct: speech.act, listener: speech.listener, topic: speech.topic, ...(speech.fact && { fact: speech.fact }) }) };
-    const proposal = { option, tape, seed, place: here.place };
+    const proposal = { option, tape, seed, place: meetingPlace(here) };
     logWake(world, id, at, "Personal choice", heard.filter(l => l.read), view);
     if (!speech || settings.mode === "plain" || run?.source !== "endpoint") {
       dispatch(proposal, at);
@@ -139,7 +132,8 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     if (options.personalReplay) track(work);
   }
   return {
-    step,
+    id, step,
+    blocked(why: string) { memory.blocked(world, why); next = world.seconds() + 5; },
     check() { if (fault) throw fault; },
     async finish() {
       if (!pending) return;
@@ -154,6 +148,7 @@ export function personalRuntime(hooks: Hooks) {
   const people = hooks.options.agents.map(spec => personalBody(spec, hooks));
   return {
     step(at: number) { for (const person of people) person.step(at); },
+    blocked(id: string, why: string) { people.find(p => p.id === id)?.blocked(why); },
     async idle(final: boolean) {
       if (final) for (const person of people) await person.finish();
       for (const person of people) person.check();

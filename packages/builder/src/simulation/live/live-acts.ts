@@ -24,14 +24,17 @@ const simfileAct = (act: BodyAct): { action: string; input: object } =>
     : act.action === "leave" ? { action: "affordance:leave", input: act.to ? { to: act.to } : {} }
       : { action: "affordance:go", input: { to: act.to, ...(act.replan && { replan: true }), ...(act.with?.length && { with: [...act.with] }) } };
 
-/** Riders whose vehicle stands at a stop other than the one they boarded at, as the frame shows them. */
+/** Riders whose vehicle stands at a stop other than the one they boarded at, with that stop, as the frame shows them. */
 export function stoppedRiders(frame: {
   agents: readonly { id: string; vehicleId?: string | undefined; board?: string | undefined }[];
   vehicles?: readonly { id: string; stop?: string | undefined }[] | undefined;
-}): Set<string> {
-  const stops = new Map((frame.vehicles ?? []).filter((car) => car.stop).map((car) => [car.id, car.stop]));
-  return new Set(frame.agents.filter((agent) => agent.vehicleId && stops.has(agent.vehicleId) && stops.get(agent.vehicleId) !== agent.board)
-    .map((agent) => agent.id));
+}): Map<string, string> {
+  const stops = new Map((frame.vehicles ?? []).map((car) => [car.id, car.stop])), riders = new Map<string, string>();
+  for (const { id, vehicleId, board } of frame.agents) {
+    const stop = vehicleId && stops.get(vehicleId);
+    if (stop && stop !== board) riders.set(id, stop);
+  }
+  return riders;
 }
 
 /** Refusals that mean "not this stop": the leave waits for the next one. */
@@ -41,30 +44,33 @@ const NOT_THIS_STOP = new Set(["not_stopped", "unknown_place", "no_way"]);
  * Requests wait here and join the next step's acts, addressed to the tick about to be stepped. Simfile holds a
  * vehicle's doors only for the tick right after a frame showed it standing, and a mind answers later than that, so a
  * leave waits here until the rider's vehicle stands at a stop, goes out on that very next tick, and waits again for
- * the next stop while Simfile answers that this one does not lead where the rider asked.
+ * the next stop while Simfile answers that this one does not lead where the rider asked. Each request holds the
+ * doors, so the same stop is never asked twice: the vehicle would stand there for good.
  */
 export function createActQueue(): {
   add(acts: readonly BodyAct[]): void;
-  drain(tick: number, stopped: ReadonlySet<string>): unknown[];
+  drain(tick: number, stopped: ReadonlyMap<string, string>): unknown[];
   settle(results: readonly unknown[]): void;
 } {
   let pending: BodyAct[] = [];
-  const sent = new Map<string, BodyAct>();
+  const sent = new Map<string, { act: BodyAct; stop?: string | undefined }>(), turnedDown = new Map<BodyAct, string>();
   return {
     add(acts) { pending.push(...acts); },
     drain(tick, stopped) {
-      const due = pending.filter((act) => act.action !== "leave" || stopped.has(act.actor));
+      const due = pending.filter((act) => act.action !== "leave" || stopped.has(act.actor) && stopped.get(act.actor) !== turnedDown.get(act));
       pending = pending.filter((act) => !due.includes(act));
       return due.map((act) => {
         const act_id = sent.has(act.act_id) ? act.act_id + "-" + tick : act.act_id;
-        if (act.action === "leave") sent.set(act_id, act);
+        if (act.action === "leave") sent.set(act_id, { act, stop: stopped.get(act.actor) });
         return { at_tick: tick, act_id, ...simfileAct(act), actor: act.actor, principal_id: "agent:" + act.actor };
       });
     },
     settle(results) {
       for (const result of results as { act_id?: string; accepted?: boolean; code?: string }[]) {
-        const act = result.act_id === undefined ? undefined : sent.get(result.act_id);
-        if (act && result.accepted === false && NOT_THIS_STOP.has(result.code ?? "")) pending.push(act);
+        const request = result.act_id === undefined ? undefined : sent.get(result.act_id);
+        if (!request || result.accepted !== false || !NOT_THIS_STOP.has(result.code ?? "")) continue;
+        if (request.stop && result.code !== "not_stopped") turnedDown.set(request.act, request.stop);
+        pending.push(request.act);
       }
     },
   };

@@ -317,7 +317,7 @@ export function profileRunAgents(project: Society) {
     const own = person.trips ?? [], fixed = isStationary(person);
     const home = (fixed ? postOf(project, person)?.id : own[0]?.from ?? livesAt(project, person)?.id) ?? "";
     const trips = tripsOf(project, person);
-    const day = trips.map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
+    const day = trips.map((trip) => ({ at: minuteOf(trip.departure), to: trip.to, by: trip.mode }));
     const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
       id: person.id, name: person.name, role: jobOf(project, person),

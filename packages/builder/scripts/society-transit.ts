@@ -27,6 +27,10 @@ export const stopNameOf = (transit: Transit, line: string, stop: string): string
 /** The vehicle a rider is in, as a place id. */
 export const vehicleId = (riding: Riding & { vehicle: string }): string => "vehicle:" + riding.vehicle;
 
+/** Where somebody can be spoken to: the place they are in, or the vehicle they ride. */
+export const meetingPlace = (where: { place?: string | undefined; riding?: Riding | undefined }): string | undefined =>
+  aboard(where.riding) ? vehicleId(where.riding) : where.place;
+
 /** A reply to a fellow passenger ends a conversational pause but does not
  * change the stop a rider chose. Bind the reminder to this particular ride. */
 export function rememberStop(person: AgentState, ride: Riding | undefined, transit: Transit, goal: string, norm: (text: string) => string) {
