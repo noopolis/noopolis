@@ -3,7 +3,7 @@ import { test, vi } from "vitest";
 import { cityMesh } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityStationScreenInstances } from "./station-screens-cities.ts";
-import { clearStationScreenCaches, createScreenCache } from "./station-screens-kit.ts";
+import { clearStationScreenCaches, createScreenCache, toBoardInstance } from "./station-screens-kit.ts";
 import { heldBoards, overviewBoards } from "../view/station-hall-light.ts";
 
 test("createScreenCache bounds LRU entries across ticks and clears on city switch", () => {
@@ -70,4 +70,24 @@ test("a phone that picks its own detail makes the boards anew once a second, a c
     for (let i = 0; i < 10; i++) boards(false, 400, "hall", build);
     assert.equal(built, 14);
   } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
+});
+
+test("a phone keeps current station displays across updates and releases past readouts", () => {
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+  vi.stubGlobal("innerWidth", 390);
+  const screens = createScreenCache(), boards = heldBoards();
+  const draw = (tick: number) => boards(false, tick, "station", () => ["sign", "clock-" + tick].map(key =>
+    toBoardInstance(key, [0, 0, 0], 0, screens.getOrBuild(key, cityMesh))));
+  try {
+    const sign = draw(0)[0]!.mesh;
+    for (let tick = 10; tick <= 400; tick += 10) {
+      assert.equal(draw(tick)[0]!.mesh, sign);
+      assert.equal(screens.size(), 2);
+    }
+    assert.equal(screens.builds(), 42);
+    vi.stubGlobal("navigator", { maxTouchPoints: 0 });
+    draw(410);
+    assert.equal(screens.size(), 3);
+  } finally { clearStationScreenCaches(); vi.unstubAllGlobals(); }
 });

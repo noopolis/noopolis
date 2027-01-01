@@ -217,11 +217,17 @@ export function calibrateBoardMesh(mesh: CityMesh, radius: number, midBoost = 1.
   return mesh;
 }
 
-const screenCacheClearers = new Set<() => void>();
+const screenCaches = new Set<(keep?: ReadonlySet<CityMesh>) => void>();
+
+/** Drop old readouts without discarding the meshes that the next clock update can reuse. */
+export function retainStationScreens(boards: readonly TrafficInstance[]): void {
+  const keep = new Set(boards.map(board => board.mesh));
+  for (const prune of screenCaches) prune(keep);
+}
 
 /** Clears all dynamic station screen mesh caches when leaving or switching cities. */
 export function clearStationScreenCaches(): void {
-  for (const clear of screenCacheClearers) clear();
+  for (const clear of screenCaches) clear();
 }
 
 /** Readout-keyed bounded LRU mesh cache that clears on city switch so stale ticks never accumulate across cities. */
@@ -230,7 +236,10 @@ export function createScreenCache(maxEntries = 32) {
   const map = new Map<string, CityMesh>();
   let builds = 0;
   const clear = (): void => { map.clear(); builds = 0; };
-  screenCacheClearers.add(clear);
+  screenCaches.add(keep => {
+    if (!keep) return clear();
+    for (const [key, mesh] of map) if (!keep.has(mesh)) map.delete(key);
+  });
   return {
     getOrBuild(key: string, build: () => CityMesh): CityMesh {
       const hit = map.get(key);
