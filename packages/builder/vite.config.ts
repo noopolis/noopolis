@@ -3,7 +3,7 @@ import path from "node:path";
 import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
-import { staticPages } from "./scripts/vite-static.ts";
+import { asciiScripts, staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
 import { cityMaps } from "./scripts/vite-city-maps.ts";
 import { generatedFiles } from "./scripts/generated-files.ts";
@@ -37,6 +37,7 @@ export default defineConfig({
     cityMaps(),
     marketplace(),
     generatedFiles(),
+    asciiScripts(),
     staticPages(),
   ],
   // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts). The browser

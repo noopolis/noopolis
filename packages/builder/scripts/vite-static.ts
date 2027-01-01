@@ -217,6 +217,25 @@ async function offlineCityMaps(): Promise<string> {
   return tags.length ? tags.join("\n") + "\n" : "";
 }
 
+/**
+ * Writes every built script, workers included, as plain ASCII: a browser holds a script with one character past Latin-1
+ * at two bytes a letter for the whole visit. esbuild's own ASCII output leaves such characters in regular expressions.
+ */
+export function asciiScripts(): Plugin {
+  return {
+    name: "noopolis-ascii-scripts",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, output) {
+      for (const file of Object.values(output as unknown as Bundle)) {
+        if (!file.fileName.endsWith(".js")) continue;
+        if (file.code !== undefined) file.code = asciiScript(file.code);
+        else file.source = asciiScript(text(file, file.fileName));
+      }
+    },
+  };
+}
+
 export function staticPages(): Plugin {
   let base = "./";
   return {
