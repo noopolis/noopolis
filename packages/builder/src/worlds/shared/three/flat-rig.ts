@@ -10,7 +10,7 @@ import { closeHand, type Grip, type HandProp, type PropFrame } from "./flat-fing
 import { holdProp, holdTool, reachCounter, turnWithGrip, type ToolHold } from "./flat-holds.ts";
 import { mattressTop } from "./flat-furniture.ts";
 import { turnHead, type Heed } from "./flat-life.ts";
-import { aim, alignFrame, solveArm } from "./flat-limbs.ts";
+import { aim, alignFrame, solveArm, type BodySample } from "./flat-limbs.ts";
 import { atEar, phonePosture } from "./flat-phone.ts";
 import { handOn, propFrame } from "./flat-props.ts";
 import { between } from "./flat-shift.ts";
@@ -20,6 +20,7 @@ import type { ResidentMetrics } from "./library/near.ts";
 export interface ResidentDraw extends PersonCharacterDraw {
   metre?: number;
   fittedSeat?: boolean;
+  sample?: BodySample;
   holds?: readonly [ToolHold, ToolHold];
   /** The deep sofa this one sits back in. */
   lounge?: Lounge;
@@ -170,7 +171,13 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const look = centre.sub(eye);
     lean(head, Math.atan2(.08 - look.y, Math.hypot(look.x, look.z)) * .78, Math.atan2(look.x, look.z) * .65);
   }
-  const air = draw.sleep ? 0 : draw.air ?? 0, calm = chest.clone();
+  const sample = draw.sleep ? undefined : draw.sample;
+  if (sample) {
+    hips.copy(sample.hips).y += floor;
+    pelvis.copy(sample.pelvis);
+    chest.copy(sample.chest);
+  }
+  const air = draw.sleep || sample ? 0 : draw.air ?? 0, calm = chest.clone();
   if (working) chest.multiply(new Quaternion().setFromAxisAngle(xAxis, -.014 * air)); // the other poses bring their own (body-acting.ts)
   if (draw.heed && prop?.hold !== "calling") turnHead(head, chest, draw.heed);
   const night = draw.sleep?.night;
@@ -211,7 +218,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const arm = targets.arms[i], leg = targets.legs[i], a = i ? 30 : 6, b = i ? 62 : 59;
     const shoulder = mirror(bind.shoulder), elbow = mirror(bind.elbow), wrist = mirror(bind.wrist);
     const thigh = mirror(bind.hip), knee = mirror(bind.knee), heel = mirror(bind.heel);
-    const lap = sit ? sit.arm(sign) : undefined, shin = sit ? sit.leg(sign) : undefined, collar = joint(sign * .02, bind.shoulder.y + .02, .02), girdle = lap && prop?.hold !== "calling" ? chest.clone().multiply(lap.girdle) : chest;
+    const lap = sit ? sit.arm(sign) : undefined, shin = sit ? sit.leg(sign) : undefined, collar = joint(sign * .02, bind.shoulder.y + .02, .02);
+    const girdle = sample ? chest.clone().multiply(sample.shoulders[i]) : lap && prop?.hold !== "calling" ? chest.clone().multiply(lap.girdle) : chest;
     const s = place(shoulder, collar, girdle, place(collar, bind.waist, chest, waist)).add(joint(0, .004 * air, 0)), h = place(thigh, root, pelvis, hips);
     const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end);
     const tip = point(arm.tip);
@@ -305,6 +313,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());
       pole.lerp(e, night.strength);
     }
+    if (sample?.elbows) pole.copy(sample.elbows[i]);
     const wBefore = w.clone();
     e.copy(solveArm(s, w, l1, l2, pole));
     if (sleeping && e.y < .074 * ratio) e.copy(solveArm(s, w, l1, l2, yAxis));

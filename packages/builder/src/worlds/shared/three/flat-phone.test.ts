@@ -40,6 +40,27 @@ describe.each([true, false])("phone, tall=%s", tall => {
     return { data, who, frame, size, floor, metre };
   }
 
+  test("moving the torso and shoulders preserves the grip in both hands", () => {
+    const { data, who } = pose(false, "texting", .65);
+    const turn = (index: number) => new Quaternion().fromArray(data, index * 8).normalize();
+    const previous = [10, 34].map(i => turn(i));
+    const wrists = [jointsOf(who, 1).wrist, jointsOf(who, -1).wrist];
+    const axis = new Vector3(0, 1, 0), pelvis = new Quaternion().setFromAxisAngle(axis, -.04);
+    const chest = new Quaternion().setFromAxisAngle(axis, .08);
+    const shoulders = [new Quaternion().setFromAxisAngle(axis, -.11), new Quaternion().setFromAxisAngle(axis, .13)] as const;
+    const hips = new Vector3(.012, tall ? .91 : .84, .008);
+    const sample = { hips, pelvis, chest, shoulders };
+    poseResident(data, { ...who.draw, sample }, tall);
+    assert.ok(turn(0).angleTo(pelvis) < .001 && turn(2).angleTo(chest) < .001);
+    const centre = who.point(0, new Vector3(0, tall ? .92 : .85, tall ? -.033 : -.008)).divideScalar(who.scale);
+    assert.ok(centre.distanceTo(hips) < .001);
+    for (const i of [0, 1] as const) {
+      assert.ok(turn(i ? 30 : 6).angleTo(chest.clone().multiply(shoulders[i])) < .001);
+      assert.ok(turn(i ? 34 : 10).angleTo(previous[i]!) < .001);
+      assert.ok(jointsOf(who, i ? -1 : 1).wrist.distanceTo(wrists[i]!) < .001);
+    }
+  });
+
   test("standing readers keep the phone in sight with their elbow down and clear of their chest", () => {
     for (const time of [0, .65, 1.95]) {
       const { data, who, frame } = pose(false, "reading", time);

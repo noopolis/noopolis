@@ -1,6 +1,17 @@
 // The turns of limbs between their joints.
 import { Matrix4, Quaternion, Vector3 } from "three";
 
+/** One pose in bind metres, +X left, +Y up, +Z forward. Hips are measured from the floor.
+ * Pelvis and chest turn in body space. Shoulder turns are relative to the chest, left then right. */
+export interface BodySample {
+  hips: Vector3;
+  pelvis: Quaternion;
+  chest: Quaternion;
+  shoulders: readonly [Quaternion, Quaternion];
+  /** Directions from the shoulders toward the elbows in body space. */
+  elbows?: readonly [Vector3, Vector3];
+}
+
 /** The turn that brings the line from `a` to `b` onto the line between two new points. */
 export const aim = (a: Vector3, b: Vector3, from: Vector3, to: Vector3): Quaternion =>
   new Quaternion().setFromUnitVectors(b.clone().sub(a).normalize(), to.clone().sub(from).normalize());
