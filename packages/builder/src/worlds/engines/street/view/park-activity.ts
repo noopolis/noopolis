@@ -1,9 +1,9 @@
 import type { TrafficPose } from "../../../shared/three/index.ts";
-import { boxCells, inFootprint } from "../../../shared/layout/index.ts";
+import { boxCells, ringsHold } from "../../../shared/layout/index.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { groundSurfaceY } from "../layout/city-ground-level.ts";
-import { boxOf, nearestOnRing } from "../layout/city-map-plane.ts";
+import { boxOf, distanceToRing } from "../layout/city-map-plane.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CrowdPlaceArea } from "../layout/street-crowd-index.ts";
 import { ancientNight } from "../three/ancient-night.ts";
@@ -95,7 +95,7 @@ const reachOf = (b: MapBuilding): number => b.name === "Amphitheatrum Flavium" ?
 const standsThere = (b: MapBuilding): boolean => !b.outline && !b.hidden && !!b.rings[0];
 /** How far round a spot `beside` is true because of one house alone: to its wall from within, and the reach beyond it. */
 const walledBy = (city: string) => (x: number, z: number): number => cityMap(city).buildingsNear(x, z, STEPS).filter(standsThere).reduce((most, b) => {
-  const inside = inFootprint([x, z], b.rings), walls = b.rings.map((ring) => nearestOnRing([x, z], ring).distance);
+  const inside = ringsHold(b.rings, x, z), walls = b.rings.map((ring) => distanceToRing(x, z, ring));
   // A courtyard is open ground, so with one the way to the nearest wall is all that is sure.
   return Math.max(most, !inside ? reachOf(b) - walls[0]! : b.rings.length > 1 ? Math.min(...walls) : walls[0]! + reachOf(b));
 }, 0);
@@ -107,13 +107,13 @@ const beside = (city: string) => {
   const spots = ancient ? ancientSpotObstacles(map) : undefined;
   return (x: number, z: number): boolean => {
     if (map.buildingsNear(x, z, STEPS).some((b) => standsThere(b)
-      && (inFootprint([x, z], b.rings) || nearestOnRing([x, z], b.rings[0]!).distance < reachOf(b)))) {
+      && (ringsHold(b.rings, x, z) || distanceToRing(x, z, b.rings[0]!) < reachOf(b)))) {
       return true;
     }
     if (waters) {
       for (let i = 0; i < waters.length; i++) {
         const { box, rings } = waters[i]!;
-        if (x >= box[0] && x <= box[1] && z >= box[2] && z <= box[3] && inFootprint([x, z], rings)) return true;
+        if (x >= box[0] && x <= box[1] && z >= box[2] && z <= box[3] && ringsHold(rings, x, z)) return true;
       }
     }
     if (spots) {

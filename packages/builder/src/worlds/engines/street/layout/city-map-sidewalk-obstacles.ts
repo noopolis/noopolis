@@ -1,8 +1,9 @@
 // Fast spatial obstacle checks, per-side sidewalk clearance scoring, shared-street detection,
 // and parallel footway nudging for real-city walking corridors. Pure layout geometry (no three.js, no DOM).
-import type { CityMap, MapBox, MapRings, MapWay } from "./city-map-data.ts";
+import { ringsHold } from "../../../shared/layout/index.ts";
+import type { CityMap, MapBox, MapBuilding, MapRings, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
-import { boxOf, pointInRing, projectOnSegment } from "./city-map-plane.ts";
+import { boxOf, distanceToRing, projectOnSegment } from "./city-map-plane.ts";
 import {
   deckWidth, DRIVABLE_WAYS, RAIL_BALLAST_HALF, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth,
 } from "./city-map-way-width.ts";
@@ -47,19 +48,6 @@ export function segNormal(a: Point2, b: Point2): Point2 {
   return [-dz / len, dx / len];
 }
 
-function distToRing(x: number, z: number, ring: readonly Point2[]): number {
-  let best = Infinity;
-  for (let i = 0; i < ring.length; i++) best = Math.min(best, projectOnSegment([x, z], ring[i]!, ring[(i + 1) % ring.length]!).distance);
-  return best;
-}
-
-function inRings(rings: MapRings, x: number, z: number): boolean {
-  const outer = rings[0];
-  if (!outer || outer.length < 3 || !pointInRing([x, z], outer)) return false;
-  for (let i = 1; i < rings.length; i++) if (pointInRing([x, z], rings[i]!)) return false;
-  return true;
-}
-
 function neighbors(grid: Map<number, SegmentEntry[]>) {
   const cache = new Map<number, SegmentEntry[]>();
   return (x: number, z: number): SegmentEntry[] => {
@@ -82,7 +70,7 @@ function outside(x: number, z: number, { a, b }: SegmentEntry, limit: number): b
     z < Math.min(a[1], b[1]) - limit || z > Math.max(a[1], b[1]) + limit;
 }
 
-const WATER_CELL = 48;
+const WATER_CELL = 48, WALL_REACH = 0.5;
 
 /** Spatial clearance lookup over drawn (unsimplified when available) roads, rails, water and ground-level buildings. */
 export class SidewalkObstacles {
@@ -90,6 +78,7 @@ export class SidewalkObstacles {
   private readonly roads = new Map<number, SegmentEntry[]>();
   private readonly rails = new Map<number, SegmentEntry[]>();
   private readonly waters = new Map<number, WaterBox[]>();
+  private readonly houses = new Map<number, readonly MapBuilding[]>();
   private readonly roadNeighbors = neighbors(this.roads);
   private readonly railNeighbors = neighbors(this.rails);
 
@@ -140,13 +129,22 @@ export class SidewalkObstacles {
   inBuilding(x: number, z: number): boolean {
     if (!this.map) return false;
     const terrain = this.map.hasTerrain;
-    for (const b of this.map.buildingsNear(x, z, 0.5)) {
-      const ground = terrain ? this.map.groundOffset(b.centre[0], b.centre[1]) : 0;
-      const outer = b.rings[0];
-      if (b.outline || b.hidden || b.base - ground >= ELEVATED_CANOPY_BASE || !outer || outer.length < 3) continue;
-      if (inRings(b.rings, x, z) || (terrain && distToRing(x, z, outer) < 0.16)) return true;
+    for (const b of this.housesAround(this.map, x, z)) {
+      const { box } = b;
+      if (box[0] > x + WALL_REACH || box[1] < x - WALL_REACH || box[2] > z + WALL_REACH || box[3] < z - WALL_REACH) continue;
+      if (!ringsHold(b.rings, x, z) && !(terrain && distanceToRing(x, z, b.rings[0]!) < 0.16)) continue;
+      if (b.base - (terrain ? this.map.groundOffset(b.centre[0], b.centre[1]) : 0) < ELEVATED_CANOPY_BASE) return true;
     }
     return false;
+  }
+
+  /** The houses whose walls a point of its cell may meet. Crowds ask at the same places in every picture, so they are kept. */
+  private housesAround(map: CityMap, x: number, z: number): readonly MapBuilding[] {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), key = cellKey(cx, cz);
+    let houses = this.houses.get(key);
+    if (!houses) this.houses.set(key, houses = map.buildingsNear((cx + .5) * CELL, (cz + .5) * CELL, CELL / 2 + WALL_REACH + 1e-6)
+      .filter((b) => !b.outline && !b.hidden && (b.rings[0]?.length ?? 0) >= 3));
+    return houses;
   }
 
   inWater(x: number, z: number): boolean {
@@ -154,7 +152,7 @@ export class SidewalkObstacles {
     for (const w of this.waters.get(cell) ?? []) {
       const [l, r, n, f] = w.box;
       if (x < l || x > r || z < n || z > f) continue;
-      if (inRings(w.rings, x, z)) return true;
+      if (ringsHold(w.rings, x, z)) return true;
     }
     return false;
   }
