@@ -392,7 +392,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, stillLayer, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      for (const part of [redraw, far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, stillLayer, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       streetCars?.dispose(); streetCars = null; library.dispose(); venues?.dispose(); venues = null; own?.dispose(); programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };

@@ -13,6 +13,10 @@ it("reuses the phone view only while moving and restores a paused scene after th
   vi.useFakeTimers();
   try {
     const draw = touchView(panel as unknown as HTMLElement, stop.signal, { moveCamera } as unknown as ScenePainter, restore, function* () { yield; });
+    event("pointerdown");
+    expect(draw(camera)).toBe(false);
+    event("pointerup");
+    expect(panel.setAttribute).not.toHaveBeenCalled();
     event("pointermove", "mouse");
     expect(draw(camera)).toBe(false);
     event("pointermove");

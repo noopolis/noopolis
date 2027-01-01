@@ -1,6 +1,6 @@
 // The previous draw list holds world coordinates, so a moving camera can draw its meshes
 // without asking for tiles, recomputing shadows or uploading another set of bodies.
-import { Mesh, type Object3D, type Scene } from "three";
+import { BufferGeometry, Float32BufferAttribute, Mesh, type Object3D, type Scene } from "three";
 import type { BodyDraws } from "./body-draws.ts";
 import type { DotDraws } from "./dot-draws.ts";
 import type { StreetPeople } from "./library/gate.ts";
@@ -14,16 +14,27 @@ import type { SkyDraws } from "./sky-draws.ts";
 import type { SunShadowPass } from "./sun-shadow-pass.ts";
 import type { Surface } from "./surface.ts";
 
+// A streamed flat map has no distant terrain mesh. Keep ground underneath its loaded
+// tiles as the finger uncovers the next street. The normal paint replaces it on release.
+function ground(reach: number, materials: SceneMaterials): Mesh {
+  const shape = new BufferGeometry();
+  shape.setAttribute("position", new Float32BufferAttribute([-reach, 0, -reach, -reach, 0, reach, reach, 0, reach, reach, 0, -reach], 3));
+  shape.setAttribute("color", new Float32BufferAttribute(Array(4).fill([.53, .52, .47]).flat(), 3));
+  shape.setIndex([0, 1, 2, 0, 2, 3]);
+  return fresh(new Mesh(shape, materials.model(false, "solid")));
+}
+
 export function cameraRedraw(surface: Surface, camera: AxisCamera, scene: Scene, list: Object3D[], sky: SkyDraws,
   sun: SunShadowPass, looks: LookPipeline, bodies: BodyDraws, library: StreetPeople, dots: DotDraws, materials: SceneMaterials, compressed: boolean) {
   const { renderer } = surface;
   const motion = new MotionLevel();
-  let stamp = -Infinity;
+  let stamp = -Infinity, plain: Mesh | undefined;
   let previous: Pick<SceneFrame, "lighting" | "reach" | "ratio"> | undefined;
   let width = 0, height = 0, first = 0, count = 0, sharedBodies = false;
   const actors: Object3D[] = [], meshes: Mesh[] = [];
   let horizon = 0, clock: number | undefined;
   return {
+    dispose() { plain?.geometry.dispose(); },
     keep(frame: SceneFrame | undefined, far: number, start: number, end: number) {
       if (!globalThis.navigator?.maxTouchPoints) return;
       previous = frame && { lighting: frame.lighting, reach: frame.reach, ratio: frame.ratio };
@@ -47,7 +58,7 @@ export function cameraRedraw(surface: Surface, camera: AxisCamera, scene: Scene,
       let used = 0;
       for (const { alpha, bodies: batch } of traffic) {
         const shapes = bodies.draw(batch, false);
-        for (const pass of (alpha >= 1 ? ["solid"] : ["depth", "blend"]) as ("solid" | "depth" | "blend")[]) {
+        for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
           const material = materials.instances(pass, alpha, compressed);
           for (const shape of shapes) {
             const mesh = meshes[used++] ??= fresh(new Mesh());
@@ -79,11 +90,10 @@ export function cameraRedraw(surface: Surface, camera: AxisCamera, scene: Scene,
       if (!surface.resize(view.w, view.h, ratio, true)) return false;
       const state = looks.beginScene("detailed", view, ratio);
       sky.drawBackdrop(view);
-      if (horizon) {
-        camera.setHorizon(view, Math.max(reach, horizon));
-        renderer.render(scene, camera);
-        renderer.clearDepth();
-      }
+      camera.setHorizon(view, Math.max(reach, horizon));
+      if (horizon) renderer.render(scene, camera);
+      else renderList(renderer, camera, scene, [plain ??= ground(reach, materials)]);
+      renderer.clearDepth();
       camera.set(view, reach);
       renderList(renderer, camera, scene, list);
       looks.finishScene(state, view, reach, lighting.glow, camera.projectionMatrixInverse,

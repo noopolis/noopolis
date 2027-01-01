@@ -33,10 +33,11 @@ export function touchView(space: HTMLElement | null, signal: AbortSignal, painte
   if (!space || !draw || !globalThis.navigator?.maxTouchPoints) return () => false;
   let timer: ReturnType<typeof setTimeout> | undefined, moving = false;
   let slices: ReturnType<typeof trafficSlices> | undefined;
-  let released = false, previous: SceneCamera | undefined;
+  let released = false, pressed = false, previous: SceneCamera | undefined;
   const finish = (): void => {
     clearTimeout(timer);
     timer = slices = previous = undefined;
+    pressed = false;
     if (!moving) return;
     moving = false;
     space.removeAttribute("data-touch-view");
@@ -49,20 +50,25 @@ export function touchView(space: HTMLElement | null, signal: AbortSignal, painte
   const opts = { signal, capture: true, passive: true };
   const start = (e: PointerEvent) => {
     if (e.pointerType !== "touch" || (!timer && (!automaticPhone() || qualityChoice() !== "auto"))) return;
+    pressed = e.type === "pointerdown" && !moving;
     released = false;
     wait(100);
   };
   space.addEventListener("pointerdown", start, opts);
   space.addEventListener("pointermove", start, opts);
   space.addEventListener("pointerup", () => {
-    if (timer) { released = true; wait(45); }
+    if (pressed) finish();
+    else if (timer) { released = true; wait(45); }
   }, opts);
   space.addEventListener("pointercancel", finish, opts);
   signal.addEventListener("abort", finish, { once: true });
-  return (camera: SceneCamera): boolean => {
+  return (camera: SceneCamera | undefined): boolean => {
     if (!timer) return false;
+    if (!camera || camera.perspective?.viewer) { finish(); return false; }
+    // A tap on a label must still reach the original button on release.
+    if (pressed) return false;
     const now = performance.now();
-    if (camera.perspective?.viewer || !draw(camera)) { finish(); return false; }
+    if (!draw(camera)) { finish(); return false; }
     if (!moving) space.setAttribute("data-touch-view", "");
     moving = true;
     if (released && previous && (camera.ox !== previous.ox || camera.oy !== previous.oy || camera.scale !== previous.scale)) wait(45);

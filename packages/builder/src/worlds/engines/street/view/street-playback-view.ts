@@ -190,7 +190,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     paintWithBodyBudget(() => paintScene(changedCamera), queue);
   }
   function paintScene(changedCamera: boolean): void {
-    if (!camera || (city.mapCity && !cut && move(camera))) return;
+    if (!camera || move(city.mapCity && !cut ? camera : undefined)) return;
     city.refresh?.();
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
