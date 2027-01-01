@@ -137,3 +137,27 @@ it("reads fixed draw options once per backdrop and clears them on a city change"
   expect(frame).not.toHaveProperty("hasTerrain");
   painter.clear();
 });
+
+it("gives a still phone time to finish a tile but keeps the normal slice for motion and desktops", () => {
+  const deadlines: number[] = [];
+  const now = vi.spyOn(performance, "now").mockReturnValue(0);
+  vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+  vi.stubGlobal("innerWidth", 390);
+  const painter = backdropPainter();
+  try {
+    const city = mockBackdrop({ ...mockSource(1), step: end => deadlines.push(end) }, mockTrees(4));
+    const camera = plan(2);
+    const draw = (tick: number, view = camera) => painter.frame(city, view, true, null, null, [], 0, 0, undefined, [], tick);
+    for (let i = 0; i < 5; i++) draw(1);
+    draw(2);
+    for (let i = 0; i < 4; i++) draw(2);
+    draw(2, plan(2, 55));
+    vi.stubGlobal("innerWidth", 1280);
+    for (let i = 0; i < 5; i++) draw(2);
+    expect(deadlines).toEqual([4, 4, 4, 9, 9, 4, 4, 4, 9, 9, 4, 4, 4, 4, 4, 4]);
+  } finally {
+    painter.clear();
+    now.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

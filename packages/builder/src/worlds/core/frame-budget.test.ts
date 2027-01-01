@@ -136,3 +136,16 @@ it("gives work half of a slow software frame, but not after a mere pause", () =>
   budget.begin(184_200, "current");
   expect(budget.slice("tiles")).toBe(250);
 });
+
+it("shares the still map slice across all repaints and releases it on the next moving frame", () => {
+  const budget = new FrameBudget();
+  budget.begin(40, "current");
+  budget.charge("labels", 2);
+  expect(budget.slice("stillTiles")).toBe(7);
+  budget.charge("stillTiles", 7);
+  budget.begin(40, "current");
+  expect(budget.slice("stillTiles")).toBe(0);
+  expect(budget.slice("tiles")).toBe(0);
+  budget.begin(75, "current");
+  expect(budget.slice("tiles")).toBeCloseTo(2.2);
+});

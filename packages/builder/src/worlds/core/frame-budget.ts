@@ -3,9 +3,9 @@
 import { renderLook } from "./look.ts";
 import { finishSteps, type WorkSteps } from "./steps.ts";
 
-type Work = "tiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame";
-const limits = { tiles: 4, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8 };
-const softwareLimits = { tiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150 };
+type Work = "tiles" | "stillTiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame";
+const limits = { tiles: 4, stillTiles: 9, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8 };
+const softwareLimits = { tiles: 250, stillTiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150 };
 const SOFTWARE_ROOM = 500, SOFTWARE_ROOM_MAX = 4000;
 
 export class FrameBudget {
@@ -16,7 +16,7 @@ export class FrameBudget {
   private software = false;
   private lastGap = 0;
   private pace = 1;
-  private readonly used = { tiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0 };
+  private readonly used = { tiles: 0, stillTiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0 };
 
   setSoftware(enabled: boolean): void {
     this.software = enabled;
@@ -42,15 +42,16 @@ export class FrameBudget {
     const active = this.software ? softwareLimits : limits;
     this.reserved = this.used.prepare ? Math.min(active.prepare * this.pace, this.room - streaming) : 0;
     this.spent = 0;
-    this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = 0;
+    this.used.tiles = this.used.stillTiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = 0;
   }
 
   allowance(work: Work): number {
     const active = this.software ? softwareLimits : limits;
-    const hold = work === "tiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
+    const hold = work === "tiles" || work === "stillTiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
     // Once the first simulation frame is waiting, floor placement is on its critical path. It may use up to
     // half a refresh interval, counting all work already charged to this frame.
-    const room = !this.software && work === "firstFrame" ? limits.firstFrame : this.room;
+    // A stationary map may also finish a longer slice, shared across every repaint of the same frame.
+    const room = !this.software && (work === "firstFrame" || work === "stillTiles") ? limits[work] : this.room;
     return Math.max(0, Math.min(room - this.spent - hold, active[work] * this.pace - this.used[work]));
   }
 
