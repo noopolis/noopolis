@@ -45,3 +45,10 @@ test("visible work alone does not force conversation", () => {
   expect(mind.consider(view("cook"),{...near,hunger:.6})?.expression?.subject?.kind).toBe("cooking");
   expect(mind.consider(view("cook","I'm cooking vegetables."),{...near,hunger:.6})).toBeUndefined();
 });
+
+test("time already spent reading counts and family ties alone say nothing about age",async()=>{
+  const { subjectAnswer }=await import("./personal-subjects.ts");
+  const w={seconds:()=>100,activeTasks:new Map([["me",{action:"read",startedSec:80,elapsedSec:300}]])} as unknown as World;
+  expect(subjectAnswer("Worth a read?",w,"me","jo",undefined,undefined,true)).toBe("I like it so far.");
+  expect(subjectLines({kind:"playful",key:"k",source:"task"}).join(" ")).not.toMatch(/little artist/);
+});

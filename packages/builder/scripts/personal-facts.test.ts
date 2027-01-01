@@ -140,3 +140,14 @@ test.each(["hammer","sewing needle","field guide"])("borrow a %s from a personal
   w.addItem(a.id,{id:"mine",kind:"tool",label:item,count:1});
   expect(borrower.observe(w,view,undefined).missingTool).toBeUndefined();
 });
+
+test("evening greetings and questions do not presume morning or breakfast", () => {
+  const {a,b,w,view}=pair();
+  view.minute=1260;
+  view.simTimeSec=1260*60;
+  const talk=personalMemory(a,"two",true).talk!;
+  for(const topic of ["hello","food","wellbeing"] as const){
+    const s={act:topic==="hello"?"greet" as const:"ask" as const,listener:b.id,topic};
+    expect(wordings({...s,expression:talk.expression(w,s)}).join(" ")).not.toMatch(/morning|breakfast/i);
+  }
+});

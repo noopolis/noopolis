@@ -17,6 +17,7 @@ export interface Expression {
   title?: "Mom" | "Dad";
   brief?: boolean;
   shared?: boolean;
+  morning?: boolean;
   eager?: boolean;
 }
 export interface ContactEvidence { id: string; evidence?: Expression["evidence"] }
@@ -50,6 +51,7 @@ export function personalNews(reason: "received" | "made" | "scheduled" | "tired"
 }
 
 function grounded(s: Speech, e: Expression) {
+  if (s.topic === "hello" && !e.morning) return e.title ? ["Hi, " + e.title + "."] : s.act === "answer" ? ["Hey.", "Hi there."] : ["Hi.", "Hello."];
   if (e.subject) return subjectLines(e.subject);
   if (e.shared && s.act === "answer" && s.topic === "work" && s.fact) return [s.fact];
   const item = e.item, warm = e.manner === "warm", young = e.manner === "young", direct = e.manner === "direct";

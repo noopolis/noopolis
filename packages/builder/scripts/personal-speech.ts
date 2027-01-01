@@ -22,11 +22,11 @@ export function topicOf(text: string): Topic | undefined {
 function basicLines(s: Speech) {
   const fact = s.fact;
   switch (s.act) {
-    case "greet": return ["Morning.", "Hey there.", "Good morning.", "Hi."];
+    case "greet": return ["Hello.", "Hey there.", "Hi."];
     case "ask": if (s.topic === "request" && fact) return ["Can I borrow some " + fact + "?", "Could you pass me the " + fact + "?"];
-      return s.topic === "food" ? ["Have you eaten?", "Want some breakfast?", "Are you hungry?"]
+      return s.topic === "food" ? ["Are you hungry?", "Hungry?"]
       : s.topic === "stock" && fact ? ["Do you have " + fact + "?", "Is there any " + fact + "?"]
-      : ["How are you doing?", "Everything okay?", "How's your morning going?"];
+      : ["How are you doing?", "Everything okay?"];
     case "part": return ["I'm off now.", "I have to go.", "I'm heading out."];
     case "decline": return ["Not right now, sorry.", "Sorry, I can't.", "Not just yet."];
     case "offer":
@@ -35,7 +35,7 @@ function basicLines(s: Speech) {
     case "tell": return fact ? [fact + ".", "Hey, " + fact + "."] : ["Just a moment.", "One moment."];
     case "answer":
       switch (s.topic) {
-        case "hello": return ["Morning to you too.", "Hi there.", "Hey."];
+        case "hello": return ["Hi there.", "Hey."];
         case "leaving": return ["Take care.", "See you.", "Bye."];
         case "wellbeing": return fact === "tired" ? ["A bit tired.", "I'm tired."] : ["Fine, thanks.", "I'm okay, thanks.", "Pretty good."];
         case "food": return fact === "hungry" ? ["I'm hungry.", "Yes, I could eat."] : ["I'm okay for now.", "No thanks."];

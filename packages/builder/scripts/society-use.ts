@@ -195,7 +195,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       // Only a bed action changes whether a bedroom occupant is resting there.
       // Reading, drawing and taking a drink are possible in either posture.
       if (prop.prop === "bed" && !prop.sleep) me.sitting = prop.action === "lie down";
-      if (period) hooks?.onHomeAction?.({ ...work, room: work.room && prop.room, taskId, durationSec: period.durationSec,
+      if (period) hooks?.onHomeAction?.({ ...work, room: work.room && prop.room, taskId, durationSec: period.durationSec, ...(elapsedSec && { elapsedSec }),
         ...(period.resumedFrom && { resumedFrom: period.resumedFrom }), ...(period.portionSec && { portionSec: period.portionSec }) });
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
       if (period) return `You ${elapsedSec ? "continue" : "start"} to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;

@@ -4,6 +4,8 @@ import { EXCLUSIVE_HOME_PROPS as EXCLUSIVE } from "@noopolis/model";
 export interface HomeTask {
   /** Time for the whole serving, including any earlier eating before an interruption. */
   portionSec?: number;
+  /** Work already done when an ongoing task first enters the recording. */
+  elapsedSec?: number;
   resumedFrom?: string;
   agent: string;
   taskId: string;

@@ -89,7 +89,7 @@ export function subjects(id: string) {
 export function subjectLines(s: SubjectEvidence) {
   switch (s.kind) {
     case "drawing": return ["Mind if I watch?", "Can I watch for a bit?"];
-    case "playful": return ["Easy there, little artist!", "Look at you go, little artist!"];
+    case "playful": return ["Look at you go!", "You’re on a roll!"];
     case "reading": return ["Worth a read?", "Any good, that book?"];
     case "cooking": return ["What's cooking?", "What are you making?"];
     case "follow": return ["Did you find the " + s.item + "?", "Any luck with the " + s.item + "?"];
@@ -116,6 +116,6 @@ export function subjectAnswer(text: string, w: World, id:string, listener:string
   if (task?.action === "cook" && /^(What's cooking|What are you making)\?/.test(text) && ingredient)
     return ingredient[0]!.toUpperCase() + ingredient.slice(1) + ".";
   if (task?.action === "read" && /book\?|Worth a read\?/.test(text))
-    return w.seconds() - task.startedSec < 40 ? "Just started." : likesBooks ? "I like it so far." : "Still deciding.";
+    return !task.resumedFrom && w.seconds() - task.startedSec + (task.elapsedSec ?? 0) < 40 ? "Just started." : likesBooks ? "I like it so far." : "Still deciding.";
   return;
 }

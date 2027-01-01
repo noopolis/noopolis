@@ -51,7 +51,7 @@ export function conversation(spec: AgentMindSpec) {
   function expression(world: World, s: Speech, requested?: string): Expression {
     const me = world.of(id), work = world.activeTasks.get(id), now = world.seconds();
     const parent = spec.parents?.find(p => p.id === s.listener);
-    const e: Expression = { shared:true, ...(/lively|energetic|impulsive/i.test(spec.traits?.join(" ") ?? "") && {eager:true}), ...(parent?.title && {title:parent.title === "mother" ? "Mom" : "Dad"}),
+    const e: Expression = { shared:true, ...(s.topic === "hello" && {morning:isMorning(world)}), ...(/lively|energetic|impulsive/i.test(spec.traits?.join(" ") ?? "") && {eager:true}), ...(parent?.title && {title:parent.title === "mother" ? "Mom" : "Dad"}),
       ...(work && {brief:true}), manner: mannerOf(spec), relation: relationTo(spec, s.listener), recent: [
       ...me.said.slice(-2).map(l => l.text),
       ...me.heard.filter(l => l.band === "clear" && (l.untilSec ?? now) <= now).slice(-2).map(l => l.text),
@@ -100,9 +100,16 @@ export function conversation(spec: AgentMindSpec) {
     ingredient: (taskId?:string) => cooking && cooking.taskId === taskId ? cooking.item : undefined };
 }
 
+const isMorning = (w: World) => w.minute() % 1440 >= 300 && w.minute() % 1440 < 720;
+
 /** A slow formulation may outlive the fact that justified it. */
 export function stillTrue(world: World, id: string, s: Speech) {
   const e = s.expression;
+  if (e?.morning && !isMorning(world)) return false;
+  if (s.fact === "Just started.") {
+    const reading = world.activeTasks.get(id);
+    return reading?.action === "read" && !reading.resumedFrom && world.seconds() - reading.startedSec + (reading.elapsedSec ?? 0) < 40;
+  }
   if (e?.subject && ["drawing","reading","playful","cooking"].includes(e.subject.kind))
     return visibleActivity(world,id,s.listener)?.taskId === e.subject.source;
   if (!e?.reason) return true;
