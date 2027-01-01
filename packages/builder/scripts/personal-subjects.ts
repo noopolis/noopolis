@@ -21,8 +21,7 @@ export interface Sharing {
 }
 export function visibleActivity(w: World, id: string, listener: string) {
   // Visible work is already limited by walls and range. Never ask for the listener's task or plans.
-  const entries: readonly { taskId:string; agent?:string; action?:string }[] = w.workInSight(id).entries;
-  return entries.find(e => e.agent === listener);
+  return w.workInSight(id).entries.find(e => e.agent === listener);
 }
 
 export function subjects(id: string) {
@@ -31,6 +30,7 @@ export function subjects(id: string) {
     const evidence = o.speech?.expression?.subject;
     if (evidence) spoken.add(evidence.key);
     if (o.speech?.topic === "thanks") helped.delete(o.speech.listener);
+    if (o.goal === "thanks" && o.target) helped.delete(o.target);
     if (o.verb === "hand" && o.target) spoken.add(o.target + "/follow");
     if (o.verb === "take" && o.basis === "offer" && o.target && o.params.item)
       helped.set(o.target,{ at:now, item:o.params.item });

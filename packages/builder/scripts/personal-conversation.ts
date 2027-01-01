@@ -40,7 +40,7 @@ export function conversation(spec: AgentMindSpec) {
       const label = tool(o.params.item);
       if (label) lenders.set(label, thanks);
     }
-    if (o.speech?.topic === "thanks") thanks = undefined;
+    if (o.speech?.topic === "thanks" || o.goal === "thanks") thanks = undefined;
     if (o.speech?.expression?.reason === "scheduled") told.add(o.speech.fact ?? "");
   }
   function evidence(item: string, who: string, now: number): ContactEvidence {

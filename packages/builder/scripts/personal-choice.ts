@@ -64,6 +64,7 @@ export interface PersonalFacts {
   waitingForReply: boolean;
   waitingReason?: string;
   options?: number;
+  nearby?: import("./personal-surroundings.ts").Nearby;
   /** Acts the world refused, left out of the options until this person learns something new about the reason. */
   refused?: readonly { act: string; why: string; inUse?: InUse }[];
   rates?: Needs;
@@ -130,6 +131,11 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     if (recent && age - recent.at < 420) add("recent repetition", -(settings.boredom ?? 4) * Math.max(.4, 1 - (age - recent.at) / 480) * repeats.length);
     if (same.length && !intent && !s && !o.motive) add("already done", -2.6);
   }
+  if (o.params.action === "nod" && o.target) {
+    add("visible acknowledgement", (o.goal === "thanks" ? 7 : 12) + (f.busy ? 3 : 0) + (1 - p.sociability) * 2);
+  }
+  if (f.nearby && o.goal.startsWith("work/")) add("supplies needed here", 3);
+  if (f.nearby && o.params.action === "eat" && o.motive?.startsWith("prepared ")) add("a meal is ready", 6);
   if (o.verb === "hand" && o.basis === "request" && o.target === f.cue?.speaker && o.target) {
     add("give what was just requested", 8);
   }
