@@ -42,8 +42,9 @@ import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.t
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
 import {pinLook, pinQuality} from "../../../core/index.ts";
 
-// The checks below count and compare single pixels, so every machine draws at the same tier.
-pinQuality("high");
+// The checks below count and compare single pixels, so every machine draws at the same tier. With WebGL it is the
+// lightest one, because a machine without a graphics card paints each of the many pictures below by hand.
+pinQuality(window.useSoftware ? "high" : "low");
 
 const p = gridSociety(2, { layout: "metropolis" }), city = metropolisScene(p), ui = initialView(p);
 // The roads on the framed map; the bus station driveways run outside it.
