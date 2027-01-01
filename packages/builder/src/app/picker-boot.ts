@@ -143,7 +143,7 @@ export function startPickerFrame(frame: HTMLElement, warm: (choice: PickerCard) 
       return;
     }
     if (frame.dataset["pickerIntent"] === "launch") return;
-    const filterButton = event.target.closest<HTMLElement>("[data-picker-filter]");
+    const filterButton = event.target.closest<HTMLButtonElement>("button[data-picker-filter]");
     if (filterButton?.dataset["pickerFilter"]) {
       clearPendingOptions(frame);
       return filter(frame, filterButton.dataset["pickerFilter"]);

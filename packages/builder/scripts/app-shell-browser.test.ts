@@ -129,7 +129,9 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await cities.tap();
       assert.equal(await cities.getAttribute("aria-selected"), "true");
       const berlin = page.locator('[data-early-choice="berlin"] .ns-row-trigger');
+      assert.equal(await berlin.getAttribute("aria-expanded"), "false");
       await berlin.tap();
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
       assert.equal(await berlin.getAttribute("aria-expanded"), "true");
       await page.getByRole("button", { name: "Options", exact: true }).tap();
       assert.equal(await page.getByRole("button", { name: "Loading options…" }).getAttribute("aria-busy"), "true");
@@ -197,6 +199,19 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.getByRole("alert").filter({ hasText: "Could not load the simulation choices." }).waitFor();
       await page.getByRole("button", { name: "Retry", exact: true }).click();
       await page.locator("#blank-project").waitFor();
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("the bundled offline file opens the project picker without network files", async () => {
+    const page = await browser.newPage({ offline: true });
+    try {
+      const file = distFile("offline.html");
+      file.searchParams.set("start", "new");
+      await page.goto(file.href, { waitUntil: "commit" });
+      await page.locator("#blank-project .ns-row-trigger").first().waitFor();
+      assert.equal(await page.locator("#picker-card-data").count(), 0);
     } finally {
       await page.close();
     }

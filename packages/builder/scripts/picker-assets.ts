@@ -69,11 +69,17 @@ export async function buildFastPicker(emit: Emit, assetNames: readonly string[])
 
 type FastPicker = Awaited<ReturnType<typeof buildFastPicker>>;
 
-export function withFastPicker(html: string, { cards, css, script }: FastPicker, workbench?: string): string {
-  const module = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*><\/script>/;
-  const styles = /<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/;
-  const entry = module.exec(html)?.[1], full = styles.exec(html)?.[1];
+const moduleTag = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*><\/script>/;
+const styleTag = /<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/;
+
+export function pickerEntryAssets(html: string): { entry: string; full: string } {
+  const entry = moduleTag.exec(html)?.[1], full = styleTag.exec(html)?.[1];
   if (!entry || !full) throw Error("The picker needs the built app's script and stylesheet.");
+  return { entry, full };
+}
+
+export function withFastPicker(html: string, { cards, css, script }: FastPicker,
+  { entry, full }: ReturnType<typeof pickerEntryAssets>, workbench?: string): string {
   const data = JSON.stringify(cards).replace(/</g, "\\u003c");
   const boot = `<script>
 const early=!!document.documentElement.dataset.openingScene;
@@ -118,6 +124,6 @@ if(frame&&document.documentElement.dataset.openingScene){
  }
 }else await import(${JSON.stringify(entry)})
 </script>`;
-  return html.replace(module, () => boot).replace(styles, (link) => "<noscript>" + link + "</noscript>")
+  return html.replace(moduleTag, () => boot).replace(styleTag, (link) => "<noscript>" + link + "</noscript>")
     .replace("</body>", () => '<script type="application/json" id="picker-card-data">' + data + "</script>" + start + "</body>");
 }
