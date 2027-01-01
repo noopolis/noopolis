@@ -5,5 +5,6 @@ export { showStarter } from "./home.ts";
 export { HomeVideo } from "./HomeVideo.tsx";
 export { SavedProjects } from "./SavedProjects.tsx";
 export { StartProject, type CreateProject, type StartProjectProps } from "./StartProject.tsx";
+export { buildNewSimItems } from "./new-simulation-items.ts";
 export const loadNewSimulation = () => import("./NewSimulation.tsx");
 export { choosingStart, isCreating, isSceneStart, Welcome, type WelcomeProps } from "./Welcome.tsx";

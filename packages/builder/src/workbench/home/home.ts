@@ -22,6 +22,7 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
   }
   if (urlChanged) history.replaceState(history.state, "", url);
   if (next === "presets" && isProjectKind(previous)) ui.starterType = previous;
+  ui.earlyPicker = undefined;
   ui.start = next;
   ui.navOpen = false;
   render();
