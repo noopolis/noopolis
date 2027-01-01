@@ -1,11 +1,11 @@
-import type { Span, Vertices } from "./scene-frame.ts";
+import type { DrawnVertices, Span, Vertices } from "./scene-frame.ts";
 
 // Six floats per vertex. Every buffer ends on a triangle, even when a figure crosses the boundary.
 const stride = 6, verticesPerBuffer = 16_384 * 3;
 
 /** Prepare a large floor one GPU transfer per paint and draw its original vertex spans over those buffers. */
 export class FloorBuffers {
-  private readonly divided = new WeakMap<Vertices, Vertices[]>();
+  private readonly divided = new WeakMap<DrawnVertices, Vertices[]>();
 
   prepare(vertices: Vertices, retained: (part: Vertices) => boolean, upload: (part: Vertices) => void): boolean {
     let chunks = this.divided.get(vertices);
@@ -22,7 +22,7 @@ export class FloorBuffers {
     return false;
   }
 
-  ranges<T>(vertices: Vertices, spans: readonly Span[], range: (buffer: Vertices, from: number, count: number) => T): T[] {
+  ranges<T>(vertices: DrawnVertices, spans: readonly Span[], range: (buffer: DrawnVertices, from: number, count: number) => T): T[] {
     const chunks = this.divided.get(vertices), parts: T[] = [];
     for (const [from, to] of spans) {
       if (!chunks) {

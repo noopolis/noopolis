@@ -2,7 +2,7 @@
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import {
-  FlatLayer, prepareStreetTexture, guest, idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  FlatLayer, prepareStreetTexture, guest, idleTime, landmarkState, largeFloorFaces, meshVertices, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
   type BuildingSection, type GpuMemory, type AirSlot, type Atmosphere, type BodyBatch, type BodyInstance, type DistrictDraw, type Figure, type DotDraw, type HorizonDraw, type LandmarkGlbDraw, type LayerDraw, type SceneFrame, type SceneLighting, type Span, type TileStats, type DistrictScene, type MeshLayer, type OpenWindows, type Overlay, type SceneMesh, type TrafficItem, type WarmHints,
 } from "../three/index.ts";
 import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
@@ -220,7 +220,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
-      const count = vertices(mesh).length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const count = meshVertices(mesh).length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
       const baseHidden = shut?.size ? ownHidden?.size ? new Set([...ownHidden, ...shut]) : shut : ownHidden;
       const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
       const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
@@ -239,7 +239,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         const kept = subtractSpans(intersectSpans(rawSpans, culled.visible), holes);
         const shadowSpans = culled.shadow.length ? subtractSpans(intersectSpans(rawSpans, culled.shadow), holes) : undefined;
         base = {
-          vertices: vertices(mesh), spans: kept, ...(shadowSpans?.length && { shadowSpans }),
+          vertices: meshVertices(mesh), spans: kept, ...(shadowSpans?.length && { shadowSpans }),
           alpha: 1, bodies: instances(bodies.base?.parts, c),
         };
       }
@@ -249,7 +249,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value });
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
-        layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
+        layers.push({ vertices: meshVertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
       if (!overlay?.replaceAll) for (const { mesh: model, version, first = 0, shadeless } of standIns ?? [])
         layers.push({ vertices: vertices(model), spans: [[first, model.vertexCount]], alpha: 1, bodies: [], version, ...(shadeless && { shadeless }) });
       for (const part of overlay?.layers ?? []) {
@@ -270,7 +270,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       }
       if (!overlay?.replaceAll && fadedSpans?.length) {
         const valid = fadedSpans.filter(([a, b]) => b > a);
-        if (valid.length) layers.push({ vertices: vertices(mesh), alpha: 0.16, spans: valid, bodies: [] });
+        if (valid.length) layers.push({ vertices: meshVertices(mesh), alpha: 0.16, spans: valid, bodies: [] });
       }
       const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
         highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
@@ -318,7 +318,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     warm: renderer.warm,
     use: renderer.use,
     load: (mesh) => {
-      renderer.upload(vertices(mesh));
+      renderer.upload(meshVertices(mesh));
       extent(mesh);
     },
     prepareFloor(mesh) {

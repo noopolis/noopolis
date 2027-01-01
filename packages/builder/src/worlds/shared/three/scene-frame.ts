@@ -12,11 +12,14 @@ import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
+import type { RemadeVertices } from "./remade-vertices.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
 export type Vertices = Float32Array;
+// Vertices to draw, or those the page lets go of once they are on the GPU.
+export type DrawnVertices = Vertices | RemadeVertices;
 // A vertex range [from, to) of a model.
 export type Span = readonly [number, number];
 
@@ -51,7 +54,7 @@ export interface BodyInstance {
 
 // A model drawn through its visible spans, with the detailed bodies that replace figures in it.
 export interface LayerDraw {
-  vertices: Vertices;
+  vertices: DrawnVertices;
   cutHeight?: number;
   spans: readonly Span[];
   // Off-screen spans of the same model that still cast sun shadows into the camera view.

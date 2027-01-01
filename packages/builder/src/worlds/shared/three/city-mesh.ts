@@ -2,7 +2,7 @@
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
 import { finishInk } from "./ancient-ink.ts";
 import { citySolids, faceCorners } from "../layout/index.ts";
-import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
+import type { BodyGait, CitySolids, AxisView, MeshFace, MeshSkin } from "../layout/index.ts";
 import type { CityPlates, OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
@@ -25,6 +25,8 @@ export interface CityMesh extends CitySolids {
   deriveVertices(faces: number, packed?: boolean): boolean;
   // A floor prepared for display can go straight into its GPU format.
   readonly packedVertices?: Float32Array | undefined;
+  // Hands that GPU format over and keeps no copy; asked again, makes the same from the faces.
+  takeVertices?(): Float32Array;
   // The models it joins as they are, so their bounds are its own.
   readonly joins?: readonly CityMesh[] | undefined;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
@@ -125,15 +127,53 @@ export interface BackdropFocus {
   agent?: readonly [number, number, number] | undefined;
 }
 
+// Writes a face as triangles in six-float vertices from `offset` on; where the next one starts.
+function writeFace(face: MeshFace, target: number[] | Float32Array, offset: number): number {
+  const { points } = face;
+  if (!faceCorners(points)) return offset;
+  const [red, g, b] = face.paint.rgb, { way } = face.paint, r = finishInk(red, face.paint.finish);
+  // The way of a grain goes with green and blue as the lay of a roof does (roof-cover-chunks.ts).
+  const round = way === undefined ? 0 : 2 * way, lies = way === undefined ? 0 : 2;
+  // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
+  const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b + lies;
+  // A negative green marks a window's view out (an outlook), lit by the daylight outside.
+  const green = face.paint.outlook ? -1 - g : g + round;
+  const first = points[0];
+  if (!first) return offset;
+  // A fan of triangles from the first corner, written straight in without per-face closures.
+  const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0;
+  const shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
+  if (shade) {
+    const s0 = shade[0] ?? 1;
+    for (let i = 1; i + 1 < points.length; i++) {
+      const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
+      target[offset++] = fx; target[offset++] = fy; target[offset++] = fz;
+      target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0 + round; target[offset++] = b * s0 + lies;
+      target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0;
+      target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1 + round; target[offset++] = b * s1 + lies;
+      target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0;
+      target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2 + round; target[offset++] = b * s2 + lies;
+    }
+    return offset;
+  }
+  for (let i = 1; i + 1 < points.length; i++) {
+    const p1 = points[i]!, p2 = points[i + 1]!;
+    target[offset++] = fx; target[offset++] = fy; target[offset++] = fz; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
+    target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
+    target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
+  }
+  return offset;
+}
+
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read
 // converts the faces added since the last one; the solids keep their identity, owners and shell spans.
 export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
   if ("vertices" in solids) return solids as T & CityMesh;
   const vertices: number[] = [], figures = new Map<string, [number, number][]>();
-  let done = 0, offset = 0, packed: Float32Array | undefined;
-  const reset = (): void => { packed = undefined; offset = done = 0; figures.clear(); };
+  let done = 0, offset = 0, packed: Float32Array | undefined, taken = false;
+  const reset = (): void => { packed = undefined; taken = false; offset = done = 0; figures.clear(); };
   const update = (limit = Infinity, pack = false): boolean => {
-    if (packed && packed.length !== solids.vertexCount * 6) reset();
+    if (packed ? packed.length !== solids.vertexCount * 6 : taken && done !== solids.faces.length) reset();
     if (done === solids.faces.length) return true;
     if (!packed) offset = vertices.length;
     if (pack && !packed && done === 0 && !vertices.length) packed = new Float32Array(solids.vertexCount * 6);
@@ -150,49 +190,30 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         else spans.push([start, end]);
         figures.set(figure, spans);
       }
-      if (!faceCorners(points)) continue;
-      const [red, g, b] = face.paint.rgb, { way } = face.paint, r = finishInk(red, face.paint.finish);
-      // The way of a grain goes with green and blue as the lay of a roof does (roof-cover-chunks.ts).
-      const round = way === undefined ? 0 : 2 * way, lies = way === undefined ? 0 : 2;
-      // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
-      const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b + lies;
-      // A negative green marks a window's view out (an outlook), lit by the daylight outside.
-      const green = face.paint.outlook ? -1 - g : g + round;
-      const first = points[0];
-      if (!first) continue;
-      // A fan of triangles from the first corner, written straight in without per-face closures.
-      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0;
-      const shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
-      if (shade) {
-        const s0 = shade[0] ?? 1;
-        for (let i = 1; i + 1 < points.length; i++) {
-          const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
-          target[offset++] = fx; target[offset++] = fy; target[offset++] = fz;
-          target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0 + round; target[offset++] = b * s0 + lies;
-          target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0;
-          target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1 + round; target[offset++] = b * s1 + lies;
-          target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0;
-          target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2 + round; target[offset++] = b * s2 + lies;
-        }
-        continue;
-      }
-      for (let i = 1; i + 1 < points.length; i++) {
-        const p1 = points[i]!, p2 = points[i + 1]!;
-        target[offset++] = fx; target[offset++] = fy; target[offset++] = fz; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
-        target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
-        target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
-      }
+      offset = writeFace(face, target, offset);
     }
     return done >= faces.length;
   };
   return Object.defineProperties(solids, {
     vertices: { get: (): number[] => {
       // Editable meshes keep their original double precision, including a floor requested later for editing.
-      if (packed) reset();
+      if (packed || taken) reset();
       update();
       return vertices;
     } },
     packedVertices: { get: () => done === solids.faces.length && packed?.length === solids.vertexCount * 6 ? packed : undefined },
+    takeVertices: { value: (): Float32Array => {
+      update(Infinity, true);
+      if (vertices.length) return new Float32Array(vertices);
+      let whole = packed;
+      if (!whole) {
+        whole = new Float32Array(solids.vertexCount * 6);
+        let at = 0;
+        for (const face of solids.faces) at = writeFace(face, whole, at);
+      }
+      packed = undefined; taken = true;
+      return whole;
+    } },
     figures: { get: (): Map<string, [number, number][]> => (update(), figures) },
     deriveVertices: { value: update },
   }) as T & CityMesh;

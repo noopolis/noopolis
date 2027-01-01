@@ -55,7 +55,7 @@ test("idle body geometries and model ranges release after 12 seconds even when n
     draws.draw([]);
     draws.end();
 
-    const models = new ModelRanges([["position", 3], ["color", 3]]);
+    const models = new ModelRanges([["position", 3], ["color", 3]], new EventTarget());
     const verts = new Float32Array(18);
     models.begin();
     const range = models.get(verts).range(0, 3);
@@ -91,7 +91,7 @@ test("overview exit releases unused body geometries and model ranges on the same
   draws.end(true);
   assert.equal(bodyDisposed, true);
 
-  const models = new ModelRanges([["position", 3], ["color", 3]]);
+  const models = new ModelRanges([["position", 3], ["color", 3]], new EventTarget());
   const verts = new Float32Array(18);
   models.begin();
   const range = models.get(verts).range(0, 3);

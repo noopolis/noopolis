@@ -293,7 +293,7 @@ describe("roof photos", () => {
     });
     vi.spyOn(FreshSun.prototype, "render").mockImplementation((_sun, _view, _reach, casters, sig) => { shadowCalls.push({ casters: [...casters], sig }); });
     const { sceneRenderer } = await import("./scene-renderer.ts");
-    const sr = sceneRenderer({ dataset: {} } as unknown as HTMLCanvasElement);
+    const sr = sceneRenderer(Object.assign(new EventTarget(), { dataset: {} }) as unknown as HTMLCanvasElement);
     expect(sr).not.toBeNull();
     const paintFrame = {
       ...frameAt("amsterdam", 20), reach: 200, ratio: 1,
