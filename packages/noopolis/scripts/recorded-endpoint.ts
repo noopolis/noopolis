@@ -7,13 +7,42 @@ export const offlineEndpoint = "http://127.0.0.1:1/v1";
 export const objectRow = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
+const isTick = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+
+/** Acts chosen by the person's own rule, from the tape. The replay recomputes the rule, so only the
+ * wordings a model gave are handed back. A choice the model made itself stays an ordinary command. */
+function personalChoices(events: readonly Record<string, unknown>[]) {
+  const acts = new Set<Record<string, unknown>>(), words = new Map<number, { reply: string; tick: number }>();
+  const open = new Map<string, Record<string, unknown>>();
+  const fail = (i: number) => Error("The tape contradicts a personal choice at event " + (i + 1));
+  for (const [i, e] of events.entries()) {
+    if (typeof e.agent !== "string") continue;
+    const due = open.get(e.agent);
+    if (due) {
+      open.delete(e.agent);
+      if (e.kind !== "verb" || e.tick !== due.tick || e.verb !== due.verb || JSON.stringify(e.params) !== JSON.stringify(due.params)) throw fail(i);
+      acts.add(e);
+    }
+    if (e.kind !== "personal-choice") continue;
+    if (!e.agent || typeof e.version !== "string" || typeof e.route !== "string" || !isTick(e.tick)) throw fail(i);
+    for (const w of Array.isArray(e.words) ? e.words as unknown[] : []) {
+      if (!objectRow(w) || typeof w.seed !== "number" || typeof w.reply !== "string") throw fail(i);
+      if (words.has(w.seed)) throw Error("Ambiguous wording seed at event " + (i + 1));
+      words.set(w.seed, { reply: w.reply, tick: e.tick });
+    }
+    if (e.applied !== false && e.route !== "legacy") open.set(e.agent, e);
+  }
+  if (open.size) throw fail(events.length);
+  return { acts, words };
+}
+
 export function recordedCommands(events: readonly Record<string, unknown>[], seed: string) {
-  const issued = new Set<number>();
-  return events.filter(e => e.kind === "verb").map((e, index) => {
+  const issued = new Set<number>(), { acts } = personalChoices(events);
+  return events.filter(e => e.kind === "verb" && !acts.has(e)).map((e, index) => {
     const { agent, round, tick, verb, params } = e;
     if (typeof agent !== "string" || !agent || typeof verb !== "string" || !verb || !objectRow(params)
       || typeof round !== "number" || !Number.isSafeInteger(round) || round < 1
-      || typeof tick !== "number" || !Number.isSafeInteger(tick) || tick < 0)
+      || !isTick(tick))
       throw Error("No explicit structured choice for command " + (index + 1));
     const request = structuredActionSeed(seed + "/" + agent, round);
     if (issued.has(request)) throw Error("Ambiguous decision seed at command " + (index + 1));
@@ -36,7 +65,7 @@ function priorSpeech(message: unknown) {
 // the room. A local response must not overtake a wake that was already
 // logged before its effect. Wait only for the first recorded request in
 // that wake, only within the same tick. Never generate a missing request.
-function priorEvents(events: readonly Record<string, unknown>[], order: Command[]) {
+function priorEvents(events: readonly Record<string, unknown>[], order: Command[], acts: ReadonlySet<Record<string, unknown>>) {
   const open = new Map<string, { tick: number; next: number }>();
   const required = new Map<number, number[]>();
   const dispatched = new Set<number>();
@@ -53,6 +82,7 @@ function priorEvents(events: readonly Record<string, unknown>[], order: Command[
     if (e.kind !== "verb") continue;
     const wake = open.get(e.agent);
     open.delete(e.agent);
+    if (acts.has(e)) continue;
     if (wake && wake.next < index && wake.tick === e.tick && order[wake.next]?.tick === e.tick) {
       const group = required.get(wake.next) ?? [];
       group.push(index);
@@ -65,9 +95,9 @@ function priorEvents(events: readonly Record<string, unknown>[], order: Command[
 
 export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
   temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void) {
-  const order = recordedCommands(events, seed);
-  if (!order.length) throw Error("No structured commands in this interval.");
-  const { required, dispatched } = priorEvents(events, order);
+  const order = recordedCommands(events, seed), { acts, words } = personalChoices(events), asked = new Set<number>();
+  if (!order.length && !acts.size) throw Error("No structured commands in this interval.");
+  const { required, dispatched } = priorEvents(events, order, acts);
   const waiting = new Map(order.map(c => [c.request, c]));
   const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
   const menus = new Map<number, ReturnType<typeof listedChoices>>();
@@ -129,9 +159,18 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
     let body: unknown;
     try { body = JSON.parse(init.body); }
     catch { throw cancel(Error("Invalid replay request.")); }
-    if (!objectRow(body) || body.model !== model || body.temperature !== temperature || !Array.isArray(body.messages)
-      || !objectRow(body.response_format) || !objectRow(body.response_format.json_schema)
-      || body.response_format.json_schema.name !== "world_action" || typeof body.seed !== "number")
+    if (!objectRow(body) || body.model !== model || !Array.isArray(body.messages)
+      || !objectRow(body.response_format) || !objectRow(body.response_format.json_schema))
+      throw cancel(Error("An unrecorded or differently configured request cannot be replayed."));
+    if (body.response_format.json_schema.name === "personal_words" && typeof body.seed === "number") {
+      const said = words.get(body.seed);
+      if (!said || asked.has(body.seed)) throw cancel(Error("Unmatched wording after " + asked.size + " delivered."));
+      asked.add(body.seed);
+      // The run holds the words until the tick at which they were applied.
+      return Response.json({ choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: said.reply } }] },
+        { headers: { "x-noopolis-applied-tick": String(said.tick) } });
+    }
+    if (body.temperature !== temperature || body.response_format.json_schema.name !== "world_action" || typeof body.seed !== "number")
       throw cancel(Error("An unrecorded or differently configured request cannot be replayed."));
     const command = waiting.get(body.seed);
     if (!command) throw cancel(Error("Unmatched decision after " + next + " delivered commands. No missing response was supplied."));
@@ -144,8 +183,8 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
 
   function verify() {
     if (failure) throw failure;
-    if (waiting.size || queued.size || next !== order.length) throw cancel(Error("Replay ended with missing decisions."));
-    return { commands: order.length, priorLocalSpeech: seen.filter(c => c.priorSpeech).length,
+    if (waiting.size || queued.size || asked.size !== words.size || next !== order.length) throw cancel(Error("Replay ended with missing decisions."));
+    return { commands: order.length, ...(acts.size && { local: acts.size, words: words.size }), priorLocalSpeech: seen.filter(c => c.priorSpeech).length,
       sameTick: order.filter((c, i) => order[i - 1]?.tick === c.tick).length };
   }
   function candidates() {
