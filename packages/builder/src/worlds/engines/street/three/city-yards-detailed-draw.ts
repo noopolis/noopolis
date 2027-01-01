@@ -1,12 +1,13 @@
 // The yards of the Detailed look: garden houses of boards with a door, a window and an eave, board fences on posts.
 // Hedges and bushes stand among the trees (city-yard-plants.ts). An extension is a small house: the house tiles give it brick,
 // windows and a door like the others.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { orientedBox, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { YardDivider, YardPatch, YardRgb, YardShed, YardSurface } from "../layout/city-map-yards.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
-import { clearOfObstacles, clearOfWalls, TrunkGrid } from "../layout/city-yards-walls.ts";
+import { clearOfObstacles, TrunkGrid, wallClearance } from "../layout/city-yards-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
@@ -25,6 +26,10 @@ const YARD_TREE_REPLACE_RADIUS = 2.2, SAME_TREE = 3.5 / CITY_UNIT, YARD_GRID_CEL
 
 /** Detailed look map-tree skip set: keeps yard trees clear of walls, roads, water, rails and overlapping trunks. */
 export function yardSkipMapTreesDetailed(map: CityMap): ReadonlySet<number> | undefined {
+  return finishSteps(yardSkipSteps(map));
+}
+
+export function* yardSkipSteps(map: CityMap, trunks = new TrunkGrid()): WorkSteps<ReadonlySet<number> | undefined> {
   const yards = yardsOf(map);
   if (!yards || !yards.trees.length || !map.trees.length) return undefined;
   const grid = new Map<string, number[]>();
@@ -36,8 +41,9 @@ export function yardSkipMapTreesDetailed(map: CityMap): ReadonlySet<number> | un
     else grid.set(key, [i]);
   }
   const skip = new Set<number>(), baseR2 = YARD_TREE_REPLACE_RADIUS ** 2, r2 = SAME_TREE ** 2;
-  const restored: number[] = [], trunks = new TrunkGrid();
+  const restored: number[] = [], walls = wallClearance(map);
   for (let i = 0; i < map.trees.length; i++) {
+    if (i % 128 === 0) yield;
     const [x, z] = map.trees[i]!;
     const inYard = yards.inPrivateYard(x, z), gx = Math.floor(x / YARD_GRID_CELL), gz = Math.floor(z / YARD_GRID_CELL);
     let hit = false, hitBase = false;
@@ -54,7 +60,7 @@ export function yardSkipMapTreesDetailed(map: CityMap): ReadonlySet<number> | un
       }
     }
     const broughtBack = inYard || hitBase;
-    if (hit || !clearOfWalls(map, x, z) || (broughtBack && !clearOfObstacles(map, x, z))) skip.add(i);
+    if (hit || !walls(x, z) || (broughtBack && !clearOfObstacles(map, x, z))) skip.add(i);
     else if (broughtBack) restored.push(i);
     else trunks.add(x, z);
   }
@@ -88,14 +94,14 @@ export function sunlitPatch({ surface, color }: YardPatch): YardRgb {
  *  stands a step away from the wall without stepping into water, roads, rails or another trunk. Null if blocked. */
 export function clearOfRoofs(
   map: CityMap, x0: number, z0: number, height: number, width: number,
-  nearTrunk?: (x: number, z: number) => boolean,
+  nearTrunk?: (x: number, z: number) => boolean, walls = wallClearance(map),
 ): readonly [x: number, z: number, width: number] | null {
-  if (clearOfWalls(map, x0, z0) < TRUNK || !clearOfObstacles(map, x0, z0) || nearTrunk?.(x0, z0)) return null;
-  const reach = height * width / 2, room = (x: number, z: number): number => clearOfWalls(map, x, z, reach, height * LOW_WALL);
+  if (walls(x0, z0) < TRUNK || !clearOfObstacles(map, x0, z0) || nearTrunk?.(x0, z0)) return null;
+  const reach = height * width / 2, room = (x: number, z: number): number => walls(x, z, reach, height * LOW_WALL);
   let x = x0, z = z0, clear = room(x, z);
   if (clear < reach - WALL_REACH) for (let i = 0; i < 8; i++) {
     const px = x0 + Math.cos(i * Math.PI / 4) * WALL_STEP, pz = z0 + Math.sin(i * Math.PI / 4) * WALL_STEP, there = room(px, pz);
-    if (there > clear && clearOfWalls(map, px, pz) >= TRUNK && clearOfObstacles(map, px, pz) && !nearTrunk?.(px, pz)) [x, z, clear] = [px, pz, there];
+    if (there > clear && walls(px, pz) >= TRUNK && clearOfObstacles(map, px, pz) && !nearTrunk?.(px, pz)) [x, z, clear] = [px, pz, there];
   }
   return [x, z, Math.min(width, Math.max(width * 0.42, 2 * (clear + WALL_REACH) / height))];
 }
@@ -108,8 +114,9 @@ export function yardTreePlacer(map: CityMap, trunks?: TrunkGrid): (x: number, z:
     const skipped = yardSkipMapTreesDetailed(map);
     for (let i = 0; i < map.trees.length; i++) if (!skipped?.has(i)) occupied.add(map.trees[i]![0], map.trees[i]![1]);
   }
+  const walls = wallClearance(map);
   return (x, z, height, width) => {
-    const place = clearOfRoofs(map, x, z, height, width, (px, pz) => occupied!.near(px, pz));
+    const place = clearOfRoofs(map, x, z, height, width, (px, pz) => occupied!.near(px, pz), walls);
     if (place) occupied!.add(place[0], place[1]);
     return place;
   };

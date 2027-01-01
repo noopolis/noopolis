@@ -62,7 +62,8 @@ describe("backdropPainter", () => {
 
       // Refine with a multi-tile survey backdrop that takes several frames and a 250 ms dissolve to settle.
       const onRefined = vi.fn();
-      const refined = mockBackdrop(mockSource(2), roofTrees, { refines: plain.tiles, onRefined });
+      const prepareTrees = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValue(true);
+      const refined = mockBackdrop(mockSource(2), roofTrees, { refines: plain.tiles, onRefined, prepareTrees });
       let sawPending = false;
       for (let i = 0; i < 40; i++) {
         clock += 50;
@@ -70,6 +71,11 @@ describe("backdropPainter", () => {
         // Trees must never disappear on any frame while refined tiles are still streaming.
         expect(draw?.trees?.groups.length).toBeGreaterThan(0);
         const pending = painter.stats()?.pending ?? 0;
+        if (prepareTrees.mock.calls.length > 0 && prepareTrees.mock.calls.length < 3) {
+          expect(pending).toBeGreaterThan(0);
+          expect(draw?.trees?.source).toBe(plainTrees);
+          expect(onRefined).not.toHaveBeenCalled();
+        }
         if (pending > 0 && !onRefined.mock.calls.length) sawPending = true;
         if (!pending) break;
       }
@@ -77,6 +83,7 @@ describe("backdropPainter", () => {
       expect(onRefined).toHaveBeenCalledTimes(1);
       const done = painter.frame(refined, view, true);
       expect(done?.trees?.source).toBe(roofTrees);
+      expect(prepareTrees).toHaveBeenCalledTimes(3);
       expect(painter.stats()?.pending).toBe(0);
     } finally {
       now.mockRestore();

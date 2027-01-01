@@ -163,10 +163,12 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
       if ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees)) {
-        trees = backdrop.trees?.() ?? null;
-        plant = null;
+        if (!plant || !backdrop.prepareTrees || frameWork(settling ? "stillTiles" : "tiles", backdrop.prepareTrees)) {
+          trees = backdrop.trees?.() ?? null;
+          plant = null;
+        }
       }
-      if (refining === backdrop && tiles && !tiles.pending) {
+      if (!plant && refining === backdrop && tiles && !tiles.pending) {
         refining = null;
         if (backdrop.onRefined) {
           backdrop.onRefined();

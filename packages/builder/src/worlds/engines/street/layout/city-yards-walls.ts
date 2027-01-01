@@ -88,17 +88,24 @@ function obstacleGrid(map: CityMap): Query {
 /** How far a point lies from the nearest wall within `reach`, in units; 0 inside a house or a shed. A `height` leaves out
  *  what a crown of that height stands over. */
 export function clearOfWalls(map: CityMap, x: number, z: number, reach = 0.2, height = 0): number {
-  const houses = housesOf(map);
-  let clear = reach;
-  const rings = [
-    ...map.buildingsNear(x, z, reach).flatMap((b) => b.hidden || houses[b.index]!.top < height ? [] : [houses[b.index]!.rings]),
-    ...(yardsOf(map)?.shedsNear(x, z, reach) ?? []).filter((shed) => shed.height >= height).map((shed) => [shed.ring]),
-  ];
-  for (const house of rings) {
-    if (inFootprint([x, z], house)) return 0;
-    for (const ring of house) ring.forEach((a, i) => { clear = Math.min(clear, projectOnSegment([x, z], a, ring[(i + 1) % ring.length]!).distance); });
-  }
-  return clear;
+  return wallClearance(map)(x, z, reach, height);
+}
+
+/** Resolve the current houses and yards once per planting pass. */
+export function wallClearance(map: CityMap) {
+  const houses = housesOf(map), yards = yardsOf(map);
+  return (x: number, z: number, reach = 0.2, height = 0): number => {
+    let clear = reach;
+    const rings = [
+      ...map.buildingsNear(x, z, reach).flatMap((b) => b.hidden || houses[b.index]!.top < height ? [] : [houses[b.index]!.rings]),
+      ...(yards?.shedsNear(x, z, reach) ?? []).filter((shed) => shed.height >= height).map((shed) => [shed.ring]),
+    ];
+    for (const house of rings) {
+      if (inFootprint([x, z], house)) return 0;
+      for (const ring of house) ring.forEach((a, i) => { clear = Math.min(clear, projectOnSegment([x, z], a, ring[(i + 1) % ring.length]!).distance); });
+    }
+    return clear;
+  };
 }
 
 /** Whether a point stays off water, drivable streets and rail tracks, including at Float32 instance precision. */

@@ -1,5 +1,6 @@
 // The hedges and bushes of the yards in the Detailed look, drawn among the trees with their leaves and their light: twigs of
 // scanned leaves (city-grown-trees.ts) around a dark inside of leaves in the shade (tree-crown-chunks.ts).
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -8,7 +9,7 @@ import { seeded, treeColor, treeId } from "../layout/city-tree-plan.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import type { CityYards, YardShrub } from "../layout/city-map-yards.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
-import { clearOfWalls } from "../layout/city-yards-walls.ts";
+import { wallClearance } from "../layout/city-yards-walls.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeInstance } from "./city-tree-field.ts";
 import { PLANTER_TOP, planterStands } from "./city-yards-planter.ts";
@@ -208,17 +209,19 @@ function* along(points: readonly Point2[], piece: number): Generator<{ x: number
 }
 
 /** Bushes stand in the borders and in beds: the middle of a yard stays free of a lone one. */
-function planted(map: CityMap, { dividers, shrubs }: CityYards, { at, radius }: YardShrub): boolean {
+function planted(walls: ReturnType<typeof wallClearance>, { dividers, shrubs }: CityYards, { at, radius }: YardShrub): boolean {
   const [x, z] = at, reach = radius + BORDER;
-  if (clearOfWalls(map, x, z, reach) < reach) return true;
+  if (walls(x, z, reach) < reach) return true;
   if (dividers.some(({ box, points }) => x > box[0] - reach && x < box[1] + reach && z > box[2] - reach && z < box[3] + reach
     && points.some((p, i) => i > 0 && projectOnSegment(at, points[i - 1]!, p).distance < reach))) return true;
   return shrubs.filter((other) => Math.hypot(other.at[0] - x, other.at[1] - z) < (other.radius + radius) * 1.25).length >= GROUP;
 }
 
-function plantsOf(map: CityMap): Plant[] {
-  const yards = yardsOf(map), plants: Plant[] = [];
+function* plantsOf(map: CityMap): WorkSteps<Plant[]> {
+  let count = 0;
+  const yards = yardsOf(map), plants: Plant[] = [], walls = wallClearance(map);
   for (const { kind, points, height } of yards?.dividers ?? []) {
+    if (++count % 128 === 0) yield;
     if (kind !== "hedge-deciduous" && kind !== "hedge-evergreen") continue;
     const id = treeId(...points[0]!), tint = 0.92 + seeded(id)() * 0.16, green = kind === "hedge-evergreen";
     const summer = inked((green ? HEDGE_GREEN : BEECH)[id % 2]!, tint), winter = green ? inked(summer, WINTER) : inked(BEECH_WINTER, tint);
@@ -233,7 +236,17 @@ function plantsOf(map: CityMap): Plant[] {
     const r = seeded(treeId(x, z)), summer = inked(GREENS[treeId(x, z) % GREENS.length]!, 0.95 + r() * 0.2);
     plants.push({ model: "bush-0", x, z, lift: PLANTER_TOP, height: 0.2 + 0.1 * r(), wide: 1.35, turn: yaw, summer, autumn: summer, winter: inked(summer, WINTER), keeps: true });
   }
-  return [...plants, ...bushesOf((yards?.shrubs ?? []).filter((shrub) => planted(map, yards!, shrub)))].filter(({ x, z }) => clearOfWalls(map, x, z) > 0);
+  const shrubs: YardShrub[] = [];
+  if (yards) for (const shrub of yards.shrubs) {
+    if (++count % 32 === 0) yield;
+    if (planted(walls, yards, shrub)) shrubs.push(shrub);
+  }
+  const visible: Plant[] = [];
+  for (const plant of [...plants, ...bushesOf(shrubs)]) {
+    if (++count % 128 === 0) yield;
+    if (walls(plant.x, plant.z) > 0) visible.push(plant);
+  }
+  return visible;
 }
 
 const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x, z], radius, height, evergreen }) => {
@@ -245,7 +258,11 @@ const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x
 });
 
 /** The hedges and bushes of the city's file as a field beside the trees, or null where it has none. */
-export const cityYardPlants = (map: CityMap): TreeSource | null => plantField(map, plantsOf(map));
+export const cityYardPlants = (map: CityMap): TreeSource | null => finishSteps(yardPlantSteps(map));
+
+export function* yardPlantSteps(map: CityMap): WorkSteps<TreeSource | null> {
+  return plantField(map, yield* plantsOf(map));
+}
 
 /** The bushes of the street tile at `corner`: their places are known to stand free. */
 export const yardBushes = (map: CityMap, shrubs: readonly YardShrub[], corner: Point2): TreeSource | null => plantField(map, bushesOf(shrubs), OWN_BUSH, corner);
