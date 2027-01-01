@@ -23,7 +23,7 @@ export async function runner(root: string | undefined, requestPolicy?: string) {
 export const textFlag = { type: "string" } as const;
 export const replayFlags = {
   "engine-root": textFlag, ticks: textFlag, "start-minute": textFlag, "beat-ticks": textFlag, "llm-agents": textFlag,
-  "history-wakes": textFlag, "council-mode": textFlag, "mind-preset": textFlag, psyche: textFlag, deliberation: textFlag, "personal-choice": textFlag, "sim-latency-ms": textFlag,
+  "history-wakes": textFlag, "council-mode": textFlag, "mind-preset": textFlag, psyche: textFlag, deliberation: textFlag, "personal-choice": textFlag, "personal-expression": textFlag, "sim-latency-ms": textFlag,
 };
 
 // Keep request bodies in this process only. Wait for both independent byte

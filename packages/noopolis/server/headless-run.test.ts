@@ -159,6 +159,8 @@ test("run parses endpoint options, explains usage and distinguishes invalid argu
     target, model: { kind: "endpoint", baseUrl: "http://localhost:9999/v1", model: "m", apiKey: "secret" },
     includePrivate: true, ticks: 15, seed: "s", outDir: root, beatTicks: 3, simSecondsPerTick: 60,
   });
+  assert.deepEqual(parseRunArgs([target, "--test-model", "--personal-choice", "plain", "--personal-expression", "personal"]).mindConfig,
+    { personal: { mode: "plain", expression: "personal" } });
   assert.deepEqual(parseRunArgs([target, "--test-model", "--personal-choice", "plain"]).mindConfig, { personal: { mode: "plain" } });
   assert.deepEqual(parseRunArgs([target, "--endpoint", "http://localhost/v1", "--model", "m", "--structured-actions", "--deliberation", "s1", "--personal-choice", "words"]).mindConfig,
     { deliberation: "s1", personal: { mode: "words" } });
@@ -167,7 +169,8 @@ test("run parses endpoint options, explains usage and distinguishes invalid argu
     [target, "--endpoint", "invalid", "--model", "m"], [target, "--test-model", "--api-key", "secret"],
     [target, "--test-model", "--endpoint", "http://localhost", "--model", "m"],
     ...[["extra"], ["--ticks", "0"], ["--beat-ticks", "-1"], ["--sim-seconds-per-tick", "1.5"], ["--days", "x"],
-      ["--days=1", "--ticks=15"], ["--bad"], ["--out"], ["--personal-choice", "words"], ["--personal-choice", "other"]].map((args) => [target, "--test-model", ...args]),
+      ["--days=1", "--ticks=15"], ["--bad"], ["--out"], ["--personal-choice", "words"], ["--personal-choice", "other"],
+      ["--personal-expression", "personal"], ["--personal-choice", "plain", "--personal-expression", "other"]].map((args) => [target, "--test-model", ...args]),
   ]) {
     assert.throws(() => parseRunArgs(args));
     assert.equal(await main(["run", ...args]), 2);
