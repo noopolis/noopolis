@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
 import { asciiScripts, staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
+import { treeAtlases } from "./scripts/vite-tree-atlases.ts";
 import { cityMaps } from "./scripts/vite-city-maps.ts";
 import { generatedFiles } from "./scripts/generated-files.ts";
 
@@ -35,6 +36,7 @@ export default defineConfig({
     react(),
     appShell(),
     cityMaps(),
+    treeAtlases(),
     marketplace(),
     generatedFiles(),
     asciiScripts(),
