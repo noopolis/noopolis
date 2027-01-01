@@ -8,6 +8,7 @@ import { handsFull } from "./society-carrying.ts";
 import { supportedOffers } from "./society-offers.ts";
 import type { BodyBudget } from "./society-interoception.ts";
 import type { World } from "./society-world.ts";
+import { refusedActs } from "./personal-refusals.ts";
 import { topicOf } from "./personal-speech.ts";
 import { actKey, advanceNeeds, type Drive, type Intention, type Needs, type Option, type PersonalFacts, type Speech } from "./personal-choice.ts";
 
@@ -63,6 +64,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
   const { id } = spec, p = disposition(spec, seed), profile = [spec.role, ...spec.traits ?? [], id].join("/");
   const draw = (tag: string) => unit(seed + "/" + profile + "/" + tag);
   const jobs = interests(spec), rates = snapshotNeeds(rhythms(p, draw));
+  const refusals = refusedActs(id);
   const recent: PersonalFacts["recent"][number][] = [];
   const greeted = new Map<string, number>(), asked = new Map<string, number>();
   let intention: Intention | undefined, previous: number | undefined, current: Drive | undefined;
@@ -191,15 +193,17 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       else if (other.greeted && now - lastTalk > 75 && needs.tiredness > .65 && !recent.some(r => r.goal === "tell"))
         speak({ act: "tell", listener, topic: "wellbeing", fact: "I'm tired" });
     }
+    const { legal: open, refused } = refusals.open(world, legal);
     const tastes: Record<string, number> = {};
-    for (const { goal } of legal) tastes[goal] = 2.4 * draw(goal) - 1 + (goal === "work" ? p.diligence - .4 : 0);
+    for (const { goal } of open) tastes[goal] = 2.4 * draw(goal) - 1 + (goal === "work" ? p.diligence - .4 : 0);
     const facts: PersonalFacts = { now, actor: id, role: spec.role ?? "", room, needs, persona: { ...p, habit: p.habit === "milk" ? "wash" : "drink", tastes },
-      busy, departing, rates, waitingReason, options: legal.length, waitingForReply: now < awaiting, inEarshot, ...(intention && { intention }), ...(due && { due }), ...(cue && { cue }), recent, legal };
+      busy, departing, rates, waitingReason, options: open.length, ...(refused.length && { refused }), waitingForReply: now < awaiting, inEarshot, ...(intention && { intention }), ...(due && { due }), ...(cue && { cue }), recent, legal: open };
     return JSON.parse(JSON.stringify(facts, (_, v) => typeof v === "number" ? round(v) : v)) as PersonalFacts;
   }
-  function remember(o: Option, now: number, ok: boolean, active: boolean, patience: number) {
+  function remember(world: World, o: Option, now: number, refusal: string | undefined, active: boolean, patience: number) {
+    const ok = refusal === undefined;
     recent.push({ key: actKey(o), goal: o.goal, at: now, ok });
-    if (!ok) { if (o.goal === intention?.goal) intention = undefined; return; }
+    if (!ok) { refusals.note(world, o, refusal); if (o.goal === intention?.goal) intention = undefined; return; }
     if (o.speech) {
       const s = o.speech;
       greeted.set(s.listener, now);

@@ -66,7 +66,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
       if (choice && !world.sleeping(id)) hooks.acted(spec, choice, at);
       if (o.verb === "wait" && event.ok) { waitingAt = world.placeOf(id)?.id; waitingSince = now; }
       else waitingAt = undefined;
-      memory.remember(o, now, event.ok === true, world.activeTasks.has(id), settings.patience ?? 150);
+      memory.remember(world, o, now, event.ok === true ? undefined : typeof event.result === "string" ? event.result : "", world.activeTasks.has(id), settings.patience ?? 150);
       next = now + (event.ok !== true ? 5 : speech ? speech.act === "part" || speech.act === "offer" ? 3 : 7 + seed % 9
         : o.verb === "go" ? 10 : o.verb === "wait" ? 24 + seed % 10 : 3 + seed % 7);
     } finally { wakeSnap.delete(id); }
