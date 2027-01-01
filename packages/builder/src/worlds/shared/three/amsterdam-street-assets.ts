@@ -26,7 +26,7 @@ function loadPack(lod: StreetLod): Promise<void> {
       packs.set(lod, await readGlbSliced(bytes, MeshoptDecoder.decodeGltfBuffer));
     })
     .catch((error: unknown) => {
-      pending.delete(lod);
+      // Not asked for again until the city is opened again: a request a frame would keep the street waiting for ever.
       console.error("Street prop pack failed to load:", lod, error);
     })
     .finally(() => { loadingPacks--; });

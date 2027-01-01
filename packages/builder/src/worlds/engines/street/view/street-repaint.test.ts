@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { StreetRepaint } from "./street-repaint.ts";
+import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 
 // Animation frames by hand: each `tick` runs the callbacks queued before it, in order.
 function frames() {
@@ -39,6 +39,26 @@ describe("StreetRepaint", () => {
     repaint.queue();
     repaint.drawn();
     repaint.queue(true);
+    clock.tick();
+    expect(paints).toBe(1);
+  });
+});
+
+describe("redrawWhenRestored", () => {
+  it("draws a paused city once in the next frame after its card is back, and nothing once the view is gone", () => {
+    const clock = frames(), canvas = new EventTarget(), life = new AbortController();
+    let paints = 0;
+    const repaint = new StreetRepaint(() => { paints++; }, clock.request, clock.cancel);
+    redrawWhenRestored(canvas, () => repaint.queue(true), life.signal);
+    canvas.dispatchEvent(new Event("webglcontextlost"));
+    clock.tick();
+    expect(paints).toBe(0); // There is nothing to draw on yet.
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
+    expect(paints).toBe(0); // Whoever else listens sets its own things up first.
+    for (let i = 0; i < 5; i++) clock.tick();
+    expect(paints).toBe(1);
+    life.abort();
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
     clock.tick();
     expect(paints).toBe(1);
   });

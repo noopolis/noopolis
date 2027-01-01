@@ -2,11 +2,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { packSessionTrafficRoad } from "../src/worlds/engines/street/layout/city-traffic-codec.ts";
-import { cityDriveSide, resolveCityTrafficProfile } from "../src/worlds/engines/street/layout/city-traffic-config.ts";
+import { cityCarRoutes } from "../src/worlds/engines/street/layout/city-car-routes.ts";
+import { resolveCityTrafficProfile } from "../src/worlds/engines/street/layout/city-traffic-config.ts";
 import type { BakedCityTrafficFile } from "../src/worlds/engines/street/layout/city-traffic-format.ts";
 import type { CityTransitFile } from "../src/worlds/engines/street/layout/city-transit-format.ts";
-import { buildRoadRoutes } from "../src/worlds/engines/street/layout/street-traffic-routes.ts";
 
 export interface DataDiffResult { ok: boolean; detail: string }
 
@@ -31,17 +30,7 @@ function resolveMainRef(cwd = repoRoot): string | undefined {
   return undefined;
 }
 
-function laneCount(cityId: string, traffic: BakedCityTrafficFile): number {
-  const profile = resolveCityTrafficProfile(cityId);
-  if (!profile) return 0;
-  const packed = packSessionTrafficRoad({
-    cityId, profile,
-    nodes: traffic.nodes as never, links: traffic.links as never,
-    parking: [], depots: [], taxiRanks: [], signals: [], crossings: [],
-    bikeLinks: [], tramOnlyLinks: [],
-  }, traffic.scale, 0.75, 0.16);
-  return buildRoadRoutes(packed, cityDriveSide(cityId)).routes.length;
-}
+const laneCount = (cityId: string, traffic: BakedCityTrafficFile): number => resolveCityTrafficProfile(cityId) ? cityCarRoutes(cityId, traffic).length : 0;
 
 /** Compares current vs baseline `traffic.json` and `transit.json` counts so a bake never drops links, nodes, lanes, lines or stops. */
 export function compareCityDataCounts(

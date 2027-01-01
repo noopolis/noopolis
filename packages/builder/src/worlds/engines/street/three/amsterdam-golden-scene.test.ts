@@ -17,8 +17,7 @@ const GOLDEN: Golden = {
   // The sides of their roof steps now reach the lower roof, including near the edge.
   // Exposed roof faces remain between higher wings, including over corrected region edges.
   // Stepped roofs add faces to placed buildings. Coplanar overlaps draw once and sides reach the roof base.
-  // All 48 stops remain. Seven shelters and four platforms became poles where room was tight,
-  // including the shelter by the bridge at Elandsgracht. Only the mesh changed.
+  // The stops that became poles (#216) draw 60 faces each: 7 had a shelter of 160 and 4 one of 101, so 864 fewer.
   sceneFaces: 26300,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
   scene: "c3eeaa9360036c7d",

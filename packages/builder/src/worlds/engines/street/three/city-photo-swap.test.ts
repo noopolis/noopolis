@@ -8,14 +8,13 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
-import { amsterdamFile, drawUntil, streetThingsFirst } from "./city-photo-test-support.ts";
+import { amsterdamFile, drawUntil, streetThingsFirst, tilesStand } from "./city-photo-test-support.ts";
 import { setPhotoFacadesManifest } from "./city-photo-state.ts";
 
 beforeEach(() => pinLook("detailed"));
 afterEach(() => { pinLook(null); setPhotoFacadesManifest("amsterdam", null); resetStreetTiles(); });
 
-// The trees wait for their models, which a test has none of: what stays pending once every tile stands.
-const HOUSE_LEVEL = 2, TREES_WAIT = 1;
+const HOUSE_LEVEL = 2;
 
 /** Whether a tile draws a building's vertices: it has some, and they are not left out. */
 function draws({ tile, flats, facades }: TileDraw, building: number): boolean {
@@ -55,7 +54,7 @@ it("never leaves a house open or draws it twice while its picture is late, fails
 
   let drawn = drawUntil(frame, (now) => {
     check(now);
-    return painter.stats()!.pending <= TREES_WAIT && now.tiles.some(({ tile }) => tile.photoFacades.length);
+    return tilesStand(painter) && now.tiles.some(({ tile }) => tile.photoFacades.length);
   });
   const before = check(drawn), zones = new Set(row.map((b) => zoneOf.get(b.index)!));
   assert.ok(before.built >= 10 && before.photographed === 0, `all built first: ${JSON.stringify(before)}`);

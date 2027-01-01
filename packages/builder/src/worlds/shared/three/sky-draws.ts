@@ -65,8 +65,8 @@ export class SkyDraws {
     return [...this.backdrop.materials, ...(this.passes ??= new CloudPasses()).materials];
   }
 
-  // Sets the uniforms for this frame's sky and view, and runs the cloud passes.
-  prepare(sky: SkyFrame | null | undefined, view: AxisView, light?: SkyLight, now = globalThis.performance?.now() ?? 0): void {
+  // Sets the uniforms for this frame's sky and view, and runs the cloud passes. `share`: the picture as a share of the canvas.
+  prepare(sky: SkyFrame | null | undefined, view: AxisView, light?: SkyLight, share = 1, now = globalThis.performance?.now() ?? 0): void {
     const u = this.uniforms;
     this.drawn = false;
     this.air(sky, view, light);
@@ -80,7 +80,7 @@ export class SkyDraws {
     const across = view.w / view.scale, fade = skyFade(sky, across) * sky.veil;
     const level = this.levelFor(across, sky.fadeFar * 3, now);
     this.passes ??= new CloudPasses();
-    this.drawn = this.passes.update(this.renderer, sky, view, level, fade);
+    this.drawn = this.passes.update(this.renderer, sky, view, level, fade, share);
     u.skyShadow.value = this.passes.shadow.texture;
     const r = sky.shadowFrame;
     u.skyShadowFrame.value[0] = r[0] ?? 0; u.skyShadowFrame.value[1] = r[1] ?? 0;

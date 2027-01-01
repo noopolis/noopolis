@@ -241,9 +241,12 @@ export interface SessionTrafficRoadMeta {
   busLines?: string | undefined;
 }
 
+/** What a session needs of a plan, or of the file it was baked to. */
+type PackedRoad = Pick<CityRoadTrafficPlan, "cityId"> & Pick<BakedCityTrafficFile, "nodes" | "links"> & { readonly signals: readonly Pick<TrafficSignalSpec, "node">[] };
+
 /** Packs road geometry, per-link lane offsets and local norms into compact session settings metadata. */
 export function packSessionTrafficRoad(
-  plan: CityRoadTrafficPlan,
+  plan: PackedRoad,
   residentScale: number,
   kerbRadiusU: number,
   mergeTaperRatio: number,
@@ -251,7 +254,7 @@ export function packSessionTrafficRoad(
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const flatNodes: number[] = [], flatLinks: number[] = [], flatOffsets: number[] = [];
   let halves = "";
-  for (const node of plan.nodes) flatNodes.push(round2(node.at[0]), round2(node.at[2]));
+  for (const node of plan.nodes) flatNodes.push(round2(node.at[0]!), round2(node.at[2]!));
   for (const link of plan.links) {
     flatLinks.push(link.from, link.to);
     const half = link.half ?? (link.section.startsWith("rm/") ? link.lanes * 0.65 : link.oneway ? 0.75 : 1.05);

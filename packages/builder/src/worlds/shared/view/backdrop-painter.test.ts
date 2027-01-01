@@ -95,3 +95,45 @@ describe("backdropPainter", () => {
     painter.clear();
   });
 });
+
+it("rebuilds uploaded tiles after context restoration and stops listening on disposal", () => {
+  const canvas = new EventTarget(), redraw = vi.fn();
+  const painter = backdropPainter(canvas, redraw);
+  const city = mockBackdrop(mockSource(3), mockTrees(4)), view = plan(2);
+  const draw = () => painter.frame(city, view, true);
+  const settled = () => {
+    let frame = draw()!;
+    for (let i = 0; i < 20 && !frame.tiles.length; i++) frame = draw()!;
+    return frame.tiles[0]!.tile;
+  };
+  const tile = settled();
+  const original = tile.take();
+  expect(original?.flats[0]).toBe(3);
+  expect(tile.take()).toBeNull();
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(redraw).toHaveBeenCalledOnce();
+  const restored = draw()!;
+  expect(restored.released).toContain(tile);
+  expect(settled().take()).toEqual(original);
+  expect(draw()!.released).not.toContain(tile);
+  painter.clear();
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(redraw).toHaveBeenCalledOnce();
+});
+
+it("reads fixed draw options once per backdrop and clears them on a city change", () => {
+  const painter = backdropPainter();
+  const view = plan(2);
+  const city = mockBackdrop(mockSource(1), mockTrees(4), { trafficCity: "rome", hasTerrain: true });
+  const read = vi.fn(() => "rome");
+  Object.defineProperty(city, "trafficCity", { get: read });
+  for (let i = 0; i < 3; i++) {
+    expect(painter.frame(city, view, true)).toMatchObject({ trafficCity: "rome", hasTerrain: true });
+  }
+  expect(read).toHaveBeenCalledOnce();
+  const next = mockBackdrop(mockSource(2), mockTrees(4));
+  const frame = painter.frame(next, view, true);
+  expect(frame).not.toHaveProperty("trafficCity");
+  expect(frame).not.toHaveProperty("hasTerrain");
+  painter.clear();
+});

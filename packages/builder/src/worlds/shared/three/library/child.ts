@@ -7,7 +7,8 @@ import { SHAPE_WIDTH, type LibraryPerson, type NearBody, type PeopleData, type R
 export const CHILD = .71, HEAD = 1.36;
 const ROOM = .2, SUFFIX = "-child";
 /** Who has a face and clothes a child of about eight can have, and how high their eyes are over the ground, metres. */
-const eyes: Readonly<Record<string, number>> = { "berlin-w-m06": 1.623, "berlin-m10": 1.575, "jumper-beige": 1.619, "berlin-w-m12": 1.743, "berlin-f01": 1.538, "blazer-jeans": 1.535, "berlin-w-f14": 1.529 };
+const eyes: Readonly<Record<string, number>> = { "berlin-w-m06": 1.623, "berlin-m10": 1.575, "jumper-beige": 1.619, "berlin-w-m12": 1.743, "berlin-f01": 1.538, "blazer-jeans": 1.535, "berlin-w-f14": 1.529,
+  "roman-belted-1": 1.645, "roman-belted-2": 1.637, "roman-belted-4": 1.677, "roman-dress-2": 1.525, "roman-dress-4": 1.533 };
 
 const soft = (from: number, to: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 /** The near file somebody is drawn from: a child has that of the grown person. */
@@ -34,6 +35,8 @@ export function young([x, y, z]: Triple, eye: number, top: number, trunk: number
 
 type Parts = Readonly<Record<"top" | "trunk", ReadonlySet<number>>>;
 function partsOf(joints: readonly string[]): Parts {
+  // The Romans have their bones by number (puppet.ts): the trunk and then neck and head.
+  if (joints[7] === "7") return { top: new Set([6, 7]), trunk: new Set([0, 1, 2, 3, 4, 5]) };
   const all = (...names: string[]): Set<number> => new Set(names.map((n) => joints.indexOf(n)));
   return { top: all("neck01", "head", "eyeL", "eyeR", "hair"), trunk: all("root", "spine04", "spine02", "spine01", "chestL", "chestR") };
 }

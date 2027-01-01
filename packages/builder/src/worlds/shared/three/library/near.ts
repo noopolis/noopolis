@@ -16,6 +16,9 @@ import { openFolds, pictureOf, pictureReader, textureBytes, type PictureReader }
 
 /** How many files are held, and how many people stand near at once. */
 export const HELD = 8, MOST_NEAR = 14;
+/** How many files are held and how many people stand near; `house`: people on seats all around the eye. Only those in
+ *  the picture come near then, `full` of them have the full far body, and the folds of the many files have half the size. */
+export type NearLimits = readonly [held: number, most: number, house?: { readonly full: number }];
 /** How long a body nobody near wears is still held, seconds. */
 export const KEPT = 12;
 
@@ -26,12 +29,14 @@ class Body {
   private readonly pictures;
   readonly shade: RawShaderMaterial;
 
-  constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
-    this.pictures = { picture: pictureOf(reader.open(body.picture), 4, notifyLibrary), folds: pictureOf(openFolds(body.folds), 2, notifyLibrary), zones: pictureOf(reader.open(body.zones), 1, notifyLibrary) };
+  /** `told` hears of every picture that is in, and of the first that never comes: then the others are given back, also late ones. */
+  constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader, smallFolds = reader.small, told = notifyLibrary) {
+    const done = (): void => { if (this.failed()) this.giveBack(); told(); };
+    this.pictures = { picture: pictureOf(reader.open(body.picture, reader.small), 4, done), folds: pictureOf(openFolds(body.folds, smallFolds), 2, done), zones: pictureOf(reader.open(body.zones, reader.small), 1, done) };
     const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
     const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, seatSpan: { value: body.seat?.span ?? [0, 0] }, seam: { value: body.woven ? 1 : 0 },
       clothSmooth: { value: body.clean ? 0 : 1 }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
-    const base = { glslVersion: GLSL3, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true), side: DoubleSide, depthFunc: LessEqualDepth } as const;
+    const base = { glslVersion: GLSL3, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true, body.metal), side: DoubleSide, depthFunc: LessEqualDepth } as const;
     this.materials = [new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 0 } } }), new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 1 } },
       transparent: true, depthWrite: false, forceSinglePass: true, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor })];
     this.shade = makeDepthMaterial(shadowVertex(true), { ...own, sunLightMatrix: uniforms["sunLightMatrix"]! });
@@ -47,8 +52,10 @@ class Body {
     if (body.solid < body.index.length) g.addGroup(body.solid, body.index.length - body.solid, 1);
   }
   ready(): boolean { return Object.values(this.pictures).every((p) => p.value); }
+  failed(): boolean { return Object.values(this.pictures).some((p) => p.failed); }
+  private giveBack(): void { for (const p of Object.values(this.pictures)) p.dispose(); }
   bytes(): number { return Object.values(this.pictures).reduce((all, p) => all + textureBytes(p.value), this.rows.bytes()); }
-  dispose(): void { for (const part of [this.rows, ...this.materials, this.shade, ...Object.values(this.pictures)]) part.dispose(); }
+  dispose(): void { this.giveBack(); for (const part of [this.rows, ...this.materials, this.shade]) part.dispose(); }
 }
 
 export class NearPeople {
@@ -58,12 +65,12 @@ export class NearPeople {
   private readonly reader: PictureReader; private readonly joints: readonly string[];
   private readonly pixel = { value: .001 };
   private readonly asked = new Set<string>();
-  private readonly held: number; private readonly most: number;
-  private loading = false; private gone = false; private drawn = 0;
+  private readonly held: number; private readonly most: number; private readonly smallFolds: boolean;
+  private loading = false; private making: Body | null = null; private gone = false; private drawn = 0;
 
   constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader, joints: readonly string[],
-    [held, most]: readonly [number, number] = [HELD, MOST_NEAR]) {
-    this.joints = joints; this.held = held; this.most = most;
+    [held, most, house]: NearLimits = [HELD, MOST_NEAR]) {
+    this.joints = joints; this.held = held; this.most = most; this.smallFolds = !!house || !!reader.small;
     this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
   }
 
@@ -102,17 +109,21 @@ export class NearPeople {
       const bytes = await loadPeopleFile(fileOf(id)), body = bytes && nearChild(id, await readNear(bytes), this.joints);
       if (this.gone) return;
       for (const old of this.bodies.keys()) if (this.bodies.size >= this.held && !this.asked.has(old)) this.drop(old);
-      const made = body ? new Body(body, this.uniforms, this.reader) : null;
+      const made = this.making = body ? new Body(body, this.uniforms, this.reader, this.smallFolds, () => { this.settle(id); notifyLibrary(); }) : null;
       if (made) await this.build(made.rows.mesh);
-      if (this.gone) made?.dispose(); else this.bodies.set(id, made);
-    } catch { this.bodies.set(id, null); } finally { this.loading = false; if (!this.gone) notifyLibrary(); }
+      if (this.gone) return;
+      this.bodies.set(id, made); this.settle(id);
+    } catch { if (!this.gone) { this.making?.dispose(); this.bodies.set(id, null); } } finally { this.making = null; this.loading = false; if (!this.gone) notifyLibrary(); }
   }
+
+  /** A body whose pictures never come is as one without a file: nobody waits for it, the far body stays. */
+  private settle(id: string): void { const body = this.bodies.get(id); if (body?.failed()) { body.dispose(); this.bodies.set(id, null); } }
 
   private drop(id: string): void { this.bodies.get(id)?.dispose(); this.bodies.delete(id); }
   /** Is a file of somebody near still on its way? Then the next picture will differ, also while nobody moves. */
   waiting(): boolean { return this.loading || [...this.asked].some((id) => { const body = this.bodies.get(id); return body === undefined || body?.ready() === false; }); }
   bytes(): number { let all = 0; for (const body of this.bodies.values()) all += body?.bytes() ?? 0; return all; }
-  dispose(): void { this.gone = true; for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
+  dispose(): void { this.gone = true; this.making?.dispose(); for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
 }
 
 const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();

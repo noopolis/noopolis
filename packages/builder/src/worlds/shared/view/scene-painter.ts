@@ -2,7 +2,7 @@
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import {
-  FlatLayer, prepareStreetTexture, guest, idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  FlatLayer, prepareStreetTexture, guest, idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, somebodyNear, unstaged, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
   type BuildingSection, type GpuMemory, type AirSlot, type Atmosphere, type BodyBatch, type BodyInstance, type DistrictDraw, type Figure, type DotDraw, type HorizonDraw, type LandmarkGlbDraw, type LayerDraw, type SceneFrame, type SceneLighting, type Span, type TileStats, type DistrictScene, type MeshLayer, type OpenWindows, type Overlay, type SceneMesh, type TrafficItem, type WarmHints,
 } from "../three/index.ts";
 import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
@@ -129,11 +129,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     clear(): void } =
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
-  const backdrop = backdropPainter(), home = new FlatLayer();
+  let redraw: PaintInput["again"];
+  const backdrop = backdropPainter(canvas, () => redraw?.()), home = new FlatLayer();
   let posed: ReadonlyMap<string, PosedBody> = new Map(), crown: ScenePainter["crown"] = () => undefined;
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
-    if (!array) floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
+    if (!array) {
+      // Derive untouched meshes directly in upload format. Already edited vertices keep their changes.
+      mesh.deriveVertices(Infinity, true);
+      floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
+    }
     return array;
   };
   // A skinned model's bones, baked once from its rest vertices.
@@ -178,6 +183,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 
   return {
     paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
+      redraw = again;
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -190,7 +196,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const visitors = guest.now; guest.now = undefined;
       const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye;
       const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
-      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans);
+      const all = vehicleFrame(unstaged(road ?? standing, visitors?.staged), c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans);
       const pilot = !!(opened?.flat?.residents && (opened.flat.near || opened.flat.preload));
       const split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress, pilot && loaded ? loaded.data.persons : undefined, opened?.flat?.pyjamas, loaded?.data.persons);
       if (pilot && !loaded && opened?.flat) { opened.flat.pending = true; if (people) requestLibrary(people.romans); }
@@ -214,7 +220,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
-      const count = mesh.vertices.length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const count = vertices(mesh).length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
       const baseHidden = shut?.size ? ownHidden?.size ? new Set([...ownHidden, ...shut]) : shut : ownHidden;
       const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
       const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
@@ -295,14 +301,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       };
       renderer.paint(frame);
       if (home.pending) again?.();
-      // A sealed hall can contain a whole delegation behind the entrance. Fetch bodies on approach.
-      if (people && !loaded && (!frame.backdrop?.venue || opened || all?.some(item => {
-        if (!item.body && !item.riders?.length) return false;
-        const { x, y } = c.project(item.at);
-        if (x < -16 || y < -16 || x > c.w + 16 || y > c.h + 48) return false;
-        const eye = c.perspective?.eye;
-        return eye ? Math.hypot(item.at[0]! - eye[0]!, item.at[2]! - eye[2]!) < 18 : c.scale * people.unit > 12;
-      }))) requestLibrary(people.romans);
+      // A sealed hall can contain a whole delegation behind the entrance, and an old city seen from high over it shows no
+      // bodies: both fetch theirs on approach.
+      if (people && !loaded && (!frame.backdrop?.venue && !people.romans || opened || somebodyNear(all, c, people))) requestLibrary(people.romans);
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
@@ -344,7 +345,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 // Upload the finished scene while the graphics programs link. The street mount owns the painter
 // from the start of layout and disposes it if the mount is abandoned.
 export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | void, mesh: SceneMesh, floor?: SceneMesh): Steps<void> {
-  while (!mesh.deriveVertices(750)) yield;
+  while (!mesh.deriveVertices(750, true)) yield;
   if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
   yield warm;
   while (!painter.use()) yield;
@@ -354,12 +355,10 @@ export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | v
     yield;
     painter.warmAncient?.();
   }
-  if (mesh.backdrop?.horizon) {
-    const horizon = mesh.backdrop.horizon();
-    if (horizon) {
-      yield;
-      painter.uploadHorizon?.(horizon);
-    }
+  const horizon = mesh.backdrop?.horizon?.();
+  if (horizon) {
+    yield;
+    painter.uploadHorizon?.(horizon);
   }
   if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
   yield Promise.resolve();

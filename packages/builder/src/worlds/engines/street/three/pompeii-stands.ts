@@ -151,7 +151,7 @@ function figureOf(person: Spectator, seat: StandsSeat, look: CrowdLook, small = 
 
 const plain: readonly number[] = [1, 1, 1];
 /** What a seller carries, over the head they are drawn with at any distance. */
-function basketOf(person: Spectator, scale: number): TrafficItem {
+export function basketOf(person: Spectator, scale: number): TrafficItem {
   return { mesh: headBasket(), at: footOf(person), scale, turn: [Math.cos(person.heading), Math.sin(person.heading)], step: 0, ink: plain,
     ...((person.alpha ?? 1) < 1 && { alpha: person.alpha }) };
 }

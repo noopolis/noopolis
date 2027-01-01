@@ -71,6 +71,9 @@ export class CrowdRoom {
   /** A new frame may work out some more of the room. */
   begin(nodes = NODES_A_FRAME): void { this.left = nodes; }
 
+  /** Whether everything asked for since `begin` is worked out: the next frame would get the same. */
+  get settled(): boolean { return this.left > 0; }
+
   /** Exact drawn ground surface elevation at `(x, z)`, when the city has 3D terrain. */
   groundY(x: number, z: number): number | undefined { return this.ground.groundY?.(x, z); }
 

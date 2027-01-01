@@ -12,6 +12,7 @@ import {
   ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect,
   type AncientLook, type AncientOrder, type AncientPedimentOptions,
 } from "./ancient-orders.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export {
   ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect,
@@ -20,6 +21,19 @@ export {
 
 const m2u = (metres: number): number => metres / CITY_UNIT;
 const TAU = Math.PI * 2;
+
+/** Lean-to roof of a colonnade: one strip from each side of `outer` (at `eave`) down to the court (at `lip`). Each corner runs
+ *  to the court corner nearest to it, because the two rings may start at different corners. */
+export function ancientCourtRoof(
+  m: CitySolids, outer: readonly Point2[], court: readonly Point2[], eave: number, lip: number, roof: Material, light: number,
+): void {
+  const far = (p: Point2, q: Point2) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const nearest = (p: Point2) => court.reduce((best, q) => (far(p, q) < far(p, best) ? q : best));
+  outer.forEach((a, i) => {
+    const b = outer[(i + 1) % outer.length]!, c = nearest(b), d = nearest(a);
+    m.face([[a[0], eave, a[1]], [b[0], eave, b[1]], [c[0], lip, c[1]], [d[0], lip, d[1]]], roof, light);
+  });
+}
 
 export interface AncientTempleOptions {
   podiumM?: number;

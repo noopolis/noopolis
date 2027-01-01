@@ -55,6 +55,9 @@ export interface CrowdPlaceArea {
   readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number; readonly shell?: unknown }[];
   /** Solid objects, water and planting at a person's actual position, after leaving the group centre. */
   readonly obstructed?: (x: number, z: number) => boolean;
+  /** How far round a spot everything is obstructed for certain, 0 where that is not known. Only where `obstructed` gives the
+   *  same answer for good, because it knows no more than what stands on the map itself. */
+  readonly walled?: (x: number, z: number) => number;
   // Walkable polygon of a square or courtyard.
   readonly ring?: readonly Point2[];
   /** How much higher than `y` the ground lies at a spot of a square on a slope. */

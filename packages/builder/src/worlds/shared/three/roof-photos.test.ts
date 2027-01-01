@@ -260,6 +260,7 @@ describe("roof photos", () => {
     const drawnGeos: BufferGeometry[] = [];
     const glStub = new Proxy({ getParameter: () => 0, getExtension: () => null }, { get: (t, k) => (k in t ? t[k as keyof typeof t] : () => null) });
     const fakeRenderer = {
+      domElement: new EventTarget(),
       sortObjects: false, autoClear: false, shadowMap: { enabled: false },
       capabilities: { isWebGL2: true, getMaxAnisotropy: () => 4, maxTextures: 16 },
       extensions: { has: () => false }, getContext: () => glStub,

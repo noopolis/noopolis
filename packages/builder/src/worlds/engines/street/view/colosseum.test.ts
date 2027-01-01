@@ -5,9 +5,10 @@ import { eyeCamera } from "../../../shared/layout/index.ts";
 import { FURLED, SPREAD } from "../layout/colosseum-awning.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { awningCrew, awningDue, STEP_MS, type AwningMoment } from "./colosseum-awning-crew.ts";
-import { colosseumDraw, colosseumOpened, colosseumPeople, colosseumStands, loadColosseum, type ColosseumScene } from "./colosseum.ts";
+import { colosseumDraw, colosseumOpened, colosseumPeople as peopleOn, colosseumStands, loadColosseum, type ColosseumScene } from "./colosseum.ts";
 
 const clear = { sun: 1, rain: 0, wind: .2 }, sun = [0, .6, .8] as const, noon: AwningMoment = { minute: 720, weather: clear, sun };
+const canvas = {}, colosseumPeople = (map: Parameters<typeof peopleOn>[0], minute: number, camera: Parameters<typeof peopleOn>[2]) => peopleOn(map, minute, camera, canvas);
 afterEach(() => { pinLook(null); });
 
 describe("the awning", () => {

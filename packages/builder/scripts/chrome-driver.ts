@@ -12,6 +12,9 @@ export const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER;
 // Only WebGL moves to Vulkan. The Vulkan feature would also move Chrome's own compositor there, which finds no
 // surface to present to in headless mode and loses every page's WebGL context before its first draw.
 export const gpuGl = !!process.env.NOOPOLIS_GPU && !softwareGl;
+/** The look a page opens in while nothing in it chose one (`vitest.browser.config.ts` names the plain one for software
+ *  graphics). An address, a saved setting or a pin still wins, and a page without storage keeps the visitor's default. */
+const openingLook = process.env.NOOPOLIS_LOOK;
 const timeoutFactor = Math.max(1, Number(process.env.NOOPOLIS_TIMEOUT_FACTOR) || 1);
 /** The whole-test limit of a real-city test: `ms` with a graphics card. Software graphics draws one Amsterdam frame in 5
  *  to 30 s, so there it is the 300 s the other Amsterdam tests have, times the software factor like every limit. */
@@ -77,7 +80,12 @@ async function preparePage(page: Page): Promise<Page> {
   return page;
 }
 
-function watch(context: BrowserContext): BrowserContext {
+const plainContexts = throttle <= 1 && timeoutFactor <= 1 && !openingLook;
+
+async function watch(context: BrowserContext): Promise<BrowserContext> {
+  if (openingLook) await context.addInitScript((look) => {
+    try { if (localStorage.getItem("noopolis.look") === null) localStorage.setItem("noopolis.look", look); } catch { /* no storage here */ }
+  }, openingLook);
   const newPage = context.newPage.bind(context);
   context.newPage = async () => preparePage(await newPage());
   return context;
@@ -102,7 +110,7 @@ function chromeArgs(options: LaunchOptions, gl: "env" | "software" = "env", allo
 export async function launchChromeProfile(dir: string, options: LaunchOptions = {}): Promise<BrowserContext> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const context = await chromium.launchPersistentContext(dir, { ...options, ...chromeArgs(options), channel: "chrome", headless: true });
-  if (throttle <= 1 && timeoutFactor <= 1) return context;
+  if (plainContexts) return context;
   for (const page of context.pages()) await preparePage(page);
   return watch(context);
 }
@@ -112,7 +120,7 @@ export async function launchChrome(options: LaunchOptions = {}, gl: "env" | "sof
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const features = chromeArgs(options, gl, allowFileAccess);
   const browser = await chromium.launch({ ...options, ...features, channel: "chrome", headless: true });
-  if (throttle <= 1 && timeoutFactor <= 1) return browser;
+  if (plainContexts) return browser;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (contextOptions) => watch(await newContext(contextOptions));
   browser.newPage = async (pageOptions) => {

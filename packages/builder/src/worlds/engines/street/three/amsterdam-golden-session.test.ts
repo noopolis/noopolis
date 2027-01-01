@@ -50,8 +50,8 @@ const GOLDEN: Golden = {
   // Multi-mode opening transfers, planner latency shift, and 8h return give-up on inbound visitors drop stranded
   // overnight Dam Square cohorts to zero (425 cohorts, 2,992,893 bytes); #170 keeps waiting transit riders on their
   // way (448 cohorts, 3,037,805 bytes) and #174 adds all-day street traffic metadata (+1,398 bytes, 3,039,203 bytes).
-  // Traffic now carries bus lines, bus streets and road halves. Curb placements and the real stop poses
-  // moved with them. The rail poses, navigation links and openings below have not changed.
+  // Traffic knows the lines, streets and lane widths of the buses, and parked cars keep out of their lanes (#190,
+  // 3,084,108 bytes). People wait at the stops moved clear of the vehicles (#216, 3,084,121 bytes).
   sessionBytes: 3084121,
   session: "891b939185539baf",
 };

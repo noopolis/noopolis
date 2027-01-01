@@ -3,15 +3,16 @@ interface RoadSeg { ax: number; az: number; bx: number; bz: number; limit: numbe
 
 const roadIndex = new WeakMap<object, (x: number, z: number) => boolean>();
 const CELL = 16;
+const cellKey = (ix: number, iz: number): number => (ix + 32768) * 65536 + iz + 32768;
 
 // A point is on a carriageway when it falls inside a road's width. Roads are binned so a square
 // asks only the segments near each standing spot, and the same road list keeps that index.
 export function carriagewayBlock(roads: readonly { points: readonly (readonly number[])[]; halfWidth: number }[]): (x: number, z: number) => boolean {
   const known = roadIndex.get(roads);
   if (known) return known;
-  const buckets = new Map<string, RoadSeg[]>();
+  const buckets = new Map<number, RoadSeg[]>();
   const keep = (seg: RoadSeg, ix: number, iz: number): void => {
-    const key = `${ix}:${iz}`;
+    const key = cellKey(ix, iz);
     const list = buckets.get(key);
     if (list) list.push(seg);
     else buckets.set(key, [seg]);
@@ -30,7 +31,7 @@ export function carriagewayBlock(roads: readonly { points: readonly (readonly nu
     }
   }
   const test = (x: number, z: number): boolean => {
-    const list = buckets.get(`${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`);
+    const list = buckets.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!list) return false;
     for (const seg of list) {
       const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len2 = dx * dx + dz * dz;

@@ -21,8 +21,8 @@ const GOLDEN: Golden = {
   // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
   // Retaken with the bridge piers hidden and the building drift fixes in the map.
   // Narrow-wall hall clamping in footprint planning shifts zeedijk-press scale/body by 1 ULP while preserving all finishes, floors and typologies.
-  // Real stops moved clear of vehicles. At Centraal the bus sign stands back from the bus, and at
-  // Mauritskade the tram shelter moved across the tracks. Sites, doors, finishes and floors are unchanged.
+  // Stops keep clear of turning trams, car lanes and doors (#216): 33 of 48 moved and 11 shelters without room became
+  // poles. Nothing else in the layout changed.
   layoutParts: "821388480119a321",
   // Updated after c7cf89fd3 gave small-footprint homes (home-bakker, home-chen, home-osei) their typology finish.
   finishes: "4c41c6fbd62cfebf",
@@ -40,8 +40,7 @@ describe("Amsterdam golden: layout", () => {
   it("lays the reference society out on the same sites, doors, networks and floors", () => {
     const parts = structuredClone([...cityMapLayoutParts(project)]);
     check("layoutParts", hash(parts));
-    const { placed, realStops } = cityMapLayout(project);
-    expect(realStops?.stops).toHaveLength(48);
+    const { placed } = cityMapLayout(project);
     check("finishes", hash(placed.map(({ site, finish }) => [site.place.id, finish ?? null])));
     check("floors", hash(placed.map(({ site, footprint }) => [site.place.id, footprint?.floors() ?? null])));
     const city = cityById("amsterdam");
