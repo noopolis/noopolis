@@ -40,10 +40,6 @@ export const streetFurniture = (layout: string, artSet?: string): Promise<void> 
   return preloadStreetKit();
 };
 
-// Opening zoom for real-map cities on portrait viewports so buildings fill the phone screen instead of a narrow band.
-export const openingPortraitZoom = (w: number, h: number): number =>
-  w <= 0 || h <= w * 1.15 ? 1 : Math.min(2.8, Math.max(1.4, (h / w) * 1.25));
-
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
 // The first draw uses these same cutaway and body models, including its camera's choice of detail.
 function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {

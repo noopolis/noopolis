@@ -14,8 +14,8 @@ export function routePage(route: string): ShellPage {
   return (pages.includes(name) ? name : "home") as ShellPage;
 }
 
-export function shellMarkup(page: ShellPage, cards?: readonly PickerCard[]): string {
-  return renderToStaticMarkup(shellSkeleton(page, cards));
+export function shellMarkup(page: ShellPage, cards?: readonly PickerCard[], opening = false): string {
+  return renderToStaticMarkup(shellSkeleton(page, cards, opening));
 }
 
 /** The page HTML with the static shell of `page` inside #app. */

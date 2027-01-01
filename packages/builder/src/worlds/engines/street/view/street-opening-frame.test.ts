@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { amsterdamSociety, buenosAiresAlmagroSociety, pompeiiSociety, romeSociety } from "../../../../simulation/cities/index.ts";
-import { openingPortraitZoom } from "./street-opening.ts";
+import { openingPortraitZoom } from "@noopolis/model";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 
 test.each([

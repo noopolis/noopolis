@@ -160,7 +160,7 @@ export function startPickerFrame(frame: HTMLElement, warm: () => void): void {
       action.setAttribute("aria-busy", "true");
       const picked = known.get(choice);
       action.textContent = launching ? "Opening " + (picked?.shortName ?? "project") + "…" : "Loading options…";
-      if (launching && picked?.kind === "society" && picked.layout) showOpeningEditor(picked.shortName);
+      if (launching && picked?.kind === "society" && picked.layout) showOpeningEditor(picked.shortName, picked);
     }
   });
 }

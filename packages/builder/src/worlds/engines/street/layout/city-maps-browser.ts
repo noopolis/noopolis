@@ -58,16 +58,16 @@ export function provideCityMapFiles(id: string, text: string): void {
 
 const isMainThread = (): boolean => !("importScripts" in globalThis) && "addEventListener" in globalThis;
 
-async function fetchJson<T>(relative: string): Promise<T> {
+async function fetchJson<T>(relative: string, priority: RequestPriority = "auto"): Promise<T> {
   const url = cityAssetUrl(relative);
   if (!url) throw Error("No baked city map asset: " + relative);
-  const response = await fetch(url);
+  const response = await fetch(url, { priority });
   if (!response.ok) throw Error("Could not fetch city map asset (" + response.status + "): " + url);
   if (isMainThread()) return await parseJsonSliced<T>(await response.text());
   return await response.json() as T;
 }
 
-export function loadCityMapFiles(city: string): Promise<CityMapFiles> {
+export function loadCityMapFiles(city: string, prioritizeGround = false): Promise<CityMapFiles> {
   const id = cityFolder(city);
   const known = pending.get(id);
   if (known) return known;
@@ -81,14 +81,17 @@ export function loadCityMapFiles(city: string): Promise<CityMapFiles> {
     : (() => {
       const urls = assetSpecs[id];
       if (!urls) return Promise.reject(Error("No baked map for " + id + "."));
+      // Request each file independently. The overview can draw without this detail while the
+      // complete inputs still meet at the existing layout and simulation boundary.
+      const ground = prioritizeGround ? "high" : "auto", detail = prioritizeGround ? "low" : "auto";
       return Promise.all([
-        fetchJson<CityMapFile>(urls.map),
-        fetchJson<SettledMap>(urls.settled),
+        fetchJson<CityMapFile>(urls.map, ground),
+        fetchJson<SettledMap>(urls.settled, ground),
         urls.transit ? fetchJson<CityTransitFile>(urls.transit).catch(() => undefined) : Promise.resolve(undefined),
         urls.traffic ? fetchJson<BakedCityTrafficFile>(urls.traffic) : Promise.resolve(undefined),
         urls.houses ? fetchJson<NonNullable<CityMapFiles["houses"]>>(urls.houses) : Promise.resolve(undefined),
-        urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs) : Promise.resolve(undefined),
-        urls.yards && isMainThread() ? fetchJson<CityYardsFile>(urls.yards).catch(() => undefined) : Promise.resolve(undefined),
+        urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs, detail) : Promise.resolve(undefined),
+        urls.yards && isMainThread() ? fetchJson<CityYardsFile>(urls.yards, detail).catch(() => undefined) : Promise.resolve(undefined),
         id === city ? undefined : import("./doral-venue.ts").then(({ doralVenue }) => provideMeasuredCity(doralVenue)),
       ]).then(
         ([map, settled, transit, traffic, houses, roofs, yards]) => {

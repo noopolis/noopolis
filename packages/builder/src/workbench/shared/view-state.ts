@@ -32,6 +32,7 @@ export interface ViewState extends ProjectView {
 
 // The editor fields of a project page, which a world preview also mounts the editor with.
 export interface ProjectView extends WorldUi, Partial<SkinCamera> {
+  prioritizeGround?: boolean;
   societyId?: string | null | undefined;
   // A project just made from a template or a pick: a real city offers its tour once it has loaded. Never saved.
   cityTourOffer?: boolean;

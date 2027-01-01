@@ -19,7 +19,7 @@ import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { readCardData } from "./picker-boot.ts";
-import { clearOpeningEditor, showOpeningEditor } from "./picker-opening.ts";
+import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor } from "./picker-opening.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -171,8 +171,8 @@ const action: Dispatch = async (name, id, options) => {
   return handlers(await loadWorkbench())(name, id, options);
 };
 const createBlank = (name: string, type: string, world: string, template?: string, area?: string): void => {
-  if (template && readCardData().some((card) => card.choiceId === "template:" + template && card.kind === "society" && card.layout))
-    showOpeningEditor(name);
+  const card = template && readCardData().find((card) => card.choiceId === "template:" + template && card.kind === "society" && card.layout);
+  if (card) showOpeningEditor(name, card);
   void (template ? action("start-template", template, { name })
     : loadWorkbench().then(({ startSimulation }) => projects.openNew(startSimulation(name, type, world, area))))
     .catch((error: unknown) => { clearOpeningEditor(); report(error); });
@@ -311,10 +311,11 @@ function render(keepWorld = false): void {
   const scrollTop = app.querySelector(".ds-panel-scroll")?.scrollTop || 0;
   const prior = app.querySelector<HTMLElement>("#inspector")?.dataset;
   if (page === "map" && s) syncPlace(s, ui.focus);
+  ui.prioritizeGround = page === "map" && !!document.querySelector("#opening-editor[data-prioritize-ground]");
   paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, sceneStarter, editor: {
     tools: canvasActions, revision: session.revision, liveRevision: session.liveRevision, keepWorld, inspect: select, onMount: attachEditor,
   } });
-  if (!scene) clearOpeningEditor();
+  if (!scene) handoffOpeningEditor();
   if (sceneStarter && frame && ui.earlyPicker?.intent === "launch") {
     app.querySelector<HTMLButtonElement>("[data-start-scene]")?.click();
   }

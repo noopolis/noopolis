@@ -143,6 +143,9 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await frame.waitFor();
       assert.equal(await frame.locator(".topbar-project").textContent(), "Amsterdam");
       const paneBefore = await frame.locator(".orbit-pane").boundingBox();
+      const preview = frame.locator("canvas[data-opening-overview]");
+      await preview.waitFor();
+      const previewCamera = (await preview.getAttribute("data-opening-camera"))!.split(" ").map(Number);
       assert.equal(await opening.getAttribute("aria-busy"), "true");
       assert.equal(await opening.isDisabled(), true);
       assert.equal(await page.locator('link[rel="prefetch"][href*="cities/"]').count(), 0);
@@ -153,6 +156,12 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       assert.deepEqual(paneAfter, paneBefore, "the world pane keeps its bounds when the editor takes over");
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").societies?.length, STORAGE);
       assert.equal(saved, 1);
+      const realFrame = page.locator('#app .orbit-pane[data-world-layer="meshes"][data-camera]');
+      await realFrame.waitFor({ timeout: 60_000 });
+      const realCamera = (await realFrame.getAttribute("data-camera"))!.split(" ").slice(2, 5).map(Number);
+      assert.equal(realCamera.length, 3);
+      assert.ok(realCamera.every((value, i) => Math.abs(value - previewCamera[i]!) < .5),
+        `the city keeps its opening camera: ${previewCamera.join(" ")} to ${realCamera.join(" ")}`);
     } finally {
       unblock();
       await page.close();

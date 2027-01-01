@@ -179,6 +179,13 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       if (pane) preview?.engineDrawn(pane);
       preview?.dispose();
       layer("meshes");
+      const openingPicture = surface.querySelector<HTMLElement>(".opening-world-cover");
+      if (openingPicture) {
+        openingPicture.dataset["worldReady"] = "";
+        const transitions = openingPicture.getAnimations();
+        if (transitions.length) void Promise.allSettled(transitions.map(({ finished }) => finished)).then(() => openingPicture.remove());
+        else openingPicture.remove();
+      }
       const tiered = pane;
       shownQuality = () => { if (tiered) tiered.dataset["quality"] = worlds.displayQuality().tier; };
       shownLook = () => { if (tiered) tiered.dataset["look"] = worlds.displayLook(); };
@@ -221,7 +228,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       // The engine mounts in slices that yield to the page; its first frame draws in the last one.
       // In a task of its own: starting the worker copies its few megabytes of code into a blob.
       let layoutFailed = false;
-      const laying = yieldToPage().then(() => layOutWorld(project)).then(laidOut, () => { layoutFailed = true; });
+      const prioritizeGround = ui.prioritizeGround;
+      const laying = yieldToPage().then(() => layOutWorld(project, undefined, prioritizeGround)).then(laidOut, () => { layoutFailed = true; });
       loadWorlds().then(async (worlds) => {
         const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions, laying), () => open && !layoutFailed);
         if (scene) mount(worlds, scene);
