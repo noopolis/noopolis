@@ -11,7 +11,7 @@ import { clipOf, Motions, onRide, showClip, sitsIn, sitting, sizeOf, type Shown 
 import { holding, notifyLibrary, SEEN_PX, type Figure, type Choice } from "./frame.ts";
 import { LiveFrames } from "./live.ts";
 import { NearPeople, type NearLimits } from "./near.ts";
-import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
+import { BACK, HAND, type Held, type LibraryPerson, type PeopleData } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex, spotFragment, spotVertex } from "./shader.ts";
 import { peopleTextures, pictureReader, textureBytes, type PeopleTextures, type PictureReader } from "./textures.ts";
@@ -52,20 +52,25 @@ export function inPicture(view: AxisView, f: Pick<Figure, "x" | "y" | "z" | "uni
   return Math.abs(x * right[0] + y * right[1] + z * right[2]) - .6 * f.unit <= away * w / 2 / p.focal && Math.abs(x * down[0] + y * down[1] + z * down[2]) - f.unit <= away * h / 2 / p.focal;
 }
 
+const shared = new WeakMap<readonly LibraryPerson[], number[][]>();
 /** The corners the triangles of a body size take: one that is the same as an earlier one for everybody is worked out once. */
 export function sharedCorners({ persons, shape }: PeopleData, level: 0 | 1 | 2 | 3, corners: number): number[] {
+  let levelsOf = shared.get(persons);
+  if (!levelsOf) shared.set(persons, levelsOf = []);
+  const known = levelsOf[level];
+  if (known) return known;
   const same = (i: number, j: number): boolean => persons.every(({ levels }) => {
     const [first, count] = levels[level], a = (first + i) * 8, b = (first + j) * 8;
     if (i >= count) return true;
     for (let part = 0; part < 8; part++) if (shape[a + part] !== shape[b + part]) return false;
     return true;
   });
-  return Array.from({ length: corners }, (_, i) => { let j = 0; while (j < i && !same(i, j)) j++; return j; });
+  return levelsOf[level] = Array.from({ length: corners }, (_, i) => { let j = 0; while (j < i && !same(i, j)) j++; return j; });
 }
 
 export class LibraryCrowd {
   private readonly textures: PeopleTextures; private readonly reader: PictureReader;
-  private readonly cast: Cast; private readonly canvas: object;
+  private readonly cast: Cast; private readonly canvas: EventTarget;
   /** Who had the full (1) or the near body (2) in the last frame. */
   private had = new Map<string, 1 | 2>();
   private readonly motions = new Motions();
@@ -82,10 +87,11 @@ export class LibraryCrowd {
     // Compiles what a mesh draws with, beside the page's own work.
     const build = async (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
     this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
+    this.canvas.addEventListener("webglcontextrestored", this.restore);
     const phone = automaticPhone();
     // A full house has finished bodies for everybody near: the shared picture is only for people further off.
     this.textures = peopleTextures(data, reader, notifyLibrary, phone || !!near);
-    const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
+    const own = { motionMap: { value: this.textures.motion }, shapeMap: this.textures.shape, shapeSpan: { value: [...data.span] },
       picture: this.textures.picture, zones: this.textures.zones };
     const solid = (seats: boolean): RawShaderMaterial => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false, seats), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
     const kinds = data.persons.some((p) => p.seats) ? [true, false] : [false];
@@ -110,6 +116,16 @@ export class LibraryCrowd {
     all.add(this.sizes[0]!.mesh.clone(), this.sizes[1]!.mesh.clone(), ...this.shades.map((m) => new Mesh(this.under.geometry, m)), ...this.spots.map((m) => m.clone()));
     void build(all).then(() => { this.built = true; notifyLibrary(); }, () => { this.failed = true; this.textures.dispose(); notifyLibrary(); });
   }
+
+  /** After a graphics reset everybody is drawn as before this crowd came, until the card holds its pictures again. */
+  private readonly restore = (): void => {
+    if (this.failed) return;
+    this.textures.again(); this.live.restore();
+    this.ready = false;
+    this.leave();
+    notifyLibrary();
+  };
+  private leave(): void { if (holding.get(this.canvas) === this.data) holding.delete(this.canvas); }
 
   /** The person an id is, the same all day. */
   who(f: Pick<Figure, "id" | "profile" | "child" | "wears" | "formal" | "among">): Choice { return f.wears ?? this.cast.who(f); }
@@ -195,11 +211,12 @@ export class LibraryCrowd {
   /** What all bodies, hair, motions and pictures take on the card together: never over MOST_BYTES. */
   bytes(): number {
     const { motion, shape, picture, zones } = this.textures;
-    return [motion, shape, picture.value, zones.value].reduce((all, t) => all + textureBytes(t), 0) + this.rows().reduce((all, r) => all + r.bytes(), 0) + this.near.bytes() + this.arms.bytes();
+    return [motion, shape.value, picture.value, zones.value].reduce((all, t) => all + textureBytes(t), 0) + this.rows().reduce((all, r) => all + r.bytes(), 0) + this.near.bytes() + this.arms.bytes();
   }
 
   dispose(): void {
-    if (holding.get(this.canvas) === this.data) holding.delete(this.canvas);
+    this.canvas.removeEventListener("webglcontextrestored", this.restore);
+    this.leave();
     for (const rows of this.rows()) rows.dispose();
     for (const part of [...this.solids, ...this.shades, ...this.spotMaterials, this.marks, this.textures, this.near, this.arms, this.reader]) part.dispose();
   }

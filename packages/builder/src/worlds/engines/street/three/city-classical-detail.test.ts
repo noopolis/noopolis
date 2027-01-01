@@ -33,12 +33,17 @@ test("buildHorizonDraw produces finite 10-float terrain vertices and unit normal
   const map = cityMap("pompeii");
   const horizon = buildHorizonDraw(map);
   assert.ok(horizon, "horizon built for Pompeii");
-  assert.ok(horizon!.vertices.length > 10000, "horizon mesh has dense triangles");
+  const ground = horizon!.vertices, drawn = ground.read();
+  ground.drop(); // As the renderer does once the GPU has it.
+  const again = ground.read();
+  assert.notEqual(again, drawn, "the page kept no copy");
+  assert.ok(Buffer.from(again.buffer).equals(Buffer.from(drawn.buffer)), "the same ground comes back after a graphics reset");
+  assert.ok(drawn.length > 10000, "horizon mesh has dense triangles");
   assert.ok(horizon!.reach > 6000, `horizon reach (${horizon!.reach}) spans full 10 km landscape`);
   let maxY = -Infinity;
-  for (let i = 0; i + 9 < horizon!.vertices.length; i += 10) {
-    const y = horizon!.vertices[i + 1]!;
-    const nx = horizon!.vertices[i + 7]!, ny = horizon!.vertices[i + 8]!, nz = horizon!.vertices[i + 9]!;
+  for (let i = 0; i + 9 < drawn.length; i += 10) {
+    const y = drawn[i + 1]!;
+    const nx = drawn[i + 7]!, ny = drawn[i + 8]!, nz = drawn[i + 9]!;
     if (y > maxY) maxY = y;
     assert.ok(Math.abs(Math.hypot(nx, ny, nz) - 1) < 1e-4, "smooth unit normal");
     assert.ok(ny > 0, "normal points upward");
@@ -68,13 +73,13 @@ test("buildHorizonDrawInSteps yields across grid bands and caches the exact hori
   const plain = buildHorizonDraw(fresh, plainHorizon(fresh.bounds));
   assert.ok(plain && plain.vertices.length < next.value.vertices.length);
   assert.equal(buildHorizonDraw(fresh), next.value, "alternate surveys leave the cached survey intact");
-  assert.deepEqual(next.value!.vertices, buildHorizonDraw(base)!.vertices);
+  assert.deepEqual(next.value!.vertices.read(), buildHorizonDraw(base)!.vertices.read());
 });
 
 test("Pompeii horizon keeps a uniform land surface around city walls and aligns suburban roads without dipping underground", () => {
   const map = cityMap("pompeii"), hz = map.horizon!;
   const draw = buildHorizonDraw(map)!;
-  const v = draw.vertices, s = draw.structures!;
+  const v = draw.vertices.read(), s = draw.structures!;
   const [x0, x1, z0, z1] = hz.bounds, [ml, mr, mn, mf] = map.bounds;
   const dx = (x1 - x0) / (hz.cols - 1), dz = (z1 - z0) / (hz.rows - 1);
   const triAt = (x: number, z: number): { y: number; code: number } => {

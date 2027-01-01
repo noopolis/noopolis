@@ -4,8 +4,8 @@ import type { Bounds4, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CameraFlight, FlyToOptions } from "../../../shared/view/index.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
-/** The frame the city view was drawn in: its scope's bounds and height. */
-export interface ReturnScope { bounds: Bounds4; height: number }
+/** The frame the city view was drawn in: the city or neighbourhood it showed, with its bounds and height. */
+export interface ReturnScope { id: string; bounds: Bounds4; height: number }
 export interface ReturnView { zoom: number; anchor: number[] | null; scope?: ReturnScope | undefined }
 
 /** Remembers the free city view once, before the first flight into a building; later flights keep the first. */

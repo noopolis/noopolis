@@ -103,12 +103,13 @@ async function offlineScripts(bundle: Bundle): Promise<string> {
       .replace(workerCall, (_, name: string) => "globalThis.__noopolisWorker(" + name + "),{")
       .replace(fileAssetUrl, (_, name: string) => {
         const key = path.posix.join(dir, name);
-        // Distance-loaded vehicles use binary files online. Keep their bytes in the offline page.
+        // Distance-loaded vehicles and the GPU pictures are files online. Keep their bytes in the offline page.
         const car = /^(.*-(?:close|near|mid|far))-[\w-]+\.glb$/.exec(path.posix.basename(key));
-        if (car && carFiles.has(car[1] + ".glb")) {
+        const mime = key.endsWith(".ktx2") ? "image/ktx2" : car && carFiles.has(car[1] + ".glb") ? "model/gltf-binary" : "";
+        if (mime) {
           const bytes = bundle[key]?.source;
-          if (!bytes) throw Error("Missing offline model " + key);
-          return 'new URL("data:model/gltf-binary;base64,' + Buffer.from(bytes).toString("base64") + '")';
+          if (!bytes) throw Error("Missing offline file " + key);
+          return 'new URL("data:' + mime + ";base64," + Buffer.from(bytes).toString("base64") + '")';
         }
         return "new URL(" + JSON.stringify("./" + key) + ",location.href)";
       });
@@ -214,6 +215,25 @@ async function offlineCityMaps(): Promise<string> {
       + (roofsRaw ? ',"roofs":' + roofsRaw.trim() : "") + "}");
   }
   return tags.length ? tags.join("\n") + "\n" : "";
+}
+
+/**
+ * Writes every built script, workers included, as plain ASCII: a browser holds a script with one character past Latin-1
+ * at two bytes a letter for the whole visit. esbuild's own ASCII output leaves such characters in regular expressions.
+ */
+export function asciiScripts(): Plugin {
+  return {
+    name: "noopolis-ascii-scripts",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, output) {
+      for (const file of Object.values(output as unknown as Bundle)) {
+        if (!file.fileName.endsWith(".js")) continue;
+        if (file.code !== undefined) file.code = asciiScript(file.code);
+        else file.source = asciiScript(text(file, file.fileName));
+      }
+    },
+  };
 }
 
 export function staticPages(): Plugin {

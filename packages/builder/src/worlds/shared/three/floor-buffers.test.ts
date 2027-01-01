@@ -34,7 +34,7 @@ test("floor uploads keep triangles in order and restore evicted buffers one pain
   assert.ok(chunks.length > 1);
   const boundary = chunks[0]!.length / 6;
   assert.equal(boundary % 3, 0);
-  const kept = buffers.ranges(source, [[0, 3], [boundary - 3, boundary + 6]], (chunk, from, count) => [chunks.indexOf(chunk), from, count]);
+  const kept = buffers.ranges(source, [[0, 3], [boundary - 3, boundary + 6]], (chunk, from, count) => [chunks.indexOf(chunk as Float32Array), from, count]);
   assert.deepEqual(kept, [[0, 0, 3], [0, boundary - 3, 3], [1, 0, 6]]);
   for (const chunk of chunks) assert.equal(chunk.buffer, source.buffer);
   resident.delete(chunks[0]!);

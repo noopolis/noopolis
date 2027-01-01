@@ -30,6 +30,7 @@ function makeStubRenderer(): StubRenderer {
     renderer: null as unknown as WebGLRenderer,
   };
   stub.renderer = {
+    domElement: new EventTarget(),
     getRenderTarget: () => current,
     setRenderTarget(target: WebGLRenderTarget | null) {
       current = target;

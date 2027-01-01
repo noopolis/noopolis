@@ -4,7 +4,7 @@
 // their real places with smooth normals and zero impact on city depth or shadow precision.
 import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import type { HorizonDraw } from "../../../shared/three/index.ts";
-import { Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/index.ts";
+import { RemadeVertices, Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { CityMap, MapHorizon } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";
@@ -146,6 +146,8 @@ function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: numb
     : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 
+// How far the perimeter reaches on, past the survey.
+const LIMIT = 50000;
 const horizonCache = new WeakMap<CityMap, HorizonDraw>();
 
 // Where water meets land, a triangle's corners carry different surface codes. The shader takes the first corner's
@@ -187,6 +189,40 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
   // A synthetic plain or a caller's alternate survey must never replace the map's own mesh.
   const cached = hz === map.horizon && horizonCache.get(map);
   if (cached) return cached;
+  const { surface, heights, maxH } = yield* horizonGround(map, hz);
+  yield;
+  const roadJoin = {
+    bounds: map.bounds,
+    ways: map.ways,
+    ...(map.hasTerrain && { groundOffset: map.groundOffset }),
+  };
+  const sampleH = (x: number, z: number): number => sampleTriangulatedHeight(hz, heights, x, z);
+  const pompeii = map.city === "pompeii" ? hz.features : undefined, lifelike = !!pompeii && detailed();
+  const structures = hz.features
+    ? pompeii
+      ? yield* buildPompeiiHorizonStructuresInSteps(map, pompeii, sampleH, roadJoin, lifelike)
+      : yield* buildHorizonStructuresInSteps(hz.features, sampleH, roadJoin)
+    : undefined;
+  const [x0, x1, z0, z1] = hz.bounds, reach = 2 * LIMIT + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
+  // The page lets go of the ground once the GPU has it, and works it out again after a graphics reset.
+  const vertices = new RemadeVertices(surface, () => finishSteps(horizonGround(map, hz)).surface);
+  const draw: HorizonDraw = { vertices, ...(structures && structures.length > 0 && { structures }), reach };
+  if (pompeii) {
+    let other: HorizonDraw | undefined;
+    twins.set(draw, { detailed: lifelike, other: () => {
+      if (!other) {
+        other = { ...draw, structures: finishSteps(buildPompeiiHorizonStructuresInSteps(map, pompeii, sampleH, roadJoin, !lifelike)) };
+        twins.set(other, { detailed: !lifelike, other: () => draw });
+      }
+      return other;
+    } });
+  }
+  if (hz === map.horizon) horizonCache.set(map, draw);
+  return draw;
+}
+
+/** The ground of a horizon in terrainGroundLayout, with the heights it stands at. */
+function* horizonGround(map: CityMap, hz: MapHorizon): WorkSteps<{ surface: Float32Array; heights: Float32Array; maxH: number }> {
   const { cols, rows, bounds, biomes } = hz;
   const heights = hz.heights.slice();
   const [x0, x1, z0, z1] = bounds;
@@ -303,16 +339,15 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
 
   // The perimeter already has one colour, normal and height. Extend
   // that neutral plane only, with no land cover sampled outside the grid.
-  const limit = 50000;
   const vertices = new Float32Array((rows + 1) * (cols + 1) * 6 * terrainGroundFloats);
   let at = 0;
   const push = (c: number, r: number): void => {
     const col = Math.min(cols - 1, Math.max(0, c)), row = Math.min(rows - 1, Math.max(0, r));
     const idx = row * cols + col;
     const co = idx * 4, no = idx * 3;
-    vertices[at++] = x0 + col * dx + (c - col) * limit;
+    vertices[at++] = x0 + col * dx + (c - col) * LIMIT;
     vertices[at++] = GROUND_Y + heights[idx]!;
-    vertices[at++] = z0 + row * dz + (r - row) * limit;
+    vertices[at++] = z0 + row * dz + (r - row) * LIMIT;
     vertices[at++] = colors[co]!;
     vertices[at++] = colors[co + 1]!;
     vertices[at++] = colors[co + 2]!;
@@ -353,31 +388,5 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
   }
   yield;
   lastCornerFirst(surface);
-  yield;
-  const roadJoin = {
-    bounds: map.bounds,
-    ways: map.ways,
-    ...(map.hasTerrain && { groundOffset: map.groundOffset }),
-  };
-  const sampleH = (x: number, z: number): number => sampleTriangulatedHeight(hz, heights, x, z);
-  const pompeii = map.city === "pompeii" ? hz.features : undefined, lifelike = !!pompeii && detailed();
-  const structures = hz.features
-    ? pompeii
-      ? yield* buildPompeiiHorizonStructuresInSteps(map, pompeii, sampleH, roadJoin, lifelike)
-      : yield* buildHorizonStructuresInSteps(hz.features, sampleH, roadJoin)
-    : undefined;
-  const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
-  const draw: HorizonDraw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
-  if (pompeii) {
-    let other: HorizonDraw | undefined;
-    twins.set(draw, { detailed: lifelike, other: () => {
-      if (!other) {
-        other = { ...draw, structures: finishSteps(buildPompeiiHorizonStructuresInSteps(map, pompeii, sampleH, roadJoin, !lifelike)) };
-        twins.set(other, { detailed: !lifelike, other: () => draw });
-      }
-      return other;
-    } });
-  }
-  if (hz === map.horizon) horizonCache.set(map, draw);
-  return draw;
+  return { surface, heights, maxH };
 }

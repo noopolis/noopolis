@@ -51,10 +51,11 @@ export function requestLibrary(romans = false): void {
   if (asked) return;
   waiting = true;
   asked = (async () => {
-    const bytes = await (await import("#library-people")).loadPeopleFile("people");
+    const { loadPeopleFile } = await import("#library-people"), bytes = await loadPeopleFile("people");
     if (!bytes) return;
     const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals, waitingForBike }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
-    library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals, waitingForBike };
+    const again = async (): Promise<Uint32Array> => withChildren(await readPeople((await loadPeopleFile("people"))!)).shape;
+    library = { data: { ...withChildren(await readPeople(bytes)), again }, Crowd, crown, pedals, waitingForBike };
   })().catch(() => {}).finally(() => { waiting = false; notifyLibrary(); });
 }
 

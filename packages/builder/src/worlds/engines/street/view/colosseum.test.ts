@@ -1,6 +1,7 @@
 // The new body of the Colosseum: only the Detailed look of Rome has it, its awning goes by the day and by a visitor's order.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
+import { standInCanvas } from "../../../core/canvas-test-support.ts";
 import { eyeCamera } from "../../../shared/layout/index.ts";
 import { FURLED, SPREAD } from "../layout/colosseum-awning.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -8,7 +9,7 @@ import { awningCrew, awningDue, STEP_MS, type AwningMoment } from "./colosseum-a
 import { colosseumDraw, colosseumOpened, colosseumPeople as peopleOn, colosseumStands, loadColosseum, type ColosseumScene } from "./colosseum.ts";
 
 const clear = { sun: 1, rain: 0, wind: .2 }, sun = [0, .6, .8] as const, noon: AwningMoment = { minute: 720, weather: clear, sun };
-const canvas = {}, colosseumPeople = (map: Parameters<typeof peopleOn>[0], minute: number, camera: Parameters<typeof peopleOn>[2]) => peopleOn(map, minute, camera, canvas);
+const canvas = standInCanvas(), colosseumPeople = (map: Parameters<typeof peopleOn>[0], minute: number, camera: Parameters<typeof peopleOn>[2]) => peopleOn(map, minute, camera, canvas);
 afterEach(() => { pinLook(null); });
 
 describe("the awning", () => {

@@ -48,7 +48,7 @@ describe("a full house", () => {
     return { at, ahead, unit: 1, who: Array.from({ length: N }, (_, i) => choice(i)), blocks: Array.from({ length: N / 60 }, (_, k) => ({ first: k * 60, count: 60 })) };
   };
   const view = { right: [1, 0, 0], down: [0, -1, 0], front: [0, 0, 1], scale: 1, ox: 0, oy: 0, w: 4000, h: 2000, perspective: { eye: [0, 1, 0], focal: 700, near: .1, far: 900 } } as never;
-  const drawn = async (house: House, canvas: object, does: HouseFrame["does"] = () => 0, small = false) => {
+  const drawn = async (house: House, canvas: EventTarget, does: HouseFrame["does"] = () => 0, small = false) => {
     vi.stubGlobal("createImageBitmap", async (_: unknown, as: { resizeWidth?: number; resizeHeight?: number }) => ({ width: as.resizeWidth ?? 8, height: as.resizeHeight ?? 4, close() {} }));
     let held = false, now = 1000;
     const again = { count: 0 };
@@ -63,7 +63,7 @@ describe("a full house", () => {
     return { crowd, frame, there, again, wait: (ms: number) => { now += ms; } };
   };
   it("draws everybody once: a fixed number as single figures, all others in four draws", async () => {
-    const canvas = {}, house = houseOf(5), { crowd, frame, there } = await drawn(house, canvas), list = frame();
+    const canvas = new EventTarget(), house = houseOf(5), { crowd, frame, there } = await drawn(house, canvas), list = frame();
     const of = crowd as unknown as { crowd: { sizes: { count: number }[]; near: { bodies: Map<string, unknown> } }; rows: { count: number }[] }, single = of.crowd.sizes.reduce((n, s) => n + s.count, 0), rest = of.rows.reduce((n, r) => n + r.count, 0);
     expect(single).toBeLessThanOrEqual(MOST_CLOSE); expect(single).toBeGreaterThan(MOST_CLOSE * .7);
     const full = (of.crowd.sizes[0] as unknown as { geometry: { attributes: Record<string, { array: Float32Array }> } }).geometry.attributes["personPart"]!.array[0]!;
@@ -88,13 +88,13 @@ describe("a full house", () => {
     crowd.dispose();
   });
   it("keeps to the limits a building sets", async () => {
-    const { crowd, frame } = await drawn({ ...houseOf(5), most: [160, 700] }, {}), of = crowd as unknown as { crowd: { sizes: { count: number }[] }; rows: { count: number }[] };
+    const { crowd, frame } = await drawn({ ...houseOf(5), most: [160, 700] }, new EventTarget()), of = crowd as unknown as { crowd: { sizes: { count: number }[] }; rows: { count: number }[] };
     frame();
     expect(of.crowd.sizes.reduce((n, s) => n + s.count, 0)).toBeLessThanOrEqual(160); expect(of.rows[0]!.count).toBeLessThanOrEqual(700); expect(of.rows[0]!.count).toBeGreaterThan(400);
     crowd.dispose();
   });
   it("gives eleven bodies and twenty people right at the eye their own file, and many behind them the full far body", { timeout: 60_000 }, async () => {
-    const { crowd, frame, wait, again } = await drawn(houseOf(2), {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
+    const { crowd, frame, wait, again } = await drawn(houseOf(2), new EventTarget()), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
     for (let i = 0; i < 4000 && near.bodies.size < 11; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     expect(near.bodies.size).toBe(11); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(20);
@@ -111,7 +111,7 @@ describe("a full house", () => {
   it("gives no file to who sits beside the eye, out of the picture", { timeout: 60_000 }, async () => {
     const house = houseOf(2);
     for (let i = 0; i < 40; i++) { house.at[i * 3] = i % 2 ? 2.3 : -2.3; house.at[i * 3 + 2] = -.5; }
-    const { crowd, frame, wait } = await drawn(house, {}), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
+    const { crowd, frame, wait } = await drawn(house, new EventTarget()), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
     for (let i = 0; i < 4000 && near.bodies.size < 11; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     let count = 0;
@@ -120,7 +120,7 @@ describe("a full house", () => {
     crowd.dispose();
   });
   it("gives a phone half as many files, with pictures of half the size", { timeout: 60_000 }, async () => {
-    const { crowd, frame, wait } = await drawn(houseOf(2), {}, undefined, true), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number }; pictures: { folds: { value: { image: { width: number } } } } } | null> } } }).crowd.near;
+    const { crowd, frame, wait } = await drawn(houseOf(2), new EventTarget(), undefined, true), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number }; pictures: { folds: { value: { image: { width: number } } } } } | null> } } }).crowd.near;
     for (let i = 0; i < 4000 && near.bodies.size < 6; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     expect(near.bodies.size).toBe(6); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(12);
@@ -131,7 +131,7 @@ describe("a full house", () => {
   });
   it("gives the distant only the small bodies, and lets them stand up in steps", async () => {
     let up = 0;
-    const house = houseOf(130), { crowd, frame, wait } = await drawn(house, {}, () => up), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[]; crowd: { sizes: { count: number }[] } };
+    const house = houseOf(130), { crowd, frame, wait } = await drawn(house, new EventTarget(), () => up), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[]; crowd: { sizes: { count: number }[] } };
     frame();
     expect(1.75 * 700 / 130).toBeLessThan(CLOSE_PX); expect(of.crowd.sizes.reduce((n, s) => n + s.count, 0)).toBe(0);
     const row = of.rows.find(({ count }) => count)!, clips = data.persons[0]!.clips, one = (): number => row.geometry.attributes["personNow"]!.array[0]!, inside = (clip: string): boolean => one() >= clips[clip]![0] && one() < clips[clip]![0] + clips[clip]![1];
@@ -146,7 +146,7 @@ describe("a full house", () => {
   });
   it("lets the distant part their hands on the way to a clap and back, too", async () => {
     let does = 0;
-    const { crowd, frame, wait } = await drawn(houseOf(130), {}, () => does), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] };
+    const { crowd, frame, wait } = await drawn(houseOf(130), new EventTarget(), () => does), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] };
     frame();
     const row = of.rows.find(({ count }) => count)!, { sit, clap, part } = data.persons[0]!.clips, first = part![0], read = (): number[] => [...row.geometry.attributes["personNow"]!.array.slice(0, 4), ...row.geometry.attributes["personThen"]!.array.slice(0, 2)];
     const within = (frame: number, clip: typeof sit): boolean => frame >= clip![0] && frame < clip![0] + clip![1];
@@ -169,7 +169,7 @@ describe("a full house", () => {
     const far = houseOf(130), near = houseOf(5);
     for (const [house, single] of [[near, true], [far, false]] as const) {
       up = 0;
-      const { crowd, frame, wait } = await drawn({ ...house, sink: new Float32Array(N).fill(.15) }, {}, () => up), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[]; crowd: { sizes: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] } };
+      const { crowd, frame, wait } = await drawn({ ...house, sink: new Float32Array(N).fill(.15) }, new EventTarget(), () => up), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[]; crowd: { sizes: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] } };
       frame();
       const row = (single ? of.crowd.sizes : of.rows).find(({ count }) => count)!, number = (name: string, at: number): number => row.geometry.attributes[name]!.array[at]!;
       expect(number("personPart", 2)).toBeCloseTo(.15); expect(number("personAt", 1), "the hips stay on the stone").toBeCloseTo(-.15);
@@ -185,7 +185,7 @@ describe("a full house", () => {
     const place = (px: number): void => { for (let i = 0; i < N; i++) at[i * 3 + 2] = -away(px); };
     let act = 0;
     place(2.4);
-    const { crowd, frame, there } = await drawn(house, {}, () => act), rows = (crowd as unknown as { rows: { count: number; mesh: Mesh; geometry: InstancedBufferGeometry }[] }).rows, counts = (): number[] => rows.map(({ count }) => count);
+    const { crowd, frame, there } = await drawn(house, new EventTarget(), () => act), rows = (crowd as unknown as { rows: { count: number; mesh: Mesh; geometry: InstancedBufferGeometry }[] }).rows, counts = (): number[] => rows.map(({ count }) => count);
     const sent = (list: Object3D[]): number => list.reduce((all, o) => { const g = (o as Mesh).geometry as InstancedBufferGeometry; return all + Math.min(g.drawRange.count, g.index?.count ?? Infinity) * g.instanceCount; }, 0);
     expect(sent(frame()), "entries of a full house from far").toBe(N * FAR_CORNERS); expect(counts()).toEqual([0, 0, 0, N]);
     const part = (): number => rows[3]!.geometry.attributes["personPart"]!.array[0]!;

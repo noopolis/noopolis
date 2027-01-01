@@ -33,8 +33,9 @@ export interface PeopleData {
   readonly things: readonly Range[];
   /** Where the whole-number places start, and how far they reach, metres. */
   readonly span: readonly [number, number];
-  /** Two texels a corner, four numbers each. */
-  readonly shape: Uint32Array;
+  /** Two texels a corner, four numbers each. Empty once the card has them, if `again` reads them from the file anew. */
+  shape: Uint32Array;
+  readonly again?: () => Promise<Uint32Array>;
   /** Two texels a bone and frame: turn, then place (32767 is 4 m). */
   readonly motion: Int16Array;
   readonly picture: Uint8Array; readonly zones: Uint8Array;

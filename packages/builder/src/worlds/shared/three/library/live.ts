@@ -19,6 +19,8 @@ export class LiveFrames {
   private readonly data: PeopleData; private readonly texture: DataTexture;
   constructor(data: PeopleData, texture: DataTexture) { this.data = data; this.texture = texture; texture.onUpdate = () => { this.held = true; }; }
 
+  /** After a graphics reset the card needs the whole once more. */
+  restore(): void { this.held = false; this.texture.clearUpdateRanges(); }
   begin(): void { this.used = 0; }
   /** The pose as a frame, or undefined once the room is full. */
   add(pose: Float32Array): Shown | undefined {

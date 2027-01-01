@@ -4,7 +4,7 @@
 // The request is a DOM event on the world's pane, so the pages that ask need nothing of the engine's internals.
 import { sceneCamera as cityCamera, type Bounds4, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { CameraFlight } from "../../../shared/view/index.ts";
-import type { StreetReturnView } from "./street-return-view.ts";
+import type { ReturnScope, StreetReturnView } from "./street-return-view.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 export const FRAME_AREA_EVENT = "noopolis-frame-area";
@@ -31,7 +31,7 @@ export interface AreaFrameHost {
   camera(): SceneCamera | undefined;
   /** True while a building's interior is open: that view is not the free city view to frame. */
   inside(): boolean;
-  scope(): { bounds: Bounds4; height: number };
+  scope(): ReturnScope;
   size(): { w: number; h: number };
   worldFit(): number;
   draw(): void;
@@ -61,10 +61,10 @@ export function streetAreaFrame(host: AreaFrameHost): void {
     const from = host.camera();
     const boxes = detail.ids.map(host.boundsOf).filter((box): box is Bounds4 => !!box);
     if (!from || host.inside() || !boxes.length) return;
-    const { bounds, height } = host.scope(), { w, h } = host.size();
+    const scope = host.scope(), { bounds, height } = scope, { w, h } = host.size();
     const [l, r, n, f] = boxes.reduce((all, box) => [Math.min(all[0], box[0]), Math.max(all[1], box[1]), Math.min(all[2], box[2]), Math.max(all[3], box[3])] as Bounds4);
     const area: Bounds4 = [l, r, n, f];
-    host.returnView.remember(host.ui, from, { bounds, height });
+    host.returnView.remember(host.ui, from, scope);
     const state: StreetUi = { ...host.ui, zoom: 1, orbitPan: { x: 0, y: 0 }, cityAnchor: null };
     // Each place's box is projected on its own, so places far apart on a slant do not drag the whole rectangle in.
     const inset = detail.inset ?? { left: 0, right: 0, top: 0, bottom: 0 };
