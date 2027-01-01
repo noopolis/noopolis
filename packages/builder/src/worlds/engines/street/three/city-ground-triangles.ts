@@ -156,8 +156,8 @@ export interface CityGroundTriangles {
 let activeMap: CityMap | undefined;
 let activeGrid: CityGroundTriangles | undefined;
 
-/** Releases any cached ground triangle grids held for a different city when switching maps. */
-export function releaseOtherGroundTriangles(map: CityMap): void {
+/** Release the current grid when switching maps or closing the last city view. */
+export function releaseOtherGroundTriangles(map?: CityMap): void {
   if (activeMap && activeMap !== map) {
     activeGrid?.clear();
     registerGroundTriangles(activeMap, undefined);

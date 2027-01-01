@@ -3,7 +3,8 @@ import { afterEach, test, vi } from "vitest";
 import { pinLook, pinQuality } from "../../../core/index.ts";
 import { provideStreetIndex, provideStreetTile, resetStreetTiles, streetIndex, streetTile } from "../layout/city-street-tiles.ts";
 import { provideSurvey, releaseSurveyCity, resetSurvey, surveyAt } from "../layout/city-survey-tiles.ts";
-import { cityMap } from "../layout/city-map-data.ts";
+import { groundTrianglesVersion } from "../layout/city-ground-level.ts";
+import { cityMap, loadCityMap } from "../layout/city-map-data.ts";
 import { photoFacadeRestoredEdges, setPhotoFacadesManifest } from "../three/city-photo-state.ts";
 import { cityBackdrop } from "../three/city-backdrop.ts";
 import { holdCityData, releaseCityData } from "./street-opening.ts";
@@ -72,4 +73,20 @@ test("phone automatic mode keeps overview block tiles plain across roof refineme
   pinLook("detailed");
   const phonePinned = cityBackdrop(map, new Set());
   assert.equal(phonePinned.tiles.levels[1]?.keepOnRoofChange, undefined);
+});
+
+test("the last city view releases the terrain grid even when no other city opens", async () => {
+  await loadCityMap("rome");
+  const closeWorld = holdCityData("rome"), closeFeed = holdCityData("rome");
+  try {
+    const map = cityMap("rome");
+    const before = groundTrianglesVersion(map);
+    cityBackdrop(map, new Set());
+    const attached = groundTrianglesVersion(map);
+    assert.ok(attached > before);
+    closeFeed();
+    assert.equal(groundTrianglesVersion(map), attached);
+    closeWorld();
+    assert.equal(groundTrianglesVersion(map), attached + 1);
+  } finally { closeFeed(); closeWorld(); }
 });
