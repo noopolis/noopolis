@@ -9,6 +9,7 @@
   isolation: isolate;
   overflow: hidden;
   touch-action: none;
+  overscroll-behavior: none;
   user-select: none;
   cursor: grab;
   outline-offset: -3px;

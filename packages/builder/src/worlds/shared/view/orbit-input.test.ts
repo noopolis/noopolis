@@ -12,7 +12,8 @@ class Surface extends EventTarget {
   focus() {}
   setPointerCapture() {}
   hasPointerCapture() { return false; }
-  getBoundingClientRect() { return { left: 0, top: 0 }; }
+  height = 844;
+  getBoundingClientRect() { return { left: 0, top: 0, width: 390, height: this.height }; }
 }
 
 afterEach(() => {
@@ -20,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function map() {
+function map(interval = 16) {
   const space = new Surface(), win = new EventTarget();
   vi.stubGlobal("Element", Surface);
   vi.stubGlobal("window", win);
@@ -29,7 +30,7 @@ function map() {
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frame = fn; return 1; });
   vi.stubGlobal("cancelAnimationFrame", () => { frame = undefined; });
   const ui = { yaw: .45, tilt: .6, zoom: 2, orbitPan: { x: 16, y: -7 }, cameraTool: "orbit" };
-  const camera = () => sceneCamera([-100, 100, -100, 100], 5, ui, 390, 844);
+  const camera = () => sceneCamera([-100, 100, -100, 100], 5, ui, 390, space.height);
   const open = vi.fn();
   const element = space as Surface & HTMLElement;
   bindOrbitInput(element, ui, element, {
@@ -39,7 +40,7 @@ function map() {
   const send = (type: string, pointerId: number, clientX: number, clientY: number) => {
     const target = type === "pointerdown" || type === "click" ? space : win;
     const event = new Event(type, { cancelable: true });
-    Object.defineProperty(event, "timeStamp", { value: stamp += 16 });
+    Object.defineProperty(event, "timeStamp", { value: stamp += interval });
     target.dispatchEvent(Object.assign(event, {
       pointerId, pointerType: "touch", clientX, clientY, button: 0, detail: 1,
     }));
@@ -52,7 +53,11 @@ function map() {
       assert.ok(error < limit, `ground error ${error} px`);
     };
   }
-  return { send, track, ui, open, advance: (ms: number) => frame?.(performance.now() + ms) };
+  function resize(height: number) {
+    space.height = height;
+    win.dispatchEvent(new Event("resize"));
+  }
+  return { send, track, ui, open, resize, advance: (ms: number) => frame?.(performance.now() + ms) };
 }
 
 test("touch pans regardless of desktop tool and continues when either finger lifts", () => {
@@ -151,4 +156,31 @@ test("a flick decelerates until a new contact stops it", () => {
   send("pointerdown", 1, 120, 310);
   advance(120);
   assert.equal(ui.orbitPan.x, z);
+});
+
+test("a change in toolbar height during a drag keeps the contact fixed", () => {
+  const { send, resize, track } = map();
+  const check = track(150, 300);
+  send("pointerdown", 1, 150, 300);
+  send("pointermove", 1, 160, 300);
+  resize(788);
+  check(160, 300, 1);
+  send("pointermove", 1, 170, 300);
+  resize(844);
+  check(170, 300, 1);
+});
+
+test("fast touch samples and different frame rates give the same glide at equal elapsed time", () => {
+  vi.useFakeTimers();
+  function distance(samples: number, frames: number) {
+    const { send, ui, advance } = map(48 / samples);
+    send("pointerdown", 1, 100, 300);
+    for (let i = 1; i <= samples; i++) send("pointermove", 1, 100 + i * 48 / samples, 300);
+    send("pointerup", 1, 148, 300);
+    for (let i = 1; i <= frames; i++) advance(i * 100 / frames);
+    return ui.orbitPan.x;
+  }
+  const sixty = distance(3, 6);
+  assert.ok(sixty > 64);
+  assert.ok(Math.abs(sixty - distance(12, 12)) < .001);
 });

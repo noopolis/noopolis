@@ -54,6 +54,7 @@ function glide(pan: (dx: number, dy: number) => void) {
 export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitActions, signal: AbortSignal,
   local: (x: number, y: number) => Point, clampTilt: (value: number) => number) {
   const touches = new Map<number, Point>();
+  let viewport: DOMRect | undefined;
   let origin: Point | undefined, previous: Point | undefined;
   let start: ReturnType<typeof pair> | undefined, last: typeof start;
   let mode: ReturnType<typeof intent> = null;
@@ -78,6 +79,19 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
   signal.addEventListener("abort", reset, { once: true });
   window.addEventListener("blur", reset, { signal });
 
+  // Chrome can resize the map as its address bar moves. At phone widths the map
+  // fits to width, so only the screen origin changes while the height animates.
+  window.addEventListener("resize", () => {
+    if (!touches.size || !viewport || actions.orbitOnly?.()) return;
+    const before = viewport;
+    viewport = space.getBoundingClientRect();
+    if (before.width !== viewport.width) return;
+    const offset = before.top - viewport.top + (before.height - viewport.height) / 2;
+    if (!offset) return;
+    u.orbitPan.y += offset;
+    actions.draw();
+  }, { signal, capture: true });
+
   function rebase(stamp: number) {
     const [a, b] = touches.values();
     origin = previous = a;
@@ -94,6 +108,7 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
     const p = { x: e.clientX, y: e.clientY };
     touches.set(e.pointerId, p);
     const multi = touches.size > 1;
+    if (!multi) viewport = space.getBoundingClientRect();
     quick = !multi && !!tap && distance(tap.point, p) < 30;
     suppress = multi || quick;
     if (tap) {
