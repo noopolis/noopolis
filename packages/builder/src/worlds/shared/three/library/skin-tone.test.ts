@@ -39,13 +39,14 @@ const armsOf = (id: string): (bone: number) => boolean => {
   const [left, right, count] = /toga|palla/.test(id) ? [8, 29, 18] : [10, 36, 20];
   return (bone) => bone >= left && bone < left + count || bone >= right && bone < right + count;
 };
+const INSIDE = [[1 / 3, 1 / 3, 1 / 3], [.6, .2, .2], [.2, .6, .2], [.2, .2, .6]] as const, RIM = [[.96, .02, .02], [.02, .96, .02], [.02, .02, .96], [.49, .49, .02], [.49, .02, .49], [.02, .49, .49]] as const;
 /** Points inside the triangles whose corners all pass. */
-function spots(count: number, corner: (i: number) => Spot, passes: (i: number) => boolean): Spot[] {
+function spots(count: number, corner: (i: number) => Spot, passes: (i: number) => boolean, points: readonly Three[] = INSIDE): Spot[] {
   const out: Spot[] = [];
   for (let t = 0; t < count; t += 3) {
     if (![t, t + 1, t + 2].every(passes)) continue;
     const [a, b, c] = [corner(t), corner(t + 1), corner(t + 2)];
-    for (const [x, y, z] of [[1 / 3, 1 / 3, 1 / 3], [.6, .2, .2], [.2, .6, .2], [.2, .2, .6]] as const) {
+    for (const [x, y, z] of points) {
       const mix = (of: (s: Spot) => number): number => of(a) * x + of(b) * y + of(c) * z;
       out.push({ place: [mix((s) => s.place[0]), mix((s) => s.place[1]), mix((s) => s.place[2])], u: mix((s) => s.u), v: mix((s) => s.v) });
     }
@@ -53,10 +54,10 @@ function spots(count: number, corner: (i: number) => Spot, passes: (i: number) =
   return out;
 }
 /** The points of a size of a far body where all three corners pass. */
-function far([first, count]: readonly [number, number], passes: (bone: number, place: Three) => boolean): Spot[] {
+function far([first, count]: readonly [number, number], passes: (bone: number, place: Three) => boolean, points?: readonly Three[]): Spot[] {
   const { shape, span: [low, reach] } = romans, long = (n: number): number => low + n * reach / 65535;
   const corner = (i: number): Spot => { const [p] = cornerOf(romans, first, i); return { place: [long(shape[p]! & 65535), long(shape[p]! >>> 16), long(shape[p + 1]! & 65535)], u: (shape[p + 2]! & 65535) / 65535, v: (shape[p + 2]! >>> 16) / 65535 }; };
-  return spots(count, corner, (i) => passes(shape[cornerOf(romans, first, i)[1] + 3]! & 127, corner(i).place));
+  return spots(count, corner, (i) => passes(shape[cornerOf(romans, first, i)[1] + 3]! & 127, corner(i).place), points);
 }
 
 it("bare arms of a far Roman are skin as on the near body, in the tone of the face, and sleeves stay cloth", async () => {
@@ -87,3 +88,15 @@ it("bare arms of a far Roman are skin as on the near body, in the tone of the fa
     }
   }
 }, 60_000);
+it("the rim of a piece of cloth shows no skin, and the rim of a bare arm shows no cloth", () => {
+  const skin = ({ u, v }: Spot): number => skinOf(picture.at(u, v)[3]);
+  for (const { id, levels: [largest] } of romans.persons) {
+    if (!/toga|palla/.test(id)) continue;
+    const arm = armsOf(id);
+    for (const [what, passes, whole, wrong, least] of [["its cloth", (bone) => !arm(bone), (s) => skin(s) < .1, (s) => skin(s) > .5, 5000], ["its bare arms", arm, (s) => skin(s) > .9, (s) => skin(s) < .5, 200]] as [string, (bone: number) => boolean, (s: Spot) => boolean, (s: Spot) => boolean, number][]) {
+      const inside = far(largest, passes), rim = far(largest, passes, RIM).filter((_, i) => { const t = Math.floor(i / 6) * 4; return inside.slice(t, t + 4).every(whole); });
+      expect(rim.length, `${id}, ${what}`).toBeGreaterThan(least);
+      expect.soft(rim.filter(wrong).length, `${id}: of ${rim.length} points on the rim of ${what}`).toBeLessThanOrEqual(22);
+    }
+  }
+});
