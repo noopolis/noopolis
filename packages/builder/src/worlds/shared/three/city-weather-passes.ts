@@ -69,10 +69,15 @@ export class CloudPasses {
   private frames = 0;
   private cells = 0;
   private octaves = 0;
+  // True once the card lost what was drawn: a paused city moves nothing that would draw it again.
+  private blank = false;
+  private readonly lost = (): void => { this.blank = true; };
+  private readonly canvas: EventTarget | undefined;
   // What the shadows were last cast from: the tile, layer, map revision and sun slope.
   private readonly castFrom = new Float64Array(11).fill(NaN);
 
-  constructor() {
+  constructor(canvas?: EventTarget) {
+    (this.canvas = canvas)?.addEventListener("webglcontextrestored", this.lost);
     // Three counts vertices by the position attribute: the triangle's are clip-space corners.
     this.triangle.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const pass = (fragmentShader: string, uniforms: Record<string, IUniform>): RawShaderMaterial => new RawShaderMaterial({
@@ -149,6 +154,7 @@ export class CloudPasses {
   }
 
   dispose(): void {
+    this.canvas?.removeEventListener("webglcontextrestored", this.lost);
     this.noise.dispose();
     this.shadow.dispose();
     this.clouds?.dispose();
@@ -185,7 +191,9 @@ export class CloudPasses {
     this.frames++;
     const shape = sky.tileCells !== this.cells || level.octaves !== this.octaves;
     const due = shape || !(tau >= this.from && tau <= this.to) || (this.frames >= level.refresh && tau !== this.from);
-    if (!due) return false;
+    if (!due && !this.blank) return false;
+    this.blank = false;
+    if (!due) return this.drawNoise(renderer); // The same two moments, so the clouds stand where they stood.
     this.cells = sky.tileCells;
     this.octaves = level.octaves;
     this.frames = 0;
@@ -194,6 +202,10 @@ export class CloudPasses {
     const s = this.noiseUniforms.noiseShape.value, t = this.noiseUniforms.noiseTime.value;
     s[0] = sky.tileCells; s[1] = Math.max(2, Math.round(sky.tileCells / 3)); s[2] = level.octaves;
     t[0] = this.from; t[1] = this.to;
+    return this.drawNoise(renderer);
+  }
+
+  private drawNoise(renderer: WebGLRenderer): true {
     this.draw(renderer, this.noiseMaterial, this.noise);
     this.counts.noise++;
     return true;

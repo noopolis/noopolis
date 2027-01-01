@@ -62,7 +62,7 @@ export class SkyDraws {
 
   // The materials of the sky and the cloud passes, so their programs can compile before the first sky draws.
   materials(): readonly Material[] {
-    return [...this.backdrop.materials, ...(this.passes ??= new CloudPasses()).materials];
+    return [...this.backdrop.materials, ...(this.passes ??= new CloudPasses(this.renderer.domElement)).materials];
   }
 
   // Sets the uniforms for this frame's sky and view, and runs the cloud passes. `share`: the picture as a share of the canvas.
@@ -79,7 +79,7 @@ export class SkyDraws {
     }
     const across = view.w / view.scale, fade = skyFade(sky, across) * sky.veil;
     const level = this.levelFor(across, sky.fadeFar * 3, now);
-    this.passes ??= new CloudPasses();
+    this.passes ??= new CloudPasses(this.renderer.domElement);
     this.drawn = this.passes.update(this.renderer, sky, view, level, fade, share);
     u.skyShadow.value = this.passes.shadow.texture;
     const r = sky.shadowFrame;
