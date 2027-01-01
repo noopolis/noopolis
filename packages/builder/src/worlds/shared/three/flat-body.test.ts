@@ -24,6 +24,7 @@ describe("the own clothes of the people at home", () => {
   it("finds every part of the crowd's shader that it changes", () => {
     const material = { vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) };
     tailored(material);
+    expect(material.vertexShader).toContain("unwind(j,p,n);");
     expect(material.fragmentShader).toContain("skin=z.r");
     expect(material.fragmentShader).not.toContain("1856");
     expect(() => swapped("void main(){}", "no such line", "")).toThrow("no such line");

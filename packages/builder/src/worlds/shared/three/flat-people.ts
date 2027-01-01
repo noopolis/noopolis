@@ -3,6 +3,7 @@ import { DataTexture, NearestFilter, Quaternion, RGBAIntegerFormat, ShortType, V
 import { loadResidentBody, type NearResident } from "./library/index.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
+import { armTwist } from "./flat-twist.ts";
 import { residentClothes } from "./flat-body.ts";
 import { clothes, fittedRims, giveWay, nightStyle, Spectacles } from "./flat-apparel.ts";
 import { primeRoom } from "./flat-fade.ts";
@@ -78,9 +79,11 @@ class Resident {
   private readonly tone = new Vector3(1, 1, 1);
   /** What a real head needs to know of the body it sits on. */
   wearer: Wearer | undefined;
+  private readonly twist: ReturnType<typeof armTwist>;
   readonly build: Build;
 
   constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer, headed: boolean, joints?: readonly string[], pause?: string, later = false) {
+    this.twist = armTwist(build.tall);
     this.headed = headed; this.build = build; this.pause = pause; this.later = later;
     this.canCompile = typeof renderer.compileAsync === "function";
     this.motion.minFilter = this.motion.magFilter = NearestFilter;
@@ -91,7 +94,7 @@ class Resident {
       ? loadResidentBody(build.file, own, renderer, joints, build.tall)
       : loadResidentBody(build.file, own, renderer);
     const start = !headed ? library : async (): Promise<Worn | undefined> => {
-      const made = await residentClothes(build.file, own, phoneTier()).catch(() => undefined);
+      const made = await residentClothes(build.file, { ...own, ...this.twist.uniforms }, phoneTier()).catch(() => undefined);
       this.dressed = !!made;
       return made ?? library();
     };
@@ -202,6 +205,7 @@ class Resident {
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     if (draw.sleep?.night) draw.outline = this.outline ??= pillowOutline(this.body!.rows.mesh, this.dressed ? this.build.tall : undefined);
     this.size = scale * poseResident(this.data, draw, this.build.tall, metrics, home?.choice.size);
+    if (this.dressed) this.twist.update(this.data);
     const ankle = metrics?.ankleX ?? (this.build.tall ? .195 : .168);
     // Take the centre of each sole through the same packed ankle pose as the mesh.
     for (let i = 0; i < 2; i++) {

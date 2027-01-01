@@ -2,6 +2,7 @@
 // pictures of their own, without a head. It wears a real head (heads/); without one the whole body of the library stands in.
 import { LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
 import type { IUniform, RawShaderMaterial } from "three";
+import { armShader } from "./flat-twist.ts";
 import { loadHeadFile } from "#real-heads";
 import type { NearResident } from "./library/index.ts";
 
@@ -14,6 +15,8 @@ export function swapped(shader: string, part: string, by: string): string {
 /** The picture is already linear, the three zones (skin, upper, lower) are one map, and folds lie on a square. `cavity`: how open a place is. */
 export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
   material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "out float cavity;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w;");
+  const posed = "void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){";
+  material.vertexShader = swapped(material.vertexShader, posed, `${armShader}\n${posed} unwind(j,p,n);`);
   let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");
   own = swapped(own, "c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));", "c=s.rgb*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity);");
   own = swapped(own, "skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb;", "vec3 z=texture(zones,vUv).rgb; skin=z.r; w=vec3(0.,z.gb);");

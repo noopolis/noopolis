@@ -1,5 +1,6 @@
 // Home poses face +X with +Z to the right. Library figures face +Z with +X to the left.
 // Bind points in metres. The two builds have different shoulder, elbow, knee and heel heights.
+import { forearms } from "./flat-twist.ts";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { smooth } from "../../core/index.ts";
 import { recline, type pillowOutline } from "./sleep-joints.ts";
@@ -48,12 +49,12 @@ const xAxis = new Vector3(1, 0, 0), yAxis = new Vector3(0, 1, 0);
 const joint = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const small = {
   hip: joint(.10, .85, -.008), waist: joint(0, 1.095, -.014), neck: joint(0, 1.395, -.027),
-  shoulder: joint(.159, 1.317, -.005), elbow: joint(.324, 1.138, -.001), wrist: joint(.438, 1.013, .139),
+  shoulder: joint(.159, 1.317, -.005), elbow: joint(...forearms.small.elbow), wrist: joint(...forearms.small.wrist),
   knee: joint(.125, .463, .027), heel: joint(.168, .07, .005),
 };
 const tall = {
   hip: joint(.109, .92, -.033), waist: joint(0, 1.142, -.053), neck: joint(0, 1.484, -.014),
-  shoulder: joint(.187, 1.38, -.008), elbow: joint(.351, 1.191, -.01), wrist: joint(.483, 1.065, .177),
+  shoulder: joint(.187, 1.38, -.008), elbow: joint(...forearms.tall.elbow), wrist: joint(...forearms.tall.wrist),
   knee: joint(.151, .501, .001), heel: joint(.195, .071, -.01),
 };
 const put = (dst: Int16Array, start: number, end: number, q: Quaternion, origin: Vector3, at: Vector3): void => {
