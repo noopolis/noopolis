@@ -1,4 +1,5 @@
 import { advanceAisles, aislePosition, type IndoorWalk } from "./society-indoor-walk.ts";
+import { handsFull } from "./society-carrying.ts";
 import { supportedOffers } from "./society-offers.ts";
 import { chooseWait, settleWait } from "./society-wait-clock.ts";
 import { openingDeliveries } from "./society-shop-checkout.ts";
@@ -33,7 +34,6 @@ export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; memb
 
 export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine, WorldEntry } from "./society-world-types.ts";
 import type { AgentState, HeardLine, HeldThing, Left, Making, Offer, WorldEntry } from "./society-world-types.ts";
-
 export { atNames };
 export type { HeardDetail } from "./society-speech-delivery.ts";
 export interface WorldOptions {
@@ -54,7 +54,7 @@ export function createWorld(options: WorldOptions) {
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
   const places = new Map(options.places.map((place) => [place.id, place]));
   const handles = atNames(options.agents);
-  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], said: [], notes: [], seenSigns: new Set() }]));
+  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], own: new Set(agent.items?.map(i => i.id)), clothes: { ...agent.clothes }, heard: [], said: [], notes: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
   let clockAt: number | undefined, sessions = 0;
   const packages = options.packages ?? [];
@@ -323,7 +323,7 @@ export function createWorld(options: WorldOptions) {
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
       things: shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id), agent.items, staffWithCompany(id)) : rawThings,
-      holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
+      holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : []), ...(handsFull(agent) ? ["both hands are full"] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
       spots: targets.spots, places: targets.places, lines: targets.lines,

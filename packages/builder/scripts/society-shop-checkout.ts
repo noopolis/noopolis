@@ -1,4 +1,5 @@
 import { CASH, CREDIT_CARD, DEBIT_CARD, findItem, moveMoney, nextPaymentNumber, openAccount, paymentId, tillOf, type Item } from "@noopolis/model";
+import { handsNeeded, SHOPPING_BAG } from "./society-carrying.ts";
 import { makeRoomInHand } from "./society-offers.ts";
 import type { ShopWorldLike, ShopPlaceLike, ShopFloor, ShopActed } from "./society-shop-types.ts";
 
@@ -80,6 +81,8 @@ export function payBasketAtTill(
       : (entry.qty > 1 ? entry.qty + "x " : "") + entry.item.label);
   }
   floor.baskets.delete(agentId);
+  const packed = handsNeeded(me.items, me.own) > 2;
+  if (packed) world.addItem(agentId, world.madeItem(SHOPPING_BAG, world.newId(SHOPPING_BAG.label)));
   const cashLeft = findItem(me.items, CASH)?.count ?? 0;
   const how = method === "cash" ? "in cash" : "by " + method + " card";
   const notice = world.nameOf(agentId) + " paid $" + total + " " + how + " for " + bought.join(", ");
@@ -94,12 +97,12 @@ export function payBasketAtTill(
     ...(staffHere.length && { counter: { staff: staffHere, customer: world.nameOf(agentId), notice } }),
     agent: agentId, from: method, to: "place", sum: total, party, thing: "checkout till", action: "pay basket " + how,
     payment, place: place.id, item: bought.join(", "),
-    basketVersion: 2, goods: marked.map(({ entry: e, delivery }) => ({ ...(delivery && { forAgent: delivery.agent }), label: e.item.label, count: e.qty, unitPrice: e.item.price,
+    ...(packed && { packedIn: SHOPPING_BAG.label }), basketVersion: 2, goods: marked.map(({ entry: e, delivery }) => ({ ...(delivery && { forAgent: delivery.agent }), label: e.item.label, count: e.qty, unitPrice: e.item.price,
       reserved: !!e.reserved, ...(e.hold?.note && { note: e.hold.note }) })),
     sellerBalance: world.accounts.get(party)?.balance ?? total,
     buyerBalance: method === "cash" ? cashLeft : done.account?.balance ?? 0,
   });
   acted(agentId, "pays " + total + " " + how + " for " + bought.join(", ") + " at " + place.name + " (till " + (world.accounts.get(party)?.balance ?? total) + ")");
   for (const staff of place.setup.staff) if (staff !== agentId) world.notify(staff, notice);
-  return "Paid $" + total + " " + how + ". You now hold: " + bought.join(", ") + ".";
+  return "Paid $" + total + " " + how + ". You now hold: " + bought.join(", ") + "." + (packed ? " It is packed in a " + SHOPPING_BAG.label + "." : "");
 }

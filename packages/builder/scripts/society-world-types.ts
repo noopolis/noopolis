@@ -21,6 +21,8 @@ export interface AgentState {
   outside: boolean;
   sitting: boolean;
   items: Item[];
+  /** Ids of what they started with. It has its place in their pockets or their own bag. */
+  own?: ReadonlySet<string>;
   /** What it wears, while the Clothing package is installed. */
   clothes: Clothes;
   heard: HeardLine[];

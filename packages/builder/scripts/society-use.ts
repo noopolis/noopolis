@@ -9,6 +9,7 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { noFreeHand } from "./society-carrying.ts";
 import { makeRoomInHand } from "./society-offers.ts";
 import { finishKettle, freeHands, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
@@ -151,6 +152,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
         const drink = world.homeProps.drink(place.id);
         const requested = /\b(mate|coffee|tea)\b/i.exec(said + " " + thingName)?.[1]?.toLowerCase();
         if (requested && drink && requested !== drink) return "The kettle has " + drink + ", not " + requested + ".";
+        const full = noFreeHand(me, { id: "cup", kind: "goods", label: "cup of " + drink, use: "drink", count: 1 });
+        if (full) return full;
       }
       const timed = !prop.sleep && prop.durationSec > 0 && !!hooks?.onHomeAction;
       const taskId = "task-" + (world.record.length + 1);
@@ -202,6 +205,8 @@ function act(world: World, agentId: string, found: ThingSetup, said: string, act
   if (found.at && (me.spot !== found.at || me.outside)) return "Go to the " + found.at + " to use the " + found.label + ".";
   if (!hasNeeds(me.items, action.needs)) return "You need " + action.needs.map((need) => need.label + " " + need.count).join(", ") + " for that.";
   if (action.shows && !hasNeeds(me.items, action.shows)) return "Show a " + shown(action.shows) + " to use the " + found.label + ".";
+  const full = action.gives && !(action.takes && place) && noFreeHand(me, world.madeItem(action.gives, "new"));
+  if (full) return full;
   // A money action pays first; one that also gives (a counter's card sale) hands the item over in the same action.
   let paid: string | undefined;
   if (action.moves || action.tells) {

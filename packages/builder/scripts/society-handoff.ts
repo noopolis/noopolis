@@ -1,6 +1,7 @@
 import { basketObservation } from "./society-room-contacts.ts";
 import { freeHands } from "./society-tasks.ts";
 import { canSetDown, offeredThisDecision } from "./society-choice-history.ts";
+import { cannotGive, noFreeHand } from "./society-carrying.ts";
 import { makeRoomInHand, offerSource } from "./society-offers.ts";
 import { reservationMark } from "./society-shop-checkout.ts";
 import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
@@ -62,6 +63,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         if (location.error) return location.error;
         const fresh = offeredThisDecision(world.record, agentId, world.currentTick() ?? 0, world.offers, me().items);
         if (!canSetDown(held, ref.count, fresh)) return "You are holding out that item. You can put it down next turn.";
+        const needed = cannotGive(me(), held, ref.count);
+        if (needed) return needed;
         makeRoomInHand(world, agentId, "put down", held);
         freeHands(world, agentId, options.interruptTask, held.id);
         const transferId = "transfer-" + (world.record.length + 1);
@@ -84,6 +87,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (world.offers.some(o => o.from === agentId && o.to === to && packageLabel(o.item) === packageLabel(held) && o.item.count === ref.count)) {
         return "You are already holding that out. It stays with you until they take it.";
       }
+      const needed = cannotGive(me(), held, ref.count, true);
+      if (needed) return needed;
       const withdrawn = makeRoomInHand(world, agentId, "offer", held);
       freeHands(world, agentId, options.interruptTask, held.id);
       const transferId = "transfer-" + (world.record.length + 1);
@@ -106,6 +111,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
     if (!selected) return;
     const batch = parcels.find(p => p.item === selected);
     if (!batch) return;
+    const full = noFreeHand(me(), { ...selected, count: ref.count });
+    if (full) return full;
     const got = shelf.withdraw(place.id, agentId, batch, ref.count);
     if (!got) return "There is no such quantity in that pantry package.";
     makeRoomInHand(world, agentId, "pickup");
@@ -135,6 +142,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         const giver = world.of(offer.from);
         const source = offerSource(giver.items, offer.item);
         if (!source) return world.nameOf(offer.from) + " no longer holds it.";
+        const full = noFreeHand(me(), offer.item) || (cannotGive(giver, source, offer.item.count) && world.nameOf(offer.from) + " still carries things in it.");
+        if (full) return full;
         makeRoomInHand(world, agentId, "pickup");
         freeHands(world, agentId, options.interruptTask);
         giver.items = giver.items.flatMap(item => item !== source ? [item] : item.count > offer.item.count
@@ -185,6 +194,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
             && [drink, "cup of " + drink, "cup"].includes(want.toLowerCase().replace(/^the /, ""))) return pour();
       }
       if (!lying) return fromPantry(requested) ?? "Nothing like that is held out to you or left where you stand.";
+      const full = noFreeHand(me(), lying.item);
+      if (full) return full;
       makeRoomInHand(world, agentId, "pickup");
       freeHands(world, agentId, options.interruptTask);
       world.left = world.left.filter((entry) => entry !== lying);

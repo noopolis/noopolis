@@ -197,6 +197,7 @@ describe("shared kitchen", () => {
     expect(things).not.toContain("boil water");
     for (const action of ["pour", "pour cup", "pour mate"]) {
       expect(await call("nico", "use", { thing: "kettle", action })).toBe("You pour cup at the kettle.");
+      await call("nico", "use", { thing: "cup of mate", action: "drink" });
     }
     for (const action of ["pour coffee", "pour tea"]) {
       expect(await call("nico", "use", { thing: "kettle", action })).toContain("The kettle has mate");
