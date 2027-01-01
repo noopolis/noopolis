@@ -69,7 +69,9 @@ const covers = (model: StoneModel, place: Point2, room: number): boolean => {
 };
 
 /** Whether a place lies under a stone landmark, or within `room` metres of one. */
-export const underStone = (city: string, place: Point2, room = 0): boolean => modelsOf(city).some((model) => covers(model, place, room));
+// Every step on the pavement asks this. Only a point inside a landmark needs the saved look.
+export const underStone = (city: string, place: Point2, room = 0): boolean =>
+  city === "berlin" && STONE_MODELS.some((model) => covers(model, place, room)) && renderLook() === "detailed";
 
 /** How high over the ground a stone landmark's porch or stairs lie at a place, in map units. */
 export function stoneFloor(city: string, place: Point2): number {

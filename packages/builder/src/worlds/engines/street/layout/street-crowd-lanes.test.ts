@@ -23,11 +23,11 @@ const ground: CrowdGround = {
 const index = buildCrowdWalkIndex(edges, []);
 const links = [0, 0, 60, 0, 3000, 60, 0, 120, 0, 40];
 
-function people(tick: number, room = new CrowdRoom(index, ground), seed = "lanes"): Map<string, Spot> {
+function people(tick: number, room = new CrowdRoom(index, ground), seed = "lanes", share = 1): Map<string, Spot> {
   const out = new Map<string, Spot>();
   for (let frame = 0; frame < 12; frame++) {
     out.clear();
-    placeVisibleCrowd({ index, bounds: [-20, 140, -60, 60], crowd: { at: {}, travelling: 3300 }, recordedMoving: 0, seed, renderTick: tick, residentScale: .7, walkLinks: links, room,
+    placeVisibleCrowd({ index, share, bounds: [-20, 140, -60, 60], crowd: { at: {}, travelling: 3300 }, recordedMoving: 0, seed, renderTick: tick, residentScale: .7, walkLinks: links, room,
       emit: (pose, _group, id, _moving, size = 1) => { out.set(id, { x: pose[0]!, z: pose[2]!, heading: pose[3]!, size }); } });
   }
   return out;
@@ -36,6 +36,13 @@ const party = (id: string): string => { const [kind, path, slot] = id.split(".")
 
 describe("the crowd on a pavement's whole width", () => {
   const room = new CrowdRoom(index, ground);
+
+  it("samples whole anonymous parties in place without moving the people that remain", () => {
+    const all = people(10, room), small = people(10, room, "lanes", .25);
+    expect(small.size).toBeGreaterThan(0);
+    expect(small.size).toBeLessThan(all.size / 2);
+    for (const [id, pose] of small) expect(pose).toEqual(all.get(id));
+  });
 
   it("never lets two people come closer than 45 cm, or 49 cm in one party, at any moment", () => {
     for (let tick = 0; tick < 400; tick += 7.3) {

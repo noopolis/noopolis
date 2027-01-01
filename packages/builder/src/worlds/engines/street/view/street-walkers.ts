@@ -26,7 +26,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdRoom, terrainGroundAt } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
-import { calmCrowdTone, cutawayArea, enamelOf, populationVisuals, sameCrowdTail, SquareFrame, walkerStamp, wornColours, type CrowdTail } from "./street-walker-visuals.ts";
+import { calmCrowdTone, crowdShare, cutawayArea, enamelOf, populationVisuals, sameCrowdTail, SquareFrame, walkerStamp, wornColours, type CrowdTail } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { keptWalkers, wideCrowd, type Marked, type WideCrowd } from "./wide-crowd.ts";
@@ -232,7 +232,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
       const stamp = city.mapCity && !overlay && !hidden && !library && !crowd?.detail && !chosenLook()
-        ? walkerStamp(camera, surveyChanges(), renderTick, minute, crowd?.at) : null;
+        ? walkerStamp(camera, surveyChanges(), renderTick, minute, crowd?.at, eye ? 1 : crowdShare(robotPx, project.id, selectedId)) : null;
       const wide = kept = city.mapCity && library?.of && !overlay && !hidden && !crowd?.detail && !chosenLook() && camera.scale > crowded
         ? wideCrowd(kept, camera, renderTick, street, outdoor[0]?.y ?? 0.33, [library.of, looks, selectedId, surveyChanges(), crowd?.at, walkLinks, recordedCohortMoving, minute && Math.floor(minute)]) : null;
       squares.draw(stamp ?? wide?.stamp ?? null, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, wide?.tick ?? renderTick, street, wide?.bounds ?? squareBounds, (square, existing) => {
@@ -366,7 +366,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             const marked: Marked[] = [];
             beyond = !!wide;
             placeVisibleCrowd({
-              index: idx, bounds: wide?.bounds ?? bounds, wallBlocked, room: ways, others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
+              index: idx, share: stamp?.share, bounds: wide?.bounds ?? bounds, wallBlocked, room: ways, others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
               crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick: wide?.tick ?? renderTick,
               residentScale: street, openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
               emit: (at, group, id, moving, size = 1, guide = false, child = false) => {

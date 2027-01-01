@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -22,6 +22,18 @@ beforeEach(() => { pinLook("detailed"); });
 afterEach(() => { pinLook(null); });
 
 describe("the stone landmarks of Berlin", () => {
+  it("skips reading the saved look on open streets", () => {
+    pinLook(null);
+    const getItem = vi.fn(() => "detailed");
+    vi.stubGlobal("localStorage", { getItem });
+    try {
+      expect(underStone("berlin", [500, 300])).toBe(false);
+      expect(getItem).not.toHaveBeenCalled();
+      expect(underStone("berlin", place("franzoesischer-dom", 0, 0))).toBe(true);
+      expect(getItem).toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("stand near the eye, in the Detailed look only", () => {
     expect(stoneGlbDraws(berlin, from(-160, 230)).map(({ id }) => id)).toEqual(["franzoesischer-dom-near", "deutscher-dom-near", "konzerthaus-near"]);
     expect(stoneGlbDraws(berlin, from(300, 230))).toEqual([]);

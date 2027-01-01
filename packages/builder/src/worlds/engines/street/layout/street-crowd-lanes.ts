@@ -22,6 +22,7 @@ export interface LaneCrowd {
   readonly room: CrowdRoom;
   /** How full the hour lets a busy street be, 0 to 1. */
   readonly busy: number;
+  readonly share?: number | undefined;
   readonly others?: Others | undefined;
   readonly bounds: readonly [number, number, number, number];
   readonly view?: ArrayLike<number> | undefined;
@@ -72,7 +73,7 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
   if (!known) return 0;
   const { lanes, places, place, end, length, values, order } = known, key = walk.key ?? walk.index;
   const people = Math.min(expected, length * crowd.busy * Math.min(FULL, FULL_ACROSS * (room.wide + APART)));
-  const fill = Math.min(MOST_FILL, people / (lanes * places * known.heads));
+  const fill = Math.min(MOST_FILL, people / (lanes * places * known.heads)) * (crowd.share ?? 1);
   const tourLength = tour ? Math.ceil(tour.size / 2) * ROW : 0;
   const way: Way = { room, met: crowd.others?.(walk, room) };
   let placed = 0;

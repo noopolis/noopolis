@@ -44,6 +44,8 @@ export interface VisibleCrowdInput {
   readonly minute?: number | undefined;
   /** Where the viewer stands: the ground round it is worked out first. */
   readonly eye?: ArrayLike<number> | undefined;
+  /** Share of anonymous pavement parties to show when they are only dots. */
+  readonly share?: number | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
   /**
@@ -254,7 +256,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const x = input.eye[0]!, z = input.eye[2]!;
         for (const poly of index.polylines) if (poly.minX < x + FIRST && poly.maxX > x - FIRST && poly.minZ < z + FIRST && poly.maxZ > z - FIRST) room.of(poly);
       }
-      const lanes = { room, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
+      const lanes = { room, share: input.share, busy: busyAt(input.minute), others: othersAlong(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: COMPANY, emit };
       for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
         const poly = index.polylines[p]!;
         if (poly.maxX < minX - CROWD_REACH || poly.minX > maxX + CROWD_REACH || poly.maxZ < minZ - CROWD_REACH || poly.minZ > maxZ + CROWD_REACH) continue;

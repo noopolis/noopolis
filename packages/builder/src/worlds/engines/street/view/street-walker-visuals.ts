@@ -1,8 +1,8 @@
 // The crowd's colours and travel-group bands for a society's population, as the street walkers draw them.
 import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
-import { populations, renderLook, type LiveLooks } from "../../../core/index.ts";
+import { populations, qualityChoice, renderLook, type LiveLooks } from "../../../core/index.ts";
 import { materialRgb, robotEnamel, robotHardware, type GroupColorKey, type SceneCamera } from "../../../shared/layout/index.ts";
-import { dressPeriodPerson, periodStyle, personOf, type TrafficPose } from "../../../shared/three/index.ts";
+import { automaticPhone, dressPeriodPerson, periodStyle, personOf, type TrafficPose } from "../../../shared/three/index.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { CrowdGroupBand, CrowdPlaceArea } from "../layout/street-crowd-placement.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
@@ -119,6 +119,7 @@ export function calmCrowdTone(id: string): Rgb {
 
 /** Scalar snapshot of camera and world instant for O(1) still-frame reuse without string serialization. */
 export interface WalkerStamp {
+  readonly share: number;
   readonly w: number; readonly h: number; readonly scale: number; readonly ox: number; readonly oy: number;
   readonly rx: number; readonly ry: number; readonly rz: number;
   readonly dx: number; readonly dy: number; readonly dz: number;
@@ -128,8 +129,17 @@ export interface WalkerStamp {
   readonly at: Readonly<Record<string, number>> | undefined;
 }
 
+// Only the distant, anonymous dots of a map. Add parties as the camera approaches, reaching
+// the full crowd before any of the dots turn into bodies. Never thin a first-person view.
+export function crowdShare(pixels: number, project: string, selected?: string | null): number {
+  // Opening a preset selects the society itself. A specific selection keeps its surroundings intact.
+  if (selected && selected !== project) return 1;
+  if (pixels >= 7 || !automaticPhone() || qualityChoice() !== "auto" || !(globalThis.navigator?.maxTouchPoints > 0)) return 1;
+  return Math.max(.25, .25 + (pixels - 3) * .75 / 4);
+}
+
 export function walkerStamp(
-  camera: SceneCamera, survey: number, tick: number, minute: number | undefined, at: Readonly<Record<string, number>> | undefined,
+  camera: SceneCamera, survey: number, tick: number, minute: number | undefined, at: Readonly<Record<string, number>> | undefined, share = 1,
 ): WalkerStamp {
   const e = camera.perspective;
   return {
@@ -137,13 +147,13 @@ export function walkerStamp(
     rx: camera.right[0], ry: camera.right[1], rz: camera.right[2],
     dx: camera.down[0], dy: camera.down[1], dz: camera.down[2],
     ex: e ? (e.eye[0] ?? 0) : NaN, ey: e ? (e.eye[1] ?? 0) : NaN, ez: e ? (e.eye[2] ?? 0) : NaN, focal: e ? e.focal : 0,
-    viewer: e?.viewer, near: e ? e.near : 0, far: e ? e.far : 0, survey, tick, minute, at,
+    viewer: e?.viewer, near: e ? e.near : 0, far: e ? e.far : 0, survey, tick, minute, at, share,
   };
 }
 
 export function sameStamp(a: WalkerStamp | null, b: WalkerStamp | null): boolean {
   if (!a || !b) return false;
-  return a.w === b.w && a.h === b.h && a.scale === b.scale && a.ox === b.ox && a.oy === b.oy
+  return a.share === b.share && a.w === b.w && a.h === b.h && a.scale === b.scale && a.ox === b.ox && a.oy === b.oy
     && a.rx === b.rx && a.ry === b.ry && a.rz === b.rz && a.dx === b.dx && a.dy === b.dy && a.dz === b.dz
     && ((Number.isNaN(a.ex) && Number.isNaN(b.ex)) || (a.ex === b.ex && a.ey === b.ey && a.ez === b.ez))
     && a.focal === b.focal && a.viewer === b.viewer && a.near === b.near && a.far === b.far
@@ -181,7 +191,7 @@ export class SquareFrame {
     squareOccupants(areas, staying.values(), crowd, seed, tick, scale, bounds, (pose, person) => {
       if (stamp) this.poses.push(pose);
       emit(pose, person);
-    }, this.memories, blocked);
+    }, this.memories, blocked, stamp?.share);
     this.stamp = stamp;
     this.stayingIds.length = 0;
     this.stayingSites.length = 0;

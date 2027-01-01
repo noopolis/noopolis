@@ -359,6 +359,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   emit: (pose: SquarePose, person: P | undefined) => void,
   memories?: Map<string, SquareMemory>,
   blocked?: (x: number, z: number) => boolean,
+  share = 1,
 ): void {
   const bySquare = new Map<string, P[]>();
   for (const person of staying) {
@@ -377,7 +378,8 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
     const byId = new Map(people.map(person => [person.id, person]));
     const ids = [...byId.keys()].sort();
-    for (let i = 0; i < crowd; i++) ids.push(crowdId(area.id, i));
+    const drawn = people.length ? crowd : Math.ceil(crowd * share);
+    for (let i = 0; i < drawn; i++) ids.push(crowdId(area.id, i));
     if (area.x + area.halfW < minX || area.x - area.halfW > maxX || area.z + area.halfD < minZ || area.z - area.halfD > maxZ) {
       if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
       continue;
