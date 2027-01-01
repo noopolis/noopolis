@@ -5,17 +5,19 @@ import type { ScenePainter } from "../../../shared/view/index.ts";
 
 // Let the new camera draw first. Divide the next set of live positions over the time left
 // in successive pictures, without assuming that the display runs at a particular rate.
-export function trafficSlices(update: (view: SceneCamera) => WorkSteps<void>) {
+export function trafficSlices(update: (view: SceneCamera) => WorkSteps<void>, placed?: number) {
   let work: WorkSteps<void> | undefined, due = 0, last = -Infinity, interval = Infinity;
-  return (view: SceneCamera, start: number) => {
+  return (view: SceneCamera, start: number, tick?: number) => {
     const gap = start - last;
     if (gap > 5) interval = Math.min(interval, gap);
     last = start;
-    if (start < due) return;
+    // Rebuilding a paused road outside its old bounds replays the last 40 road ticks.
+    // Keep the drawn positions between ticks. A release always places the full view.
+    if (start < due || (!work && tick !== undefined && tick === placed)) return;
     const end = start + Math.min(12, interval * .8);
     const stop = Math.min(end, performance.now() + 3);
     while (performance.now() < stop) {
-      if (!work) work = update(view);
+      if (!work) { placed = tick; work = update(view); }
       if (work.next().done) {
         work = undefined;
         due = start + 100;
@@ -62,7 +64,10 @@ export function touchView(space: HTMLElement | null, signal: AbortSignal, painte
   }, opts);
   space.addEventListener("pointercancel", finish, opts);
   signal.addEventListener("abort", finish, { once: true });
-  return (camera: SceneCamera | undefined): boolean => {
+  let lastTick: number | undefined;
+  return (camera: SceneCamera | undefined, tick?: number): boolean => {
+    const before = lastTick;
+    lastTick = tick;
     if (!timer) return false;
     if (!camera || camera.perspective?.viewer) { finish(); return false; }
     // A tap on a label must still reach the original button on release.
@@ -73,7 +78,7 @@ export function touchView(space: HTMLElement | null, signal: AbortSignal, painte
     moving = true;
     if (released && previous && (camera.ox !== previous.ox || camera.oy !== previous.oy || camera.scale !== previous.scale)) wait(45);
     previous = camera;
-    (slices ??= trafficSlices(update))(camera, now);
+    (slices ??= trafficSlices(update, before))(camera, now, tick);
     return true;
   };
 }
