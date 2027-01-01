@@ -21,6 +21,7 @@ export interface BackdropPainter {
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
     day?: number, glow?: number, sun?: Vec3, replaced?: readonly number[], tick?: number): BackdropDraw | null;
   stats(): TileStats | null;
+  pauseTrees(): void;
   // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
   hidden(): ReadonlySet<number>;
   clear(): void;
@@ -68,11 +69,26 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   let refining: Backdrop | null = null, settle = false;
+  // A partial yard has nothing to display. Work between paints, then request one complete frame.
+  let planting: number | undefined;
+  const pauseTrees = () => {
+    if (planting !== undefined) cancelAnimationFrame(planting);
+    planting = undefined;
+  };
+  const prepare = () => {
+    planting = undefined;
+    if (!plant?.prepareTrees) return;
+    if (frameWork(++still >= 3 ? "stillTiles" : "tiles", plant.prepareTrees)) redraw?.();
+    else planting = requestAnimationFrame(prepare);
+  };
   return {
+    pauseTrees,
     frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = [], tick) {
+      if (!show) pauseTrees();
       settle = false;
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
       if (source !== backdrop || photos !== withPhotos) {
+        pauseTrees();
         previous = undefined;
         const refines = Boolean(source && tiles && backdrop?.refines === tiles.source && photos === withPhotos);
         photos = withPhotos;
@@ -162,10 +178,13 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
-      if ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees)) {
+      if (tiles?.pending) pauseTrees();
+      if (planting === undefined && ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees))) {
         if (!plant || !backdrop.prepareTrees || frameWork(settling ? "stillTiles" : "tiles", backdrop.prepareTrees)) {
           trees = backdrop.trees?.() ?? null;
           plant = null;
+        } else if (redraw && typeof requestAnimationFrame === "function") {
+          planting = requestAnimationFrame(prepare);
         }
       }
       if (!plant && refining === backdrop && tiles && !tiles.pending) {
@@ -206,11 +225,13 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       if (!tiles) return null;
       const base = tiles.stats();
       if (!shown) return { ...base, pending: 0 };
-      const sync = base.pending + (plant || refining || settle || picked?.fading ? 1 : 0);
-      const asyncTrees = !!(picked && treeAssetsPending());
+      const waiting = planting !== undefined;
+      const sync = base.pending + ((!waiting && (plant || refining)) || settle || picked?.fading ? 1 : 0);
+      const asyncTrees = waiting || !!(picked && treeAssetsPending());
       return { ...base, pending: sync + (asyncTrees ? 1 : 0), ...(sync === 0 && asyncTrees && { asyncOnly: true }) };
     },
     clear() {
+      pauseTrees();
       canvas?.removeEventListener("webglcontextrestored", restore);
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       previous = undefined;
