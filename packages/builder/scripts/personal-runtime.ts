@@ -158,7 +158,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     async finish() {
       if (!pending) return;
       await pending.work;
-      if (pending.result) drop(pending.proposal, pending.result, "cutoff");
+      if (pending.result && !pending.result.open) drop(pending.proposal, pending.result, "cutoff");
       pending = undefined;
     },
   };

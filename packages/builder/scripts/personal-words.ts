@@ -24,7 +24,8 @@ function readLine(reply: string) {
 export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob, signal: AbortSignal) {
   const words: WordAttempt[] = [], allowed = wordings(speech);
   const { run } = job;
-  let due: number | undefined, failure: unknown, cutoff = false;
+  let due: number | undefined, failure: unknown, cutoff = false, open = false;
+  const prefix = new AbortController();
   const result = await express(speech, choiceSeed, async (system, prompt, stop) => {
     const seed = structuredActionSeed(job.seed, job.next());
     const body = {
@@ -43,6 +44,11 @@ export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob
       });
       if (!response.ok) throw Error("Wording service failed: " + response.status);
       if (job.replay) {
+        if (response.status === 204 && response.headers.get("x-noopolis-open") === "1") {
+          open = true;
+          prefix.abort();
+          return "";
+        }
         const tick = response.headers.get("x-noopolis-applied-tick");
         if (!tick || !/^\d+$/.test(tick) || (due !== undefined && due !== Number(tick))) throw Error("Missing or inconsistent application time");
         due = Number(tick);
@@ -58,7 +64,7 @@ export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob
     words.push({ seed, reply, accepted: allowed.includes(line) });
     job.onCall(performance.now() - start, reply, prompt, system, seed);
     return line;
-  }, signal);
+  }, AbortSignal.any([signal,prefix.signal]));
   if (failure) throw failure;
-  return { ...result, words, due, cutoff };
+  return { ...result, words, due, cutoff: cutoff || open, open };
 }

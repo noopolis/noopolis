@@ -223,3 +223,19 @@ test("marks only the words that arrived after the last step", async () => {
   expect(await mark(72)).toBe("1");
   expect(api.verify()).toMatchObject({ local: 1, words: 2 });
 });
+
+test("an open wording at a prefix boundary has no supplied line and still needs an exact key",async t=>{
+  const prefix=()=>recordedEndpoint([], "seed","local",0,20000,undefined,[81]);
+  const api=prefix();
+  t.onTestFinished(api.close);
+  const reply=await api.send(url,words(81));
+  expect(reply.status).toBe(204);
+  expect(reply.headers.get("x-noopolis-open")).toBe("1");
+  expect(await reply.text()).toBe("");
+  expect(api.verify()).toMatchObject({commands:0});
+  await expect(api.send(url,words(81))).rejects.toThrow("Unmatched");
+  const wrong=prefix();
+  t.onTestFinished(wrong.close);
+  await expect(wrong.send(url,words(82))).rejects.toThrow("Unmatched");
+  expect(()=>prefix().verify()).toThrow("missing decisions");
+});

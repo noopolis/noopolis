@@ -114,9 +114,11 @@ function priorEvents(events: readonly Record<string, unknown>[], order: Command[
 }
 
 export function recordedEndpoint(events: readonly Record<string, unknown>[], seed: string, model: string,
-  temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void) {
+  temperature: number, timeoutMs = 20_000, capture?: (index: number, body: Record<string, unknown>) => void, openWords: readonly number[] = []) {
   const order = recordedCommands(events, seed), { acts, words } = personalChoices(events), asked = new Set<number>();
-  if (!order.length && !acts.size) throw Error("No structured commands in this interval.");
+  const pending = new Set(openWords);
+  if (pending.size !== openWords.length || openWords.some(k=>words.has(k))) throw Error("Ambiguous pending wording.");
+  if (!order.length && !acts.size && !pending.size && !words.size) throw Error("No structured commands in this interval.");
   const { required, dispatched } = priorEvents(events, order, acts);
   const waiting = new Map(order.map(c => [c.request, c]));
   const queued = new Map<number, { release: () => void; reject: (error: Error) => void }>();
@@ -183,6 +185,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
       || !objectRow(body.response_format) || !objectRow(body.response_format.json_schema))
       throw cancel(Error("An unrecorded or differently configured request cannot be replayed."));
     if (body.response_format.json_schema.name === "personal_words" && typeof body.seed === "number") {
+      if (pending.delete(body.seed)) return new Response(null,{status:204,headers:{"x-noopolis-open":"1"}});
       const said = words.get(body.seed);
       if (!said || asked.has(body.seed)) throw cancel(Error("Unmatched wording after " + asked.size + " delivered."));
       asked.add(body.seed);
@@ -203,7 +206,7 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
 
   function verify() {
     if (failure) throw failure;
-    if (waiting.size || queued.size || asked.size !== words.size || next !== order.length) throw cancel(Error("Replay ended with missing decisions."));
+    if (pending.size || waiting.size || queued.size || asked.size !== words.size || next !== order.length) throw cancel(Error("Replay ended with missing decisions."));
     return { commands: order.length, ...(acts.size && { local: acts.size, words: words.size }), priorLocalSpeech: seen.filter(c => c.priorSpeech).length,
       sameTick: order.filter((c, i) => order[i - 1]?.tick === c.tick).length };
   }

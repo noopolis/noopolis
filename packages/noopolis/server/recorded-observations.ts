@@ -63,6 +63,7 @@ export async function readObservations(dir: string, manifest: Record<string, unk
   check?.update(events);
   check?.verify();
   let worldEvents = [...observationRows(events.toString("utf8"))];
+  const openWords: number[] = [];
   let limit = Infinity;
   if (firstSec !== undefined) {
     const step = manifest.simSecondsPerTick, ticks = manifest.ticks;
@@ -75,6 +76,9 @@ export async function readObservations(dir: string, manifest: Record<string, unk
       if (typeof e.tick !== "number" || !Number.isSafeInteger(e.tick) || e.tick < 0 || e.tick < lastTick)
         throw Error("A fixed interval requires ordered, tick-stamped events.");
       lastTick = e.tick;
+      // Preserve only the first request key crossing the cut. No future words or outcome enter the prefix.
+      if (e.tick >= limit && e.kind === "personal-choice" && typeof e.askedTick === "number" && e.askedTick < limit
+        && Array.isArray(e.words) && obj(e.words[0]) && typeof e.words[0].seed === "number") openWords.push(e.words[0].seed);
       return e.tick < limit;
     });
   }
@@ -86,5 +90,5 @@ export async function readObservations(dir: string, manifest: Record<string, unk
     typeof manifest.simSecondsPerTick !== "number" || !Number.isSafeInteger(manifest.simSecondsPerTick) || manifest.simSecondsPerTick < 1)) {
     throw Error("Recording frame count or tick settings disagree with the manifest.");
   }
-  return { worldEvents, body: recorded?.body, integrity: sealed ? "checked" as const : "unverified" as const };
+  return { worldEvents, openWords, body: recorded?.body, integrity: sealed ? "checked" as const : "unverified" as const };
 }
