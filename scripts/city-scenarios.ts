@@ -62,7 +62,7 @@ const prefixes: [prefix: string, tests: string[]][] = [
 
 // Only the long replays move out of fast. Shorter real-engine checks still run there.
 const inputs: [directory: string, files: string[], tests: string[]][] = [
-  [live, ["live-engine.ts", "engine-payload.ts", "browser-engine-payload.json", "session-compile.ts", "live-input.ts", "live-design.ts"], cityScenarios],
+  [live, ["live-engine.ts", "engine-payload.ts", "browser-engine-payload.json", "browser-walking-payload.json", "session-compile.ts", "live-input.ts", "live-design.ts"], cityScenarios],
   [live, ["branch-arms.ts", "branch-client.ts", "branch-compare.ts", "branch-input.ts", "branch-plan.ts", "branch-trace.ts"], branches],
   [scripts, ["marketplace.js", "marketplace-source.js", "marketplace-picks.js"], branches],
   [scripts, ["branch-arm-test-support.ts", "branch-arm-worker.ts"], cafe],

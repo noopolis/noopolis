@@ -32,7 +32,7 @@ export const smoke: [RegExp, string][] = [
   [/\/whatif-(?:branch|market)\.test\.ts$/, src + "simulation/scenarios/whatif-plan.test.ts"],
   [/\/branch-arm-passing\.test\.ts$/, live + "branch-passing.test.ts"],
   [/\/branch-(?:arm-(?:fork|sales)|live-money)(?:\.test)?\.ts$/, live + "branch-sales.test.ts"],
-  [/live-wasm|browser-engine-payload|session-compile/, src + "simulation/scenarios/live-wasm-smoke.test.ts"],
+  [/live-wasm|browser-(?:engine|walking)-payload|session-compile/, src + "simulation/scenarios/live-wasm-smoke.test.ts"],
   [/library-reading|workbench\/library\//, src + "workbench/library/library.test.ts"],
   [/city-tour/, worlds + "engines/street/view/city-tour-shots.test.ts"],
   [/public-transport/, src + "workbench/editor/public-transport.test.ts"],

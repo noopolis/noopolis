@@ -8,10 +8,9 @@ export const enginePayload = (steered = false): EnginePayload | undefined => loa
 export function loadEnginePayload(steered = false): Promise<EnginePayload> {
   const current = pending.get(steered);
   if (current) return current;
-  const source = steered
-    ? import("./browser-walking-payload.json", { with: { type: "json" } })
-    : import("./browser-engine-payload.json", { with: { type: "json" } });
-  const loading = source.then(({ default: payload }) => {
+  // Both files are named after this one, so the page's two engine downloads are easy to tell from the rest.
+  const source = steered ? import("./engine-payload-walking.ts") : import("./engine-payload-city.ts");
+  const loading = source.then(({ payload }) => {
     loaded.set(steered, payload);
     return payload;
   }, (error: unknown) => {
