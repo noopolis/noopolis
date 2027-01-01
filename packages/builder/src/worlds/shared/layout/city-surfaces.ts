@@ -3,8 +3,9 @@ import type { Bounds, Point } from "./scene-camera.ts";
 // The part of a mesh face the surface index reads.
 export interface SurfaceFace { figure?: string | null | undefined; points: readonly Point[] }
 
-// A triangle with its two barycentric weights cached for vertical rays.
-interface Triangle { x: number; z: number; y: number; by: number; cy: number; ux: number; uz: number; vx: number; vz: number; top: number; ground: boolean }
+// Keep double precision for the edge and ceiling tests. Store each triangle once, even if it spans many cells.
+const TOP = 0, GROUND = 1, X = 2, Z = 3, Y = 4, BY = 5, CY = 6, UX = 7, UZ = 8, VX = 9, VZ = 10;
+const STRIDE = 11;
 
 export interface SurfaceIndex {
   height: number;
@@ -34,7 +35,12 @@ export function* citySurfaceIndexInSteps<F extends SurfaceFace>(bounds: Bounds, 
   const cell = Math.max(.5, (right - left) / 64, (front - back) / 64);
   const columns = 1 + Math.floor((right - left) / cell);
   const rows = 1 + Math.floor((front - back) / cell);
-  const bins = new Array<Triangle[] | undefined>(columns * rows);
+  // Grow in pages without copying earlier triangles. A small room needs much less than a whole city page.
+  const shift = Math.min(10, Math.ceil(Math.log2(Math.max(1, faces.length))));
+  const capacity = 1 << shift, mask = capacity - 1;
+  const pages: Float64Array[] = [];
+  let count = 0;
+  const bins = new Array<number[] | undefined>(columns * rows);
   const binMinY = new Float64Array(columns * rows).fill(Infinity);
   const binMaxY = new Float64Array(columns * rows).fill(-Infinity);
   const column = (x: number): number => Math.floor((x - left) / cell);
@@ -61,8 +67,19 @@ export function* citySurfaceIndexInSteps<F extends SurfaceFace>(bounds: Bounds, 
       const top = ay > py ? (ay > qy ? ay : qy) : (py > qy ? py : qy);
       // Cache the two barycentric weights for vertical rays through this triangle.
       const invDet = 1 / det;
-      const tri: Triangle = { x: ax, z: az, y: ay, by: py - ay, cy: qy - ay,
-        ux: cz * invDet, uz: -cx * invDet, vx: -bz * invDet, vz: bx * invDet, top, ground: isPavement(face, top) };
+      const tri = count++, at = (tri & mask) * STRIDE;
+      const data = pages[tri >>> shift] ??= new Float64Array(capacity * STRIDE);
+      data[at + TOP] = top;
+      data[at + GROUND] = isPavement(face, top) ? 1 : 0;
+      data[at + X] = ax;
+      data[at + Z] = az;
+      data[at + Y] = ay;
+      data[at + BY] = py - ay;
+      data[at + CY] = qy - ay;
+      data[at + UX] = cz * invDet;
+      data[at + UZ] = -cx * invDet;
+      data[at + VX] = -bz * invDet;
+      data[at + VZ] = bx * invDet;
       const minX = ax < px ? (ax < qx ? ax : qx) : (px < qx ? px : qx);
       const maxX = ax > px ? (ax > qx ? ax : qx) : (px > qx ? px : qx);
       const minZ = az < pz ? (az < qz ? az : qz) : (pz < qz ? pz : qz);
@@ -83,19 +100,21 @@ export function* citySurfaceIndexInSteps<F extends SurfaceFace>(bounds: Bounds, 
     }
   }
   yield;
-  for (const bin of bins) bin?.sort((a, b) => b.top - a.top);
+  const topOf = (tri: number): number => pages[tri >>> shift]![(tri & mask) * STRIDE + TOP]!;
+  for (const bin of bins) bin?.sort((a, b) => topOf(b) - topOf(a));
 
   function sample(x: number, z: number, groundOnly?: boolean, ceiling = Infinity): number {
     if (x < left || x > right || z < back || z > front) return -Infinity;
     let best = -Infinity;
     const bin = bins[row(z) * columns + column(x)];
-    if (bin) for (const t of bin) {
-      if (t.top <= best) break;
-      if (groundOnly && !t.ground) continue;
-      const dx = x - t.x, dz = z - t.z;
-      const u = dx * t.ux + dz * t.uz, v = dx * t.vx + dz * t.vz;
+    if (bin) for (const tri of bin) {
+      const t = pages[tri >>> shift]!, at = (tri & mask) * STRIDE;
+      if (t[at + TOP]! <= best) break;
+      if (groundOnly && !t[at + GROUND]!) continue;
+      const dx = x - t[at + X]!, dz = z - t[at + Z]!;
+      const u = dx * t[at + UX]! + dz * t[at + UZ]!, v = dx * t[at + VX]! + dz * t[at + VZ]!;
       if (u < -1e-7 || v < -1e-7 || u + v > 1.0000001) continue;
-      const y = t.y + u * t.by + v * t.cy;
+      const y = t[at + Y]! + u * t[at + BY]! + v * t[at + CY]!;
       if (y <= ceiling) best = Math.max(best, y);
     }
     return best;
