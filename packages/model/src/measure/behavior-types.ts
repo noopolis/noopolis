@@ -145,7 +145,7 @@ export interface ActionEvent {
 }
 
 export interface MindEvent {
-  portion?: { taskId: string; item: string; remaining: number | null };
+  portion?: { taskId: string; item: string; remaining: number | null; count?: number };
   /** A physical attempt failed before a simultaneous say. Counts decisions, not retries or corrections. */
   reconsidered?: boolean;
   addition?: { staple: string; count: number; taskId: string; sourceLabel: string; remaining?: number | null };

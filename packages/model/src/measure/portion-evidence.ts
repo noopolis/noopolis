@@ -58,7 +58,7 @@ export function portionEvidence(trace: BehaviorTrace, taskErrors: readonly { tas
     if (!prepared(row) && row.portion?.item !== "prepared") continue;
     const list = counts.get(row.place) ?? [];
     const before = list.at(-1)?.portion?.remaining, after = row.portion?.remaining;
-    if (after != null && (!Number.isSafeInteger(after) || after < 0 || (before != null && after !== before + (prepared(row) ? 1 : -1)))) {
+    if (after != null && (!Number.isSafeInteger(after) || after < 0 || (before != null && after !== before + (row.portion?.count ?? 1) * (prepared(row) ? 1 : -1)))) {
       issue(row, "prepared food balance does not follow the previous count");
     }
     list.push(row);

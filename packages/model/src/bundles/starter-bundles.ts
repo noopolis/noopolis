@@ -51,6 +51,16 @@ const starters: Bundle[] = [
     },
   },
   {
+    id: "work-stock", name: "Work stock", on: ["place"], needs: ["room-with-rules"],
+    description: "Supplies on a work desk and what the staff make from them. A job uses supplies up and leaves the result on the desk. It is open only while supplies last and there is room.",
+    params: {
+      at: { type: "text", label: "Work desk", default: "work desk" },
+      stock: { type: "list", label: "Supplies, with a count each", default: [] },
+      jobs: { type: "list", label: "Jobs (pack a kit: mask 2, soap 1 = kit 1, room for 3, 2m)", default: [] },
+    },
+    spots: ["{at}"], work: { at: "{at}", stock: "{stock}", jobs: "{jobs}" },
+  },
+  {
     id: "seating", name: "Seating", on: ["place"],
     description: "Tables to sit at inside, and terrace tables past an open wall.",
     params: {
