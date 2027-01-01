@@ -34,3 +34,10 @@ export function phonePosture(frame: PropFrame, hips: Vector3, root: Vector3, pel
     head.setFromEuler(new Euler(.56, frame.hold === "texting" ? 0 : -.14, 0, "YXZ"));
   }
 }
+
+// Aim from the neck with room for the eyes to finish the downward turn.
+export function readScreen(frame: PropFrame, neck: Vector3, head: Quaternion, unit: number, floor: number, amount: number) {
+  const x = -frame.x * unit - neck.x, y = frame.y * unit + floor - neck.y, z = frame.z * unit - neck.z;
+  const pitch = Math.min(.62, Math.atan2(-y, Math.hypot(x, z)) + .15);
+  head.slerp(new Quaternion().setFromEuler(new Euler(pitch, Math.atan2(x, z), 0, "YXZ")), amount);
+}

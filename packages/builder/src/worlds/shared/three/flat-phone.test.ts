@@ -74,6 +74,17 @@ describe.each([true, false])("phone, tall=%s", tall => {
     }
   });
 
+  test("seated readers can see the screen within the downward range of the eyes", () => {
+    for (const action of ["reading", "texting"] as const) for (const inner of [-1, 1] as const) {
+      const { who, frame, data, floor, metre } = pose(true, action, .65, 0, inner);
+      const eye = who.point(54, tall ? new Vector3(0, 1.663, .11) : new Vector3(0, 1.574, .10));
+      const head = new Quaternion().fromArray(data, 54 * 8).normalize();
+      const to = new Vector3(-frame.x, frame.y + floor / metre, frame.z).sub(eye).applyQuaternion(head.invert());
+      const down = Math.atan2(-to.y, Math.hypot(to.x, to.z)) * 180 / Math.PI;
+      assert.ok(down >= 0 && down < 24 && Math.abs(Math.atan2(to.x, to.z)) < .35, JSON.stringify({ action, inner, down, to }));
+    }
+  });
+
   test("standing readers keep the phone in sight with their elbow down and clear of their chest", () => {
     for (const time of [0, .65, 1.95]) {
       const { data, who, frame } = pose(false, "reading", time);

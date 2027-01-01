@@ -11,7 +11,7 @@ import { holdProp, holdTool, reachCounter, turnWithGrip, type ToolHold } from ".
 import { mattressTop } from "./flat-furniture.ts";
 import { turnHead, type Heed } from "./flat-life.ts";
 import { aim, alignFrame, solveArm, type BodySample } from "./flat-limbs.ts";
-import { atEar, phonePosture } from "./flat-phone.ts";
+import { atEar, phonePosture, readScreen } from "./flat-phone.ts";
 import { handOn, propFrame } from "./flat-props.ts";
 import { between } from "./flat-shift.ts";
 import { sitIn, type Lounge } from "./flat-sit.ts";
@@ -174,8 +174,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   const sample = draw.sleep ? undefined : draw.sample;
   if (sample) {
     hips.copy(sample.hips).y += floor;
-    pelvis.copy(sample.pelvis);
-    chest.copy(sample.chest);
+    pelvis.copy(sample.pelvis); chest.copy(sample.chest);
   }
   const air = draw.sleep || sample ? 0 : draw.air ?? 0, calm = chest.clone();
   if (working) chest.multiply(new Quaternion().setFromAxisAngle(xAxis, -.014 * air)); // the other poses bring their own (body-acting.ts)
@@ -186,6 +185,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     metre / scale, ratio, centreY - bind.hip.y, hips, pelvis, chest, head) : undefined;
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
   if (prop?.hold === "calling") atEar(prop, taller, neck, head, scale / metre, floor);
+  else if (sit && prop?.hold) readScreen(prop, neck, head, metre / scale, floor, (1 - leaving) * (1 - (draw.heed?.amount ?? 0)));
   sleeping?.support(waist, .198);
   if (draw.sleep) {
     const rest = 1 - smooth(.08, .35, draw.sleep.exit);
