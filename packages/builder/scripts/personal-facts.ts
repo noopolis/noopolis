@@ -1,0 +1,180 @@
+import { packageLabel, reachOf, spotDistance } from "@noopolis/model";
+import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
+import { visitPlan } from "./society-continuity.ts";
+import { deriveHabitProfile } from "./society-sleep.ts";
+import { deriveCognitiveStyle } from "./society-psyche.ts";
+import { handsFull } from "./society-carrying.ts";
+import { supportedOffers } from "./society-offers.ts";
+import type { BodyBudget } from "./society-interoception.ts";
+import type { World } from "./society-world.ts";
+import { topicOf } from "./personal-speech.ts";
+import { actKey, advanceNeeds, type Drive, type Intention, type Needs, type Option, type PersonalFacts, type Speech } from "./personal-choice.ts";
+
+const unit = (key: string) => hash(key) / 4294967296;
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+const round = (x: number) => Math.round(x * 1e6) / 1e6;
+
+export function inReach(world: World, id: string, other: string) {
+  const place = world.placeOf(id);
+  return !!place && other !== id && world.inSight(id, other) && !world.sleeping(other)
+    && (place.kind === "home" ? world.roomOf(id) === world.roomOf(other)
+      : spotDistance(world.earshot(id), world.earshot(other)) <= reachOf("normal", 1, place.setup.quiet));
+}
+
+function disposition(spec: AgentMindSpec, seed: string) {
+  const { ocean } = deriveCognitiveStyle(spec, seed);
+  const traits = spec.traits?.join(" ") ?? "";
+  const outgoing = /outgoing|talkative|warm|friendly/i.test(traits) ? .18 : /quiet|shy|reserved/i.test(traits) ? -.18 : 0;
+  return { sociability: clamp(ocean.extraversion + outgoing), diligence: ocean.conscientiousness, openness: ocean.openness,
+    habit: deriveHabitProfile(spec, seed).beverage ?? "wash", tastes: {} as Record<string, number> };
+}
+
+const places: Record<string, [string, Drive][]> = {
+  kitchen: [["meal", "hunger"], ["drink", "comfort"]], "living room": [["read", "curiosity"], ["work", "duty"]],
+  bathroom: [["wash", "comfort"]], bedroom: [["rest", "tiredness"]],
+};
+function activity(action: string, habit: string): [string, Drive, number] | undefined {
+  switch (action) {
+    case "eat": case "get snack": case "cook": case "heat food": return ["meal", "hunger", action === "eat" ? 300 : 60];
+    case "make coffee": case "make mate": case "make tea": return action === "make " + habit ? ["drink", "comfort", 60] : undefined;
+    case "wash hands": case "brush teeth": case "wash face": return ["wash", "comfort", 30];
+    case "take shower": return ["wash", "comfort", 300];
+    case "read": case "watch": case "look outside": return [action, "curiosity", action === "look outside" ? 15 : 240];
+    case "practice": case "tune": case "sew mask": case "hem": return [action, "duty", 180];
+    case "use laptop": case "write list": case "write": return ["work", "duty", 90];
+    case "rest": case "lie down": return ["rest", "tiredness", 180];
+    case "unpack groceries": return ["unpack", "duty", 90];
+    default: return undefined;
+  }
+}
+
+/** Personal history lives in this closure. Nothing here observes another person's private state. */
+export function personalMemory(spec: AgentMindSpec, seed: string) {
+  const { id } = spec, p = disposition(spec, seed), profile = [spec.role, ...spec.traits ?? [], id].join("/");
+  const draw = (tag: string) => unit(seed + "/" + profile + "/" + tag);
+  const recent: PersonalFacts["recent"][number][] = [];
+  const greeted = new Map<string, number>(), asked = new Map<string, number>();
+  let intention: Intention | undefined, previous: number | undefined, current: Drive | undefined;
+  let needs: Needs = { hunger: .16, tiredness: .12, company: .22 + .6 * draw("company"), duty: .25 + .55 * p.diligence,
+    curiosity: .15 + .63 * p.openness, comfort: .23 + .5 * draw("comfort") };
+  let awaiting = 0, lastTalk = -Infinity;
+  let promised: { item: string; to: string; until: number } | undefined;
+  const fresh = (map: Map<string, number>, who: string, now: number) => now - (map.get(who) ?? -Infinity) < 1800;
+  function observe(world: World, view: WorldView, body: BodyBudget | undefined): PersonalFacts {
+    const me = world.of(id), now = world.seconds(), busy = world.activeTasks.has(id);
+    const place = world.placeOf(id), room = world.zoneOf(id) ?? me.spot ?? "";
+    needs = advanceNeeds(needs, now - (previous ?? now), current);
+    previous = now;
+    if (body) {
+      needs.hunger = Math.max(needs.hunger, body.hunger);
+      needs.tiredness = Math.max(needs.tiredness, body.fatigue);
+      needs.comfort = Math.max(needs.comfort, body.stress, body.hydration);
+    }
+    for (const k of Object.keys(needs) as Drive[]) needs[k] = round(needs[k]);
+    if (!busy && current) { current = undefined; intention = undefined; }
+    if (intention && intention.until <= now) intention = undefined;
+    while (recent.length && now - recent[0]!.at > 480) recent.shift();
+    const menu = world.targets(id), fields = menu.fields, handle = (who: string) => "@" + world.handles.get(who);
+    const inEarshot = [...world.handles.keys()].filter(who => inReach(world, id, who) && fields["say.to"]?.includes(handle(who))).map(other => {
+      const tie = spec.ties?.find(t => t.other === other), familiar = !!tie || !!spec.knows?.includes(other);
+      const warmth = tie?.strength !== undefined ? tie.strength / 5 : familiar ? .55 : .05;
+      return { id: other, familiar, warmth, greeted: fresh(greeted, other, now) };
+    });
+    let cue: PersonalFacts["cue"];
+    for (const line of me.heard) {
+      if (line.read || (line.untilSec ?? now) > now) continue;
+      line.read = true;
+      if (!line.called || line.toward || line.band !== "clear" || now - (line.untilSec ?? now) > 40) continue;
+      const who = inEarshot.find(x => world.nameOf(x.id) === line.speaker);
+      if (!who) continue;
+      awaiting = 0;
+      const topic = topicOf(line.text);
+      if (!topic || topic === "hello" && who.greeted) continue;
+      if (topic === "request" || topic === "hello" || line.text.includes("?") || topic === "leaving") {
+        const request = topic === "request" && me.items.find(x => x.kind !== "money" && line.text.toLowerCase().includes(x.label.toLowerCase()));
+        cue = { source: line.line, speaker: who.id, topic, ...(request && { request: packageLabel(request) }) };
+        break;
+      }
+    }
+    const legal: Option[] = [{ verb: "wait", params: {}, drive: "tiredness", goal: "pause", finish: true }];
+    const add = (o: Option) => {
+      if (!menu.unavailable?.includes(o.verb)) legal.push(o);
+    };
+    const speak = (s: Speech, basis?: Option["basis"]) => add({ verb: "say", params: { to: handle(s.listener) },
+      goal: s.act, drive: "company", finish: true, speech: s, ...(basis && { basis }) });
+    const canGive = (item: string, to: string) => fields["hand.item"]?.includes(item)
+      && (menu.dependent?.["hand.to"]?.options[item] ?? fields["hand.to"])?.includes(handle(to));
+    const reached = visitPlan(world, spec, view).reached;
+    const leg = [...spec.day ?? []].sort((a,b) => a.at-b.at).find(l => l.at >= view.minute - 30 && l.to !== place?.id && !reached.has(l.at));
+    const destination = leg && world.places.get(leg.to)?.name;
+    const due = leg && destination ? { goal: "visit/" + leg.to, seconds: (leg.at - view.minute) * 60 - now % 60 } : undefined;
+    const departing = !!due && due.seconds <= 0 && !!destination && !!fields["go.to"]?.includes(destination);
+    if (!busy || departing) {
+      if (departing && due && destination) add({ verb: "go", params: { to: destination }, goal: due.goal, drive: "duty", finish: true });
+      if (!spec.stationary && place?.kind === "home") for (const to of fields["go.to"] ?? []) {
+        for (const [goal, drive] of places[to] ?? []) {
+          if (goal === "rest" && needs.tiredness < .55 || goal === "meal" && needs.hunger < .3 || goal === "drink" && p.habit === "milk") continue;
+          if (!recent.some(r => r.goal === goal && now - r.at < 360))
+            add({ verb: "go", params: { to }, goal, drive, finish: false });
+        }
+      }
+      for (const [thing, actions] of Object.entries(menu.dependent?.["use.action"]?.options ?? {})) for (const action of actions) {
+        const kind = activity(action, p.habit);
+        if (!kind || world.workInSight(id).exclusive.has(thing)) continue;
+        const [goal, drive, requiresSec] = kind;
+        if (goal === "rest" && needs.tiredness < .45 || goal === "meal" && needs.hunger < .3) continue;
+        if (["practice","tune","sew mask","hem"].includes(goal) && !/music|cellist|tailor|seamstress|sew/i.test(profile)) continue;
+        if (recent.some(r => r.ok && r.goal === goal && r.key.startsWith("use/") && now-r.at < 360)) continue;
+        add({ verb: "use", params: { thing, action }, goal, drive, requiresSec, finish: true });
+      }
+      for (const offer of supportedOffers(world.offers, world.state)) if (offer.to === id && world.nextTo(id, offer.from)
+        && offer.item.kind !== "money" && !handsFull(me, offer.item) && fields["take.item"]?.includes(packageLabel(offer.item)))
+        add({ verb: "take", params: { item: packageLabel(offer.item) }, goal: "accept", drive: "duty", finish: true, basis: "offer" });
+      if (promised && promised.until > now && canGive(promised.item, promised.to)) add({ verb: "hand", params: { item: promised.item, to: handle(promised.to) },
+        goal: "give", drive: "duty", finish: true, basis: "request" });
+    }
+    if (cue) {
+      const { topic, speaker: listener, source, request } = cue;
+      if (topic === "request") {
+        if (request && !busy && !departing && canGive(request, listener)) speak({ act: "offer", listener, topic, source, fact: request }, "request");
+        else speak({ act: "decline", listener, topic, source });
+      } else {
+        const fact = topic === "food" && needs.hunger > .4 ? "hungry" : topic === "wellbeing" && needs.tiredness > .55 ? "tired" : undefined;
+        speak({ act: "answer", listener, topic, source, ...(fact && { fact }) });
+      }
+    } else for (const other of inEarshot) {
+      const listener = other.id;
+      if (!other.familiar || other.warmth < .4) continue;
+      if (departing && !recent.some(r => r.goal === "part" && r.ok)) speak({ act: "part", listener, topic: "leaving" });
+      else if (!other.greeted && now - lastTalk > 25 && needs.company > .3) speak({ act: "greet", listener, topic: "hello" });
+      else if (other.greeted && !fresh(asked,listener,now) && now - lastTalk > 65 && p.openness > .45 && needs.company > .24)
+        speak({ act: "ask", listener, topic: needs.hunger > .4 ? "food" : "wellbeing" });
+      else if (other.greeted && now - lastTalk > 75 && needs.tiredness > .65 && !recent.some(r => r.goal === "tell"))
+        speak({ act: "tell", listener, topic: "wellbeing", fact: "I'm tired" });
+    }
+    const tastes: Record<string, number> = {};
+    for (const { goal } of legal) tastes[goal] = 2.4 * draw(goal) - 1 + (goal === "work" ? p.diligence - .4 : 0);
+    const facts: PersonalFacts = { now, actor: id, role: spec.role ?? "", room, needs, persona: { ...p, habit: p.habit === "milk" ? "wash" : "drink", tastes },
+      busy, departing, waitingForReply: now < awaiting, inEarshot, ...(intention && { intention }), ...(due && { due }), ...(cue && { cue }), recent, legal };
+    return JSON.parse(JSON.stringify(facts, (_, v) => typeof v === "number" ? round(v) : v)) as PersonalFacts;
+  }
+  function remember(o: Option, now: number, ok: boolean, active: boolean, patience: number) {
+    recent.push({ key: actKey(o), goal: o.goal, at: now, ok });
+    if (!ok) { if (o.goal === intention?.goal) intention = undefined; return; }
+    if (o.speech) {
+      const s = o.speech;
+      greeted.set(s.listener, now);
+      lastTalk = now;
+      needs.company = round(needs.company * .52);
+      if (s.act === "ask") { asked.set(s.listener, now); awaiting = now + 15; }
+      if (s.act === "offer" && s.fact) promised = { item: s.fact, to: s.listener, until: now + 20 };
+    } else if (o.verb !== "wait") {
+      if (o.verb === "hand") promised = undefined;
+      if (!o.finish || active) {
+        current = active ? o.drive : undefined;
+        intention = { goal: o.goal, source: actKey(o), since: now, until: now + patience };
+      } else { intention = undefined; needs[o.drive] = round(needs[o.drive] * .55); }
+    }
+  }
+  return { observe, remember };
+}

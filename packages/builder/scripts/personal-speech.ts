@@ -3,15 +3,17 @@ import type { Speech, Topic } from "./personal-choice.ts";
 
 /** Interpret just the words that reached this person. No access to anyone's prompt. */
 export function topicOf(text: string): Topic | undefined {
-  if (/\b(?:borrow|pass|hand|lend|give|bring|help)\b/i.test(text)) return "request";
+  if (/^(?:Morning to you too|Hi there|Hey|Hey, |Give me a second)\b/i.test(text) && !text.includes("?") && !/^Hey there/i.test(text)) return undefined;
+  if (/^I(?:'m (?:off|heading out)| have to go)|need to get going/i.test(text)) return "leaving";
+  if (/^(hi|hey|hello|morning|good morning)\b/i.test(text)) return "hello";
+  if (/^(?:please |could (?:you|I) |can (?:you|I) |would you )?(?:borrow|pass|hand|lend|give|bring|help)\b/i.test(text)) return "request";
+  if (!text.includes("?")) return undefined;
   if (/\b(?:pay|checkout|check out)\b/i.test(text)) return "payment";
   if (/what time|when (?:is|do)/i.test(text)) return "time";
-  if (/available|in stock|where.*(?:milk|bread|eggs)/i.test(text)) return "stock";
-  if (/hungry|breakfast|coffee|mate\b|tea\b|food|eat\b/i.test(text)) return "food";
+  if (/available|in stock|do you have|is there any|where.*(?:milk|bread|eggs)/i.test(text)) return "stock";
+  if (/\b(?:hungry|breakfast|coffee|mate(?!,)|tea|food|eat|eaten)\b/i.test(text)) return "food";
   if (/how (?:is|are|was)|how's|okay\?/i.test(text)) return "wellbeing";
-  if (/^(hi|hey|hello|morning|good morning)\b/i.test(text)) return "hello";
-  if (/running late|need to get going|I'm off/i.test(text)) return "leaving";
-  return text.includes("?") ? "work" : undefined;
+  return "work";
 }
 
 /** A closed wording grammar. Only an observed slot can introduce a factual claim.

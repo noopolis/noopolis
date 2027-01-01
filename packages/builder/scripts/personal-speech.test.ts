@@ -17,3 +17,14 @@ test("retry can recover once, and no known time gives no time", async () => {
   expect((await express({ act: "answer", topic: "time", listener: "a" }, 1, undefined, signal)).line).not.toMatch(/\d/);
   expect(topicOf("Can you pass me the book?")).toBe("request");
 });
+test("openers create a cue and replies never restart the exchange", () => {
+  const cases: Speech[] = [{ act: "greet", topic: "hello", listener: "a" }, { act: "part", topic: "leaving", listener: "a" },
+    { act: "ask", topic: "stock", fact: "milk", listener: "a" }, { act: "ask", topic: "food", listener: "a" },
+    { act: "ask", topic: "wellbeing", listener: "a" }];
+  for (const s of cases) for (const line of wordings(s)) expect(topicOf(line), line).toBe(s.topic);
+  for (const topic of ["hello","time","food","payment","work","thanks","request","wellbeing","leaving","stock"] as const)
+    for (const line of wordings({ act: "answer", listener: "a", topic })) expect(topicOf(line), line).toBeUndefined();
+  expect(topicOf("On the other hand, no.")).toBeUndefined();
+  expect(topicOf("Give me a second.")).toBeUndefined();
+  expect(topicOf("Mate, where are my keys?")).toBe("work");
+});

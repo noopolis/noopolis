@@ -24,7 +24,7 @@ function readLine(reply: string) {
 export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob, signal: AbortSignal) {
   const words: WordAttempt[] = [], allowed = wordings(speech);
   const { run } = job;
-  let due: number | undefined, failure: unknown;
+  let due: number | undefined, failure: unknown, cutoff = false;
   const result = await express(speech, choiceSeed, async (system, prompt, stop) => {
     const seed = structuredActionSeed(job.seed, job.next());
     const body = {
@@ -38,7 +38,7 @@ export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob
     let reply = "";
     try {
       const response = await fetch(run.baseUrl.replace(/\/+$/, "") + "/chat/completions", {
-        method: "POST", signal: stop, headers: { ...run.headers, "content-type": "application/json", ...(run.key && { authorization: "Bearer " + run.key }) },
+        method: "POST", signal: AbortSignal.any([stop, AbortSignal.timeout(15000)]), headers: { ...run.headers, "content-type": "application/json", ...(run.key && { authorization: "Bearer " + run.key }) },
         body: JSON.stringify(body),
       });
       if (!response.ok) throw Error("Wording service failed: " + response.status);
@@ -46,6 +46,7 @@ export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob
         const tick = response.headers.get("x-noopolis-applied-tick");
         if (!tick || !/^\d+$/.test(tick) || (due !== undefined && due !== Number(tick))) throw Error("Missing or inconsistent application time");
         due = Number(tick);
+        cutoff = response.headers.get("x-noopolis-dropped") === "1";
       }
       const data = await response.json() as { choices?: { message?: { content?: unknown } }[] };
       const raw = data.choices?.[0]?.message?.content;
@@ -59,5 +60,5 @@ export async function voiceLine(speech: Speech, choiceSeed: number, job: WordJob
     return line;
   }, signal);
   if (failure) throw failure;
-  return { ...result, words, due };
+  return { ...result, words, due, cutoff };
 }

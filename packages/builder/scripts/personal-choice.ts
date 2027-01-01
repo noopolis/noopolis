@@ -65,7 +65,7 @@ export interface PersonalFacts {
 }
 export interface Reason { fact: string; points: number; share: number }
 export interface Ranked { option: Option; score: number; reasons: Reason[] }
-export const actKey = (o: Option) => [o.verb, ...Object.keys(o.params).sort().map(k => o.params[k]), o.speech?.act, o.speech?.topic].join("/");
+export const actKey = (o: Option) => [o.verb, ...Object.keys(o.params).sort().map(k => o.params[k]), o.speech?.act, o.speech?.topic, o.speech?.fact].join("/");
 const bounded = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Recovery is continuous, independent of how often the person wakes. */
