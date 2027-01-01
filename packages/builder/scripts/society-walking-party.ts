@@ -1,3 +1,4 @@
+import { meetingPlace } from "./society-transit.ts";
 import type { NearbyEncounter, WorldView } from "./society-bodies.ts";
 
 /** The world's clock in seconds that only ever count up: the live clock when known, else tick duration or day/minute. */
@@ -33,7 +34,7 @@ export function staleSpeech(snap: { place?: string | undefined; simSec?: number 
   view: WorldView, near: readonly NearbyEncounter[], id: string) {
   if (!snap || near.some(p => (p.distanceM ?? 0) <= 12 || p.relation === "together")) return undefined;
   if (!snap.place) return "You already walked past.";
-  if (view.where(id).place !== snap.place) return "You already moved on.";
+  if (meetingPlace(view.where(id)) !== snap.place) return "You already moved on.";
   if (view.simTimeSec !== undefined && snap.simSec !== undefined && view.simTimeSec - snap.simSec > 120) return "The moment passed.";
   return undefined;
 }
