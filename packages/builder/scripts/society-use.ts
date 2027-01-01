@@ -157,7 +157,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const tools = prop.action === "use laptop" ? context.laptops
         : prop.prop === "pencils" ? context.drawing : prop.action === "read" ? context.books : [];
       const tool = prop.action === "cut cardboard" ? context.shears : findItem(tools, thingName) ?? tools[0];
-      const stock = prop.action === "cut cardboard" ? context.cardboard[0] : undefined;
+      const supplies = prop.action === "cut cardboard" ? context.cardboard : prop.prop === "pencils" ? context.paper : [];
+      const stock = findItem(supplies, thingName) ?? supplies[0];
       const equipment = { ...(tool && { toolId: tool.id }), ...(stock && { materialId: stock.id }) };
       const work = { ...equipment, agent: agentId, place: place.id, room: world.roomOf(agentId) ?? prop.room, prop: prop.prop, action: prop.action };
       // A paused plate is already served. A failed reservation must not discard paused work.

@@ -92,7 +92,7 @@ export function createWorkProgress(meal?: (agent: string) => number, seed?: stri
     expire(now);
     return [...paused.values()].filter(t => t.agent === agent && t.place === place && t.room === room)
       .map(t => "Paused: " + t.action + " at the " + t.prop + ". "
-        + (t.materialId ? "With the same piece and scissors you can resume the " : "Using it again resumes the ")
+        + (t.materialId ? "With the same " + (t.action === "cut cardboard" ? "piece and scissors" : "paper") + " you can resume the " : "Using it again resumes the ")
         + Math.ceil(t.remainingSec) + "s left.");
   }
   return { begin, pause, served, describe, reset: () => paused.clear() };

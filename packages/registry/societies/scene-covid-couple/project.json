@@ -1074,7 +1074,7 @@
         "items": [
           {
             "id": "alma-book",
-            "kind": "goods",
+            "kind": "tool",
             "label": "drawing book",
             "count": 1
           }
@@ -1650,7 +1650,7 @@
         "items": [
           {
             "id": "bruno-book",
-            "kind": "goods",
+            "kind": "tool",
             "label": "drawing book",
             "count": 1
           }

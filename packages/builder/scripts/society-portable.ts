@@ -1,10 +1,11 @@
-import { cardboardSupply, LAPTOP_LABEL, type Item } from "@noopolis/model";
+import { cardboardSupply, DRAWING_PAPER, LAPTOP_LABEL, type Item } from "@noopolis/model";
 import { withinReach } from "./society-home-rooms.ts";
 import type { AgentState, Left } from "./society-world-types.ts";
 
 const laptop = (item: Item) => item.kind === "tool" && item.count > 0 && LAPTOP_LABEL.test(item.label);
 const drawingTool = (item: Item) => item.kind === "tool" && item.count > 0 && /\b(?:pencils?|crayons?)\b/i.test(item.label);
-const readable = (item: Item) => item.kind === "tool" && item.count > 0 && /\b(?:book|novel|paperback)\b/i.test(item.label);
+const paper = (item: Item) => item.count > 0 && DRAWING_PAPER.test(item.label);
+const readable = (item: Item) => item.kind === "tool" && item.count > 0 && !paper(item) && /\b(?:book|novel|paperback)\b/i.test(item.label);
 const shears = (item: Item) => item.kind === "tool" && item.count > 0 && /\bscissors\b/i.test(item.label);
 const cardboard = (item: Item) => item.kind === "tool" && item.count > 0 && cardboardSupply(item.label);
 const workSurfaces = new Set(["table", "desk", "sewing table"]);
@@ -12,7 +13,7 @@ const workSurfaces = new Set(["table", "desk", "sewing table"]);
 /** Opening stock is recorded once, separate from signage. Personal tools retain their initial owner. */
 export function portableStock(left: readonly Left[], actors: ReadonlyMap<string, AgentState>) {
   const placed = left.flatMap(({ place, spot, openingItem, item }) => openingItem ? [{ id: openingItem, place, spot, item: item.label }] : []);
-  const held = [...actors].flatMap(([owner, state]) => state.items.filter(item => drawingTool(item) || readable(item) || shears(item) || cardboard(item) || laptop(item)).map(item =>
+  const held = [...actors].flatMap(([owner, state]) => state.items.filter(item => drawingTool(item) || readable(item) || shears(item) || cardboard(item) || laptop(item) || (item.kind === "tool" && paper(item))).map(item =>
     ({ id: item.id, owner, item: item.label })));
   return [...placed, ...held];
 }
@@ -28,7 +29,7 @@ export function portableTools(agent: AgentState, left: readonly Left[], place: s
   return {
     laptops, laptopBusy: computers.length > 0 && !laptops.length,
     drawing: zone && zone !== "outside" && zone !== "bathroom" ? atHand.filter(drawingTool) : [],
-    cardboard: free, cuttingBusy: stock.length > 0 && !free.length,
+    paper: atHand.filter(paper), cardboard: free, cuttingBusy: stock.length > 0 && !free.length,
     books: atHand.filter(readable), scissors: !!scissors, shears: scissors,
   };
 }

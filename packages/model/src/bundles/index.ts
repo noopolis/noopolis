@@ -20,5 +20,5 @@ export * from "./package-items.ts";
 export * from "./live-edit.ts";
 export * from "./place-money.ts";
 export { waitDurationSec } from "./wait-duration.ts";
-export { cardboardSupply, EXCLUSIVE_HOME_PROPS, OPEN_ENDED_WORK, LAPTOP_LABEL, requiresBothHands } from "./home-equipment.ts";
+export { cardboardSupply, DRAWING_PAPER, EXCLUSIVE_HOME_PROPS, OPEN_ENDED_WORK, LAPTOP_LABEL, requiresBothHands } from "./home-equipment.ts";
 export { counterNotice, type CounterNotice } from "./counter-notice.ts";

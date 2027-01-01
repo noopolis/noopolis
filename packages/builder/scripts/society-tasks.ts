@@ -12,8 +12,9 @@ export type TaskObserver = (task: HomeTask, status: TaskStatus, reason: string, 
 
 function stillHasTools(world: World, task: HomeTask) {
   const ctx = world.propContext(task.agent);
+  const reach = (id: string | undefined, items: readonly { id: string }[]) => !id || items.some(item => item.id === id);
   return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId && ctx.cardboard.some(c => c.id === task.materialId)
-    : [...ctx.drawing, ...ctx.books, ...ctx.laptops].some(item => item.id === task.toolId);
+    : reach(task.toolId, [...ctx.drawing, ...ctx.books, ...ctx.laptops]) && reach(task.materialId, ctx.paper);
 }
 
 const uses = (task: HomeTask, item: string) => task.toolId === item || task.materialId === item;

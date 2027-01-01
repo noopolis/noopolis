@@ -1,4 +1,4 @@
-import { cardboardSupply, LAPTOP_LABEL } from "../bundles/home-equipment.ts";
+import { cardboardSupply, DRAWING_PAPER, LAPTOP_LABEL } from "../bundles/home-equipment.ts";
 import { householdSurfaceArea } from "../bundles/place-setup.ts";
 import type { BehaviorTrace, PortableItem, TaskEvent, TransferEvent } from "./behavior-types.ts";
 
@@ -59,23 +59,26 @@ export function portableEvidence(trace: BehaviorTrace) {
   }
   const events: Event[] = [...trace.transfers ?? [], ...trace.tasks ?? []].sort((a, b) => a.seq - b.seq);
   const working = new Map<string, Usage>(), materials = new Map<string, Usage>();
-  const declared = [...tracked.values()].some(tool => cardboardSupply(tool.item));
+  const supplyOf = (label: string) => label === "cut cardboard table" ? cardboardSupply
+    : /^(?:draw|sketch) pencils$/.test(label) ? (item: string) => DRAWING_PAPER.test(item) : undefined;
+  const declared = (supply: (item: string) => boolean) => [...tracked.values()].some(tool => supply(tool.item));
   for (const e of events) {
     const { agent, clock, place, kind, t, seq } = e;
     const fail = (summary: string) => errors.push({ clock, agent, place, summary });
     if ("taskId" in e) {
       // The workpiece and the scissors have independent chains of custody.
       // Old records can verify the scissors but not the material being cut.
-      const cuttingNow = e.label === "cut cardboard table", previous = materials.get(e.taskId);
+      const supply = supplyOf(e.label), cuttingNow = supply === cardboardSupply, previous = materials.get(e.taskId);
       if (kind !== "start") materials.delete(e.taskId);
       if (kind === "interrupted") { working.delete(e.taskId); continue; }
-      if (e.materialId || previous || cuttingNow && declared) {
+      const stocked = supply && declared(supply);
+      if (previous || stocked || e.materialId && (cuttingNow || !supply)) {
         checked++;
         const stock = tracked.get(e.materialId ?? "");
-        if (!cuttingNow || !stock || !cardboardSupply(stock.item) || stock.id === e.toolId
+        if (!supply || !stock || !supply(stock.item) || stock.id === e.toolId
           || (kind === "completed" && previous?.tool !== stock.id)) fail("missing or different material for " + e.taskId);
         else if (!inReach(stock, e, true) || previous?.lost) fail("material out of reach for " + e.taskId);
-        else if (kind === "start" && [...materials.values()].some(u => u.tool === stock.id && !u.lost))
+        else if (cuttingNow && kind === "start" && [...materials.values()].some(u => u.tool === stock.id && !u.lost))
           fail("material already in use for " + e.taskId);
         else {
           if (kind === "start") materials.set(e.taskId, { start: e, tool: stock.id, lost: false });

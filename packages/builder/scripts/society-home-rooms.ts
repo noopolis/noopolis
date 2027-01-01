@@ -171,7 +171,7 @@ interface PropContext {
   movingWindow?: boolean;
   onBed?: boolean;
   active?: { prop: string; action: string } | undefined;
-  laptops?: readonly { id: string; label: string }[]; laptopBusy?: boolean; cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+  laptops?: readonly { id: string; label: string }[]; laptopBusy?: boolean; cuttingBusy?: boolean; cardboard?: readonly { id: string }[]; applause?: boolean; marked?: boolean; hasOwn?: boolean; books?: readonly { id: string; label: string }[]; drawing?: readonly { id: string; label: string }[]; paper?: readonly { id: string }[]; occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
@@ -213,6 +213,7 @@ function unavailable(prop: string, action: string, opts?: PropContext) {
   }
   if (action === "read" && opts?.books && !opts.books.length) return "You need a book in your hands or on a nearby work surface.";
   if (action === "read" && opts?.active?.action === "read") return "You are already reading.";
+  if (prop === "pencils" && opts?.paper && !opts.paper.length) return "You need paper or a sketchbook in hand or on a nearby work surface to draw.";
   if (action === "wipe groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to wipe.";
   if (unpacking(action) && !opts?.hasGoods) return "You aren't carrying any groceries to unpack.";
   if (action === "unpack groceries" && opts?.marked && !opts.hasOwn) return "Everything is marked for someone else. To put it all in this kitchen, use unpack all groceries.";

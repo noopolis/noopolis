@@ -142,3 +142,14 @@ it("links sofa reading to a reachable copy and distinguishes an old unobserved b
   expect(check(opening, start).errors[0]?.summary).toContain("different tool");
   expect(TRACE_METRICS["transfer-integrity"](trace(stock, missing))).toMatchObject({ ok: false, violations: 1 });
 });
+
+it("follows the paper under a drawing and accepts older logs that did not name it", () => {
+  const pad = { id: "pad", item: "sketchbook", owner: "b" }, set = { id, item, owner: "a" };
+  const stock = (...items: object[]) => at(0, "portable-stock", { items });
+  const errors = (...events: Record<string, unknown>[]) => auditBehavior(trace(...events)).transfers.portable.errors;
+  const named = { ...draw, materialId: "pad" };
+  expect(errors(stock(set, { ...pad, owner: "a" }), named)).toEqual([]);
+  expect(errors(stock(set), draw)).toEqual([]);
+  expect(errors(stock(set, pad), named)[0]?.summary).toMatch(/material out of reach/);
+  expect(errors(stock(set, { ...pad, owner: "a" }), draw)[0]?.summary).toMatch(/missing or different material/);
+});

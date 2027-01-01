@@ -26,5 +26,8 @@ export function cardboardSupply(label: string): boolean {
   return /^(?:(?:a|an|the|big|large|small|empty|flat|folded|spare|corrugated|brown|old|some|piece of|sheet of) )*cardboard(?: (?:box|sheet|pieces?|scraps?))?$/iu.test(label.trim().replace(/\s+/gu, " "));
 }
 
+/** Something blank to draw on. A newspaper, a novel or a paper bag is not. */
+export const DRAWING_PAPER = /\b(?:(?:drawing|sketch|colou?ring|exercise|note) ?(?:books?|pads?|paper)|(?:sheets?|pieces?|pads?|stack) of (?:\w+ )?paper|(?:plain|blank|printer|scrap|colou?red) paper)$|^paper$/iu;
+
 /** An item label, not a desk, charger or promise of internet access. */
 export const LAPTOP_LABEL = /\blaptop(?: computer)?$/iu;

@@ -13,7 +13,7 @@ function home(masks = false) {
       ? { sewingtable: ["cotton mask", "cotton mask"] } : { fridge: ["Pat's colored pencils"], desk: ["key", "key"] } },
   ] });
   const agents = ["Pat", "Sam"].map((name): AgentMindSpec => ({
-    items: [{ id: name + "-book", label: "book", kind: "tool", count: 1 }],
+    items: [{ id: name + "-book", label: "book", kind: "tool", count: 1 }, { id: name + "-drawing", label: "drawing book", kind: "tool", count: 1 }],
     id: name.toLowerCase(), name, home: place.id, body: "llm", rules: "deterministic", voice: false,
   }));
   const view: WorldView = { places: [place], minute: 480, time: "08:00", tick: 0, simTimeSec: 28800,
@@ -81,6 +81,29 @@ it("moves one set of pencils from the fridge through two pairs of hands to a sha
   expect(pencil?.steps.map(s => s.kind)).toEqual(["take", "hand", "take", "leave-item", "start", "take", "start", "completed"]);
 });
 
+it("draws only with paper in reach, says what is missing, and stops when the paper goes", () => {
+  const { world, act, draw, tasks, advance, evidence } = home();
+  const visible = (id: string) => world.wakeInput(id, { posts: [], messages: 0, reach: [] }).things.join(" ");
+  const pat = world.of("pat");
+  pat.items = pat.items.filter(i => i.label !== "drawing book");
+  pat.spot = "kitchen";
+  expect(act("pat").take({ item: "pencils" })).toContain("You take");
+  expect(visible("pat")).not.toContain("pencils: draw");
+  expect(draw("pat", "pencils")).toBe("You need paper or a sketchbook in hand or on a nearby work surface to draw.");
+  expect(world.record.some(e => e.kind === "used")).toBe(false);
+  for (const who of ["pat", "sam"]) world.of(who).spot = "living room";
+  expect(act("sam").hand({ item: "drawing book", to: "desk" })).toContain("on the desk");
+  expect(visible("pat")).toContain("pencils: draw");
+  expect(draw("pat", "pencils")).toContain("180s");
+  expect(tasks.current("pat")).toMatchObject({ toolId: "placed/flat/0", materialId: "Sam-drawing" });
+  advance(20);
+  expect(act("sam").take({ item: "drawing book" })).toContain("You take");
+  advance(21);
+  expect(world.record.at(-1)).toMatchObject({ kind: "task_end", status: "interrupted", reason: "materials out of reach" });
+  expect(world.workProgress.describe("pat", "flat", "living room", world.seconds()).join(" ")).toContain("With the same paper");
+  expect(evidence().transfers.portable.errors).toEqual([]);
+});
+
 it("preserves distinct physical copies with identical labels", () => {
   const { world, act, evidence } = home();
   for (const id of ["pat", "sam"]) expect(act(id).take({ item: "key" })).toContain("You take");
@@ -134,7 +157,7 @@ it("cannot swap an offered copy for another with the same name", () => {
   pat.items.push(original);
   expect(act("sam").take({ item: "book" })).toContain("You take");
   expect(pat.items.map(i => i.id)).toEqual(["unrelated-book"]);
-  expect(world.of("sam").items.map(i => i.id)).toEqual(["Sam-book", "Pat-book"]);
+  expect(world.of("sam").items.map(i => i.id)).toEqual(["Sam-book", "Sam-drawing", "Pat-book"]);
 });
 
 it.each(["doorway", "sewing table"])("prefers the copy at the taker's own %s over another in the room", spot => {
