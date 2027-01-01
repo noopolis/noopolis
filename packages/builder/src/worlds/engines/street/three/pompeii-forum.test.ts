@@ -8,7 +8,7 @@ import { forumPoint } from "../layout/pompeii-forum-frame.ts";
 import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
 
 test("the far terrain cannot rise through the paved Forum or above a street camera", () => {
-  const map = cityMap("pompeii"), data = buildHorizonDraw(map)!.vertices;
+  const map = cityMap("pompeii"), data = buildHorizonDraw(map)!.vertices.read();
   const h = map.horizon!, [l, r, n, f] = h.bounds, stride = terrainGroundFloats;
   function check(x: number, z: number) {
     const col = Math.floor((x - l) * (h.cols - 1) / (r - l)), row = Math.floor((z - n) * (h.rows - 1) / (f - n));

@@ -5,7 +5,7 @@ import { terrainGroundFloats as FLOATS } from "../../../shared/three/index.ts";
 import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
 
 test("the coarse land round Rome never passes over a street of the city", () => {
-  const map = cityMap("rome"), { vertices } = buildHorizonDraw(map)!, over: string[] = [];
+  const map = cityMap("rome"), vertices = buildHorizonDraw(map)!.vertices.read(), over: string[] = [];
   const cells = new Map<string, number[]>(), CELL = 32, key = (x: number, z: number): string => Math.floor(x / CELL) + "," + Math.floor(z / CELL);
   for (let at = 0; at < vertices.length; at += FLOATS * 3) {
     const xs = [0, 1, 2].map((k) => vertices[at + k * FLOATS]!), zs = [0, 1, 2].map((k) => vertices[at + k * FLOATS + 2]!);

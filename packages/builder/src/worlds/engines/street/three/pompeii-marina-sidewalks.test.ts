@@ -136,7 +136,7 @@ test("raised sidewalk ribbons stay aligned behind Via dell'Abbondanza and Fortun
 
 test("Bay of Naples outer horizon fades into coastal blue mist and terrain sea does not reflect canal brick", () => {
   const horizon = buildHorizonDraw(map)!;
-  const v = horizon.vertices;
+  const v = horizon.vertices.read();
   let farSea = 0;
   for (let i = 0; i < v.length; i += terrainGroundFloats) {
     const x = v[i]!, z = v[i + 2]!, r = v[i + 3]!, g = v[i + 4]!, b = v[i + 5]!;

@@ -166,7 +166,7 @@ export interface TileDraw {
 // Far regional horizon terrain (ten-float terrainGroundLayout) plus optional six-float countryside structures
 // drawn before the city with its own clip reach and perspective-matched horizon camera.
 export interface HorizonDraw {
-  readonly vertices: Vertices;
+  readonly vertices: RemadeVertices;
   readonly structures?: Vertices;
   readonly reach: number;
 }
