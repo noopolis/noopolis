@@ -12,13 +12,6 @@ function pair(a: Point, b: Point) {
   return { a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: distance(a, b), angle: angle(a, b) };
 }
 
-// In a tilted view a vertical screen pixel spans more ground than a horizontal one.
-// Compare the two contact vectors on that plane to recover both yaw and scale.
-function groundVector(p: ReturnType<typeof pair>, tilt: number) {
-  const x = p.b.x - p.a.x, y = (p.b.y - p.a.y) / Math.sin(tilt);
-  return { angle: Math.atan2(y, x), span: Math.hypot(x, y) };
-}
-
 function intent(start: ReturnType<typeof pair>, now: ReturnType<typeof pair>, plan: boolean) {
   const dy = now.y - start.y, dx = now.x - start.x;
   const ay = now.a.y - start.a.y, by = now.b.y - start.b.y;
@@ -65,7 +58,7 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
   let origin: Point | undefined, previous: Point | undefined;
   let start: ReturnType<typeof pair> | undefined, last: typeof start;
   let mode: ReturnType<typeof intent> = null;
-  let firstSample = true;
+  let firstSample = true, turningZoom = false;
   let moved = false, quick = false, suppress = false;
   const history: (Point & { time: number })[] = [];
   let tap: { event: MouseEvent; point: Point; timer: ReturnType<typeof setTimeout>; select?(): void } | undefined;
@@ -105,6 +98,7 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
     start = last = a && b ? pair(a, b) : undefined;
     mode = null;
     firstSample = true;
+    turningZoom = false;
     moved = false;
     history.length = 0;
     if (a && !b) history.push({ ...a, time: stamp });
@@ -138,18 +132,21 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
       if (!mode) return;
       if (mode !== "zoom") actions.orbitStart?.(local(start.x, start.y));
     }
-    if (mode === "turn" && actions.groundTurn && !actions.orbitOnly?.()) {
-      const from = groundVector(last, u.tilt), to = groundVector(now, u.tilt);
-      if (!from.span || !to.span) return;
-      u.yaw += turn(to.angle - from.angle);
-      u.orbitPan.x += now.x - last.x;
-      u.orbitPan.y += now.y - last.y;
-      actions.zoom(u.zoom * (to.span / from.span - 1), local(now.x, now.y));
-    } else if (mode === "zoom") {
+    if (mode === "zoom" || (mode === "turn" && actions.groundTurn && !actions.orbitOnly?.())) {
+      let span = last.span;
+      if (mode === "turn") {
+        u.yaw += turn(now.angle - last.angle);
+        // Ignore small span changes as the two pointer samples arrive separately.
+        // Once the fingers also pinch, zoom only by their screen distance.
+        if (!turningZoom) {
+          turningZoom = !!start.span && !!now.span && Math.abs(Math.log2(now.span / start.span)) >= .1;
+          span = turningZoom ? start.span : now.span;
+        }
+      }
       // Translate first, then scale about the translated point. Both updates precede the draw.
       if (!actions.orbitOnly?.()) pan(now.x - last.x, now.y - last.y);
-      if (last.span && now.span && now.span !== last.span) {
-        actions.zoom(u.zoom * (now.span / last.span - 1), local(now.x, now.y));
+      if (span && now.span && now.span !== span) {
+        actions.zoom(u.zoom * (now.span / span - 1), local(now.x, now.y));
       } else actions.draw();
     } else {
       const dx = mode === "turn" ? turn(now.angle - last.angle) : 0;

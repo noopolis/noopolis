@@ -200,9 +200,9 @@ test("fast touch samples and different frame rates give the same glide at equal 
   assert.ok(Math.abs(sixty - distance(12, 12)) < .001);
 });
 
-test("a clockwise 30 degree twist keeps both ground points under the fingers", () => {
-  const { send, track } = map();
-  const left = track(135, 330), right = track(255, 330);
+test("a clockwise 30 degree twist preserves scale and the ground under the midpoint", () => {
+  const { send, track, ui } = map();
+  const middle = track(195, 330);
   send("pointerdown", 1, 135, 330);
   send("pointerdown", 2, 255, 330);
   for (let i = 1; i <= 10; i++) {
@@ -211,8 +211,9 @@ test("a clockwise 30 degree twist keeps both ground points under the fingers", (
     send("pointermove", 1, 195 - dx, 330 - dy);
     send("pointermove", 2, 195 + dx, 330 + dy);
     if (i >= 3) {
-      left(195 - dx, 330 - dy, 1);
-      right(195 + dx, 330 + dy, 1);
+      middle(195, 330, 1);
+      assert.equal(ui.zoom, 2);
+      assert.ok(Math.abs(ui.yaw - .45 - angle) < .001);
     }
   }
 });
