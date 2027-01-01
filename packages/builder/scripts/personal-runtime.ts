@@ -98,7 +98,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     if (world.sleeping(id) || walkingSecondsLeft(world, id) > 0) return;
     const here = view.where(id), me = world.of(id);
     if (here.moving && !here.riding || (me.said.at(-1)?.untilSec ?? 0) > now || world.speech.inProgress(id).length) return;
-    next ??= now + (memory.pace?.started ? memory.pace.absorbed ? 0 : memory.pace.firstDelay : 2 + hash(key + "/first") % 26);
+    next ??= now + (memory.pace ? memory.pace.absorbed ? 0 : memory.pace.firstDelay : 2 + hash(key + "/first") % 26);
     // Somebody who gets on thinks of their stop at once. The next one can be theirs.
     const boarded = aboard(here.riding) ? here.riding.vehicle : undefined;
     if (boarded && boarded !== vehicle) next = Math.min(next, now + 1 + hash(key + "/" + boarded) % 3);

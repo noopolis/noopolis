@@ -42,3 +42,11 @@ test("an explicit parent title reaches a short request without guessing a name",
   expect(lines.every(s => s.startsWith("Dad,"))).toBe(true);
   expect(lines.map(conversationTopic)).toEqual(["request","request"]);
 });
+test("an excited child and a quieter child make recognizable requests to a parent", () => {
+  const request: Speech = { act:"ask", listener:"p", topic:"request", fact:"pencils",
+    expression:{ item:"pencils", reason:"draw", manner:"young", relation:"parent", shared:true, title:"Mom" } };
+  const quiet = personalLines(request,[]);
+  const eager = personalLines({...request, expression:{...request.expression,eager:true}},[]);
+  expect(quiet.some(s => eager.includes(s))).toBe(false);
+  expect([...quiet,...eager].every(s => s.startsWith("Mom,") && conversationTopic(s) === "request")).toBe(true);
+});

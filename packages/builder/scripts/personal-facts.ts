@@ -82,7 +82,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
   let intention: Intention | undefined, previous: number | undefined, current: Drive | undefined;
   let needs: Needs = { hunger: .1 + .27 * draw("breakfast"), tiredness: .08 + .23 * draw("rest"), company: .22 + .6 * draw("company"), duty: .25 + .55 * p.diligence,
     curiosity: .15 + .63 * p.openness, comfort: .23 + .5 * draw("comfort") };
-  if (pace?.started) {
+  if (pace) {
     needs.hunger = .08 + .52 * pace.appetite;
     needs.comfort = .12 + .68 * pace.washing;
   }
@@ -95,7 +95,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
   const fresh = (map: Map<string, number>, who: string, now: number) => now - (map.get(who) ?? -Infinity) < 1800;
   function observe(world: World, view: WorldView, body: BodyBudget | undefined): PersonalFacts {
     const me = world.of(id), now = world.seconds(), busy = world.activeTasks.has(id);
-    const initial = previous === undefined;
+    const initial = previous === undefined || firstObservation === now && recent.length === 0;
     pace?.update(now,busy);
     if (talk && promised && (!world.nextTo(id,promised.to) || promised.until < now)) promised = undefined;
     const place = world.placeOf(id), room = world.zoneOf(id) ?? me.spot ?? "";
@@ -180,10 +180,10 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     }
     const departing = refusals.open(world, ways).legal.length > 0;
     const wants = (goal: string) => {
-      if (pace?.interests) {
+      if (pace) {
         if (goal === "wash" && (needs.comfort < .38 || pace.seen.has("take shower"))) return false;
         if (goal === "read") return room !== "bathroom" && here.books.some(book => me.items.some(i => i.id === book.id))
-          && (jobs.has(goal) || pace.taste(goal) > -.55);
+          && (jobs.has(goal) || pace.taste(goal) > -.25);
         if (goal === "watch" && pace.taste(goal) < -.8) return false;
       }
       if (goal === "drawing") return drawing;
@@ -254,7 +254,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
         }
         else speak({ act: "decline", listener, topic, source });
       } else {
-        const fact = topic === "work" && talk ? subjectAnswer(question,world,id,destination) : topic === "payment" && world.shopFloor(place)?.baskets.get(id)?.length ? "ready"
+        const fact = topic === "work" && talk ? subjectAnswer(question,world,id,listener,destination) : topic === "payment" && world.shopFloor(place)?.baskets.get(id)?.length ? "ready"
           : topic === "food" && needs.hunger > .4 ? "hungry" : topic === "wellbeing" && needs.tiredness > .55 ? "tired" : undefined;
         speak({ act: "answer", listener, topic, source, ...(fact && { fact }) });
       }
@@ -275,7 +275,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
         speak({ act: "ask", listener, topic: "request", fact: missingTool });
       else if (departing && !recent.some(r => r.goal === "part" && r.ok)) speak({ act: "part", listener, topic: "leaving" });
       else if (!other.greeted && now - lastTalk > 25 && needs.company > .3) speak({ act: "greet", listener, topic: "hello" });
-      else if (kettle === "hot" && room === "kitchen" && now - lastTalk > 25 && !recent.some(r => r.goal === "tell"))
+      else if (!talk && kettle === "hot" && room === "kitchen" && now - lastTalk > 25 && !recent.some(r => r.goal === "tell"))
         speak({ act: "tell", listener, topic: "food", fact: "I made " + p.habit });
       else if (other.greeted && !fresh(asked,listener,now) && (focus
         ? elapsed > 40 + 75 * (1 - p.sociability)

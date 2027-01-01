@@ -80,3 +80,12 @@ test("a direct request can be answered by giving the item before narrating it", 
   expect(choice.chosen.option).toMatchObject({verb:"hand",params:{item:"scissors",to:"@alex"},basis:"request"});
   expect(choice.chosen.option.speech).toBeUndefined();
 });
+test("an expression never observes the listener's hidden tools", () => {
+  const {a,b,w,view} = pair();
+  a.goal = "I need cardboard for the private craft project.";
+  const m = personalMemory(a,"two",true);
+  const first = m.observe(w,view,undefined);
+  w.addItem(b.id,{ id:"s",kind:"tool",label:"scissors",count:1 });
+  expect(m.observe(w,view,undefined)).toEqual(first);
+  expect(first.legal.some(o => o.speech?.expression?.reason==="cut")).toBe(true);
+});

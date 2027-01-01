@@ -10,7 +10,7 @@ const tool = (text: string) => /\bscissors\b/i.test(text) ? "scissors" : /\bpenc
 
 export function conversationTopic(text: string): Topic | undefined {
   if (/^(?:What are you drawing|What.s the drawing of|How.s the book|Any good, that book|What.s cooking|What are you making|Did you find the |Any luck with the |Still going later|Still planning to go)/i.test(text)) return "work";
-  if (tool(text) && /\b(?:Can I have|Can I take|Can I borrow|Could I borrow|Could you pass|Do you still have|Have you got)\b/i.test(text)) return "request";
+  if (tool(text) && /\b(?:Can I have|Can I take|Can I borrow|Could I borrow|Could you pass|Do you still have|Have you got|Do you happen to have)\b/i.test(text)) return "request";
   return topicOf(text);
 }
 
@@ -52,7 +52,7 @@ export function conversation(spec: AgentMindSpec) {
   function expression(world: World, s: Speech, requested?: string): Expression {
     const me = world.of(id), work = world.activeTasks.get(id), now = world.seconds();
     const parent = spec.parents?.find(p => p.id === s.listener);
-    const e: Expression = { shared:true, ...(parent?.title && {title:parent.title === "mother" ? "Mom" : "Dad"}),
+    const e: Expression = { shared:true, ...(/lively|energetic|impulsive/i.test(spec.traits?.join(" ") ?? "") && {eager:true}), ...(parent?.title && {title:parent.title === "mother" ? "Mom" : "Dad"}),
       ...(work && {brief:true}), manner: mannerOf(spec), relation: relationTo(spec, s.listener), recent: [
       ...me.said.slice(-2).map(l => l.text),
       ...me.heard.filter(l => l.band === "clear" && (l.untilSec ?? now) <= now).slice(-2).map(l => l.text),

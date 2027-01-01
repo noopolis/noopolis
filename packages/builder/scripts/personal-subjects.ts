@@ -69,7 +69,7 @@ export function subjects(id: string) {
     for (const line of heard.slice().reverse()) {
       if (/^(?:I've got a trip to .+ planned|I'm planning to go to .+ later)\.$/.test(line.text)) return make("plans",line.line);
       const item = /\b(pencils|scissors)\b/i.exec(line.text)?.[0]?.toLowerCase();
-      if (item && line.text.includes("?") && /borrow|can i have|pass me/i.test(line.text) &&
+      if (item && line.text.includes("?") && /borrow|can i have|pass me|have you got|do you happen to have/i.test(line.text) &&
           !w.of(id).said.some(s => s.addressed === line.speaker && (s.untilSec ?? 0) > (line.untilSec ?? now) && /^here|^sure/i.test(s.text)))
         return make("follow",line.line,item);
     }
@@ -91,7 +91,7 @@ export function subjectLines(s: SubjectEvidence) {
   }
 }
 
-export function subjectAnswer(text: string, w: World, id:string, destination?:string): string | undefined {
+export function subjectAnswer(text: string, w: World, id:string, listener:string, destination?:string): string | undefined {
   const task = w.activeTasks.get(id);
   const item = /^(?:Did you find|Any luck with) the (pencils|scissors)\?$/i.exec(text)?.[1];
   if (item) {
@@ -99,7 +99,10 @@ export function subjectAnswer(text: string, w: World, id:string, destination?:st
     if (held || (item === "pencils" && w.propContext(id).drawing.length)) return "Got them.";
     return "I don't have them on me.";
   }
-  if (/^Still (going later|planning to go)\?/.test(text)) return destination ? "That's the plan." : "I'm not sure.";
+  if (/^Still (going later|planning to go)\?/.test(text)) {
+    const plan = w.of(id).said.slice().reverse().find(s => s.addressed === w.nameOf(listener) && s.text.startsWith("I'm planning to go to "));
+    return destination && plan?.text === "I'm planning to go to " + destination + " later." ? "That's the plan." : "I'm not sure.";
+  }
   if (task && /drawing( of)?\?/.test(text) && /^(draw|sketch)$/.test(task.action)) return "Still working on it.";
   if (task?.action === "cook" && /^(What's cooking|What are you making)\?/.test(text)) return "Just making some food.";
   if (task?.action === "read" && /book\?/.test(text)) return "I'm still reading.";
