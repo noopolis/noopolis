@@ -147,9 +147,10 @@ export class Spots {
   }
 }
 
+/** Eight points round a spot. */
+export const ringRound = ([x, z]: Point2, room: number): Point2[] => Array.from({ length: 8 }, (_, k): Point2 => [x + Math.cos(k * Math.PI / 4) * room, z + Math.sin(k * Math.PI / 4) * room]);
 /** Whether a round spot reaches into a house. */
-export const touchesHouse = (houses: AreaIndex<true>, [x, z]: Point2, room: number): boolean => !!houses.at([x, z])
-  || Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((turn) => houses.at([x + Math.cos(turn) * room, z + Math.sin(turn) * room]));
+export const touchesHouse = (houses: AreaIndex<true>, p: Point2, room: number): boolean => [p, ...ringRound(p, room)].some((q) => houses.at(q));
 
 /** The round spots an object covers, in metres. */
 export function footprintSpots(of: Placed): ObjectSpot[] {
