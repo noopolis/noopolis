@@ -76,6 +76,11 @@ describe("a full house", () => {
     const lit = list.map((o) => ((o as unknown as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } }).material)).filter(({ uniforms }) => uniforms["picture"]);
     expect(lit.length).toBeGreaterThan(3); for (const { uniforms } of lit) expect(uniforms["fewLamps"]?.value, "nobody glows in a dark street").toBe(1);
     expect(crowdFragment(true)).toContain("-.28*fewLamps");
+    // Nothing throws light into the shade of a seat, as the walls of a street do: cloth there is not as light as in the sun.
+    for (const { uniforms } of lit) expect(uniforms["deepShade"]?.value, "the shade of a house").toBe(1);
+    const shade = crowdFragment(true); for (const light of ["sunAmbient*fill", ".30*fill*", ".3-.18*deepShade"]) expect(shade).toContain(light);
+    // Linen does not shine: a fold in the picture of the cloth gets little more sun than the body under it, and skin keeps its own.
+    expect(shade).toContain("N=folded(N,skyWorld,vUv); N=dull(N,flatN,deepShade*(1.-skin));"); expect(shade).toContain("max(body+.08+.5*max(body,0.),0.)"); expect(crowdFragment(false)).not.toContain("dull(");
     // At night they keep the tone of their paint and the knee of the lamps, as the street of an old city does.
     for (const word of ["c=oldNight(c,ink,nightGlow)", "c=oldLampKnee(c,nightGlow)"]) expect(crowdFragment(true)).toContain(word);
     there.fill(0); expect(frame()).toHaveLength(0);
@@ -151,8 +156,12 @@ describe("a full house", () => {
     wait(350 / 6); frame(); expect([read()[0], read()[4]]).toEqual([first + 1, first]); expect(read()[3]).toBeCloseTo(.5);
     wait(400); frame(); expect(within(read()[0]!, clap)).toBe(true); expect(read()[3]).toBe(0);
     does = 0; frame(); wait(350 / 4); frame(); expect([read()[0], read()[4]]).toEqual([first + 3, first + 4]);
+    // Leaning forward joins at the second of them, in the time of two pieces.
+    wait(400); frame(); does = 1; frame(); wait(500); frame(); does = 2; frame(); wait(350 / 6); frame(); expect(read()[0]).toBe(first + 1); expect(within(read()[4]!, data.persons[0]!.clips["lean"]!)).toBe(true); expect(read()[3]).toBeCloseTo(1 - .5 ** 1.3);
+    wait(350 / 4); frame(); expect([read()[0], read()[4]]).toEqual([first + 2, first + 1]); expect(read()[3]).toBeCloseTo(.5);
+    wait(400); frame(); does = 1; frame(); wait(350 * .9); frame(); expect(read()[4]).toBe(first + 1); expect(within(read()[0]!, data.persons[0]!.clips["lean"]!)).toBe(true);
     // To raise the arms from the lap is a change as before.
-    wait(400); frame(); does = 3; frame(); wait(100); frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[0]).toBeLessThan(first);
+    wait(400); frame(); does = 0; frame(); wait(400); frame(); does = 3; frame(); wait(100); frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[0]).toBeLessThan(first);
     crowd.dispose();
   });
   it("tells every size how much too low a step is, and nobody who stands", async () => {

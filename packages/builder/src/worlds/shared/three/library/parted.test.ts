@@ -1,8 +1,8 @@
-// Between the lap and the clap the hands part instead of going through each other.
+// Between a clap and the lap, leaning or rising the hands part instead of going through each other.
 import { beforeAll, describe, expect, it } from "vitest";
 import { Motions, type Shown } from "./figure.ts";
 import { loadPeopleFile } from "./files-node.ts";
-import type { Choice, Figure } from "./frame.ts";
+import type { Act, Choice, Figure } from "./frame.ts";
 import { BONES, FRAMES_ACROSS, MOTION_WIDTH, readNear, readPeople, type LibraryPerson, type PeopleData } from "./pack.ts";
 
 let romans: PeopleData;
@@ -80,11 +80,11 @@ function crosses({ sides }: Arms, at: Float32Array): boolean {
   return inside > .015 * (sides[0]!.hand.length + sides[1]!.hand.length);
 }
 
-/** All steps of a change at sixty a second, from two before it to two after it, as the crowd shows them. */
-function change(person: LibraryPerson, from: "sit" | "clap", start: number): ReturnType<Motions["show"]>[] {
-  const c = { person, carry: "none", size: 1, offset: 0, inks: [1, 1, 1, 1] } as Choice, motions = new Motions(), to = from === "sit" ? "clap" : "sit", copy = (s: Shown): Shown => ({ ...s });
-  const figure = (act: "sit" | "clap"): Figure => ({ id: "a", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: 1, act, stride: 0, room: 0 });
-  return Array.from({ length: Math.round(CHANGE / STEP) + 5 }, (_, i) => { const n = i - 2, { now, before, left } = motions.show(figure(n < 0 ? from : to), c, start + n * STEP, 100 + n * STEP); return { now: copy(now), before: copy(before), left }; });
+/** All steps of a change at sixty a second, from two before it to two after it, as the crowd shows them. Who rises is as far up as the house has them by then. */
+function change(person: LibraryPerson, from: Act, start: number, to: Act = from === "sit" ? "clap" : "sit"): ReturnType<Motions["show"]>[] {
+  const c = { person, carry: "none", size: 1, offset: 0, inks: [1, 1, 1, 1] } as Choice, motions = new Motions(), copy = (s: Shown): Shown => ({ ...s }), up = (act: Act): boolean => act === "up";
+  const figure = (act: Act, n: number): Figure => ({ id: "a", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: 1, act, stride: act !== "rise" ? 0 : to === "rise" ? Math.abs(Number(up(from)) - Math.max(0, n) * STEP / 1.1) : Number(up(to)), room: 0 });
+  return Array.from({ length: Math.round(CHANGE / STEP) + 5 }, (_, i) => { const n = i - 2, { now, before, left } = motions.show(figure(n < 0 ? from : to, n), c, start + n * STEP, 100 + n * STEP); return { now: copy(now), before: copy(before), left }; });
 }
 const direct = (person: LibraryPerson): LibraryPerson => ({ ...person, clips: Object.fromEntries(Object.entries(person.clips).filter(([name]) => name !== "part")) });
 const starts = [0, 1, 2, 3, 4].flatMap((k) => (["sit", "clap"] as const).map((from) => [from, .3 + k * (from === "sit" ? 2.75 : .09)] as const));
@@ -112,5 +112,43 @@ describe("from the lap to the clap and back", () => {
       expect.soft(longest(arms, person), `${person.id}: longest step`).toBeLessThanOrEqual(longest(arms, direct(person)));
     }
     expect(failing(await armsOf(romans.persons[0]!), direct(romans.persons[0]!)), "the straight way").toBeGreaterThan(100);
+  });
+});
+
+/** A clap begins at any of its frames, a slow motion anywhere. */
+const begins = (act: Act): number[] => [0, 1, 2].map((k) => .3 + k * (act === "clap" || act === "up" ? .15 : 2.1));
+/** The steps in which neither pose is near: what is left there are hands on their way. */
+const middle = <T>(steps: T[]): T[] => steps.slice(7, -7);
+
+describe("from a clap to leaning forward or rising, and back", () => {
+  it("starts and ends in the very frames of both, in no larger steps than the straight way, with the clothes of the seat in between", () => {
+    for (const person of romans.persons) for (const other of ["lean", "rise"] as const) for (const [from, to] of [[other, "clap"], ["clap", other]] as const) {
+      const way = change(person, from, .3, to), old = change(direct(person), from, .3, to);
+      for (const i of [0, 1, 2, -2, -1]) { const a = way.at(i)!, b = old.at(i)!; expect(a.left, `${person.id} ${from} ${to} ${i}`).toBe(b.left); expect(a.left ? a.before : a.now).toEqual(b.left ? b.before : b.now); }
+      const sits = way.map(({ now, before, left }) => now.sits! * (1 - left) + before.sits! * left), last = sits.at(-1)!;
+      sits.slice(1).forEach((v, i) => { expect(Math.abs(v - sits[i]!), "never to the standing clothes and back").toBeLessThan(.16); expect(v).toBeGreaterThanOrEqual(Math.min(1, last) - 1e-9); });
+    }
+  });
+  it("keeps the hands out of each other on the way", { timeout: 60_000 }, async () => {
+    for (const [n, person] of romans.persons.entries()) {
+      const arms = await armsOf(person), count = (who: LibraryPerson, from: Act, to: Act): number => begins(from).reduce((sum, start) => sum + middle(change(who, from, start, to)).filter((step) => crosses(arms, held(arms, step))).length, 0);
+      for (const other of ["lean", "rise"] as const) for (const [from, to] of [[other, "clap"], ["clap", other]] as const) {
+        expect.soft(count(person, from, to), `${person.id}: ${from} to ${to}`).toBe(0);
+        if (!n) expect(count(direct(person), from, to), `the straight way: ${from} to ${to}`).toBeGreaterThan(10);
+      }
+    }
+  });
+  it("has no other change of a house in which hands cross that do not in either pose", { timeout: 60_000 }, async () => {
+    const seats = ["sit", "lean", "clap", "raise"] as const, pairs: (readonly [Act, Act])[] = [...seats.flatMap((a) => [...seats, "rise" as const].map((b) => [a, b] as const)), ...seats.map((b) => ["rise", b] as const), ["up", "rise"], ["rise", "up"]];
+    for (const id of ["roman-dress-4", "roman-toga-3", "roman-palla-4", "roman-belted-1", "roman-work-1"]) {
+      const person = romans.persons.find((p) => p.id === id)!, arms = await armsOf(person);
+      for (const [from, to] of pairs) {
+        // Between a clap and leaning only the middle says something: who leans has the hands folded all the time.
+        if (from === to || [from, to].includes("lean") && [from, to].includes("clap")) continue;
+        // The hands meet in some frames of the clap itself, and no way there or back takes that away.
+        const bad = begins(from).reduce((n, start) => { const alone = change(direct(person), from, start, to); return n + change(person, from, start, to).filter((step, i) => crosses(arms, held(arms, step)) && ![0, 1].some((left) => crosses(arms, held(arms, { ...alone[i]!, left })))).length; }, 0);
+        expect.soft(bad, `${id}: ${from} to ${to}`).toBe(0);
+      }
+    }
   });
 });
