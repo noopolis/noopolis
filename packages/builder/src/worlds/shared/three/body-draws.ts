@@ -51,7 +51,8 @@ export class BodyDraws {
   }
 
   // One geometry per shape, in the order shapes first appear, holding that shape's instances.
-  draw(bodies: readonly BodyInstance[]): InstancedBufferGeometry[] {
+  draw(bodies: readonly BodyInstance[], cull = true): InstancedBufferGeometry[] {
+    const visibility = cull ? this.visibility : undefined;
     const groups = new Map<Vertices, BodyInstance[]>();
     for (const body of bodies) {
       const group = groups.get(body.shape);
@@ -59,9 +60,9 @@ export class BodyDraws {
       else groups.set(body.shape, [body]);
     }
     return [...groups].map(([shape, items]) => {
-      const visible = this.visibility?.bodies(items) ?? items.length;
+      const visible = visibility?.bodies(items) ?? items.length;
       const geometry = this.fill(shape, items);
-      this.visibility?.record(geometry, items.length, visible);
+      visibility?.record(geometry, items.length, visible);
       return geometry;
     });
   }

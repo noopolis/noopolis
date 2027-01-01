@@ -91,7 +91,10 @@ test("streetLive passes library-spaced cyclist places to road traffic in Detaile
     } as never;
     const walkers = {
       prepareCrowd: function* () {},
-      prepare: ({ vehicles }: { vehicles: readonly unknown[] }) => ({ robots: [], vehicles, dots: null, drawnWalkers: 0, drawnDots: 0, drawnRobots: 0 }),
+      *prepareSteps({ vehicles }: { vehicles: readonly unknown[] }) {
+        yield;
+        return { robots: [], vehicles, dots: null, drawnWalkers: 0, drawnDots: 0, drawnRobots: 0 };
+      },
     } as never;
     const camera = { w: 800, h: 600, ox: 400, oy: 300, scale: 0.5, right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], anchor: [250, 0, 0], project: () => ({ x: 400, y: 300, depth: 0 }) } as never;
     const runLook = (look: "detailed" | "current" | "pixel") => {

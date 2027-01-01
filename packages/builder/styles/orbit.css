@@ -154,3 +154,5 @@
 }
 [data-persona-speaking] > .mind-voice { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .mind-voice { transition: none; } }
+
+.orbit-space[data-touch-view] .orbit-nodes { visibility: hidden; }

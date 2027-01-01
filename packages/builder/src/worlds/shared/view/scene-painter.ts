@@ -49,7 +49,8 @@ export interface PaintInput {
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
-  paint(input: PaintInput): boolean;
+  moveCamera?(view: SceneCamera): boolean;
+  paint(input: PaintInput, trafficOnly?: boolean): boolean;
   surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
@@ -182,8 +183,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
-      redraw = again;
+    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }, trafficOnly = false) {
+      if (!trafficOnly) redraw = again;
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -212,7 +213,15 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         try { return bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)); }
         finally { if (baseLooks === undefined) delete mesh.looks; else mesh.looks = baseLooks; }
       });
-      const flat = home.prepare(overlay?.flat, fleet, bodies, idleTime(motion, motionTick(motion)) ?? 0, roster, loaded?.data.joints);
+      const moving: BodyBatch[] = [];
+      byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
+      const seconds = idleTime(motion, motionTick(motion)) ?? 0;
+      const crowd = loaded ? { library: loaded, figures: visitors?.figures ?? split?.figures ?? [], seconds } : visitors && { ...visitors, seconds };
+      if (trafficOnly) {
+        renderer.refreshTraffic?.({ view: c, traffic: moving, dots, ...(crowd && { people: crowd }) });
+        return false;
+      }
+      const flat = home.prepare(overlay?.flat, fleet, bodies, seconds, roster, loaded?.data.joints);
       posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
@@ -243,8 +252,6 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
           alpha: 1, bodies: instances(bodies.base?.parts, c),
         };
       }
-      const moving: BodyBatch[] = [];
-      byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
       if (flat && home.outgoing.length) moving.push({
         alpha: 1, bodies: instances(home.outgoing, c), fade: flat.fade.far.value });
       const layers: LayerDraw[] = [];
@@ -290,8 +297,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
-        ...(loaded && { people: { library: loaded, figures: visitors?.figures ?? split?.figures ?? [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
-        ...(visitors && !loaded && { people: { ...visitors, seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
+        ...(crowd && { people: crowd }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       const worn = split && frame.people;
@@ -308,6 +314,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
       return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
     },
+    ...(renderer.moveCamera && { moveCamera: renderer.moveCamera }),
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,

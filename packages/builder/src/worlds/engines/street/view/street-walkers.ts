@@ -8,7 +8,7 @@ import {
 } from "../../../shared/layout/index.ts";
 import { actOf, calmsCrowd, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
-  nearestWalkCorridor, placeVisibleCrowd,
+  nearestWalkCorridor, visibleCrowdSteps,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { showIsOn } from "../layout/rome-show-hours.ts";
@@ -31,7 +31,6 @@ import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { keptWalkers, wideCrowd, type Marked, type WideCrowd } from "./wide-crowd.ts";
 import { hashId, namedRiders, ridersShown, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
-
 interface WalkerCounts {
   readonly dots: DotDraw | null;
   readonly drawnWalkers: number;
@@ -41,12 +40,10 @@ interface WalkerCounts {
   // The crowd too small for bodies, where the library dresses it.
   readonly far?: readonly Figure[] | undefined;
 }
-
 export interface PreparedWalkers extends WalkerCounts {
   readonly robots: readonly TrafficPose[];
   readonly vehicles: readonly TrafficPose[];
 }
-
 export interface DrawnTraffic extends WalkerCounts {
   readonly items: TrafficInstance[];
   // People of a great crowd and their wares: drawn, but not picked, followed or counted one by one.
@@ -54,7 +51,6 @@ export interface DrawnTraffic extends WalkerCounts {
   // Where the library people are worn (scene-painter.ts PaintInput.people).
   readonly people?: { readonly unit: number; readonly far: readonly Figure[] } | undefined;
 }
-
 export interface WalkerFrameInput {
   readonly camera: SceneCamera;
   readonly walkers: readonly StreetPose[];
@@ -77,12 +73,11 @@ export interface WalkerFrameInput {
   readonly looks?: LiveLooks | undefined; // What the crowd of an old city wears gives their dots a colour.
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
-
 export interface StreetWalkers {
   prepareCrowd(): WorkSteps<void>;
   prepare(input: WalkerFrameInput): PreparedWalkers;
+  prepareSteps(input: WalkerFrameInput): WorkSteps<PreparedWalkers>;
 }
-
 const MAX_CROWD_DRAW = 20_000;
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
 const spotPose = new Float64Array(5);
@@ -149,9 +144,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }) {
+    prepare(input) { return finishSteps(this.prepareSteps(input)); },
+    *prepareSteps({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
+      const cached = prior; prior = undefined; // A cancelled placement may already have overwritten the dot buffer.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
       const pixelsAt = (size: number, depth: number): number =>
         eye && Number.isFinite(depth) ? size * scale * eye.focal / Math.max(eye.near, -depth) : size * scale * camera.scale;
@@ -224,6 +221,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const corridorLookup = hasGrouped && city.streetPaths?.walk.edges.length
         ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
         : undefined;
+      yield;
       const formedWalkers = applyGroupFormations(walkers, street, corridorLookup, groundAt);
       const staying = new Map<string, StreetPose>();
       const reserved: { x: number; y?: number; z: number }[] = [], spots = new Set<number>();
@@ -248,6 +246,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }, offCarriageway);
       if (city.bleachers && !crowd?.detail && !colosseumStands(city.mapCity)) bowlSpectators(city.bleachers, camera, !overlay?.amount, minute, (seat, i, sitting) =>
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking"));
+      yield;
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
         const at = pose.at;
@@ -263,6 +262,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           pose.groupSize ?? 1, Boolean(pose.guide), Boolean(pose.child));
       }
 
+      yield;
       const { dotAlpha } = namedLod;
       const { models, mixCars } = vehicleLooks();
       // Crossfade road vehicles (cars, vans, taxis) to far dots when zoomed out, and draw far dots for transit riders.
@@ -323,6 +323,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         }
       }
 
+      yield;
       const openArea = cutawayArea(city, overlay);
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
@@ -333,8 +334,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
-      const cached = prior;
-      prior = undefined;
+
       if (crowd?.detail) {
         const areas = openArea && !outdoorIds.has(openArea.id) ? [...outdoor, openArea] : outdoor;
         const platformRiders = new Set(walkers.filter(walker => walker.platformFlow).map(walker => walker.id));
@@ -362,10 +362,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         } else if (sameCrowdTail(cached, stamp, walkCrowd.travelling, recordedCohortMoving, selectedId, start, total, walkLinks, reserved)) {
           drawnWalkers += cached.count; dotCount += cached.dots; robots.push(...cached.bodies);
         } else {
-          const first = far.length, ways = walkRoom(idx), place = (wide: WideCrowd | null): Marked[] => {
+          const first = far.length, ways = walkRoom(idx), place = function* (wide: WideCrowd | null): WorkSteps<Marked[]> {
             const marked: Marked[] = [];
             beyond = !!wide;
-            placeVisibleCrowd({
+            yield* visibleCrowdSteps({
               index: idx, share: stamp?.share, bounds: wide?.bounds ?? bounds, wallBlocked, room: ways, others: reserved, minute, eye: eye?.eye, view: wide?.edges ?? view,
               crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick: wide?.tick ?? renderTick,
               residentScale: street, openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
@@ -378,13 +378,13 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             beyond = false;
             return marked;
           };
-          const marked = place(wide);
+          const marked = yield* place(wide);
           if (wide && drawnWalkers < MAX_CROWD_DRAW) wide.walkers = !ways?.settled ? undefined : { far: far.slice(first), marked, travelling: walkCrowd.travelling, reserved };
           else if (wide) {
             // The crowd beyond the canvas would take the places of those on it.
             kept = null; crowded = camera.scale;
             far.length = first; robots.length = body; dotCount = start; drawnWalkers = total;
-            place(null);
+            yield* place(null);
           }
           coming = !!ways && !ways.settled;
         }

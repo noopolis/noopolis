@@ -1,3 +1,4 @@
+import { touchView } from "./street-touch-view.ts";
 import type { StreetLive, TrackedPose, TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/layout/index.ts";
@@ -29,11 +30,9 @@ import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
 import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
-import { dragTraffic } from "./street-drag-traffic.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
-
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
   showTraffic?: boolean | undefined;
@@ -47,7 +46,6 @@ export interface PlaybackUi extends DistrictUi {
   cityTourPlaying?: boolean | undefined;
   selected?: string | null | undefined;
 }
-
 // What the street world drives: poses and picking for the live frame, and the paint that follows a camera.
 export interface StreetPlayback {
   walkers(): readonly TrafficInstance[];
@@ -81,7 +79,6 @@ export interface StreetPlayback {
   set(frame: LiveFrame | null | undefined, animate: boolean | undefined, track?: () => boolean | undefined): void;
   dispose(): void;
 }
-
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
 // A train's cars and doors draw separately, but describe one live vehicle to the inspector and captures.
@@ -97,8 +94,7 @@ function trafficEntities(traffic: TrafficInstance[]): readonly (TrafficPose | Tr
 // A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
-  let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false;
-  let frameVersion = 0;
+  let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false, frameVersion = 0;
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
@@ -137,8 +133,14 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
   let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement, hoverAbort = new AbortController();
-  const placeTraffic = dragTraffic(live, space, hoverAbort.signal, queue);
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
+  let stationStands = false;
+  const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
+    const drawn = yield* live.trafficSteps(undefined, view, ui.selected, stationStands, queue);
+    yield;
+    painter.paint({ camera: view, ratio: 1, mesh: city.mesh, traffic: [...drawn.items.filter(item => !item.underground), ...drawn.crowd],
+      dots: drawn.dots, people: drawn.people, lighting: live.lighting, motion: live.motion, selected: ui.selected }, true);
+  });
   const bodyIdOf = (actor: StreetActor | null): string | null => {
     if (!actor || actor.service || actor.driver) return null;
     const body = actor.body;
@@ -163,7 +165,6 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   space?.addEventListener("pointerleave", () => {
     if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
   }, { signal: hoverAbort.signal });
-
   let hiddenCaptureActors: Set<string> | undefined;
   if (new URLSearchParams(location.search).get("capture") === "landing") {
     window.addEventListener("noopolis:capture-traffic", (event) => {
@@ -185,12 +186,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       paint();
     }, { signal: hoverAbort.signal });
   }
-
   function paint(changedCamera = false): void {
     paintWithBodyBudget(() => paintScene(changedCamera), queue);
   }
   function paintScene(changedCamera: boolean): void {
-    if (!camera) return;
+    if (!camera || (city.mapCity && !cut && move(camera))) return;
     city.refresh?.();
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
@@ -198,7 +198,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const landmarkModels = zoomDetail(canvas, camera) < 2 ? [] : [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stoneGlbDraws(cityMap, camera, cut?.id === undefined ? undefined : city.places.get(cut.id)?.building ?? city.buildings.get(cut.id)), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
-    const drawn = placeTraffic(cut, camera, ui.selected, hbfGlbReady, queue);
+    const drawn = live.traffic(cut, camera, ui.selected, stationStands = hbfGlbReady, queue);
     // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
