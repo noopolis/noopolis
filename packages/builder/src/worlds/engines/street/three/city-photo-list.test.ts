@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
-import type { MapTile } from "../../../shared/three/index.ts";
-import { treeAssetsPending } from "../../../shared/three/tree-assets.ts";
+import { treeAssetsPending, type MapTile } from "../../../shared/three/index.ts";
 import { backdropPainter } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { resetStreetTiles } from "../layout/city-street-tiles.ts";
