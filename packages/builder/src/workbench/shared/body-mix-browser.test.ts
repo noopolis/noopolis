@@ -79,7 +79,8 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.id,
     orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, yaw: .6, tilt: .42, zoom: 32 };
   await page.addInitScript(({ key, value }) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, { key: viewKey, value: JSON.stringify(view) });
-  const quality = softwareGl ? "" : "&quality=high";
+  // The detailed look dresses walkers by itself; this test counts the looks the mix brings.
+  const quality = (softwareGl ? "" : "&quality=high") + "&look=current";
   const url = new URL(`../../../dist/offline.html?page=canvas&project=${project.id}${quality}#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   // The opening preview can hand over after a seek. Pause and seek the complete population.
