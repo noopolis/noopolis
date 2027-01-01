@@ -54,9 +54,7 @@ const result = await build({
 });
 const output = result.outputFiles[0];
 if (!output) throw Error("esbuild wrote no browser engine.");
-// The pinned world engine compacts walking groups with one argument per surviving group.
-// Keep its array and order without exceeding the worker stack. Remove when the upstream copy is bounded.
-const source = Buffer.from(output.text.replace(/this\.packets\.push\(\.\.\.(\w+)\)/g, "$1.forEach(packet=>this.packets.push(packet))"));
+const source = Buffer.from(output.text);
 const provenance = packages.map(({ name, version, commit }) => ({ name, version, commit }));
 const moduleFooter = "\nexport const { createSession, playSession, recordSession, sessionInput, recordedTick, referencedWorldFiles } = NoopolisPreview;\n";
 const workerSha256 = createHash("sha256").update(source).digest("hex");
