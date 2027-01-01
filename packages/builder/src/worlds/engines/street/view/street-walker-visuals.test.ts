@@ -47,18 +47,20 @@ it("only simplifies tiny dots in automatic mode on a touch phone", () => {
   vi.stubGlobal("innerWidth", 390);
   vi.stubGlobal("navigator", { maxTouchPoints: 5 });
   try {
-    expect([2, 3, 5, 7, 9].map(crowdShare)).toEqual([.25, .25, .625, 1, 1]);
+    expect([2, 3, 5, 7, 9].map(px => crowdShare(px, "city", "city"))).toEqual([.25, .25, .625, 1, 1]);
+    expect(crowdShare(2, "city", "resident")).toBe(1);
+    expect(crowdShare(2, "city", null)).toBe(.25);
     pinLook("detailed");
-    expect(crowdShare(2)).toBe(1);
+    expect(crowdShare(2, "city")).toBe(1);
     pinLook(null);
     pinQuality("low");
-    expect(crowdShare(2)).toBe(1);
+    expect(crowdShare(2, "city")).toBe(1);
     pinQuality(null);
     vi.stubGlobal("innerWidth", 1440);
-    expect(crowdShare(2)).toBe(1);
+    expect(crowdShare(2, "city")).toBe(1);
     vi.stubGlobal("innerWidth", 390);
     vi.stubGlobal("navigator", { maxTouchPoints: 0 });
-    expect(crowdShare(2)).toBe(1);
+    expect(crowdShare(2, "city")).toBe(1);
   } finally {
     pinLook(null);
     pinQuality(null);

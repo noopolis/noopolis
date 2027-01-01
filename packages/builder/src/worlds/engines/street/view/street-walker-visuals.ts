@@ -131,7 +131,9 @@ export interface WalkerStamp {
 
 // Only the distant, anonymous dots of a map. Add parties as the camera approaches, reaching
 // the full crowd before any of the dots turn into bodies. Never thin a first-person view.
-export function crowdShare(pixels: number): number {
+export function crowdShare(pixels: number, project: string, selected?: string | null): number {
+  // Opening a preset selects the society itself. A specific selection keeps its surroundings intact.
+  if (selected && selected !== project) return 1;
   if (pixels >= 7 || !automaticPhone() || qualityChoice() !== "auto" || !(globalThis.navigator?.maxTouchPoints > 0)) return 1;
   return Math.max(.25, .25 + (pixels - 3) * .75 / 4);
 }
