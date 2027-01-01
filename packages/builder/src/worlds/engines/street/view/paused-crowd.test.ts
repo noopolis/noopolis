@@ -1,6 +1,6 @@
 // A paused city shows everybody: it asks for another picture as long as people of its streets are still to come.
 import assert from "node:assert/strict";
-import { beforeAll, test } from "vitest";
+import { beforeAll, test, vi } from "vitest";
 import { cityHome, type Society } from "@noopolis/model";
 import { romeSociety } from "../../../../simulation/cities/index.ts";
 import { finishSteps } from "../../../core/index.ts";
@@ -33,3 +33,13 @@ test.each([["dots", undefined], ["dressed people", worn]] as const)("a paused ci
   for (let i = 0; i < pictures + 5; i++) ran.prepare(moment(library, 239 + i / (pictures + 5)));
   assert.deepEqual(places(ran.prepare(moment(library))), shown);
 }, 60_000);
+
+test("where each picture takes seconds, all the people are in after a few pictures", (t) => {
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  t.onTestFinished(() => clock.mockRestore());
+  const walkers = fresh();
+  let pictures = 1;
+  while (walkers.prepare(moment(worn)).coming) { now += 3000; assert.ok(++pictures < 12, "too many pictures"); }
+  assert.ok(pictures > 1);
+});
