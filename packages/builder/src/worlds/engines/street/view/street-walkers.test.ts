@@ -8,9 +8,7 @@ import { describe, it, vi } from "vitest";
 import { cityHome, compileProject, validateSociety } from "@noopolis/model";
 import { pinLook, pinnedLook } from "../../../core/index.ts";
 import { amsterdamSociety, romeSociety } from "../../../../simulation/cities/index.ts";
-import {
-  engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput,
-} from "../../../../simulation/live/index.ts";
+import { engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { cityMesh, robotBodyFrame, trafficInstances } from "../../../shared/three/index.ts";
 import { DOT_INSTANCE_FLOATS, eyeCamera, FIGURE_RING, sceneCamera } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
@@ -60,15 +58,14 @@ describe("street walkers LOD and crowd assembly", () => {
   });
 
   it("reuses the same subpixel dots only for the same view and clock", t => {
-    const place = vi.spyOn(placement, "placeVisibleCrowd");
+    const place = vi.spyOn(placement, "visibleCrowdSteps");
     t.onTestFinished(() => place.mockRestore());
     const camera = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: .16, orbitPan: { x: 0, y: 0 } }, 1440, 900);
     const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null };
     settle(input);
     walkers.prepare({ ...input, renderTick: 9 });
     place.mockClear();
-    const first = walkers.prepare(input).dots!;
-    const dots = first.data.slice();
+    const dots = walkers.prepare(input).dots!.data.slice();
     assert.deepEqual(walkers.prepare(input).dots!.data, dots);
     assert.equal(place.mock.calls.length, 1);
     walkers.prepare({ ...input, renderTick: 11 });
@@ -78,15 +75,14 @@ describe("street walkers LOD and crowd assembly", () => {
   });
 
   it("holds the same street crowd below an eye and releases it on movement or a change of square", t => {
-    const lanes = vi.spyOn(placement, "placeVisibleCrowd"), squares = vi.spyOn(plazas, "squareOccupants");
+    const lanes = vi.spyOn(placement, "visibleCrowdSteps"), squares = vi.spyOn(plazas, "squareOccupants");
     t.onTestFinished(() => { lanes.mockRestore(); squares.mockRestore(); });
     const camera = eyeCamera([0, 15, 5], 0, .45, 54, 1440, 900);
     const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 11, overlay: undefined, selectedId: null };
     settle(input);
     walkers.prepare({ ...input, renderTick: 10 });
     lanes.mockClear(); squares.mockClear();
-    const first = walkers.prepare(input), bodies = first.robots.slice(), dots = first.dots?.data.slice();
-    const held = walkers.prepare(input);
+    const first = walkers.prepare(input), bodies = first.robots.slice(), dots = first.dots?.data.slice(), held = walkers.prepare(input);
     assert.deepEqual(held.robots, bodies);
     assert.deepEqual(held.dots?.data, dots);
     assert.equal(held.drawnWalkers, first.drawnWalkers);

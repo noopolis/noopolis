@@ -15,6 +15,7 @@ import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTr
 import { crowdClock } from "./street-walk-pace.ts";
 import { STREETS_BY_HOUR, vehiclesByHour } from "./through-traffic.ts";
 import { streetLive } from "../view/street-live.ts";
+import { vehicleWalkers } from "../view/street-walkers-test-support.ts";
 
 // Two one-way avenues of 1,200 m with a light in the middle of each.
 const nodes: number[] = [], links: number[] = [];
@@ -171,11 +172,7 @@ it("streetLive emits through traffic at the road clock's pace and leaves legacy 
       id: "amsterdam", mapCity: "amsterdam", bounds: [-500, 500, -500, 500], residentScale: RESIDENT_SCALE,
       buildings: new Map(), places: new Map(), paths: [], streetPaths: { stops: {} }, streetRouter: { route: () => [] },
     } as never;
-    const walkers = {
-      prepareCrowd: function* () {},
-      prepare: ({ vehicles }: { vehicles: readonly RoadTrafficPose[] }) => ({ robots: [], vehicles, dots: 0, drawnWalkers: 0, drawnDots: 0, drawnRobots: 0 }),
-    } as never;
-    const live = streetLive(canvas, city, project, (() => ({ at: [0, 0, 0], heading: 0 })) as never, walkers);
+    const live = streetLive(canvas, city, project, (() => ({ at: [0, 0, 0], heading: 0 })) as never, vehicleWalkers);
     const camera = { w: 800, h: 600, ox: 400, oy: 300, scale: 1, right: [1, 0, 0], down: [0, -1, 0], front: [0, -1, 0], anchor: [250, 0, 100], project: () => ({ x: 400, y: 300, depth: 0 }) } as never;
     const traffic = { driveSide: "right" as const, signals: [light("a", 5, 0), light("b", 16, 200)], places: {}, road: { nodes: nodes.join(","), links: links.join(","), signalNodes: { 5: 0, 16: 1 } } };
     const flow = flowAt(0, () => 24);

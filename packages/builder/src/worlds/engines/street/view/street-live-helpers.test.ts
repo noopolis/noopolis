@@ -13,6 +13,7 @@ import { crowdClock } from "../layout/street-walk-pace.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { placeLabel, syncAbsentSeats, unroutedWarning } from "./street-live-helpers.ts";
 import { streetLive } from "./street-live.ts";
+import { vehicleWalkers } from "./street-walkers-test-support.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -89,17 +90,10 @@ test("streetLive passes library-spaced cyclist places to road traffic in Detaile
       id: "amsterdam", mapCity: "amsterdam", bounds: [-500, 500, -500, 500], residentScale: RESIDENT_SCALE, bodyScale: scale,
       buildings: new Map(), places: new Map(), paths: [], streetPaths: { stops: {} }, streetRouter: { route: () => [] },
     } as never;
-    const walkers = {
-      prepareCrowd: function* () {},
-      *prepareSteps({ vehicles }: { vehicles: readonly unknown[] }) {
-        yield;
-        return { robots: [], vehicles, dots: null, drawnWalkers: 0, drawnDots: 0, drawnRobots: 0 };
-      },
-    } as never;
     const camera = { w: 800, h: 600, ox: 400, oy: 300, scale: 0.5, right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], anchor: [250, 0, 0], project: () => ({ x: 400, y: 300, depth: 0 }) } as never;
     const runLook = (look: "detailed" | "current" | "pixel") => {
       pinLook(look);
-      const live = streetLive(canvas, city, project, (() => ({ at: [0, 0, 0], heading: 0 })) as never, walkers);
+      const live = streetLive(canvas, city, project, (() => ({ at: [0, 0, 0], heading: 0 })) as never, vehicleWalkers);
       try {
         let hits = 0;
         const posByFrame: string[] = [];
