@@ -14,7 +14,7 @@ test("a layout adopted from a worker's parts is the one laid out in place, floor
   const project = validateSociety(amsterdamSociety()), other = { ...project, name: project.name + " elsewhere" };
   const inPlace = prepareSession(project), floors = floorsOf(project);
   const parts = structuredClone([...cityMapLayoutParts(project)]);
-  assert.deepEqual(parts.map((part) => Object.keys(part)), [["layout"], ["floors"]]);
+  assert.deepEqual(parts.map((part) => Object.keys(part)), [["design", "layout"], ["design", "floors"]]);
   cityMapLayout(other);
   assert.equal(cityMapLaidOut(project), false);
   for (const part of parts) adoptMapLayoutPart(project, part);
@@ -34,4 +34,21 @@ test("a layout adopted from a worker's parts is the one laid out in place, floor
   adoptMapLayoutPart(project, planned);
   const footprint = cityMapLayout(project).placed.find(({ site }) => site.place.id === id)?.footprint;
   assert.deepEqual(footprint?.frame.levels, plan.levels);
+});
+
+test("a design edited while the worker is at it takes nothing of the older plan: a new home gets its place, and no room is missing", { timeout: 60000 }, () => {
+  const project = validateSociety(amsterdamSociety()), homes = project.teams.filter((team) => team.groupType === "Household"), home = homes[0];
+  assert.ok(home);
+  const live = (id: string) => project.people.filter((person) => person.teamIds.includes(id));
+  const family = homes.find((team) => live(team.id).length > 2), guest = project.people.find((person) => !person.teamIds.includes(home.id));
+  assert.ok(family && guest);
+  const older = structuredClone([...cityMapLayoutParts(project)]);
+  // Edited in place, as the builder does: a home comes with four people, and a family's home keeps one.
+  project.teams.push({ ...home, id: "home-added", name: "Canal house" });
+  project.people.push(...[1, 2, 3, 4].map((n) => ({ ...structuredClone(guest), id: "new-" + n, name: "New " + n, teamIds: ["home-added"] })));
+  for (const person of live(family.id).slice(1)) person.teamIds = person.teamIds.filter((id) => id !== family.id);
+  for (const part of older) adoptMapLayoutPart(project, part);
+  const { placed } = cityMapLayout(project), rooms = (id: string) => placed.find(({ site }) => site.place.id === id)?.footprint?.floors().flat() ?? [];
+  assert.deepEqual(placed.filter(({ footprint }) => footprint?.floors().flat().includes(undefined as never)).map(({ site }) => site.place.id), [], "places with a missing room");
+  assert.equal(new Set(rooms("home-added").flatMap((room) => room.people.map((person) => person.id))).size, 4, "a bed for each who moved in");
 });
