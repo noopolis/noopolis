@@ -6,7 +6,7 @@ import { provideSurvey, releaseSurveyCity, resetSurvey, surveyAt } from "../layo
 import { cityMap } from "../layout/city-map-data.ts";
 import { photoFacadeRestoredEdges, setPhotoFacadesManifest } from "../three/city-photo-state.ts";
 import { cityBackdrop } from "../three/city-backdrop.ts";
-import { releaseCityData } from "./street-opening.ts";
+import { holdCityData, releaseCityData } from "./street-opening.ts";
 
 afterEach(() => {
   pinLook(null);
@@ -38,6 +38,23 @@ test("releaseCityData drops street tiles, photo facades, and survey data for dep
   assert.equal(streetTile("amsterdam", 0, 0), undefined);
   assert.equal(photoFacadeRestoredEdges("amsterdam"), null);
   assert.equal(surveyAt("berlin", 1, 1), undefined);
+});
+
+test("closing one of two views keeps the city the other still draws", () => {
+  pinLook("detailed");
+  const index = { version: 2 as const, unit: 2.4, tileSize: 48, origin: [0, 0] as [number, number], tiles: ["0_0"], sources: [] };
+  provideStreetIndex("amsterdam", index);
+  const closeWorld = holdCityData("amsterdam"), closeFeed = holdCityData("amsterdam");
+  closeFeed();
+  closeFeed();
+  assert.ok(streetIndex("amsterdam"), "the world still draws Amsterdam");
+
+  const closePreview = holdCityData("berlin");
+  assert.ok(streetIndex("amsterdam"), "a second city opens beside it");
+  closePreview();
+  assert.ok(streetIndex("amsterdam"));
+  closeWorld();
+  assert.equal(streetIndex("amsterdam"), undefined, "nobody draws it any more");
 });
 
 test("phone automatic mode keeps overview block tiles plain across roof refinement while desktop refines them", () => {

@@ -1,6 +1,7 @@
 // What the street and building painter tests share: one painter call shape for the three.js scene
 // painter and the software painter, and counters over the WebGL 2 calls three.js makes.
 import { citySoftwarePainter } from "./city-software-painter.ts";
+import { pinLook } from "../../core/index.ts";
 import type { SceneCamera } from "../layout/index.ts";
 import { scenePainter, type DistrictScene, type Overlay, type TrafficItem } from "./scene-painter.ts";
 import type { SceneMesh } from "../three/index.ts";
@@ -23,6 +24,8 @@ export function testPainter(backend: Backend, canvas: HTMLCanvasElement, first: 
     const software: Software = citySoftwarePainter(canvas, first);
     return software;
   }
+  // The software painter knows only the plain look; a page without a choice would draw the detailed one.
+  pinLook("current");
   const painter = scenePainter(canvas);
   let mesh = first;
   return {

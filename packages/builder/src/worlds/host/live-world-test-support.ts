@@ -30,11 +30,13 @@ export const harness = `
 import "../../../styles/main.css";
 import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
+import { pinLook } from "../core/index.ts";
 import { initialView } from "../../workbench/shared/index.ts";
 import {drawIcons} from "@noopolis/ui";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
+pinLook("current"); // the tests know the exact colours of this look
 const trackingCity = () => {
   const design = gridSociety(3, { layout: "metropolis" });
   const driver = design.people[0], rider = design.people.find((p) => p.teamIds[0] === "home-2");

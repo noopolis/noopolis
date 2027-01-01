@@ -2,19 +2,17 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
-import type { MapTile } from "../../../shared/three/index.ts";
+import { treeAssetsPending, type MapTile } from "../../../shared/three/index.ts";
 import { backdropPainter } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
-import { amsterdamFile, drawUntil, streetThingsFirst } from "./city-photo-test-support.ts";
+import { amsterdamFile, drawUntil, streetThingsFirst, tilesStand } from "./city-photo-test-support.ts";
 
 beforeEach(() => pinLook("detailed"));
 afterEach(() => { pinLook(null); vi.unstubAllGlobals(); resetStreetTiles(); });
 
-// The trees wait for their models, which a test has none of: what stays pending once every tile stands. While the trees
-// fade, one more is pending; to stop there would take a tile still to build for the fade.
-const HOUSE_LEVEL = 2, TREES_WAIT = 1;
+const HOUSE_LEVEL = 2;
 
 it("builds the city while the list of its fronts is on its way, and fits the houses beside the fronts once it is there", async () => {
   const list = amsterdamFile("facades/manifest.json");
@@ -26,12 +24,13 @@ it("builds the city while the list of its fronts is on its way, and fits the hou
   const view = { right: [1, 0, 0], down, front, scale, ox: w / 2 - x * scale, oy: h / 2 - z * down[2] * scale, w, h } as const;
   const frame = (on = painter): MapTile[] => on.frame(backdrop, view, true)!.tiles.map((d) => d.tile);
   const homes = (tiles: readonly MapTile[]): MapTile[] => tiles.filter((t) => t.level === HOUSE_LEVEL);
-  const settle = (on = painter, wait = TREES_WAIT): MapTile[] =>
-    drawUntil(() => frame(on), (tiles) => on.stats()!.pending <= wait && homes(tiles).length > 0);
+  const settle = (on = painter, done = tilesStand): MapTile[] => drawUntil(() => frame(on), (tiles) => done(on) && homes(tiles).length > 0);
+  // All that is left to do, beside the models of the trees, is to wait for the list.
+  const onlyTheList = (on = painter): boolean => on.stats()!.pending - Number(treeAssetsPending()) === 1;
 
-  const early = homes(settle(painter, TREES_WAIT + 1));
+  const early = homes(settle(painter, onlyTheList));
   assert.ok(early.some((t) => t.spans?.has(house.index)), "the houses stand without the list");
-  assert.equal(painter.stats()!.pending, TREES_WAIT + 1, "a still waits for the list");
+  assert.ok(!tilesStand(painter), "a still waits for the list");
 
   arrive();
   await vi.waitFor(() => assert.ok(frame().length));

@@ -21,7 +21,9 @@ const GOLDEN: Golden = {
   // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
   // Retaken with the bridge piers hidden and the building drift fixes in the map.
   // Narrow-wall hall clamping in footprint planning shifts zeedijk-press scale/body by 1 ULP while preserving all finishes, floors and typologies.
-  layoutParts: "4b7e8f47cc882ecf",
+  // Stops keep clear of turning trams, car lanes and doors (#216): 33 of 48 moved and 11 shelters without room became
+  // poles. Nothing else in the layout changed.
+  layoutParts: "821388480119a321",
   // Updated after c7cf89fd3 gave small-footprint homes (home-bakker, home-chen, home-osei) their typology finish.
   finishes: "4c41c6fbd62cfebf",
   // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
