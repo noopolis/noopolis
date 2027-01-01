@@ -18,7 +18,9 @@ export function holdTool(hold: ToolHold, centre: Vector3, wrist: Vector3, pole: 
   wrist.lerp(centre.clone().add(offset), hold.weight);
   const sign = hold.name === "pan" ? 1 : -1;
   const along = new Vector3(sign * .079, -.065, .037).applyQuaternion(turn).normalize();
-  pole.lerp(along.negate().add(new Vector3(.04 * sign, .0794, -.28)), hold.weight);
+  // Keep the pan elbow down as the handle rises. Let the chopping forearm follow the blade.
+  const bias = hold.name === "pan" ? -.682 : hold.name === "knife" ? -.324 : .0794;
+  pole.lerp(along.negate().add(new Vector3(hold.name === "spoon" ? -.04 : 0, bias, -.28)), hold.weight);
   // Interpolate the contact in the hand as the fingers open. A straight blend of
   // two rotated offsets would shorten the reach in the middle of the swing.
   const contact = new Vector3(sign * .091, -.083, .058).multiplyScalar(.77)

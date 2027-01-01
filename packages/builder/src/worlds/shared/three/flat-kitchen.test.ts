@@ -55,6 +55,8 @@ function sample(name: "knife" | "spoon" | "pan", t: number, tools: Tools) {
   const palm = distal(10, 74, -61, 35), degrees = 180 / Math.PI;
   return { place, axis, radius, pads: pads.map(p => gap(p, 8)), thumb: gap(thumb, 10), palm: gap(palm, 14),
     opposition: radial(thumb).angleTo(radial(middle)) * degrees,
+    bend: w.clone().sub(e).angleTo(distal(10, 132, -126, 187).sub(w)) * degrees,
+    elbowRise: e.y - s.y,
     wrist: w.clone().sub(e).angleTo(palm.clone().sub(w)) * degrees,
     elbow: s.clone().sub(e).angleTo(w.clone().sub(e)) * degrees,
     sleeve: gap(w.clone().lerp(e, .18), 50), cuff: gap(w, 38), chest: gap(s.clone().lerp(e, .18), 90) };
@@ -68,6 +70,8 @@ for (const name of ["knife", "spoon", "pan"] as const) test(name + " stays insid
       assert.ok(m.pads.every(d => d > -4 && d < 6) && Math.abs(m.thumb) < 6, label);
       assert.ok(m.palm > -4 && m.palm < 10 && m.opposition > 110, label);
       assert.ok(m.sleeve > 0 && m.cuff > 0 && m.chest > 0, label);
+      if (name === "knife") assert.ok(m.bend < 32, label);
+      if (name === "pan") assert.ok(m.elbowRise < -.035, label);
       assert.ok(m.wrist < 50 && m.elbow >= 80 && m.elbow <= 130, label);
     }
   } finally { tools.dispose(); material.dispose(); }
