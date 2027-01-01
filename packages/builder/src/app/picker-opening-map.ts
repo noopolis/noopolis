@@ -1,4 +1,4 @@
-import { openingPortraitZoom } from "@noopolis/model";
+import { openingPortraitZoom } from "@noopolis/model/orbit-camera";
 import { layoutPreviewTones, minimapTones } from "@noopolis/ui";
 
 export interface OpeningMap {
