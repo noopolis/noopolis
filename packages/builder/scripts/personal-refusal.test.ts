@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { personalRuntime } from "./personal-runtime.ts";
 import { mind } from "./society-autonomy-fixture.ts";
-import type { HandoffHost } from "./society-handoff.ts";
 import type { SocietyOptions } from "./society-options.ts";
 import { createTasks } from "./society-tasks.ts";
 import { verbTools, type VerbOptions } from "./society-verbs.ts";
@@ -18,18 +17,19 @@ function flat(ana: Partial<AgentMindSpec>, hooks: Partial<VerbOptions> = {}) {
     ({ id, name: id[0]!.toUpperCase() + id.slice(1), home: place.id, body: "llm", rules: "stochastic", voice: false, ...more });
   const agents = [person("ana", ana), person("ben")];
   const start = 32400;
-  const view: WorldView = { places: [place], minute: start / 60, time: "09:00", tick: 0, simTimeSec: start, simSecondsPerTick: 1,
+  const office = worldPlace({ id: "office", kind: "work", name: "Office" });
+  const view: WorldView = { places: [place, office], minute: start / 60, time: "09:00", tick: 0, simTimeSec: start, simSecondsPerTick: 1,
     where: () => ({ place: place.id, moving: false }) };
-  const world = createWorld({ seed: "small", agents, places: [place], view, wake() {} });
+  const world = createWorld({ seed: "small", agents, places: [place, office], view, wake() {} });
   world.settle(new Map());
   for (const { id } of agents) world.of(id).spot = "kitchen";
   const tasks = createTasks(world);
   const verbs = (spec: AgentMindSpec) => verbTools({ mind, world, networks: [], transport: { send: async () => {}, roomMessages: async () => ({ messages: [] }) },
     phoneRoom: () => "", goPlace() {}, board() {}, leave() {}, acted() {}, said() {}, wake() {},
-    checkHomeAction: tasks.occupied, onHomeAction: task => { tasks.start({ ...task, startedSec: world.seconds() }); }, ...hooks } as VerbOptions & HandoffHost, spec.id);
+    checkHomeAction: tasks.occupied, onHomeAction: (task: Parameters<NonNullable<VerbOptions["onHomeAction"]>>[0]) => { tasks.start({ ...task, startedSec: world.seconds() }); }, ...hooks } as VerbOptions, spec.id);
   const work: Promise<void>[] = [];
   const runtime = personalRuntime({ options: { seed: "small", agents: agents.slice(0, 1), models: {} } as unknown as SocietyOptions, settings: { mode: "plain" }, world, view,
-    needs: () => undefined, model() {}, track: p => { work.push(p); }, verbs, wakeSnap: new Map(), decided: new Map(), acted() {}, legacy: async () => {} });
+    needs: () => undefined, model() {}, track: p => { work.push(p); }, verbs, wakeSnap: new Map(), decided: new Map(), acted() {} });
   async function pass(seconds: number) {
     for (let i = 0; i < seconds; i++) {
       view.tick = (view.tick ?? 0) + 1;
@@ -48,7 +48,7 @@ function flat(ana: Partial<AgentMindSpec>, hooks: Partial<VerbOptions> = {}) {
     const agent = agents.find(a => a.id === id);
     await verbs(agent!).find(t => t.name === verb)!.execute("c", params);
   };
-  return { world, tasks, pass, did, refused, act, agents };
+  return { world, tasks, pass, did, refused, act, agents, runtime };
 }
 
 const made = (m: ReturnType<typeof flat>) => m.did("use").some(e => e.ok && String((e.params as { action?: string }).action).startsWith("make "));
@@ -80,7 +80,7 @@ const drew = (m: ReturnType<typeof flat>) => m.did("use").filter(e => String((e.
 
 test("a drawing without paper is refused once, and starts when paper is there", async () => {
   // Ben takes the book in the same second in which she reaches for it.
-  const m = flat(drawing, { onUse() {}, checkHomeAction: undefined });
+  const m = flat(drawing, { onUse() {}, checkHomeAction: () => undefined });
   const take = (id: string, label: string) => { const me = m.world.of(id); me.items = me.items.filter(i => i.label !== label); };
   const before = m.world.targets;
   m.world.targets = id => { const menu = before(id); take("ana", "drawing book"); return menu; };
@@ -134,4 +134,24 @@ test("whatever the world refuses, no act is tried twice while nothing changes", 
   const acts = m.refused().map(r => r.act.replace(/ for \d+ min/, ""));
   expect(acts.length).toBeGreaterThan(3);
   expect(new Set(acts).size).toBe(acts.length);
+});
+
+test("a trip the city refuses is tried once, and again from another place or after news", async () => {
+  const trips: number[] = [];
+  const m = flat({ goal: "", day: [{ at: 541, to: "office", by: "Bus" }] }, { goPlace() { trips.push(m.world.seconds()); } });
+  // The city answers a moment after she sets out.
+  const pass = async (seconds: number) => {
+    for (let i = 0; i < seconds; i++) {
+      const before = trips.length;
+      await m.pass(1);
+      if (trips.length > before) m.runtime.blocked("ana", "You couldn't reach Office that way.");
+    }
+  };
+  await pass(900);
+  expect(trips).toHaveLength(1);
+  expect(m.did().filter(e => e.ok && e.tick > 90).length).toBeGreaterThan(3);
+  m.world.of("ben").spot = m.world.of("ana").spot;
+  m.world.speak("ben", "Ana, you can reach the office again.", "normal");
+  await pass(300);
+  expect(trips).toHaveLength(2);
 });

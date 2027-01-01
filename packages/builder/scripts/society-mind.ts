@@ -205,7 +205,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     personal || spec.body === "llm" ? null : spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
   const records = lineRecords();
   let beat = 0, stopped = false, paused = false;
-  const travel = travelFeedback(world, view, cognition.onBlocked), { last } = travel;
+  const travel = travelFeedback(world, view, (id, why) => { cognition.onBlocked(id, why); if (local) local.blocked(id, why); }), { last } = travel;
   const state = (note: string, agent?: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note, ...(agent && { agent }) });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
@@ -295,7 +295,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (text && !stopped) post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the dress rule", beat: at, time: view.time });
   };
   const local = personal && personalRuntime({ options, settings: personal, world, view, needs: cognition.needs, model: records.model,
-    track: flight.track, wakeSnap, decided, acted, legacy: think,
+    track: flight.track, wakeSnap, decided, acted,
     verbs: (spec, tape) => makeVerbs(spec, { reply: "", round: 1 }, { personalChoice: tape }) });
   const busy = new Set<string>();
   const tick = (): void => {

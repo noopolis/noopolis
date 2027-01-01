@@ -105,7 +105,7 @@ function runAgents(project: Society): AgentMindSpec[] {
   return project.people.filter(runsInWorld(project)).map((person) => {
     const fixed = isStationary(person), lives = livesAt(project, person), trips = tripsOf(project, person), parts = innerParts(person);
     const home = (fixed ? postOf(project, person)?.id : person.trips?.[0]?.from ?? lives?.id) ?? "";
-    const day = trips.map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
+    const day = trips.map((trip) => ({ at: minuteOf(trip.departure), to: trip.to, by: trip.mode }));
     const atHome = meals.get(lives?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
       id: person.id, name: person.name, role: jobOf(project, person),

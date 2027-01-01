@@ -6,6 +6,7 @@ import { deriveHabitProfile } from "./society-sleep.ts";
 import { deriveCognitiveStyle } from "./society-psyche.ts";
 import { handsFull } from "./society-carrying.ts";
 import { supportedOffers } from "./society-offers.ts";
+import { aboard } from "./society-transit.ts";
 import type { BodyBudget } from "./society-interoception.ts";
 import type { World } from "./society-world.ts";
 import { refusedActs } from "./personal-refusals.ts";
@@ -65,6 +66,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
   const draw = (tag: string) => unit(seed + "/" + profile + "/" + tag);
   const jobs = interests(spec), rates = snapshotNeeds(rhythms(p, draw));
   const refusals = refusedActs(id);
+  let trip: { option: Option; to: string; asked?: boolean } | undefined;
   const recent: PersonalFacts["recent"][number][] = [];
   const greeted = new Map<string, number>(), asked = new Map<string, number>();
   let intention: Intention | undefined, previous: number | undefined, current: Drive | undefined;
@@ -125,7 +127,16 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
     const leg = [...spec.day ?? []].sort((a,b) => a.at-b.at).find(l => l.at >= view.minute - 30 && l.to !== place?.id && !reached.has(l.at));
     const destination = leg && world.places.get(leg.to)?.name;
     const due = leg && destination ? { goal: "visit/" + leg.to, seconds: (leg.at - view.minute) * 60 - now % 60 } : undefined;
-    const departing = !!due && due.seconds <= 0 && !!destination && !!fields["go.to"]?.includes(destination);
+    const ride = view.where(id).riding, ways: Option[] = [];
+    if (trip && place?.id === trip.to) trip = undefined;
+    if (!ride && leg && due && due.seconds <= 0 && destination && fields["go.to"]?.includes(destination)) {
+      const way = (to: string, motive?: string) => ways.push({ verb: "go", params: { to }, goal: due.goal, drive: "duty", finish: true, ...(motive && { motive }) });
+      way(destination);
+      // The lines that stop here and there are public. Somebody who always takes one prefers it.
+      for (const line of world.linesAt(id)) if (view.transit?.lines[leg.to]?.some(l => l.line === line.line))
+        way(line.name, leg.by && line.name.toLowerCase().includes(leg.by.toLowerCase()) ? "my usual way" : undefined);
+    }
+    const departing = refusals.open(world, ways).legal.length > 0;
     const carried = (label: RegExp) => me.items.some(i => label.test(i.label));
     const wants = (goal: string) => {
       if (goal === "drink") return !kettle && p.habit !== "milk";
@@ -139,8 +150,10 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       return goal !== "read" || carried(/book/i);
     };
     const motive = (goal: string) => goal === "pour" || goal === "sip" ? "finish my drink" : jobs.get(goal);
-    if (!busy || departing) {
-      if (departing && due && destination) add({ verb: "go", params: { to: destination }, goal: due.goal, drive: "duty", finish: true });
+    const stop = trip && aboard(ride) && !trip.asked ? world.places.get(trip.to)?.name : undefined;
+    if (trip && stop) add({ ...trip.option, params: { to: stop }, motive: "my stop" });
+    if ((!busy || departing) && (!ride || aboard(ride))) {
+      for (const way of ways) add(way);
       if (!spec.stationary && place?.kind === "home") for (const to of fields["go.to"] ?? []) {
         for (const [goal, drive] of places[to] ?? []) {
           if (!wants(goal) || to === "bathroom" && world.bathroomRefusal(id)) continue;
@@ -200,7 +213,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       busy, departing, rates, waitingReason, options: open.length, ...(refused.length && { refused }), waitingForReply: now < awaiting, inEarshot, ...(intention && { intention }), ...(due && { due }), ...(cue && { cue }), recent, legal: open };
     return JSON.parse(JSON.stringify(facts, (_, v) => typeof v === "number" ? round(v) : v)) as PersonalFacts;
   }
-  function remember(world: World, o: Option, now: number, refusal: string | undefined, active: boolean, patience: number) {
+  function remember(world: World, view: WorldView, o: Option, now: number, refusal: string | undefined, active: boolean, patience: number) {
     const ok = refusal === undefined;
     recent.push({ key: actKey(o), goal: o.goal, at: now, ok });
     if (!ok) { refusals.note(world, o, refusal); if (o.goal === intention?.goal) intention = undefined; return; }
@@ -212,6 +225,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       if (s.act === "ask") { asked.set(s.listener, now); awaiting = now + 15; }
       if (s.act === "offer" && s.fact) promised = { item: s.fact, to: s.listener, until: now + 20 };
     } else if (o.verb !== "wait") {
+      if (o.goal.startsWith("visit/")) trip = trip?.option.goal === o.goal && aboard(view.where(id).riding) ? { ...trip, asked: true } : { option: o, to: o.goal.slice(6) };
       if (o.verb === "hand") promised = undefined;
       if (o.goal === "budget") inspected = true;
       if (o.verb === "use" && o.goal === "drink") kettle = "hot";
@@ -223,5 +237,10 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       } else { intention = undefined; needs[o.drive] = round(needs[o.drive] * .55); }
     }
   }
-  return { observe, remember };
+  /** The city answers a trip a moment later. A trip that cannot start is refused like any other act. */
+  function blocked(world: World, why: string) {
+    if (trip && !trip.asked) refusals.note(world, trip.option, why);
+    trip = undefined;
+  }
+  return { observe, remember, blocked };
 }
