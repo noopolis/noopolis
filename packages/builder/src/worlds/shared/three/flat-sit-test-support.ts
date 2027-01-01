@@ -112,7 +112,10 @@ export const armTurns = (who: Sitter, side: 1 | -1): { shoulder: number; wrist: 
     elbow: now.elbow.clone().sub(now.shoulder).angleTo(now.wrist.clone().sub(now.elbow)) * degrees };
 };
 
-export const clothesOf = async (tall: boolean): Promise<NearBody> => readNear((await loadHeadFile(tall ? "jumper-beige-home" : "jumper-white-home"))!);
+export const clothesOf = async (tall: boolean, phone = false): Promise<NearBody> => {
+  const name = tall ? "jumper-beige-home" : "jumper-white-home";
+  return readNear((await loadHeadFile(phone ? name + "-small" : name))!);
+};
 
 /** Every corner of a body, where the four bones that hold it put it now (as the drawing does), and the bone that holds it most. */
 export function skinned(body: NearBody, sitter: Pick<Sitter, "point">): { places: Float32Array; bones: Uint8Array } {

@@ -24,13 +24,13 @@ export function rotation(p: Placement): Quaternion {
   return new Quaternion().setFromEuler(new Euler(p.tilt, p.yaw, p.roll, "XZY"));
 }
 
-export function cooking(seconds: number): Hands {
+export function cooking(seconds: number, taller = true): Hands {
   const t = seconds % 28;
   const change = pulse(t, 6, 8, 26, 28);
   const lift = pulse(t, 17, 18.6, 23.8, 25.8), pour = pulse(t, 19, 20.5, 22.8, 24);
   const board: Triple = [-.59, 0, .158], plate: Triple = [-.36, 0, .14];
   const pan: Placement = { name: "pan", at: [-.14 - .067 * lift, .004 + .16 * lift, .13 - .0134 * lift],
-    yaw: -.78 + .107 * lift, roll: .52 * pour };
+    yaw: taller ? -.78 + .107 * lift : -.78 + .118 * lift, roll: .52 * pour };
   const handle = new Vector3(0, .056, .186).applyQuaternion(rotation(pan)).add(new Vector3(...pan.at)).toArray();
   const dip = .021 * (1 + Math.sin(t * Math.PI * 3)) * (1 - smooth(5.5, 6, t) + smooth(27.5, 28, t));
   const knife: Placement = { name: "knife", at: [-.564, .051 + dip, .243] };
@@ -44,14 +44,20 @@ export function cooking(seconds: number): Hands {
     pan.at[2] + .046 + radius * Math.cos(t * 3.6) + .0019 * lift] };
   const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate }, pan, knife, spoon];
   if (t >= 21 && t < 27) tools.push({ name: "serving", at: [-.36, .016, .14] });
-  const right: Triple = change === 1 ? [...spoon.at] : move(knife.at, spoon.at, change), left = move([-.65, .071, .1865], handle, change);
+  const carrot: Triple = [board[0] - .037, board[1] + .034, board[2]];
+  const right: Triple = change === 1 ? [...spoon.at] : move(knife.at, spoon.at, change), left = move(carrot, handle, change);
   const arc = change === 1 ? 0 : .11 * Math.sin(change * Math.PI);
   right[1] += arc; left[1] += arc;
-  const panGrip = { name: "pan", turn: rotation(pan), weight: smooth(.7, 1, change) } as const;
+  const support: ToolHold = change < .5
+    ? { name: "carrot", turn: new Quaternion(), weight: 1 - smooth(0, .3, change) }
+    : { name: "pan", turn: rotation(pan), weight: smooth(.7, 1, change) };
   const tool = change < .5 ? knife : spoon;
   const other = { name: change < .5 ? "knife" : "spoon", turn: rotation(tool), weight: smooth(.24, .5, Math.abs(.5 - change)) } as const;
+  const at: Triple = taller
+    ? [-.6004 + .3334 * change - .135 * lift, 0, .5703 - .0453 * change + .049 * lift]
+    : [-.622 + .407 * change - .091 * lift, 0, .58 - .042 * change + .041 * lift];
   return { act: change < .5 ? "cut" : pour > .45 ? "serve" : lift > .06 ? "lift" : "stir",
-    at: [-.6004 + .3334 * change - .135 * lift, 0, .5703 - .0453 * change + .049 * lift], left, right, tools, holds: [panGrip, other] };
+    at, left, right, tools, holds: [support, other] };
 }
 
 export function dishCentre(seconds: number): Triple {
