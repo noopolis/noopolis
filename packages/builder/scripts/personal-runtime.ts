@@ -23,7 +23,7 @@ interface Hooks {
   needs: (id: string) => BodyBudget | undefined;
   model: (row: Record<string, unknown>) => void;
   track: (work: Promise<void>) => void;
-  verbs: (agent: AgentMindSpec, tape: Record<string, unknown>) => AgentTool[];
+  verbs: (agent: AgentMindSpec, tape: Record<string, unknown>, session?: Option["session"]) => AgentTool[];
   wakeSnap: Map<string, { place?: string | undefined; simSec?: number | undefined }>;
   decided: Map<string, BodyAction>;
   acted: (spec: AgentMindSpec, action: BodyAction, at: number) => void;
@@ -57,7 +57,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const lines = speech ? wordings(speech) : [];
     const line = reply?.line ?? lines[hash(seed + "/plain") % lines.length];
     const tape = { ...p.tape, appliedTick: tick(), route: reply?.route ?? (speech ? "plain" : "local"), ...(reply && { words: reply.words }) };
-    const tool = hooks.verbs(spec, tape).find(t => t.name === o.verb);
+    const tool = hooks.verbs(spec, tape, o.session).find(t => t.name === o.verb);
     if (!tool) throw Error("No verb for " + o.verb);
     const start = world.record.length;
     decided.delete(id);
@@ -98,7 +98,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     if (world.sleeping(id) || walkingSecondsLeft(world, id) > 0) return;
     const here = view.where(id), me = world.of(id);
     if (here.moving && !here.riding || (me.said.at(-1)?.untilSec ?? 0) > now || world.speech.inProgress(id).length) return;
-    next ??= now + 2 + hash(key + "/first") % 26;
+    next ??= now + (memory.pace?.started ? memory.pace.absorbed ? 0 : memory.pace.firstDelay : 2 + hash(key + "/first") % 26);
     // Somebody who gets on thinks of their stop at once. The next one can be theirs.
     const boarded = aboard(here.riding) ? here.riding.vehicle : undefined;
     if (boarded && boarded !== vehicle) next = Math.min(next, now + 1 + hash(key + "/" + boarded) % 3);
@@ -107,7 +107,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const offered = !workNow && world.offers.some(o => o.to === id && world.nextTo(id, o.from) && (!focus || !handsFull(me, o.item)));
     const addressed = heard.find(l => l.called && !l.toward && l.band === "clear" && (memory.talk ? conversationTopic : topicOf)(l.text));
     if (focus && addressed && now - (addressed.untilSec ?? 0) < focus.delay(addressed, workNow)) return;
-    const called = offered || !!addressed;
+    const called = offered || !!addressed || !!focus && heard.some(l => l.called && !l.toward && l.band === "clear" && l.speaker && memory.expects(world, l.speaker, now));
     const atPost = !here.riding && !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
     const onTime = spec.day?.some(l => l.at === view.minute && l.to !== here.place);
     const working = world.activeTasks.has(id);
@@ -120,14 +120,18 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const input = memory.observe(world, view, hooks.needs(id));
     const { chosen, version } = personalChoice(input, seed, settings);
     const { legal, ...facts } = input, { option, reasons } = chosen, speech = option.speech;
-    if (thought && !called && option.verb === "wait") return;
+    if (focus && option.verb === "wait" && (working || input.waitingForReply)) {
+      next = now + (working ? 5 : 2);
+      return;
+    }
     turn++;
     const tape = { version, seed, goal: option.goal, legalDigest: legalDigest(legal), facts, reasons, askedTick, beat: at,
+      ...(option.session && { session: option.session }),
       ...(speech?.expression && { expression: speech.expression }),
       ...(speech && { speechAct: speech.act, listener: speech.listener, topic: speech.topic, ...(speech.fact && { fact: speech.fact }) }) };
     const proposal = { option, tape, seed, place: meetingPlace(here) };
     logWake(world, id, at, "Personal choice", heard.filter(l => l.read), view);
-    if (!speech || settings.mode === "plain" || run?.source !== "endpoint") {
+    if (!speech || settings.mode === "plain" || run?.source !== "endpoint" || focus && wordings(speech).length === 1) {
       dispatch(proposal, at);
       return;
     }

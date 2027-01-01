@@ -126,7 +126,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     event => { if (!stopped) post(event); });
   const sawText: TextObserver = (from, to, text) => { cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); cognition.onPhone(to, text); };
   const makeVerbs = (spec: AgentMindSpec, step: { context?: Parameters<StreamFn>[1]; reply: string; round: number },
-    extra: Pick<import("./society-verbs.ts").VerbOptions, "pace" | "personalChoice">) => verbTools({
+    extra: Pick<import("./society-verbs.ts").VerbOptions, "pace" | "personalChoice" | "sessionLength">) => verbTools({
       ...extra, mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
       followTarget: (id, guest) => companions.followTarget(id, guest),
@@ -296,7 +296,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   };
   const local = personal && personalRuntime({ options, settings: personal, world, view, needs: cognition.needs, model: records.model,
     track: flight.track, wakeSnap, decided, acted,
-    verbs: (spec, tape) => makeVerbs(spec, { reply: "", round: 1 }, { personalChoice: tape }) });
+    verbs: (spec, tape, sessionLength) => makeVerbs(spec, { reply: "", round: 1 }, { personalChoice: tape, ...(sessionLength && { sessionLength }) }) });
   const busy = new Set<string>();
   const tick = (): void => {
     if (stopped || paused || !observed) return;

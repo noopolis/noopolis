@@ -70,3 +70,13 @@ test("an absent tool permits uncertainty, never a claim about a nearby person's 
   expect(answer?.expression).toMatchObject({ reason:"missing", item:"pencils" });
   expect(wordings(answer!).every(s => /don't have|haven't got/.test(s))).toBe(true);
 });
+test("a direct request can be answered by giving the item before narrating it", () => {
+  const { a,b,w,view,hear } = pair();
+  const memory = personalMemory(b,"two",true);
+  w.addItem(b.id,{ id:"s",kind:"tool",label:"scissors",count:1 });
+  hear(a.id,b.id,"Can I borrow some scissors to cut some cardboard?");
+  const facts = memory.observe(w,view,undefined);
+  const choice = personalChoice(facts,4,{ mode:"plain", expression:"personal" });
+  expect(choice.chosen.option).toMatchObject({verb:"hand",params:{item:"scissors",to:"@alex"},basis:"request"});
+  expect(choice.chosen.option.speech).toBeUndefined();
+});

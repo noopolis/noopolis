@@ -76,7 +76,7 @@ test.each(["sees", "hears"])("an empty shelf is tried once, until the person %s 
 });
 
 const drawing: Partial<AgentMindSpec> = { goal: "Finish the balcony drawing.", age: 30, items: [tool("colored pencils"), tool("drawing book")] };
-const drew = (m: ReturnType<typeof flat>) => m.did("use").filter(e => String((e.params as { action?: string }).action).startsWith("draw"));
+const drew = (m: ReturnType<typeof flat>) => m.did("use").filter(e => /^(draw|sketch)\b/.test(String((e.params as { action?: string }).action)));
 
 test("a drawing without paper is refused once, and starts when paper is there", async () => {
   // Ben takes the book in the same second in which she reaches for it.
@@ -85,13 +85,14 @@ test("a drawing without paper is refused once, and starts when paper is there", 
   const before = m.world.targets;
   m.world.targets = id => { const menu = before(id); take("ana", "drawing book"); return menu; };
   await m.pass(600);
-  expect(m.refused().filter(r => r.act.includes("draw"))).toMatchObject([{ why: expect.stringContaining("paper") as string }]);
+  expect(m.refused().filter(r => /draw|sketch/.test(r.act))).toMatchObject([{ why: expect.stringContaining("paper") as string }]);
   expect(m.did().filter(e => e.ok).length).toBeGreaterThan(3);
   m.world.targets = before;
   m.world.addItem("ana", tool("sketchbook"));
   await m.pass(900);
   expect(drew(m).filter(e => e.ok).length).toBeGreaterThan(0);
-  expect(m.refused().filter(r => r.act.includes("draw"))).toHaveLength(1);
+  expect(m.world.record.some(e => e.kind === "used" && e.materialId === "sketchbook" && e.toolId === "colored pencils")).toBe(true);
+  expect(m.refused().filter(r => /draw|sketch/.test(r.act))).toHaveLength(1);
 });
 
 test("full hands leave an offered thing with its owner, and take it once a hand is free", async () => {

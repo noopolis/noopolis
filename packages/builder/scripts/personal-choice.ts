@@ -25,6 +25,7 @@ export interface Speech {
   source?: string;
 }
 export interface Option {
+  session?: import("./personal-pace.ts").SessionLength;
   verb: Verb;
   params: Record<string, string>;
   goal: string;
@@ -123,15 +124,19 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     if (o.verb === "go" && !o.finish && !intent && o.goal !== p.habit) add("effort", -.55);
     if (due && o.goal === due.goal && !s) add("time to leave", imminent || f.departing ? 14 : due.seconds <= 90 ? 5 : -8);
     if (due && o.requiresSec && due.seconds < o.requiresSec) add("not enough time", -6);
-    if (o.basis) add(o.basis, o.basis === "request" ? 11 : 6);
+    if (o.basis && !s?.expression) add(o.basis, o.basis === "request" ? 11 : 6);
     if (o.verb === "hand" && !o.basis) add("no reason to give", -30);
     if (recent && age - recent.at < 420) add("recent repetition", -(settings.boredom ?? 4) * Math.max(.4, 1 - (age - recent.at) / 480) * repeats.length);
     if (same.length && !intent && !s && !o.motive) add("already done", -2.6);
+  }
+  if (o.verb === "hand" && o.basis === "request" && o.target === f.cue?.speaker && o.target) {
+    add("give what was just requested", 8);
   }
   if (s) {
     const person = f.inEarshot.find(x => x.id === s.listener);
     if (!person) add("out of reach", -40);
     else {
+      if (s.expression?.subject) add("shared experience", 1.8);
       if (s.expression?.reason === "received") add("thank the giver", 7);
       add("relationship", person.warmth * 1.4);
       add("sociability", p.sociability * 1.5);

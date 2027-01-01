@@ -19,6 +19,7 @@ import type { World, WorldPlace } from "./society-world.ts";
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
 export interface UseHooks {
+  sessionLength?: import("./personal-pace.ts").SessionLength;
   interruptTask?: (agent: string, reason: string) => void;
   onHomeAction?: (task: Omit<HomeTask, "startedSec">) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
@@ -168,10 +169,12 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const food = timed && !world.workProgress.served(work, world.seconds(), prop.selected)
         && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId);
       if (typeof food === "string") return food;
-      const period = timed ? world.workProgress.begin(work, world.seconds(), prop.durationSec, prop.selected) : undefined;
+      const session = !prop.selected && hooks?.sessionLength?.action === prop.action ? hooks.sessionLength : undefined;
+      const period = timed ? world.workProgress.begin(work, world.seconds(), session?.durationSec ?? prop.durationSec, prop.selected) : undefined;
+      const elapsedSec = period?.timing === "default" && session?.elapsedSec;
       world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room !== prop.room && { zone: prop.room }),
-        ...(food && { ingredient: food.ingredient }), ...equipment, ...(period ? { ...period, taskId } : { instant: true }) });
-      acted(agentId, prop.verbText);
+        ...(food && { ingredient: food.ingredient }), ...(elapsedSec && { elapsedSec }), ...equipment, ...(period ? { ...period, taskId } : { instant: true }) });
+      acted(agentId, elapsedSec ? "continues to " + prop.action : prop.verbText);
       if (!timed) world.homeProps.finishOpening(place.id, prop.prop, prop.action);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
       // Only a bed action changes whether a bedroom occupant is resting there.
@@ -180,7 +183,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       if (period) hooks?.onHomeAction?.({ ...work, room: prop.room, taskId, durationSec: period.durationSec,
         ...(period.resumedFrom && { resumedFrom: period.resumedFrom }), ...(period.portionSec && { portionSec: period.portionSec }) });
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
-      if (period) return `You start to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
+      if (period) return `You ${elapsedSec ? "continue" : "start"} to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
       if (prop.action === "unpack groceries" && context.marked) return "You unpack the unmarked groceries and your own, keeping the other packages separate.";
       if (prop.action === "unpack groceries" || prop.action === "unpack all groceries") return "You unpack your groceries into the kitchen.";
       if (prop.sleep) return hooks?.onSleep?.(agentId, prop.sleep === "nap") ?? "You get into bed and fall asleep.";

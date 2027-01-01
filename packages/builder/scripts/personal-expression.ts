@@ -1,3 +1,4 @@
+import { subjectLines, type SubjectEvidence } from "./personal-subjects.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
 import type { Speech } from "./personal-choice.ts";
 
@@ -12,6 +13,10 @@ export interface Expression {
   manner?: Manner;
   relation?: Relation;
   recent?: readonly string[];
+  subject?: SubjectEvidence;
+  title?: "Mom" | "Dad";
+  brief?: boolean;
+  shared?: boolean;
 }
 export interface ContactEvidence { id: string; evidence?: Expression["evidence"] }
 
@@ -44,9 +49,18 @@ export function personalNews(reason: "received" | "made" | "scheduled" | "tired"
 }
 
 function grounded(s: Speech, e: Expression) {
+  if (e.subject) return subjectLines(e.subject);
+  if (e.shared && s.act === "answer" && s.topic === "work" && s.fact) return [s.fact];
   const item = e.item, warm = e.manner === "warm", young = e.manner === "young", direct = e.manner === "direct";
   const familiar = e.relation === "partner" || e.relation === "child" || e.relation === "parent";
   if (item && s.act === "ask" && s.topic === "request") {
+    if (e.shared && !e.evidence) {
+      const title = e.title ? e.title + ", " : "";
+      const need = e.reason === "draw" ? "draw" : "cut some cardboard";
+      const ask = e.title ? "can" : "Can";
+      return [title + ask + " I borrow some " + item + " to " + need + "?",
+        title + (e.title ? "have" : "Have") + " you got " + item + "? " + (young ? "I want to " : "I need to ") + need + "."];
+    }
     const why = e.reason === "draw" ? (young ? "I want to draw." : "I need them for my drawing.")
       : e.reason === "cut" ? "I need to cut some cardboard." : "";
     const question = e.evidence === "gave" ? "Do you still have the " + item + "?"
@@ -57,6 +71,10 @@ function grounded(s: Speech, e: Expression) {
     return [question + " " + why, first + " " + question].map(line => line.trim());
   }
   if (s.act === "decline") {
+    if (e.shared && e.reason === "missing") return e.brief || direct ? ["Not on me."] : ["I haven't got any.", "I don't have them, sorry."];
+    if (e.shared && young && e.reason === "drawing") return ["I'm using them!"];
+    if (e.shared && e.reason === "seenKitchen") return ["Try the kitchen. I saw them there."];
+    if (e.shared && e.reason === "busy") return ["Hands full."];
     if (e.reason === "seenKitchen" && item) return ["I saw the " + item + " in the kitchen.", "Last I saw the " + item + ", they were in the kitchen."];
     if (e.reason === "drawing") return young ? ["I'm drawing with them!", "But I'm still drawing with them."] : ["I'm still drawing with them.", "I'm using them for my drawing."];
     if (e.reason === "cutting") return ["I'm cutting cardboard with them.", "I still need them for the cardboard."];
@@ -67,9 +85,13 @@ function grounded(s: Speech, e: Expression) {
     if (e.reason === "busy") return ["My hands are full.", "I've got my hands full."];
   }
   if (s.act === "offer" && item && e.reason === "requested") {
+    if (e.shared) return ["Here."];
     return warm ? ["Of course. Here are the " + item + ".", "Here you go. The " + item + "."]
       : ["Here, take the " + item + ".", "Sure, here's what you asked for."];
   }
+  if (e.shared && e.reason === "received") return ["Thanks."];
+  if (e.shared && e.reason === "made" && item) return [item[0]!.toUpperCase() + item.slice(1) + " is ready."];
+  if (e.shared && e.reason === "scheduled" && item) return ["I'm planning to go to " + item + " later."];
   if (e.reason === "received" && item && s.topic === "thanks")
     return ["Thanks for the " + item + ".", "Thank you for the " + item + "."];
   if (e.reason === "made" && item && s.act === "tell") return ["I made " + item + ".", "I've made some " + item + "."];
@@ -77,11 +99,15 @@ function grounded(s: Speech, e: Expression) {
     return ["I've got a trip to " + item + " planned.", "I'm planning to go to " + item + " later."];
   if (e.reason === "tired" && s.act === "tell") return ["I'm feeling tired.", "I'm tired today."];
   if (s.act === "greet" && e.manner) {
+    if (e.title) return ["Morning, " + e.title + "."];
+    if (e.shared && warm && familiar) return ["Morning!", "Hey."];
     if (warm && familiar) return ["Morning, love.", "Good morning, love."];
     if (young) return ["Hi!", "Morning!"];
     return direct ? ["Morning.", "Hello."] : ["Hey there.", "Good morning."];
   }
   if (s.act === "answer" && s.topic === "hello" && e.manner) {
+    if (e.title) return ["Hi, " + e.title + "."];
+    if (e.shared && warm && familiar) return ["Morning!", "Hey."];
     if (young) return ["Morning!", "Hi!"];
     if (warm && familiar) return ["Morning to you too.", "Morning, love."];
     return direct ? ["Morning to you too.", "Hi there."] : ["Hey.", "Morning to you too."];

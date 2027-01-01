@@ -35,3 +35,10 @@ test("a lender is a lead only for a new question, and my recent words affect the
   expect(lines.map(conversationTopic)).toEqual(["request","request"]);
   expect(personalLines({...s,expression:{...s.expression,recent:[lines[0]!]}},[])).toEqual(lines.slice(1));
 });
+test("an explicit parent title reaches a short request without guessing a name", () => {
+  const request: Speech = { act:"ask", listener:"a", topic:"request", fact:"pencils",
+    expression:{ item:"pencils", reason:"draw", manner:"young", relation:"parent", shared:true, title:"Dad" } };
+  const lines = personalLines(request,[]);
+  expect(lines.every(s => s.startsWith("Dad,"))).toBe(true);
+  expect(lines.map(conversationTopic)).toEqual(["request","request"]);
+});
