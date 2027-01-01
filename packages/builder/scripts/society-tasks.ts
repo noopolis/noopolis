@@ -4,6 +4,8 @@ import { unpacking } from "./society-home-rooms.ts";
 import type { CognitionFeedEntry } from "./society-cognition-bridge.ts";
 import type { World } from "./society-world.ts";
 import { EXCLUSIVE, type HomeTask } from "./society-task-state.ts";
+import { isPlate } from "./society-servings.ts";
+import { finishJob } from "./society-work-stock.ts";
 
 export type { HomeTask } from "./society-task-state.ts";
 export type HomeActionEvent = Omit<HomeTask, "startedSec"> & { kind: "home-action" };
@@ -14,7 +16,14 @@ function stillHasTools(world: World, task: HomeTask) {
   const ctx = world.propContext(task.agent);
   const reach = (id: string | undefined, items: readonly { id: string }[]) => !id || items.some(item => item.id === id);
   return task.action === "cut cardboard" ? ctx.shears?.id === task.toolId && ctx.cardboard.some(c => c.id === task.materialId)
-    : reach(task.toolId, [...ctx.drawing, ...ctx.books, ...ctx.laptops]) && reach(task.materialId, ctx.paper);
+    : reach(task.toolId, [...ctx.drawing, ...ctx.books, ...ctx.laptops, ...world.of(task.agent).items.filter(isPlate)]) && reach(task.materialId, ctx.paper);
+}
+
+/** The food is gone once the meal is finished. Another plate in the same hand stays. */
+function clearPlate(world: World, id: string, plate: string) {
+  const me = world.of(id);
+  me.items = me.items.flatMap(item => item.id !== plate ? [item] : item.count > 1 ? [{ ...item, count: item.count - 1 }] : []);
+  world.pruneOffers();
 }
 
 const uses = (task: HomeTask, item: string) => task.toolId === item || task.materialId === item;
@@ -41,6 +50,8 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
     if (status === "completed") {
       world.homeProps.finishOpening(task.place, task.prop, task.action);
+      finishJob(world, task);
+      if (task.action === "eat" && task.toolId) clearPlate(world, agent, task.toolId);
       onFinished?.(task);
     }
     notify?.(task, status, reason, Math.max(0, now - task.startedSec));

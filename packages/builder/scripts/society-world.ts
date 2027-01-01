@@ -11,7 +11,7 @@ import {
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
-import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
+import { type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
 import { digest, directedDeliveries, placedVoice, speechDelivery, visibleAddress, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
 import { worldLog } from "./society-world-log.ts";
@@ -24,6 +24,8 @@ import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrows
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, rememberStop, stopNameOf, vehicleId, visitStop, type Riding } from "./society-transit.ts";
 import { portableTools, portableStock } from "./society-portable.ts";
 import { createWorkProgress, mealSeconds } from "./society-work-progress.ts";
+import { cityRulebook } from "./society-city-rules.ts";
+import { jobs, jobTargets, type WorkView } from "./society-work-stock.ts";
 import { movedThisDecision, offeredThisDecision, sentThisDecision } from "./society-choice-history.ts";
 import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
@@ -96,25 +98,7 @@ export function createWorld(options: WorldOptions) {
   const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
   const transit = () => view.transit ?? NO_TRANSIT;
-  /** Why the rulebook keeps an agent from a place now, or nothing: home is always open to its own people. */
-  const refusal = (id: string, place: string): string | undefined => {
-    const home = specs.get(id)?.home;
-    if (place === home) return undefined;
-    const keep = view.civic?.home[id], shut = view.civic?.closed[place];
-    if (keep) return "The rule " + keep + " keeps you home now. Go to " + (places.get(home ?? "")?.name ?? "your home") + ".";
-    if (shut) return (places.get(place)?.name ?? place) + " is closed now by the rule " + shut + ".";
-    // Opening hours hold for visitors; the people who work there come and go.
-    const there = places.get(place.split("/")[0] ?? place), hours = there && !there.setup.staff.includes(id) ? closedHours(there, view.minute) : undefined;
-    return hours ? (there?.name ?? place) + " is " + hours + "." : undefined;
-  };
-  /** The city's rules for the wake: each one in force, then what they ask of this agent now, or its group's meeting. */
-  const cityRules = (id: string, here: string | undefined): string => {
-    const civic = view.civic, meet = civic?.meet?.[id];
-    const now = civic?.home[id] ? "You must be home now (" + civic.home[id] + ")." : (here && refusal(id, here))
-      || (meet && (here === meet.place ? "You are at your group's meeting: " : "Your group meets now: ") + meet.text + ".");
-    if (!civic?.rules.length) return now ? "Now: " + now : "";
-    return "City rules: " + civic.rules.join(" ") + (now ? " Now: " + now : "");
-  };
+  const { refusal, cityRules } = cityRulebook(view, specs, places);
   // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.
   const vehicles = new Map<string, WorldPlace>();
   const vehicleOf = (riding: Riding & { vehicle: string }): WorldPlace => {
@@ -170,7 +154,7 @@ export function createWorld(options: WorldOptions) {
       if (oldShop && abandonBasket(oldShop, id)) log("abandon-basket", { agent: id, place: previous.get(id) });
       const hereNow = placeOf(id);
       agent.place = now;
-      agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow))) ? postSpot(hereNow) : previous.size > 0 && shopFloorOf(hereNow) ? "entrance" : previous.size > 0 && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;
+      agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow) ?? hereNow.setup.work)) ? postSpot(hereNow) : previous.size > 0 && shopFloorOf(hereNow) ? "entrance" : previous.size > 0 && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;
       agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) {
@@ -313,7 +297,7 @@ export function createWorld(options: WorldOptions) {
     const targets = goTargets(id);
     const shop = shopFloorOf(place);
     const roomThings = place?.kind === "home" ? homeRoomThings(zoneOf(id), propContext(id)) : [];
-    const rawThings = [...(agent.outside && agent.spot === "outside" ? [] : place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...left0.map((entry) => heldEntry(entry.item) + looseItemLocation(entry.spot))];
+    const rawThings = [...(agent.outside && agent.spot === "outside" ? [] : place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...jobs(work, id).map(job => job.thing + ": " + job.action), ...left0.map((entry) => heldEntry(entry.item) + looseItemLocation(entry.spot))];
     const basket = shop && basketHoldingText(shop, id);
     return {
       time: view.time, place: place && { name: place.name, kind: place.label },
@@ -333,11 +317,14 @@ export function createWorld(options: WorldOptions) {
       ...(options.clothing && clothingWake(agent.clothes, view.weather, !place || place.setup.space === "open" || agent.outside)),
     };
   }
-  const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
+  const work: WorkView = { placeOf, of, isStaff, shopFloor: place => shopFloorOf(place && places.get(place.id)), minute: () => view.minute, get left() { return left; } };
+  /** What a place outside the home offers besides its own things: jobs for staff, and a book somebody carries. */
+  const openWork = (id: string) => [...jobs(work, id), ...(placeOf(id) && placeOf(id)?.kind !== "home" && activeTasks.get(id)?.action !== "read" && propContext(id).books.length ? [{ thing: "book", action: "read" }] : [])];
+  const targets = (id: string): DecisionTargets => jobTargets(openWork(id), shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, sent: sentThisDecision(record, id, view.tick ?? 0), place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
     fresh: offeredThisDecision(record, id, view.tick ?? 0, offers, of(id).items),
     moved: movedThisDecision(record, id, view.tick ?? 0), approaching: walkingSecondsLeft({ seconds, roomWalks }, id) > 0, shelf: options.shelf?.(id), homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(zoneOf(id), propContext(id)) : undefined,
-  }), view.minute, of(id).items, staffWithCompany(id));
+  }), view.minute, of(id).items, staffWithCompany(id)));
   return {
     submitted, shelf: options.shelf, currentTick: () => view.tick, secondsPerTick: () => view.simSecondsPerTick,
     sleeping: isSleeping, walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),

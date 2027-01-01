@@ -1,6 +1,6 @@
 // Maps an agent's indoor home spot or routine activity to a physical room name ("bedroom", "bathroom", "kitchen",
 // "living room") for realistic room-to-room acoustics, indoor walking, room-aware presence, and in-sight home signs.
-import { workHint, workPeriod } from "./society-work-progress.ts";
+import { cookPortions, EXTRA_PORTION_SEC, workHint, workPeriod } from "./society-work-progress.ts";
 import { HOME_SURFACES, householdSurfaceArea, pantryStaple } from "@noopolis/model";
 import type { PlaceKind } from "./society-bodies.ts";
 
@@ -151,6 +151,7 @@ export function createHomePropMemory() {
       const last = kettles.get(placeId);
       return last?.cups ? last.action.replace(/^make /, "").replace("boil water", "hot water") : undefined;
     },
+    cups: (placeId: string) => kettles.get(placeId)?.cups ?? 0,
     pour(placeId: string) {
       const last = kettles.get(placeId);
       if (last && last.cups > 0) last.cups--;
@@ -283,7 +284,7 @@ const durationSeconds: Record<string, number> = {
 };
 
 export type HomePropMatch =
-  | { ok: true; durationSec: number; selected: boolean; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
+  | { ok: true; portions?: number; durationSec: number; selected: boolean; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
   | { ok: false; text: string };
 
 /** Resolves a home `use(thing, action)` call strictly within the resident's current room (epistemic room scoping). */
@@ -321,9 +322,10 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
   const verbText = action === "sleep" ? "gets into bed to sleep"
     : action === "nap" ? "lies down for a nap"
       : "uses the " + foundSpec.label + " (" + action + ")";
-  const period = workPeriod(action, wantAct, durationSeconds[action] ?? 0);
+  const portions = cookPortions(action, wantAct);
+  const period = workPeriod(action, wantAct, (durationSeconds[action] ?? 0) + EXTRA_PORTION_SEC * (portions - 1));
   if ("error" in period && period.error !== undefined) return { ok: false, text: period.error };
-  return { ok: true, durationSec: period.durationSec, selected: period.selected, room: foundRoom, prop: foundSpec.label, action, verbText, ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
+  return { ok: true, durationSec: period.durationSec, selected: period.selected, room: foundRoom, prop: foundSpec.label, action, verbText, ...(portions > 1 && { portions }), ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
 }
 
 /** Acoustic sleep-arousal strength (0..1) from speech volume, shared bedroom, and direct naming. */

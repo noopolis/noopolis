@@ -5,6 +5,7 @@ import { homeRoomExits, homeRoomPropTargets, walkingSecondsLeft } from "./societ
 import { decisionSituation } from "./society-continuity.ts";
 import { REACTION } from "./society-turn-evidence.ts";
 import { withClockWait } from "./society-wait-clock.ts";
+import { laidOut } from "./society-servings.ts";
 import type { World } from "./society-world.ts";
 
 interface WakeAnchor { place: string; day: number; access: string; exits: boolean; reach: boolean; rules: boolean; people: string; holding: string; things: string; health: string; count: number }
@@ -23,7 +24,7 @@ function householdChoices(world: World, id: string) {
     const here = actions.filter(a => allowed?.includes(a));
     return here.length && targets.fields["use.thing"]?.includes(thing) ? [thing + " → " + here.join(" / ")] : [];
   });
-  const items = targets.fields["take.item"]?.filter(item => item !== "none").slice(0, 5) ?? [];
+  const items = laidOut(world, id).slice(0, 5);
   const choices = [uses.length ? "use (thing → action) " + uses.join(" · ") : "",
     rooms.length ? "go → " + rooms.join(" / ") : "", items.length ? "take → " + items.join(" / ") : ""].filter(Boolean);
   return choices.length ? "Actions here include " + choices.join(". ") + "." : "";

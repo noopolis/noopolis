@@ -17,9 +17,12 @@ export function isBrowseableShop(place: ShopPlaceLike | undefined): boolean {
   return false;
 }
 
+/** Packs sold before the run starts. An opening condition, like the stock itself. */
+const SOLD_EARLY: Readonly<Record<string, number>> = { potatoes: 4, "milk-dia": 6, "noodles-marolio": 6, "yerba-playadito": 3, "crackers-dia": 4, "toast-dia": 4 };
+
 /** Builds physical aisles and stocked shelf items for a grocery shop, preserving any custom menu items. */
 export function createShopFloor(place: ShopPlaceLike): ShopFloor {
-  const sections: ShopSection[] = [
+  const sections = [
     {
       id: "produce", name: "produce", aliases: ["produce", "fruit", "vegetables", "verduras", "fresh produce"], xy: GROCERY_XY.produce,
       items: [
@@ -75,7 +78,11 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
   ];
-  const floor: ShopFloor = { placeId: place.id, sections, holds: [], baskets: new Map() };
+  const floor: ShopFloor = { placeId: place.id, holds: [], baskets: new Map(), sections: sections.map(section => ({ ...section, items: section.items.map(item => {
+    // Early shoppers left gaps. Behind the shop waits one shelf of each product, except rationed and sold out goods.
+    const product: Omit<ShelfItem, "room" | "back"> = item;
+    return { ...product, room: item.stock + (SOLD_EARLY[item.id] ?? 0), back: product.limit === 1 ? 0 : item.stock };
+  }) })) };
   for (const sign of place.setup.signs) {
     const match = /reserved\s+(.+?)\s+for\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)?)(?:\s*\(([^)]+)\))?/i.exec(sign.text);
     if (!match) continue;

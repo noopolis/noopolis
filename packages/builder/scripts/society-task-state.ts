@@ -23,13 +23,13 @@ export { EXCLUSIVE };
 /** An observer can see occupied equipment in the same room, without seeing another person's plan. */
 export function visibleWork(active: ReadonlyMap<string, HomeTask>, id: string, place: string | undefined, room: string | undefined,
   nameOf: (who: string) => string, now: number) {
-  const exclusive = new Set<string>(), entries: { taskId: string; text: string }[] = [];
+  const exclusive = new Set<string>(), entries: { taskId: string; agent: string; thing: string; action: string; text: string }[] = [];
   for (const task of active.values()) {
     if (!room || !place || task.room !== room || task.place !== place || task.agent === id) continue;
     const busy = EXCLUSIVE.has(task.prop);
     if (busy) exclusive.add(task.prop);
     const remaining = Math.max(1, Math.ceil((task.startedSec + task.durationSec - now) / 10)) * 10;
-    entries.push({ taskId: task.taskId, text: `${nameOf(task.agent)} is using the ${task.prop} to ${task.action}.`
+    entries.push({ taskId: task.taskId, agent: task.agent, thing: task.prop, action: task.action, text: `${nameOf(task.agent)} is using the ${task.prop} to ${task.action}.`
       + (busy ? ` It is occupied for about ${remaining}s. You can wait for the ${task.prop}.` : "") });
   }
   return { exclusive, entries, notes: entries.map(e => e.text) };

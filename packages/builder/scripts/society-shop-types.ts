@@ -23,6 +23,8 @@ export type ShopActed = (agent: string, text: string) => void;
 
 export interface ShelfItem {
   id: string; category: string; brand: string; label: string; price: number; stock: number;
+  /** How many fit on the shelf, and how many wait behind the shop. */
+  room: number; back: number;
   limit?: number; movedFrom?: string; availableFromMinute?: number; note?: string;
 }
 

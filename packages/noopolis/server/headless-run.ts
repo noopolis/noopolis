@@ -211,7 +211,8 @@ export function indoorRecorder(project: Society) {
       } else if (event.kind === "home-action") {
         if (!event.durationSec) { acts.delete(event.agent); return; }
         const { place, room } = event;
-        rooms.set(event.agent, { place, room });
+        // A shelf or a work desk outside a home is not a room. The body stays where it walked.
+        if (room) rooms.set(event.agent, { place, room });
         acts.set(event.agent, { place, room, taskId: event.taskId, activity: (event.action + " " + event.prop).trim(), untilSec: nowSec + event.durationSec });
       }
     },

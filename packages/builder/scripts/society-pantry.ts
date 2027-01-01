@@ -1,5 +1,6 @@
 import { itemText, type Item, initialPantryStaples, pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
+import { MEAL_LOT, mealLabel } from "./society-servings.ts";
 
 export type { Staple };
 export type PantryStock = Record<typeof initialPantryStaples[number], number> & Partial<Record<Staple, number>>;
@@ -9,6 +10,8 @@ type Parcel = { taskId: string; item: Item };
 type Lot = Parcel & { staple: Staple; units: number };
 export interface PantryShelf {
   available(homeId: string): Parcel[];
+  /** Whether an unclaimed portion is there for an action. Nothing when the action needs no food. */
+  enough(homeId: string, action: string, portions: number): boolean | undefined;
   withdraw(homeId: string, agent: string, parcel: Parcel, count: number): Item | undefined;
 }
 
@@ -55,11 +58,26 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     for (const { lot, count } of whole(homeId, false)) lot.item.count = count;
     lots.set(homeId, (lots.get(homeId) ?? []).filter(l => l.item.count > 0));
   }
+  /** Cooked food on the stove or the table, one entry for each dish. Portions somebody already sat down to are theirs. */
+  function meals(homeId: string): Parcel[] {
+    const ready = (prepared.get(homeId) ?? []).slice(held(homeId, "prepared"));
+    return [...new Set(ready)].map(label => ({ taskId: MEAL_LOT,
+      item: { id: "meal-" + homeId + "-" + label.replace(/\W+/g, "-"), kind: "goods", label, use: "eat", count: ready.filter(l => l === label).length } }));
+  }
+  const packages = (homeId: string): Parcel[] => whole(homeId, true).flatMap(({ lot, count }) => count > 0
+      ? [{ taskId: lot.taskId, item: { ...lot.item, count, ...(lot.item.delivery && { delivery: { ...lot.item.delivery } }) } }] : []);
   const shelf: PantryShelf = {
-    available: homeId => whole(homeId, true).flatMap(({ lot, count }) => count > 0
-      ? [{ taskId: lot.taskId, item: { ...lot.item, count, ...(lot.item.delivery && { delivery: { ...lot.item.delivery } }) } }] : []),
+    available: homeId => [...packages(homeId), ...meals(homeId)],
+    enough: (homeId, action, portions) => ingredients[action]?.some(item => free(homeId, item) >= portions),
     withdraw(homeId, agent, parcel, count) {
       if (!Number.isSafeInteger(count) || count < 1) return;
+      if (parcel.taskId === MEAL_LOT) {
+        const plate = meals(homeId).find(m => m.item.label === parcel.item.label)?.item, ready = prepared.get(homeId);
+        if (!plate || !ready || count > plate.count) return;
+        for (let n = 0; n < count; n++) ready.splice(ready.lastIndexOf(plate.label), 1);
+        log?.("pantry-served", { homeId, agent, item: plate.label, removed: count, remaining: ready.length });
+        return { ...plate, count };
+      }
       const stock = kitchens.get(homeId);
       const found = whole(homeId, true).find(({ lot }) => lot.taskId === parcel.taskId && lot.item.id === parcel.item.id
         && lot.item.label === parcel.item.label && lot.item.delivery?.agent === parcel.item.delivery?.agent);
@@ -92,29 +110,33 @@ export function createPantrySystem({ homes, seed, log }: Options) {
   }
 
   // The task observer commits completed preparation or a serving someone started eating.
-  const prepared = new Map<string, number>();
-  const pending = new Map<string, { homeId: string; ingredient: Staple | "prepared"; action: string }>();
+  const prepared = new Map<string, string[]>();
+  const pending = new Map<string, { homeId: string; ingredient: Staple | "prepared"; action: string; portions: number }>();
   const ingredients: Record<string, readonly (Staple | "prepared")[]> = {
     "make mate": ["yerba"], "make coffee": ["coffee"], "make tea": ["tea"],
     "get snack": ["fruit", "bread", "milk", "crackers", "yogurt"], cook: ["vegetables", "lentils", "pasta", "eggs", "flour"],
     "heat food": ["vegetables", "lentils", "pasta"], eat: ["prepared", "bread", "fruit", "milk", "crackers", "yogurt"],
   };
   // A held portion is still in physical stock until settlement. Do not offer it twice.
-  function free(homeId: string, item: Staple | "prepared") {
-    const total = item === "prepared" ? prepared.get(homeId) ?? 0 : kitchens.get(homeId)?.[item] ?? 0;
+  function held(homeId: string, item: Staple | "prepared") {
     let reserved = 0;
-    for (const hold of pending.values()) if (hold.homeId === homeId && hold.ingredient === item) reserved++;
-    return total - reserved;
+    for (const hold of pending.values()) if (hold.homeId === homeId && hold.ingredient === item) reserved += hold.portions;
+    return reserved;
   }
-  function reserve(homeId: string, action: string, taskId: string) {
+  function free(homeId: string, item: Staple | "prepared") {
+    return (item === "prepared" ? prepared.get(homeId)?.length ?? 0 : kitchens.get(homeId)?.[item] ?? 0) - held(homeId, item);
+  }
+  function reserve(homeId: string, action: string, taskId: string, portions = 1) {
     const choices = ingredients[action], stock = kitchens.get(homeId);
     if (!choices || !stock) return;
     if (pending.has(taskId)) return "That task already has a portion.";
-    const ingredient = choices.find(item => free(homeId, item) > 0);
+    const ingredient = choices.find(item => free(homeId, item) >= portions);
     if (!ingredient) {
+      const most = Math.max(...choices.map(item => free(homeId, item)));
+      if (most > 0) return "There is not enough of one food for " + portions + " portions. The most is " + most + ".";
       const missing: string[] = [], busy: string[] = [];
       for (const item of choices) {
-        const total = item === "prepared" ? prepared.get(homeId) : stock[item];
+        const total = item === "prepared" ? prepared.get(homeId)?.length : stock[item];
         const list = total ? busy : missing;
         list.push(item === "prepared" ? "prepared food" : item);
       }
@@ -122,10 +144,10 @@ export function createPantrySystem({ homes, seed, log }: Options) {
       return "No free portion." + (missing.length ? " Out of " + names.format(missing) + "." : "")
         + (busy.length ? " The last portions of " + names.format(busy) + " are in use." : "");
     }
-    pending.set(taskId, { homeId, ingredient, action });
+    pending.set(taskId, { homeId, ingredient, action, portions });
   }
-  function claim(homeId: string, action: string, taskId: string) {
-    const problem = reserve(homeId, action, taskId);
+  function claim(homeId: string, action: string, taskId: string, portions?: number) {
+    const problem = reserve(homeId, action, taskId, portions);
     if (problem) return problem;
     const held = pending.get(taskId);
     return held && { ingredient: held.ingredient };
@@ -135,20 +157,23 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     if (!reservation) return;
     pending.delete(taskId);
     if (!completed) return;
-    const { homeId, ingredient, action } = reservation;
+    const { homeId, ingredient, action, portions } = reservation;
     if (ingredient === "prepared") {
-      const remaining = (prepared.get(homeId) ?? 0) - 1;
-      prepared.set(homeId, remaining);
-      log?.("pantry-consumed", { homeId, item: ingredient, remaining, taskId });
+      const ready = prepared.get(homeId) ?? [];
+      ready.shift();
+      log?.("pantry-consumed", { homeId, item: ingredient, remaining: ready.length, taskId });
     } else {
       const stock = kitchens.get(homeId);
       if (!stock) return;
-      stock[ingredient] = (stock[ingredient] ?? 0) - 1;
+      stock[ingredient] = (stock[ingredient] ?? 0) - portions;
       opened(homeId);
-      log?.("pantry-consumed", { homeId, item: ingredient, remaining: stock[ingredient], taskId });
+      const made = portions > 1 && { portions };
+      log?.("pantry-consumed", { homeId, item: ingredient, remaining: stock[ingredient], taskId, ...made });
       if (action === "get snack" || action === "cook" || action === "heat food") {
-        prepared.set(homeId, (prepared.get(homeId) ?? 0) + 1);
-        log?.("pantry-prepared", { homeId, item: ingredient, remaining: prepared.get(homeId), taskId });
+        const ready = prepared.get(homeId) ?? [];
+        ready.push(...Array<string>(portions).fill(mealLabel(ingredient, action)));
+        prepared.set(homeId, ready);
+        log?.("pantry-prepared", { homeId, item: ingredient, remaining: ready.length, taskId, ...made });
       }
     }
   }
@@ -192,7 +217,7 @@ export function createPantrySystem({ homes, seed, log }: Options) {
     consume, restock, describe, reserve, claim, settle, shelf,
     contents(homeId: string) {
       const stock = kitchens.get(homeId);
-      const intact = shelf.available(homeId).map(p => itemText(p.item));
+      const intact = packages(homeId).map(p => itemText(p.item));
       const extra = intact.length ? " Whole packages you can take from the pantry: " + intact.join(", ") + "." : "";
       return stock ? "In the kitchen (available portions): " + staples.filter(item => stock[item] !== undefined).map(item => item + " " + free(homeId, item)).join(", ") + ", prepared " + free(homeId, "prepared") + "." + extra : "";
     },

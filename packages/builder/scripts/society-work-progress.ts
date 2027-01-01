@@ -21,10 +21,17 @@ export function workPeriod(action: string, requested: string, fallback: number) 
   return { durationSec: minutes * 60, selected: true };
 }
 
+/** A bigger pot takes longer to cut and stir, far less than cooking each portion alone. */
+export const EXTRA_PORTION_SEC = 30;
+const MAX_PORTIONS = 4;
+export const cookPortions = (action: string, requested: string): number =>
+  action === "cook" ? Math.min(MAX_PORTIONS, Math.max(1, Number(/^cook (\d+) portions$/.exec(requested)?.[1] ?? 1))) : 1;
+
 /** Small local models select from an enum. Endpoint models can specify any whole number of minutes. */
 export function workChoices(action: string) {
   if (action === "brush teeth") return [action, action + " for 1 min", action + " for 2 min", action + " for 3 min"];
   if (action === "take shower") return [action, action + " for 5 min", action + " for 10 min", action + " for 15 min"];
+  if (action === "cook") return [action, ...Array.from({ length: MAX_PORTIONS - 1 }, (_, n) => "cook " + (n + 2) + " portions")];
   if (action === "applaud") return [action, action + " for 2 min", action + " for 3 min"];
   return flexible.has(action) ? [action, action + " for 5 min", action + " for 15 min"] : [action];
 }

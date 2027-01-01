@@ -7,6 +7,7 @@ import { reservationMark } from "./society-shop-checkout.ts";
 import { findItem, packageLabel, readItemRef, removeItem, type Item } from "@noopolis/model";
 import { collectHold, holdsForAgent, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
 import { depositLocation, withinReach } from "./society-home-rooms.ts";
+import { isPlate, MEAL_LOT } from "./society-servings.ts";
 import type { World } from "./society-world.ts";
 
 interface HandoffOptions {
@@ -107,7 +108,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
     if (!place || place.kind !== "home" || world.zoneOf(agentId) !== "kitchen" || !shelf) return;
     const parcels = shelf.available(place.id), items = parcels.map(p => p.item);
     const ref = findItem(items, label) ? { label, count: 1 } : readItemRef(label);
-    const selected = carriedItem(items, ref.label);
+    // "Vegetables" means the package when there is one. A plate is asked for as such, or is all there is.
+    const selected = carriedItem(items.filter(item => !isPlate(item)), ref.label) ?? carriedItem(items, ref.label);
     if (!selected) return;
     const batch = parcels.find(p => p.item === selected);
     if (!batch) return;
@@ -118,11 +120,12 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
     makeRoomInHand(world, agentId, "pickup");
     freeHands(world, agentId, options.interruptTask);
     world.addItem(agentId, got);
-    world.log("take", { pantryTask: batch.taskId, agent: agentId, item: got.label, count: got.count, ...identity(got),
+    const cooked = batch.taskId === MEAL_LOT, from = cooked ? "." : " from the pantry.";
+    world.log("take", { ...(cooked ? { serving: true } : { pantryTask: batch.taskId }), agent: agentId, item: got.label, count: got.count, ...identity(got),
       place: place.id, spot: "kitchen" });
     const shown = (got.count > 1 ? got.count + " × " : "") + packageLabel(got);
-    options.acted(agentId, "takes " + shown + " from the pantry");
-    return "You take " + shown + " from the pantry.";
+    options.acted(agentId, "takes " + shown + from.slice(0, -1));
+    return "You take " + shown + from;
   }
 
   const take: Handler = (params) => {
@@ -194,14 +197,16 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
             && [drink, "cup of " + drink, "cup"].includes(want.toLowerCase().replace(/^the /, ""))) return pour();
       }
       if (!lying) return fromPantry(requested) ?? "Nothing like that is held out to you or left where you stand.";
-      const full = noFreeHand(me(), lying.item);
+      if (lying.pile && count > lying.item.count) return "There are only " + lying.item.count + ".";
+      const rest = lying.pile ? lying.item.count - count : 0, got = rest ? { ...lying.item, id: world.newId(lying.item.label), count } : lying.item;
+      const full = noFreeHand(me(), got);
       if (full) return full;
       makeRoomInHand(world, agentId, "pickup");
       freeHands(world, agentId, options.interruptTask);
-      world.left = world.left.filter((entry) => entry !== lying);
-      world.addItem(agentId, lying.item);
-      const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;
-      world.log("take", { transferId: lying.transferId, ...(lying.openingItem && { openingItem: lying.openingItem }), agent: agentId, item: shown, count: lying.item.count, ...identity(lying.item), place: lying.place, spot: lying.spot });
+      world.left = world.left.flatMap(entry => entry !== lying ? [entry] : rest ? [{ ...entry, item: { ...entry.item, count: rest } }] : []);
+      world.addItem(agentId, got);
+      const shown = got.kind === "money" ? got.label + " " + got.count : got.label;
+      world.log("take", { transferId: lying.transferId, ...(lying.openingItem && { openingItem: lying.openingItem }), agent: agentId, item: shown, count: got.count, ...identity(got), place: lying.place, spot: lying.spot });
       options.acted(agentId, "takes the " + shown + (lying.spot ? " from the " + lying.spot : ""));
       return "You take the " + shown + ".";
     };

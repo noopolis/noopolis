@@ -1,20 +1,23 @@
 import { basketObservation } from "./society-room-contacts.ts";
-import { sentThisDecision } from "./society-choice-history.ts";
 import { reservationMark, shopName } from "./society-shop-checkout.ts";
 // Using a thing (TOOLS_DESIGN.md section 2, docs/banking.md): the one generic `use` every body goes through. An LLM
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
 import {
-  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, nextPaymentNumber, paymentId, packageLabel, removeItem, tillOf,
-  type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
+  AMOUNT_CHOICES, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, packageLabel, removeItem,
+  type Item, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { bank, soldItem } from "./society-use-money.ts";
+import { gesture } from "./society-gesture.ts";
 import { noFreeHand } from "./society-carrying.ts";
+import { isPlate, seatRefusal } from "./society-servings.ts";
+import { startJob } from "./society-work-stock.ts";
 import { makeRoomInHand } from "./society-offers.ts";
 import { finishKettle, freeHands, type HomeTask } from "./society-tasks.ts";
 import { matchHomeProp } from "./society-home-rooms.ts";
 import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor, resolveShopSection, shelfGestures } from "./society-shop-browse.ts";
-import type { World, WorldPlace } from "./society-world.ts";
+import type { World } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
@@ -22,11 +25,14 @@ export interface UseHooks {
   interruptTask?: (agent: string, reason: string) => void;
   onHomeAction?: (task: Omit<HomeTask, "startedSec">) => void;
   checkHomeAction?: (agent: string, place: string, prop: string, action: string) => string | undefined;
-  reservePantry?: (agent: string, place: string, action: string, taskId: string) => string | { ingredient: string } | undefined;
+  reservePantry?: (agent: string, place: string, action: string, taskId: string, portions?: number) => string | { ingredient: string } | undefined;
   inspectPantry?: (agent: string, place: string) => string;
   onSleep?: ((agentId: string, nap: boolean) => string) | undefined;
   onCaffeine?: ((agentId: string) => void) | undefined;
 }
+
+/** A usual meal, before the person's own pace. */
+const MEAL_SEC = 600;
 
 function shopCustomers(world: World, name: string): string[] {
   const want = shopName(name);
@@ -41,10 +47,14 @@ const shown = (labels: readonly { label: string }[]): string => labels.map((entr
 /** Carries out `said` ("withdraw 20") on the thing `thingName` names, here or held; returns what the agent is told. */
 export function useThing(world: World, agentId: string, thingName: string, said: string, acted: Acted, hooks?: UseHooks): string {
   const me = world.of(agentId);
+  const signal = gesture(world, agentId, thingName, said, acted);
+  if (signal) return signal;
   const held = findItem(me.items, thingName) ?? (said.toLowerCase() === "drink" && /^(mate|tea|coffee|hot water)$/i.test(thingName)
     ? findItem(me.items, "cup of " + thingName) : undefined);
   if (held?.use) {
     if (said.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
+    const meal = isPlate(held) && hooks?.onHomeAction ? eatPlate(world, agentId, held, acted, hooks.onHomeAction) : undefined;
+    if (meal) return meal;
     const drinking = held.use === "drink";
     if (drinking && world.activeTasks.get(agentId)?.action === "drink") return "You are already taking a drink.";
     // A counted serving can come from the spare. The inventory update
@@ -76,6 +86,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   const shop = world.shopFloor(place);
   const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
   const found = place?.setup.things.find((entry) => entry.label === thing);
+  const job = startJob(world, agentId, thingName, said, acted, hooks);
+  if (job) return job;
   if (place && shop && shopName(thingName) === "shelf" && /^point out\b/i.test(said.trim()) && world.isStaff(agentId, place)) {
     const aisle = resolveShopSection(shop, me.spot ?? "");
     const gesture = shelfGestures(aisle, world.minute()).find(g => shopName(g.action) === shopName(said));
@@ -141,12 +153,15 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     return "Pick items from the aisles first, then pay your basket at checkout.";
   }
   if (place && found) return act(world, agentId, found, said, acted, true);
-  if (place?.kind === "home") {
+  // A book needs no furniture: at work, in a park or on the bus it is read from the hand.
+  const books = place && place.kind !== "home" && /^read\b/i.test(said.trim()) ? world.propContext(agentId).books : [];
+  const ownBook = books.length > 0 && (/^(?:the )?book$/i.test(thingName.trim()) || !!findItem(books, thingName));
+  if (place && (place.kind === "home" || ownBook)) {
     const context = world.propContext(agentId);
-    const prop = matchHomeProp(world.zoneOf(agentId), thingName, said, context);
+    const prop = matchHomeProp(ownBook ? "living room" : world.zoneOf(agentId), thingName, said, context);
     if (prop) {
       if (!prop.ok) return prop.text;
-      const blocked = hooks?.checkHomeAction?.(agentId, place.id, prop.prop, prop.action);
+      const blocked = hooks?.checkHomeAction?.(agentId, place.id, prop.prop, prop.action) ?? seatRefusal(world, agentId, prop.prop, prop.action);
       if (blocked) return blocked;
       if (prop.action === "pour cup") {
         const drink = world.homeProps.drink(place.id);
@@ -163,21 +178,21 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const supplies = prop.action === "cut cardboard" ? context.cardboard : prop.prop === "pencils" ? context.paper : [];
       const stock = findItem(supplies, thingName) ?? supplies[0];
       const equipment = { ...(tool && { toolId: tool.id }), ...(stock && { materialId: stock.id }) };
-      const work = { ...equipment, agent: agentId, place: place.id, room: world.roomOf(agentId) ?? prop.room, prop: prop.prop, action: prop.action };
+      const work = { ...equipment, agent: agentId, place: place.id, room: world.roomOf(agentId) ?? (place.kind === "home" ? prop.room : ""), prop: prop.prop, action: prop.action };
       // A paused plate is already served. A failed reservation must not discard paused work.
       const food = timed && !world.workProgress.served(work, world.seconds(), prop.selected)
-        && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId);
+        && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId, prop.portions);
       if (typeof food === "string") return food;
       const period = timed ? world.workProgress.begin(work, world.seconds(), prop.durationSec, prop.selected) : undefined;
-      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room !== prop.room && { zone: prop.room }),
-        ...(food && { ingredient: food.ingredient }), ...equipment, ...(period ? { ...period, taskId } : { instant: true }) });
+      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room && work.room !== prop.room && { zone: prop.room }),
+        ...(food && { ingredient: food.ingredient }), ...(prop.portions && { portions: prop.portions }), ...equipment, ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
       if (!timed) world.homeProps.finishOpening(place.id, prop.prop, prop.action);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);
       // Only a bed action changes whether a bedroom occupant is resting there.
       // Reading, drawing and taking a drink are possible in either posture.
       if (prop.prop === "bed" && !prop.sleep) me.sitting = prop.action === "lie down";
-      if (period) hooks?.onHomeAction?.({ ...work, room: prop.room, taskId, durationSec: period.durationSec,
+      if (period) hooks?.onHomeAction?.({ ...work, room: work.room && prop.room, taskId, durationSec: period.durationSec,
         ...(period.resumedFrom && { resumedFrom: period.resumedFrom }), ...(period.portionSec && { portionSec: period.portionSec }) });
       if (!timed && prop.action === "check fridge") return ("You check the fridge. " + (hooks?.inspectPantry?.(agentId, place.id) ?? "")).trim();
       if (period) return `You start to ${prop.action} at the ${prop.prop} (${period.durationSec}s${period.resumedFrom ? " remaining from before" : ""}).`;
@@ -192,6 +207,21 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     }
   }
   return "There is no " + thingName + " here.";
+}
+
+/** A plate takes as long to eat as a meal at the table, in the room where the person is. It leaves the hand when it is
+ * empty. After an interruption the rest stays on it. */
+function eatPlate(world: World, agentId: string, plate: Item, acted: Acted, start: NonNullable<UseHooks["onHomeAction"]>): string | undefined {
+  const place = world.placeOf(agentId), room = world.roomOf(agentId), zone = world.zoneOf(agentId);
+  if (place?.kind !== "home" || !room || !zone || zone === "outside") return undefined;
+  const current = world.activeTasks.get(agentId);
+  if (current?.toolId === plate.id) return "You are already eating that.";
+  const work = { agent: agentId, place: place.id, room, prop: plate.label, action: "eat", toolId: plate.id };
+  const period = world.workProgress.begin(work, world.seconds(), MEAL_SEC, false), taskId = "task-" + (world.record.length + 1);
+  world.log("used", { ...work, thing: plate.label, item: plate.label, ...(zone !== room && { zone }), ...period, taskId });
+  acted(agentId, "eats the " + plate.label);
+  start({ ...work, room: zone, taskId, durationSec: period.durationSec, ...(period.resumedFrom && { resumedFrom: period.resumedFrom }), ...(period.portionSec && { portionSec: period.portionSec }) });
+  return "You start to eat the " + plate.label + " (" + period.durationSec + "s" + (period.resumedFrom ? " remaining from before" : "") + ").";
 }
 
 function act(world: World, agentId: string, found: ThingSetup, said: string, acted: Acted, here: boolean, tool?: Item): string {
@@ -237,68 +267,6 @@ function act(world: World, agentId: string, found: ThingSetup, said: string, act
   return (paid ?? "") + "You start: " + action.name + ". It will be ready on the " + (found.at ?? "spot") + " in " + action.takes + " min.";
 }
 
-type Banked = { ok: boolean; text: string };
-const refused = (text: string): Banked => ({ ok: false, text });
-
-/** A money action: reads the account, or moves money between cash, the account, the card and the other side. */
-function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSetup, match: { amount?: number; person?: string }, acted: Acted, placeId?: string): Banked {
-  const me = world.of(agentId);
-  const account = world.accounts.get(agentId);
-  if (!account) return refused("You have no bank account here.");
-  if (action.tells) {
-    world.log("balance", { agent: agentId, thing: thing.label });
-    return { ok: true, text: balanceText(account) };
-  }
-  const move = action.moves;
-  if (!move) return refused("The " + thing.label + " does nothing with money.");
-  const sum = move.sum === "amount" ? match.amount : move.sum;
-  if (sum === undefined) return refused("Say how much: " + action.name.replace("{amount}", "20") + ".");
-  let party: string | undefined;
-  let other: Account | undefined;
-  if (move.to === "person") {
-    party = match.person ? world.who(match.person) : undefined;
-    if (!party || party === agentId) return refused("Nobody called " + (match.person ?? "that") + " to pay in this city.");
-    other = world.accounts.get(party);
-    if (!other) return refused(world.nameOf(party) + " has no bank account.");
-    if (move.from === "account" && action.name === "transfer {amount} to {person}"
-      && sentThisDecision(world.record, agentId, world.currentTick() ?? 0).get(party)?.has(sum))
-      return refused("You already sent " + sum + " to " + world.nameOf(party) + " in this decision. No second transfer was made.");
-  } else if (move.to === "place") {
-    if (!placeId) return refused("Pay at a place that takes cards.");
-    party = tillOf(placeId);
-    other = world.accounts.get(party) ?? openAccount();
-  }
-  const done = moveMoney({ from: move.from, to: move.to, sum, max: move.max }, { items: me.items, account }, other, world.newId("cash"));
-  if (!done.ok) return refused(done.why);
-  me.items = action.needs.reduce((items, need) => removeItem(items, need.label, need.count).items, done.items);
-  world.pruneOffers();
-  if (done.account) world.accounts.set(agentId, done.account);
-  if (party && done.other) world.accounts.set(party, done.other);
-  const text = action.name.replace("{amount}", String(sum)).replace("{person}", party && move.to === "person" ? world.nameOf(party) : "");
-  const sold = move.to === "place" && placeId ? world.places.get(placeId) : undefined;
-  const item = sold && soldItem(sold, action);
-  const paid = sold && party ? settled(world, agentId, sold.id, party, move.from, item?.label) : undefined;
-  world.log("bank", { agent: agentId, from: move.from, to: move.to, sum, ...(party && { party }), thing: thing.label, action: text, ...paid });
-  const how = move.from === "cash" ? " in cash" : " by " + move.from + " card";
-  // A sale names how it was paid and what the till holds after it, so the Feed shows the till at work.
-  acted(agentId, sold && party
-    ? "pays " + sum + how + (item ? " for the " + item.label : "") + " at " + sold.name + " (till " + (world.accounts.get(party)?.balance ?? sum) + ")"
-    : text + " at the " + thing.label);
-  if (move.to === "person" && party) world.notify(party, world.nameOf(agentId) + " sent you " + sum);
-  const place = placeId && move.to === "place" ? world.placeOf(agentId) : undefined;
-  for (const staff of place?.setup.staff ?? []) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid " + sum + (move.from === "cash" ? " in cash" : " by card"));
-  return { ok: true, text: "Done: " + text + "." + (move.to === "cash" || move.from === "cash" ? " You hold cash " + (findItem(me.items, "cash")?.count ?? 0) + "." : "") };
-}
-
-/** A sale's payment fields (`noopolis.payment.v1`): its run-wide id, the place, what it bought and both sides after it. */
-function settled(world: World, buyer: string, place: string, till: string, from: string, item: string | undefined): PaymentFields {
-  const account = world.accounts.get(buyer), cash = findItem(world.of(buyer).items, CASH)?.count ?? 0;
-  return {
-    payment: paymentId(nextPaymentNumber(world.record)), place, ...(item && { item }), sellerBalance: world.accounts.get(till)?.balance ?? 0,
-    buyerBalance: from === "cash" ? cash : account?.balance ?? 0, ...(from === "credit" && { buyerOwed: account?.owed ?? 0 }),
-  };
-}
-
 /** Below this much cash, a mechanical body takes cash out at a machine it stands at. */
 export const LOW_CASH = 10;
 
@@ -317,14 +285,6 @@ export function bankErrand(world: World, spec: AgentMindSpec, beat: number, seed
     return world.record.length > before && world.record.at(-1)?.kind === "bank" ? told : undefined;
   }
   return undefined;
-}
-
-/** The item a card sale pays for: the one it hands over, else, at a counter whose staff make the order, the made item its
- * name names ("pay for espresso by debit card" pays for what "make espresso" gives). */
-function soldItem(place: WorldPlace, action: ActionSetup): ItemSpec | undefined {
-  if (action.gives) return action.gives;
-  const made = place.setup.things.flatMap((thing) => thing.actions.flatMap((entry) => (entry.who === "staff" && entry.gives && action.name.includes(entry.gives.label) ? [entry.gives] : [])));
-  return made.sort((a, b) => b.label.length - a.label.length)[0];
 }
 
 /** Whether the agent already paid by card here since it last arrived: a body on rules buys once a visit. */

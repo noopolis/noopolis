@@ -1,4 +1,5 @@
 // Grammar target enums for small browser models (`DecisionTargets`), extracted from `society-world.ts`.
+import { MEAL_LOT } from "./society-servings.ts";
 import { actionChoices, findItem, itemText, packageLabel, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
@@ -37,7 +38,10 @@ export function entranceItems(places: readonly (TargetPlace & { kind: string })[
     });
     const entry = (place.setup.entryItems ?? []).map((label, index) =>
       stock("entry/" + place.id + "/" + index, label, place.kind === "home" ? "doorway" : undefined));
-    if (place.kind !== "home") return entry;
+    const work = place.setup.work;
+    const supplies = work?.stock.map(({ label, count }, i): Left => ({ place: place.id, spot: work.at, pile: true,
+      item: { id: "work/" + place.id + "/" + i, label, kind: "goods", count } })) ?? [];
+    if (place.kind !== "home") return [...entry, ...supplies];
     return [...entry, ...place.setup.placedItems?.map(({ at, label }, i) => stock("placed/" + place.id + "/" + i, label, at)) ?? []];
   });
 }
@@ -113,7 +117,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
     ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : packageLabel(offer.item))),
     ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map(entry => entry.item.kind === "money" ? itemText(entry.item) : packageLabel(entry.item)),
     ...(input.room === "kitchen" && place?.kind === "home" && input.shelf
-      ? input.shelf.available(place.id).map(p => packageLabel(p.item) + " from pantry") : []),
+      ? input.shelf.available(place.id).map(p => packageLabel(p.item) + (p.taskId === MEAL_LOT ? "" : " from pantry")) : []),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return openHandChoices({
