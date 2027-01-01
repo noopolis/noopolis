@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser } from "playwright-core";
-import { emptyWorkspace, validateSociety } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, validateSociety } from "@noopolis/model";
 import { launchChrome } from "./chrome-driver.ts";
 import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { referenceWorkload } from "./workload-driver.ts";
@@ -54,7 +54,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       }
     });
 
-  test("New simulation keeps the landing visible until its own chunk arrives", async () => {
+  test("New simulation shows built-in choices while its full controls load", async () => {
     const page = await browser.newPage();
     try {
       let noteRequest = (): void => {};
@@ -72,7 +72,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
         await Promise.race([requested, page.locator("#blank-project").waitFor().then(() => {
           assert.fail("the picker drew before its chunk arrived");
         })]);
-        await page.locator(".welcome-center").waitFor();
+        await page.locator("[data-early-picker]:visible").getByRole("button", { name: /Amsterdam/ }).first().waitFor();
         assert.equal(await page.locator("#blank-project").count(), 0);
       } finally {
         release();
@@ -88,6 +88,103 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.goBack();
       await page.locator("#blank-project").waitFor();
     } finally {
+      await page.close();
+    }
+  });
+
+  test("the direct picker shows saved project names and covers before the app loads", async () => {
+    const page = await browser.newPage();
+    let release = (): void => {};
+    const held = new Promise<void>((done) => { release = done; });
+    try {
+      await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({
+        version: 1, active: "rome", societies: [{ id: "rome", name: "My saved Rome", worldLayout: "rome" }],
+      })), STORAGE);
+      await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
+      const saved = page.getByRole("link", { name: "My saved Rome", exact: true });
+      await saved.waitFor();
+      assert.match(await saved.locator("img").getAttribute("src") ?? "", /rome/i);
+      assert.equal(await page.locator("#blank-project").count(), 0);
+    } finally {
+      release();
+      await page.close();
+    }
+  });
+
+  test("the early phone picker reacts to taps and hands one launch to the app", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    let unblock = (): void => {};
+    const held = new Promise<void>((done) => { unblock = done; });
+    try {
+      await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
+      const cities = page.getByRole("tab", { name: /Cities/ });
+      await cities.tap();
+      assert.equal(await cities.getAttribute("aria-selected"), "true");
+      const berlin = page.locator('[data-early-choice="berlin"] .ns-row-trigger');
+      await berlin.tap();
+      assert.equal(await berlin.getAttribute("aria-expanded"), "true");
+      await page.getByRole("button", { name: "Options", exact: true }).tap();
+      assert.equal(await page.getByRole("button", { name: "Loading options…" }).getAttribute("aria-busy"), "true");
+      await page.getByRole("tab", { name: /All/ }).tap();
+      await page.locator('[data-early-choice="template:society-amsterdam"] .ns-row-trigger').tap();
+      await page.getByRole("button", { name: "Start Amsterdam", exact: true }).tap();
+      const opening = page.getByRole("button", { name: "Opening Amsterdam…" });
+      assert.equal(await opening.getAttribute("aria-busy"), "true");
+      assert.equal(await opening.isDisabled(), true);
+      unblock();
+      await page.waitForURL(/\/canvas\/?\?project=/);
+      const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").societies?.length, STORAGE);
+      assert.equal(saved, 1);
+    } finally {
+      unblock();
+      await page.close();
+    }
+  });
+
+  test("an early Options tap opens the full options panel when ready", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    let unblock = (): void => {};
+    const held = new Promise<void>((done) => { unblock = done; });
+    try {
+      await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
+      await page.getByRole("button", { name: "Options", exact: true }).tap();
+      assert.equal(await page.getByRole("button", { name: "Loading options…" }).getAttribute("aria-busy"), "true");
+      unblock();
+      await page.getByRole("textbox", { name: "Simulation name" }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("start"), "new");
+    } finally {
+      unblock();
+      await page.close();
+    }
+  });
+
+  test("Cancel returns from an early picker before the app loads", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    let unblock = (): void => {};
+    const held = new Promise<void>((done) => { unblock = done; });
+    try {
+      await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
+      await page.getByRole("link", { name: "Cancel", exact: true }).tap({ noWaitAfter: true });
+      await page.waitForURL(site.origin, { waitUntil: "commit" });
+      await page.locator(".our-picks-grid").waitFor();
+    } finally {
+      unblock();
       await page.close();
     }
   });

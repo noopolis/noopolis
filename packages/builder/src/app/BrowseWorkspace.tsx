@@ -9,6 +9,8 @@ import { About, HomeVideo, isCreating, isSceneStart, SavedProjects, Welcome, typ
 import { useLibraryState, type LibraryAction, type LibraryState, type LibraryStore } from "../workbench/library/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
+import { readCardData } from "./picker-boot.ts";
+import { savedProjectCover } from "./picker-card.ts";
 
 /** What a browsing page puts in the shell. */
 export interface BrowseSlots {
@@ -172,7 +174,10 @@ export function BrowseWorkspace({ data, project, ui, onCreate, starter, library,
         ),
         sidebarId: "project-sidebar",
         savedCount: data.societies.length,
-        sidebar: <SavedProjects key={ui.start} data={data} ui={ui} />,
+        sidebar: <SavedProjects key={ui.start} data={data} ui={ui} coverFor={(saved) => {
+          const root = saved.teams.find((team) => team.id === saved.rootGroupId);
+          return savedProjectCover(readCardData(), saved.worldLayout ?? root?.worldLayout, saved.sceneRenderer ?? root?.sceneRenderer);
+        }} />,
         workKey: ui.page + "-scene",
         children: <Welcome data={data} ui={ui} onCreate={onCreate} starter={starter} />,
       }

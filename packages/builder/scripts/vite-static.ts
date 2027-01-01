@@ -7,6 +7,7 @@ import { buildShippingNotices, THIRD_PARTY_NOTICES_FILE } from "./shipping-notic
 import { cityProjection, legacyPages, pagePaths } from "@noopolis/model";
 import { classicWorker } from "./offline-workers.ts";
 import { routePage, withShell } from "./vite-shell.ts";
+import { buildFastPicker, withFastPicker } from "./picker-assets.ts";
 
 const assetType: Record<string, string> = { ".avif": "image/avif", ".webp": "image/webp", ".woff2": "font/woff2" };
 
@@ -251,6 +252,11 @@ export function staticPages(): Plugin {
       const files = Object.values(bundle);
       const emit = (fileName: string, source: string) => this.emitFile({ type: "asset", fileName, source });
       const { fontLicense: license, notices } = await buildShippingNotices();
+      const picker = await buildFastPicker(emit, files.map(({ fileName }) => fileName));
+      const home = bundle["index.html"];
+      if (!home) throw Error("The home HTML is missing.");
+      home.source = withFastPicker(withShell(html, "home", picker.cards), picker,
+        files.find(({ fileName }) => /^assets\/workbench-.*\.js$/.test(fileName))?.fileName);
 
       // A plain file server can resolve direct visits to each route, even under a subfolder, and each
       // route's HTML carries its own page's shell.

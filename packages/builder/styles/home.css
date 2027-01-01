@@ -234,3 +234,23 @@ html[data-opening-scene] [data-shell="static"][data-page="home"]:not([data-home-
 .ns-load-error { padding: var(--space-3); }
 .ns-load-error:not([hidden]) + .ns-sections { display: none; }
 html:is([data-opening-scene^="team"], [data-opening-scene^="organization"]) .projects-skeleton .ns-expand { display: none; }
+
+[data-picker-saved][hidden],
+[data-picker-group][hidden] { display: none; }
+.early-saved-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.early-saved-card img {
+  flex: none;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.saved-project-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.workspace-sidebar:not(.is-open) > .early-drawer-close { display: none; }

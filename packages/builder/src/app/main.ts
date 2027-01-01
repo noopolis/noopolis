@@ -18,6 +18,7 @@ import { syncLiveRunAgentFolder } from "./live-run-sync.ts";
 import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
+import { readCardData } from "./picker-boot.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -136,7 +137,7 @@ const report = (error: unknown): void => toast(message(error));
 let dispatch: Dispatch | undefined;
 const handlers = (workbench: Workbench): Dispatch => (dispatch ??= workbench.createDispatcher(shell, projects));
 const sceneError = (start = ui.start): void => {
-  const frame = app.querySelector<HTMLElement>(".projects-skeleton.v34-scene-canvas");
+  const frame = app.querySelector<HTMLElement>(".v34-scene-canvas:is(.projects-skeleton, .early-projects)");
   const failure = frame?.querySelector<HTMLElement>(".ns-load-error");
   if (frame?.getClientRects().length && failure) {
     failure.hidden = false;
@@ -152,7 +153,7 @@ const sceneError = (start = ui.start): void => {
 };
 const action: Dispatch = async (name, id, options) => {
   if (name === "starter" && session.page === "home" && id && !["folder", "presets"].includes(id)) {
-    if (isSceneStart({ start: id }) && !sceneStarter) {
+    if (isSceneStart({ start: id }) && !sceneStarter && !readCardData().length) {
       const previous = ui.start;
       const status = document.getElementById("picker-status");
       if (status) status.textContent = "Loading projects…";
@@ -261,9 +262,18 @@ function render(keepWorld = false): void {
     openUrl(chooser.href, true);
     return;
   }
-  if (page === "home" && isSceneStart(ui) && !sceneStarter) {
+  const scene = page === "home" && isSceneStart(ui);
+  const frame = scene && app.querySelector<HTMLElement>("[data-early-picker]");
+  if (scene && !sceneStarter) {
     void loadSceneStarter().then(() => render(keepWorld), () => sceneError());
-    return;
+    if (!readCardData().length || (frame && frame.closest("[data-shell=static]"))) return;
+  }
+  if (sceneStarter && frame) {
+    const intent = frame.dataset["pickerIntent"];
+    ui.earlyPicker = { choice: frame.dataset["pickerIntentChoice"] ?? frame.dataset["pickerChoice"],
+      filter: intent === "launch" ? "all" : frame.dataset["pickerFilter"], intent };
+    delete frame.dataset["pickerIntent"];
+    delete frame.dataset["pickerIntentChoice"];
   }
   if (!loadedWorkbench() && needsWorkbench(ui)) {
     if (s && page === "map" && ui.view !== "map") {
@@ -298,6 +308,9 @@ function render(keepWorld = false): void {
   paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, sceneStarter, editor: {
     tools: canvasActions, revision: session.revision, liveRevision: session.liveRevision, keepWorld, inspect: select, onMount: attachEditor,
   } });
+  if (sceneStarter && frame && ui.earlyPicker?.intent === "launch") {
+    app.querySelector<HTMLButtonElement>("[data-start-scene]")?.click();
+  }
   const scroll = app.querySelector("#inspector")?.querySelector(".ds-panel-scroll");
   if (scroll && ui.selected === prior?.["entity"] && ui.tab === prior?.["tab"]) scroll.scrollTop = scrollTop;
   if (previous && previousElement && !previousElement.isConnected)

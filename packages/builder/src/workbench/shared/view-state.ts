@@ -23,6 +23,7 @@ export interface ViewState extends ProjectView {
   page: BuilderPage;
   start?: string;
   starterType?: string;
+  earlyPicker?: { choice?: string | undefined; filter?: string | undefined; intent?: string | undefined } | undefined;
   navOpen?: boolean;
   dirty?: boolean;
   folder?: FolderState | null;
