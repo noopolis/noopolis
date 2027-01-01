@@ -44,7 +44,7 @@ export function cooking(seconds: number): Hands {
     pan.at[2] + .046 + radius * Math.cos(t * 3.6) + .0019 * lift] };
   const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate }, pan, knife, spoon];
   if (t >= 21 && t < 27) tools.push({ name: "serving", at: [-.36, .016, .14] });
-  const right: Triple = change === 1 ? [...spoon.at] : move(knife.at, spoon.at, change), left = move([-.65, .065, .158], handle, change);
+  const right: Triple = change === 1 ? [...spoon.at] : move(knife.at, spoon.at, change), left = move([-.65, .071, .1865], handle, change);
   const arc = change === 1 ? 0 : .11 * Math.sin(change * Math.PI);
   right[1] += arc; left[1] += arc;
   const panGrip = { name: "pan", turn: rotation(pan), weight: smooth(.7, 1, change) } as const;

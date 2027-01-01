@@ -129,3 +129,30 @@ test("the base sits flat on the working ring until the cook lifts the pan", () =
     }
   } finally { tools.dispose(); material.dispose(); }
 });
+
+test("the free hand steadies the carrot and stays clear of the blade", async () => {
+  const body = await clothesOf(true), material = new RawShaderMaterial(), tools = new Tools(material);
+  try {
+    for (const t of [0, 1 / 6, .5]) {
+      const { place } = sample("knife", t, tools), hands = cooking(t);
+      const list: Mesh[] = [];
+      tools.show(list, hob, hands.tools);
+      const board = list[hands.tools.findIndex(tool => tool.name === "board")]!;
+      const { places, bones } = skinned(body, { point: place });
+      const local = board.matrixWorld.clone().invert(), p = new Vector3(), unit = hob.scale[0]! / metre;
+      const gap = Array<number>(6).fill(Infinity);
+      const blade = hands.tools.find(tool => tool.name === "knife")!.at[0] - hands.tools.find(tool => tool.name === "board")!.at[0];
+      for (let i = 0; i < bones.length; i++) {
+        const joint = bones[i]!;
+        if (joint < 10 || joint > 29) continue;
+        p.fromArray(places, i * 3).multiplyScalar(metre).applyMatrix4(local);
+        // The uncut end lies across the board. Its cylinder has a flat end at each side.
+        const d = Math.max(Math.hypot(p.y - .034, p.z) - .019, Math.abs(p.x + .037) - .0555);
+        const part = Math.min(5, Math.floor((joint - 7) / 4));
+        gap[part] = Math.min(gap[part]!, d * unit);
+        assert.ok(p.x < blade - .02 && p.y > .016);
+      }
+      assert.ok(Math.min(...gap) >= 0 && gap.slice(1, 5).filter(d => d < .005).length >= 2, JSON.stringify(gap));
+    }
+  } finally { tools.dispose(); material.dispose(); }
+});
