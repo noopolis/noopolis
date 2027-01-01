@@ -43,7 +43,7 @@ class HouseCrowd implements PeopleDraws {
   constructor(told: (holds: boolean) => void, data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer, phoneTier())) {
     this.told = told; this.data = data; this.canvas = renderer.domElement;
     // A crowd that claps and raises its arms changes motion far: along a screw nothing swells on the way (shader.ts). No street here has the light of a modern one.
-    this.crowd = new LibraryCrowd(data, { ...city, screw: { value: 1 }, fewLamps: { value: 1 } }, renderer, camera, reader, reader.small ? CLOSE_BY_PHONE : CLOSE_BY);
+    this.crowd = new LibraryCrowd(data, { ...city, screw: { value: 1 }, fewLamps: { value: 1 }, deepShade: { value: 1 } }, renderer, camera, reader, reader.small ? CLOSE_BY_PHONE : CLOSE_BY);
     const solid = this.crowd.sizes[2]!.mesh.material as Material, rows = (level: 1 | 2 | 3): Rows => { const most = Math.max(...data.persons.map((p) => p.levels[level][1])); return new Rows(most, solid, sharedCorners(data, level, most)); };
     this.rows = [rows(1), rows(2), rows(3), new Rows(FAR_CORNERS, solid)];
   }
