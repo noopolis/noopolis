@@ -1,7 +1,7 @@
 import { clampTilt, type Society } from "@noopolis/model";
 import { measuringZoom, type WorldPoint } from "../../../core/index.ts";
 import type { SceneCamera, NavigatedDistrict } from "../../../shared/layout/index.ts";
-import { levelHeightAt, steppedZoom } from "../../../shared/layout/index.ts";
+import { levelHeightAt, screenToPlane, steppedZoom } from "../../../shared/layout/index.ts";
 import { zoomAt } from "../../../shared/three/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
 import { bindOrbitInput, placeAt, bindStreetDrop } from "../../../shared/view/index.ts";
@@ -9,7 +9,7 @@ import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "..
 import type { StreetOverlay } from "./city-floor-view.ts";
 import { insideCutaway } from "./city-floor-view.ts";
 import { realDoral } from "../three/doral-look.ts";
-import { pivotForOrbit } from "./street-pivot.ts";
+import { pivotForOrbit, pivotStreet } from "./street-pivot.ts";
 import { buildingFarFromView } from "./street-explore-camera.ts";
 import type { StreetCamera } from "./street-camera-modes.ts";
 import type { Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
@@ -111,7 +111,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     return true;
   }
 
-  function orbitStart(): void {
+  function orbitStart(at?: WorldPoint): void {
     const camera = d.getCamera();
     if (!camera || follow.active) return;
     const overlay = d.getOverlay(), target = d.getTarget();
@@ -122,6 +122,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
       ? overlay.inside.base
       : target?.frame?.customLevels ? levelHeightAt(target.frame.levels, level, target.frame.ceilings)
       : target ? target.shell.base + target.shell.height / target.plan.floors.length * level : 0;
+    if (at) return pivotStreet(camera, ui, screenToPlane(camera, at.x, at.y, planeY));
     const floor = target && [target.anchor[0], planeY, target.anchor[2]];
     const landmark = d.getLandmark();
     pivotForOrbit(camera, ui, planeY, {
@@ -142,7 +143,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
 
   const syncTools = bindOrbitInput(space, ui, tools, {
     draw: live.moveCamera, open: (id, roomKey, fromKeyboard) => d.open(id, roomKey, !fromKeyboard && !city.districts.has(id) && !id.startsWith("@region/")), up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: () => { follow.stop(); d.onManualPan?.(); }, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
-    orbitOnly: () => d.shots.low, look: d.shots.look,
+    groundTurn: true, orbitOnly: () => d.shots.low, look: d.shots.look,
   }, signal);
   tools.hidden = !!ui.cityPlan;
 
@@ -173,7 +174,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     const { x, y } = localPoint(event);
     if (live.roadTap(x, y)) return;
     const neighborhood = live.districtAt(x, y);
-    if (neighborhood) return d.open(neighborhood);
+    if (neighborhood) return syncTools.afterTap(event, () => d.open(neighborhood));
     if (follow.pick(live.actorAt(x, y), d.inspectDriver, () => tip.showAt(x, y))) return;
     const overlay = d.getOverlay(), target = d.getTarget();
     const picked = placeAt(mesh, camera, x, y, overlay);

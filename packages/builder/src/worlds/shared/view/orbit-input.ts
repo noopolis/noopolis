@@ -1,37 +1,19 @@
 import { clampTilt, dragOrbit } from "@noopolis/model";
+import { bindOrbitTouch } from "./orbit-touch.ts";
 import { wheelZoomStep } from "../layout/index.ts";
+import type { OrbitActions, OrbitUi } from "./orbit-actions.ts";
+export type { OrbitActions, OrbitUi } from "./orbit-actions.ts";
 
-// The view state the pointer and keys steer: the camera tool, the angles, the pan and the zoom.
-export interface OrbitUi { cameraTool?: string | undefined; yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number } }
-// What the pointer and keys ask the view to do.
-export interface OrbitActions {
-  draw(): void;
-  zoom(step: number, at?: { x: number; y: number }, id?: string): void;
-  open(id: string, roomKey?: string, fromKeyboard?: boolean): void;
-  fit(): void;
-  up(): void;
-  interrupt?(): void;
-  pan?(): void;
-  orbitStart?(): void;
-  orbit?(): void;
-  minTilt?: number | undefined;
-  panOnly?(): boolean;
-  orbitOnly?(): boolean;
-  look?(dx: number, dy: number): boolean;
-}
 interface Drag { id: number; x: number; y: number; moved: boolean; button: number; action: "pan" | "orbit" | null }
 
 const element = (target: EventTarget | null): Element | null => (target instanceof Element ? target : null);
 const isMod = (e: { metaKey: boolean; altKey: boolean }): boolean => e.metaKey || e.altKey;
 
-export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLElement, actions: OrbitActions, signal: AbortSignal): () => void {
+export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLElement, actions: OrbitActions, signal: AbortSignal) {
   let meta = false,
     drag: Drag | null = null,
-    pinch: number | null = null,
-    twist: number | null = null,
     suppress = false,
     suppressContext = false;
-  const touches = new Map<number, { x: number; y: number }>();
   const local = (x: number, y: number): { x: number; y: number } => {
     const r = space.getBoundingClientRect();
     return { x: x - r.left, y: y - r.top };
@@ -44,6 +26,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     const clamped = clampTilt(tilt);
     return actions.minTilt !== undefined ? Math.max(actions.minTilt, clamped) : clamped;
   };
+  const touch = bindOrbitTouch(space, u, actions, signal, local, clampViewTilt);
   function sync(): void {
     space.dataset["mode"] = tool();
     const resting = actions.panOnly?.() ? "pan" : actions.orbitOnly?.() ? "orbit" : u.cameraTool || "pan";
@@ -60,8 +43,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   }
   function finish(e: PointerEvent): void {
     if (e.type === "lostpointercapture" && e.target !== space) return;
-    touches.delete(e.pointerId);
-    if (touches.size < 2) pinch = twist = null;
+    if (e.pointerType === "touch") return touch.finish(e);
     if (drag?.id === e.pointerId) drag = null;
     try {
       if (space.hasPointerCapture(e.pointerId)) space.releasePointerCapture(e.pointerId);
@@ -86,8 +68,6 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     () => {
       modifier(false);
       drag = null;
-      pinch = twist = null;
-      touches.clear();
       space.classList.remove("dragging");
     },
     { signal },
@@ -111,20 +91,8 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
       modifier(isMod(e));
       suppress = false;
       suppressContext = false;
-      if (e.pointerType === "touch") {
-        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        const [a, b] = [...touches.values()];
-        if (touches.size === 2 && a && b) {
-          pinch = Math.hypot(a.x - b.x, a.y - b.y);
-          twist = Math.atan2(b.y - a.y, b.x - a.x);
-          for (const id of touches.keys()) {
-            try { space.setPointerCapture(id); } catch { /* ignore */ }
-          }
-          drag = null;
-          suppress = true;
-          return;
-        }
-      }
+      if (e.pointerType === "touch") return touch.down(e);
+      touch.stop();
       const press: Drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, button: e.button, action: null };
       drag = press;
       if (!element(e.target)?.closest("button")) space.focus({ preventScroll: true });
@@ -135,27 +103,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   window.addEventListener(
     "pointermove",
     (e) => {
-      if (!drag && !touches.size) return;
-      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const [a, b] = [...touches.values()];
-      if (pinch && touches.size === 2 && a && b) {
-        const distance = Math.hypot(a.x - b.x, a.y - b.y);
-        if (distance) actions.zoom(u.zoom * (distance / pinch - 1), local((a.x + b.x) / 2, (a.y + b.y) / 2));
-        pinch = distance;
-        // Twisting two fingers turns the view around the middle of the screen, as a map app does.
-        const angle = Math.atan2(b.y - a.y, b.x - a.x);
-        if (twist !== null && !actions.panOnly?.()) {
-          const turn = Math.atan2(Math.sin(angle - twist), Math.cos(angle - twist));
-          if (Math.abs(turn) > 0.002) {
-            actions.orbitStart?.();
-            u.yaw -= turn;
-            actions.orbit?.();
-            actions.draw();
-          }
-        }
-        twist = angle;
-        return;
-      }
+      if (e.pointerType === "touch") return touch.move(e);
       const press = drag;
       if (!press || press.id !== e.pointerId) return;
       if (e.pointerType === "mouse" && !e.buttons) return finish(e);
@@ -196,7 +144,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   space.addEventListener(
     "click",
     (e) => {
-      if (suppress && e.detail) {
+      if (touch.click(e) || (suppress && e.detail)) {
         e.preventDefault();
         e.stopPropagation();
         suppress = false;
@@ -246,5 +194,5 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     { signal },
   );
   sync();
-  return sync;
+  return Object.assign(sync, { afterTap: touch.afterTap });
 }
