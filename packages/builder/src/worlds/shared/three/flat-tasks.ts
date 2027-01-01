@@ -6,7 +6,7 @@ import type { BodyTraffic } from "./body-parts.ts";
 import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { handsSight, propSight, screenSight, workSight } from "./flat-life.ts";
-import { isFlatResident } from "./flat-people.ts";
+import { isFlatResident, tallResident } from "./flat-people.ts";
 import { handProp, propFrame } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
 import { loungeOf } from "./flat-sit.ts";
@@ -34,7 +34,9 @@ export class FlatTasks {
       const fixture = flat.fixtures.find(f => f.name === name &&
         Math.hypot(f.at[0]! - item.at[0]!, f.at[2]! - item.at[2]!) < f.scale[0]!);
       if (!fixture) continue;
-      const hands = name === "cooker-60" ? cooking(seconds) : washing(seconds, name === "sink-60");
+      const hands = name === "cooker-60"
+        ? cooking(seconds, tallResident(posed.find(p => p.character?.id === body.id)?.character?.character, roster?.get(body.id)))
+        : washing(seconds, name === "sink-60");
       this.working.set(body.id, { fixture, hands });
     }
     const linen = flat.beds.filter(state => ["making", "stripping", "fresh"].includes(state.stage));
