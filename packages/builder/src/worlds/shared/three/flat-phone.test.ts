@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { Matrix4, Mesh, Quaternion, Vector3 } from "three";
-import { restLegLength, restSkeleton } from "../layout/index.ts";
+import { restLegLength, restSkeleton, STANDING_PHONE_REACH } from "../layout/index.ts";
 import type { PhoneHold } from "./flat-fingers.ts";
 import { phoneFrame } from "./flat-phone.ts";
 import { handAction, placeProp, propMatrix } from "./flat-props.ts";
@@ -58,6 +58,19 @@ describe.each([true, false])("phone, tall=%s", tall => {
       assert.ok(turn(i ? 30 : 6).angleTo(chest.clone().multiply(shoulders[i])) < .001);
       assert.ok(turn(i ? 34 : 10).angleTo(previous[i]!) < .001);
       assert.ok(jointsOf(who, i ? -1 : 1).wrist.distanceTo(wrists[i]!) < .001);
+    }
+  });
+
+  test.each([false, true])("case, fingers and elbows stay inside the standing reach, phone mesh=%s", async phone => {
+    const body = await clothesOf(tall, phone);
+    for (const hold of ["calling", "reading", "texting"] as const) for (const time of [0, Math.PI / 4.8, 3 * Math.PI / 4.8]) {
+      const { who, frame } = pose(false, hold, time), matrix = propMatrix(frame);
+      const { places } = skinned(body, who);
+      let reach = 0;
+      for (let i = 2; i < places.length; i += 3) reach = Math.max(reach, places[i]!);
+      for (const x of [-.038, .038]) for (const y of [-.008, .008]) for (const z of [-.075, .075])
+        reach = Math.max(reach, new Vector3(x, y, z).applyMatrix4(matrix).z);
+      assert.ok(reach <= STANDING_PHONE_REACH, hold + " reaches " + reach);
     }
   });
 

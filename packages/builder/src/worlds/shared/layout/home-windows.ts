@@ -3,7 +3,8 @@
 // recorded, two side by side where the wall is long enough, and more at the other free windows for a larger household.
 // Room metres (plan-furnish-home.ts): x across the room about its middle, z toward its door side. Pure geometry.
 import type { PlacedFixture } from "./city-solids.ts";
-import { homeStand, type HomePlace } from "./home-place.ts";
+import { metres } from "./vehicle-sizes.ts";
+import { homeStand, STANDING_PHONE_REACH, type HomePlace } from "./home-place.ts";
 import { fixtureFootprint, isFixtureName, type FixtureName } from "./interior-kit.ts";
 
 type Point2 = readonly [number, number];
@@ -58,9 +59,15 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
   walls.sort((a, b) => b.score - a.score);
   const best = walls[0];
   if (!best) return [];
-  const stand = ([x, z]: Point2, heading: number): HomePlace => ({
-    ...homeStand(x, z, heading, false, { kind: "stand", sill: IN }), window: true,
-  });
+  // Leave the deepest curtain fold and four centimetres clear of an outstretched phone.
+  const back = Math.max(0, metres(.342 + STANDING_PHONE_REACH + .04) - IN);
+  const stand = ([x, z]: Point2, heading: number): HomePlace => {
+    const place = homeStand(x, z, heading, false, { kind: "stand", sill: IN });
+    const px = x - back * Math.cos(heading), pz = z - back * Math.sin(heading);
+    place.window = true;
+    if (inside(px, pz) && clear(px, pz)) place.phoneAt = [px, place.at[1], pz];
+    return place;
+  };
   const chosen = best.at.map(p => stand(p, best.heading));
   const apart = (p: Point2): boolean => chosen.every(q => Math.hypot(p[0] - q.at[0], p[1] - q.at[2]) >= APART - 1e-6);
   for (const wall of walls) {
