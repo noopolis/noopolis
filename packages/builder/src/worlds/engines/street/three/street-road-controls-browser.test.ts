@@ -1,5 +1,6 @@
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { pageAssets } from "../../../../../scripts/page-assets-driver.ts";
+import { drawWorld } from "../../../../../scripts/time-driver.ts";
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -291,6 +292,8 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     assert.equal(await pane.getAttribute("data-live-tick"), "12");
     await activate(road);
     assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
+    // From here on the test reads states, never a picture, and software graphics takes seconds for each.
+    if (!process.env.NOOPOLIS_LIVE_ARTIFACTS) await drawWorld(page, false, "canvas#orbit");
     await activate(walk);
     const beforeEntrance = (await intents()).length;
     const awning = await page.evaluate(() => window.pilot.underAwning());
