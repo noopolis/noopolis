@@ -6,6 +6,7 @@ import { verbTools } from "./society-verbs.ts";
 import { useThing } from "./society-use.ts";
 
 function sample() {
+  const log: string[] = [];
   const { world, view, autonomy } = setup();
   const me = world.of("lucia");
   me.spot = "kitchen";
@@ -16,18 +17,19 @@ function sample() {
   const drink = verbTools({
     mind, world, transport: { roomMessages: async () => ({ messages: [] }), send: async () => {} },
     networks: [], phoneRoom: (a, b) => a + b, goPlace: () => {}, board: () => {}, leave: () => {},
-    acted: () => {}, said: () => {}, wake: () => {}, onCaffeine: id => caffeine.push(id),
+    acted: (_id, text) => { log.push(text); }, said: () => {}, wake: () => {}, onCaffeine: id => caffeine.push(id),
     onUse: (_a, thing, action) => { onsets.push(action + " " + thing); },
     onHomeAction: task => autonomy.startTask(task.agent, task.action, task.durationSec, 0, task),
   }, "lucia").find(t => t.name === "use");
   if (!drink) throw Error("Missing use tool");
   const sip = async () => (await drink.execute("d", { thing: "mate", action: "drink" })).content.map(p => p.text ?? "").join("");
-  return { world, me, autonomy, sip, time, onsets, caffeine };
+  return { world, me, autonomy, sip, time, onsets, caffeine, log };
 }
 
 it("gives an idle drinker a brief visible activity with one serving committed on the first sip", async () => {
-  const { world, me, autonomy, time, onsets, caffeine, sip } = sample();
+  const { world, me, autonomy, time, onsets, caffeine, sip, log } = sample();
   expect(await sip()).toContain("take a drink from the cup of mate");
+  expect(log).toEqual(["drinks the cup of mate"]);
   const task = autonomy.tasks.current("lucia");
   if (!task) throw Error("Expected an episode");
   expect(task.durationSec).toBeGreaterThanOrEqual(4);
@@ -64,8 +66,9 @@ it("does not undo a sip on interruption, or cancel a meal when taking a drink al
 });
 
 it("describes the portion from a thermos instead of eating the container", () => {
-  const { world, me } = sample();
+  const { world, me, log } = sample();
   me.items = [{ label: "mate thermos", count: 3, use: "drink", kind: "goods", id: "e" }];
-  expect(useThing(world, "lucia", "mate thermos", "drink", () => {})).toBe("You take a drink from the mate thermos.");
+  expect(useThing(world, "lucia", "mate thermos", "drink", (_id, text) => { log.push(text); })).toBe("You take a drink from the mate thermos.");
+  expect(log).toEqual(["drinks from the mate thermos"]);
   expect(me.items[0]?.count).toBe(2);
 });

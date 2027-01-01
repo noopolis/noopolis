@@ -77,7 +77,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     if (timed) hooks?.onHomeAction?.({ ...timed, agent: agentId, action: held.use, room: timed.zone ?? timed.room });
     const from = drinking && /\bthermos\b/i.test(held.label);
     const words = timed || from ? "a drink from the " + held.label : "the " + held.label;
-    acted(agentId, (timed || from ? "takes " : drinking ? "drinks " : "eats ") + words);
+    // The page tells what kind of act it was by these words (agent-lines.ts).
+    acted(agentId, (drinking ? from ? "drinks from" : "drinks" : "eats") + " the " + held.label);
     return "You " + (timed || from ? "take" : held.use) + " " + words + (timed ? " (" + timed.durationSec + "s)" : "") + ".";
   }
   const carried = world.heldThings(agentId).find((thing) => thing.item === held);

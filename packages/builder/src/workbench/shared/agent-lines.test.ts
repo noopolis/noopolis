@@ -8,6 +8,7 @@ describe("agent lines", () => {
     expect(deedOf("stays put", false)).toBe("waited");
     expect(deedOf("reads the room: Max: hi", false)).toBe("read");
     expect(deedOf("drinks the espresso", false)).toBe("used");
+    expect(deedOf("drinks from the mate thermos", false)).toBe("used");
     expect(deedOf("orders a flat white at the counter", false)).toBe("used");
     expect(deedOf("boards the U5", true)).toBe("went");
     expect(deedOf("puts on the apron", false)).toBe("used");
