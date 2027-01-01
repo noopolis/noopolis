@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { pinLook, pinQuality } from "../../../core/index.ts";
+import { standInCanvas } from "../../../core/canvas-test-support.ts";
 import { realRoofs, type RoofedScene } from "./street-real-roofs.ts";
 
 const read = vi.hoisted(() => vi.fn(() => Promise.resolve(undefined as unknown)));
@@ -19,7 +20,7 @@ function page(width: number) {
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
   const roofs = realRoofs("berlin"), abort = new AbortController();
   const scene = { mesh: {}, roofed: vi.fn() } as unknown as RoofedScene;
-  const canvas = {} as HTMLCanvasElement;
+  const canvas = standInCanvas();
   return { abort, frame: () => frames.splice(0).forEach(draw => draw(0)),
     draw: (scale: number) => roofs.approach(scene, canvas, scale, abort.signal, vi.fn()) };
 }
@@ -95,7 +96,7 @@ it("drops the unroofed plain backdrop after onRefined when plainBackdrop factory
   expect(await roofs.dress(scene)).toBe(true);
   scene.mesh.backdrop?.onRefined?.();
   // Approach after refinement must not re-fetch roofs.
-  roofs.approach(scene, {} as HTMLCanvasElement, 18, new AbortController().signal, vi.fn());
+  roofs.approach(scene, standInCanvas(), 18, new AbortController().signal, vi.fn());
   expect(read).toHaveBeenCalledTimes(1);
   // Switching back to Current rebuilds plain backdrop through plainBackdrop instead of retaining the old one.
   pinLook("current");
@@ -123,7 +124,7 @@ it("releases surveyed roofs on phone automatic overview after idle and cancels w
       plainBackdrop,
       *roofed() { yield; return roofed; },
     } as unknown as RoofedScene;
-    const roofs = realRoofs("berlin"), abort = new AbortController(), canvas = {} as HTMLCanvasElement;
+    const roofs = realRoofs("berlin"), abort = new AbortController(), canvas = standInCanvas();
     expect(await roofs.dress(scene)).toBe(true);
     scene.mesh.backdrop?.onRefined?.();
     // Brief return to overview then back to near cancels the release timer.

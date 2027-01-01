@@ -1,6 +1,7 @@
 import { BufferGeometry, Mesh, Texture } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setQualityChoice, setRenderLook } from "../../core/index.ts";
+import { standInCanvas } from "../../core/canvas-test-support.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { roofCoverChunk } from "./roof-cover-chunks.ts";
 import { createRoofPhotoUniforms, ROOF_PHOTO_MODELS, ROOF_PHOTO_SLOTS } from "./roof-photo-models.ts";
@@ -293,7 +294,7 @@ describe("roof photos", () => {
     });
     vi.spyOn(FreshSun.prototype, "render").mockImplementation((_sun, _view, _reach, casters, sig) => { shadowCalls.push({ casters: [...casters], sig }); });
     const { sceneRenderer } = await import("./scene-renderer.ts");
-    const sr = sceneRenderer(Object.assign(new EventTarget(), { dataset: {} }) as unknown as HTMLCanvasElement);
+    const sr = sceneRenderer(standInCanvas({ dataset: {} }));
     expect(sr).not.toBeNull();
     const paintFrame = {
       ...frameAt("amsterdam", 20), reach: 200, ratio: 1,

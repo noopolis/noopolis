@@ -3,6 +3,7 @@ import { test, vi } from "vitest";
 import { readDesign, validateSociety, writeDesign } from "@noopolis/model";
 import { projectFromTemplate, registryDocument, registryTemplate } from "../../../../simulation/catalog/index.ts";
 import { realHome, setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { standInCanvas } from "../../../core/canvas-test-support.ts";
 import { eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { streetLive } from "./street-live.ts";
@@ -86,7 +87,7 @@ test("street traffic opens the room on a cold seek and keeps the resident on the
   const cut: StreetCut = { id: home.building.id, amount: 1, layers: [], inside: { index: home.floor!, beds, fixtures } };
   const camera = eyeCamera(beds[0]!.at, 0, .45, 54, 640, 480);
   const pane = { dataset: {}, closest: () => null, querySelector: () => null, append() {} };
-  const canvas = { parentElement: pane, dataset: {}, getContext: () => null } as unknown as HTMLCanvasElement;
+  const canvas = standInCanvas({ parentElement: pane as unknown as HTMLElement, dataset: {}, getContext: () => null });
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => null, setAttribute() {}, remove() {} }) });
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("getComputedStyle", () => ({}));

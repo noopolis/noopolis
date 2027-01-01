@@ -2,6 +2,7 @@
 // the fighters and those close by. Also after a picture that never came, from afar and back, and from city to city.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setRenderLook } from "../../../core/index.ts";
+import { standInCanvas } from "../../../core/canvas-test-support.ts";
 import { eyeCamera, type SceneCamera } from "../../../shared/layout/index.ts";
 import { framesOf, guest, handedOver, StreetPeople } from "../../../shared/three/library/house-test-support.ts";
 import { cardOf, lens, Pictures, soon } from "../../../shared/three/library/pictures-test-support.ts";
@@ -26,7 +27,7 @@ const from = (px: number): SceneCamera => eyeCamera([x, 1.75 * FOCAL / M / px, z
 
 /** One street view: its canvas, its crowd, and a frame of it as the painter and the renderer make it. */
 function street() {
-  const canvas = {} as HTMLCanvasElement, people = new StreetPeople(), again = vi.fn();
+  const canvas = standInCanvas(), people = new StreetPeople(), again = vi.fn();
   const frame = (px = 30, overview = false) => {
     guest.now = undefined;
     const drawn = venueStands(map, SHOW, from(px), undefined, new Map(), again, canvas), now = handedOver(), list: unknown[] = [], figures = now?.figures.length ?? 0, staged = now?.staged?.size ?? 0;
@@ -41,10 +42,10 @@ const OLD = { old: true, figures: 0, staged: 0, seats: false, draws: 0 };
 const isNew = (f: ReturnType<ReturnType<typeof street>["frame"]>): void => { expect(f).toMatchObject({ old: false, seats: true, staged: 13 }); expect(f.figures).toBeGreaterThanOrEqual(13); expect(f.draws).toBeGreaterThan(0); };
 
 beforeAll(async () => {
-  setRenderLook("detailed"); await loadVenuePeople(); venueStands(map, SHOW, from(30), undefined, new Map(), () => {}, {} as HTMLCanvasElement);
+  setRenderLook("detailed"); await loadVenuePeople(); venueStands(map, SHOW, from(30), undefined, new Map(), () => {}, standInCanvas());
   while (!romansIn(() => {})) await soon(10);
   requestLibrary(); while (!loadedPeople()) await soon(10);
-  await vi.waitFor(() => { guest.now = undefined; venueStands(map, SHOW, from(30), undefined, new Map(), () => {}, {} as HTMLCanvasElement); expect(handedOver()).toBeDefined(); }, 20_000);
+  await vi.waitFor(() => { guest.now = undefined; venueStands(map, SHOW, from(30), undefined, new Map(), () => {}, standInCanvas()); expect(handedOver()).toBeDefined(); }, 20_000);
 }, 60_000);
 beforeEach(() => { pictures = new Pictures(); pictures.folds(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -110,7 +111,7 @@ describe("the amphitheatre of Pompeii during its show", () => {
 
 it("the Colosseum changes its house and its fighters in one frame too", async () => {
   const rome = cityMapFor("rome"), [l, r, n, f] = rome.buildings.find(({ name }) => name === "Amphitheatrum Flavium")!.box, camera = eyeCamera([(l + r) / 2, 32, (n + f) / 2 + 30], 0, .82, 60, 1280, 800, 4000);
-  const pane = Object.assign(new EventTarget(), { dataset: {} }) as unknown as HTMLElement, canvas = {} as HTMLCanvasElement, crowd = new StreetPeople(), holds = (): boolean => !!libraryPeople(canvas, true);
+  const pane = Object.assign(new EventTarget(), { dataset: {} }) as unknown as HTMLElement, canvas = standInCanvas(), crowd = new StreetPeople(), holds = (): boolean => !!libraryPeople(canvas, true);
   await loadColosseum(rome);
   const scene = () => ({ camera, pane, open: undefined, ghosts: undefined, minute: 787, weather: { sun: 1, rain: 0, wind: .9 }, sun: [0, .6, .8], id: "arena", place: { shell: { first: 30, end: 90 } }, again: () => {} });
   await vi.waitFor(() => { expect(colosseumDraw(rome, scene)).toBeDefined(); });
