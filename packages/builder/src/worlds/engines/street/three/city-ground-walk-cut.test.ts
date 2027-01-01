@@ -1,5 +1,7 @@
 // The streets of a hilly ancient city: no raised walk lies over a roadway and the hill never stands over the paving.
 import assert from "node:assert/strict";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { test } from "vitest";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { cityMap } from "../layout/city-map-data.ts";
@@ -8,7 +10,7 @@ import { BackdropIndex, GROUND_TILE } from "./city-backdrop-index.ts";
 import { GroundSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { drawGround } from "./city-ground.ts";
 import { groundPalette, Layer, LAYERS } from "./city-ground-layers.ts";
-import { cutWalksInSteps, RoadCover } from "./city-ground-walk-cut.ts";
+import { cutWalksInSteps, RoadCover, splitBy } from "./city-ground-walk-cut.ts";
 import { surfaceOf, terrainGroundFloats as stride } from "../../../shared/three/index.ts";
 
 const STONE: Rgb = [1, 1, 1];
@@ -137,3 +139,57 @@ test("the coping of the Tiber lies on its banks and never spans the air over the
   assert.ok(pieces > 100, `${pieces} pieces of coping`);
   assert.ok(highest * CITY_UNIT < 0.5, `the coping stands ${(highest * CITY_UNIT).toFixed(2)} m over its bank`);
 }, 60_000);
+
+type Flat = [[number, number], [number, number], [number, number]];
+/** The cut without any look ahead: side by side, over all three sides. */
+function cutPlainly(polygon: readonly Point3[], road: Flat, touch: number): { within: Point3[]; beyond: Point3[][] } | null {
+  const beyond: Point3[][] = [];
+  let inner = [...polygon];
+  for (let s = 0; s < 3; s++) {
+    const a = road[s]!, b = road[(s + 1) % 3]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const depths = inner.map((p) => ((b[0] - a[0]) * (p[2] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length);
+    if (Math.max(...depths) <= touch) return null;
+    if (Math.min(...depths) >= 0) continue;
+    const keep: Point3[] = [], rest: Point3[] = [];
+    inner.forEach((p, i) => {
+      const j = (i + 1) % inner.length, q = inner[j]!, t = depths[i]! / (depths[i]! - depths[j]!);
+      (depths[i]! >= 0 ? keep : rest).push(p);
+      if (depths[i]! >= 0 === depths[j]! >= 0) return;
+      const cut: Point3 = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+      keep.push(cut);
+      rest.push(cut);
+    });
+    beyond.push(rest);
+    inner = keep;
+  }
+  return { within: inner, beyond };
+}
+
+test("triangles that lie apart are told apart without a cut, and the cut of all others stays the same to the last digit", () => {
+  let seed = 11, cut = 0, whole = 0;
+  const at = (): number => (seed = seed * 16807 % 2147483647) / 2147483647 * 6;
+  for (let n = 0; n < 20_000; n++) {
+    const [a, b, c] = [[at(), at()], [at(), at()], [at(), at()]] as Flat, left = (b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]);
+    const road: Flat = left ? [a, b, c] : [a, c, b], touch = n % 2 ? 1e-6 : .003;
+    // Every tenth one shares an edge with the road, where only rounding tells the two apart.
+    const shared: Point3[] = [[road[1][0], 0, road[1][1]], [road[0][0], 0, road[0][1]], [at(), 1, at()]];
+    const polygon: Point3[] = n % 10 ? [[at(), 0, at()], [at(), 1, at()], [at(), 2, at()]] : shared;
+    const expected = cutPlainly(polygon, road, touch);
+    assert.deepEqual(splitBy(polygon, road, touch), expected);
+    if (expected) cut++; else whole++;
+  }
+  assert.ok(cut > 2000 && whole > 2000, `${cut} cut, ${whole} whole`);
+});
+
+test("a walk beside a street makes next to nothing", () => {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void, road: Flat = [[0, 0], [4, 0], [0, 4]], walk: Point3[] = [[0, 0, -1], [4, 0, -1], [2, 0, -3]];
+  for (let i = 0; i < 20_000; i++) splitBy(walk, road);
+  const made = Array.from({ length: 5 }, () => {
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 4000; i++) splitBy(walk, road);
+    return process.memoryUsage().heapUsed - before;
+  }).sort((a, b) => a - b)[2]!;
+  assert.ok(made / 4000 < 200, `${Math.round(made / 4000)} bytes each`);
+});

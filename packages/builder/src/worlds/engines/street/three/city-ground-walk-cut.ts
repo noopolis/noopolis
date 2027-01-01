@@ -21,7 +21,7 @@ import { Layer, LAYERS, type GroundPalette } from "./city-ground-layers.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps } from "./city-ground-tapers.ts";
 import { pavesAt, type CoverAt, type Junction } from "./city-ground-ways.ts";
 
-const CELL = 8;
+const CELL = 8, ROW = 1 << 16;
 // An overlap thinner than this is two edges touching, not a walk on a road.
 const TOUCH = 0.003;
 // How far above the ground a deck still counts as its street.
@@ -32,7 +32,7 @@ const doubleArea = (a: Point2, b: Point2, c: Point2): number => (b[0] - a[0]) * 
 
 /** The carriageways' ground of a whole city, by where it lies. */
 export class RoadCover {
-  private readonly cells = new Map<string, Triangle[]>();
+  private readonly cells = new Map<number, Triangle[]>();
 
   /** Files a triangle unless it has no area. */
   add(a: Point2, b: Point2, c: Point2): Triangle | undefined {
@@ -61,10 +61,11 @@ export class RoadCover {
     return found;
   }
 
-  private around(points: readonly Point2[], visit: (key: string) => void): void {
-    const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
-    for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++)
-      for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) visit(`${i}/${j}`);
+  private around(points: readonly Point2[], visit: (key: number) => void): void {
+    let left = Infinity, right = -Infinity, near = Infinity, far = -Infinity;
+    for (const [x, z] of points) { left = Math.min(left, x); right = Math.max(right, x); near = Math.min(near, z); far = Math.max(far, z); }
+    for (let i = Math.floor(left / CELL); i <= Math.floor(right / CELL); i++)
+      for (let j = Math.floor(near / CELL); j <= Math.floor(far / CELL); j++) visit(i * ROW + j);
   }
 }
 
@@ -98,9 +99,22 @@ export function* roadCoverInSteps(map: CityMap, detail: DetailIndex, junctions: 
   return cover;
 }
 
+/** Whether a whole polygon lies past one side of a filed triangle. Most of a cell's pairs do, and a tile asks for
+ *  hundreds of thousands, so this makes nothing. What is within a hair of `touch` is left to the cut itself. */
+function apart(polygon: readonly Point3[], road: Triangle, touch: number): boolean {
+  for (let i = 0; i < 3; i++) {
+    const a = road[i]!, b = road[(i + 1) % 3]!, dx = b[0] - a[0], dz = b[1] - a[1], least = (touch - 1e-9) * Math.sqrt(dx * dx + dz * dz);
+    let past = true;
+    for (let k = 0; past && k < polygon.length; k++) past = dx * (polygon[k]![2] - a[1]) - dz * (polygon[k]![0] - a[0]) < least;
+    if (past) return true;
+  }
+  return false;
+}
+
 /** Splits a polygon at a filed triangle: the part within it and the convex pieces beyond; null where they only touch
  *  (overlap by no more than `touch`) or lie apart. */
 export function splitBy(polygon: readonly Point3[], road: Triangle, touch = TOUCH): { within: Point3[]; beyond: Point3[][] } | null {
+  if (apart(polygon, road, touch)) return null;
   const sides = road.map((a, i) => {
     const b = road[(i + 1) % 3]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return (p: Point3): number => ((b[0] - a[0]) * (p[2] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length;
