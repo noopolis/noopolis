@@ -12,6 +12,20 @@ export type Met = Float64Array;
 /** Finds everyone met along a walk. */
 export type Others = (walk: WalkPolyline, room: WalkRoom) => Met | undefined;
 
+function squared(nodes: Float32Array, i: number, x: number, z: number): number {
+  const dx = x - nodes[i * ROOM_STRIDE]!, dz = z - nodes[i * ROOM_STRIDE + 2]!;
+  return dx * dx + dz * dz;
+}
+/** The nearest node to (x, z) among every `step`th one of a stretch and `at`. Every walk asks this of everyone near it in every picture, so it makes nothing. */
+function nearest(nodes: Float32Array, x: number, z: number, at: number, from: number, to: number, step: number): number {
+  let best = squared(nodes, at, x, z);
+  for (let i = from; i <= to; i += step) {
+    const far = squared(nodes, i, x, z);
+    if (far < best) { best = far; at = i; }
+  }
+  return at;
+}
+
 export function othersAlong(others: readonly Standing[]): Others | undefined {
   if (!others.length) return undefined;
   const sorted = [...others].sort((a, b) => a.x - b.x);
@@ -22,13 +36,8 @@ export function othersAlong(others: readonly Standing[]): Others | undefined {
     for (; low < sorted.length && sorted[low]!.x <= to; low++) {
       const { x, y, z } = sorted[low]!;
       if (z < top || z > bottom) continue;
-      let best = Infinity, at = 0;
-      const look = (i: number): void => {
-        const p = i * ROOM_STRIDE, dx = x - nodes[p]!, dz = z - nodes[p + 2]!, far = dx * dx + dz * dz;
-        if (far < best) { best = far; at = i; }
-      };
-      for (let i = 0; i < count; i += COARSE) look(i);
-      for (let i = Math.max(0, at - COARSE), last = Math.min(count - 1, at + COARSE); i <= last; i++) look(i);
+      const coarse = nearest(nodes, x, z, 0, 0, count - 1, COARSE);
+      const at = nearest(nodes, x, z, coarse, Math.max(0, coarse - COARSE), Math.min(count - 1, coarse + COARSE), 1);
       const p = at * ROOM_STRIDE, nx = nodes[p + 3]!, nz = nodes[p + 4]!, dx = x - nodes[p]!, dz = z - nodes[p + 2]!;
       const across = dx * nx + dz * nz, along = dx * nz - dz * nx;
       // Whoever comes up a stair counts more and more.

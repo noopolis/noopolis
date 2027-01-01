@@ -1,5 +1,8 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
+import { othersAlong, type Standing } from "./street-crowd-others.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 import { CrowdRoom, ROOM_STRIDE, type WalkRoom } from "./street-crowd-room.ts";
 import { busyAt } from "./street-walk-pace.ts";
@@ -65,5 +68,45 @@ describe("a crowd among others", () => {
     expect(night).toBeLessThan(noon * .7);
     expect(busyAt(undefined)).toBe(1);
     expect(busyAt(1440)).toBeCloseTo(busyAt(0));
+  });
+});
+
+describe("finding those met along a walk", () => {
+  // A bent walk of 90 nodes with room on both sides.
+  const nodes = new Float32Array(90 * ROOM_STRIDE), step = .4;
+  for (let i = 0; i < 90; i++) nodes.set([i * step, .33, Math.sin(i / 12) * 3, 0, 1, -1.5, 1.5], i * ROOM_STRIDE);
+  const room = { nodes, count: 90, step } as unknown as WalkRoom, walk = { minX: 0, maxX: 36, minZ: -3, maxZ: 3 } as Parameters<NonNullable<ReturnType<typeof othersAlong>>>[0];
+  let seed = 7;
+  const chance = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const standing: Standing[] = Array.from({ length: 400 }, () => ({ x: chance() * 44 - 4, y: .33, z: chance() * 12 - 6 })).sort((a, b) => a.x - b.x);
+
+  it("takes the same node as a search step by step: every fourth one, then those around the best", () => {
+    const found = (at: Standing): number[] => [...othersAlong([at])!(walk, room) ?? []];
+    let met = 0;
+    for (const at of standing) {
+      const away = (i: number): number => (at.x - nodes[i * ROOM_STRIDE]!) ** 2 + (at.z - nodes[i * ROOM_STRIDE + 2]!) ** 2;
+      const first = (list: number[]): number => list.reduce((best, i) => away(i) < away(best) ? i : best);
+      const coarse = first(Array.from({ length: 23 }, (_, i) => i * 4)), around = Array.from({ length: 9 }, (_, i) => coarse - 4 + i).filter((i) => i >= 0 && i < 90);
+      const node = first([coarse, ...around]), along = found(at)[0];
+      if (along === undefined) continue;
+      met++;
+      expect(along).toBe(node * step + (at.x - nodes[node * ROOM_STRIDE]!));
+    }
+    expect(met).toBeGreaterThan(100);
+  });
+
+  it("makes nothing for those it passes", () => {
+    setFlagsFromString("--expose-gc");
+    const gc = runInNewContext("gc") as () => void;
+    // All of them stand too far across to be met.
+    const all = othersAlong(standing.map(({ x }) => ({ x, y: .33, z: 7 })))!, wide = { ...walk, maxZ: 9 } as typeof walk;
+    for (let i = 0; i < 3000; i++) all(wide, room);
+    const made = Array.from({ length: 5 }, () => {
+      gc();
+      const before = process.memoryUsage().heapUsed;
+      for (let i = 0; i < 100; i++) all(wide, room);
+      return process.memoryUsage().heapUsed - before;
+    }).sort((a, b) => a - b)[2]!;
+    expect(made / (100 * standing.length), "bytes for each of them").toBeLessThan(4);
   });
 });
