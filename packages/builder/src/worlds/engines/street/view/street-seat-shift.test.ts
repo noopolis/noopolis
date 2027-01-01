@@ -104,7 +104,29 @@ test("only who stayed on the same seat is on the way, and only from the one to t
   assert.equal(done(seatShift(pose("read"), from("game"), frame(100.02))), undefined, "what has no way");
   // Without daylight the minute is that of the next step, and the picture is still before it.
   assert.equal(done(seatShift(pose("laugh"), from("game"), frame(100, { renderTick: 9.98 }))), 0);
+  // A speed change must not survive a trip to a different act and back.
+  const seen = new Map(), slow = frame(100.02), fast = frame(100.02, { playbackSecondsPerTick: 1 });
+  const shifted = (f: typeof slow) => done(seatShift(pose("laugh"), from("game"), f, seen));
+  assert.equal(shifted(slow), shifted(fast));
+  seatShift(pose("read"), from("game"), frame(120), seen);
+  assert.equal(shifted(fast), done(seatShift(pose("laugh"), from("game"), fast)));
   // Around midnight; and played fast, where it lasts at most four minutes.
   const night: Spots = (minute) => ({ at: seat, rest: { kind: "sofa", act: minute > 1000 ? "game" : "laugh" } }) as never;
   assert.ok(Math.abs(done(seatShift(pose("laugh"), night, frame(2, { playbackSecondsPerTick: .1 })))! - .5) < 1e-9);
 });
+
+test("changing speed preserves the controller's progress, even while paused", async () => {
+  for (const change of [JOKE, GAME]) for (const seconds of [1.6, 10, 60]) for (const [from, to] of [[1, 60], [60, 1], [1, 300]] as const) {
+    const minute = change + seconds / 60;
+    const at = (speed: number, elapsed = 0) => session(evening.agents, { speed }).at(minute + elapsed * speed / 60);
+    const page = await evening.visit(at(from));
+    const progress = async (speed: number, elapsed = 0) => (await page.see(at(speed, elapsed)))?.find(p => p.id === "julian")?.draw.lounge?.away;
+    const old = await progress(from);
+    assert.ok(old !== undefined);
+    assert.equal(await progress(to), old);
+    assert.equal(await progress(to), old);
+    const moved = await progress(to, .05);
+    assert.ok(moved !== undefined && Math.abs(moved - old) < .07);
+    page.close();
+  }
+}, 60_000);

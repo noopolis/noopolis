@@ -4,7 +4,7 @@ import { realHome, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
 import { coupleFlat, modernHome, nearHome, preloadHome } from "./street-home-range.ts";
-import { seatShift } from "./street-seat-shift.ts";
+import { seatShift, type SeatProgress } from "./street-seat-shift.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -38,6 +38,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
   const lockdown = coupleFlat(project);
   const homes = new Map<string, string>();
   const partners = sleepPartners(project);
+  const seats: SeatProgress = new Map();
   let near = false;
   let previous: readonly PlacedBed[] | undefined, previousDay = -1, seed: string | undefined;
   let plans: LinenPlan[] = [];
@@ -153,7 +154,7 @@ export function streetLinen(project: Society, schedule: Schedule) {
         if (before?.posture === "seated" && Math.hypot(pose.at[0]! - before.at[0], pose.at[2]! - before.at[2]) < .24 * before.scale)
           spot = before;
       }
-      if (!spot) return lockdown ? seatShift(pose, m => houseSpot(home, pose.id, m), frame) : pose;
+      if (!spot) return lockdown ? seatShift(pose, m => houseSpot(home, pose.id, m), frame, seats) : pose;
       const placed: StreetPose = { ...pose, ...spot, moving: false, seated: false };
       if (spot.rest?.act === "linen") delete placed["activity"];
     delete placed.sit;
