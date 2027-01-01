@@ -3,7 +3,7 @@ import { onTestFinished, test, vi } from "vitest";
 import { detailPressure, pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
 import { StreetPeople } from "./library/gate.ts";
 import { mayKeep } from "./motion-level.ts";
-import { strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio, takePicture } from "./quality.ts";
+import { cardReturned, cityStands, strained, zoomDetail, zoomVertices, detectTier, noteFrame, resolutionGovernor, resolutionScale, streetPixelRatio, takePicture } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -345,4 +345,24 @@ test("a strained phone drops what only an eye close by sees, then the street, al
   assert.deepEqual(levels, [[false, 2], [true, 2], [true, 1]]);
   pinLook("detailed");
   assert.deepEqual([strained(), zoomDetail(canvas, atEye)], [false, 2], "a chosen look keeps everything");
+});
+
+test("pictures that put the city back after a lost graphics context say nothing about the machine, later ones do again", (t) => {
+  let next: FrameRequestCallback | undefined, now = 1e6;
+  vi.stubGlobal("navigator", { webdriver: true });
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { next = fn; return 1; });
+  t.onTestFinished(() => { vi.unstubAllGlobals(); detailPressure.reset(); });
+  const pictures = (ms: number, gap: number): void => { for (const end = now + ms; now < end;) { noteFrame(now); next?.(now += gap); } };
+  zoomVertices();
+  detailPressure.reset();
+  const whole = zoomVertices(), sharp = resolutionScale();
+  cardReturned(now);
+  pictures(8000, 60);
+  cityStands(now);
+  pictures(2500, 60);
+  cityStands(now);
+  assert.deepEqual([zoomVertices(), resolutionScale()], [whole, sharp]);
+  pictures(8000, 60);
+  assert.ok(zoomVertices() < whole, "a slow machine still sheds detail");
 });

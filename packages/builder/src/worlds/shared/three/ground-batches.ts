@@ -16,14 +16,16 @@ export class GroundRun extends Mesh<BufferGeometry, Material> {
   private counts = new Int32Array(32);
   size = 0;
   lift = 0;
+  multi: WEBGL_multi_draw | null;
 
   constructor(geometry: BufferGeometry, material: Material, gl: Context, multi: WEBGL_multi_draw | null) {
     super(geometry, material);
     fresh(this);
+    this.multi = multi;
     this.onBeforeRender = () => this.geometry.setDrawRange(this.starts[0]!, this.counts[0]!);
     this.onAfterRender = () => {
       if (this.size < 2) return;
-      if (multi) multi.multiDrawArraysWEBGL(gl.TRIANGLES, this.starts, 1, this.counts, 1, this.size - 1);
+      if (this.multi) this.multi.multiDrawArraysWEBGL(gl.TRIANGLES, this.starts, 1, this.counts, 1, this.size - 1);
       else for (let i = 1; i < this.size; i++) gl.drawArrays(gl.TRIANGLES, this.starts[i]!, this.counts[i]!);
     };
   }
@@ -105,7 +107,7 @@ class Page {
 
 export class GroundBatches {
   private readonly gl: Context;
-  private readonly multi: WEBGL_multi_draw | null;
+  private multi: WEBGL_multi_draw | null = null;
   private readonly capacity: number;
   private readonly limit: number;
   private readonly pages: Page[] = [];
@@ -116,7 +118,6 @@ export class GroundBatches {
 
   constructor(gl: Context, capacity = 1 << 18, limit = 6) {
     this.gl = gl;
-    this.multi = gl.getExtension("WEBGL_multi_draw");
     this.capacity = capacity;
     this.limit = limit;
   }
@@ -153,7 +154,12 @@ export class GroundBatches {
     }
   }
 
-  begin(): void { this.used = 0; this.active = null; }
+  // After a lost context comes back its extension is another object, and the old one draws nothing. So each picture asks.
+  begin(): void {
+    this.used = 0;
+    this.active = null;
+    this.multi = this.gl.getExtension("WEBGL_multi_draw");
+  }
 
   // A standalone draw ends the preceding batch, even when the next one has the same material.
   add(tile: MapTile, from: number, count: number, material: Material, lift: number, emit: (mesh: GroundRun) => void): boolean {
@@ -163,6 +169,7 @@ export class GroundBatches {
     if (this.active?.geometry !== geometry || this.active.material !== material || this.active.lift !== lift) {
       const run = this.runs[this.used++] ??= new GroundRun(geometry, material, this.gl, this.multi);
       run.geometry = geometry;
+      run.multi = this.multi;
       run.size = 0;
       run.material = material;
       run.lift = lift;
