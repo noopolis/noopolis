@@ -8,7 +8,7 @@ import { LatheGeometry } from "three/src/geometries/LatheGeometry.js";
 import { TubeGeometry } from "three/src/geometries/TubeGeometry.js";
 import { CatmullRomCurve3 } from "three/src/extras/curves/CatmullRomCurve3.js";
 import type { PlacedFixture } from "../layout/index.ts";
-import { worktop, type Placement, type Utensil } from "./flat-hands.ts";
+import { rotation, worktop, type Placement, type Utensil } from "./flat-hands.ts";
 
 const china = 0xf3eddd, steel = 0xb8c6ce, iron = 0x383c3b, olive = 0x6a7645;
 const night = 0x233541, blue = 0x598697;
@@ -101,9 +101,9 @@ export function utensil(name: Utensil): Pieces {
   const p = new Pieces();
   switch (name) {
     case "knife":
-      p.cylinder(iron, 0, 0, 0, .009, .008, .09, Math.PI / 2);
-      p.box(steel, 0, -.015, -.109, .003, .039, .133);
-      p.box(0xeff4f4, 0, -.033, -.109, .0033, .003, .133);
+      p.cylinder(iron, 0, 0, 0, .0092, .0092, .104, Math.PI / 2);
+      p.box(steel, 0, -.015, -.115, .003, .039, .133);
+      p.box(0xeff4f4, 0, -.033, -.115, .0033, .003, .133);
       break;
     case "board":
       p.box(0xb5804c, 0, .008, 0, .225, .016, .205);
@@ -115,13 +115,13 @@ export function utensil(name: Utensil): Pieces {
       p.cylinder(iron, 0, .025, 0, .122, .103, .05);
       p.cylinder(0x4e473a, 0, .051, 0, .12, .12, .002);
       p.ring(steel, 0, .053, 0, .121, .003);
-      p.cylinder(iron, -.081, .056, .191, .014, .012, .19, Math.PI / 2, 0);
-      p.cylinder(steel, -.081, .043, .096, .009, .009, .045, 1.04);
+      p.cylinder(iron, 0, .056, .186, .012, .012, .15, Math.PI / 2, 0);
+      p.cylinder(steel, 0, .043, .111, .009, .009, .045, 1.04);
       food(p, .061, .096);
       break;
     case "spoon":
-      p.cylinder(0xb8874e, 0, 0, 0, .008, .006, .208);
-      p.round(0xb8874e, 0, -.108, 0, .019, .031, .008);
+      p.cylinder(0xb8874e, 0, -.046, 0, .0071, .0071, .186);
+      p.round(0xb8874e, 0, -.135, 0, .019, .028, .008);
       break;
     case "plate": case "dish":
       p.cylinder(china, 0, .008, 0, .102, .076, .016);
@@ -161,7 +161,8 @@ export class Tools {
   constructor(material: RawShaderMaterial) { this.material = material; }
   show(list: Object3D[], f: PlacedFixture, items: readonly Placement[]): void {
     const { point, unit, c, s } = worktop(f);
-    for (const { name, at, tilt, roll } of items) {
+    for (const part of items) {
+      const { name, at, tilt, roll, yaw } = part;
       let m = this.models.get(name);
       if (!m) {
         if (name === "board" && !this.wood) {
@@ -173,8 +174,7 @@ export class Tools {
       }
       const [x, y, z] = point(at);
       m.matrixWorld.set(-s * unit, 0, -c * unit, x, 0, unit, 0, y, c * unit, 0, -s * unit, z, 0, 0, 0, 1);
-      if (tilt) m.matrixWorld.multiply(new Matrix4().makeRotationX(tilt));
-      if (roll) m.matrixWorld.multiply(new Matrix4().makeRotationZ(roll));
+      if (tilt || roll || yaw) m.matrixWorld.multiply(new Matrix4().makeRotationFromQuaternion(rotation(part)));
       list.push(m);
     }
   }

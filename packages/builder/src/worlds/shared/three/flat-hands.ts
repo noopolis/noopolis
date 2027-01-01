@@ -1,44 +1,57 @@
 // Worktop coordinates are the kit's: right, up from the counter, towards the cook.
 // The same positions drive the utensils and the two arm chains.
+import { Euler, Quaternion, Vector3 } from "three";
+import type { ToolHold } from "./flat-holds.ts";
 import { smooth } from "../../core/index.ts";
 import { restPose, rigTargets, skinMatrices, solvePose, type BodyPose, type PlacedFixture, type RestTag, type Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "pump" | "towel" | "serving";
-export interface Placement { name: Utensil; at: Triple; tilt?: number; roll?: number }
+export interface Placement { name: Utensil; at: Triple; tilt?: number; roll?: number; yaw?: number }
 interface Hands {
   at: Triple;
   left: Triple;
   right: Triple;
   tools: Placement[];
+  holds?: readonly [ToolHold, ToolHold];
   act: "cut" | "stir" | "lift" | "serve" | "soap" | "rub" | "rinse" | "dry" | "scrub";
 }
 const move = (a: Triple, b: Triple, k: number): Triple =>
   [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const pulse = (t: number, a: number, b: number, c: number, d: number) => smooth(a, b, t) - smooth(c, d, t);
 
+export function rotation(p: Placement): Quaternion {
+  return new Quaternion().setFromEuler(new Euler(p.tilt, p.yaw, p.roll, "XZY"));
+}
+
 export function cooking(seconds: number): Hands {
   const t = seconds % 28;
-  const prep = 1 - pulse(t, 6, 8, 26, 28), chopping = Math.sin(t * Math.PI * 3);
+  const change = pulse(t, 6, 8, 26, 28);
   const lift = pulse(t, 17, 18.6, 23.8, 25.8), pour = pulse(t, 19, 20.5, 22.8, 24);
-  const board: Triple = [-.585, .003, .168], plate: Triple = [-.36, .002, .14];
-  const pan: Triple = [-.134 - .126 * lift, .003 + .165 * lift, .13 + .032 * lift];
-  const angle = .66 * pour, c = Math.cos(angle), s = Math.sin(angle);
-  const handle: Triple = [pan[0] - .081 * c - .056 * s, pan[1] + .056 * c - .081 * s, pan[2] + .191];
-  const circle = Math.sin(t * 3.6), stir = 1 - lift;
-  const spoon = move([pan[0] + .072 + .054 * circle * stir, pan[1] + .182 - .04 * lift,
-    pan[2] + .049 + .052 * Math.cos(t * 3.6) * stir], [pan[0] + .085, pan[1] + .087, pan[2]], prep);
-  const dip = .032 * (1 + chopping);
-  const knife: Triple = [-.557, .057 + dip * prep, .228];
-  const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate },
-    { name: "pan", at: pan, roll: angle }, { name: "knife", at: knife, tilt: -.22 * dip },
-    { name: "spoon", at: spoon, roll: -.42 - .94 * prep }];
+  const board: Triple = [-.59, 0, .158], plate: Triple = [-.36, 0, .14];
+  const pan: Placement = { name: "pan", at: [-.14 - .0781 * lift, .004 + .16 * lift, .13 - .01 * lift],
+    yaw: -.8204 - .0499 * lift, roll: .52 * pour };
+  const handle = new Vector3(0, .056, .186).applyQuaternion(rotation(pan)).add(new Vector3(...pan.at)).toArray();
+  const dip = .021 * (1 + Math.sin(t * Math.PI * 3)) * (1 - smooth(5.5, 6, t) + smooth(27.5, 28, t));
+  const knife: Placement = { name: "knife", at: [-.564, .051 + dip, .243] };
+  // The spoon turns about its bowl, tracing a small circle in the pan. Rest it across the rim before letting go.
+  const stirring = pulse(t, 8, 9.3, 24.7, 26);
+  const roll = -1.51 + .7971 * stirring + .32 * pour;
+  const radius = .034 * stirring * (1 - lift);
+  const spoon: Placement = { name: "spoon", roll, at: [
+    pan.at[0] - .05 + .066 * stirring + radius * Math.sin(t * 3.6) - .135 * Math.sin(roll) - .0872 * pour,
+    pan.at[1] + .055 + .135 * Math.cos(roll) - .042 * pour,
+    pan.at[2] + .046 + radius * Math.cos(t * 3.6) + .0015 * lift] };
+  const tools: Placement[] = [{ name: "board", at: board }, { name: "plate", at: plate }, pan, knife, spoon];
   if (t >= 21 && t < 27) tools.push({ name: "serving", at: [-.36, .016, .14] });
-  const arc = .11 * Math.sin(prep * Math.PI);
-  const right = move(spoon, knife, prep), left = move(handle, [-.634, .069, .172], prep);
+  const right: Triple = change === 1 ? [...spoon.at] : move(knife.at, spoon.at, change), left = move([-.65, .065, .158], handle, change);
+  const arc = change === 1 ? 0 : .11 * Math.sin(change * Math.PI);
   right[1] += arc; left[1] += arc;
-  return { act: prep > .5 ? "cut" : pour > .45 ? "serve" : lift > .06 ? "lift" : "stir",
-    at: [-.19 - .38 * prep - .061 * lift, 0, .53], left, right, tools };
+  const panGrip = { name: "pan", turn: rotation(pan), weight: smooth(.7, 1, change) } as const;
+  const tool = change < .5 ? knife : spoon;
+  const other = { name: change < .5 ? "knife" : "spoon", turn: rotation(tool), weight: smooth(.24, .5, Math.abs(.5 - change)) } as const;
+  return { act: change < .5 ? "cut" : pour > .45 ? "serve" : lift > .06 ? "lift" : "stir",
+    at: [-.6149 + .3584 * change - .111 * lift, 0, .5814 - .0481 * change + .0395 * lift], left, right, tools, holds: [panGrip, other] };
 }
 
 export function dishCentre(seconds: number): Triple {
@@ -87,7 +100,7 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
   const [x] = hands.at;
   const basin = fixture.name === "basin";
   const offset = fixture.name === "cooker-60" ? x : (hands.left[0] + hands.right[0]) * .5;
-  const front = basin ? .287 : fixture.name === "sink-60" ? .442 : .498 + .06 * smooth(.14, .29, hands.right[1]);
+  const front = basin ? .287 : fixture.name === "sink-60" ? .442 : hands.at[2];
   const pose = restPose(draw.rest), base = top.point([offset, 0, front]);
   base[1] = fixture.at[1]!;
   pose.pelvis[0] = -.08;
@@ -96,6 +109,7 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
   const goals = [hands.left, hands.right].map(([x, h, z]): Triple =>
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
   const result = withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
+  if (hands.holds) Object.assign(result.character!, { holds: hands.holds });
   if ((hands.act === "rub" || hands.act === "rinse") && hands.right[1] < .07) result.character!.targets!.palms = [[0, 1, 0], [0, -1, 0]];
   return result;
 }

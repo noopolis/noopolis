@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { Quaternion, Vector3 } from "three";
 import { bedMotion, linenAt, linenFrame, restLegLength, restSkeleton, sleeperMatrices, type LinenPlan, type PlacedFixture } from "../layout/index.ts";
 import { atCounter, cooking, washing, worktop } from "./flat-hands.ts";
+import { holds } from "./flat-hold-data.ts";
 import { handProp } from "./flat-props.ts";
 import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";
 import { FlatTasks } from "./flat-tasks.ts";
@@ -147,7 +148,14 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
         const elbowY = elbows[side].y * size / metre;
         assert.ok(elbowY > topH + .12, `${name} t=${t} side=${side} elbow ${elbowY.toFixed(3)}m too close to worktop ${topH.toFixed(3)}m`);
         const knuckles = tall ? new Vector3(sign * .091, -.083, .058) : new Vector3(sign * .055, -.095, .071);
-        const gripLocal = new Vector3(sign * b.wrist.x, b.wrist.y, b.wrist.z).addScaledVector(knuckles, .77);
+        // During a grasp the palm closes around an axis offset from the line of the knuckles.
+        const palm = knuckles.multiplyScalar(.77), hold = hands.holds?.[side];
+        if (hold) {
+          const { position, rotation } = holds[hold.name].propFromWrist;
+          const local = new Vector3(...position).negate().applyQuaternion(new Quaternion().fromArray(rotation).normalize().invert());
+          palm.lerp(local, hold.weight);
+        }
+        const gripLocal = new Vector3(sign * b.wrist.x, b.wrist.y, b.wrist.z).add(palm);
         const P = xform(data, a + 4, gripLocal);
         const [ahead, across] = item.turn;
         const wx = item.at[0]! + (P.x * across! + P.z * ahead!) * size;

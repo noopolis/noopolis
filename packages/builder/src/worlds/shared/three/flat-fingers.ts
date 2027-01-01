@@ -5,6 +5,7 @@ import type { Triple } from "../layout/index.ts";
 
 /** Radians: how far the first and the second joint of each finger bend, from the index to the little one; the last joint
  *  follows. The thumb turns at its root about three axes (left hand, body at rest) and bends at its two joints. */
+export type JointTurns = readonly (readonly [number, number, number, number])[];
 export interface Grip { fingers: readonly (readonly [number, number])[]; thumb: { root: Triple; bend: readonly [number, number] } }
 
 /** What a hand holds at home. */
@@ -37,17 +38,25 @@ const at = ([x, y, z]: readonly number[], side: number): Vector3 => new Vector3(
 
 /** `turn` and `wrist` place the hand; `put` writes one bone: its turn, its joint at rest and where that joint is now. */
 export function closeHand(base: number, side: number, taller: boolean, grip: number | Grip, turn: Quaternion, wrist: Vector3, now: Vector3,
-  put: (bone: number, turn: Quaternion, rest: Vector3, at: Vector3) => void): void {
+  put: (bone: number, turn: Quaternion, rest: Vector3, at: Vector3) => void, hold?: { fingers: JointTurns; weight: number }): void {
   const hand = taller ? tall : small, palm = new Vector3(side * PALM[0], PALM[1], PALM[2]);
   const bend = (axis: Vector3, angle: number): Quaternion => new Quaternion().setFromAxisAngle(axis, angle);
-  const follow = (digit: number, turns: readonly Quaternion[]): void => {
+  const follow = (digit: number, turns?: readonly Quaternion[]): void => {
     const joints = hand[digit]!.map(p => at(p, side)), q = turn.clone(), place = joints[0]!.clone().applyQuaternion(turn).add(now);
     for (let link = 0; link < 3; link++) {
-      q.multiply(turns[link]!);
+      const delta = turns?.[link];
+      if (hold) {
+        const local = new Quaternion().fromArray(hold.fingers[digit * 3 + link]!).normalize();
+        q.multiply(delta ? delta.clone().slerp(local, hold.weight) : local);
+      } else q.multiply(delta!);
       put(base + (digit < 4 ? 6 + digit * 4 : 21) + link, q.clone(), joints[link]!.clone().add(wrist), place);
       place.add(joints[link + 1]!.clone().sub(joints[link]!).applyQuaternion(q));
     }
   };
+  if (hold?.weight === 1) {
+    for (let digit = 0; digit < 5; digit++) follow(digit);
+    return;
+  }
   for (let digit = 0; digit < 4; digit++) {
     const [root, , , tip] = hand[digit]!, axis = at(tip, side).sub(at(root, side)).cross(palm).normalize();
     const [first, second] = typeof grip === "number" ? [.62 * grip, .79 * grip] : grip.fingers[digit]!;
