@@ -175,11 +175,13 @@ describe.skipIf(!driver)("V33 What if drafts across tabs", () => {
       await field(left, "variant-name").fill("Left");
       await begin(right, "Review 1", "Review 1");
       await field(right, "variant-name").fill("Right");
-      // Hold the lock, so both confirmations queue, then let them run one after the other.
+      // Hold the lock, so both confirmations queue, the left one first, then let them run one after the other.
+      const queued = (count: number) => left.waitForFunction(async (want) => (await navigator.locks.query()).pending?.filter((l) => l.name === "noopolis.whatif.variants").length === want, count);
       await left.evaluate(() => { void navigator.locks.request("noopolis.whatif.variants", () => new Promise<void>((release) => { (window as Window & { release?: () => void }).release = release; })); });
       await field(left, "variant-replace-confirm").click();
+      await queued(1);
       await field(right, "variant-replace-confirm").click();
-      await left.waitForFunction(async () => (await navigator.locks.query()).pending?.filter((l) => l.name === "noopolis.whatif.variants").length === 2);
+      await queued(2);
       await left.evaluate(() => (window as Window & { release?: () => void }).release?.());
       for (const tab of [left, right]) await tab.locator('#inspector [data-v33-branch="variants"][aria-busy="false"]').waitFor();
       const after = await rows(left);
