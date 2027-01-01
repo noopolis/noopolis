@@ -23,27 +23,34 @@ if (folder !== id) {
   provideMeasuredCity(doralVenue);
   chooseCityData(true);
 }
-const streets = await laneStreets(id), { furniture } = map, points = decodeRuns(furniture.points)[0] ?? [], gone = new Set<number>(), steps: number[] = [];
+const streets = await laneStreets(id), { furniture } = map, points = decodeRuns(furniture.points)[0] ?? [], gone = new Set<number>(), looks = new Map<number, number>(), steps: number[] = [];
 const round = (v: number, digits: number): number => Math.round(v * digits) / digits;
+for (let i = 0; i + 1 < (furniture.looks?.length ?? 0); i += 2) looks.set(furniture.looks![i]!, furniture.looks![i + 1]!);
 const posts = streets.posts().sort((a, b) => a.gap - b.gap);
 for (const post of posts) {
-  const step = streets.beside(post), name = `${post.kind} at ${post.at.map((v) => v.toFixed(1)).join(", ")}`;
-  if (!step) {
+  const move = streets.beside(post), name = `${post.kind} at ${post.at.map((v) => v.toFixed(1)).join(", ")}`;
+  if (!move) {
     const drop = post.kind === "bike-rack";
     if (drop) gone.add(post.index);
     console.log(`${name}: no free place, ${drop ? "left out" : "stays"}`);
     continue;
   }
+  const { step, look } = move;
   steps.push(Math.hypot(...step) * CITY_UNIT);
   if (post.kind === "live light") {
     const poleAt = traffic!.signals[post.index]!.poleAt as number[];
     [poleAt[0], poleAt[2]] = [round(poleAt[0]! + step[0], 1000), round(poleAt[2]! + step[1], 1000)];
-  } else points[post.index] = [round(points[post.index]![0] + step[0], MAP_QUANTUM), round(points[post.index]![1] + step[1], MAP_QUANTUM)];
+  } else {
+    if (look === undefined) looks.delete(post.index);
+    else looks.set(post.index, look);
+    points[post.index] = [round(points[post.index]![0] + step[0], MAP_QUANTUM), round(points[post.index]![1] + step[1], MAP_QUANTUM)];
+  }
 }
-const kept = points.flatMap((p, n) => gone.has(n) ? [] : [p]);
+const places = points.flatMap((_, n) => gone.has(n) ? [] : [n]);
+if (looks.size || furniture.looks) furniture.looks = places.flatMap((n, place) => looks.has(n) ? [place, looks.get(n)!] : []);
 furniture.kind = furniture.kind.filter((_, n) => !gone.has(n));
 furniture.points = [];
-encodeRun(kept, furniture.points);
+encodeRun(places.map((n) => points[n]!), furniture.points);
 await writeFile(file("map.json"), JSON.stringify(map) + "\n");
 if (traffic) await writeFile(file("traffic.json"), JSON.stringify(traffic) + "\n");
 steps.sort((a, b) => a - b);

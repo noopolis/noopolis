@@ -30,7 +30,8 @@ export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
 // A mapped way; width (units, 0 when unmapped) and lanes (0 when unmapped) where the map gives them.
 export interface MapWay { bridge?: BridgeSpan; piers?: Point2[][]; kind: WayKind; flags: number; layer: number; name?: string; width?: number; lanes?: number; points: Point2[] }
-export interface MapFurniture { kind: FurnitureKind; at: Point2 }
+/** `look` is set on a thing moved after the bake: it keeps the look of its first place. */
+export interface MapFurniture { kind: FurnitureKind; at: Point2; look?: number }
 export interface MapBarrier { kind: BarrierKind; points: Point2[] }
 export interface MapRail { kind: RailKind; flags: number; points: Point2[] }
 export interface MapCanal { name?: string; points: Point2[] }
@@ -350,6 +351,8 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
       }
     });
   }
+  const looks = new Map<number, number>(), moved = file.furniture.looks ?? [];
+  for (let i = 0; i + 1 < moved.length; i += 2) looks.set(moved[i]!, moved[i + 1]!);
   const map = {
     city: id,
     attribution: roofs ? file.attribution + "; " + roofs.attribution : file.attribution,
@@ -366,7 +369,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     trees: runs(file.trees)[0] ?? [],
     stops: runs(file.stops.points).map((points, i) => ({ kind: STOP_KINDS[file.stops.kind[i] ?? 0] ?? "bus", name: name(file.stops.name[i]) ?? "",
       at: points[0] ?? [0, 0] })),
-    furniture: (runs(file.furniture.points)[0] ?? []).map((at, i) => ({ kind: FURNITURE_KINDS[file.furniture.kind[i] ?? 0] ?? "lamp", at })),
+    furniture: (runs(file.furniture.points)[0] ?? []).map((at, i) => ({ kind: FURNITURE_KINDS[file.furniture.kind[i] ?? 0] ?? "lamp", at, ...(looks.has(i) && { look: looks.get(i)! }) })),
     barriers: runs(file.barriers.points).map((points, i) => ({ kind: BARRIER_KINDS[file.barriers.kind[i] ?? 0] ?? "fence", points })),
     buildingsNear: (x: number, z: number, reach = 0) => inBox([x - reach, x + reach, z - reach, z + reach]),
   };

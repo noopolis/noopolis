@@ -1,6 +1,8 @@
 // Cars drive straight on, so nothing may stand in the lanes that a city's own session drives.
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { renderLook, setRenderLook } from "../src/worlds/core/index.ts";
+import { cityMap, loadCityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { furnitureLook } from "../src/worlds/engines/street/three/city-detail-furniture.ts";
 import { useMeasuredDoral } from "../src/worlds/engines/street/layout/doral-venue-test-support.ts";
 import { laneStreets } from "./city-map-bake-lane-posts.ts";
 
@@ -19,6 +21,15 @@ test.each(["amsterdam", "amsterdam-ndsm", "berlin-zehlendorf", "buenos-aires-alm
   "no lamp, post, rack or light of %s stands in a lane that its cars drive", async (id) => {
     expect(await standing(id)).toEqual(KNOWN[id] ?? []);
   }, 60_000);
+
+test("a rack that was moved keeps its hoops and bicycles", async () => {
+  await loadCityMap("paris");
+  const moved = cityMap("paris").furniture.filter((item) => item.look !== undefined);
+  expect(moved).toHaveLength(30);
+  for (const { kind, at, look } of moved) expect([kind, furnitureLook({ kind, at, look: look! })]).toEqual(["bike-rack", look]);
+  // Without it, the new place would pick other bicycles.
+  expect(moved.some(({ kind, at, look }) => furnitureLook({ kind, at }) !== look)).toBe(true);
+});
 
 test("the lanes of Doral are free on the plain map and on the measured one", async () => {
   setRenderLook("current");
