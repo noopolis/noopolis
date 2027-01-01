@@ -33,10 +33,18 @@ const inFirstView = (page: Page, selectors: readonly string[]) => page.evaluate(
   });
 }, selectors);
 async function openFeed(page: Page, name: string, onWall?: () => Promise<void>): Promise<void> {
-  for (const selector of ['[data-v33-tool="measure"]', '[data-measure="systems"]', '[data-sys-card="services"]', '[data-sys-card="feeds"]']) await page.locator(selector).click();
+  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').first().waitFor({ timeout: 90_000 });
+  for (const selector of ['[data-v33-tool="measure"]', '[data-measure="systems"]', '[data-sys-card="services"]', '[data-sys-card="feeds"]']) {
+    const control = page.locator(selector);
+    await control.waitFor({ state: "visible" });
+    await control.click();
+  }
   await panel(page).getByLabel("Watching as").selectOption("role:operator");
+  await panel(page).locator('[data-watching="preview"]').waitFor({ state: "visible" });
   await onWall?.();
-  await panel(page).getByRole("button", { name: `Open ${name}` }).click();
+  const open = panel(page).getByRole("button", { name: `Open ${name}` });
+  await open.waitFor({ state: "visible" });
+  await open.click();
   await panel(page).locator('[data-feed="live"]').waitFor({ timeout: 90_000 });
 }
 const tileEye = (page: Page) => page.locator(".v33-cam-render").first().evaluate((el) => ({ eye: el.getAttribute("data-eye"), low: el.querySelector(".orbit-pane")?.hasAttribute("data-camera-low") ?? false }));
@@ -143,8 +151,12 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
       return { camera: pane?.dataset["camera"] ?? "", low: pane?.hasAttribute("data-camera-low") ?? false, lens: (pane?.dataset["lens"] ?? "").split(" ").map(Number) };
     });
     const still = async (): Promise<Awaited<ReturnType<typeof main>>> => {
+      await page.waitForFunction(() => {
+        const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return !!pane && !pane.hasAttribute("data-camera-transition");
+      }, undefined, { timeout: 90_000 });
       let last = await main(), count = 0;
-      for (let i = 0; i < 200 && count < 8; i++) {
+      for (let i = 0; i < 60 && count < 2; i++) {
         await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
         const now = await main();
         count = now.camera === last.camera && now.low === last.low ? count + 1 : 0;

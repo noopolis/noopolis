@@ -51,10 +51,10 @@ function grown(at: Float32Array, rest: Float32Array, index?: Uint16Array): numbe
   return most;
 }
 const lowest = (at: Float32Array): number => { let low = 9; for (let i = 1; i < at.length; i += 3) low = Math.min(low, at[i]!); return low; };
-/** Every frame of the five motions of a seat, and how much of the seat is in it. */
-const frames = ({ clips }: LibraryPerson): { act: string; frame: number; sits: number }[] => (["sit", "lean", "clap", "raise", "rise"] as const).flatMap((act) => {
+/** Every frame of the motions of a seat, and how much of the seat is in it. */
+const frames = ({ clips }: LibraryPerson): { act: string; frame: number; sits: number }[] => (["sit", "lean", "clap", "part", "raise", "rise"] as const).flatMap((act) => {
   const [first, count] = clips[act]!;
-  return Array.from({ length: count }, (_, i) => ({ act, frame: first + i, sits: sitsIn(act, i / (count - 1)) }));
+  return Array.from({ length: count }, (_, i) => ({ act, frame: first + i, sits: act === "part" ? 1 : sitsIn(act, i / (count - 1)) }));
 });
 
 describe("clothes on a seat", () => {
@@ -108,6 +108,38 @@ describe("clothes on a seat", () => {
         if (long > .1) expect(long, `${p.id} ${act} ${frame}`).toBeLessThan(grown(held({ rest: stood, ...bones }, all), stood, index) + .02);
         expect(lowest(at), `${p.id} ${act} ${frame}`).toBeGreaterThan(-.03);
       }
+    }
+  });
+  it("leave no hand in the lap: every corner on a triangle of a hand is at its own wrist, also while the arms are up", { timeout: 60_000 }, () => {
+    const HANDS = [[31, 46, 31], [10, 25, 10]] as const, right = [49, 50, 51, 52, 53, 54, 58, 59, 60, 62, 63]; // the right hand and its copies that stay with the cloth
+    for (const p of romans.persons.filter(({ id }) => /toga|palla/.test(id))) for (const size of [0, 1, 2] as const) {
+      const skin = farSkin(p.seats![size]), full = farSkin(p.levels[0]);
+      for (const [low, high, wrist] of HANDS) {
+        const on = (i: number): number => [0, 1, 2, 3].reduce((sum, k) => { const j = skin.joints[i * 4 + k]!; return sum + (j >= low && j <= high || wrist === 31 && right.includes(j) ? skin.weights[i * 4 + k]! : 0); }, 0);
+        const hand = Array.from({ length: skin.rest.length / 9 }, (_, t) => t * 3).filter((i) => on(i) + on(i + 1) + on(i + 2) > 1.5), middle = [0, 0, 0]; let sum = 0;
+        for (let i = 0; i < full.weights.length; i++) if (full.joints[i] === wrist) { const c = Math.floor(i / 4) * 3; sum += full.weights[i]!; middle.forEach((_, k) => { middle[k]! += full.weights[i]! * full.rest[c + k]!; }); }
+        const one: Skin = { rest: Float32Array.from(middle, (v) => v / sum), joints: Uint8Array.of(wrist, 0, 0, 0), weights: Float32Array.of(1, 0, 0, 0) };
+        if (size < 2) expect(hand.length, `${p.id} size ${size}`).toBeGreaterThan(1);
+        for (const { act, frame } of frames(p).filter(({ act }) => act === "raise" || act === "clap")) {
+          const bones = bonesIn(romans, frame), at = held(skin, bones), [x, y, z] = held(one, bones) as unknown as [number, number, number];
+          for (const i of hand) for (let c = i * 3; c < i * 3 + 9; c += 3) if (on(c / 3) > .5) expect(Math.hypot(at[c]! - x, at[c + 1]! - y, at[c + 2]! - z), `${p.id} size ${size} ${act} ${frame}`).toBeLessThan(.25);
+        }
+      }
+    }
+  });
+  it("lie under the hands on a lap, never over them", async () => {
+    for (const p of romans.persons.filter(({ id }) => /belted|dress/.test(id))) {
+      const { seat, index, joints, weights } = await readNear((await loadPeopleFile(p.id))!), count = joints.length / 4, [low, reach] = seat!.span, [first, long] = p.clips["sit"]!;
+      const at = held({ rest: Float32Array.from({ length: count * 3 }, (_, i) => seat!.places[Math.floor(i / 3) * 4 + i % 3]! / 65535 * reach + low), ...boned(count, (i, k) => joints[i * 4 + k]! & 127, (i, k) => weights[i * 4 + k]!) }, bonesIn(romans, first + (long >> 1)));
+      const main = Array.from({ length: count }, (_, i) => { let best = 0; for (let k = 1; k < 4; k++) if (weights[i * 4 + k]! > weights[i * 4 + best]!) best = k; return joints[i * 4 + best]! & 127; });
+      const hand = main.flatMap((j, i) => j > 12 && j < 30 || j > 38 && j < 56 ? [i * 3] : []), cloth: number[][] = [];
+      for (let t = 0; t < index.length; t += 3) { const of = [index[t]!, index[t + 1]!, index[t + 2]!]; if (of.every((i) => main[i]! < 6 || main[i]! > 29 && main[i]! < 34 || main[i]! > 55 && main[i]! < 60)) cloth.push(of.map((i) => i * 3)); }
+      const covered = hand.filter((i) => cloth.some(([a, b, c]) => {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = [a!, b!, c!].flatMap((k) => [at[k]!, at[k + 1]!, at[k + 2]!]) as [number, number, number, number, number, number, number, number, number], d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+        const x = at[i]! - ax, z = at[i + 2]! - az, u = (x * (cz - az) - (cx - ax) * z) / d, v = ((bx - ax) * z - x * (bz - az)) / d, over = ay + u * (by - ay) + v * (cy - ay) - at[i + 1]!;
+        return Math.abs(d) > 1e-9 && u >= 0 && v >= 0 && u + v <= 1 && over > .001 && over < .12;
+      }));
+      expect(hand.length, p.id).toBeGreaterThan(200); expect(covered.length / hand.length, `${p.id}: cloth over a hand`).toBeLessThan(.02);
     }
   });
   it("are read by both shaders: near mixed with the standing place, far in the largest size in its stead", () => {

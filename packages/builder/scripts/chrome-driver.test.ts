@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import type { Browser } from "playwright-core";
 import { driver, gpuGl, launchChrome, playwrightDisabledFeatures } from "./chrome-driver.ts";
 
@@ -47,6 +47,25 @@ test("every reload of a file:// page starts with the localStorage the previous d
       seen.push(await page.evaluate(() => (window as Window & { started?: string | null }).started ?? null));
     }
     assert.deepEqual(seen, Array.from({ length: 10 }, (_, i) => String(i)));
+  });
+
+test("a page opens in the look NOOPOLIS_LOOK names until it chooses one itself",
+  { skip: !driver, timeout: 30000 }, async t => {
+    const dir = await mkdtemp(path.join(tmpdir(), "noopolis-look-"));
+    t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+    const file = path.join(dir, "page.html");
+    await writeFile(file, "<!doctype html><script>window.started = localStorage.getItem('noopolis.look');</script>");
+    vi.stubEnv("NOOPOLIS_LOOK", "current");
+    vi.resetModules();
+    t.onTestFinished(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+    const browser = await (await import("./chrome-driver.ts")).launchChrome();
+    t.onTestFinished(() => browser.close());
+    const page = await browser.newPage(), started = () => page.evaluate(() => (window as Window & { started?: string | null }).started);
+    await page.goto(pathToFileURL(file).href);
+    assert.equal(await started(), "current");
+    await page.evaluate(() => localStorage.setItem("noopolis.look", "detailed"));
+    await page.reload();
+    assert.equal(await started(), "detailed");
   });
 
 // A lost context reads back zeros, which a picture test takes for an empty scene. On the CI runner, Vulkan switches

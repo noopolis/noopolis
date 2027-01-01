@@ -3,9 +3,10 @@ import { CompressedTexture, type Camera, type DataTexture, type WebGLRenderer } 
 import { beforeAll, expect, it, vi } from "vitest";
 import { LibraryCrowd } from "./crowd.ts";
 import { figureCrown } from "./crown.ts";
-import { holding, type Figure } from "./frame.ts";
+import { guest, holding, type Figure } from "./frame.ts";
 import { loadPeopleFile } from "./files-node.ts";
 import { readPeople, type PeopleData } from "./pack.ts";
+import { romansIn } from "./romans.ts";
 import type { PeopleTextures } from "./textures.ts";
 
 let data: PeopleData;
@@ -69,4 +70,11 @@ it("lets go of the shapes of all people once the card has them, and reads them a
   expect(index(later)).toEqual(index(crowd));
   upload(later);
   later.dispose();
+});
+
+it("reads the same Romans again, children and far bodies among them", async () => {
+  await new Promise<void>((done) => { romansIn(done); });
+  const { data: romans } = guest.library!, again = await romans.again!();
+  expect(romans.persons.some(({ id }) => id.endsWith("-child"))).toBe(true);
+  expect(Buffer.from(again.buffer, again.byteOffset, again.byteLength).equals(Buffer.from(romans.shape.buffer, romans.shape.byteOffset, romans.shape.byteLength))).toBe(true);
 });

@@ -2,7 +2,7 @@
 // single strands. A strand is a line on the head; it is widened here across the view, never thinner than a pixel.
 
 export const nearChunk = `uniform vec2 nearSpan; uniform vec2 seatSpan; uniform float strandPixel; uniform vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
-in vec3 personPart; in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; in vec4 strand; in vec4 seat;
+in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; in vec4 strand; in vec4 seat;
 flat out int vKind; out vec4 vStrand; out vec4 vWide;
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
 // A corner at rest. Who sits has their clothes as they fell over the lap; on the way up they run into the standing ones.
@@ -38,6 +38,19 @@ export const nearShadowChunk = `vec3 strandShade(vec3 p,ivec4 j,vec3 P,mat4 ligh
   vec3 Q,T; body(p,unfold(normal.zw),j,weights,Q,T);
   vec3 side=cross(vec3(light[0].z,light[1].z,light[2].z),T);
   return P+side/max(1e-6,length(side))*halfWide()*personAt.w*personTurn.w;
+}`;
+
+/** Polished bronze: it shows the sky above, the dark stands around and the bright sand below, and the sun as a spot. */
+export const metalChunk = `vec3 metalLight(vec3 c,vec3 ink,vec3 N,float metal){
+  if(metal<=0.) return c;
+  vec3 V=normalize(towardEye(skyWorld)),R=reflect(-V,dot(N,V)<0. ? -N : N);
+  float up=R.y,day=1.-clamp(nightGlow,0.,1.),sun=max(dot(R,sunDir),0.);
+  float around=up>0. ? mix(.42,1.42,smoothstep(.06,.62,up)) : mix(.42,1.05,smoothstep(.04,.6,-up));
+  float reach=sunGrade.x>0.&&day>0. ? smoothstep(sunShadowSoft,1.,sunShadowAt(0.))*sunGrade.x*day : 0.;
+  vec3 seen=mix(c,ink*(sunAmbient*.9+sunColor*.3*reach),.45*day)*around;
+  seen+=mix(ink,vec3(1.),.4)*sunColor*(.95*pow(sun,60.)+.22*pow(sun,9.))*reach;
+  float rim=pow(1.-abs(dot(N,V)),4.);
+  return mix(c,seen+ink*sunAmbient*rim*.5*day,metal);
 }`;
 
 /** The colour and the edge of a card or a strand, and the folds of cloth and skin. */

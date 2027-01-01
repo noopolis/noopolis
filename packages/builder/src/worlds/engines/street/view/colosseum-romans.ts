@@ -1,7 +1,7 @@
 // The house of the Colosseum in dressed bodies: who sits on which seat with which face, which blocks this eye sees, what
 // everybody does now and who is still on the way. The old figures stand in until the bodies are in.
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import { headsFor, romanOf, romansIn, seatRomans, TINTS, type Figure, type House } from "../../../shared/three/index.ts";
+import { headsFor, holdsRomans, romanOf, romansIn, seatRomans, TINTS, type Figure, type House } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
 import { colosseumArrivals, colosseumSeating, type ColosseumSeat, type Stir } from "../layout/colosseum-crowd.ts";
@@ -39,7 +39,7 @@ function seatedOf(map: CityMap, b: MapBuilding): Seated {
 }
 
 /** Is a block in the picture and large enough to see? */
-function inView({ perspective: eye, front, right, down, w, h, ...camera }: SceneCamera, { at: [x, y, z], radius }: Block): boolean {
+export function inView({ perspective: eye, front, right, down, w, h, ...camera }: SceneCamera, { at: [x, y, z], radius }: { readonly at: readonly [number, number, number]; readonly radius: number }): boolean {
   if (!eye) { const p = camera.project([x, y, z]), pad = radius * camera.scale; return camera.scale >= SEEN_PX * M && p.x > -pad && p.y > -pad && p.x < w + pad && p.y < h + pad; }
   const dx = x - eye.eye[0]!, dy = y - eye.eye[1]!, dz = z - eye.eye[2]!, far = Math.hypot(dx, dy, dz);
   if (far <= radius) return true;
@@ -48,10 +48,14 @@ function inView({ perspective: eye, front, right, down, w, h, ...camera }: Scene
   return depth > -radius && !beside(dx * right[0] + dy * right[1] + dz * right[2], w / 2) && !beside(dx * down[0] + dy * down[1] + dz * down[2], h / 2);
 }
 
+const hasHouse = (minute: number): boolean => minute >= ROME_SHOW.open && minute <= ROME_SHOW.end + 1;
+/** Whether the house of this minute is drawn on a canvas: then its fighters are too, from the same frame on. */
+export const houseSits = (minute: number, canvas: object): boolean => hasHouse(minute) && holdsRomans(canvas);
+
 /** Hands the house of this minute to the picture. Whether it is drawn: if not, the old figures are. `hides`: a wall or the
  *  awning between the eye and a point; `again` draws once more; `crew`: who else is in the arena. */
-export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, minute: number, stir: Stir | undefined, hides: (x: number, y: number, z: number) => boolean, again: () => void, crew: readonly Figure[] = []): boolean {
-  if (minute < ROME_SHOW.open || minute > ROME_SHOW.end + 1 || !romansIn(again)) return false;
+export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, minute: number, stir: Stir | undefined, hides: (x: number, y: number, z: number) => boolean, again: () => void, crew: readonly Figure[], canvas: object): boolean {
+  if (!hasHouse(minute) || !romansIn(again)) return false;
   const seated = seatedOf(map, b), { house, blocks, there, calm, seats } = seated, full = showIsOn(minute);
   const seen = blocks.flatMap((block, i) => inView(camera, block) && !block.points.every(([x, y, z]) => hides(x, y, z)) ? [i] : []);
   if (full) { if (seated.minute !== -1) there.fill(1); seated.minute = -1; seated.walks = []; }
@@ -63,5 +67,5 @@ export function seatHouse(map: CityMap, b: MapBuilding, camera: SceneCamera, min
     seated.minute = minute; seated.walks = walks;
   }
   const mood = moodOf(minute, performance.now() / 1000, stir), walkers = [...seated.walks, ...crew].filter(({ x, y, z }) => !hides(x, y + HEAD / M, z));
-  return seatRomans({ house, seen, there, does: (i) => mood(i, calm[i] === 1), walkers, again });
+  return seatRomans({ house, seen, there, does: (i) => mood(i, calm[i] === 1), walkers, again }, canvas);
 }

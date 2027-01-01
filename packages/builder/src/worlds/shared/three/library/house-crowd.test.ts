@@ -5,8 +5,10 @@ import { loadPeopleFile } from "./files-node.ts";
 import { ACTS, framesOf, type House, type HouseFrame } from "./house-frame.ts";
 import { FAR_CORNERS, withFar } from "./far-body.ts";
 import { CLOSE_PX, FAR_PX, houseCrowd, MOST_CLOSE, MOST_NEXT } from "./house-crowd.ts";
+import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";
 import { holding, type Choice } from "./frame.ts";
 import { readNear, readPeople, type PeopleData } from "./pack.ts";
+import { halved } from "./textures.ts";
 
 let data: PeopleData;
 const bodies = { toga: 12, palla: 5, dress: 5, belted: 4, work: 3, elder: 4 };
@@ -46,12 +48,12 @@ describe("a full house", () => {
     return { at, ahead, unit: 1, who: Array.from({ length: N }, (_, i) => choice(i)), blocks: Array.from({ length: N / 60 }, (_, k) => ({ first: k * 60, count: 60 })) };
   };
   const view = { right: [1, 0, 0], down: [0, -1, 0], front: [0, 0, 1], scale: 1, ox: 0, oy: 0, w: 4000, h: 2000, perspective: { eye: [0, 1, 0], focal: 700, near: .1, far: 900 } } as never;
-  const drawn = async (house: House, canvas: EventTarget, does: HouseFrame["does"] = () => 0) => {
-    vi.stubGlobal("createImageBitmap", async () => ({ width: 4, height: 4 }));
+  const drawn = async (house: House, canvas: EventTarget, does: HouseFrame["does"] = () => 0, small = false) => {
+    vi.stubGlobal("createImageBitmap", async (_: unknown, as: { resizeWidth?: number; resizeHeight?: number }) => ({ width: as.resizeWidth ?? 8, height: as.resizeHeight ?? 4, close() {} }));
     let held = false, now = 1000;
     const again = { count: 0 };
     vi.spyOn(performance, "now").mockImplementation(() => now);
-    const reader = { dispose() {}, open: async () => new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4) };
+    const reader = { small, dispose() {}, open: async () => new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }, { data: new Uint8Array(16), width: 2, height: 2 }], 4, 4) };
     const Crowd = houseCrowd((is) => { held = is; }, reader), crowd = new Crowd(data, {}, { compileAsync: () => Promise.resolve(), domElement: canvas } as unknown as WebGLRenderer, {} as Camera);
     const there = new Uint8Array(N).fill(1), seen = house.blocks.map((_, i) => i);
     const frame = (more: Partial<HouseFrame> = {}): Object3D[] => { const walkers: HouseFrame["walkers"] = [], list: Object3D[] = []; framesOf.set(walkers, { house, seen, there, does, walkers, again: () => { again.count++; }, ...more }); crowd.emit(walkers, view, now / 1000, list, null); return list; };
@@ -70,20 +72,56 @@ describe("a full house", () => {
     const inPicture = Array.from({ length: N }, (_, i) => i).filter((i) => Math.abs(house.at[i * 3]!) * 700 / -house.at[i * 3 + 2]! < 2000).length;
     expect(single + rest).toBeGreaterThan(inPicture - 60); expect(single + rest).toBeLessThanOrEqual(N);
     expect(list.length).toBeLessThanOrEqual(12);
+    expect((crowd as unknown as { crowd: { textures: { picture: { value: CompressedTexture } } } }).crowd.textures.picture.value.mipmaps.map((m) => m.width), "the shared picture without its finest step").toEqual([2]);
+    const lit = list.map((o) => ((o as unknown as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } }).material)).filter(({ uniforms }) => uniforms["picture"]);
+    expect(lit.length).toBeGreaterThan(3); for (const { uniforms } of lit) expect(uniforms["fewLamps"]?.value, "nobody glows in a dark street").toBe(1);
+    expect(crowdFragment(true)).toContain("-.28*fewLamps");
+    // At night they keep the tone of their paint and the knee of the lamps, as the street of an old city does.
+    for (const word of ["c=oldNight(c,ink,nightGlow)", "c=oldLampKnee(c,nightGlow)"]) expect(crowdFragment(true)).toContain(word);
     there.fill(0); expect(frame()).toHaveLength(0);
     expect(holding.get(canvas), "the card holds the Romans, not the people of a modern city").toBe(data);
     crowd.dispose();
   });
-  it("gives twelve bodies and twenty people right at the eye their own file", { timeout: 60_000 }, async () => {
+  it("keeps to the limits a building sets", async () => {
+    const { crowd, frame } = await drawn({ ...houseOf(5), most: [160, 700] }, new EventTarget()), of = crowd as unknown as { crowd: { sizes: { count: number }[] }; rows: { count: number }[] };
+    frame();
+    expect(of.crowd.sizes.reduce((n, s) => n + s.count, 0)).toBeLessThanOrEqual(160); expect(of.rows[0]!.count).toBeLessThanOrEqual(700); expect(of.rows[0]!.count).toBeGreaterThan(400);
+    crowd.dispose();
+  });
+  it("gives eleven bodies and twenty people right at the eye their own file, and many behind them the full far body", { timeout: 60_000 }, async () => {
     const { crowd, frame, wait, again } = await drawn(houseOf(2), new EventTarget()), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
-    for (let i = 0; i < 4000 && near.bodies.size < 12; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    for (let i = 0; i < 4000 && near.bodies.size < 11; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
     for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
-    expect(near.bodies.size).toBe(12); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(20);
+    expect(near.bodies.size).toBe(11); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(20);
     for (const [id, b] of near.bodies) for (let i = 0; i < b!.rows.count; i++) expect(b!.rows.geometry.attributes["personPart"]!.array[i * 3], `${id} knows that they sit`).toBe(1);
+    const full = (crowd as unknown as { crowd: { sizes: { count: number }[] } }).crowd.sizes[0]!.count;
+    expect(full, "hands with fingers beyond the nearest rows").toBeGreaterThan(48); expect(full).toBeLessThanOrEqual(140);
+    for (const b of near.bodies.values()) expect((b as unknown as { pictures: { folds: { value: { image: { width: number } } } } }).pictures.folds.value.image.width, "folds of half the size").toBeLessThanOrEqual(704);
     // With a clock that stands still nothing else draws the picture in which a loaded body shows.
     expect(again.count, "asked for more pictures while files came in").toBeGreaterThan(0);
     await new Promise((ok) => setTimeout(ok, 100)); const asked = again.count;
     frame(); await new Promise((ok) => setTimeout(ok, 100)); expect(again.count, "and for none once all are in").toBe(asked);
+    crowd.dispose();
+  });
+  it("gives no file to who sits beside the eye, out of the picture", { timeout: 60_000 }, async () => {
+    const house = houseOf(2);
+    for (let i = 0; i < 40; i++) { house.at[i * 3] = i % 2 ? 2.3 : -2.3; house.at[i * 3 + 2] = -.5; }
+    const { crowd, frame, wait } = await drawn(house, new EventTarget()), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } } } | null> } } }).crowd.near;
+    for (let i = 0; i < 4000 && near.bodies.size < 11; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    let count = 0;
+    for (const b of near.bodies.values()) for (let i = 0; i < b!.rows.count; i++) { count++; expect(b!.rows.geometry.attributes["personAt"]!.array[i * 4 + 2]! < -1).toBe(true); }
+    expect(count).toBe(20);
+    crowd.dispose();
+  });
+  it("gives a phone half as many files, with pictures of half the size", { timeout: 60_000 }, async () => {
+    const { crowd, frame, wait } = await drawn(houseOf(2), new EventTarget(), undefined, true), near = (crowd as unknown as { crowd: { near: { bodies: Map<string, { rows: { count: number }; pictures: { folds: { value: { image: { width: number } } } } } | null> } } }).crowd.near;
+    for (let i = 0; i < 4000 && near.bodies.size < 6; i++) { wait(5); frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    for (let i = 0; i < 40; i++) { frame(); await new Promise((ok) => setTimeout(ok, 5)); }
+    expect(near.bodies.size).toBe(6); expect([...near.bodies.values()].reduce((all, b) => all + b!.rows.count, 0)).toBe(12);
+    for (const b of near.bodies.values()) expect(b!.pictures.folds.value.image.width).toBe(4);
+    const sizes = [[16, 8], [8, 4], [4, 4]].map(([width, height]) => ({ data: new Uint8Array(width! * height!), width: width!, height: height! })), picture = halved(new CompressedTexture(sizes, 16, 8));
+    expect(picture.image).toEqual({ width: 8, height: 4 }); expect(picture.mipmaps.map(({ width }) => width)).toEqual([8, 4]);
     crowd.dispose();
   });
   it("gives the distant only the small bodies, and lets them stand up in steps", async () => {
@@ -100,6 +138,37 @@ describe("a full house", () => {
     expect(inside("up")).toBe(true); expect(data.persons.map((p) => p.levels[level]![0]), "clothes of who stands").toContain(wears());
     up = 0; wait(300); frame(); expect(inside("rise")).toBe(true);
     crowd.dispose();
+  });
+  it("lets the distant part their hands on the way to a clap and back, too", async () => {
+    let does = 0;
+    const { crowd, frame, wait } = await drawn(houseOf(130), new EventTarget(), () => does), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] };
+    frame();
+    const row = of.rows.find(({ count }) => count)!, { sit, clap, part } = data.persons[0]!.clips, first = part![0], read = (): number[] => [...row.geometry.attributes["personNow"]!.array.slice(0, 4), ...row.geometry.attributes["personThen"]!.array.slice(0, 2)];
+    const within = (frame: number, clip: typeof sit): boolean => frame >= clip![0] && frame < clip![0] + clip![1];
+    // A twelfth of the way is half of one of the six pieces: from the lap to the first pose.
+    does = 2; frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[3]).toBe(1);
+    wait(350 / 12); frame(); expect(read()[0]).toBe(first); expect(within(read()[4]!, sit)).toBe(true); expect(read()[3]).toBeGreaterThan(.4);
+    wait(350 / 6); frame(); expect([read()[0], read()[4]]).toEqual([first + 1, first]); expect(read()[3]).toBeCloseTo(.5);
+    wait(400); frame(); expect(within(read()[0]!, clap)).toBe(true); expect(read()[3]).toBe(0);
+    does = 0; frame(); wait(350 / 4); frame(); expect([read()[0], read()[4]]).toEqual([first + 3, first + 4]);
+    // To raise the arms from the lap is a change as before.
+    wait(400); frame(); does = 3; frame(); wait(100); frame(); expect(within(read()[4]!, sit)).toBe(true); expect(read()[0]).toBeLessThan(first);
+    crowd.dispose();
+  });
+  it("tells every size how much too low a step is, and nobody who stands", async () => {
+    let up = 0;
+    const far = houseOf(130), near = houseOf(5);
+    for (const [house, single] of [[near, true], [far, false]] as const) {
+      up = 0;
+      const { crowd, frame, wait } = await drawn({ ...house, sink: new Float32Array(N).fill(.15) }, new EventTarget(), () => up), of = crowd as unknown as { rows: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[]; crowd: { sizes: { count: number; geometry: { attributes: Record<string, { array: Float32Array }> } }[] } };
+      frame();
+      const row = (single ? of.crowd.sizes : of.rows).find(({ count }) => count)!, number = (name: string, at: number): number => row.geometry.attributes[name]!.array[at]!;
+      expect(number("personPart", 2)).toBeCloseTo(.15); expect(number("personAt", 1), "the hips stay on the stone").toBeCloseTo(-.15);
+      up = 4; wait(900); frame(); wait(900); frame();
+      expect(number("personPart", 2)).toBe(0); expect(number("personAt", 1)).toBe(0);
+      crowd.dispose();
+    }
+    for (const shader of [crowdVertex(true), crowdVertex(false, true), shadowVertex(true), shadowVertex(false, true)]) expect(shader).toContain("stretched(P);");
   });
   it("gives who is less than three pixels tall a dozen triangles, by size alone and also with raised arms", async () => {
     // Everybody at one distance, a little taller or shorter, as people are.

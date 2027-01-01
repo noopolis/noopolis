@@ -1,5 +1,6 @@
 // Runs the world contract (contract/world-contract.ts) against every engine in the manifest, in headless Chrome.
 import { launchChrome } from "../../scripts/chrome-driver.ts";
+import { pageAssets } from "../../scripts/page-assets-driver.ts";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
@@ -27,6 +28,7 @@ import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./core/dressing.ts";
 import { runWorldContractTests } from "./core/index.ts";
 import { pinQuality } from "./core/quality.ts";
+import { renderLook } from "./core/look.ts";
 import { qualityProfile } from "./shared/three/quality.ts";
 const designs = { ${Object.entries(fixtures).map(([id, f]) => JSON.stringify(id) + ": () => " + f.design).join(", ")} };
 window.runContract = async (id, skin, frames, tier) => {
@@ -38,7 +40,7 @@ window.runContract = async (id, skin, frames, tier) => {
   const canvas = panel.querySelector("#orbit");
   const actions = { focusChanged() {}, visitScene() {} };
   const report = await runWorldContractTests(worldEngines[id], { project, ui, frames, canvas, actions, dressing: dressingOf(skins.get(skin)) });
-  return { ...report, tier: qualityProfile().tier };
+  return { ...report, tier: qualityProfile().tier, look: renderLook() };
 };
 `;
 
@@ -60,7 +62,7 @@ async function open(t: TestContext) {
   const bundle = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)), sourcefile: "contract-harness.js" },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
-    loader: { ".avif": "dataurl", ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
+    loader: pageAssets,
   });
   const file = (ext: string) => bundle.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? "";
   const browser = await launchChrome();
@@ -82,11 +84,12 @@ for (const id of engineIds) for (const tier of ["low", "high"] as const) {
   test(`the ${id} engine at ${tier} quality mounts, draws live ticks, picks, resizes and disposes without leaks`, options, async (t) => {
     const frames = await framesFor(id, 4);
     const page = await open(t);
-    type Report = WorldContractReport & { tier: string };
+    type Report = WorldContractReport & { tier: string; look: string };
     const report: Report = await page.evaluate(([engine, skin, ticks, level]: readonly [string, string, unknown, string]) =>
       (window as unknown as { runContract(e: string, s: string, f: unknown, q: string): Promise<Report> }).runContract(engine, skin, ticks, level),
     [id, fixtures[id].skin, frames, tier] as const);
     assert.equal(report.tier, tier);
+    assert.equal(report.look, "detailed", "every engine opens in the look a visitor gets without choosing");
     assert.deepEqual(report.steps, ["init", "update", "pick", "resize", "dispose"]);
     assert.equal(report.picks.length, 3);
     assert.deepEqual(report.listenersAfterDispose, []);

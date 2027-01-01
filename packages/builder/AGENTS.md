@@ -369,6 +369,7 @@ pointer opened in full.
 Browser tests run against `dist/offline.html` (run `pnpm build` after a source change), one file per two cores less
 one, so a 4-core CI runner runs one at a time. Reproduce a slow CI runner with `NOOPOLIS_CPU_THROTTLE=4 pnpm
 test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software WebGL; golden renders then differ from the macOS baselines;
+pages then open in the plain look unless the test or page chooses one; `NOOPOLIS_LOOK=current` does the same on a GPU;
 `NOOPOLIS_GPU=1` is opt-in only when the user explicitly requests a Linux Vulkan GPU run),
 or for real in an Ubuntu 24.04 container with Google Chrome on 4 cores at `--cpus=1.6`, which matches GitHub's
 `ubuntu-latest` and its Linux baselines. The golden renders launch with `launchChrome({}, "software")` on Linux,

@@ -6,7 +6,8 @@ import { lightChunk } from "../light-chunks.ts";
 import { personLightChunk } from "../person-light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "../shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "../sun-chunks.ts";
-import { nearChunk, nearFragmentChunk, nearShadowChunk } from "./near-shader.ts";
+import { ROMAN_SEAT } from "./frame.ts";
+import { metalChunk, nearChunk, nearFragmentChunk, nearShadowChunk } from "./near-shader.ts";
 import { FRAMES_ACROSS, MOTION_WIDTH, SHAPE_WIDTH } from "./pack.ts";
 
 const poseChunk = `precision highp float; precision highp int;
@@ -15,6 +16,7 @@ in vec4 personAt;    // place, world units a metre
 in vec4 personTurn;  // the way ahead on the ground, four times the room and the lean to the right, size against life
 in vec4 personNow;   // two frames, the way between, how much of the frames before is left
 in vec4 personThen;  // two frames, the way between, the bone a thing hangs on
+in vec3 personPart;  // the first corner or minus the first texel of a seated size (pack.ts), how many, the size of a thing or how much too low a seat is
 void bone(float frame,int j,out vec4 q,out vec3 t){
   int f=int(frame);
   ivec2 p=ivec2((f%${FRAMES_ACROSS})*${MOTION_WIDTH / FRAMES_ACROSS}+j*2,f/${FRAMES_ACROSS});
@@ -49,15 +51,20 @@ vec3 placed(vec3 p){
   float lean=personTurn.z-4.*roomOf(); if(lean!=0.) p.xy=vec2(p.x*cos(lean)-p.y*sin(lean),p.x*sin(lean)+p.y*cos(lean));
   return vec3(p.x*personTurn.y+p.z*personTurn.x,p.y,-p.x*personTurn.x+p.z*personTurn.y);
 }
+// On a step lower than a seat the shins reach ahead, until the soles stand on the step below.
+void stretched(inout vec3 p){
+  float under=${ROMAN_SEAT}-p.y,low=personThen.w>0. ? 0. : personPart.z/${ROMAN_SEAT}; if(low<=0.||under<=0.) return;
+  p.y+=under*low; p.z+=under*min(.5,sqrt(low*(2.-low)));
+}
 void body(vec3 p,vec3 n,ivec4 joints,vec4 weights,out vec3 P,out vec3 N){
   vec3 a,b; P=N=vec3(0.);
   for(int i=0;i<4;i++) if(weights[i]>0.){ posed(joints[i],p,n,a,b); P+=a*weights[i]; N+=b*weights[i]; }
+  stretched(P);
   P=personAt.xyz+placed(P)*personAt.w*personTurn.w; N=normalize(placed(N));
 }`;
 
 /** `seats`: also reads the largest seated size, whose corners lend everything but their place from the standing ones (pack.ts). */
 const farChunk = (seats: boolean): string => `uniform highp usampler2D shapeMap; uniform vec2 shapeSpan;
-in vec3 personPart;  // the first corner or minus the first texel of a seated size (pack.ts), how many, the size of a thing
 vec4 bytes(uint v){ return vec4(v&255u,v>>8&255u,v>>16&255u,v>>24); }
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
 uvec4 shapeAt(int i){ return texelFetch(shapeMap,ivec2(i%${SHAPE_WIDTH},i/${SHAPE_WIDTH}),0); }
@@ -112,7 +119,7 @@ ${near ? `  vec3 p,n; atRest(p,n); ivec4 j=bones(); body(p,n,j,weights,P,N); P=s
 /** The city's light on a person (person-glb-light.ts), with the sky from above and the street from below. `room`: in a
  *  lit room, and how much larger than life. */
 export const cityChunk = `precision highp float;
-uniform vec3 daylightGain; uniform float nightGlow;
+uniform vec3 daylightGain; uniform float nightGlow,fewLamps; // fewLamps: 1 in a city of oil lamps
 uniform highp vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -146,9 +153,11 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
     c=mix(c,diffuse+shine,mask*sun);
   }
   if(nightGlow>0.){
+    c=oldNight(c,ink,nightGlow); // in an old city people keep the tone of their own paint, like the street around them
     c+=ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow;
-    c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35,1.,room.x);
+    c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35-.28*fewLamps,1.,room.x);
     c+=(ink+.05)*vec3(.62,.54,.42)*nightGlow*room.y; // the map's small ones stay to be seen at night
+    c=oldLampKnee(c,nightGlow);
   }
   return skyTint(max(c,0.)+pow(1.-face,3.)*.05*ink);
 }`;
@@ -167,19 +176,20 @@ vec3 clothColour(vec3 fine,float mask){
   return mix(fine,clamp(clean,0.,1.),m);
 }`;
 
-export const crowdFragment = (near: boolean): string => `${cityChunk}
+/** `metal`: a near body with bronze on it. */
+export const crowdFragment = (near: boolean, metal = false): string => `${cityChunk}
 const float PERSON=2.; // tells the last pass who is a person (detailed-post-shaders.ts)
 uniform sampler2D picture; uniform sampler2D zones;
 in vec2 vUv; in vec3 vNormal; in vec4 vPaint; in vec4 vZones; flat in vec3 vInk[4]; flat in vec3 vHair; flat in vec2 vRoom;
 out vec4 fragColor;
-${near ? nearFragmentChunk + fabric : ""}
-void main(){
+${near ? nearFragmentChunk + fabric : ""}${metal ? metalChunk : ""}
+void main(){${metal ? "\n  float shines=0.;" : ""}
   vec3 c,w=vec3(0.); float skin=0.,edge=1.; vec3 N=normalize(vNormal);
 ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.); }
   else {
     vec4 s=texture(picture,vUv);
     if(vKind==0){
-      skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
+      skin=clamp(s.a*2.-1.,0.,1.);${metal ? " shines=clamp(1.-2.*s.a,0.,1.);" : ""} w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
       c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));
     } else if(vKind==4){
       // The lids shade the sclera even when the cheek is in direct sun.
@@ -191,7 +201,7 @@ ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.
   w=clamp((w-.06)*1.12,0.,1.);
   if(vHair.g>0.) c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vHair,w.x);
   c*=mix(vec3(1.),vInk[0],skin)*mix(vec3(1.),vInk[1],w.x)*mix(vec3(1.),vInk[2],w.y)*mix(vec3(1.),vInk[3],w.z);
-  fragColor=vec4(cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.),${near ? "rim>.5 ? edge : PERSON" : "PERSON"});
+  ${metal ? "vec3 ink=toScreen(c); fragColor=vec4(metalLight(cityLight(ink,N,vRoom,skin,0.),ink,N,shines)" : "fragColor=vec4(cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.)"},${near ? "rim>.5 ? edge : PERSON" : "PERSON"});
 }`;
 
 // The soft dark spot where somebody touches the ground: one under each foot, or one under all of the smallest (`whole`).
@@ -215,7 +225,8 @@ ${whole ? `  vec3 foot=vec3(0.,.03,.02); vec2 reach=vec2(.30,.26); vDark=.65;` :
   foot=mix(foot,vec3(0.,.03,.02),far);
   vec2 reach=mix(vec2(.13,.21),vec2(.30,.26),far); vDark=(1.-smoothstep(.03,.16,foot.y))*mix(.5,.36+.1*(1.-spotFoot),far);`}
   float shade=shadeOfEvening(); reach*=1.+${EVENING_SHADE.spot[0].toFixed(2)}*shade; vDark=min(.85,vDark*(1.+${EVENING_SHADE.spot[1].toFixed(2)}*shade));
-  vec3 P=personAt.xyz+placed(vec3(foot.x+corner.x*reach.x,0.,foot.z+corner.y*reach.y))*personAt.w*personTurn.w; P.y+=.006;
+  vec3 at=vec3(foot.x+corner.x*reach.x,0.,foot.z+corner.y*reach.y); stretched(at);
+  vec3 P=personAt.xyz+placed(at)*personAt.w*personTurn.w; P.y+=.006;
   vAt=corner;
   gl_Position=projectionMatrix*vec4(P,1.);
   ${eyeDepth}

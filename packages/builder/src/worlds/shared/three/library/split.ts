@@ -2,7 +2,8 @@
 // passengers, who rides a bike or a scooter, tour guides (only a robot guide holds up a flag), and named agents in the
 // street, on a ride and in the rooms of an open floor. Children on seats and in rooms, drivers, waiters, sleepers, who stands at a window for the street and whoever
 // serves, scans, checks or smokes stay as they are.
-import { MODEL_PER_METRE, robotSeatHeight } from "../../layout/index.ts";
+import type { OutfitId } from "@noopolis/model";
+import { MODEL_PER_METRE, robotSeatHeight, type SceneCamera } from "../../layout/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
 import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
@@ -10,8 +11,8 @@ import type { LiveLooks } from "../../../core/index.ts";
 import { personOf } from "../look-person-traits.ts";
 import { CHILD, fileOf } from "./child.ts";
 import { chooseHousehold, isCovered } from "./choice.ts";
-import { loadedPeople } from "./gate.ts";
-import type { Act, Choice, Figure, Library, Ride } from "./frame.ts";
+import { loadedPeople, tallEnough } from "./gate.ts";
+import { guest, ROMAN_SEAT, type Act, type Choice, type Figure, type Library, type Ride } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
 
 export interface HomeResident {
@@ -36,8 +37,6 @@ export function bedHairOf(choice: Choice, bornHair: number): Triple {
 
 /** The seat of the library's sitting motion, metres over its floor. */
 const SEAT = .45;
-/** How much lower the Romans sit (romans.ts), metres. */
-const LOWER = .04;
 /** How high a desk with a keyboard stands over its seat, metres, for the library's typing motion; a school desk is higher. */
 const DESK = .27, REACH = .05;
 const INDOORS = 4;
@@ -47,6 +46,17 @@ const rides: Readonly<Record<string, Ride>> = { omafiets: "ride", "racer-bike": 
 
 /** World units a metre where bodies draw at `scale`. */
 export const unitOfBodies = (scale: number): number => scale * MODEL_PER_METRE;
+/** Whether a body in the picture is near enough to be worth the file of the bodies: in an old city, tall enough to be seen. */
+export function somebodyNear(all: readonly BodyTraffic[] | undefined, camera: SceneCamera, { unit, romans }: { readonly unit: number; readonly romans?: boolean }): boolean {
+  const eye = camera.perspective?.eye;
+  return !!all?.some(({ body, riders, at }) => {
+    if (!body && !riders?.length) return false;
+    const { x, y } = camera.project(at);
+    if (x < -16 || y < -16 || x > camera.w + 16 || y > camera.h + 48) return false;
+    if (romans) return tallEnough(camera, eye ? Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!) : 0, unit);
+    return eye ? Math.hypot(at[0]! - eye[0]!, at[2]! - eye[2]!) < 18 : camera.scale * unit > 12;
+  });
+}
 
 const acts: Readonly<Record<string, Act>> = { talking: "talk", listening: "listen", phone: "phone", sitting: "sit", chat: "talk", call: "phone", scroll: "phone", meme: "phone" };
 /** Leaning out of an open window: no motion of the library reaches over the sill. */
@@ -54,10 +64,13 @@ const outside: ReadonlySet<string> = new Set(["applaud", "cheer", "pots"]);
 /** Whether a named agent wears the library: a person without a figure of their own (a character of their own). */
 const wearsNamed = (id: string, looks: LiveLooks | undefined): boolean => !!looks && !looks.character?.(id);
 type Dress = Library["dress"];
+/** What an ancient city has somebody wear: by the period, else by their role. */
+export const outfitFor = (looks: LiveLooks | undefined, id: string): OutfitId | undefined => looks?.periodOutfit?.(id) ?? looks?.roleOutfit?.(id);
 /** What a named agent does that a motion of the library shows; the rest keeps the figure that does it. */
 const shows = (body: RobotBody): boolean => (!body.activity || body.activity in acts || body.activity === "browsing") && !outside.has(body.rest?.act ?? "");
+const isChild = (body: RobotBody | undefined, id: string, looks?: LiveLooks): boolean => !!body?.look?.child || !!looks?.child?.(id);
 const dresses = (body: RobotBody | undefined, id: string | undefined, looks?: LiveLooks, dress?: Dress, children = false): boolean =>
-  !!id && (!dress || !body?.look?.child && !looks?.child?.(id) && !!dress(id, looks?.periodOutfit?.(id))) && (id.includes(".") || wearsNamed(id, looks) && !!body && (children ? !outside.has(body.rest?.act ?? "") : shows(body))) && body?.look?.look === "person" && (children || !body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
+  !!id && (!dress || !!dress(id, outfitFor(looks, id), looks?.profile?.(id)?.presents, isChild(body, id, looks))) && (id.includes(".") || wearsNamed(id, looks) && !!body && (children ? !outside.has(body.rest?.act ?? "") : shows(body))) && body?.look?.look === "person" && (children || !body.look.child || body.posture === "standing" && body.idle === false) && (body.posture === "standing" || body.posture === "seated" || body.posture === "working" || body.posture === "riding")
   && body.rest?.act !== "linen" && !body.tray && !body.bed && (!body.carrierMesh || body.posture === "riding");
 
 export const actOf = (moving: boolean, activity: string | undefined, seated = false): Act => seated ? "sit" : moving ? "walk" : acts[activity ?? ""] ?? "stand";
@@ -93,8 +106,9 @@ function rider(item: BodyTraffic, r: RobotBody & Pick<SeatedRider, "id" | "at" |
   return { id: r.id, x: x - across * aside, y: ground + high * Math.cos(lean), z: z + ahead * aside, ahead, across, unit, act, stride: item.travel ?? 0, room: 0, lean };
 }
 
-function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress, persons?: readonly LibraryPerson[]): Figure {
-  if (dress) { f.wears = dress(f.id, looks?.periodOutfit?.(f.id)); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; return f; }
+/** `step`: how far under a stone seat the tread for the feet lies, world units. */
+function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress, persons?: readonly LibraryPerson[], step?: number): Figure {
+  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents, f.child); if (f.act === "sit" || f.act === "type") { f.y += (SEAT - ROMAN_SEAT) * f.unit; if (step !== undefined) f.low = Math.max(0, ROMAN_SEAT - step / f.unit); } guest.plays?.(f); return f; }
   if (!f.id.includes(".")) {
     f.profile = looks?.profile?.(f.id);
     if (persons && looks?.household?.(f.id)) f.wears = chooseHousehold(f.id, persons, looks, !!f.child);
@@ -121,7 +135,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     const ride = item.model === undefined ? undefined : rides[item.model];
     if (body && body.posture !== "riding" && (inHome || !(item.indoors && body.look?.child)) && dresses(body, body.id, looks, dress, inHome) && item.standsOn === undefined && !((item.roomLight ?? 0) & 1)) {
       // A named agent melts into the mark of the map: past the middle of it only the mark is left.
-      if (body.id!.includes(".") || (item.alpha ?? 1) > .5) figures.push(named(walker(item, body, unit), looks, dress, cast));
+      if (body.id!.includes(".") || (item.alpha ?? 1) > .5) figures.push(named(walker(item, body, unit), looks, dress, cast, body.rest?.step));
       continue;
     }
     // Until the file of a bike is in, its rider is the body of the whole.
@@ -151,6 +165,10 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
   return home ? { rest, figures, home } : { rest, figures };
 }
 
+/** The traffic without the people a scene of this frame draws itself. */
+export const unstaged = <T extends object>(traffic: readonly T[] | undefined, staged: ReadonlySet<string> | undefined): readonly T[] | undefined =>
+  staged ? traffic?.filter((item) => !staged.has((item as { body?: RobotBody | undefined }).body?.id ?? "")) : traffic;
+
 /** What a frame opens of a building: its floors, and the furnished bodies in them that are not drawn. */
 interface Opened { layers: readonly { mesh: CityMesh; alpha: number; first?: number; end?: number; hidden?: ReadonlySet<string> }[]; hidden?: ReadonlySet<string> | null }
 
@@ -164,13 +182,13 @@ export function roomFigures<O extends Opened>(overlay: O | undefined, looks: Liv
   const layers = overlay.layers.map((layer) => {
     const { mesh, alpha, first = 0, end = Infinity } = layer, before = layer.hidden ?? overlay.hidden, gone = new Set(before);
     for (const body of mesh.robotBodies) {
-      if (gone.has(body.id) || !sits(body, looks, children) || dress && !dress(body.id, looks.periodOutfit?.(body.id)) || !mesh.figures.get(body.id)?.some(([a, b]) => a < end && b > first)) continue;
+      if (gone.has(body.id) || !sits(body, looks, children) || dress && !dress(body.id, outfitFor(looks, body.id), looks?.profile?.(body.id)?.presents) || !mesh.figures.get(body.id)?.some(([a, b]) => a < end && b > first)) continue;
       gone.add(body.id);
       // A floor fades in as it opens: its people come with the second half of it.
       if (alpha <= .5) continue;
       const child = !!looks.child?.(body.id), seated = body.posture === "seated", unit = unitOfBodies(child ? body.scale / .77 : body.scale), [x = 0, y = 0, z = 0] = body.at;
       figures.push(named({ id: body.id, x, y: seated ? y + robotSeatHeight * body.scale - SEAT * unit * (child ? CHILD : 1) : y, z, ahead: Math.cos(body.heading), across: Math.sin(body.heading),
-        unit, act: seated ? seatedAct(body.rest, unit) : actOf(false, body.rest?.act), stride: 0, room: 1, ...(child && { child: true }) }, looks, dress, persons));
+        unit, act: seated ? seatedAct(body.rest, unit) : actOf(false, body.rest?.act), stride: 0, room: 1, ...(child && { child: true }) }, looks, dress, persons, body.rest?.step));
     }
     return gone.size > (before?.size ?? 0) ? { ...layer, hidden: gone } : layer;
   });

@@ -1,15 +1,39 @@
 import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { cityLimit, driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { choosePlace, openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
-import { painted, wheelUntil } from "../../../../../scripts/time-driver.ts";
+import { painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
 const CLOSED = '.orbit-pane[data-cutaway=""]';
+
+// Sends a real wheel event first, then batches notches per frame until zoom reaches its cap, so
+// software rendering does not paint dozens of intermediate frames.
+async function zoomToCap(page: Page, x: number, y: number, deltaY = -240, burst = 4, maxBursts = 20): Promise<number> {
+  await page.mouse.move(x, y);
+  let previousZoom = -1, plateau = 0;
+  for (let i = 0; i < maxBursts; i++) {
+    await page.mouse.wheel(0, deltaY);
+    if (burst > 1) {
+      await page.evaluate(({ cx, cy, dy, count }) => {
+        const target = document.elementFromPoint(cx, cy);
+        if (!target) return;
+        for (let k = 1; k < count; k++) target.dispatchEvent(new WheelEvent("wheel", { clientX: cx, clientY: cy, deltaY: dy, bubbles: true, cancelable: true }));
+      }, { cx: x, cy: y, dy: deltaY, count: burst });
+    }
+    await painted(page);
+    const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
+    plateau = current === previousZoom ? plateau + 1 : 0;
+    previousZoom = current;
+    if (plateau >= 2) break;
+  }
+  return previousZoom;
+}
 
 test("zooming to the closest level on a place keeps data-cutaway empty; click, Enter and panel open it; Escape, button and outside click close it",
   options, async (t) => {
@@ -23,6 +47,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
     const pane = page.locator(".city-pane");
+    await page.locator('.city-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
     await choosePlace(page, "lakeside");
     await page.locator('.city-pane[data-city-scope="lakeside"]').waitFor();
     const houseLabel = page.getByRole("button", { name: "Open Quill household", exact: true });
@@ -30,17 +55,9 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.ok(box);
     const hitX = box.x + box.width / 2;
     const hitY = box.y + box.height * 0.85;
-    await page.mouse.move(hitX, hitY);
 
     // Zoom all the way in to the maximum zoom cap.
-    let previousZoom = -1;
-    let plateau = 0;
-    await wheelUntil(page, -240, async () => {
-      const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
-      plateau = current === previousZoom ? plateau + 1 : 0;
-      previousZoom = current;
-      return plateau >= 2;
-    }, 60);
+    const previousZoom = await zoomToCap(page, hitX, hitY);
     assert.ok(previousZoom >= 400, "reached close zoom (" + previousZoom + "%)");
     assert.equal(await pane.getAttribute("data-cutaway"), "", "closest zoom keeps data-cutaway empty");
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
@@ -107,7 +124,8 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
     const pane = page.locator(".orbit-pane");
-    await page.locator(".orbit-pane[data-live-tick]").waitFor();
+    await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
+    await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor();
     const church = page.getByRole("button", { name: "Open Oude Kerk", exact: true });
     await church.waitFor();
     const box = await church.boundingBox();
@@ -115,16 +133,7 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     // Zoom directly onto Oude Kerk's roof below its pin; at max zoom the spire label may scroll above the viewport
     // while the zoomed roof point stays fixed under the pointer.
     const churchX = box.x + box.width / 2, churchY = box.y + box.height + 6;
-    await page.mouse.move(churchX, churchY);
-
-    let previousZoom = -1;
-    let plateau = 0;
-    await wheelUntil(page, -240, async () => {
-      const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
-      plateau = current === previousZoom ? plateau + 1 : 0;
-      previousZoom = current;
-      return plateau >= 2;
-    }, 60);
+    const previousZoom = await zoomToCap(page, churchX, churchY);
     assert.ok(previousZoom >= 300, "zoomed close onto Oude Kerk (" + previousZoom + "%)");
     assert.equal(await pane.getAttribute("data-cutaway"), "");
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");

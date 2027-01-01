@@ -7,13 +7,11 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { AMPHITHEATRE_PLAN as P, amphitheatreFrame, mToU, type AmphitheatreFrame } from "./pompeii-amphitheatre-plan.ts";
 import { LONGEST_WALK_MIN } from "./pompeii-amphitheatre-stands.ts";
 import { outsidePeople } from "./pompeii-amphitheatre-outside.ts";
-import { onGround } from "./pompeii-amphitheatre-ways-in.ts";
-import { alongWay, dressedId, hash01, leg, wayOf, WALK_PACE_M, type MovingPerson, type VenueCrowd, type VenueShellOf, type Way } from "./pompeii-venue-crowd.ts";
-import type { VenueState } from "./pompeii-venue-schedule.ts";
-import type { Point3 } from "./street-path-types.ts";
+import { BOUT_MIN, facing, fight, line, onSand, type Arena, type Fighting, type UV } from "./arena-fights.ts";
+import { alongWay, dressedId, WALK_PACE_M, type VenueCrowd, type VenueShellOf } from "./pompeii-venue-crowd.ts";
+import type { VenueData, VenueState } from "./pompeii-venue-schedule.ts";
 
-type Emit = (person: MovingPerson) => void;
-type UV = readonly [number, number];
+type Emit = (person: Fighting) => void;
 
 const THRAEX = ["gladiator-thraex"] as const, NET = ["gladiator-retiarius"] as const, STAFF = ["tunica-citizen"] as const, HORNS = ["tunica-poor"] as const;
 /** Pairs in the procession, and pairs on the sand at once. */
@@ -26,27 +24,11 @@ const players = () => (cast ??= {
   horns: [0, 1, 2, 3].map((i) => dressedId(`amphitheatre.horn.${i}`, HORNS, "man")),
 });
 
-const GATE_U = -62;
+const GATE_U = -62, SAND: Arena = { rings: RINGS, gate: GATE_U, mouth: -33, file: .75 };
 /** Places the staff keep during the games: an umpire a step off each pair, the hornblowers by the north entrance. */
 const umpireSpot = (i: number): UV => [RINGS[i]![0] + 0.4, RINGS[i]![1] + 3.4];
 const hornSpot = (i: number): UV => [-26.5 + (i % 2) * 1.2, (i < 2 ? -1 : 1) * (5.2 + (i % 2) * 1.1)];
 const PROCESSION_PACE_M = 34, FILE_GAP_M = 2.3, FILE_V = 0.75;
-/** A fight, minutes from one pair's entry to the next, and what of it is spent on the sand. */
-export const BOUT_MIN = 15, BOUT_ENDS = 13;
-
-const lines = new WeakMap<MapBuilding, Map<string, Way>>();
-function line(f: AmphitheatreFrame, b: MapBuilding, key: string, points: readonly UV[], side = 0): Way {
-  let kept = lines.get(b);
-  if (!kept) lines.set(b, (kept = new Map()));
-  const hit = kept.get(key);
-  if (hit) return hit;
-  const way = wayOf([leg(onGround(f, points, side))]);
-  kept.set(key, way);
-  return way;
-}
-const facing = (f: AmphitheatreFrame, from: UV, to: UV): number => { const a = f.at(...from), c = f.at(...to); return Math.atan2(c[1] - a[1], c[0] - a[0]); };
-const onSand = (f: AmphitheatreFrame, [u, v]: UV): Point3 => { const [x, z] = f.at(u, v); return [x, f.tunnelFloorY(u, v) + 0.004, z]; };
-
 /** The staff come in at the head of the procession, keep their places through the games and walk off after them. */
 function staff(f: AmphitheatreFrame, b: MapBuilding, now: number, ends: number, emit: Emit): void {
   const { umpires, horns } = players();
@@ -69,35 +51,19 @@ function procession(f: AmphitheatreFrame, b: MapBuilding, now: number, emit: Emi
   }));
 }
 
-/** One pair's turn on the sand: in by the north entrance, a fight of short advances and retreats, out the same way. */
-function fight(f: AmphitheatreFrame, b: MapBuilding, ring: number, bout: number, t: number, emit: Emit): void {
-  const pair = players().fighters[(bout * RINGS.length + ring) % PAIRS]!, [cu, cv] = RINGS[ring]!, axis = 0.5 + ring * 1.1 + 0.35 * Math.sin(bout);
-  pair.forEach((id, k) => {
-    const sign = k ? 1 : -1, stand = (reach: number): UV => [cu + Math.cos(axis) * reach * sign, cv + Math.sin(axis) * reach * sign];
-    const post = stand(1), way = line(f, b, `fight.${ring}.${k}.${bout}`, [[GATE_U, sign * FILE_V], [-33, sign * FILE_V], post]);
-    const into = mToU((t - ring * 0.25) * WALK_PACE_M), out = mToU((t - BOUT_ENDS - ring * 0.12) * WALK_PACE_M);
-    if (into < 0) return;
-    if (into < way.length || out > 0) {
-      const spot = out > 0 ? alongWay(way, out, true) : alongWay(way, into);
-      if (spot) emit({ id, ...spot });
-      return;
-    }
-    // Hold, then press forward or give ground: when one advances the other steps back.
-    const beat = t * 1.6 + hash01(id) * 0.1 + ring * 0.37, turn = Math.floor(beat), along = beat - turn;
-    const place = (n: number): number => (hash01(`${ring}.${bout}.${n}`) - 0.5) * 0.9;
-    const from = place(turn), to = place(turn + 1), stepping = along < 0.45, eased = stepping ? along / 0.45 : 1, push = from + (to - from) * eased;
-    const at = stand(1 + push * sign);
-    emit({ id, at: onSand(f, at), heading: facing(f, at, stand(-1)), ...(stepping ? { stride: 10 - mToU(push * sign) } : { activity: (turn + k) % 2 ? "scanning" : "checking" }) });
-  });
-}
-
 function performers(f: AmphitheatreFrame, b: MapBuilding, minute: number, state: VenueState, days: { start: number; games: number; end: number }, emit: Emit): void {
   if (minute < days.start || minute > days.end + LONGEST_WALK_MIN) return;
   staff(f, b, minute - days.start, days.end - days.start, emit);
   if (state.phase === "procession") procession(f, b, minute - days.start, emit);
   if (state.phase !== "games") return;
   const bout = Math.floor((minute - days.games) / BOUT_MIN), t = minute - days.games - bout * BOUT_MIN;
-  RINGS.forEach((_, ring) => fight(f, b, ring, bout, t, emit));
+  RINGS.forEach((_, ring) => fight(f, b, SAND, players().fighters[(bout * RINGS.length + ring) % PAIRS]!, ring, bout, t, emit));
+}
+
+/** Everybody on the sand and on the way to it and back: fighters, umpires and hornblowers. */
+export function onTheSand(map: CityMap, b: MapBuilding, minute: number, state: VenueState, data: VenueData, emit: (person: Fighting) => void): void {
+  const hour = (type: string) => data.schedule.find((e) => e.venue === state.venue && e.type === type), enter = hour("procession"), games = hour("games");
+  if (enter && games) performers(amphitheatreFrame(map, b), b, minute, state, { start: enter.startMin, games: games.startMin, end: games.endMin }, emit);
 }
 
 /** The outer wall's top hides the bowl from the street; an oval, as the building is. */
@@ -110,8 +76,6 @@ export const AMPHITHEATRE_CROWD: VenueCrowd = {
   figures: () => [], shell, density: {}, actorZone: "arena", closedOnly: true,
   moving(map, b, minute, state, data, emit) {
     if (state.phase !== "closed") outsidePeople(map, b, minute, emit);
-    const hour = (type: string) => data.schedule.find((e) => e.venue === state.venue && e.type === type);
-    const enter = hour("procession"), games = hour("games");
-    if (enter && games) performers(amphitheatreFrame(map, b), b, minute, state, { start: enter.startMin, games: games.startMin, end: games.endMin }, emit);
+    onTheSand(map, b, minute, state, data, emit);
   },
 };

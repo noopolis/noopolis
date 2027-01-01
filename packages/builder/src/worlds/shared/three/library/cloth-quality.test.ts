@@ -153,7 +153,7 @@ describe("near cloth quality, per-pack smoothing, props and seam weights", () =>
   it("sets clothSmooth per pack in NearPeople: 0 for UASTC modern packs, 1 for legacy ETC1S packs", async () => {
     vi.stubGlobal("createImageBitmap", async (blob: Blob) => {
       const v = new DataView(await blob.arrayBuffer());
-      return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff };
+      return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff, close() {} };
     });
     try {
       const reader = { dispose() {}, async open(bytes: Uint8Array): Promise<CompressedTexture> {

@@ -13,19 +13,36 @@ export const textureBytes = (t: Texture | null): number => {
   return Math.round(width * height * (t.internalFormat === "RGBA32UI" ? 16 : t.internalFormat === "RGBA16I" ? 8 : 1) * (t.generateMipmaps ? 4 / 3 : 1));
 };
 
-/** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. */
-export interface PictureReader { open(bytes: Uint8Array): Promise<Texture>; dispose(): void }
-export function pictureReader(renderer: WebGLRenderer): PictureReader {
+/** Leaves out the largest size of a picture: a quarter of the memory. */
+export function halved(texture: CompressedTexture): CompressedTexture {
+  const { mipmaps } = texture;
+  if (mipmaps.length > 1) { mipmaps.shift(); texture.image = { width: mipmaps[0]!.width, height: mipmaps[0]!.height }; }
+  return texture;
+}
+
+/** Reads the pictures that stay compressed on the card: a quarter of the memory of open ones. `small`: the near
+ *  bodies take theirs at half size. */
+export interface PictureReader { readonly small?: boolean; open(bytes: Uint8Array, half?: boolean): Promise<Texture>; dispose(): void }
+export function pictureReader(renderer: WebGLRenderer, small = false): PictureReader {
   let loader: KTX2Loader | undefined;
   return {
-    open: (bytes) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, done, failed); }),
+    small,
+    open: (bytes, half) => new Promise((done, failed) => { (loader ??= new KTX2Loader().setWorkerLimit(1).detectSupport(renderer)).parse(bytes.slice().buffer, (texture) => done(half ? halved(texture) : texture), failed); }),
     dispose() { loader?.dispose(); loader = undefined; },
   };
 }
 
-/** The folds of the cloth, two gray pictures side by side. */
-export async function openFolds(bytes: Uint8Array): Promise<Texture> {
-  const texture = new Texture(await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+/** The folds of the cloth, two gray pictures side by side. The open picture stays with the texture, so a card that was lost
+ *  gets it again; it is closed when the texture is given up. */
+export async function openFolds(bytes: Uint8Array, small = false): Promise<Texture> {
+  const as = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
+  let image = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }), as);
+  if (small) {
+    const full = image;
+    try { image = await createImageBitmap(full, { ...as, resizeWidth: full.width >> 1, resizeHeight: full.height >> 1, resizeQuality: "high" }); } finally { full.close(); }
+  }
+  const texture = new Texture(image);
+  texture.addEventListener("dispose", () => image.close());
   texture.format = RedFormat; texture.flipY = false; texture.generateMipmaps = true;
   texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
@@ -93,21 +110,24 @@ export function peopleTextures(data: PeopleData, reader: PictureReader, onDone?:
     return t;
   };
   const motion = whole(data.motion, MOTION_WIDTH, ShortType, "RGBA16I");
-  const shape = pictureOf(async () => {
+  // One without the others draws nobody: they are given back, also when they come late.
+  const all = (): ComingPicture[] => [shape, picture, zones], failed = (): boolean => all().some((p) => p.failed);
+  const done = (): void => { if (failed()) for (const p of all()) p.dispose(); onDone?.(); };
+  const shape: ComingPicture = pictureOf(async () => {
     const t = whole(data.shape.length || !data.again ? data.shape : await data.again(), SHAPE_WIDTH, UnsignedIntType, "RGBA32UI");
     if (data.again) t.onUpdate = () => {
       findTops(data);
       data.shape = NONE; t.image.data = NONE;
     };
     return t;
-  }, 1, onDone);
+  }, 1, done);
   const open = async (bytes: Uint8Array): Promise<Texture> => {
     const texture = await reader.open(bytes);
     if (light) lighter(texture);
     return texture instanceof CompressedTexture ? dropLevels(texture) : texture;
   };
-  const picture = pictureOf(() => open(data.picture), 4, onDone), zones = pictureOf(() => open(data.zones), 4, onDone);
-  return { motion, shape, picture, zones, ready: () => !!shape.value && !!picture.value && !!zones.value, failed: () => shape.failed || picture.failed || zones.failed,
-    again() { for (const p of [shape, picture, zones]) p.again(); },
+  const picture = pictureOf(() => open(data.picture), 4, done), zones = pictureOf(() => open(data.zones), 4, done);
+  return { motion, shape, picture, zones, ready: () => all().every((p) => p.value), failed,
+    again() { for (const p of all()) p.again(); },
     dispose() { for (const t of [motion, shape, picture, zones]) t.dispose(); } };
 }
