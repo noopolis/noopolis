@@ -27,7 +27,7 @@ class Body {
   readonly shade: RawShaderMaterial;
 
   constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
-    this.pictures = { picture: pictureOf(reader.open(body.picture), 4, notifyLibrary), folds: pictureOf(openFolds(body.folds), 2, notifyLibrary), zones: pictureOf(reader.open(body.zones), 1, notifyLibrary) };
+    this.pictures = { picture: pictureOf(() => reader.open(body.picture), 4, notifyLibrary), folds: pictureOf(() => openFolds(body.folds), 2, notifyLibrary), zones: pictureOf(() => reader.open(body.zones), 1, notifyLibrary) };
     const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
     const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, seatSpan: { value: body.seat?.span ?? [0, 0] }, seam: { value: body.woven ? 1 : 0 },
       clothSmooth: { value: body.clean ? 0 : 1 }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };

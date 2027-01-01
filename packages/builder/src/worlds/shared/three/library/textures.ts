@@ -1,12 +1,13 @@
 // The people's textures on the GPU: corners and bones as whole numbers, pictures compressed.
 import { CompressedTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RedFormat, RGBAIntegerFormat, ShortType, Texture, UnsignedIntType, type IUniform, type WebGLRenderer } from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import { dropLevels, levelBytes } from "../card-pictures.ts";
 import { MOTION_WIDTH, SHAPE_WIDTH, type PeopleData } from "./pack.ts";
 
 /** What a texture takes on the card. */
 export const textureBytes = (t: Texture | null): number => {
   if (!t) return 0;
-  if (t instanceof CompressedTexture) return t.mipmaps.reduce((all, m) => all + m.data.byteLength, 0);
+  if (t instanceof CompressedTexture) return levelBytes(t);
   const { width, height } = t.image as { width: number; height: number };
   return Math.round(width * height * (t.internalFormat === "RGBA32UI" ? 16 : t.internalFormat === "RGBA16I" ? 8 : 1) * (t.generateMipmaps ? 4 / 3 : 1));
 };
@@ -30,19 +31,35 @@ export async function openFolds(bytes: Uint8Array): Promise<Texture> {
   return texture;
 }
 
+export interface ComingPicture extends IUniform<Texture | null> {
+  readonly failed: boolean;
+  /** Opens it once more, as the card needs after a graphics reset. */
+  again(): void;
+  dispose(): void;
+}
 /** A picture on its way, unpacked beside the page's own work; `value` stays null until it is in. */
-export function pictureOf(coming: Promise<Texture>, sharp = 1, onDone?: () => void): IUniform<Texture | null> & { readonly failed: boolean; dispose(): void } {
-  const made = { value: null as Texture | null, failed: false, gone: false, dispose(): void { made.gone = true; made.value?.dispose(); made.value = null; } };
-  coming.then((texture) => {
-    if (made.gone) return texture.dispose();
-    texture.anisotropy = sharp;
-    made.value = texture;
-    onDone?.();
-  }, () => {
-    if (made.gone) return;
-    made.failed = true;
-    onDone?.();
-  });
+export function pictureOf(open: () => Promise<Texture>, sharp = 1, onDone?: () => void): ComingPicture {
+  let turn = 0;
+  const made = {
+    value: null as Texture | null, failed: false,
+    dispose(): void { turn++; made.value?.dispose(); made.value = null; },
+    again(): void {
+      made.dispose();
+      made.failed = false;
+      const mine = turn;
+      open().then((texture) => {
+        if (mine !== turn) return texture.dispose();
+        texture.anisotropy = sharp;
+        made.value = texture;
+        onDone?.();
+      }, () => {
+        if (mine !== turn) return;
+        made.failed = true;
+        onDone?.();
+      });
+    },
+  };
+  made.again();
   return made;
 }
 
@@ -61,6 +78,8 @@ export interface PeopleTextures {
   readonly picture: IUniform<Texture | null>; readonly zones: IUniform<Texture | null>;
   ready(): boolean;
   failed(): boolean;
+  /** Opens again what the page let go of, after a graphics reset. */
+  again(): void;
   dispose(): void;
 }
 
@@ -71,8 +90,13 @@ export function peopleTextures(data: PeopleData, reader: PictureReader, onDone?:
     return t;
   };
   const motion = whole(data.motion, MOTION_WIDTH, ShortType, "RGBA16I"), shape = whole(data.shape, SHAPE_WIDTH, UnsignedIntType, "RGBA32UI");
-  const open = (bytes: Uint8Array): Promise<Texture> => light ? reader.open(bytes).then(lighter) : reader.open(bytes);
-  const picture = pictureOf(open(data.picture), 4, onDone), zones = pictureOf(open(data.zones), 4, onDone);
+  const open = async (bytes: Uint8Array): Promise<Texture> => {
+    const texture = await reader.open(bytes);
+    if (light) lighter(texture);
+    return texture instanceof CompressedTexture ? dropLevels(texture) : texture;
+  };
+  const picture = pictureOf(() => open(data.picture), 4, onDone), zones = pictureOf(() => open(data.zones), 4, onDone);
   return { motion, shape, picture, zones, ready: () => !!picture.value && !!zones.value, failed: () => picture.failed || zones.failed,
+    again() { for (const p of [picture, zones]) p.again(); },
     dispose() { for (const t of [motion, shape, picture, zones]) t.dispose(); } };
 }
