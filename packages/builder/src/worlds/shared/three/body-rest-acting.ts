@@ -47,7 +47,7 @@ export function matesOf(list: readonly Resting[]): Map<string, Mate> {
 
 // Bodies drawn small sample their pose ten times a second, cached; close ones every frame.
 export interface Posed { pose: Float32Array; props: readonly Prop[] }
-const coarseStep = .1, cache = new Map<string, { t: number; pose: Float32Array<ArrayBuffer>; props: readonly Prop[] }>();
+const coarseStep = .1, cache = new Map<string, { t: number; done: number | undefined; pose: Float32Array<ArrayBuffer>; props: readonly Prop[] }>();
 
 /** The bone matrices of a resting person at idle second `t` and what it holds, or undefined when its model has no skin. */
 export function restingPose(skin: MeshSkin | undefined, id: string, place: RestPlace, t: number, mate: Mate | undefined,
@@ -55,10 +55,10 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   if (!skin) return undefined;
   const speech = voices?.get(id), listener = mate && voices?.get(mate.id);
   const at = coarse && !speech && !listener ? Math.floor(t / coarseStep) * coarseStep : t;
-  const key = [id, place.kind, place.act, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top, place.step,
+  const done = place.shift?.done, key = [id, place.kind, place.act, place.shift?.from, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top, place.step,
     mate?.id, mate?.side, mate?.gap, skin.rest.kind, skin.measures.armZ, skin.rest.seat, !!skin.buffer].join("|");
   const kept = cache.get(key);
-  if (kept && kept.t === at && !speech && !listener) return kept;
+  if (kept && kept.t === at && kept.done === done && !speech && !listener) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
   const acted = act({ id, t: at, rest: skin.rest, measures: skin.measures, place: full, mateId: mate?.id, talking: talking(id),
     mateTalking: !!mate && talking(mate.id), speech, listening: listener?.attention });
@@ -77,7 +77,7 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
     if (slide > 0) for (const point of joints) point[0] += slide;
   }
   if (cache.size > 256) cache.clear();
-  const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: speech || listener ? NaN : at, pose, props: acted.props };
+  const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: speech || listener ? NaN : at, done, pose, props: acted.props };
   skinMatrices(skin.rest, acted.solved, pose);
   if (place.kind === "sofa") {
     const seat = skin.rest.seat, front = place.front ?? sofaMeasures.front, back = place.back ?? sofaMeasures.back;

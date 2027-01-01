@@ -53,6 +53,12 @@ class Body {
   }
   ready(): boolean { return Object.values(this.pictures).every((p) => p.value); }
   failed(): boolean { return Object.values(this.pictures).some((p) => p.failed); }
+  /** Whether all its pictures came, as soon as that is known. */
+  settled(): Promise<boolean> {
+    return new Promise((tell) => { for (const p of Object.values(this.pictures)) void p.over.then(() => { if (this.failed()) tell(false); else if (this.ready()) tell(true); }); });
+  }
+  /** Nothing is unpacked for it any more. */
+  over(): Promise<unknown> { return Promise.all(Object.values(this.pictures).map((p) => p.over)); }
   private giveBack(): void { for (const p of Object.values(this.pictures)) p.dispose(); }
   bytes(): number { return Object.values(this.pictures).reduce((all, p) => all + textureBytes(p.value), this.rows.bytes()); }
   dispose(): void { this.giveBack(); for (const part of [this.rows, ...this.materials, this.shade]) part.dispose(); }
@@ -126,6 +132,14 @@ export class NearPeople {
   dispose(): void { this.gone = true; this.making?.dispose(); for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
 }
 
+/** A body that somebody at home wears alone. */
+export type NearResident = ReturnType<typeof nearResident>;
+export function nearResident(data: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
+  const body = new Body(data, uniforms, reader);
+  return { rows: body.rows, ready: () => body.ready(), bytes: () => body.bytes(), settled: body.settled(), over: body.over(), dispose: () => { body.dispose(); } };
+}
+export { readNear };
+
 const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();
 
 export interface ResidentMetrics {
@@ -180,9 +194,9 @@ export async function residentBody(id: string, uniforms: Record<string, IUniform
   const metrics = measureResident(id, data, tall ?? false);
   let shared = readers.get(renderer);
   if (!shared) readers.set(renderer, shared = { reader: pictureReader(renderer), refs: 0 });
+  const body = nearResident(data, uniforms, shared.reader);
   shared.refs++;
-  const body = new Body(data, uniforms, shared.reader);
-  return { rows: body.rows, metrics, ready: () => body.ready(), bytes: () => body.bytes(),
+  return { ...body, metrics,
     dispose() {
       body.dispose();
       if (!--shared.refs) { shared.reader.dispose(); readers.delete(renderer); }

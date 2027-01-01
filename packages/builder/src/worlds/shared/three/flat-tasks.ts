@@ -1,11 +1,15 @@
+import { nightMatrices } from "./sleep-skin.ts";
+import type { SleeperMotion } from "./sleep-poses.ts";
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
 import { linenFrame, sleeperMatrices, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { mattressTop, roomMetre } from "./flat-furniture.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
+import { handsSight, propSight, screenSight, workSight } from "./flat-life.ts";
 import { isFlatResident } from "./flat-people.ts";
-import { handProp } from "./flat-props.ts";
+import { handProp, propFrame } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
+import { loungeOf } from "./flat-sit.ts";
 import type { HomeResident } from "./library/split.ts";
 import { tendBed } from "./linen-hands.ts";
 import { tuckedSleepingRobot } from "./robot-body-sleep.ts";
@@ -20,7 +24,7 @@ export class FlatTasks {
   private readonly tools = new Map<PlacedFixture, Tools>();
 
   update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number,
-    roster?: ReadonlyMap<string, HomeResident>): readonly TrafficItem[] {
+    roster?: ReadonlyMap<string, HomeResident>, nights?: ReadonlyMap<string, SleeperMotion>): readonly TrafficItem[] {
     this.working.clear();
     this.tending.clear();
     const peopled = !!(flat.lockdown || flat.residents);
@@ -57,6 +61,9 @@ export class FlatTasks {
             let pose = tucked.get(id);
             if (!pose) {
               pose = sleeperMatrices(skin, sleep, item.scale, seconds, berths.get(id) ?? item.scale, true);
+              const night = nights?.get(id)?.night;
+              if (night) pose = nightMatrices(skin, night, item.scale, berths.get(id) ?? item.scale, sleep.cover.length / 1.81,
+                roomMetre(flat), seconds, pose);
               tucked.set(id, pose);
             }
             items.push({ ...item, pose, ...(item.character && { character: { ...item.character, pose } }) });
@@ -76,7 +83,7 @@ export class FlatTasks {
     const keeper = flat.beds[0]?.plan.keeper;
     if (!peopled || !keeper) return items;
     const unit = roomMetre(flat);
-    const floor = keeper.at[1] - keeper.cover.height;
+    const floor = keeper.at[1] - keeper.cover.height, screen = screenSight(flat.fixtures), playing = traffic.some(t => t.body?.rest?.act === "game");
     return items.map(item => {
       const draw = item.character;
       if (!((item.roomLight ?? 0) & 4)) return item;
@@ -87,7 +94,11 @@ export class FlatTasks {
         const lift = (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit);
         return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!] };
       }
-      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, fittedSeat: !!flat.lockdown, ...(flat.lockdown && { prop: handProp(body?.rest) }) };
+      const rest = body?.rest, prop = flat.lockdown ? handProp(rest) : undefined, work = this.working.get(draw.id);
+      const lounge = flat.lockdown && draw.surfaces && rest?.kind === "sofa" ? loungeOf(rest, unit) : undefined;
+      const sees = !flat.lockdown ? undefined : work ? workSight(work.fixture, work.hands) : rest?.act === "game" || !prop && playing && rest?.kind === "sofa" ? screen
+        : prop && rest?.act !== "call" ? propSight(prop, item, unit, floor, propFrame(prop, seconds, prop === "book" ? mattressTop : .42, lounge)) : rest?.act === "linen" ? handsSight(item) : undefined;
+      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, fittedSeat: !!flat.lockdown, ...(flat.lockdown && { prop: lounge?.away === undefined ? prop : "controller", sees }), ...(lounge && { lounge }) };
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
         const lift = flat.lockdown ? (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit) : 0;

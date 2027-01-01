@@ -10,7 +10,7 @@ import { streetLive } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { coupleFlat } from "./street-home-range.ts";
 import { linenView } from "./street-linen-view.ts";
-import { streetLinen } from "./street-linen.ts";
+import { sleepPartners, streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
 test("the couple share one clock, keeper and basket across visits, observers and looks", async () => {
@@ -235,4 +235,18 @@ test("Berlin pilot homes activate residents mode by building id and layout, neve
   } finally {
     setRenderLook("current");
   }
+});
+
+test("a paired hold requires a partner link and two known adult ages", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const [a, b] = project.people;
+  assert.ok(a && b);
+  assert.equal(sleepPartners(project).get(a.id), b.id);
+  assert.equal(sleepPartners({ ...project, relations: [] }).size, 0);
+  const pair = { people: [a, b], relations: project.relations };
+  const withoutAge = { ...a };
+  delete withoutAge.age;
+  assert.equal(sleepPartners({ ...pair, people: [withoutAge, b] }).size, 0);
+  assert.equal(sleepPartners({ ...pair, people: [a, { ...b, age: 17 }] }).size, 0);
+  assert.equal(sleepPartners({ ...pair, people: [{ ...a, householdRole: "child" }, b] }).size, 0);
 });

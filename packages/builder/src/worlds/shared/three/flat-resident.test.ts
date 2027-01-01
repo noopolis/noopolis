@@ -19,6 +19,17 @@ vi.mock("./library/index.ts", async importOriginal => ({
   ...await importOriginal<typeof import("./library/index.ts")>(), loadResidentBody: vi.fn(),
 }));
 
+vi.mock("./flat-body.ts", () => ({ residentClothes: vi.fn(async () => undefined) }));
+const heads = vi.hoisted(() => ({ ready: false, made: 0, dropped: 0 }));
+vi.mock("./heads/index.ts", () => ({ RealHeads: class {
+  constructor() { heads.made++; }
+  get ready() { return heads.ready; }
+  load() {}
+  failed() { return false; }
+  emit() {}
+  dispose() { heads.dropped++; }
+} }));
+
 const bed: PlacedBed = { id: "sleeper", at: [0, .31, -.34], heading: 0, scale: 1,
   cover: { id: "sleeper", edge: -1, length: 1.81, width: 1.84, height: .31, offset: -.34 } };
 
@@ -38,12 +49,19 @@ test("both residents are ready together, even off camera, and survive rebuilding
     await vi.waitFor(() => assert.ok(step()));
     const room = step()!;
     room.emit(objects, base, {} as WebGLRenderer);
-    assert.deepEqual(load.mock.calls.map(args => args[0]).sort(), ["jumper-beige", "jumper-white"]);
+    await vi.waitFor(() => assert.deepEqual(load.mock.calls.map(args => args[0]).sort(), ["jumper-beige", "jumper-white"]));
     ready.add("jumper-white");
     await Promise.resolve();
     step();
     assert.ok(layer.pending && !oldPad() && !objects.length);
     ready.add("jumper-beige");
+    await vi.waitFor(() => assert.equal(heads.made, 1));
+    step();
+    assert.ok(room.ready, "the room opens while the heads are still loading");
+    assert.ok(!room.people.ready, "the detailed bodies wait for their own heads");
+    assert.ok(!layer.pending, "a slow face does not hold up the flat");
+    assert.ok(!room.fade.active, "the old figures keep their bedding until the couple can replace them");
+    heads.ready = true;
     await vi.waitFor(() => assert.ok(step()?.ready));
     const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 251);
     assert.equal(step(), room);
@@ -78,6 +96,7 @@ test("both residents are ready together, even off camera, and survive rebuilding
     clock.mockReturnValue(leftAt + 20_000);
     let steps = 0;
     while (steps++ < 10 && released.size < 2) step();
+    assert.equal(heads.dropped, 1);
     assert.ok(steps > 1 && steps <= 10);
     while (layer.pending && steps++ < 15) step();
     assert.equal(released.size, 2);

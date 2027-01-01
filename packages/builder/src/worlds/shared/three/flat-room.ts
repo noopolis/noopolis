@@ -1,5 +1,5 @@
 import { Scene, type Camera, type Mesh, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
-import { linenAt, linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
+import { linenAt, linenFrame, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { household } from "./flat-household.ts";
@@ -10,7 +10,11 @@ import { FlatWalls } from "./flat-walls.ts";
 import { Fittings } from "./flat-fittings.ts";
 import { keepsakes } from "./flat-keepsakes.ts";
 import { FlatTasks } from "./flat-tasks.ts";
+import { settleSleepers, type SleeperMotion } from "./sleep-poses.ts";
+import { PATIENCE_MS } from "./flat-patience.ts";
 import { FlatPeople } from "./flat-people.ts";
+import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
+import { notifyLibrary } from "./library/frame.ts";
 import { flatMaterial } from "./flat-finish.ts";
 import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
 import { Fabric, type Vertex } from "./linen-geometry.ts";
@@ -46,9 +50,9 @@ class Bed {
       write(x, y + this.rise * Math.min(1, Math.max(0, (y + .154) / .12)), z, rgb, shade, breathing);
   }
 
-  emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
+  emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, SleeperMotion>, seconds: number): void {
     const loads = weights(state, people, this.metre), width = this.width;
-    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear])].join(",");
+    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear, p.x, p.body?.z, p.body?.face, p.body?.supports?.length, p.body?.chest, p.body?.left.x, p.body?.right.x, p.body?.size, p.body?.amount, p.body?.limb(1).reach])].join(",");
     const changed = rest !== this.rest;
     if (changed) {
       this.rest = rest;
@@ -70,7 +74,8 @@ class Bed {
 import { primeRoom, RoomFade } from "./flat-fade.ts";
 import { DiningSet, dining, mattressTop, roomMetre } from "./flat-furniture.ts";
 
-interface WarmJob { mesh: Mesh; state: "queued" | "compiling" | "compiled" }
+interface WarmJob { mesh: Mesh; state: "queued" | "compiling" | "compiled"; since: number }
+let rooms = 0;
 
 export class FlatRoom {
   readonly fade = new RoomFade();
@@ -85,8 +90,11 @@ export class FlatRoom {
   readonly people = new FlatPeople();
   private ornaments: ReturnType<typeof keepsakes> = [];
   private readonly beds = new Map<string, Bed>();
-  private readonly asleep = new Map<string, BedMotion>();
+  private readonly asleep = new Map<string, SleeperMotion>();
   private readonly warmQueue: WarmJob[] = [];
+  /** After a program or a first drawing that threw: from when on the room tries again. */
+  private readonly pause = `room:${++rooms}`;
+  private again = 0;
   private readonly probe = new Scene();
   private interior: { plan: Plan; light: FlatLight; walls?: FlatWalls } | undefined;
   private home: ReturnType<typeof household> | undefined;
@@ -130,6 +138,22 @@ export class FlatRoom {
     return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && !this.fade.warming));
   }
 
+  /** Its own programs wait: for the end of a pause, or for one that hangs. That one is not asked for again, it would be
+   *  the same program; if it comes after all, the page hears of it. */
+  private get stuck(): boolean {
+    const head = this.warmQueue[0], now = nowMs();
+    return !!head && (head.state === "compiling" ? now - head.since >= PATIENCE_MS : now < this.again);
+  }
+  /** The old room stays, and nobody paints on for this one. */
+  get resting(): boolean { return this.people.failed || this.stuck || this.fade.stuck; }
+  /** Whether the next painted frame gets something on, in the order of `buildStep` and `prime`. */
+  private get busy(): boolean {
+    const head = this.warmQueue[0], { next } = this.people;
+    if (this.stage < 4) return true;
+    if (head && !this.stuck) return head.state !== "compiling";
+    return next === "work" || (next === "done" && this.fade.busy);
+  }
+
   mask(id: string, holder: Object3D): void {
     if (this.fade.active && this.people.showing(id)) this.fade.mask(holder);
     else if (this.flat?.lockdown) this.fade.watch(holder);
@@ -141,11 +165,12 @@ export class FlatRoom {
     this.seconds = seconds;
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
-    return this.people.update(this.tasks.update(flat, traffic, posed, seconds, roster ?? this.roster), this.asleep, seconds, flat);
+    if (flat.night && this.asleep.size) settleSleepers(flat, this.asleep, roomMetre(flat), roster ?? this.roster);
+    return this.people.update(this.tasks.update(flat, traffic, posed, seconds, roster ?? this.roster, this.asleep), this.asleep, seconds, flat);
   }
 
   private queueWarm(mesh: Mesh | undefined): void {
-    if (mesh) this.warmQueue.push({ mesh, state: "queued" });
+    if (mesh) this.warmQueue.push({ mesh, state: "queued", since: 0 });
   }
 
   private buildStep(base: RawShaderMaterial, renderer?: WebGLRenderer): void {
@@ -209,6 +234,8 @@ export class FlatRoom {
     if (this.stage < 4) this.buildStep(base, renderer);
     if (renderer && this.flat.lockdown && this.surface) this.people.load(this.surface, renderer);
     if (renderer && this.flat.residents && this.surface) this.people.sync(this.roster, this.joints, this.surface, renderer);
+    // The page rests while something is missing. What the room can still get ready by itself asks for its own frames.
+    if (this.live && this.resting && this.busy) notifyLibrary();
     if (renderer && !this.fade.near.value) return;
     if (this.interior) {
       const { plan, walls, light } = this.interior, eye = this.flat.eye;
@@ -252,22 +279,26 @@ export class FlatRoom {
   prime(renderer: WebGLRenderer, camera: Camera): void {
     if (!this.live) return;
     const head = this.warmQueue[0];
-    if (head) {
-      if (head.state === "queued") {
-        head.state = "compiling";
-        this.probe.children = [head.mesh];
-        let p: Promise<unknown>;
-        try { p = renderer.compileAsync(this.probe, camera); } finally { this.probe.children = []; }
-        void p.then(() => { head.state = "compiled"; }, () => { head.state = "compiled"; });
-      } else if (head.state === "compiled") {
-        this.probe.children = [head.mesh];
-        try {
+    // One that is stuck holds nobody else back: the people and the fade get ready meanwhile.
+    if (head && !this.stuck) {
+      if (head.state === "compiling") return;
+      this.probe.children = [head.mesh];
+      try {
+        if (head.state === "queued") {
+          const done = (): void => {
+            const quiet = this.warmQueue[0] === head && this.resting;
+            head.state = "compiled";
+            if (quiet) notifyLibrary();
+          };
+          void renderer.compileAsync(this.probe, camera).then(done, done);
+          head.state = "compiling"; head.since = nowMs();
+        } else {
           primeRoom(renderer, camera, this.probe, head.mesh);
-        } finally {
-          this.probe.children = [];
+          this.warmQueue.shift(); clearRetryPause(this.pause);
         }
-        this.warmQueue.shift();
-      }
+      } catch {
+        head.state = "queued"; this.again = nextRetryAt(this.pause);
+      } finally { this.probe.children = []; }
       return;
     }
     if (this.flat?.lockdown || this.flat?.residents) {
@@ -299,7 +330,7 @@ export class FlatRoom {
       for (const mesh of this.ornaments) mesh.geometry.dispose();
       this.ornaments = [];
       this.trim?.dispose(); this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
-      this.warmQueue.length = 0;
+      this.dropQueue();
       this.stage = 0;
       this.dropStage = 4;
       return false;
@@ -308,6 +339,8 @@ export class FlatRoom {
     this.dropStage = 0;
     return true;
   }
+
+  private dropQueue(): void { this.warmQueue.length = this.again = 0; clearRetryPause(this.pause); }
 
   private releaseRoom(): void {
     this.dining.dispose();
@@ -328,7 +361,7 @@ export class FlatRoom {
     this.beds.clear(); this.tasks.dispose();
     this.fittings.dispose(); this.trim?.dispose();
     this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
-    this.warmQueue.length = 0;
+    this.dropQueue();
     this.stage = 0;
   }
 

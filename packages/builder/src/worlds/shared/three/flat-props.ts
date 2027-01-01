@@ -1,9 +1,10 @@
-import { Matrix4, type Mesh, type RawShaderMaterial } from "three";
-import type { RestTag } from "../layout/index.ts";
+import { Euler, Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
+import type { RestTag, Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import type { HandProp, PropFrame } from "./flat-fingers.ts";
+import type { Lounge } from "./flat-sit.ts";
+import { carried, mix } from "./flat-shift.ts";
 import { Pieces } from "./flat-utensils.ts";
-
-export type HandProp = "book" | "phone" | "controller" | "laptop" | "lamp" | "fork";
 
 export function handProp(rest: RestTag | undefined): HandProp | undefined {
   if (rest?.act === "read") return "book";
@@ -14,16 +15,20 @@ export function handProp(rest: RestTag | undefined): HandProp | undefined {
   if (rest?.kind === "table") return "fork";
 }
 
-// In metres, +x towards the right hand, +z forward. The same transform places
-// the prop and both hand contacts, including the small movements in the wrists.
-export function propFrame(prop: HandProp, seconds: number, seat: number) {
+/** `lounge`: whoever holds it sits back in the deep sofa, or forward over the knees with the game, or has laid it down on them. */
+export function propFrame(prop: HandProp, seconds: number, seat: number, lounge?: Lounge): PropFrame {
   const pulse = Math.sin(seconds * 2.4);
   switch (prop) {
     case "laptop": return { x: 0, y: .75, z: .318, tilt: 0, width: .067, lift: .049, reach: -.025 };
     case "lamp": return { x: 0, y: .75, z: .321, tilt: 0, width: .057, lift: .16, reach: -.025 };
     case "book": return { x: 0, y: seat + .36 + .008 * pulse, z: .312, tilt: -.63, width: .123, lift: .007, reach: -.011 };
-    case "phone": return { x: .026, y: seat + .365, z: .282, tilt: -1.03 + .055 * pulse, width: .039, lift: .005, reach: -.012 };
-    case "controller": return { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse, width: .07, lift: .003, reach: -.011 };
+    case "phone": return { ...(lounge ? { x: .05, y: seat + .45, z: .12, tilt: -.95 + .03 * pulse, yaw: lounge.inner * mix(.12, .3, lounge.shared) } : { x: .026, y: seat + .365, z: .282, tilt: -1.03 + .055 * pulse }), width: .03, lift: -.012, reach: -.03,
+      grasp: { fingers: [.72, -.1, .69], palm: [.35, .92, 0], close: .22, one: true } };
+    case "controller": {
+      const held: PropFrame = { ...(lounge ? { x: -.03 * lounge.inner, y: seat + .27, z: .55, tilt: -.35 + .05 * pulse, yaw: .1 * lounge.inner, roll: -.06 * lounge.inner } : { x: 0, y: seat + .263, z: .294, tilt: -.37 + .094 * pulse }), width: .0616, lift: .012, reach: -.0135,
+      grasp: { fingers: [-.09, -.48, .87], palm: [.99, 0, .1], close: { fingers: [[.05, .84], [.32, .58], [.72, .55], [1.25, 1.14]], thumb: { root: [.09, -.75, -.25], bend: [.14, .4] } } } };
+      return lounge?.away ? carried(held, lounge.inner, seat, lounge.away) : held;
+    }
     case "fork": return { x: .114, y: .87 + .033 * pulse, z: .294, tilt: .32 + .14 * pulse, width: 0, lift: .003, reach: -.035 };
   }
 }
@@ -45,13 +50,19 @@ export function makeProp(prop: HandProp): Pieces {
       p.round(0x111823, -.024, -.006, .055, .009, .003, .009);
       break;
     case "controller":
-      p.round(dark, 0, 0, .006, .093, .023, .044);
+      p.smooth(dark, 0, 0, .01, .07, .0185, .034);
       for (const side of [-1, 1]) {
-        p.round(dark, .066 * side, -.008, -.019, .026, .027, .054, side * .22);
-        p.cylinder(steel, .036 * side, .024, 0, .014, .012, .013);
+        p.smooth(dark, .046 * side, .001, .012, .032, .0185, .034);
+        p.smooth(dark, .058 * side, -.008, -.026, .0185, .0185, .053, -.26 * side); // the handle
+        p.smooth(0x1a202a, .047 * side, -.004, .042, .018, .012, .012);
+        p.cylinder(0x1a202a, .027 * side, .02, -.012, .0055, .0075, .012);
+        p.cylinder(steel, .027 * side, .0275, -.012, .0088, .0075, .004);
+        p.cylinder(dark, .027 * side, .0297, -.012, .0062, .0072, .0008);
       }
       for (let i = 0; i < 4; i++) p.cylinder([0xc35542, 0xd5a95b, 0x73a87c, 0x6995ba][i]!,
-        .062 + .011 * Math.sin(i * 1.57), .018, .014 + .011 * Math.cos(i * 1.57), .005, .005, .006);
+        .05 + .0105 * Math.sin(i * 1.57), .0185, .016 + .0105 * Math.cos(i * 1.57), .0043, .0043, .005);
+      p.box(steel, -.05, .019, .016, .022, .003, .007);
+      p.box(steel, -.05, .019, .016, .007, .003, .022);
       break;
     case "laptop":
       p.box(steel, 0, .008, 0, .324, .016, .222);
@@ -76,12 +87,38 @@ export function makeProp(prop: HandProp): Pieces {
   return p;
 }
 
-export function placeProp(mesh: Mesh, item: TrafficItem, unit: number, floor: number, frame: ReturnType<typeof propFrame>): void {
-  const [c, s] = item.turn, { x, y, z, tilt } = frame;
-  mesh.matrixWorld.set(-s!, 0, c!, item.at[0]!, 0, 1, 0, floor, c!, 0, s!, item.at[2]!, 0, 0, 0, 1);
-  mesh.matrixWorld.multiply(new Matrix4().makeScale(unit, unit, unit))
-    .multiply(new Matrix4().makeRotationX(tilt).setPosition(x, y, z));
+/** From metres around a person (+x to the right hand, y from the floor, +z forward) to the world. */
+export function bodyFrame(item: TrafficItem, unit: number, floor: number): Matrix4 {
+  const [c, s] = item.turn;
+  return new Matrix4().set(-s!, 0, c!, item.at[0]!, 0, 1, 0, floor, c!, 0, s!, item.at[2]!, 0, 0, 0, 1).scale(new Vector3(unit, unit, unit));
 }
+
+/** From the thing's own frame to metres around the person. */
+export const propMatrix = ({ x, y, z, tilt, yaw = 0, roll = 0 }: PropFrame): Matrix4 =>
+  new Matrix4().makeRotationFromEuler(new Euler(tilt, -yaw, roll, "YXZ")).setPosition(x, y, z);
+
+export function placeProp(mesh: Mesh, item: TrafficItem, unit: number, floor: number, frame: PropFrame): void {
+  mesh.matrixWorld.copy(bodyFrame(item, unit, floor)).multiply(propMatrix(frame));
+}
+
+/** Where a hand holds a thing: the wrist, a point ahead of it along the hand and where the palm looks, in the body's own
+ *  frame (+x to its left) and its own metres, `unit` to one of the room. `side`: 1 the left hand, -1 the right. */
+export function handOn(prop: HandProp, frame: PropFrame, seconds: number, side: 1 | -1, unit: number, floor: number): { wrist: Vector3; tip: Vector3; palm?: Vector3 } {
+  const { width, lift, reach, grasp } = frame, matrix = propMatrix(frame), keys = prop === "laptop", tap = keys ? .004 * Math.sin(seconds * 8 + side) : 0;
+  const contact = new Vector3(-side * width, lift, reach).applyMatrix4(matrix).multiply(mirror);
+  contact.y += tap;
+  contact.multiplyScalar(unit).y += floor;
+  if (!grasp) {
+    const axis = new Vector3(-side * (keys ? .25 : .4), keys ? -.34 : .05, 1).normalize(), wrist = contact.addScaledVector(axis, keys ? -.119 : -.091);
+    return { wrist, tip: wrist.clone().add(axis) };
+  }
+  const own = ([inward, off, along]: Triple): Vector3 => new Vector3(side * inward, off, along).transformDirection(matrix).multiply(mirror);
+  const fingers = own(grasp.fingers), palm = own(grasp.palm);
+  // The middle of the palm touches: 75 mm from the wrist, 17 mm under the bones.
+  const wrist = contact.addScaledVector(fingers, -.075).addScaledVector(palm, -.017);
+  return { wrist, tip: wrist.clone().add(fingers), palm };
+}
+const mirror = new Vector3(-1, 1, 1);
 
 export class HeldProps {
   private meshes = new Map<HandProp, Mesh>();
