@@ -8,6 +8,7 @@ import { laneStreets } from "./city-map-bake-lane-posts.ts";
 
 // The app draws these signals on the kerb of their junction, which reaches into a turning lane: the map cannot move them.
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
+  berlin: ["signals -168,-19"],
   paris: ["signals -1151,-220", "signals -229,119", "signals 167,184"],
 };
 const standing = async (id: string): Promise<string[]> =>
@@ -30,6 +31,13 @@ test("a rack that was moved keeps its hoops and bicycles", async () => {
   // Without it, the new place would pick other bicycles.
   expect(moved.some(({ kind, at, look }) => furnitureLook({ kind, at }) !== look)).toBe(true);
 });
+
+test("the lanes of Berlin are free in the plain look, which draws the posts of its map", async () => {
+  setRenderLook("current");
+  const left = await standing("berlin");
+  setRenderLook("detailed");
+  expect(left).toEqual(KNOWN["berlin"]);
+}, 60_000);
 
 test("the lanes of Doral are free on the plain map and on the measured one", async () => {
   setRenderLook("current");

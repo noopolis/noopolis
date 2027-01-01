@@ -13,8 +13,8 @@ import { doralVenue } from "../src/worlds/engines/street/layout/doral-venue.ts";
 import { laneStreets } from "./city-map-bake-lane-posts.ts";
 
 const folder = process.argv[2] ?? "", id = folder === "doral-detailed" ? "doral" : folder;
-// Every city is drawn in the detailed look; plain Doral is the one map that only the other look shows.
-setRenderLook(folder === "doral" ? "current" : "detailed");
+// The plain look alone shows the plain map of Doral, and the posts of Berlin's map: its detailed streets draw their own (restOf).
+setRenderLook(["doral", "berlin"].includes(folder) ? "current" : "detailed");
 const file = (name: string): URL => new URL(`../../registry/cities/${folder}/${name}`, import.meta.url);
 const read = async <T>(name: string): Promise<T> => JSON.parse(await readFile(file(name), "utf8")) as T;
 const map = await read<CityMapFile>("map.json"), traffic = folder === id ? await read<BakedCityTrafficFile>("traffic.json") : undefined;
