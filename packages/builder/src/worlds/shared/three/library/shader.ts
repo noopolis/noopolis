@@ -119,7 +119,7 @@ ${near ? `  vec3 p,n; atRest(p,n); ivec4 j=bones(); body(p,n,j,weights,P,N); P=s
 /** The city's light on a person (person-glb-light.ts), with the sky from above and the street from below. `room`: in a
  *  lit room, and how much larger than life. */
 export const cityChunk = `precision highp float;
-uniform vec3 daylightGain; uniform float nightGlow,fewLamps; // fewLamps: 1 in a city of oil lamps
+uniform vec3 daylightGain; uniform float nightGlow,fewLamps,deepShade; // fewLamps: 1 in a city of oil lamps; deepShade: 1 where no walls of a street throw light into the shade
 uniform highp vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -129,12 +129,12 @@ vec3 toLinear(vec3 c){ return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04
 vec3 toScreen(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); }
 vec3 towardEye(vec3 p){ return viewEye.w>.5 ? viewEye.xyz-p : vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)); }
 vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
-  float vis=1.,night=clamp(nightGlow,0.,1.); sunBiasScale=4.; sunShadowSoft=.3;
+  float vis=1.,night=clamp(nightGlow,0.,1.); sunBiasScale=4.; sunShadowSoft=.3-.18*deepShade;
   vec3 c=sunShade(ink,N,false,vis),V=normalize(towardEye(skyWorld));
-  float lit=vis*sunGrade.x*clamp(dot(N,sunDir)*1.5,0.,1.),face=max(dot(N,V),0.),up=N.y*.5+.5;
-  c=mix(personLight(c,ink,sunAmbient,face,lit),c,night);
-  c*=mix(.80,1.06,up);
-  c+=ink*dot(sunAmbient,vec3(.3,.59,.11))*.30*(1.-up*.6)*(1.-lit)*(1.-night)*vec3(1.03,1.,.95);
+  float lit=vis*sunGrade.x*clamp(dot(N,sunDir)*1.5,0.,1.),face=max(dot(N,V),0.),up=N.y*.5+.5,fill=1.-.65*deepShade;
+  c=mix(personLight(c,ink,sunAmbient*fill,face,lit),c,night);
+  c*=mix(.80-.14*deepShade*(1.-lit)*(1.-night),1.06,up);
+  c+=ink*dot(sunAmbient,vec3(.3,.59,.11))*.30*fill*(1.-up*.6)*(1.-lit)*(1.-night)*vec3(1.03,1.,.95);
   // The face in direct light needs one exposure. Use the original texture here, before the final
   // tone curve. Even the side of a nose facing away from the sun can be on a sunlit street.
   float mask=clamp(skin+hair,0.,1.);
@@ -147,8 +147,10 @@ vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
     // Keep the sky and bounced light on both sides of the shadow edge. Swapping to a
     // different tone curve in shade can make the face darker as it comes into sunlight.
     vec3 diffuse=ink*(sunAmbient*(.89+.16*up)+sunColor*(.37*ndl));
+    diffuse-=ink*sunAmbient*(.24*(1.-up)*(1.-ndl)*deepShade); // what looks down or away from the sun has less of the sky
     if(sunEvening.w>0.)diffuse+=ink*sunAmbient*(sunEvening.xyz-1.)*(sun*(.89+.16*up));
     vec3 shade=diffuse-ink*sunColor*(.20*ndl);
+    shade-=ink*sunColor*(.10*ndl*deepShade);
     c=mix(c,shade,mask*sunGrade.x*(1.-night));
     c=mix(c,diffuse+shine,mask*sun);
   }
@@ -176,20 +178,27 @@ vec3 clothColour(vec3 fine,float mask){
   return mix(fine,clamp(clean,0.,1.),m);
 }`;
 
+// The folds are only a picture on the body, so none of them shades the next. Where the body turns away from the sun, a fold
+// would catch it alone and shine like satin. Linen and wool are dull: a fold is softer, and gets little more sun than the body.
+const dullFolds = `vec3 dull(vec3 N,vec3 flatN,float much){
+  N=normalize(mix(N,flatN,.4*much));
+  float body=dot(flatN,sunDir),over=dot(N,sunDir)-max(body+.08+.5*max(body,0.),0.);
+  return over>0. ? normalize(N-sunDir*(over*much)) : N;
+}`;
 /** `metal`: a near body with bronze on it. */
 export const crowdFragment = (near: boolean, metal = false): string => `${cityChunk}
 const float PERSON=2.; // tells the last pass who is a person (detailed-post-shaders.ts)
 uniform sampler2D picture; uniform sampler2D zones;
 in vec2 vUv; in vec3 vNormal; in vec4 vPaint; in vec4 vZones; flat in vec3 vInk[4]; flat in vec3 vHair; flat in vec2 vRoom;
 out vec4 fragColor;
-${near ? nearFragmentChunk + fabric : ""}${metal ? metalChunk : ""}
+${near ? nearFragmentChunk + fabric + dullFolds : ""}${metal ? metalChunk : ""}
 void main(){${metal ? "\n  float shines=0.;" : ""}
   vec3 c,w=vec3(0.); float skin=0.,edge=1.; vec3 N=normalize(vNormal);
 ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.); }
   else {
     vec4 s=texture(picture,vUv);
     if(vKind==0){
-      skin=clamp(s.a*2.-1.,0.,1.);${metal ? " shines=clamp(1.-2.*s.a,0.,1.);" : ""} w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
+      skin=clamp(s.a*2.-1.,0.,1.);${metal ? " shines=clamp(1.-2.*s.a,0.,1.);" : ""} w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); vec3 flatN=N; N=folded(N,skyWorld,vUv); N=dull(N,flatN,deepShade*(1.-skin));
       c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));
     } else if(vKind==4){
       // The lids shade the sclera even when the cheek is in direct sun.

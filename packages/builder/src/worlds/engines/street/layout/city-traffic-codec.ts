@@ -18,7 +18,7 @@ export interface TrafficRoadLink {
   readonly half?: number | undefined;
 }
 export interface TrafficSignalSpec {
-  readonly id: string; readonly node: number; readonly at: Point3; readonly poleAt: Point3;
+  readonly id: string; readonly node: number; readonly at: Point3; readonly poleAt: Point3; readonly poleFrom?: Point3 | undefined;
   readonly heading: number; readonly cycleTicks: number; readonly openTicks: number; readonly offsetTicks: number;
 }
 export interface TrafficCrossingSpec { readonly node: number; readonly at: Point3 }
@@ -64,7 +64,7 @@ function decodeBaked(baked: BakedCityTrafficFile): DecodedTraffic {
     depots: baked.depots.map(decodePlace),
     taxiRanks: baked.taxiRanks.map(decodePlace),
     signals: baked.signals.map((s) => ({
-      id: s.id, node: s.node, at: p3(s.at), poleAt: p3(s.poleAt), heading: s.heading,
+      id: s.id, node: s.node, at: p3(s.at), poleAt: p3(s.poleAt), ...(s.poleFrom && { poleFrom: p3(s.poleFrom) }), heading: s.heading,
       cycleTicks: s.cycleTicks, openTicks: s.openTicks, offsetTicks: s.offsetTicks,
     })),
     crossings: baked.crossings.map((c) => ({ node: c.node, at: p3(c.at) })),

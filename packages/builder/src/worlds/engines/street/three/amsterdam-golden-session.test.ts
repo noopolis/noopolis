@@ -53,7 +53,8 @@ const GOLDEN: Golden = {
   // Traffic knows the lines, streets and lane widths of the buses, and parked cars keep out of their lanes (#190,
   // 3,084,108 bytes). People wait at the stops moved clear of the vehicles (#216, 3,084,121 bytes).
   sessionBytes: 3084121,
-  session: "891b939185539baf",
+  // Two traffic lights stand beside the lanes that cars drive.
+  session: "968b49b04a13433f",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {

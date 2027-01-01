@@ -9,7 +9,8 @@ const SETTLED_FILE = new URL("../../../../../../registry/cities/amsterdam/settle
 
 const GOLDEN: Golden = {
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
-  mapFile: "6b31bc217d9db5e9",
+  // Three lamps and five bollards stand beside the lanes that cars drive.
+  mapFile: "a201cc96c51e4a10",
   settledFile: "cf454d9d2e92254f",
   buildings: 17292,
   // Bridge piers and service slabs mapped as buildings are hidden under the bridge decks.
@@ -18,7 +19,7 @@ const GOLDEN: Golden = {
   // Retain the fitted outline and close rounding seams. Complex flat roofs use surveyed median heights.
   // The decoded map includes the refitted 3D BAG roof regions and the Koepelkerk landmark.
   // 61 roof pieces stop at the highest corner measured on their own faces (scripts/city-roofs-fit.ts).
-  decoded: "03ac28a45a751b24",
+  decoded: "cf91fb11cf0f8bdd",
 };
 
 describe("Amsterdam golden: map", () => {

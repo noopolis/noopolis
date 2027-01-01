@@ -169,6 +169,7 @@ node --conditions=noopolis-source packages/builder/scripts/city-roofs-fetch.ts <
 node --conditions=noopolis-source packages/builder/scripts/city-map-bake-roofs.ts <id>  # writes roofs.json (city-map-bake.ts runs it too)
 node packages/builder/scripts/city-transit-fetch.ts <id> # Overpass OSM route relations into .local/osm/<id>/transit.json
 node --conditions=noopolis-source packages/builder/scripts/city-transit-bake.ts <id> # writes transit.json and syncs transport.lines
+node --conditions=noopolis-source packages/builder/scripts/city-map-bake-clear-lanes.ts <id> # last: moves lamps, posts, racks and lights out of the lanes that cars drive
 pnpm city:verify <id> [--browser]                        # the fidelity checklist, pass or fail per line
 ```
 

@@ -100,7 +100,8 @@ export interface CityMapFile {
   treeSpecies?: { names: string[]; kind: string; height: string };
   stops: { kind: number[]; name: number[]; points: number[] };
   // Quantised x, z per item, one run.
-  furniture: { kind: number[]; points: number[] };
+  // `from` gives the racks moved after the bake: index, then x and z of the first place in units, for each.
+  furniture: { kind: number[]; points: number[]; from?: number[] };
   barriers: { kind: number[]; points: number[] };
   // Optional DEM elevation grid covering `bounds` [left, right, near, far]: row-major (z near->far, x left->right)
   // delta-coded decimetres above the city's base datum. Omitted on flat cities.

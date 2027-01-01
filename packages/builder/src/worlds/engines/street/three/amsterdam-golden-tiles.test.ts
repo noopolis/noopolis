@@ -36,7 +36,8 @@ const GOLDEN: Golden = {
   // The list of ground layers has one more, empty here: surveyed streets seen from afar.
   // 61 roof pieces stop at the highest corner measured on their own faces.
   tileVertices: 13011162,
-  tileHash: "7f0d2a9a38b910ca",
+  // Three lamps and five bollards moved out of the lanes that cars drive.
+  tileHash: "ca2af6f5c8c13e27",
   sheds: "3171a402ab0ce3e9",
 };
 

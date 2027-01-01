@@ -35,6 +35,8 @@ export interface BakedTrafficSignal {
   readonly node: number;
   readonly at: readonly number[];
   readonly poleAt: readonly number[];
+  /** Where the pole stood before it moved out of a lane: the oldest saves are compiled with it. */
+  readonly poleFrom?: readonly number[] | undefined;
   readonly heading: number;
   readonly cycleTicks: number;
   readonly openTicks: number;
