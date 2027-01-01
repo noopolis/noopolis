@@ -220,9 +220,10 @@ export function installCityRoadTraffic(
       ];
     }),
   ];
+  // A save from before inputs were kept is known by its compiled session, so there a moved pole stands where it did.
   session.trafficSignals = plan.signals.map((sig) => ({
     id: sig.id, node: roadOffset + sig.node, at: [sig.at[0], sig.at[1], sig.at[2]],
-    poleAt: [sig.poleAt[0], sig.poleAt[1], sig.poleAt[2]],
+    poleAt: [...(legacy && sig.poleFrom || sig.poleAt)] as [number, number, number],
     heading: sig.heading, cycleTicks: sig.cycleTicks, openTicks: sig.openTicks, offsetTicks: sig.offsetTicks,
   }));
   const { kerbRadiusU, mergeTaperRatio } = cityRoadNorms(city.id);
@@ -390,7 +391,7 @@ export function installCityRoadTraffic(
   const cycle = installCityCycling({
     world, map, cycling: city.definition.traffic?.cycling, vehicles, driveSide: plan.profile.driveSide,
     signals: plan.signals.map((sig) => ({ ...sig, node: roadOffset + sig.node })), walkNodes: walkAttachNodes,
-    speedScale, residentScale, addLink: (from, to, options) => addLink(nav.links!, linked, from, to, options),
+    speedScale, residentScale, legacy, addLink: (from, to, options) => addLink(nav.links!, linked, from, to, options),
   });
   if (cycle) session.trafficCycle = cycle;
   tagBoundaryWalkLinks(nav, homeCurbNodes);
