@@ -135,7 +135,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     add("visible acknowledgement", (o.goal === "thanks" ? 7 : 12) + (f.busy ? 3 : 0) + (1 - p.sociability) * 2);
   }
   if (f.nearby && o.goal.startsWith("work/")) add("supplies needed here", 3);
-  if (f.nearby && o.params.action === "eat" && o.motive?.startsWith("prepared ")) add("a meal is ready", 6);
+  if (f.nearby && o.params.action === "eat" && o.motive?.startsWith("prepared ")) add("appetite for the prepared meal", 10 * (f.needs.hunger - .25));
   if (o.verb === "hand" && o.basis === "request" && o.target === f.cue?.speaker && o.target) {
     add("give what was just requested", 8);
   }
@@ -143,7 +143,10 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     const person = f.inEarshot.find(x => x.id === s.listener);
     if (!person) add("out of reach", -40);
     else {
-      if (s.expression?.subject) add("shared experience", 1.8);
+      if (s.expression?.subject) {
+        add("shared experience", 1.8);
+        if (s.act === "ask" && f.busy) add("attention on my work", -1.5);
+      }
       if (s.expression?.reason === "received") add("thank the giver", 7);
       add("relationship", person.warmth * 1.4);
       add("sociability", p.sociability * 1.5);

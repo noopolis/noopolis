@@ -125,6 +125,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     const nearby = pace ? surroundings(world,id) : undefined;
     const plate = nearby && mealAtHand(nearby);
     const drink = nearby && readyDrink(nearby,p.habit);
+    const likesBooks = jobs.has("read") || (pace?.taste("read") ?? -1) > 0;
     const prepared = plate && (needs.hunger > .22 || recent.some(a => a.ok && a.key.startsWith("use/") && (a.goal === "meal" || a.goal === "eat")));
     if (talk && me.gestures?.some(g => g.from === expecting && g.at >= awaiting - 15 && g.at <= now)) awaiting = 0;
     const drawing = jobs.has("drawing") && (menu.dependent?.["use.action"]?.options.pencils?.includes("draw") || me.items.some(i => DRAWING_PAPER.test(i.label)) || !!here.paper.length);
@@ -275,11 +276,13 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
         }
         else speak({ act: "decline", listener, topic, source });
       } else {
-        if (talk && (topic === "hello" || topic === "leaving") && gestureTargets(world,id).includes(handle(listener))) {
+        const fact = topic === "work" && talk ? subjectAnswer(question,world,id,listener,destination,talk.ingredient(world.activeTasks.get(id)?.taskId),likesBooks)
+          : topic === "payment" && world.shopFloor(place)?.baskets.get(id)?.length ? "ready"
+          : topic === "food" && needs.hunger > .4 ? "hungry" : topic === "wellbeing" && needs.tiredness > .55 ? "tired" : undefined;
+        if (talk && (topic === "hello" || topic === "leaving" || fact === "Sure." || fact === "I like it so far.")
+          && gestureTargets(world,id).includes(handle(listener))) {
           add({ verb:"use", params:{thing:handle(listener),action:"nod"}, goal:"acknowledge", drive:"company", finish:true, target:listener });
         }
-        const fact = topic === "work" && talk ? subjectAnswer(question,world,id,listener,destination) : topic === "payment" && world.shopFloor(place)?.baskets.get(id)?.length ? "ready"
-          : topic === "food" && needs.hunger > .4 ? "hungry" : topic === "wellbeing" && needs.tiredness > .55 ? "tired" : undefined;
         speak({ act: "answer", listener, topic, source, ...(fact && { fact }) });
       }
     } else for (const other of inEarshot) {
@@ -288,7 +291,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       const elapsed = now - (Number.isFinite(lastTalk) ? lastTalk : firstObservation);
       const subject = sharing && now >= awaiting && !departing && sharing.consider(world,{
         listener, tie:relationTo(spec,listener), warmth:other.warmth, sociability:p.sociability,
-        company:needs.company, stress:body?.stress ?? 0, busy, elapsed,
+        company:needs.company, stress:body?.stress ?? 0, busy, elapsed, hunger:needs.hunger, likesBooks,
       });
       if (subject) { speak(subject); continue; }
       const news = talk?.news({ listener, time: now, ...(destination && due && !busy && now - lastTalk > 60 && { subject: destination, age: due.seconds }) });

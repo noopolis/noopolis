@@ -42,3 +42,11 @@ test("needs recover by elapsed time and a stale intention expires", () => {
   expect(pick(facts)).toBe(eat);
   expect(pick({ ...facts, now: 61 })).toBe(wait);
 });
+test("an available meal can wait when I am full, or have to leave now", () => {
+  const plate: Option = {...eat,goal:"eat",motive:"prepared plate of vegetables",requiresSec:600};
+  const go: Option = {verb:"go",params:{to:"work"},goal:"visit/work",drive:"duty",finish:true};
+  const kitchen: Partial<PersonalFacts> = {legal:[wait,plate],nearby:{jobs:[],stock:[],seats:[],guests:[],servings:[{kind:"meal",item:"plate of vegetables",portions:1}]}};
+  expect(pick(kitchen)).toBe(plate);
+  expect(pick({...kitchen,needs:{...input.needs,hunger:.01}})).toBe(wait);
+  expect(pick({...kitchen,legal:[wait,plate,go],due:{goal:go.goal,seconds:0},departing:true})).toBe(go);
+});

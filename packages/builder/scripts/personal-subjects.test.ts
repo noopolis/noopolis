@@ -36,3 +36,12 @@ test("a question follows something the listener actually said", () => {
     expect(subjectLines(s!).every(line => conversationTopic(line)==="work")).toBe(true);
   }
 });
+test("visible work alone does not force conversation", () => {
+  const mind = subjects("me");
+  expect(mind.consider(view("read"),near)).toBeUndefined();
+  expect(mind.consider(view("read"),{...near,likesBooks:true})?.expression?.subject?.kind).toBe("reading");
+  expect(mind.consider(view("read","I love this book."),{...near,likesBooks:true})).toBeUndefined();
+  expect(mind.consider(view("cook"),{...near,hunger:.1})).toBeUndefined();
+  expect(mind.consider(view("cook"),{...near,hunger:.6})?.expression?.subject?.kind).toBe("cooking");
+  expect(mind.consider(view("cook","I'm cooking vegetables."),{...near,hunger:.6})).toBeUndefined();
+});

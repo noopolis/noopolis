@@ -9,7 +9,7 @@ import { topicOf } from "./personal-speech.ts";
 const tool = (text: string) => /\bscissors\b/i.test(text) ? "scissors" : /\bpencils?\b/i.test(text) ? "pencils" : undefined;
 
 export function conversationTopic(text: string): Topic | undefined {
-  if (/^(?:What are you drawing|What.s the drawing of|How.s the book|Any good, that book|What.s cooking|What are you making|Did you find the |Any luck with the |Still going later|Still planning to go)/i.test(text)) return "work";
+  if (/^(?:Mind if I watch|Can I watch for a bit|Worth a read|How.s the book|Any good, that book|What.s cooking|What are you making|Did you find the |Any luck with the |Still going later|Still planning to go)/i.test(text)) return "work";
   if (tool(text) && /\b(?:Can I have|Can I take|Can I borrow|Could I borrow|Could you pass|Do you still have|Have you got|Do you happen to have)\b/i.test(text)) return "request";
   return topicOf(text);
 }
@@ -20,7 +20,7 @@ export function conversation(spec: AgentMindSpec) {
   const { id } = spec;
   const seen = new Map<string, number>(), lenders = new Map<string, Loan>(), offers = new Map<string, Loan>();
   const told = new Set<string>();
-  let thanks: Loan | undefined;
+  let thanks: Loan | undefined, cooking: { taskId:string; item:string } | undefined;
   function notice(world: World, items: readonly string[], room: string) {
     const now = world.seconds();
     if (room === "kitchen" && world.placeOf(id)?.id === spec.home) {
@@ -94,7 +94,11 @@ export function conversation(spec: AgentMindSpec) {
     const who = relevantListener(s, contacts);
     for (const o of requests) if (o.speech?.listener !== who) legal.splice(legal.indexOf(o), 1);
   }
-  return { notice, remember, expression, news, address, requested: tool };
+  function preparation(taskId:unknown, item:unknown) {
+    if (typeof taskId === "string" && typeof item === "string") cooking = {taskId,item};
+  }
+  return { notice, remember, expression, news, address, requested: tool, preparation,
+    ingredient: (taskId?:string) => cooking && cooking.taskId === taskId ? cooking.item : undefined };
 }
 
 /** A slow formulation may outlive the fact that justified it. */

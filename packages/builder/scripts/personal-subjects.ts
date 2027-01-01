@@ -18,6 +18,8 @@ export interface Sharing {
   stress: number;
   busy: boolean;
   elapsed: number;
+  hunger?: number;
+  likesBooks?: boolean;
 }
 export function visibleActivity(w: World, id: string, listener: string) {
   // Visible work is already limited by walls and range. Never ask for the listener's task or plans.
@@ -54,11 +56,16 @@ export function subjects(id: string) {
       const worry = make("concern","my stress");
       if (worry) return worry;
     }
-    if (seen) {
-      const doing = seen.action;
-      const subject = doing === "draw" || doing === "sketch" ? make(tie === "child" && h.sociability > .6 && stress < .35 ? "playful" : "drawing",seen.taskId)
-        : doing === "read" ? make("reading",seen.taskId) : doing === "cook" ? make("cooking",seen.taskId) : undefined;
-      if (subject) return subject;
+    const recent = w.of(id).heard.filter(l => l.speaker === w.nameOf(listener) && l.band === "clear"
+      && now >= (l.untilSec ?? now) && now - (l.untilSec ?? now) < 600);
+    const knows = (pattern:RegExp) => recent.some(l => pattern.test(l.text));
+    if (seen && close && willingness > 1 && (!busy || h.company > .45)) {
+      if ((seen.action === "draw" || seen.action === "sketch") && tie === "child" && stress < .35) {
+        const involved = knows(/pencils|crayons|drawing/i) || spoken.has(listener + "/follow");
+        if (involved || h.sociability > .6) return make(h.sociability > .6 ? "playful" : "drawing",seen.taskId);
+      }
+      if (seen.action === "read" && h.likesBooks && !knows(/book|reading|worth a read/i)) return make("reading",seen.taskId);
+      if (seen.action === "cook" && (h.hunger ?? 0) > .35 && !knows(/making|cooking|breakfast|lunch/i)) return make("cooking",seen.taskId);
     }
     const gift = helped.get(listener);
     if (gift && now - gift.at > 45 && now - gift.at < 600 && w.of(id).items.some(i => i.label === gift.item)) {
@@ -69,7 +76,8 @@ export function subjects(id: string) {
     for (const line of heard.slice().reverse()) {
       if (/^(?:I've got a trip to .+ planned|I'm planning to go to .+ later)\.$/.test(line.text)) return make("plans",line.line);
       const item = /\b(pencils|scissors)\b/i.exec(line.text)?.[0]?.toLowerCase();
-      if (item && line.text.includes("?") && /borrow|can i have|pass me|have you got|do you happen to have/i.test(line.text) &&
+      if (item && !(item === "pencils" && seen && /^(draw|sketch)$/.test(seen.action))
+          && !(item === "scissors" && seen?.action === "cut cardboard") && line.text.includes("?") && /borrow|can i have|pass me|have you got|do you happen to have/i.test(line.text) &&
           !w.of(id).said.some(s => s.addressed === line.speaker && (s.untilSec ?? 0) > (line.untilSec ?? now) && /^here|^sure/i.test(s.text)))
         return make("follow",line.line,item);
     }
@@ -80,9 +88,9 @@ export function subjects(id: string) {
 
 export function subjectLines(s: SubjectEvidence) {
   switch (s.kind) {
-    case "drawing": return ["What are you drawing?", "What's the drawing of?"];
+    case "drawing": return ["Mind if I watch?", "Can I watch for a bit?"];
     case "playful": return ["Easy there, little artist!", "Look at you go, little artist!"];
-    case "reading": return ["How's the book?", "Any good, that book?"];
+    case "reading": return ["Worth a read?", "Any good, that book?"];
     case "cooking": return ["What's cooking?", "What are you making?"];
     case "follow": return ["Did you find the " + s.item + "?", "Any luck with the " + s.item + "?"];
     case "plans": return ["Still going later?", "Still planning to go?"];
@@ -91,7 +99,7 @@ export function subjectLines(s: SubjectEvidence) {
   }
 }
 
-export function subjectAnswer(text: string, w: World, id:string, listener:string, destination?:string): string | undefined {
+export function subjectAnswer(text: string, w: World, id:string, listener:string, destination?:string, ingredient?:string, likesBooks?:boolean): string | undefined {
   const task = w.activeTasks.get(id);
   const item = /^(?:Did you find|Any luck with) the (pencils|scissors)\?$/i.exec(text)?.[1];
   if (item) {
@@ -103,8 +111,11 @@ export function subjectAnswer(text: string, w: World, id:string, listener:string
     const plan = w.of(id).said.slice().reverse().find(s => s.addressed === w.nameOf(listener) && s.text.startsWith("I'm planning to go to "));
     return destination && plan?.text === "I'm planning to go to " + destination + " later." ? "That's the plan." : "I'm not sure.";
   }
-  if (task && /drawing( of)?\?/.test(text) && /^(draw|sketch)$/.test(task.action)) return "Still working on it.";
-  if (task?.action === "cook" && /^(What's cooking|What are you making)\?/.test(text)) return "Just making some food.";
-  if (task?.action === "read" && /book\?/.test(text)) return "I'm still reading.";
+  if (task && /^(Mind if I watch|Can I watch)/.test(text) && /^(draw|sketch)$/.test(task.action))
+    return text.startsWith("Mind") ? "Go ahead." : "Sure.";
+  if (task?.action === "cook" && /^(What's cooking|What are you making)\?/.test(text) && ingredient)
+    return ingredient[0]!.toUpperCase() + ingredient.slice(1) + ".";
+  if (task?.action === "read" && /book\?|Worth a read\?/.test(text))
+    return w.seconds() - task.startedSec < 40 ? "Just started." : likesBooks ? "I like it so far." : "Still deciding.";
   return;
 }

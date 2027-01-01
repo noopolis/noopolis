@@ -72,7 +72,11 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
       if (choice && !world.sleeping(id)) hooks.acted(spec, choice, at);
       if (o.verb === "wait" && event.ok) { waitingAt = world.placeOf(id)?.id; waitingSince = now; }
       else waitingAt = undefined;
-      if (event.ok === true) memory.talk?.remember(o, now);
+      if (event.ok === true && memory.talk) {
+        memory.talk.remember(o, now);
+        const use = events.find(e => e.kind === "used" && e.action === "cook");
+        if (use) memory.talk.preparation(use.taskId,use.ingredient);
+      }
       memory.remember(world, view, o, now, event.ok === true ? undefined : typeof event.result === "string" ? event.result : "", world.activeTasks.has(id), settings.patience ?? 150);
       next = now + (event.ok !== true ? 5 : speech ? speech.act === "part" || speech.act === "offer" ? 3 : 7 + seed % 9
         : o.verb === "go" ? 10 : o.verb === "wait" ? 24 + seed % 10 : 3 + seed % 7);
