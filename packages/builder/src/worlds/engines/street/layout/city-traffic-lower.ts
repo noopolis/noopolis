@@ -123,7 +123,7 @@ export function installCityRoadTraffic(
   if (!nav?.nodes?.length || !nav.links?.length) return false;
 
   const map = cityMapFor(city.id, project.mapArea);
-  const existingWalkNodes = walkReach(nav.nodes, nav.links, ferryPiers(world.services), { entries: false });
+  const existingWalkNodes = walkReach(nav.nodes, nav.links, ferryPiers(world.services), { entries: false, indoors: legacy });
   if (!existingWalkNodes.length) return false;
 
   bindMissingPlaces(world, session, streets, nav.nodes, existingWalkNodes);

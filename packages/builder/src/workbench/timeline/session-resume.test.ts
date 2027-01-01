@@ -166,3 +166,17 @@ test.each([
   const project = validateSociety(structuredClone(registryDocument("society/" + id)));
   assert.equal(await checkpointSource((await prepareLoadedSession(project, true, undefined, undefined, true)).key), stamp);
 }, 60_000);
+
+// The same build's stamps for a flat with inner parts and children, and for two people steered by their minds.
+test.each([
+  ["scene-covid-couple", 0, "11df8d706ba806bb50398e524b1534fb99aed6a8dd3983dd1aebd73be95d6244"],
+  ["scene-covid-couple", 2, "4904d579d0e1d3c97fb5365387b2e9e4e5c679dc15d4bff20eb4e0764c71fa83"],
+  ["scene-office-day", 2, "44f49c119c3ccf455fe9297903cc8d03aee8f36fbbb74788601e1d85c6d32710"],
+  ["scene-clank-and-slop", 2, "cca298cc04f8c4810750fcee2c5b020edde628357264feab0657aaa757fd416a"],
+  ["amsterdam-ndsm", 2, "d4b882b3cfae8e2d21c9947b908fd8f6b90b14d3c07e904cbff953c555eeef14"],
+  ["paris", 2, "54634f3cf61bff4f5cad1e257699736607b618315f4aff8f263e46df6f5081eb"],
+])("such a save of %s with %i steered people still finds its session", async (id, steered, stamp) => {
+  const project = validateSociety(structuredClone(registryDocument("society/" + id)));
+  if (steered) project.liveSession = { ...project.liveSession, agents: project.people.slice(0, steered).map((person) => person.id) };
+  assert.equal(await checkpointSource((await prepareLoadedSession(project, true, undefined, undefined, true)).key), stamp);
+}, 60_000);

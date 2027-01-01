@@ -202,8 +202,10 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
     project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])), legacyOpening);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
-  if (steered) bindAllPlaceWalkNodes(world, session, getStreets(), legacyOpening);
-  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  // The oldest saves were made with the walks inside the buildings laid first.
+  if (steered && !legacyOpening) bindAllPlaceWalkNodes(world, session, getStreets());
+  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null, legacyOpening);
+  if (steered && legacyOpening) bindAllPlaceWalkNodes(world, session, getStreets(), true);
   const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets, legacyOpening);
   const crowdIds = gatewayAliases && Object.keys(world.cohorts ?? {});
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
@@ -240,7 +242,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     }
     // Only generated pedestrian worlds can use the walking build. Crowds, traffic and external inputs rely
     // on the city engine. Decide once at compile time so the worker, export and headless run agree.
-    if (steered && hasPedestrian && !realTransit && !hasRoadTraffic && !world.cohorts && !session.flowDetail
+    if (steered && !legacyOpening && hasPedestrian && !realTransit && !hasRoadTraffic && !world.cohorts && !session.flowDetail
       && !world.navigation?.flow_groups && !("external_inputs" in world)) session.steeredWalking = true;
     const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
     const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || gatewayAliases || hasRoadTraffic || roadsChanged;

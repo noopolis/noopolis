@@ -102,10 +102,10 @@ function publicBaseOf(original: BindRecord[keyof BindRecord]): Binding | undefin
 }
 
 export function installPedestrianNavigation(project: Society, world: PedestrianWorld, session: WalkSession,
-  getStreets: () => PedestrianStreets | null | undefined): boolean {
+  getStreets: () => PedestrianStreets | null | undefined, legacy = false): boolean {
   const actors = participants(world);
   const goalActors = Object.entries(world.actors ?? {});
-  const steered = goalActors.some(([, actor]) => actor.policy === "agent");
+  const steered = !legacy && goalActors.some(([, actor]) => actor.policy === "agent");
   if (!actors.size && !goalActors.length) return false;
   const streets = getStreets(), kind = sceneLayout(project);
   let locate: PedestrianLocate | undefined = streets?.locate;
@@ -284,7 +284,7 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
     const startPlace = world.presence?.[actorId];
     if (startPlace) placeIds.add(startPlace);
     for (const goal of actor.goals ?? []) if (goal.at) placeIds.add(goal.at);
-    if (actor.policy === "agent") for (const key of Object.keys(world.places ?? {})) placeIds.add(key);
+    if (steered && actor.policy === "agent") for (const key of Object.keys(world.places ?? {})) placeIds.add(key);
     for (const placeId of placeIds) {
       const node = connectIndoorSpot(placeId, actorId);
       if (node !== undefined) (resting[actorId] ??= Object.create(null))[placeId] = node;

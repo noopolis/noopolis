@@ -321,7 +321,7 @@ const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamR
 // Compiles a design's people as one Spawnfile organization: team and agent sources, documents, the Simfile and the
 // Moltnet receiver, plus the preview session that liveSession adds. simfile, when given, is the root world to keep.
 // project-export.ts decides who is seated: every person for the browser, LLM agents for the deployable project.
-export const compileOrganization = (design: Society, liveSession?: LiveSessionFiles, simfile?: string): ProjectFiles => {
+export const compileOrganization = (design: Society, liveSession?: LiveSessionFiles, simfile?: string, innerMinds = true): ProjectFiles => {
   // The world keeps every group as a place; the organization holds only the groups someone is in.
   const occupied = Array.isArray(design.people) && Array.isArray(design.teams) && Array.isArray(design.relations) ? occupiedView(design) : design;
   if (occupied.people?.length === 0 && (occupied.worldFiles?.Simfile || cityEnvironment(occupied))) {
@@ -330,7 +330,7 @@ export const compileOrganization = (design: Society, liveSession?: LiveSessionFi
     return { ...files, ...liveSession?.(design, files) };
   }
   const physicalIds = Array.isArray(occupied.people) ? occupied.people.map((person) => person.id) : [];
-  const { society, protocols } = expandInnerMinds(occupied);
+  const { society, protocols } = innerMinds ? expandInnerMinds(occupied) : { society: occupied, protocols: new Map<string, string>() };
   const model = normalize(society);
   buildTree(model);
   placeRelations(model);

@@ -94,7 +94,7 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
   if (!nodes?.length || !links?.length || !streets) return;
-  const component = walkReach(nodes, links, ferryPiers(world.services));
+  const component = walkReach(nodes, links, ferryPiers(world.services), { indoors: legacy });
   if (!component.length) return;
   const used = new Set<number>();
   const entrances = new Map<string, number>();

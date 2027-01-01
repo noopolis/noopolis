@@ -67,7 +67,7 @@ function* preparing(project: Society, crowd: boolean, start?: CrowdStart, legacy
   try {
     if (!hasSession(project)) return {};
     const late: LateCrowd | undefined = start && {}, began = Date.now();
-    const files = compileBrowserSession(project, (design: Society, from: ProjectFiles) => liveSessionFiles(design, from, crowd, late, legacyOpening));
+    const files = compileBrowserSession(project, (design: Society, from: ProjectFiles) => liveSessionFiles(design, from, crowd, late, legacyOpening), !legacyOpening);
     let input = sessionInput(files);
     if (start && late?.open) {
       const spent = Date.now() - began;
