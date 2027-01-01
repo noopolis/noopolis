@@ -143,7 +143,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
 
   const syncTools = bindOrbitInput(space, ui, tools, {
     draw: live.moveCamera, open: (id, roomKey, fromKeyboard) => d.open(id, roomKey, !fromKeyboard && !city.districts.has(id) && !id.startsWith("@region/")), up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: () => { follow.stop(); d.onManualPan?.(); }, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
-    orbitOnly: () => d.shots.low, look: d.shots.look,
+    groundTurn: true, orbitOnly: () => d.shots.low, look: d.shots.look,
   }, signal);
   tools.hidden = !!ui.cityPlan;
 
@@ -174,7 +174,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     const { x, y } = localPoint(event);
     if (live.roadTap(x, y)) return;
     const neighborhood = live.districtAt(x, y);
-    if (neighborhood) return d.open(neighborhood);
+    if (neighborhood) return syncTools.afterTap(event, () => d.open(neighborhood));
     if (follow.pick(live.actorAt(x, y), d.inspectDriver, () => tip.showAt(x, y))) return;
     const overlay = d.getOverlay(), target = d.getTarget();
     const picked = placeAt(mesh, camera, x, y, overlay);

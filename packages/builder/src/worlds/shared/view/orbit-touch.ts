@@ -12,6 +12,13 @@ function pair(a: Point, b: Point) {
   return { a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: distance(a, b), angle: angle(a, b) };
 }
 
+// In a tilted view a vertical screen pixel spans more ground than a horizontal one.
+// Compare the two contact vectors on that plane to recover both yaw and scale.
+function groundVector(p: ReturnType<typeof pair>, tilt: number) {
+  const x = p.b.x - p.a.x, y = (p.b.y - p.a.y) / Math.sin(tilt);
+  return { angle: Math.atan2(y, x), span: Math.hypot(x, y) };
+}
+
 function intent(start: ReturnType<typeof pair>, now: ReturnType<typeof pair>, plan: boolean) {
   const dy = now.y - start.y, dx = now.x - start.x;
   const ay = now.a.y - start.a.y, by = now.b.y - start.b.y;
@@ -60,8 +67,8 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
   let mode: ReturnType<typeof intent> = null;
   let firstSample = true;
   let moved = false, quick = false, suppress = false;
-  let time = 0, vx = 0, vy = 0;
-  let tap: { point: Point; timer: ReturnType<typeof setTimeout>; select(): void } | undefined;
+  const history: (Point & { time: number })[] = [];
+  let tap: { event: MouseEvent; point: Point; timer: ReturnType<typeof setTimeout>; select?(): void } | undefined;
 
   function pan(dx: number, dy: number) {
     actions.pan?.();
@@ -99,8 +106,8 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
     mode = null;
     firstSample = true;
     moved = false;
-    time = stamp;
-    vx = vy = 0;
+    history.length = 0;
+    if (a && !b) history.push({ ...a, time: stamp });
   }
 
   function down(e: PointerEvent) {
@@ -109,11 +116,11 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
     touches.set(e.pointerId, p);
     const multi = touches.size > 1;
     if (!multi) viewport = space.getBoundingClientRect();
-    quick = !multi && !!tap && distance(tap.point, p) < 30;
+    quick = !multi && onMap(e) && !!tap && distance(tap.point, p) < 30;
     suppress = multi || quick;
     if (tap) {
       clearTimeout(tap.timer);
-      if (!quick) tap.select();
+      if (!quick) tap.select?.();
       tap = undefined;
     }
     rebase(e.timeStamp);
@@ -131,7 +138,14 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
       if (!mode) return;
       if (mode !== "zoom") actions.orbitStart?.(local(start.x, start.y));
     }
-    if (mode === "zoom") {
+    if (mode === "turn" && actions.groundTurn && !actions.orbitOnly?.()) {
+      const from = groundVector(last, u.tilt), to = groundVector(now, u.tilt);
+      if (!from.span || !to.span) return;
+      u.yaw += turn(to.angle - from.angle);
+      u.orbitPan.x += now.x - last.x;
+      u.orbitPan.y += now.y - last.y;
+      actions.zoom(u.zoom * (to.span / from.span - 1), local(now.x, now.y));
+    } else if (mode === "zoom") {
       // Translate first, then scale about the translated point. Both updates precede the draw.
       if (!actions.orbitOnly?.()) pan(now.x - last.x, now.y - last.y);
       if (last.span && now.span && now.span !== last.span) {
@@ -174,18 +188,14 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
           actions.orbit?.();
         } else {
           pan(dx, dy);
-          const dt = e.timeStamp - time;
-          if (dt > 0) {
-            vx = dx / dt;
-            vy = dy / dt;
-          }
+          history.push({ ...p, time: e.timeStamp });
+          while (history.length > 2 && history[0]!.time < e.timeStamp - 75) history.shift();
         }
       }
       actions.draw();
     }
     moved = true;
     previous = p;
-    time = e.timeStamp;
   }
 
   function finish(e: PointerEvent) {
@@ -193,24 +203,44 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
     if (e.type !== "pointerup") suppress = true;
     else if (!touches.size && origin) {
       if (quick && !moved) actions.zoom(u.zoom, local(origin.x, origin.y));
-      else if (moved && e.timeStamp - time < 80) coast.start(vx, vy);
+      else if (moved) {
+        const first = history[0], end = history.at(-1);
+        if (first && end && e.timeStamp - end.time < 80) {
+          // A delayed last sample must not set the speed of the whole flick.
+          const samples = history.filter(p => p.time > first.time);
+          const speed = (axis: keyof Point) => {
+            const rates = samples.map(p => (p[axis] - first[axis]) / (p.time - first.time)).sort((a, b) => a - b);
+            return rates[Math.floor(rates.length / 2)] ?? 0;
+          };
+          coast.start(speed("x"), speed("y"));
+        }
+      }
     }
     space.classList.remove("dragging");
     rebase(e.timeStamp);
   }
 
-  // Wait for a possible second tap before a selection can start a camera flight.
+  function onMap(e: MouseEvent) {
+    return (e.target === space || (e.target instanceof Element && e.target.tagName === "CANVAS")) &&
+      !(e.target instanceof Element && e.target.closest("[data-orbit-id]"));
+  }
+
+  // Keep the original browser click. Only a map flight needs to wait for a second tap.
   function click(e: MouseEvent) {
     if (!e.detail || !("pointerType" in e) || e.pointerType !== "touch") return false;
-    if (!suppress && e.target instanceof Element) {
-      const target = e.target;
-      const select = () => target.dispatchEvent(new MouseEvent("click", e));
-      tap = { point: { x: e.clientX, y: e.clientY }, select, timer: setTimeout(() => {
+    if (suppress) return true;
+    if (onMap(e)) {
+      tap = { event: e, point: { x: e.clientX, y: e.clientY }, timer: setTimeout(() => {
+        const pending = tap;
         tap = undefined;
-        select();
+        pending?.select?.();
       }, doubleTapMs) };
     }
-    return true;
+    return false;
   }
-  return { down, move, finish, click, stop: coast.stop };
+  function afterTap(event: MouseEvent, select: () => void) {
+    if (tap?.event === event) tap.select = select;
+    else select();
+  }
+  return { down, move, finish, click, afterTap, stop: coast.stop };
 }

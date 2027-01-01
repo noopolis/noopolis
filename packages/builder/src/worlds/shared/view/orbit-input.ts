@@ -9,7 +9,7 @@ interface Drag { id: number; x: number; y: number; moved: boolean; button: numbe
 const element = (target: EventTarget | null): Element | null => (target instanceof Element ? target : null);
 const isMod = (e: { metaKey: boolean; altKey: boolean }): boolean => e.metaKey || e.altKey;
 
-export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLElement, actions: OrbitActions, signal: AbortSignal): () => void {
+export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLElement, actions: OrbitActions, signal: AbortSignal) {
   let meta = false,
     drag: Drag | null = null,
     suppress = false,
@@ -194,5 +194,5 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     { signal },
   );
   sync();
-  return sync;
+  return Object.assign(sync, { afterTap: touch.afterTap });
 }

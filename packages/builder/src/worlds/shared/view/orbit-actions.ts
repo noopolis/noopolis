@@ -9,6 +9,7 @@ export interface OrbitActions {
   up(): void;
   interrupt?(): void;
   pan?(): void;
+  groundTurn?: boolean;
   orbitStart?(at?: { x: number; y: number }): void;
   orbit?(): void;
   minTilt?: number | undefined;

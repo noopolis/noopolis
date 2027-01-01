@@ -7,7 +7,8 @@ import { bindOrbitInput } from "./orbit-input.ts";
 class Surface extends EventTarget {
   dataset = {};
   classList = { add() {}, remove() {} };
-  closest(selector: string) { return selector === "[data-orbit-id]" ? { dataset: { orbitId: "person" } } : null; }
+  label = false;
+  closest(selector: string) { return this.label && selector === "[data-orbit-id]" ? { dataset: { orbitId: "person" } } : null; }
   querySelectorAll() { return []; }
   focus() {}
   setPointerCapture() {}
@@ -25,25 +26,37 @@ function map(interval = 16) {
   const space = new Surface(), win = new EventTarget();
   vi.stubGlobal("Element", Surface);
   vi.stubGlobal("window", win);
-  vi.stubGlobal("MouseEvent", Event);
+
   let frame: FrameRequestCallback | undefined, stamp = 0;
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frame = fn; return 1; });
   vi.stubGlobal("cancelAnimationFrame", () => { frame = undefined; });
   const ui = { yaw: .45, tilt: .6, zoom: 2, orbitPan: { x: 16, y: -7 }, cameraTool: "orbit" };
-  const camera = () => sceneCamera([-100, 100, -100, 100], 5, ui, 390, space.height);
+  let pivot: readonly number[] | undefined;
+  const camera = () => sceneCamera([-100, 100, -100, 100], 5, ui, 390, space.height, false, pivot);
   const open = vi.fn();
   const element = space as Surface & HTMLElement;
-  bindOrbitInput(element, ui, element, {
+  const sync = bindOrbitInput(element, ui, element, {
+    groundTurn: true,
+    orbitStart(at) {
+      if (!at) return;
+      pivot = screenToPlane(camera(), at.x, at.y);
+      ui.orbitPan = { x: at.x - 195, y: at.y - space.height / 2 };
+    },
     open, fit() {}, up() {}, draw() {},
     zoom(delta, at) { zoomAt(ui, ui.zoom + delta, camera(), at); },
   }, new AbortController().signal);
-  const send = (type: string, pointerId: number, clientX: number, clientY: number) => {
+  const flight = vi.fn();
+  space.addEventListener("click", event => {
+    if (!space.label && !event.defaultPrevented) sync.afterTap(event as MouseEvent, flight);
+  });
+  const send = (type: string, pointerId: number, clientX: number, clientY: number, elapsed = interval) => {
     const target = type === "pointerdown" || type === "click" ? space : win;
     const event = new Event(type, { cancelable: true });
-    Object.defineProperty(event, "timeStamp", { value: stamp += interval });
+    Object.defineProperty(event, "timeStamp", { value: stamp += elapsed });
     target.dispatchEvent(Object.assign(event, {
       pointerId, pointerType: "touch", clientX, clientY, button: 0, detail: 1,
     }));
+    return event;
   };
   function track(x: number, y: number) {
     const point = screenToPlane(camera(), x, y);
@@ -57,7 +70,7 @@ function map(interval = 16) {
     space.height = height;
     win.dispatchEvent(new Event("resize"));
   }
-  return { send, track, ui, open, resize, advance: (ms: number) => frame?.(performance.now() + ms) };
+  return { flight, space, send, track, ui, open, resize, advance: (ms: number) => frame?.(performance.now() + ms) };
 }
 
 test("touch pans regardless of desktop tool and continues when either finger lifts", () => {
@@ -113,13 +126,14 @@ test("a parallel swipe tilts, a deliberate twist turns", () => {
 
 test("a label selects on tap but never after a drag", () => {
   vi.useFakeTimers();
-  const { send, open } = map();
+  const { send, open, space } = map();
+  space.label = true;
   for (const dx of [24, 1]) {
     send("pointerdown", 1, 120, 310);
     send("pointermove", 1, 120 + dx, 310);
     send("pointerup", 1, 120 + dx, 310);
-    send("click", 1, 120 + dx, 310);
-    vi.advanceTimersByTime(500);
+    const click = send("click", 1, 120 + dx, 310);
+    assert.equal(click.defaultPrevented, dx === 24);
     assert.equal(open.mock.calls.length, dx === 1 ? 1 : 0);
   }
 });
@@ -127,7 +141,7 @@ test("a label selects on tap but never after a drag", () => {
 test("double tap and second-tap drag zoom at the tap without selecting", () => {
   vi.useFakeTimers();
   for (const dy of [0, 120, -120]) {
-    const { send, open, track, ui } = map();
+    const { send, open, track, ui, flight } = map();
     const check = track(134, 200);
     for (const amount of [0, dy]) {
       send("pointerdown", 1, 134, 200);
@@ -137,6 +151,7 @@ test("double tap and second-tap drag zoom at the tap without selecting", () => {
     }
     vi.advanceTimersByTime(500);
     assert.equal(open.mock.calls.length, 0);
+    assert.equal(flight.mock.calls.length, 0);
     assert.equal(ui.zoom, dy < 0 ? 1 : 4);
     check(134, 200, 1);
   }
@@ -183,4 +198,51 @@ test("fast touch samples and different frame rates give the same glide at equal 
   const sixty = distance(3, 6);
   assert.ok(sixty > 64);
   assert.ok(Math.abs(sixty - distance(12, 12)) < .001);
+});
+
+test("a clockwise 30 degree twist keeps both ground points under the fingers", () => {
+  const { send, track } = map();
+  const left = track(135, 330), right = track(255, 330);
+  send("pointerdown", 1, 135, 330);
+  send("pointerdown", 2, 255, 330);
+  for (let i = 1; i <= 10; i++) {
+    const angle = i * Math.PI / 60;
+    const dx = 60 * Math.cos(angle), dy = 60 * Math.sin(angle);
+    send("pointermove", 1, 195 - dx, 330 - dy);
+    send("pointermove", 2, 195 + dx, 330 + dy);
+    if (i >= 3) {
+      left(195 - dx, 330 - dy, 1);
+      right(195 + dx, 330 + dy, 1);
+    }
+  }
+});
+
+test("one late sample does not change the glide by more than five percent", () => {
+  vi.useFakeTimers();
+  function glide(hz: number, late: boolean) {
+    const dt = 1000 / hz;
+    const { send, ui, advance } = map(dt);
+    send("pointerdown", 1, 100, 300);
+    for (let i = 1; i <= hz / 6; i++)
+      send("pointermove", 1, 100 + i * dt * .6, 300, dt + (late && i === hz / 6 ? 9 : 0));
+    send("pointerup", 1, 200, 300);
+    const x = ui.orbitPan.x;
+    advance(300);
+    return ui.orbitPan.x - x;
+  }
+  const reference = glide(60, false);
+  assert.ok(reference > 50);
+  for (const hz of [60, 120, 240]) for (const late of [false, true])
+    assert.ok(Math.abs(glide(hz, late) / reference - 1) < .05);
+});
+
+test("a single tap on a district starts its flight once the double tap window closes", () => {
+  vi.useFakeTimers();
+  const { send, flight } = map();
+  send("pointerdown", 1, 110, 300);
+  send("pointerup", 1, 110, 300);
+  send("click", 1, 110, 300);
+  assert.equal(flight.mock.calls.length, 0);
+  vi.advanceTimersByTime(300);
+  assert.equal(flight.mock.calls.length, 1);
 });
