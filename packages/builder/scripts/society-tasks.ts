@@ -1,4 +1,5 @@
 import { requiresBothHands } from "@noopolis/model";
+import { drawBack } from "./society-offers.ts";
 import { unpacking } from "./society-home-rooms.ts";
 import type { CognitionFeedEntry } from "./society-cognition-bridge.ts";
 import type { World } from "./society-world.ts";
@@ -15,14 +16,15 @@ function stillHasTools(world: World, task: HomeTask) {
     : [...ctx.drawing, ...ctx.books, ...ctx.laptops].some(item => item.id === task.toolId);
 }
 
+const uses = (task: HomeTask, item: string) => task.toolId === item || task.materialId === item;
+
 /** Called only after a successful reach has been validated. The live
  * task owner reports the stop to observers. Standalone worlds without
  * a controller still share the physical task state and event log. */
 export function freeHands(world: World, id: string, interrupt?: (agent: string, reason: string) => void, movingItem?: string) {
   const current = world.activeTasks.get(id);
-  // A portable computer leaves the workstation as soon as it is held out.
-  const unseated = movingItem && current?.action === "use laptop" && current.toolId === movingItem;
-  if (!current || (!requiresBothHands(current.prop, current.action) && !unseated)) return;
+  // Nobody reads, draws with or types on an object while holding it out or putting it down.
+  if (!current || (!requiresBothHands(current.prop, current.action) && !(movingItem && uses(current, movingItem)))) return;
   (interrupt ?? createTasks(world).interrupt)(id, "handling an item");
 }
 
@@ -59,8 +61,7 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     // New work withdraws the outstretched hand. Recipients may still
     // collect items left on a surface, or accept a later fresh offer.
     const occupied = requiresBothHands(task.prop, task.action);
-    if (world.offers.length && (occupied || task.action === "use laptop"))
-      world.offers = world.offers.filter(o => o.from !== task.agent || (!occupied && o.item.id !== task.toolId));
+    drawBack(world, task.agent, "use", o => occupied || uses(task, o.item.id));
     active.set(task.agent, task);
   };
   const advance = (now: number): string[] => {

@@ -111,11 +111,11 @@ it("can read a book you carry in the kitchen and loses it when passed to someone
   expect(tasks.description("pat", 0)).toContain("Underway: read");
   advance(10);
   expect(act("pat").hand({ to: "@sam", item: "book" })).toContain("hold out");
+  expect(tasks.current("pat")).toBeUndefined();
+  expect(world.record.at(-2)).toMatchObject({ kind: "task_end", status: "interrupted", reason: "handling an item" });
   advance(12);
-  expect(tasks.current("pat")).toMatchObject({ action: "read", toolId: "Pat-book" });
   expect(act("sam").take({ item: "book" })).toContain("You take");
   advance(13);
-  expect(tasks.current("pat")).toBeUndefined();
   expect(books("pat")).not.toContain("book");
   expect(books("sam")).toContain("book");
   expect(read()).toContain("need a book");
@@ -174,7 +174,7 @@ it("tracks the actual book on the sofa and stops reading when it leaves reach", 
   advance(10);
   expect(act("pat").hand({ to: "@sam", item: "book" })).toContain("hold out");
   advance(12);
-  expect(tasks.current("pat")?.prop).toBe("sofa");
+  expect(tasks.current("pat")).toBeUndefined();
   expect(act("sam").take({ item: "book" })).toContain("You take");
   advance(13);
   expect(tasks.current("pat")).toBeUndefined();
@@ -195,4 +195,23 @@ it("does not silently restart a reading period by switching between book and sof
   expect(read("book")).toContain("start");
   expect(read("sofa")).toContain("already");
   expect(world.record.filter(e => e.kind === "used")).toHaveLength(1);
+});
+
+it("draws back an object held out when its holder starts to use it, and tells them", () => {
+  const { world, act, tasks, evidence } = home();
+  for (const who of ["pat", "sam"]) world.of(who).spot = "kitchen";
+  world.addItem("pat", { id: "pen", label: "pen", kind: "tool", count: 1 });
+  const offered = () => world.offers.map(o => o.item.label);
+  for (const item of ["book", "pen"]) expect(act("pat").hand({ item, to: "@sam" })).toContain("hold out");
+  useThing(world, "pat", "book", "read", () => {}, { onHomeAction: task => { tasks.start({ ...task, startedSec: world.seconds() }); } });
+  expect(offered()).toEqual(["pen"]);
+  expect(world.record.filter(e => e.kind === "withdraw-offer")).toMatchObject([{ agent: "pat", to: "sam", item: "book", reason: "use" }]);
+  expect(world.of("pat").notes).toContain("You draw back the book.");
+  expect(act("sam").take({ item: "book" })).not.toContain("You take");
+  // Work that needs both hands takes back everything that is still held out.
+  world.of("pat").spot = "living room";
+  useThing(world, "pat", "window", "applaud", () => {}, { onHomeAction: task => { tasks.start({ ...task, startedSec: world.seconds() }); } });
+  expect(offered()).toEqual([]);
+  expect(world.of("pat").notes).toContain("You draw back the pen.");
+  expect(evidence().transfers.portable.errors).toEqual([]);
 });
