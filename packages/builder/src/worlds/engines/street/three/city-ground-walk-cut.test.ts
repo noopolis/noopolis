@@ -193,3 +193,13 @@ test("a walk beside a street makes next to nothing", () => {
   }).sort((a, b) => a - b)[2]!;
   assert.ok(made / 4000 < 200, `${Math.round(made / 4000)} bytes each`);
 });
+
+test("one-cell queries reuse their list and a road spanning several cells is cut just once", () => {
+  const roads = new RoadCover();
+  const wide = roads.add([-2, -2], [12, 0], [0, 12])!;
+  const local = roads.add([1, 1], [3, 1], [1, 3])!;
+  const cell = roads.near([1, 0, 1], [2, 0, 1], [1, 0, 2]);
+  assert.deepEqual([...cell], [wide, local]);
+  assert.equal(roads.near([1, 45, 1], [2, -9, 1], [1, 0, 2]), cell);
+  assert.deepEqual([...roads.near([-1, 0, -1], [8, 0, 0], [0, 0, 8])], [wide, local]);
+});

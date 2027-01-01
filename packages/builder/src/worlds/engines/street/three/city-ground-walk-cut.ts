@@ -28,6 +28,7 @@ const TOUCH = 0.003;
 const LANDED = 0.1;
 type Triangle = readonly [Point2, Point2, Point2];
 
+const EMPTY: readonly Triangle[] = [];
 const doubleArea = (a: Point2, b: Point2, c: Point2): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
 /** The carriageways' ground of a whole city, by where it lies. */
@@ -47,10 +48,16 @@ export class RoadCover {
     return triangle;
   }
 
-  /** The road triangles that may meet a triangle, each once. */
-  near(triangle: readonly Point2[]): Set<Triangle> {
+  /** Most ground triangles fit one cell. Read its list directly and deduplicate only across cell boundaries. */
+  near(a: Point3, b: Point3, c: Point3): readonly Triangle[] | ReadonlySet<Triangle> {
+    const left = Math.floor(Math.min(a[0], b[0], c[0]) / CELL), right = Math.floor(Math.max(a[0], b[0], c[0]) / CELL);
+    const near = Math.floor(Math.min(a[2], b[2], c[2]) / CELL), far = Math.floor(Math.max(a[2], b[2], c[2]) / CELL);
+    if (left === right && near === far) return this.cells.get(left * ROW + near) ?? EMPTY;
     const found = new Set<Triangle>();
-    this.around(triangle, (key) => this.cells.get(key)?.forEach((t) => found.add(t)));
+    for (let i = left; i <= right; i++) for (let j = near; j <= far; j++) {
+      const cell = this.cells.get(i * ROW + j);
+      if (cell) for (const triangle of cell) found.add(triangle);
+    }
     return found;
   }
 
@@ -63,7 +70,10 @@ export class RoadCover {
 
   private around(points: readonly Point2[], visit: (key: number) => void): void {
     let left = Infinity, right = -Infinity, near = Infinity, far = -Infinity;
-    for (const [x, z] of points) { left = Math.min(left, x); right = Math.max(right, x); near = Math.min(near, z); far = Math.max(far, z); }
+    for (const p of points) {
+      left = Math.min(left, p[0]); right = Math.max(right, p[0]);
+      near = Math.min(near, p[1]); far = Math.max(far, p[1]);
+    }
     for (let i = Math.floor(left / CELL); i <= Math.floor(right / CELL); i++)
       for (let j = Math.floor(near / CELL); j <= Math.floor(far / CELL); j++) visit(i * ROW + j);
   }
@@ -156,13 +166,17 @@ export function* cutWalksInSteps(sink: GroundSink, roads: RoadCover): WorkSteps<
   for (const layer of [Layer.sidewalk, Layer.kerb]) {
     sink.carve(layer, (a, b, c) => {
       let pieces: Point3[][] = [[a, b, c]], cut = false;
-      for (const road of roads.near([[a[0], a[2]], [b[0], b[2]], [c[0], c[2]]])) {
-        pieces = pieces.flatMap((piece) => {
-          const rest = splitBy(piece, road)?.beyond;
-          if (!rest) return [piece];
-          cut = true;
-          return rest.filter((p) => !sliver(p));
-        });
+      for (const road of roads.near(a, b, c)) {
+        // Most nearby triangles miss. Keep the original pieces until a cut actually changes one.
+        let next: Point3[][] | undefined;
+        for (let i = 0; i < pieces.length; i++) {
+          const piece = pieces[i]!, rest = splitBy(piece, road)?.beyond;
+          if (!rest) { next?.push(piece); continue; }
+          next ??= pieces.slice(0, i);
+          for (const part of rest) if (!sliver(part)) next.push(part);
+        }
+        if (next) { pieces = next; cut = true; }
+        if (!pieces.length) break;
       }
       return cut ? pieces : null;
     });
