@@ -34,6 +34,7 @@ test("the folder launcher serves packaged city pages, models, landing media and 
     "cities/pompeii/house-plots.json": "application/json",
     "cities/amsterdam/roofs.json": "application/json",
     "assets/person-3d.glb": "model/gltf-binary",
+    "assets/people-motion-abc.bin": "application/octet-stream",
     "assets/foliage-abc.ktx2": "image/ktx2",
     "home/scenes-loop.mp4": "video/mp4",
     "home/scenes-loop.avif": "image/avif",
