@@ -17,8 +17,13 @@ test("every page's static shell has the full chrome and the Projects shell names
       assert.doesNotMatch(html, /class="rail"|class="brand"|>Canvas<|>GitHub</, "the World shell paints no legacy chrome");
       assert.match(html, />Team graph</);
     }
-    if (page === "home") assert.match(html, /role="status">Loading projects/);
-    else assert.doesNotMatch(html, /loading|opening|please wait/i, page);
+    if (page === "home") {
+      assert.match(html, /class="ui-sr-only" role="status">Loading projects/);
+      assert.match(html, /class="our-picks-grid"/);
+      assert.match(html, /data-home-mode="scene"/);
+      assert.match(html, /class="ns-row is-open"/);
+      assert.doesNotMatch(html, /projects-opening/);
+    } else assert.doesNotMatch(html, /loading|opening|please wait/i, page);
   }
 });
 

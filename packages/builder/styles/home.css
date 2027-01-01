@@ -194,7 +194,43 @@
   outline: none;
 }
 
-.projects-opening {
-  margin: var(--space-4);
-  color: var(--text-muted);
+html:not([data-opening-scene]) [data-shell="static"][data-home-mode="scene"],
+html[data-opening-scene] [data-shell="static"][data-page="home"]:not([data-home-mode="scene"]) {
+  display: none;
 }
+
+.projects-skeleton .skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.projects-skeleton .skeleton-text { width: min(14rem, 80%); height: 0.75em; }
+.projects-skeleton .skeleton-text.short { width: min(7rem, 55%); }
+.projects-skeleton .pick-card { height: 10rem; }
+.projects-skeleton .ns-wrap { width: 100%; }
+.projects-skeleton .ns-filter-count { width: 2ch; height: 0.65em; }
+.projects-skeleton .ns-filter-btn:nth-child(2) .ns-filter-count { width: 1ch; }
+.projects-skeleton .ns-kind { width: 3rem; height: calc(1lh + 4px); }
+.projects-skeleton .ns-row-name { width: min(12rem, 70%); min-height: 1lh; }
+.projects-skeleton .ns-row-summary { height: 1lh; }
+.projects-skeleton .ns-fact :is(dt, dd) { min-height: 1lh; }
+.projects-skeleton .ns-question,
+.projects-skeleton .ns-fact:last-child dd { min-height: 2lh; }
+.projects-skeleton .ns-row-main .skeleton-text,
+.projects-skeleton .ns-fact .skeleton-text,
+.projects-skeleton .ns-question .skeleton-text { translate: 0 0.2em; }
+.projects-skeleton .ns-actions > .skeleton { height: 38px; width: 7rem; }
+
+@media (max-width: 900px) {
+  .projects-skeleton .ns-actions > .skeleton { height: 44px; }
+}
+
+@media (max-width: 600px) {
+  .projects-skeleton .ns-question { min-height: 3lh; }
+  .projects-skeleton .ns-actions > .skeleton:first-child { width: 100%; }
+  .projects-skeleton .ns-actions > .skeleton:last-child { width: 6.25rem; }
+}
+.ns-load-error { padding: var(--space-3); }
+.ns-load-error:not([hidden]) + .ns-sections { display: none; }
+html:is([data-opening-scene^="team"], [data-opening-scene^="organization"]) .projects-skeleton .ns-expand { display: none; }

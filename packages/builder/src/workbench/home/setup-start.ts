@@ -2,7 +2,6 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { morningStart } from "../../simulation/catalog/index.ts";
-import { compileSession } from "../../simulation/live/index.ts";
 
 /** Makes the project: its name, kind, world and, for a ready-made one, its template. */
 export type CreateProject = (name: string, type: string, world: string, template?: string, area?: string) => void;
@@ -37,9 +36,14 @@ export function useSessionClock(design: Society): Clock | null {
   const [clock, setClock] = React.useState<{ design: Society; clock: Clock } | null>(null);
   React.useEffect(() => {
     let live = true;
-    const made = structuredClone(design);
-    morningStart(made);
-    void compileSession(made).then(({ input }) => {
+    // The preview clock can follow the rows. Its compiler also loads the street services.
+    void import("../../simulation/live/index.ts").then(({ compileSession }) => {
+      if (!live) return;
+      const made = structuredClone(design);
+      morningStart(made);
+      return compileSession(made);
+    }).then((prepared) => {
+      const input = prepared?.input;
       if (live && input?.minutesPerTick) setClock({ design, clock: { stepSeconds: Math.round(input.minutesPerTick * 60 * 1000) / 1000, startMinute: input.settings.startMinute ?? 0 } });
     }, () => {});
     return () => { live = false; };

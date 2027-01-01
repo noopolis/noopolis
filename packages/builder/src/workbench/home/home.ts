@@ -13,7 +13,10 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
     url.hash = "";
     urlChanged = true;
   }
-  if (url.searchParams.has("start") && url.searchParams.get("start") !== next) {
+  if ((next === "new" || setupOf(next)) && url.searchParams.get("start") !== next) {
+    url.searchParams.set("start", next);
+    urlChanged = true;
+  } else if (url.searchParams.has("start") && url.searchParams.get("start") !== next) {
     url.searchParams.delete("start");
     urlChanged = true;
   }

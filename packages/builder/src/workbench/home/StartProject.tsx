@@ -1,5 +1,4 @@
-// The Projects page chooser: the setup steps of a new simulation, the preset chooser and the open-a-folder panel. It
-// loads with the workbench chunk, so the home page draws without the catalog's presets and previews.
+// The preset chooser and open-a-folder panel load with the workbench chunk.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
@@ -11,7 +10,6 @@ import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
 import { Back } from "./home-parts.tsx";
-import { NewSimulation } from "./NewSimulation.tsx";
 import { OpenFolder } from "./OpenFolder.tsx";
 import type { CreateProject } from "./setup-start.ts";
 
@@ -103,10 +101,7 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: StarterT
 
 export interface StartProjectProps { data: LibraryWorkspace; ui: ViewState; onCreate: CreateProject }
 
-export function StartProject({ data, ui, onCreate }: StartProjectProps): React.JSX.Element {
-  if (ui.start !== "presets" && ui.start !== "folder") {
-    return <NewSimulation data={data} ui={ui} onCreate={onCreate} />;
-  }
+export function StartProject({ data, ui }: StartProjectProps): React.JSX.Element {
   const openingFolder = ui.start === "folder";
   const starterType = isStarterTab(ui.starterType) ? ui.starterType : "picks";
   return (

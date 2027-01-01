@@ -119,16 +119,16 @@ export interface WelcomeProps {
   data: LibraryWorkspace;
   ui: ViewState;
   onCreate: CreateProject;
-  // The chooser, from the workbench chunk; the app loads it before it draws a chooser.
-  starter?: ((props: StartProjectProps) => React.ReactNode) | undefined;
+  // The app loads a chooser before drawing it.
+  starter?: React.ComponentType<StartProjectProps> | undefined;
 }
 
-export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
+export function Welcome({ data, ui, onCreate, starter: Starter }: WelcomeProps): React.JSX.Element {
   if (isSceneStart(ui)) {
     return (
       <section className="viewport welcome-canvas v34-scene-canvas" aria-label="New simulation">
         <div id="starter-content" className="v34-scene-host" data-view="scene">
-          {starter?.({ data, ui, onCreate })}
+          {Starter && <Starter data={data} ui={ui} onCreate={onCreate} />}
         </div>
       </section>
     );
@@ -137,7 +137,7 @@ export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JS
     return (
       <section className="viewport welcome-canvas v33h-page" aria-label="Welcome canvas">
         <div id="starter-content" className="v33h-article" data-view="setup">
-          {starter?.({ data, ui, onCreate })}
+          {Starter && <Starter data={data} ui={ui} onCreate={onCreate} />}
         </div>
       </section>
     );

@@ -39,20 +39,71 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     };
   });
 
-  for (const [route, chrome] of [["", ".projects-opening"], ["library/", ".workspace-sidebar"], ["canvas/", ".v33-crumbs"], ["agents/", ".rail"]] as const)
+  for (const [route, chrome] of [["", ".our-picks-grid"], ["library/", ".workspace-sidebar"], ["canvas/", ".v33-crumbs"], ["agents/", ".rail"]] as const)
     test(`/${route} paints its shell with JavaScript off`, async () => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       try {
         const page = await context.newPage();
         await page.goto(site.origin + route);
-        await page.locator(`[data-shell="static"] .topbar`).waitFor();
-        await page.locator(`[data-shell="static"] ${chrome}`).waitFor();
-        await page.locator(`[data-shell="static"] .work-area`).waitFor();
+        await page.locator(`[data-shell="static"]:visible .topbar`).waitFor();
+        await page.locator(`[data-shell="static"]:visible ${chrome}`).waitFor();
+        await page.locator(`[data-shell="static"]:visible .work-area`).waitFor();
         if (route.startsWith("canvas")) await page.locator(".skeleton-dock").waitFor();
       } finally {
         await context.close();
       }
     });
+
+  test("New simulation keeps the landing visible until its own chunk arrives", async () => {
+    const page = await browser.newPage();
+    try {
+      let noteRequest = (): void => {};
+      let release = (): void => {};
+      const requested = new Promise<void>((done) => { noteRequest = done; });
+      const held = new Promise<void>((done) => { release = done; });
+      await page.route(/\/assets\/NewSimulation-[^/]+\.js$/, async (route) => {
+        noteRequest();
+        await held;
+        await route.continue();
+      });
+      try {
+        await page.goto(site.origin);
+        await page.locator('.welcome-tools button[data-id="new"]').click();
+        await Promise.race([requested, page.locator("#blank-project").waitFor().then(() => {
+          assert.fail("the picker drew before its chunk arrived");
+        })]);
+        await page.locator(".welcome-center").waitFor();
+        assert.equal(await page.locator("#blank-project").count(), 0);
+      } finally {
+        release();
+      }
+      await page.locator("#blank-project").waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("start"), "new");
+      await page.reload();
+      await page.locator("#blank-project").waitFor();
+      await page.locator('[data-scene-choice="empty-town"] .ns-row-trigger').click();
+      await page.locator("[data-start-scene]").click();
+      await page.waitForURL(/\/canvas\/?\?project=/);
+      await page.getByRole("link", { name: "My projects", exact: true }).waitFor();
+      await page.goBack();
+      await page.locator("#blank-project").waitFor();
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a failed direct picker load shows a retry in its loading frame", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.route(/\/assets\/NewSimulation-[^/]+\.js$/, (route) => route.abort(), { times: 1 });
+      await page.goto(site.origin + "?start=new");
+      await page.getByRole("alert").filter({ hasText: "Could not load the simulation choices." }).waitFor();
+      await page.getByRole("button", { name: "Retry", exact: true }).click();
+      await page.locator("#blank-project").waitFor();
+    } finally {
+      await page.close();
+    }
+  });
 
   test("the offline file carries the shell ahead of its code and the one deferred script that runs it", async () => {
     const html = await readFile(distFile("offline.html"), "utf8");
