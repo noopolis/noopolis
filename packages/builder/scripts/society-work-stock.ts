@@ -36,13 +36,13 @@ const arrived = (item: ShelfItem, minute: number) => item.availableFromMinute ==
 const gap = (item: ShelfItem) => Math.max(0, item.room - item.stock);
 
 /** Jobs at the exact spot where a staff member stands. Another aisle is out of view. */
-export function jobs(world: WorkView, id: string): Job[] {
+export function jobs(world: WorkView, id: string, visibleOnly = false): Job[] {
   const place = world.placeOf(id), me = world.of(id);
   if (!place || !me.spot || me.outside || !world.isStaff(id, place)) return [];
   const floor = world.shopFloor(place), aisle = floor && resolveShopSection(floor, me.spot);
-  const shelves = (aisle && aisle.id !== "checkout" ? aisle.items : []).filter(item => gap(item) && item.back && arrived(item, world.minute())).map((item): Job =>
-    ({ thing: "shelf", action: "restock " + item.label, item: item.label, have: item.stock, room: item.room, supply: item.back,
-      seconds: FETCH_SEC + PACK_SEC * Math.min(gap(item), item.back) }));
+  const shelves = (aisle && aisle.id !== "checkout" ? aisle.items : []).filter(item => gap(item) && (visibleOnly || item.back) && arrived(item, world.minute())).map((item): Job =>
+    ({ thing: "shelf", action: "restock " + item.label, item: item.label, have: item.stock, room: item.room, supply: visibleOnly ? 0 : item.back,
+      seconds: FETCH_SEC + PACK_SEC * (visibleOnly ? gap(item) : Math.min(gap(item), item.back)) }));
   const work = place.setup.work;
   if (!work || me.spot !== work.at) return shelves;
   const count = (label: string) => pile(world.left, place.id, work.at, label)?.item.count ?? 0;
@@ -57,6 +57,7 @@ export function jobs(world: WorkView, id: string): Job[] {
 export function startJob(world: World, id: string, thing: string, said: string, acted: Acted, hooks?: UseHooks): string | undefined {
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const job = jobs(world, id).find(j => same(j.thing, thing) && same(j.action, said)), place = world.placeOf(id);
+  if (!job && thing === "shelf" && jobs(world,id,true).some(j=>same(j.action,said))) return "There are no more packs in reserve for this shelf.";
   if (!job || !place) return undefined;
   const other = [...world.activeTasks.values()].find(t => t.place === place.id && t.prop === job.thing && t.action === job.action);
   if (other) return other.agent === id ? "You are already doing that." : world.nameOf(other.agent) + " is already doing that.";

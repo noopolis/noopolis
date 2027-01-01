@@ -297,7 +297,7 @@ export function createWorld(options: WorldOptions) {
     const targets = goTargets(id);
     const shop = shopFloorOf(place);
     const roomThings = place?.kind === "home" ? homeRoomThings(zoneOf(id), propContext(id)) : [];
-    const rawThings = [...(agent.outside && agent.spot === "outside" ? [] : place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...jobs(work, id).map(job => job.thing + ": " + job.action), ...left0.map((entry) => heldEntry(entry.item) + looseItemLocation(entry.spot))];
+    const rawThings = [...(agent.outside && agent.spot === "outside" ? [] : place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...jobs(work, id, true).map(job => job.thing + ": " + job.action), ...left0.map((entry) => heldEntry(entry.item) + looseItemLocation(entry.spot))];
     const basket = shop && basketHoldingText(shop, id);
     return {
       time: view.time, place: place && { name: place.name, kind: place.label },
@@ -319,7 +319,7 @@ export function createWorld(options: WorldOptions) {
   }
   const work: WorkView = { placeOf, of, isStaff, shopFloor: place => shopFloorOf(place && places.get(place.id)), minute: () => view.minute, get left() { return left; } };
   /** What a place outside the home offers besides its own things: jobs for staff, and a book somebody carries. */
-  const openWork = (id: string) => [...jobs(work, id), ...(placeOf(id) && placeOf(id)?.kind !== "home" && activeTasks.get(id)?.action !== "read" && propContext(id).books.length ? [{ thing: "book", action: "read" }] : [])];
+  const openWork = (id: string) => [...jobs(work, id, true), ...(placeOf(id) && placeOf(id)?.kind !== "home" && activeTasks.get(id)?.action !== "read" && propContext(id).books.length ? [{ thing: "book", action: "read" }] : [])];
   const targets = (id: string): DecisionTargets => jobTargets(openWork(id), shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, sent: sentThisDecision(record, id, view.tick ?? 0), place: placeOf(id), agent: of(id), room: zoneOf(id), go: goTargets(id, true), agents: options.agents, handles, isStaff, heldThings, nextTo, offers: supportedOffers(offers, state), left,
     fresh: offeredThisDecision(record, id, view.tick ?? 0, offers, of(id).items),

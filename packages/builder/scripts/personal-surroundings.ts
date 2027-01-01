@@ -1,14 +1,18 @@
-import { jobs, customers, stockroom } from "./society-work-stock.ts";
+import { jobs, customers } from "./society-work-stock.ts";
 import { seats, servings } from "./society-servings.ts";
 import type { World } from "./society-world.ts";
 import type { Option, PersonalFacts } from "./personal-choice.ts";
 
 export function surroundings(w: World, id:string): Nearby {
-  return { jobs:jobs(w,id), stock:stockroom(w,id), guests:customers(w,id), servings:servings(w,id), seats:seats(w,id) };
+  // The clerk knows the aisle signs. A visible gap motivates checking the reserve when acting.
+  const place = w.placeOf(id);
+  const aisles = place && w.isStaff(id,place) ? w.shopFloor(place)?.sections.filter(s=>s.id !== "checkout").map(s=>s.name) : undefined;
+  const work = jobs(w,id,true).map(({thing,action,item,have,seconds})=>({thing,action,item,have,seconds}));
+  return { jobs:work, aisles:aisles ?? [], guests:customers(w,id).map(({at})=>({at})), servings:servings(w,id), seats:seats(w,id) };
 }
 export interface Nearby {
   jobs: readonly { thing:string; action:string; item:string; have:number; seconds:number }[];
-  stock: readonly { section:string; item:string; count:number }[];
+  aisles: readonly string[];
   guests: readonly { at:string }[];
   servings: readonly { kind:string; item:string; portions:number }[];
   seats: readonly { thing:string; free:number }[];
@@ -25,7 +29,7 @@ export function localDuties(nearest: Nearby, room:string, choices: readonly stri
   }
   for (const action of uses.shelf ?? []) if (action.startsWith("restock ") && !nearest.jobs.some(j => j.action === action))
     options.push({verb:"use",params:{thing:"shelf", action},goal:"work/" + action,drive:"duty",finish:true,motive:"gap on the shelf"});
-  if (fixed || !nearest.stock.length) return options;
+  if (fixed || !nearest.aisles.length) return options;
   const waiting = nearest.guests.some(g => g.at === "checkout");
   if (room !== "checkout" && waiting && choices.includes("checkout")) {
     options.push({ verb:"go", params:{to:"checkout"}, goal:"serve", drive:"duty", finish:true, motive:"customer at checkout" });
@@ -37,7 +41,7 @@ export function localDuties(nearest: Nearby, room:string, choices: readonly stri
   if (homeward) {
     options.push({ verb:"go",params:{to:"checkout"},goal:"return",drive:"duty",finish:true,motive:"return to the till" });
   } else if (!visited.length) {
-    for (const to of new Set(nearest.stock.filter(s => s.count > 0).map(s => s.section))) {
+    for (const to of nearest.aisles) {
       if (choices.includes(to) && to !== room)
         options.push({verb:"go",params:{to},goal:"inspect/" + to,drive:"duty",finish:true,motive:"check shelf before restocking"});
     }
