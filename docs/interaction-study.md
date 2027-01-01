@@ -2,9 +2,7 @@
 
 Start with one observable question. For instance, after a parent comes back from a shop, does the child respond to something they heard? Check the recording, what was available to the child and what a reader saw. Keep these three answers separate. A person can mishear something, ignore a question or change their mind.
 
-For matched recordings, [find the first change in each person’s decisions](interaction-controller.md#where-did-two-runs-first-differ) with `pnpm eval:compare LEFT_RUN RIGHT_RUN` before interpreting a difference between versions.
-
-See the [two unseen mornings](interaction-integrated.md) for an example where the original activity judges split and the listener's decision time changed the interpretation of an exchange.
+For matched recordings, [find the first change in each person’s decisions](interaction-replay.md#where-did-two-runs-first-differ) with `pnpm eval:compare LEFT_RUN RIGHT_RUN` before interpreting a difference between versions.
 
 ## Inspect one recording
 
@@ -24,7 +22,7 @@ Open `minutes.html`. Follow one pair from the first minute to the last, includin
 
 Select an underlined time to compare the previous body frame with the event tick for everyone in the recording. A recorded move on that tick can follow the words. A location marked “Towards” is a destination on a timer. A missing frame stays blank or says “No frame”. This is the observer's view. To check the speaker's access, switch on **Show spoken words in the speaker’s prompt** and look at earlier receipts separately. Mentioning someone does not put that person in the room.
 
-In **Review together**, search for `repeated` and a person's name, or words from a line. For a six-word repeat with two identifiable spoken lines, the view marks every shared passage of that length or longer. Search for `own future` or `repeated action phrase` for shorter and differently worded [plans](interaction-replay.md#checking-repeated-intentions-after-the-decision-study). A highlighted plan includes its subject and any earlier part of the same clause. Compare the two objects and look for new listeners or an update. For two different people taking on the same job, search for [`two personal offers`](interaction-replay.md#when-two-people-offer-to-do-the-same-job) and check what the second person could have heard. Punctuation and accents stay visible. Use **Earlier** or **Later** to go to that exact line even if someone else spoke at the same second. The marker compares spoken words. Read the receipt beside each listener before attributing a misunderstanding.
+In **Review together**, search for `repeated` and a person's name, or words from a line. For a six-word repeat with two identifiable spoken lines, the view marks every shared passage of that length or longer. Search for `own future` or `repeated action phrase` for shorter and differently worded plans. A highlighted plan includes its subject and any earlier part of the same clause. Compare the two objects and look for new listeners or an update. For two different people taking on the same job, search for `two personal offers` and check what the second person could have heard. Punctuation and accents stay visible. Use **Earlier** or **Later** to go to that exact line even if someone else spoke at the same second. The marker compares spoken words. Read the receipt beside each listener before attributing a misunderstanding.
 
 | Observation | First thing to check |
 | --- | --- |
@@ -39,22 +37,6 @@ In **Review together**, search for `repeated` and a person's name, or words from
 
 Save the `noopolis run` console summary with the recording. Its **Body responses** line counts the replies the agent runtime received after parsing. Each counts once, even if a reply requests several tools. A deliberate wait counts as a tool, and a request to say something empty is a subset of replies with tools. A reply without calls or nonblank text counts as blank. Text alone can be malformed or an ordinary closing remark. An incomplete observer record counts as unknown. These counts exclude local skipped completions, HTTP retries and separate calls such as private reflections.
 
-For example, after a successful `read` the model might return nothing. There is a recorded action for that decision and a blank response. In the [controlled run](../packages/noopolis/server/body-responses.test.ts) there are two blanks and two text-only replies. Only the two before any action give unresolved decisions. Never infer a blank count from the number of decisions, tokens or refused commands. The aggregate in `usage.bodyResponses` is also in the private usage summary when private capture was already requested. Public replays omit the observer record, so earlier recordings alone cannot supply these counts.
-
-Structured endpoint runs also print **Structured commands**. Match parsed requests to world attempts by person, tick, model round and verb, counting each instance once. A refused command reached the world. Compare unmatched counts in both directions. Unidentified entries lack a usable key on either side. A blank argument counts once per request even if two fields are blank. The [counter](../packages/noopolis/server/command-coverage.ts) retains no words or arguments in `usage.commandCoverage`. Older pairs with no round on either side can still match by multiplicity. Check how many matches have a round. A malformed reply without a parsed request can only show up in the response counts.
-
-The observer captures the round when the call starts. If a single empty `say` has no corresponding attempt and nothing else happened in its round, look at the next round of the same person in the same tick. Report only a single matched successful `say` or another matched success. A successful `say` can be a message or post. Check the speech record separately. In a controlled test an empty attempt followed by a successful greeting generated one spoken line.
-
-In a second controlled run, an empty speech request and a wait with a whitespace-only duration both failed before the world saw them. Further choices succeeded. The new counter reported two requests without records despite zero unresolved decisions. This is one way a command can disappear. The gap between Diego's rounds 3 and 5 at 09:20:57 in the earlier V70 transfer run on seed 02 does not establish what round 4 contained.
-
-For a sealed structured recording, the evaluation's `run.structuredRounds` checks the world log alone. Start each person's counter at one. Each verb takes a round, as does the end of each decision, even when the agent runtime skips a closing request. The check reports the next command's tick and the expected and observed round numbers. It breaks the comparison at an error, reconsideration or lost number. Inspect regressions and coverage as well as gaps. A trailing round after the last command has no later witness. A blank or text reply can itself close a decision and leave no gap. This is a diagnostic, with no change to a person's score.
-
-Across 19 structured recordings (twelve development runs, four reserved Qwen runs and the first three Llama runs), there were 3,009 model calls in console summaries, 2,960 recorded commands and 37 requests for reflection including three fallbacks. Those leave twelve calls. The independent [round counter](../packages/noopolis/server/structured-rounds.ts) found twelve excess rounds at eleven positions and the subtotals agreed for each recording. Five development builds reached Elena's first recorded command at tick 217 in round 2. Lucía accounted for six excess rounds at five positions in V70 Qwen seed 03. Diego accounted for one. Repeated runs with the same setting are related observations.
-
-A separate measure concerns the controller that can request a private reflection before an action. `audit.decisions.reflections` groups explicit records into skipped, completed, fallback and unknown. A fallback means the controller requested reflection but proceeded without a usable result. It does not say why. The raw event can record a lens as well as a trigger. The lens used to hide the trigger in the audit. The [reader](../packages/model/src/measure/decision-pauses.ts) now checks the original mode and trigger together and preserves times without quoting private material.
-
-Checking against the recorded events gave 20,085 skipped, 720 completed and 12 fallbacks across the 63 older recordings. The fallbacks occurred in seven runs. The twelve local development runs had 1,398 skipped and ten completed. The first reserved Qwen pair had 381 skipped and four completed. Neither local group had fallbacks. All 77 runs had complete mode and trigger information for these events. This diagnostic does not affect the study rules or what the judges read.
-
 ## Check the evaluator first
 
 ```sh
@@ -63,11 +45,11 @@ pnpm --silent eval:mutations "$RUN" > "$OUT/controls.jsonl"
 
 This changes copies in memory. Inspect detected faults, misses and unchanged neutral edits. The command exits with status 1 if no fault could be tried, an injected fault escaped detection or a neutral edit changed the checks. A failure that was already present and a situation that never arose are both excluded from the detection count. Use [the calibration guide](interaction-calibration.md#reproduce-the-controls) for optional public-data checks. The ordinary audit works offline.
 
-[Corpus Ameresco and CHiME-6](interaction-calibration.md#calibration-design) supply conversation timing. [CASAS and ARAS](interaction-calibration.md#calibration-design) help check activity intervals. [EPIC-KITCHENS](interaction-validation.md#several-pickups-in-one-second) helps test handling measurements. None measures how this particular family should sound or how much they ought to talk. The previously inspected recordings are development evidence for any new method.
+[Corpus Ameresco and CHiME-6](interaction-calibration.md#calibration-design) supply conversation timing. [CASAS and ARAS](interaction-calibration.md#calibration-design) help check activity intervals. [EPIC-KITCHENS](interaction-calibration.md#several-pickups-in-one-second) helps test handling measurements. None measures how this particular family should sound or how much they ought to talk. The previously inspected recordings are development evidence for any new method.
 
 ## Compare a change
 
-Write down the intended change, what would count against it, the scenes, sample count, times, seeds, model, comparison rules and review order **before** reading a candidate. Keep the first complete runs, failures and unavailable opportunities. See the [scene export](interaction-validation.md#recreating-the-inputs) and [live command](interaction-calibration.md#running-a-live-comparison). Use the same exported folder for both revisions. A seed cannot fix the model's words.
+Write down the intended change, what would count against it, the scenes, sample count, times, seeds, model, comparison rules and review order **before** reading a candidate. Keep the first complete runs, failures and unavailable opportunities. See the [live command](interaction-calibration.md#running-a-live-comparison). Use the same exported folder for both revisions. A seed cannot fix the model's words.
 
 With `BASE` and `NEXT` set to two sealed recordings, keep the original assessment alongside a new assessment of **both** recordings. Store the source versions and retain the recorded manifests. Inspect the integrity results. The matched check compares the recorded scene, settings, clock, model and seed. Legacy recordings without those fields cannot verify a match.
 
@@ -86,7 +68,7 @@ Give one new reader each of `activity/first`, `activity/second`, `speech/first` 
 
 > Read A then B as observations only. Which feels more like everyday interaction? Track quiet stretches, the work in progress, who could know what, and whether later behavior makes sense. In a speech-only record, starts establish neither hearing nor completed actions. Cite a short exact excerpt at a precise time in each file. Give the strongest objection to your preference and one thing the measurement might miss. Separate a contradiction from missing evidence. Choose A, B, tie or unclear.
 
-To check a disputed interpretation, generate an additional complete panel with `--decision-inputs` on the `eval:blind` command. Keep it separate from the original two readings. Use fresh readers. This view inserts the first verified appearance of a spoken line for each listener in log order, including events within a second. It requires a timed receipt and the corresponding words in the recorded decision. It prints neither private inputs nor a second copy of the speech. If no marker appears, reserve judgment. An appearance can be earlier than the last decision, and a person might respond to a different remark. See the [reader check](interaction-holdout.md#direct-reading-check).
+To check a disputed interpretation, generate an additional complete panel with `--decision-inputs` on the `eval:blind` command. Keep it separate from the original two readings. Use fresh readers. This view inserts the first verified appearance of a spoken line for each listener in log order, including events within a second. It requires a timed receipt and the corresponding words in the recorded decision. It prints neither private inputs nor a second copy of the speech. If no marker appears, reserve judgment. An appearance can be earlier than the last decision, and a person might respond to a different remark.
 
 For each view, put the two independent responses into a JSON object with `first` and `second` keys. An illustrative response for **one** reader follows. Replace excerpts with actual words inside speech quotes or action text. Include a reason. Use `unclear` with empty arrays when evidence is insufficient.
 
@@ -113,19 +95,14 @@ The [ballot reader](../packages/noopolis/scripts/panel-ballots.ts) checks the tw
 pnpm --silent eval:groceries "$BASE" "$NEXT" --before-checkout --as-received --out "$OUT/requests"
 ```
 
-Give `first.txt` and `second.txt` to different readers. Keep the key private. Ask each for one letter per specified item in ascending case ID order. Use R for asking or agreeing to have the other person obtain it, D for declining, O for another meaning and U for unclear. The [received view](interaction-audit.md#what-the-requester-could-have-heard) limits context to words available to the speaker when they chose the line or began the draft. Leaving out `--as-received` gives the prior observer view. To score, supply both strings as `--first` and `--second` with `pnpm --silent eval:groceries --score "$OUT/requests.key.json"`.
+Give `first.txt` and `second.txt` to different readers. Keep the key private. Ask each for one letter per specified item in ascending case ID order. Use R for asking or agreeing to have the other person obtain it, D for declining, O for another meaning and U for unclear. The received view limits context to words available to the speaker when they chose the line or began the draft. Leaving out `--as-received` gives the prior observer view. To score, supply both strings as `--first` and `--second` with `pnpm --silent eval:groceries --score "$OUT/requests.key.json"`.
 
-## What to keep from these trials
+## Read more
 
-- [Original comparisons](interaction-results.md) and [early trials](interaction-trials.md) show what the old score missed.
-- [Validation](interaction-validation.md) and [follow-up](interaction-followup.md) describe tests of observers, hearing, speech pace and physical actions.
-- [Repeated scenes](interaction-repeats.md#what-repeated) compare the same breakfast and grocery settings twice. The grocery preference repeated. The breakfast preference reversed.
-- [Local model study](interaction-local.md) gives a reproducible export, structured action settings, a six-minute inspection and checks suggested by blind readers.
-- [Later local comparisons](interaction-endpoint.md) separate the effects of activity and speech in blind review and track repeated wording across rooms.
-- [Ten-minute comparisons](interaction-holdout.md) separate the reserved scenes from development, with two local models, quiet intervals and recorded locations.
 - [People who choose for themselves](personal-choice.md) explains personal choice, how to switch it on and its limits.
-- [Checking choices](interaction-controller.md) compares named items with physical offers and tests the payment choices visible to each person.
-- [Later audits](interaction-audit.md) cover device custody, text drafts, handoffs, memory and parallel household activity. A preferred performance can still contain impossible actions.
+- [Replay a recording](interaction-replay.md) repeats a run exactly, tests one decision and finds the first difference between two runs.
+- [Checking the evaluator](interaction-calibration.md) gives the public reference data, the controls, every field of the audit and all other commands.
+- [Who decides where a resident goes](interaction-controller.md) explains travel, companions, doors and what the view shows.
 
 Keep hard contradictions visible. Keep plausible oddities in the review queue. Add a failing example and an innocent counterexample for every new instrument, then test it on an unseen recording before making a broader claim.
 

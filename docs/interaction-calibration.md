@@ -25,7 +25,7 @@ Use `--skip-activity` when only timing is needed. The reserved set is for a fixe
 1. [Corpus Ameresco](https://corpusameresco.org/proyecto) provides colloquial Spanish conversation. Credit to Claudia Borzi for Buenos Aires and the Corpus Ameresco project coordinated by Marta Albelda and Maria Estellés. The adapter uses the published speaker-labelled interventions on the [conversation pages](https://corpusameresco.org/conversaciones), including nonlexical vocalizations. A recording is one channel. Development used the first ten IDs. Five more were reserved.
 2. [CHiME-6](https://www.chimechallenge.org/datasets/chime6) provides English dinner parties. Credit to [Barker et al.](https://doi.org/10.21437/Interspeech.2018-1768) and [Watanabe et al.](https://www.chimechallenge.org/challenges/chime6/overview), CC BY 4.0. The adapter retains speaker, time and room after excluding segments without lexical content outside bracketed tags. Development used S02 and S09. The reserved set used S01 and S21.
 3. [CASAS Aruba](https://zenodo.org/records/17180309) provides activity boundaries and motion sensors. Credit to Diane Cook (2025), CC BY 4.0, and [Cook, Crandall, Thomas and Krishnan](https://doi.org/10.1109/MC.2012.328). The adapter extracts durations for synthetic task controls.
-4. [ARAS](https://eudl.eu/doi/10.4108/icst.pervasivehealth.2013.252120) provides paired activity labels in two homes. Credit to Alemdar et al. The [meal controls](interaction-trials.md#additional-control-for-eating-together) check interval arithmetic, censoring at midnight and missing observations.
+4. [ARAS](https://eudl.eu/doi/10.4108/icst.pervasivehealth.2013.252120) provides paired activity labels in two homes. Credit to Alemdar et al. The [meal controls](../packages/model/scripts/interaction-controls/meals.ts) check interval arithmetic, censoring at midnight and missing observations.
 
 The [adapter](../packages/model/scripts/interaction-controls/sources.ts) specifies all recording IDs. The split is by recording. Individual speaker or household independence has not been established. Neither a dinner party nor a Spanish group conversation exactly matches the English-speaking simulated households.
 
@@ -55,23 +55,6 @@ Of 1,606 paired meal-preparation windows, 289 lasted at least 720 seconds. The [
 
 All 170 cases matched each expected result for six conditions. A completed task covers its observed interval. An interrupted task covers only the interval before interruption. Continuous body frames support depiction while the end remains censored. A declaration alone, an empty trace and repeated internal wakes plus waits leave the unobserved interval intact. A displayed activity is evidence of a simulation state, never proof of real physical progress.
 
-The original V12.1 pack on `75cf9f59c` accepted all 12 uniformly delayed recordings but only seven originals. It also classified all 170 long timed tasks as idle and all 170 empty traces with repeated internal wakes as active. Keep these counterexamples when changing the evaluator.
-
-## Second pass after blind review
-
-The additional checks reuse the same reserved recordings. Treat them as exploratory because we had already seen the initial results. The aggregate development reference did not change.
-
-For each observation grid, `discrete.matchedFirst12` compares the same original 12 minutes of utterances, retaining all of them after applying the transformation. `matchedFull` does the same for entire sessions. Wins count original timing closer to the other development recordings of that corpus across five changes per session.
-
-| Grid | Development full | Development matched 12 min | Reserved full | Reserved matched 12 min |
-|---|---:|---:|---:|---:|
-| 1 s | 60/60 | 59/60 | 35/35 | 35/35 |
-| 5 s | 59/60 | 57/60 | 35/35 | 35/35 |
-
-One development clip missed fourfold compression at both resolutions. The five-second grid also missed the 750 ms pause in two clips, one of which it missed at full length. These paired counts share source material and are not independent test cases.
-
-The English CHiME-6 development sessions allow a separate check conditioned on the earlier line's word count. For segments of at least eight words, S02 and S09 had median annotated rates of 3.06 and 3.47 words/s, with 95th percentiles of 4.68 and 5.13. On the one-second grid their median switch onsets were 1, 1, 2 and 3 seconds after segments of 1–3, 4–7, 8–15 and 16+ words respectively. Concurrent conversations, backchannels and different segmentation conventions are common. Dividing a word count by time to the next speaker does not measure articulation. No phrase or audio samples are stored.
-
 ### Can quick starts mean natural overlap?
 
 Use `discrete[].startTimeControl` on the four English sessions with room and end annotations. This is an exploratory reuse of both timing splits. Fix the set of adjacent changes of speaker in the same room no more than 30 seconds apart **before** rounding. There are 13,803 such changes, 9,163 with overlapping annotations. At full precision, 6,566 would require over 240 words per minute for the first segment to finish before the next start. The figures below use the same events with both starts rounded down.
@@ -83,11 +66,9 @@ Use `discrete[].startTimeControl` on the four English sessions with room and end
 
 Only time annotations establish overlap in this control. Different speakers can be conducting concurrent conversations. The human recordings have no equivalent of a verified prompt or an explicit in-world addressee. For the closest descriptive comparison use all same-room speaker changes in the simulated trace within 30 seconds, including ties. Do not equate the human counts with mutual direct addresses or interpret the flag as a speech error. A simulation that always waits for a complete sentence can avoid these flags by construction and miss everyday acknowledgments and interruptions. One reliable check is causal. A person's decision must not contain words that are still in the future.
 
-### Five starts in six seconds
+### Dense passages
 
-In a simulated kitchen all four reviewers noticed the exchange at 07:34:00–06. We had checked fast reciprocal pairs. The third person entering a conversation revealed a gap in that check. Use `pnpm --silent eval:rhythm --reserved` to reproduce the [additional control](../packages/model/scripts/interaction-controls/rhythm.ts). The recordings had already been used to check other timing measures. This is an exploratory test.
-
-Consider every five consecutive starts in a channel, including repeated speakers, with at least two speakers and no step over 30 seconds. At a one-second resolution, round down each start. Count windows spanning at most six seconds and windows where all four successive intervals are equal and positive. Show links on the timeline. On a coarser clock mark this diagnostic unavailable. Windows can share four of their five lines. Counts are strongly dependent and favor talkative periods.
+Run `pnpm --silent eval:rhythm --reserved` for this [control](../packages/model/scripts/interaction-controls/rhythm.ts). Consider every five consecutive starts in a channel, including repeated speakers, with at least two speakers and no step over 30 seconds. At a one-second resolution, round down each start. Count windows spanning at most six seconds and windows where all four successive intervals are equal and positive. Show links on the timeline. On a coarser clock mark this diagnostic unavailable. Windows can share four of their five lines. Counts are strongly dependent and favor talkative periods.
 
 | Source | Sessions | Eligible | Within six seconds on grid | Of those, overlapping original annotations | Within six seconds at original precision | Four equal intervals on grid |
 |---|---:|---:|---:|---:|---:|---:|
@@ -109,6 +90,15 @@ Run `pnpm --silent eval:wording --reserved`. In the four located CHiME-6 dinner 
 
 For each eligible first segment, try the next other speaker in the room within the time limit. Skip matches. Copy the first segment into the second slot, leaving speaker, room and time intact. Test each pair by itself. Moving the copy to four seconds later, another room or the same speaker suppressed every alert. This checks implementation. A shared joke or a family speaking in unison can be genuine. The threshold came from one simulated incident. These observations cannot estimate a population rate or classify intent.
 
+### How quickly one person speaks twice
+
+Run `pnpm --silent eval:pace --reserved`. Use the 20 English [CHiME-6 dinner sessions](#calibration-design) already used for timing and turn length, keeping speakers within sessions. Count word-bearing, positive-duration segments followed by another start by that speaker. The next start can be a continuation, regardless of who else spoke. Count each segment separately. Compare original millisecond times to flooring both starts on a one-second grid, repeating with a half-second shift.
+
+| Set | Five-word segments | Next start within 1 s | On grid | Shifted grid | Median segment length |
+|---|---:|---:|---:|---:|---:|
+| Development | 3,403 | 19 | 179 | 197 | 1.53 s |
+| Check | 3,956 | 40 | 328 | 341 | 1.43 s |
+
 ## How much people say at once
 
 The [length control](../packages/model/scripts/interaction-controls/turns.ts) uses 16 additional CHiME-6 parties, separate from the four timing sessions. They lack location labels. They can help evaluate how much someone says in a single contribution. They cannot establish a same-room response time.
@@ -124,76 +114,20 @@ For the second reading, floor start times to a one-second grid. Join consecutive
 
 For both readings, each of the eight development and eight reserved originals was closer to the reference than either extreme alteration. One alteration imposed a minimum of eight words per segment and one capped every segment at three words. These deliberately large distortions test sensitivity at the extremes. A closer distribution can still describe banal, nonsensical or badly timed talk. A household with an errand to complete may differ from a dinner party. Do not enforce a word limit, give a credit for brevity or turn distance into a realism score.
 
-## Stress-testing a reviewer
+## Several pickups in one second
 
-```sh
-pnpm --silent eval:reuse --reserved > /tmp/reuse.json
-pnpm --silent eval:replies RUN_A RUN_B --out /tmp/choices
-pnpm --silent eval:replies --score /tmp/choices --first "$VOTES1" --second "$VOTES2"
-```
+`pnpm --silent eval:handling --reserved` is an optional local research control. It uses Python 3's CSV reader, Node and curl to read the published training and validation [EPIC-KITCHENS-100 annotations](https://github.com/epic-kitchens/epic-kitchens-100-annotations/tree/ea8b40457a400c3fffa1c7f406ef3dc169cc2522) by [Damen et al.](https://doi.org/10.1007/s11263-021-01531-2) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Only numerical summaries are emitted. The simulator does not depend on the dataset. No videos or transcripts are redistributed.
 
-The [matching procedure](../packages/model/src/measure/reply-pairs.ts) compares two exchanges at least 30 seconds apart from a single recording. Both have the same ordered pair of voices, channel, word count in the second line and presence or absence of question punctuation in that line. They must be adjacent speaker changes within 30 seconds. No utterance serves twice. Pairing is chronological. These are selective examples, especially in short simulations. A speaker change alone does not establish an answer.
+Take classes 0 and 1 (take and put), the noun category and the endpoints of each positive-length segment. Group separately per recording. We first looked at the official validation recordings and the remainder of training with no shared participants. That left only two people in the latter group. The two official sets share thirty people. For the following exploratory check keep all videos of each participant together and split by odd and even participant ID. Those sets have 18 and 16 participants and 257 and 363 recordings respectively. These are descriptive results after looking at the data.
 
-The local `eval:reuse` control uses the same CHiME-6 sessions and splits as the timing and turn-length controls. It keeps the text in memory. Ten sessions have been designated for checking, but the recordings had already been used for other diagnostic methods. The four located dinners use each room as a channel. The other sixteen use one channel per recording. Speakers at the same timestamp retain annotation order. In each direction of a swap, count distinct case-insensitive words of at least three characters shared with the previous line. Compare the original to both the other utterance and an equal-length repetition of the preceding words. Within each session, the original beat the other utterance more often than it lost. Ties dominated.
+| Group | Segments | Median take / put duration | Seconds with 1 end | 2 | 3 | 4 | 5+ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Odd | 11,840 | 1.30 / 1.27 s | 11,035 | 386 | 11 | 0 | 0 |
+| Even | 18,879 | 1.24 / 1.27 s | 17,323 | 744 | 20 | 2 | 0 |
 
-| Session group | Matched pairs | Original higher | Other higher | Tied | Echo beat original |
-|---|---:|---:|---:|---:|---:|
-| By room, development | 1,115 | 392 | 170 | 1,668 | 1,690 |
-| By room, check | 1,772 | 673 | 249 | 2,622 | 2,705 |
-| Pooled, development | 6,530 | 2,395 | 918 | 9,747 | 10,712 |
-| Pooled, check | 6,757 | 2,449 | 877 | 10,188 | 11,049 |
+Floor each segment end to a second. Overlapping actions are allowed. Counting starts instead leaves three seconds with four starts. Moving the grid by half a second gives three bins with four ends and two with four starts. None of the four readings shows five. The same noun category can refer to different objects. A video annotation, a whole grocery bag and an individual inventory transfer have different units. This does not justify a limit of one tool per turn.
 
-Each pair gives two dependent comparisons. Echo wins use the same denominator as the three preference columns combined. Repeating a question often maximizes shared words. No lexical overlap metric contributes to a grade.
-
-The [review command](../packages/noopolis/scripts/interaction-replies.ts) works exclusively on simulated recordings and requires the second speaker to have heard the first clearly, received the actual quotation in the decision behind their reply and addressed the speaker in return. It draws one direction per pair, randomizes the order and reverses A/B for the second reviewer. Keep the key private. Give each reviewer only their own file, independently. Use `context-first.txt` and `context-second.txt` for a contextual check. The extra history is limited to five prior lines in two minutes that the respondent spoke or heard clearly in the room. History stops before another choice. Have different reviewers use `first.txt` and `second.txt` to check sensitivity to context. Each vote is A, B, T (both), N (neither) or U (insufficient context).
-
-The earlier results below used eventual clear hearing. A later check on 26 recordings found 1,113 such candidate exchanges. Of these, 1,008 also had a verified quotation on the reply turn. There were 64 and 58 matched pairs respectively. All 30 examples used in the earlier 22-, one- and seven-pair panels still qualified, verified by run, room and timestamps on both alternatives. The context now excludes other people's words only presented after the response. A reply that lacks this evidence can still be a sensible continuation of an earlier interaction.
-
-For five further recordings (three table trials and the V25/V26 shopping pair), there were 144 eventual-hearing candidates, 124 with verified prompt access and seven disjoint probes. All four fresh model reviewers selected the original in all seven cases with order reversed within each view. Two judges saw recent conversation and two saw physical context as well. All four singled out the choice about where to hold the cardboard. There was no measured benefit of physical context in this small set. Matching short next lines tests local fit and does not establish longer behavioral continuity.
-
-On 12 development runs, 527 eligible exchanges yielded 22 disjoint probes. Two blind model reviewers given the immediately preceding line chose the recorded reply in 18 cases, the alternative in one, both in two and neither in one. Two fresh reviewers given the available history chose 20 originals and two ties. Only 13 probes had additional history. Both orders agreed within each condition. One apparent error was resolved by an earlier proposal to ask Diego for help. This small diagnostic shares a model family across reviewers. It cannot establish human preference, and a recording can itself contain the worse reply.
-
-### What a respondent had just done
-
-The same choices and order appear in `physical-first.txt` and `physical-second.txt`. Give these to two more fresh reviewers. The [filter](../packages/noopolis/scripts/reply-physical.ts) adds at most five actions of the responding speaker in the preceding two minutes. It excludes the prompt tick and everything after it, as well as private notes, speech, messages and other people’s actions. A closed door is visible. The name behind it is withheld. A person might still know who went in for other reasons.
-
-- **Development set.** With prior actions, the reviewers chose 20 and 19 originals out of the same 22. All remaining votes were ties. They agreed on 21. The additional facts can make either answer plausible.
-- **Four Gemini clips.** Of 134 eligible exchanges, seven yielded disjoint probes. With just the available dialogue history, both reviewers preferred six recorded replies and one swap. With action history, both fresh reviewers preferred all seven recorded replies.
-- **Example.** At 07:28:44 Lucía asked Alma to wash her hands. In the dialogue-only comparison both reviewers preferred “I already did!” from 07:31:08. Adding the earlier closed bathroom door helped both other reviewers recognize “Dad’s in there.” at 07:28:49 as plausible. The extra information did not establish who occupied the bathroom.
-
-This is a check on context sensitivity. Each pair of judges saw the same probes, most exchanges had no comparable alternative, and the reviewers share a model family. The choice that actually occurred can still be a weak reply.
-
-### Finding requests without relying on punctuation
-
-The [request control](../packages/model/scripts/interaction-controls/requests.ts) reuses the two timing and eight length sessions per split from CHiME-6. The development side had 41,245 segments and the check side 46,367. An English request prefix occurred 39 and 41 times, including 10 and seven without a question mark. The old screen found one and five named-item requests. The revised screen retained all of those and found six and 12 total. In the check data these comprised six questions, one imperative, two first-person requests and three fragments. Replacing every question mark with a period preserved the detected form and item in both splits.
-
-These counts are sparse. The transcript alone does not label a request, its intended recipient, an agreement or a real handoff. Use the matches for review. In the V19 errand a request for a bag at 09:28:58 got a positive reply at 09:29:03 and a correction at 09:32:54. The reviewer needs the whole sequence to interpret the missing handoff.
-
-### Check the judges on timing and ties
-
-```sh
-pnpm --silent eval:blind RUN --timing-probe --out /tmp/pacing-check
-```
-
-Use one source recording per timing check. This creates two speech-only folders with opposite A/B order and a key outside them. The altered copy keeps every word, speaker, channel, minute, order and first and last start of each clock minute. For each interior start, divide the elapsed ticks since the first by three and round down. The time saved before the last start becomes a longer pause. This induces both rushed speech and long gaps. A recording without an interior timestamp to move has no opportunity. This control changes only the reviewer files. It never writes a modified recording. Include the same optional `--scene` information for both versions.
-
-Ask fresh judges to identify the more plausible interaction or call a tie without revealing the intervention. Compare the evidence they cite with the actual start times. Ask for a counterexample. Check for false preferences separately by comparing two recordings with identical behavior that differ only in reporting detail.
-
-On the V20 errand, 65 of 94 starts moved. In 35 of the original 49 mutual exchanges, finishing the first line before the second started would require over 240 words per minute after the change. No original exchange exceeded that rate. Holding the original exchange list fixed matters. Three intervals grew beyond the ordinary 30-second filter. Both judges favored the recorded version in opposite orders. Both cited responses to a detail introduced late in the preceding line. A separate pair of judges received matched scripted replays differing only in the room detail on the cashier's opening observation. Both called a tie and pointed out the same repetitive, misdirected invitations. These are four model judgments on two controls. A successful control is not a test of how well the judges agree with human observers.
-
-## Running a live comparison
-
-Use the same model, scene, seed, duration, tick size and deliberation settings in each pair. Record independent repeats because a seed controls the environment but cannot force identical model completions.
-
-```sh
-node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts run society/scene-covid-couple \
-  --endpoint "$URL" --model "$MODEL" --out "$RUN" --seed almagro-example \
-  --start-minute 560 --ticks 1080 --sim-seconds-per-tick 1 --beat-ticks 1 \
-  --llm-agents all --mind-preset deep --psyche jungian --deliberation adaptive \
-  --provider-wait-sec 7200
-```
-
-The last option allows up to 7,200 seconds of extended wall-clock pauses requested by a provider through `Retry-After` on HTTP 429 or 503. Overlapping pauses share the budget. The simulated clock stays fixed. The default only permits short transient retries. A persistent error, or a pause exceeding the budget, fails the run and leaves no sealed recording. Keep failed attempts in the experiment log. Deliberate model latency via `--sim-latency-ms` is a different experiment that advances the world before actions land.
+`audit.transfers.handling` groups actual takes and deposits by actor and second, recording the simulation's observation interval separately. A pile of bills counts once. Offers, rejected attempts, tool results and shop picks are excluded. Two named surfaces in the same room need not be far apart. Same-labelled items are distinguished from the same tracked object. The timeline links each group.
 
 ## Testing a change against a recording
 
@@ -210,8 +144,6 @@ The evaluator, timeline and review commands read the same two observation stream
 
 The mutation command works on independent copies of normalized recordings. It reports a hit only when a previously passing check fails for the intended reason. No opportunity and pre-existing failures are separate from misses. The alterations cover dropped statements and questions, mismatched prompt text, early access to speech or a text, a missing or embellished decision, a failed turn before prompt creation, lost task boundaries, sleep during a task, absent travel, a freeze after partial progress, a wrong destination or arrival, a missing, inflated or duplicate charge, substituted goods, a stock quantity mismatch and inconsistent transfers. A missing evidence check must make the recording incomplete. A consistency check must fail the intended gate.
 
-At `47acef665` the [mutation suite](../packages/noopolis/scripts/interaction-mutations.ts) tried 30 faults and six equivalent edits on 18 development recordings. All 338 applicable faults changed the intended check. Of the other 202 cases, 106 lacked a clean starting check and 96 lacked an opportunity. All 66 applicable neutral edits preserved results. No clean live comparison yet exercised a wrong text sender, changed basket recipient, changed recipient on both halves of a delivery, removed tool or moved opening tool. New controls need data that actually exercise them. This test estimates sensitivity to these specific edits only.
-
 Use `--matched` for a comparison across simulator revisions. The paired runs must agree on the loaded project (including effective body assignments), start, tick and beat settings, history depth, simulated latency, council mode, mind options, seed and model label. The comparison hashes use sorted object keys. They omit the endpoint, authorization, retry budget and wall-clock metadata. The provider behind a label may still change. For a deliberate configuration experiment or a recording without those hashes, omit `--matched` and report the differences or unknowns. The window, project ID and opening account roster must still match.
 
 With `--counterbalance`, send one reviewer only `first/` and a different reviewer only `second/`. Both pairs contain exactly the same text with A and B reversed. This makes a preference for the same position visible. A split vote remains a split vote. Repeat in a separate directory with `--speech-only` and fresh reviewers to see how much the verdict depends on visible actions or the quality of listener records. A speech-only reviewer can comment on cadence and conversational continuity but cannot tell whether a message arrived or a promise was fulfilled.
@@ -221,6 +153,20 @@ For a single-performance check run `pnpm --silent eval:blind RUN [RUN ...] --ind
 Reviewers get only the randomized observer files. Keep the adjacent answer key hidden until they submit their preference, confidence, examples and objections. Compare the same people, starting clock, tick length and observation window. Ask reviewers to distinguish an action from an attempt, and to identify each interrupted activity and whether it resumed. Check the full timeline, including quiet stretches, before revealing any scores. For a questionable claim, separate the assumption in the question, the event each person could know, and whether anyone corrected the assumption. A silence in a transcript may include a walk to another room. Check the bodies after the initial independent reading.
 
 The optional `--scene` argument to `eval` or `eval:blind` supplies household membership, environmental signs and tentative trip times from a matching design. Use the design that generated the recording. For new recordings the reader checks the visible background against its recorded hash. Older recordings permit an ID check only. Verify their revision separately. The scene does not prove anyone read a sign or carried out a plan. A planned visit after the recording ends is unresolved. An automatic judge receives this background along with the rubric slice when both options are used.
+
+## Running a live comparison
+
+Use the same model, scene, seed, duration, tick size and deliberation settings in each pair. Record independent repeats because a seed controls the environment but cannot force identical model completions.
+
+```sh
+node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts run society/scene-covid-couple \
+  --endpoint "$URL" --model "$MODEL" --out "$RUN" --seed almagro-example \
+  --start-minute 560 --ticks 1080 --sim-seconds-per-tick 1 --beat-ticks 1 \
+  --llm-agents all --mind-preset deep --psyche jungian --deliberation adaptive \
+  --provider-wait-sec 7200
+```
+
+The last option allows up to 7,200 seconds of extended wall-clock pauses requested by a provider through `Retry-After` on HTTP 429 or 503. Overlapping pauses share the budget. The simulated clock stays fixed. The default only permits short transient retries. A persistent error, or a pause exceeding the budget, fails the run and leaves no sealed recording. Keep failed attempts in the experiment log. Deliberate model latency via `--sim-latency-ms` is a different experiment that advances the world before actions land.
 
 ## Following the people
 
@@ -270,12 +216,6 @@ The shipped packs set `requireInteraction: true`. Missing decision evidence, lac
 
 Run the [offline regression tests](../packages/model/src/measure/behavior-audit.test.ts) for changes that affect time, evidence or censoring. Do not optimize the simulator to match the number of spoken lines or tool calls in these recordings.
 
-## When two people pass each other indoors
-
-One tick can contain two decisions followed by two changes of room. Both people can act on a view from before either move. Settled body frames cannot recover which move happened first. The [crossing check](../packages/model/src/measure/room-crossings.ts) requires uninterrupted adjacent frames for each actor, two awake indoor moves at the same location, exactly one matching spot event per person and the order of those events. A swap across the same boundary counts once. Arrivals from outside and moves to the doorstep are outside this measure. A crossing on a coarse tick need not have been simultaneous.
-
-The order distinguishes a room that briefly held both people from an arrival after the exit. With the new instrumentation, the entry record names who could see that move and a later prompt can carry a matching note. The audit shows whether both decision prompts predated the moves, whether the entrant crossed the observer's line of sight and whether both the entry ID and wording occurred at the observer's next decision. There is no requirement to react. An older trace does not establish whether the event was seen. The simulator retains up to four such sightings for one turn, at most two minutes, for an awake observer still at that home who no longer sees the entrant. These bounds are modeling choices.
-
 ### Household presence
 
 `eval` and `eval:timeline` accept `--scene` for the original project. With a matching review background, the [household check](../packages/model/src/measure/household-presence.ts) uses explicit child roles and household membership. A sibling counts as another resident. Each observed interval for that child is one of the following.
@@ -287,102 +227,29 @@ The order distinguishes a room that briefly held both people from an arrival aft
 
 A visitor could be absent from the cast. A position at the entrance can be represented in a living room. The measure says who was recorded in the unit, without assigning responsibility or deciding whether a child was supervised. It has no effect on the consistency score. Omit `--scene` for a run without a matching background.
 
-## When wording returns
+## Other commands
 
-Two reviewers noticed a child asking for a particular kind of tape. A shopper used those same words 18 minutes later in another place. The new check marks such paths for review. It never assigns credit for remembering something.
+These take finished recordings and make sheets for blind readers. Give each reader one file and keep the key apart.
 
-- Count the first appearance in the clip of each adjacent pair of different words with at least four letters each. Normalize Unicode and case. Keep common expressions. Punctuation, hyphens, numbers and intervening words break a pair.
-- Require a known speaker, a direct addressee, an unambiguous line ID and those words in that listener’s verified prompt once they could hear them. Masked words do not count. For the opportunity count, the listener must then address a third person between 30 and 1,800 seconds after the original utterance began.
-- For the first qualifying reuse of each pair, the timeline links both minutes. Report separately whether the third person received those words. The first observed use need not be original. Earlier messages, a shared object, a prior plan or a common phrase could all explain a match.
+| Command | What the readers judge |
+| --- | --- |
+| `eval:replies` | The recorded reply against another reply from the same recording |
+| `eval:texts` | Whether a text message fits the remark that came before it |
+| `eval:overheard` | What a third person says after hearing others |
+| `eval:audience` | Whether an attempt to speak was plausible, with and without the hearing record |
+| `eval:history` | Which earlier talk fits a remark, and then the reply to it |
+| `eval:length` | A reply before and after the next speaker's line is shown |
+| `eval:groceries` | Who was asked to get an item |
 
-### How often do two different dinners share a phrase?
+These count timing, words or activities in the public datasets. They print totals only.
 
-These are exploratory results on the same 20 [CHiME-6](https://www.chimechallenge.org/datasets/chime6) dinners used earlier. The transcripts lack addressee and prompt evidence. For every first use in a dinner, count **other speakers’** utterances starting 30–1,800 seconds later, at whole-second resolution. Search that many consecutive utterances in the next dinner in the same group, wrapping around at its end when choosing the next session. Start at the same fraction of the recording by utterance index, shifted earlier if necessary to fit the whole window. Speakers differ across each pair of dinners. Search all rooms. The comparison matches the number of utterances, with no alignment by word count, topic, room or elapsed time.
+| Command | What it counts |
+| --- | --- |
+| `eval:controls`, `eval:details` | Gaps and overlaps between speakers |
+| `eval:turns`, `eval:pace`, `eval:rhythm` | Words per turn, one person's next start, dense passages |
+| `eval:wording`, `eval:reuse`, `eval:middle` | Shared words, echoes, another voice between two turns |
+| `eval:requests`, `eval:plans`, `eval:exchanges` | Requests, plans, chains of proposals |
+| `eval:access`, `eval:speech-places`, `eval:question-access` | When the last word of a line could be shown, and who was near |
+| `eval:meals`, `eval:handling` | Meal lengths, items taken and put down in one second |
 
-Of 57,902 first uses, 141 had no eligible later utterance. All remaining windows fit. A different person in the same dinner reused the words in 2,759 of 57,761 windows (4.8%). A different dinner matched 1,774 times (3.1%). Both matched in 443 cases. The same-dinner count was higher in 19 of 20 recordings. Related phrases share windows and people, so these counts are dependent.
-
-| Pair observed in any of eight other recordings | Eligible | Same dinner | Different dinner |
-|---|---:|---:|---:|
-| Yes | 18,863 | 2,025 | 1,605 |
-| No | 38,898 | 734 | 169 |
-
-The eight reference recordings exclude both dinners being compared, within the same development or check split. This follow-up was selected after seeing the aggregate result. The gap for common expressions is small. Even a locally uncommon expression can recur in a different dinner. The simulation has far fewer conversational opportunities and a stricter evidence rule. The percentages are unsuitable targets for it.
-
-## What the skeptical reviewers changed
-
-- **Same-second receipt order.** A decision just before the arrival of a line on the same tick is too early to test for omission. A subsequent prompt can be the first opportunity. When the receipt itself was in the last frame, report the cutoff separately.
-- **Unlisted speech.** A test prompt contained an exact quotation before its receipt, omitted the ID and presented the line correctly later. The check now looks for the first use of attributed wording in a standalone speech cue, including a leading `New:` or `Earlier,`. This is deliberately narrow. Prior uses, cues embedded in prose, paraphrases, absent attribution and legacy prompts without ID lists can be inconclusive. None of the 26 recordings triggered this check.
-- **Expired direct offers.** A room or spot change by either party cancels an offer even if they return. The third clock-minute change also ends it. The test preserves ordering within a tick and distinguishes a deposit, which can remain after someone leaves.
-- **Home surfaces.** A normal grocery or money deposit needs physical access too. Use the recorded home area or an identified household item for context. A counter in a shop need not be a kitchen. Ignore a settled position when a later movement on that tick could explain the difference.
-- **Picking up one's own bag.** The receipt remains a pickup, but the cost calculation follows the purchase through the buyer's own retrieval to the first handoff to someone else. If incurred costs or payment cannot be verified, amounts remain unknown.
-
-The extended suite applied 36 types of fault and six types of neutral edit to 26 prior recordings. Of 936 fault combinations, 199 lacked a clean comparison, 188 lacked an opportunity and 549 changed the intended gate. All 100 applicable neutral edits preserved readings. These are replay checks on known failure modes. The tests are correlated across recordings and supply no estimate of detection on unseen defects.
-
-### Locating the conflict
-
-The **Minutes with body conflicts** view counts each affected minute once across the cast. It excludes minutes with incomplete frame coverage from both counts. A recorded fraction of the last minute counts as one interval if all expected frames are present. This measures how concentrated the issues were, not their severity. In the original 22-minute shop recording the seven issues fall in two minutes. Choose that recording, use **Next body conflict** and select an explanation to see events at that second. Warnings in incomplete minutes are still available for inspection.
-
-Observer replays now show the recorded offer, deposit or pickup at event time even when a separate tool acknowledgement is missing. A corresponding successful acknowledgement is suppressed when identified by sequence. Refusals remain visible. Ballots collected before this change (including panel 21) used tool acknowledgements for these events. Rebuild both sides of any comparison with the same replay code.
-
-## When one proposal follows another
-
-The [six-minute review](interaction-replay.md#temperature-over-six-continuous-minutes) motivated a check on recurrent structure even as the words change. In each observed channel, take adjacent triples where both changes of speaker occur within 30 seconds. Count those with a [future or suggestion form](../packages/model/src/measure/future-sequences.ts) on every line. Examples include “I’ll”, “we can” and “let’s”. A run of four turns contributes two overlapping triples. The total is a description of the sample. Days, people, windows and runs are dependent.
-
-Run `pnpm --silent eval:exchanges --reserved`. In addition to the original contributions, join nearby fragments by speaker as in the [length control](#how-much-people-say-at-once). Compare the first 63 simulation recordings separately. They used a mix of earlier builds, protocols and lengths. The Qwen and Llama comparisons used the same 13-person scene and two reserved seeds. These are morning errands and family conversations. No dinner is a matched control for that activity.
-
-| Sample | Future forms / lines | Triples / eligible | After joining / eligible | Longest run before joining |
-| --- | ---: | ---: | ---: | ---: |
-| Four CHiME-6 dinners with room labels | 431 / 16,602 | 4 / 11,627 | 8 / 13,579 | 3 |
-| Sixteen additional dinners, one channel per party | 1,578 / 71,010 | 7 / 48,090 | 10 / 56,924 | 4 |
-| Earlier 63 recordings | 587 / 7,203 | 3 / 2,644 | 3 / 2,676 | 3 |
-| Twelve Qwen development runs | 755 / 979 | 231 / 436 | 252 / 467 | 27 |
-| Four Qwen reserved runs | 350 / 534 | 100 / 237 | 113 / 261 | 9 |
-| Four Llama comparison runs | 15 / 113 | 0 / 24 | 0 / 24 | 1 |
-| Qwen V82 at 0.55 | 43 / 56 | 9 / 19 | 11 / 21 | 5 |
-| Qwen V82 at 0.85 | 75 / 90 | 21 / 29 | 23 / 31 | 8 |
-
-On V73, Alma, Lucía and Diego produced 27 such lines in 62 seconds. Of these, 26 began with a conventional agreement, only eight of the 26 transitions had the full preceding words verified in the next speaker's input, and there was one physical attempt by these people during the sequence. At 0.85 the eight-turn example had five attempts and six verified transitions. The [timeline](interaction-study.md#read-consecutive-proposals) shows the distinction. The absence of a sequence does not rescue the [very quiet Llama recording](interaction-holdout.md#llama-seed-03).
-
-A second implementation walked room histories independently and matched the line, opportunity, triple, run and longest-run counts on all 85 recordings. On the dinners, the check found 59,717 of 59,717 inserted triples of different jobs. None survived changing the middle room, using a single speaker, adding a long pause or removing the middle future wording. The inserted words were invented. No transcript content is written out.
-
-### Preserve the original order within a second
-
-The length control sorted the original millisecond onsets before rounding. The wording reader previously rounded before sorting. Two lines by one person could then become neighbors even if another person spoke between them. [The source adapter](../packages/model/scripts/interaction-controls/sources.ts) now sorts both views by recorded onset and keeps annotation order at exact ties. With the same room treatment the two views agree on all 20 counts, both before and after joining. Raw contributions still have integer-second starts.
-
-For the older wording convention use `pnpm --silent eval:exchanges --reserved --annotation-ties`. It reproduced every result field on all 20 recordings before this correction. It gives 11 qualifying triples out of 59,737 instead of 11 out of 59,717 and 18 out of 70,506 after joining instead of 18 out of 70,503. The earlier two-offer control had 56,769 inserted examples. The corrected order has 56,751. The natural matches and personal offers in that control are unchanged. Earlier reports preserve the measurements made at the time. Re-run `eval:requests`, `eval:question-access`, `eval:details`, `eval:speech-places`, `eval:reuse` and `eval:wording` with `--reserved` to use original onset order.
-
-### What someone offers to fetch
-
-The [English wording check](../packages/model/src/measure/proposed-pickups.ts) is a screen for first-person retrieval offers. The *grab* column counts that verb in a narrow future construction, including idioms. The *named* column covers more verbs but requires an apparent object. Neither count is a count of promises fulfilled. The observer links item phrases to actual takes, shelf picks, ledger purchases and explicit take refusals in the next five minutes. It shows partial windows. It never substitutes an item in the speaker's opening inventory for a subsequent pickup. Multiple proposals can share the same receipt.
-
-Freeze the wording check at `f5fefc1d8`. The [reading protocol](interaction-replay.md#plans-to-fetch-something) used 40 possible retrievals and 20 other future lines in each of two samples. The first came from 12 structured development runs. The second used an older pool of 63 recordings and eight original comparisons and excluded any wording seen in the development pool after case, spacing and punctuation normalization. Two new readers saw the second sample in opposite orders. They saw no actions, model names or automatic labels.
-
-| Sample | Both yes | Both no | Disagreement | Detected yes / missed | Correct no / false hit |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Development | 38 | 21 | 1 | 38 / 0 | 21 / 0 |
-| Other recordings | 36 | 24 | 0 | 35 / 1 | 23 / 1 |
-
-One reader found *a mate* ambiguous. In the second sample *fresh air* triggered the rule and *find the butter* did not. Both readers interpreted the latter as retrieval in context. These are line judgments, not item-by-item labels. The readers share a model family. Enriching for particular future constructions favors the detector. A full pass also found fragments such as *some* and *ours* counted as objects. Read the original lines before drawing conclusions about a person.
-
-Run `pnpm --silent eval:exchanges --reserved` to reproduce these [CHiME-6](https://www.chimechallenge.org/datasets/chime6) wording counts. All prior fields reproduced on the 20 dinners. No individual human transcript, speech recording or inferred transfer is included here.
-
-| Reference | Segments | Grab | Named | Joined contributions | Grab after joining | Named after joining |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ten development dinners | 41,245 | 6 | 16 | 34,682 | 6 | 15 |
-| Ten other dinners | 46,367 | 7 | 11 | 37,636 | 7 | 12 |
-
-Eight of 20 dinners contain the grab cue. At most two lines per complete six- or ten-minute window had it, both before and after joining. There were 483 and 286 such windows respectively. For comparison, the four reserved Qwen recordings had 6, 32, 12 and 28 hits out of 534 lines combined. The four Llama recordings of those settings had none in 113 lines. Higher temperature alone did not remove the pattern in the Qwen pilot. Language, task, morning versus dinner, household count, transcription and turn segmentation all differ. Do not turn the dinner rate into a quota or treat a model without the cue as more realistic.
-
-## Who gets called Mom or Dad
-
-A [parental title](../packages/model/src/measure/family-address.ts) can be a greeting, a joke or a quotation. The existing call history checks for a changed addressee, changed title or reciprocal forms. With a matching scene the timeline now also shows single directed titles to a fellow resident listed as a child, even in the first turn. It records the target's acoustic receipt separately. It requires one unambiguous shared household. An age, a name, proximity or a bystander hearing a line cannot supply the role. The check uses no relationship details outside the recorded background fingerprint.
-
-Through the first two recordings on menu seed 06, 89 checked recordings contained 9,013 spoken lines. Of 520 single parental titles, 406 had a distinct explicit addressee. For 64 recordings with matching background evidence, 273 were directed to a fellow household member. Only two addressed a listed child and both had a clear receipt. These were the same exchange on the two builds, not two independent discoveries. Valeria answered Bruno with “Coffee is hot, Mom.” The reciprocal check already caught that example. A single directed call without an earlier exchange is covered by a separate test. This is a review aid. It supplies neither a family tree nor a measure of correct kinship.
-
-## Having a phone nearby
-
-Compare a [small set of English first-person statements](../packages/model/src/measure/phone-access.ts) about lacking a phone with the nearest explicitly successful use of a phone by the speaker within 15 simulated seconds, before or after. Break the connection at an intervening deposit or pickup involving that person. Count a confirmed handoff at pickup. The offer alone leaves the item with the giver. Exclude questions, quoted words, most reported speech, checks by other people and attempts without an explicit successful result. The rule will miss paraphrases and can flag honest mistakes, borrowing or a joke.
-
-The same 89 recordings contained 52 lines mentioning phones or similar terms, five matching statements and 421 successful phone uses. Only two statements linked to a use. They share the same command. In V82 on menu seed 06 at 09:28:15 Tomás said he'd forgotten his phone at home. Ten seconds later he checked a balance and repeated the statement in that order. The raw events are 803, 842 and 843. Nico's similar words about Tomás were excluded. There is no ground truth for whose phone Tomás meant. The rule and time window were developed with this example visible.
-
-The blind transcript already distinguished an offer from a pickup. The Builder console, the place news used by the talk system and the older dialogue grader now use the same distinction. In particular, a person offering an object can keep using it if nobody takes it.
+The file behind each command is in `package.json`. Its first lines name the options.

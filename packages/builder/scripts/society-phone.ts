@@ -129,7 +129,7 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
   const start: ComposeText = (from, to, text, send) => {
     if (drafts.has(from)) return status(from) + " Finish that one first.";
     // Five characters per word. The 24–48 wpm range and stable differences
-    // between senders are modeling assumptions. See interaction-validation.md.
+    // between senders are modeling assumptions.
     const typingWpm = 24 + hash(seed + "/mobile/" + from) % 25;
     const characters = [...text].length, durationSec = Math.ceil(characters * 12 / typingWpm);
     holdPhone(world, from);

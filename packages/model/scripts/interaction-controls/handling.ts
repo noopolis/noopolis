@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { handlingTimes, type Placement } from "../../src/measure/handling-time.ts";
 import { load } from "./sources.ts";
 
-// EPIC-KITCHENS-100 annotations by Damen et al., CC BY-NC 4.0. See docs/interaction-validation.md.
+// EPIC-KITCHENS-100 annotations by Damen et al., CC BY-NC 4.0. See docs/interaction-calibration.md.
 // Use the standard CSV parser to handle quoted commas and embedded line breaks in other columns.
 const root = "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/";
 const columns = `import csv,io,sys

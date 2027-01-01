@@ -20,7 +20,7 @@ const shortened = (line: string, maxLength = LONGEST): string => {
   return sentence > 40 ? head.slice(0, sentence + 1) : head.slice(0, head.lastIndexOf(" ")).replace(/[,;:]$/, "") + "...";
 };
 
-/** Drops Qwen/reasoning `<think>...</think>` scratchpads (closed or truncated at max tokens). */
+/** Drops `<think>...</think>` scratchpads (closed or truncated at max tokens). */
 export const stripThinking = (text: string): string =>
   text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
 

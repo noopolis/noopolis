@@ -7,7 +7,7 @@ import { roomTalk } from "./society-talk.ts";
 
 const settle = async (): Promise<void> => { for (let i = 0; i < 25; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
-describe("Qwen3 thinking stripping, memory-backed Jungian councils, and fair room scheduling", () => {
+describe("thinking stripping, memory-backed Jungian councils, and fair room scheduling", () => {
   it("strips closed and truncated <think> blocks from spoken lines, advice, and council decisions", () => {
     expect(stripThinking("<think>Let me think about this...</think>\nPass the kettle, please.")).toBe("Pass the kettle, please.");
     expect(stripThinking("<think>Truncated before closing tag")).toBe("");
