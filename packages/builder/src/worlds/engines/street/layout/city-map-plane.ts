@@ -81,6 +81,22 @@ export function nearestOnRing(p: Point2, ring: readonly Point2[]): { at: Point2;
   return best;
 }
 
+/** How far a point is from a closed ring's boundary: the distance nearestOnRing gives, as a number alone. The crowds ask
+ *  this of every wall near every step, so it makes nothing. */
+export function distanceToRing(x: number, z: number, ring: readonly Point2[]): number {
+  let best = Infinity, least = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[i + 1 < ring.length ? i + 1 : 0]!, dx = b[0] - a[0], dz = b[1] - a[1], square = dx * dx + dz * dz;
+    const t = square ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / square)) : 0;
+    const ex = x - (a[0] + dx * t), ez = z - (a[1] + dz * t), far = ex * ex + ez * ez;
+    // The exact root only for an edge that can be the nearest: each one costs an object.
+    if (far > least * (1 + 1e-12)) continue;
+    least = Math.min(least, far);
+    best = Math.min(best, Math.hypot(ex, ez));
+  }
+  return best;
+}
+
 export function ringCentre(ring: readonly Point2[]): Point2 {
   let x = 0, z = 0;
   for (const p of ring) {
