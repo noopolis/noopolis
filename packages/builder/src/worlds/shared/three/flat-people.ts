@@ -32,6 +32,8 @@ const wardrobe = new Map<string, Build>([
   ["almagro/mara", { file: "jumper-white", tall: false, day: 0x427aa4, night: 0x857186, neck: 1.39, collar: 1.425 }],
   ["almagro/julian", { file: "jumper-beige", tall: true, day: 0x8d8174, night: 0x968577, neck: 1.35 }],
 ]);
+export const tallResident = (character?: string, home?: HomeResident): boolean =>
+  home ? home.choice.person.sex === "m" : wardrobe.get(character ?? "")?.tall ?? true;
 export const isFlatResident = (character?: string): boolean =>
   !!character && (wardrobe.has(character) || character.startsWith("library:"));
 const still = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
@@ -290,7 +292,7 @@ export class FlatPeople {
       const same = existing?.build.file === home.choice.person.id;
       if (existing && same && (existing.again === undefined || nowMs() < existing.again)) continue;
       existing?.dispose(!same);
-      const build: Build = { file: home.choice.person.id, tall: home.choice.person.sex === "m", day: natural, night: natural, home };
+      const build: Build = { file: home.choice.person.id, tall: tallResident(key, home), day: natural, night: natural, home };
       this.worn.set(key, new Resident(build, material.uniforms, renderer, false, joints, this.pause + key, same));
     }
     for (const [key, person] of this.worn) {

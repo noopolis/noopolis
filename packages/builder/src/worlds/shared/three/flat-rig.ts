@@ -161,7 +161,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const yaw = Math.atan2(centre.x, centre.z) * .5;
     const pitch = bending ? 1.18 - .44 * (centre.y - .58) : .31 - .18 * smooth(.96, 1.18, centre.y);
     // Rotate about the hips. The feet support the load without shortening either leg.
-    hips.set(0, bind.hip.y + (taller ? .001 : -.033), bending ? -.092 : .069);
+    hips.set(0, bind.hip.y + (taller ? .001 : draw.holds ? -.0055 : -.033), bending ? -.092 : .069);
     const lean = (q: Quaternion, angle: number, turn: number) => q.setFromAxisAngle(xAxis, angle)
       .premultiply(new Quaternion().setFromAxisAngle(yAxis, turn));
     lean(pelvis, pitch * .91, yaw * .2);
@@ -301,8 +301,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       w.copy(contact).addScaledVector(palm, -radius);
       tip.copy(contact);
     }
-    const tool = taller && working && draw.holds?.[i];
-    const heldTool = tool && tool.weight ? holdTool(tool, grip(i), w, pole, s) : undefined;
+    const tool = working && draw.holds?.[i];
+    const heldTool = tool && tool.weight ? holdTool(tool, taller, grip(i), w, pole, s) : undefined;
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     if (sleeping && night) {
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());

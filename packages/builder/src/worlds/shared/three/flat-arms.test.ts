@@ -3,11 +3,12 @@ import { test } from "vitest";
 import { Quaternion, Vector3 } from "three";
 import { bedMotion, linenAt, linenFrame, restLegLength, restSkeleton, sleeperMatrices, type LinenPlan, type PlacedFixture } from "../layout/index.ts";
 import { atCounter, cooking, washing, worktop } from "./flat-hands.ts";
-import { holds } from "./flat-hold-data.ts";
+import { gripFor } from "./flat-hold-data.ts";
 import { handProp } from "./flat-props.ts";
 import { poseResident, tuckedIn, type ResidentDraw } from "./flat-rig.ts";
 import { FlatTasks } from "./flat-tasks.ts";
 import { tendBed } from "./linen-hands.ts";
+import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
@@ -84,6 +85,23 @@ test("residents use the same metre as the installed kitchen, independent of thei
   }
 });
 
+test("the cook uses the stance of the body at the stove", () => {
+  const stove = fixture("cooker-60");
+  const flat = { fixtures: [stove], near: true, lockdown: true, beds: [linenAt(plan, 460)] };
+  const room = new FlatTasks();
+  for (const tall of [true, false]) {
+    const actor = { ...makeActor(tall), roomLight: 4 };
+    const cook = { at: stove.at, body: { id: actor.character!.id, rest: { kind: "stove" } } } as BodyTraffic;
+    for (const time of [0, 12, 21]) {
+      const [fitted] = room.update(flat, [cook], [actor], time);
+      const expected = atCounter(actor, stove, cooking(time, tall));
+      assert.deepEqual(fitted!.at, expected.at);
+      assert.deepEqual((fitted!.character as ResidentDraw).holds, (expected.character as ResidentDraw).holds);
+    }
+  }
+  room.dispose();
+});
+
 test("both residents keep arm bone lengths within 1 percent across a whole day at every 5 minutes", () => {
   const data = new Int16Array(67 * 8);
   const stove = fixture("cooker-60"), basin = fixture("basin"), sink = fixture("sink-60");
@@ -102,7 +120,7 @@ test("both residents keep arm bone lengths within 1 percent across a whole day a
       } else if (minute >= 458 && minute < 464 && tall) {
         draw = atCounter(actor, basin, washing(sec, false)).character!;
       } else if ((minute >= 464 && minute < 480) || (minute >= 1110 && minute < 1140)) {
-        draw = atCounter(actor, stove, cooking(sec)).character!;
+        draw = atCounter(actor, stove, cooking(sec, tall)).character!;
       } else if (minute >= 490 && minute < 520) {
         draw = { ...actor.character!, rest: seat, surfaces: { seat: .305, floor: -.012 }, prop: handProp({ kind: "table" }), time: sec };
       } else if (minute >= 520 && minute < 535) {
@@ -133,11 +151,11 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
     let touchedTapBeforeWater = false;
     for (let step = 0; step <= Math.round(dur / .2); step++) {
       const t = +(step * .2).toFixed(1);
-      const hands = name === "cooker-60" ? cooking(t) : washing(t, name === "sink-60");
+      const hands = name === "cooker-60" ? cooking(t, tall) : washing(t, name === "sink-60");
       const item = atCounter(actor, f, hands);
       const size = item.scale * poseResident(data, item.character!, tall);
       const { elbows } = checkArmLengths(data, tall, `${name} t=${t}`);
-      checkPosture(data, true, name + " " + t);
+      checkPosture(data, true, name + " " + t, tall);
       if (name === "basin") {
         const crown = xform(data, 54, new Vector3(0, 1.62, .10));
         const headZ = hands.at[2] - crown.z * size / top.unit;
@@ -151,7 +169,7 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
         // During a grasp the palm closes around an axis offset from the line of the knuckles.
         const palm = knuckles.multiplyScalar(.77), hold = hands.holds?.[side];
         if (hold) {
-          const { position, rotation } = holds[hold.name].propFromWrist;
+          const { position, rotation } = gripFor(hold.name, tall).propFromWrist;
           const local = new Vector3(...position).negate().applyQuaternion(new Quaternion().fromArray(rotation).normalize().invert());
           palm.lerp(local, hold.weight);
         }
@@ -173,6 +191,7 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
     if (name === "basin") assert.ok(touchedTapBeforeWater, "washing hand must reach tap lever before water runs");
   };
   checkCounter("cooker-60", 28, true);
+  checkCounter("cooker-60", 28, false);
   checkCounter("basin", 18, true);
   checkCounter("sink-60", 18, true);
 
@@ -195,16 +214,16 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
   assert.equal(handProp({ kind: "table" }), "fork");
 });
 
-function checkPosture(data: Int16Array, counter: boolean, label: string): void {
-  const b = counter ? bind.tall : bind.small;
-  const hip = counter ? [.109, .92, -.033] as const : [.10, .85, -.008] as const;
-  const knee = counter ? [.151, .501, .001] as const : [.125, .463, .027] as const;
-  const heel = counter ? [.195, .071, -.01] as const : [.168, .07, .005] as const;
+function checkPosture(data: Int16Array, counter: boolean, label: string, tall = counter): void {
+  const b = tall ? bind.tall : bind.small;
+  const hip = tall ? [.109, .92, -.033] as const : [.10, .85, -.008] as const;
+  const knee = tall ? [.151, .501, .001] as const : [.125, .463, .027] as const;
+  const heel = tall ? [.195, .071, -.01] as const : [.168, .07, .005] as const;
   const at = (bone: number, p: Vector3) => xform(data, bone, p);
   const angle = (a: Vector3, v: Vector3, c: Vector3) => a.clone().sub(v).angleTo(c.clone().sub(v)) * 180 / Math.PI;
   const up = new Vector3(0, 1, 0);
   const base = at(0, new Vector3(0, hip[1], hip[2]));
-  const neck = at(54, counter ? new Vector3(0, 1.484, -.014) : new Vector3(0, 1.395, -.027));
+  const neck = at(54, tall ? new Vector3(0, 1.484, -.014) : new Vector3(0, 1.395, -.027));
   const lean = neck.sub(base).angleTo(up) * 180 / Math.PI;
   assert.ok(lean <= (counter ? 20 : 80), label + " back " + lean);
   for (const side of [0, 1]) {
@@ -214,13 +233,13 @@ function checkPosture(data: Int16Array, counter: boolean, label: string): void {
     const f = at(leg + 2, mirror(new Vector3(...heel)));
     const bend = angle(h, k, f);
     assert.ok(bend >= (counter ? 165 : 140), label + " knee " + bend);
-    assert.ok(Math.abs(f.y - (counter ? .074 : .07)) < .001, label + " sole");
+    assert.ok(Math.abs(f.y - (tall ? .074 : .07)) < .001, label + " sole");
     assert.deepEqual([...data.slice((leg + 2) * 8, (leg + 2) * 8 + 4)], [0, 0, 0, 32767]);
     if (counter) {
       const e = at(arm + 2, mirror(b.elbow)), w = at(arm + 4, mirror(b.wrist));
       const elbow = angle(at(arm + 1, mirror(b.shoulder)), e, w);
       assert.ok(elbow >= 80 && elbow <= 130, label + " elbow " + elbow);
-      assert.ok(sign * e.x > .165, label + " elbow inside chest");
+      assert.ok(sign * e.x > .165, label + " elbow inside chest " + sign * e.x);
     }
   }
 }
