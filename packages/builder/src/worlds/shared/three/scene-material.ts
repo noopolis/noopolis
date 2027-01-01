@@ -147,7 +147,7 @@ export class SceneMaterials {
     const inside = layers.find((layer) => layer.indoor)?.vertices;
     const ancient = this.light.ancientMaterial.value > 0.5;
     let room: RoomLight | null = null;
-    if (inside) {
+    if (inside instanceof Float32Array) {
       room = this.rooms.get(inside) ?? null;
       if (!this.rooms.has(inside)) this.rooms.set(inside, room = roomLightOf(inside, ancient));
     }

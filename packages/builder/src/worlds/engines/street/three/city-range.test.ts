@@ -41,7 +41,7 @@ for (const id of ["rome", "athens", "pompeii", "florence"]) {
     const c = Math.round((hill[0] - x0) * (survey.cols - 1) / (x1 - x0));
     const row = Math.round((hill[1] - z0) * (survey.rows - 1) / (z1 - z0));
     assert.ok(survey.heights[row * survey.cols + c]! * CITY_UNIT > (id === "rome" ? 50 : 160));
-    const v = ground.vertices;
+    const v = ground.vertices.read();
     let wet = false;
     for (let i = 0; i < v.length; i += terrainGroundFloats * 3) {
       if (v[i + 6] !== Surface.water) continue;
@@ -63,7 +63,7 @@ test("Amsterdam keeps its existing bounds and pays for no horizon pass", () => {
 
 test("fields taper to one plain before the mesh extends beyond Pompeii", () => {
   const map = cityMap("pompeii");
-  const vertices = preparedHorizon(cityBackdrop(map, new Set()))!.vertices;
+  const vertices = preparedHorizon(cityBackdrop(map, new Set()))!.vertices.read();
   const [, east, , south] = map.horizon!.bounds;
   const colours = new Set<string>();
   for (let i = 0; i < vertices.length; i += terrainGroundFloats) {
@@ -85,7 +85,7 @@ for (const id of ["rome", "athens", "pompeii"]) {
   test(id + " fades to a single level and bounded perimeter haze before the survey stops", () => {
     const map = cityMap(id), hz = map.horizon!;
     const [l, r, n, f] = hz.bounds;
-    const v = preparedHorizon(cityBackdrop(map, new Set()))!.vertices;
+    const v = preparedHorizon(cityBackdrop(map, new Set()))!.vertices.read();
     const edge = new Map<string, [number, number, number]>(), reflections = new Set<number>();
     for (let i = 0; i < v.length; i += terrainGroundFloats) {
       const x = v[i]!, z = v[i + 2]!;
@@ -110,7 +110,7 @@ for (const id of ["rome", "athens", "pompeii"]) {
 test("the Sarno uses the projected banks, not alternating water triangles in the field grid", () => {
   const map = cityMap("pompeii"), hz = map.horizon!;
   assert.ok(hz.river && pointInRing([600, 450], hz.river));
-  const v = preparedHorizon(cityBackdrop(map, new Set()))!.vertices;
+  const v = preparedHorizon(cityBackdrop(map, new Set()))!.vertices.read();
   const cells = (hz.rows - 1) * (hz.cols - 1) * 6 * terrainGroundFloats;
   let channel = 0;
   for (let i = 0; i < v.length; i += terrainGroundFloats) {

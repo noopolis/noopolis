@@ -32,7 +32,7 @@ class Body {
   /** `told` hears of every picture that is in, and of the first that never comes: then the others are given back, also late ones. */
   constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader, smallFolds = reader.small, told = notifyLibrary) {
     const done = (): void => { if (this.failed()) this.giveBack(); told(); };
-    this.pictures = { picture: pictureOf(reader.open(body.picture, reader.small), 4, done), folds: pictureOf(openFolds(body.folds, smallFolds), 2, done), zones: pictureOf(reader.open(body.zones, reader.small), 1, done) };
+    this.pictures = { picture: pictureOf(() => reader.open(body.picture, reader.small), 4, done), folds: pictureOf(() => openFolds(body.folds, smallFolds), 2, done), zones: pictureOf(() => reader.open(body.zones, reader.small), 1, done) };
     const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
     const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, seatSpan: { value: body.seat?.span ?? [0, 0] }, seam: { value: body.woven ? 1 : 0 },
       clothSmooth: { value: body.clean ? 0 : 1 }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };

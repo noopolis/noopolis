@@ -7,7 +7,8 @@ import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAt
 // Attribute name and its float count, in the order they sit in each vertex.
 export type VertexLayout = readonly (readonly [name: string, size: number])[];
 
-import type { Span, Vertices } from "./scene-frame.ts";
+import { RemadeVertices } from "./remade-vertices.ts";
+import type { DrawnVertices, Span } from "./scene-frame.ts";
 
 // Ranges drawn whole, or around the vertex spans (in order, apart) left out of them.
 export function around(ranges: VertexRanges, count: number, holes: readonly Span[]): BufferGeometry[] {
@@ -52,10 +53,11 @@ export class VertexRanges {
   }
 
   // Lets go of the loaded array once it is on the GPU; the ranges keep drawing, and nothing may load or upload it again.
-  dropAfterUpload(): void {
+  dropAfterUpload(dropped?: () => void): void {
     const buffer = this.buffer;
     buffer?.onUpload(() => {
       buffer.array = EMPTY;
+      dropped?.();
     });
   }
 
@@ -109,33 +111,47 @@ export class VertexRanges {
 }
 
 const MODEL_IDLE_MS = 12_000;
+interface Model { readonly ranges: VertexRanges; readonly layout: VertexLayout; last: number; lastTime: number }
 
 // An array keeps the layout it was first drawn with. Release its GPU buffers after 30 idle frames or 12 idle seconds.
+// The page has no copy of remade vertices, so the last ones of each layout stay on the GPU until others take their place:
+// coming out of a house must not wait for a whole city to be made again.
 export class ModelRanges {
   private readonly layout: VertexLayout;
-  private readonly models = new Map<Vertices, { ranges: VertexRanges; last: number; lastTime: number }>();
+  private readonly canvas: EventTarget;
+  private readonly models = new Map<DrawnVertices, Model>();
+  private readonly stays = new Map<VertexLayout, RemadeVertices>();
   private frame = 0;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(layout: VertexLayout) { this.layout = layout; }
+  constructor(layout: VertexLayout, canvas: EventTarget) {
+    this.layout = layout;
+    this.canvas = canvas;
+    canvas.addEventListener("webglcontextrestored", this.restore);
+  }
+
   begin(): void { this.frame++; }
 
-  get(vertices: Vertices, layout = this.layout): VertexRanges {
+  get(vertices: DrawnVertices, layout = this.layout): VertexRanges {
     let entry = this.models.get(vertices);
     if (!entry) {
       const ranges = new VertexRanges(layout);
-      ranges.load(vertices);
-      this.models.set(vertices, entry = { ranges, last: -1, lastTime: performance.now() });
+      if (vertices instanceof RemadeVertices) {
+        ranges.load(vertices.read());
+        ranges.dropAfterUpload(() => vertices.drop());
+      } else ranges.load(vertices);
+      this.models.set(vertices, entry = { ranges, layout, last: -1, lastTime: performance.now() });
     }
     if (entry.last !== this.frame) {
       entry.last = this.frame;
       entry.lastTime = performance.now();
       entry.ranges.begin();
+      if (vertices instanceof RemadeVertices) this.stays.set(entry.layout, vertices);
     }
     return entry.ranges;
   }
 
-  retain(vertices: Vertices): boolean {
+  retain(vertices: DrawnVertices): boolean {
     const entry = this.models.get(vertices);
     if (!entry) return false;
     entry.last = this.frame;
@@ -143,13 +159,18 @@ export class ModelRanges {
     return true;
   }
 
+  // After a graphics reset the GPU is empty: remade vertices are made and uploaded again when next drawn. three.js sends
+  // the plain arrays again by itself.
+  private readonly restore = (): void => {
+    for (const [vertices, entry] of this.models) if (vertices instanceof RemadeVertices) this.drop(vertices, entry);
+  };
+
   end(immediate = false): void {
     let hasIdle = false;
     for (const [vertices, entry] of this.models) {
-      if (immediate ? entry.last < this.frame : this.frame - entry.last > 30) {
-        entry.ranges.release();
-        this.models.delete(vertices);
-      } else if (entry.last < this.frame) hasIdle = true;
+      if (entry.last === this.frame || this.stays.get(entry.layout) === vertices) continue;
+      if (immediate || this.frame - entry.last > 30) this.drop(vertices, entry);
+      else hasIdle = true;
     }
     if (!hasIdle) { clearTimeout(this.idleTimer); this.idleTimer = undefined; }
     else this.idleTimer ??= setTimeout(() => this.sweepIdle(), MODEL_IDLE_MS);
@@ -160,17 +181,24 @@ export class ModelRanges {
     const now = performance.now();
     let nextWait = Infinity;
     for (const [vertices, entry] of this.models) {
-      if (entry.last >= this.frame) continue;
+      if (entry.last >= this.frame || this.stays.get(entry.layout) === vertices) continue;
       const age = now - entry.lastTime;
-      if (age >= MODEL_IDLE_MS - 50) { entry.ranges.release(); this.models.delete(vertices); }
+      if (age >= MODEL_IDLE_MS - 50) this.drop(vertices, entry);
       else nextWait = Math.min(nextWait, MODEL_IDLE_MS - age);
     }
     if (Number.isFinite(nextWait)) this.idleTimer = setTimeout(() => this.sweepIdle(), Math.max(100, nextWait));
   }
 
+  private drop(vertices: DrawnVertices, { ranges }: Model): void {
+    ranges.release();
+    this.models.delete(vertices);
+  }
+
   dispose(): void {
+    this.canvas.removeEventListener("webglcontextrestored", this.restore);
     clearTimeout(this.idleTimer); this.idleTimer = undefined;
     for (const { ranges } of this.models.values()) ranges.release();
     this.models.clear();
+    this.stays.clear();
   }
 }

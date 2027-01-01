@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT, validateSociety } from "@noopolis/model";
 import { pinLook, pinnedLook, type NormalizedLiveFrame } from "../../../core/index.ts";
+import { standInCanvas } from "../../../core/canvas-test-support.ts";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { citySolids, fixtureContact, type MeshFace, type PlacedFixture } from "../../../shared/layout/index.ts";
 import { asMesh, loadedPeople, requestLibrary, type CityMesh } from "../../../shared/three/index.ts";
@@ -66,7 +67,7 @@ test("streetLive passes library-spaced cyclist places to road traffic in Detaile
   g.getComputedStyle = () => ({ fontFamily: "sans-serif" });
   g.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const savedLook = pinnedLook();
-  const canvas = { parentElement: pane, width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+  const canvas = standInCanvas({ parentElement: pane as unknown as HTMLElement, width: 800, height: 600, getContext: () => null });
   const reader = { dispose() {}, open: async () => ({ anisotropy: 1, dispose() {} }) };
   const { Crowd } = loaded;
   const CrowdCtor = Crowd as unknown as new (...args: unknown[]) => InstanceType<typeof Crowd>;

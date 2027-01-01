@@ -250,6 +250,7 @@ export class TreeLayer extends TreeDraws {
   private growing = false;
   private started = false;
   private disposed = false;
+  private canvas: EventTarget | undefined;
   readonly colour: RawShaderMaterial;
   readonly depth: RawShaderMaterial;
 
@@ -280,6 +281,7 @@ export class TreeLayer extends TreeDraws {
   }
 
   private prepare(renderer: WebGLRenderer): void {
+    if (!this.canvas) (this.canvas = renderer.domElement).addEventListener("webglcontextrestored", this.restore);
     if (this.started) return;
     this.started = true;
     void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadTreeAtlas(renderer))).then(texture => {
@@ -289,6 +291,13 @@ export class TreeLayer extends TreeDraws {
       this.generation++; // Refresh the shadow map even if the camera never moved.
     }, (error: unknown) => console.error("Tree atlas failed to load", error));
   }
+
+  // After a graphics reset the card has no pictures and the page no copy of them: plain crowns until they are in again.
+  private readonly restore = (): void => {
+    if (this.atlas.value) { this.atlas.value.dispose(); this.atlas.value = null; this.baked.value = this.started = false; }
+    if (this.foliage.value) { this.foliage.value.dispose(); this.foliage.value = null; this.grown.value = this.growing = false; }
+    this.generation++;
+  };
 
   private prepareGrown(renderer: WebGLRenderer): void {
     if (this.growing) return;
@@ -304,6 +313,7 @@ export class TreeLayer extends TreeDraws {
   override dispose(): void {
     super.dispose();
     this.disposed = true;
+    this.canvas?.removeEventListener("webglcontextrestored", this.restore);
     this.atlas.value?.dispose();
     this.foliage.value?.dispose();
     this.colour.dispose();

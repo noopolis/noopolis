@@ -29,7 +29,7 @@ test("TreeLayer defers grown foliage texture at city overview and disposes it wh
   loadFoliage.mockResolvedValue(tex);
   const sceneMat = new RawShaderMaterial();
   const layer = new TreeLayer(sceneMat);
-  const renderer = {} as WebGLRenderer;
+  const renderer = { domElement: new EventTarget() } as unknown as WebGLRenderer;
   const frame: TreeFrame = {
     source: { cells: [], count: 0, stride: 28, model: () => TREE_CARD, instances: () => new Float32Array() },
     day: 180, instances: new Float32Array(), fading: false, groups: [],
@@ -48,4 +48,30 @@ test("TreeLayer defers grown foliage texture at city overview and disposes it wh
   assert.equal(layer.colour.uniforms["grown"]?.value, false);
   layer.dispose();
   sceneMat.dispose();
+});
+
+test("after a graphics reset the trees show plain crowns until their pictures are in again", async () => {
+  loadFoliage.mockReset();
+  loadFoliage.mockImplementation(async () => new Texture());
+  const scene = new RawShaderMaterial(), layer = new TreeLayer(scene), canvas = new EventTarget(), { crowns, baked, foliage, grown } = layer.colour.uniforms;
+  const frame: TreeFrame = {
+    source: { cells: [], count: 0, stride: 28, model: () => TREE_CARD, instances: () => new Float32Array() },
+    day: 180, instances: new Float32Array(), fading: false, groups: [],
+  };
+  const loaded = async (): Promise<void> => {
+    // One look after the other: of two imports of a mocked module at once, Vitest gives the second the real one.
+    for (const [look, there] of [["current", baked], ["detailed", grown]] as const) {
+      layer.emit({ domElement: canvas } as unknown as WebGLRenderer, frame, () => {}, [], look);
+      await vi.waitFor(() => assert.ok(there!.value));
+    }
+  };
+  await loaded();
+  const before: unknown[] = [crowns!.value, foliage!.value], { generation } = layer;
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  assert.deepEqual([crowns!.value, baked!.value, foliage!.value, grown!.value], [null, false, null, false]);
+  assert.ok(layer.generation > generation, "the shadows are drawn again");
+  await loaded();
+  assert.ok(crowns!.value && foliage!.value && !before.includes(crowns!.value) && !before.includes(foliage!.value));
+  layer.dispose();
+  scene.dispose();
 });

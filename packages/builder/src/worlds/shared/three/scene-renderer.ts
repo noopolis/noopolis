@@ -22,7 +22,7 @@ import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
-import type { BodyInstance, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices, VenueScene } from "./scene-frame.ts";
+import type { BodyInstance, DrawnVertices, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices, VenueScene } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
 import { TileOrder } from "./tile-order.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
@@ -45,7 +45,7 @@ export interface SceneRenderer {
   prepare(width: number, height: number, ratio: number): void;
   warm(hints?: WarmHints): Promise<void>;
   use(): boolean;
-  upload(vertices: Vertices, terrain?: boolean): void;
+  upload(vertices: DrawnVertices, terrain?: boolean): void;
   uploadFloor(vertices: Vertices): boolean;
   warmAncient(): void;
   readonly cars?: StreetCarView | null;
@@ -75,7 +75,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
   const far = new FarField(renderer, materials), dots = new DotDraws(camera.eyeDepth, materials.cityUniforms()), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
-  const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
+  const floors = new FloorBuffers(), models = new ModelRanges(modelLayout, canvas), groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>(); let nextTileId = 1;
   const light = new NightLight(), visibility = new TileOcclusion(), instances = new InstanceOcclusion();
@@ -92,7 +92,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
   const order = new TileOrder(emit), reflections: Object3D[] = [];
   const mirror = (geometry: BufferGeometry, material: Material): void => emitTo(reflections, geometry, material);
-  const whole = (vertices: Vertices): BufferGeometry => models.get(vertices).range(0, vertices.length / 6);
+  const whole = (vertices: DrawnVertices): BufferGeometry => models.get(vertices).range(0, vertices.length / 6);
   // A backdrop tile's flat and facade ranges, uploaded on first sight; null once its arrays are gone.
   function tileRanges(tile: MapTile): TileRanges | null {
     let held = tiles.get(tile);
@@ -173,7 +173,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
   }
   const districts = districtPainter(materials, whole, emit, emitTo);
-  const part = (buffer: Vertices, from: number, count: number): BufferGeometry => models.get(buffer).range(from, count);
+  const part = (buffer: DrawnVertices, from: number, count: number): BufferGeometry => models.get(buffer).range(from, count);
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
   function layer(draw: LayerDraw, base = false): void {
     if (draw.alpha <= 0) return;

@@ -18,7 +18,7 @@ const close = (id = "crowd.1", x = 0): Figure => ({ id, x, y: 0, z: -1.5, ahead:
 const reader = (): { open: Pictures["open"]; dispose(): void } => ({ open: pictures.open, dispose() {} });
 const frame = (crowd: LibraryCrowd, people: Figure[] = [close()]): boolean => crowd.emit(people, view, 1, [], null);
 /** A crowd whose two shared pictures and programs are on the card. */
-async function held(compile?: (what: unknown) => Promise<unknown>, canvas = {}): Promise<LibraryCrowd> {
+async function held(compile?: (what: unknown) => Promise<unknown>, canvas = new EventTarget()): Promise<LibraryCrowd> {
   let first = true;
   const crowd = new LibraryCrowd(data, {}, cardOf(canvas, (what) => { if (first) { first = false; return Promise.resolve(); } return compile ? compile(what) : Promise.resolve(); }), lens, reader());
   await soon(); frame(crowd, []);
@@ -109,20 +109,22 @@ it.each([["resolves", true], ["fails", false]])("gives a body back at once when 
 });
 
 it.each([["fails", () => Promise.reject(new Error("no program"))], ["throws", () => { throw new Error("no program"); }]])("draws nobody and gives the shared pictures back when the first program %s", async (_, compile) => {
-  const canvas = {};
+  const canvas = new EventTarget();
   pictures.hold = true;
   const crowd = new LibraryCrowd(data, {}, cardOf(canvas, compile), lens, reader()), list: never[] = [];
   await soon();
   pictures.release(); await soon();
   expect(crowd.emit([close()], view, 1, list, null)).toBe(false); expect(list).toEqual([]);
   expect(holding.has(canvas)).toBe(false); expect(crowd.waiting()).toBe(false); expect(pictures.left).toBe(0);
+  canvas.dispatchEvent(new Event("webglcontextrestored")); await soon();
+  expect(pictures.left, "also after a graphics reset").toBe(0);
   crowd.dispose();
 });
 
 it("gives the other shared picture back when one never comes, early or late", async () => {
   for (const late of [false, true]) {
     pictures = new Pictures(); pictures.fail = (n) => n === 0; pictures.hold = late;
-    const crowd = new LibraryCrowd(data, {}, cardOf({}), lens, reader());
+    const crowd = new LibraryCrowd(data, {}, cardOf(new EventTarget()), lens, reader());
     await soon(); expect(crowd.waiting()).toBe(false); expect(frame(crowd)).toBe(false);
     pictures.release(); await soon();
     expect(pictures.made).toBe(1); expect(pictures.left).toBe(0);
@@ -131,7 +133,7 @@ it("gives the other shared picture back when one never comes, early or late", as
 });
 
 it("does not go on drawing a still house for a body that never comes", async () => {
-  const canvas = {}, Crowd = houseCrowd(() => {}, reader()), crowd = new Crowd(romans, {}, cardOf(canvas), lens), again = vi.fn();
+  const canvas = new EventTarget(), Crowd = houseCrowd(() => {}, reader()), crowd = new Crowd(romans, {}, cardOf(canvas), lens), again = vi.fn();
   const house: House = { at: new Float32Array([0, -.5, -1.5]), ahead: new Float32Array([1, 0]), unit: .42, blocks: [{ first: 0, count: 1 }], who: [{ person: romans.persons[0]!, carry: "none", size: 1, offset: 0, inks: [1, 1, 1, 1] }] };
   const draw = (): number => { const walkers: Figure[] = [close("guest.1", .3)], list: never[] = []; framesOf.set(walkers, { house, seen: [0], there: new Uint8Array([1]), does: () => 0, walkers, again }); crowd.emit(walkers, view, 1, list, null); return list.length; };
   expect(draw(), "nobody close by without pictures").toBe(0); await soon(80); expect(again).not.toHaveBeenCalled(); expect(draw()).toBe(0); expect(draw()).toBeGreaterThan(0);

@@ -254,7 +254,7 @@ describe("a city of any size", () => {
     expect([width % 4, height % 4]).toEqual([0, 0]);
     return new CompressedTexture([{ data: new Uint8Array(Math.ceil(width * height * 4 / 3)), width, height }], width, height);
   } };
-  const crowdOf = (domElement = {}): LibraryCrowd => new LibraryCrowd(data, {}, { compileAsync: () => Promise.resolve(), domElement } as unknown as WebGLRenderer, {} as Camera, reader);
+  const crowdOf = (domElement = new EventTarget()): LibraryCrowd => new LibraryCrowd(data, {}, { compileAsync: () => Promise.resolve(), domElement } as unknown as WebGLRenderer, {} as Camera, reader);
   afterAll(() => { vi.unstubAllGlobals(); });
   const eye = (focal: number): never => ({ right: [1, 0, 0], down: [0, -1, 0], front: [0, 0, 1], scale: 1, ox: 0, oy: 0, w: 1280, h: 720,
     perspective: { eye: [0, 0, 0], focal, near: .1, far: 900 } }) as never;
@@ -284,7 +284,7 @@ describe("a city of any size", () => {
     crowd.dispose();
   });
   it("is worn on the canvas whose card holds it, and on no other", { timeout: 60_000 }, async () => {
-    const one = {}, two = {}, a = crowdOf(one), b = crowdOf(two), draw = (crowd: LibraryCrowd): unknown => crowd.emit([], eye(900), 1, [], null);
+    const one = new EventTarget(), two = new EventTarget(), a = crowdOf(one), b = crowdOf(two), draw = (crowd: LibraryCrowd): unknown => crowd.emit([], eye(900), 1, [], null);
     await settled(a, () => draw(a), () => holding.has(one));
     expect(holding.has(two)).toBe(false);
     await settled(b, () => draw(b), () => holding.has(two));
@@ -322,7 +322,7 @@ describe("a city of any size", () => {
       const slowReader = { dispose() {}, open: async (bytes: Uint8Array) => { await gate; return reader.open(bytes); } };
       let resolveBuild!: () => void;
       const buildGate = new Promise<void>((r) => { resolveBuild = r; });
-      const canvas = {};
+      const canvas = new EventTarget();
       const crowd = new LibraryCrowd(data, {}, { compileAsync: () => buildGate, domElement: canvas } as unknown as WebGLRenderer, {} as Camera, slowReader);
       expect(crowd.waiting()).toBe(true);
       expect(crowd.emit([], eye(900), 1, [], null)).toBe(true);
@@ -341,7 +341,7 @@ describe("a city of any size", () => {
       crowd.dispose();
 
       // Permanent failure must not mark ready or loop forever.
-      const failCanvas = {};
+      const failCanvas = new EventTarget();
       const failReader = { dispose() {}, open: () => Promise.reject(new Error("decode failed")) };
       const failed = new LibraryCrowd(data, {}, { compileAsync: () => Promise.resolve(), domElement: failCanvas } as unknown as WebGLRenderer, {} as Camera, failReader);
       await new Promise((r) => setTimeout(r, 20));

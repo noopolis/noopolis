@@ -41,7 +41,7 @@ it("closes the full picture of the folds, also when the smaller one can not be m
 });
 it("keeps the folds open for a card that comes back, and closes them once at the end", async () => {
   for (const small of [false, true]) {
-    const all = openPictures(), held = pictureOf(openFolds(new Uint8Array(4), small));
+    const all = openPictures(), held = pictureOf(() => openFolds(new Uint8Array(4), small));
     await expect.poll(() => held.value).toBeTruthy();
     const kept = all.at(-1)!;
     expect(held.value!.image, "a new card is given the same picture").toBe(kept); expect(all.map(({ closed }) => closed)).toEqual(small ? [1, 0] : [0]);
@@ -49,7 +49,7 @@ it("keeps the folds open for a card that comes back, and closes them once at the
   }
 });
 it("closes folds that arrive after their body is gone", async () => {
-  const all = openPictures(), late = pictureOf(openFolds(new Uint8Array(4), true));
+  const all = openPictures(), late = pictureOf(() => openFolds(new Uint8Array(4), true));
   late.dispose();
   await expect.poll(() => all.map(({ closed }) => closed)).toEqual([1, 1]); expect(late.value).toBeNull();
 });

@@ -4,6 +4,7 @@ import { CITY_UNIT, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { frameTransition } from "../../../../simulation/live/index.ts";
 import type { ThroughFlow } from "../../../core/index.ts";
+import { standInCanvas } from "../../../core/canvas-test-support.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { packSessionTrafficRoad, type CityRoadTrafficPlan } from "./city-traffic-codec.ts";
 import { installCityRoadTraffic } from "./city-traffic-lower.ts";
@@ -164,7 +165,7 @@ it("streetLive emits through traffic at the road clock's pace and leaves legacy 
   g.getComputedStyle = () => ({ fontFamily: "sans-serif" });
   g.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   try {
-    const canvas = { parentElement: pane, width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    const canvas = standInCanvas({ parentElement: pane as unknown as HTMLElement, width: 800, height: 600, getContext: () => null });
     const project = validateSociety(amsterdamSociety());
     const city = {
       id: "amsterdam", mapCity: "amsterdam", bounds: [-500, 500, -500, 500], residentScale: RESIDENT_SCALE,

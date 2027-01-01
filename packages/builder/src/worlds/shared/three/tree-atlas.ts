@@ -1,6 +1,7 @@
 // Lazy chunk, so neither the atlas nor the transcoder holds up a view without trees.
 import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type WebGLRenderer } from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import { dropLevels } from "./card-pictures.ts";
 
 export const loadTreeAtlas = (renderer: WebGLRenderer) => load(renderer, new URL("./trees/crowns.ktx2", import.meta.url).href);
 
@@ -18,6 +19,6 @@ async function load(renderer: WebGLRenderer, url: string) {
     const texture = await loader.loadAsync(url);
     texture.magFilter = LinearFilter;
     texture.minFilter = LinearMipmapLinearFilter;
-    return texture;
+    return dropLevels(texture);
   } finally { loader.dispose(); }
 }

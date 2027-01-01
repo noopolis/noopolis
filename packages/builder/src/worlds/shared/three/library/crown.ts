@@ -33,6 +33,9 @@ function topOf(person: LibraryPerson, { shape, span: [low, reach] }: PeopleData)
   return top;
 }
 
+/** Finds the tops of everybody's heads while the page still has their shapes. */
+export function findTops(data: PeopleData): void { for (const person of data.persons) topOf(person, data); }
+
 /** A place that moves with a bone, in a frame of a motion, metres in the body's own frame (Z ahead, X to their left). */
 function posed({ motion }: PeopleData, frame: number, bone: number, [x = 0, y = 0, z = 0]: Point): [number, number, number] {
   const at = Math.floor(frame / FRAMES_ACROSS) * MOTION_WIDTH * 4 + (frame % FRAMES_ACROSS) * BONES * 8 + bone * 8;

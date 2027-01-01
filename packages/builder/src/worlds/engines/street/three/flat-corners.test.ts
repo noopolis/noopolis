@@ -59,7 +59,7 @@ it("turns the far ground, whose shore triangles mix land and water, so that the 
     const map = cityMap(city), draw = map.horizon && buildHorizonDraw(map);
     if (!draw) continue;
     // The grid and its rim; the river's own water follows.
-    const { vertices } = draw, stride = terrainGroundFloats, grid = (map.horizon!.rows + 1) * (map.horizon!.cols + 1) * 6 * stride;
+    const vertices = draw.vertices.read(), stride = terrainGroundFloats, grid = (map.horizon!.rows + 1) * (map.horizon!.cols + 1) * 6 * stride;
     for (let at = 0; at < grid; at += 3 * stride) {
       const corners = [0, 1, 2].map((k) => ({ x: vertices[at + k * stride]!, code: vertices[at + k * stride + 6]! }));
       if (new Set(corners.map(({ code }) => code)).size === 1) continue;
