@@ -235,7 +235,7 @@ class Resident {
       const prop = draw.prop!, unit = item.scale * draw.metre!;
       const seat = prop === "book" ? mattressTop : .42;
       const mesh = this.props.get(prop, material);
-      placeProp(mesh, item, unit, floor, propFrame(prop, draw.time, seat, draw.lounge));
+      placeProp(mesh, item, unit, floor, draw.frame ?? propFrame(prop, draw.time, seat, draw.lounge));
       list.push(mesh);
     }
     if (this.wearing) this.glasses.show(list, material, this.wearing, this.data, this.size, this.headless.value > .5);

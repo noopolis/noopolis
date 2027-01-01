@@ -3,12 +3,15 @@ import type { JointTurns } from "./flat-fingers.ts";
 
 export type KitchenTool = "knife" | "pan" | "spoon" | "carrot";
 
-interface HoldSample {
-  /** Elbow direction relative to the back of the hand. */
-  bias: Triple;
+export interface Contact {
   /** Metres from the handle centre to the wrist. Rotation maps the bind axes into the tool frame. */
   propFromWrist: { position: Triple; rotation: readonly [number, number, number, number] };
   fingers: JointTurns;
+}
+
+interface HoldSample extends Contact {
+  /** Elbow direction relative to the back of the hand. */
+  bias: Triple;
 }
 
 // Right knife and spoon, left pan and carrot. Joint turns from index to thumb, three links per finger.
