@@ -9,7 +9,7 @@ import { attention } from "./personal-attention.ts";
 import { conversation, conversationTopic } from "./personal-conversation.ts";
 import { requiresBothHands, cardboardSupply, DRAWING_PAPER, packageLabel, reachOf, spotDistance } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
-import { interests, rhythms, snapshotNeeds, workLength } from "./personal-interests.ts";
+import { interests, rhythms, snapshotNeeds, wantsHotDrink, workLength } from "./personal-interests.ts";
 import { visitPlan } from "./society-continuity.ts";
 import { deriveHabitProfile } from "./society-sleep.ts";
 import { deriveCognitiveStyle } from "./society-psyche.ts";
@@ -191,8 +191,9 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     const wants = (goal: string) => {
       if (pace) {
         if (goal === "meal" && plate) return false;
-        if (goal === "drink" && drink) return false;
-        if (goal === "pour" && drink && !kettle) return !handsFull(me);
+        const thirsty = wantsHotDrink(needs.comfort,body?.hydration ?? 0,draw("warm drink"));
+        if (goal === "drink" && (drink || !thirsty)) return false;
+        if (goal === "pour" && drink && !kettle) return thirsty && !handsFull(me);
         if (goal === "eat" && prepared) return true;
         if (goal === "wash" && (needs.comfort < .38 || pace.seen.has("take shower"))) return false;
         if (goal === "read") return place?.kind === "home" && room !== "bathroom" && here.books.some(book => me.items.some(i => i.id === book.id))
