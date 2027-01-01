@@ -27,7 +27,7 @@ import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
+import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -294,7 +294,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
-      if (mapTiles.pending && !mapTiles.asyncOnly) queue();
+      if (mapTiles.pending && !mapTiles.asyncOnly) queue(); else cityStands();
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
     live.paint(cut); heatmap.draw(camera, ratio);
@@ -313,7 +313,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     else paint();
   });
   function queue(cameraChanged = false): void { cameraDirty ||= cameraChanged; repaint.queue(cameraChanged); }
-  redrawWhenRestored(canvas, () => queue(true), hoverAbort.signal);
+  redrawWhenRestored(canvas, () => { cardReturned(); queue(true); }, hoverAbort.signal);
   const stopAsyncWatch = [onTreeAssetLoaded(() => queue()), onPaintingAtlasLoaded(() => queue()), onLibraryLoaded(() => queue())];
   const view: StreetPlayback = {
     walkers: () => traffic,

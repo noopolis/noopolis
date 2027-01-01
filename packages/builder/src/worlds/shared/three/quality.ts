@@ -199,6 +199,15 @@ export function takePicture(): StreetPicture | undefined {
   return picture;
 }
 
+// A card that comes back after a lost context gets the whole city again: tiles, pictures, programs. That pace says nothing
+// about the machine, and a paused city would stay at the lower detail. So nothing is judged until the city stands.
+const RETURN_MS = 30_000, SETTLE_MS = 3000;
+let returning = -Infinity;
+/** The graphics card is back after a lost context. */
+export function cardReturned(now = performance.now()): void { returning = now + RETURN_MS; }
+/** Every tile in view is built: soon after, pictures count again. */
+export function cityStands(now = performance.now()): void { returning = Math.min(returning, now + SETTLE_MS); }
+
 /** Measure the display interval after a draw. On-demand scenes can leave healthy display frames idle. */
 export function noteFrame(stamp = globalThis.document?.timeline?.currentTime, street?: StreetPicture): void {
   if (typeof stamp !== "number" || stamp === sampledFrame || typeof requestAnimationFrame !== "function" || qualityChoice() !== "auto") return;
@@ -208,7 +217,7 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime, st
   requestAnimationFrame(next => {
     const gap = next - stamp, load = pressure();
     // A hidden page draws nothing, and a frame the last city or display had waiting says nothing about this one.
-    if (gap <= 0 || gap > 2000 || look !== looks) return;
+    if (gap <= 0 || gap > 2000 || look !== looks || stamp < returning) return;
     if (!street) governor.note(next, gap);
     else if (street.moving || !street.stood) street.of.note(next, gap, street);
     else street.of.stood(next, gap, street.level, street.fits);
