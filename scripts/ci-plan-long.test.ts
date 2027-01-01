@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { planCi, splitLongFiles } from "./ci-plan.ts";
-import { cityScenarios, longTestSeconds } from "./city-scenarios.ts";
+import { affectedScenarios, cityScenarios, longTestSeconds } from "./city-scenarios.ts";
 
 const folderPackage = "packages/noopolis/scripts/folder-package.test.ts";
 const plan = (paths: string[]) => planCi({
@@ -32,6 +32,11 @@ test("broad mode moves every long file out of the gate, once each, onto machines
 
 test("a broad change without long files asks for no long job", () => {
   assert.deepEqual(splitLongFiles(plan(["packages/registry/cities/paris/map.json"])), { gate: [], long: [] });
+});
+
+test("a change to the layout a worker hands over runs the nightly test that reads its parts", () => {
+  assert.deepEqual(affectedScenarios(["packages/builder/src/worlds/engines/street/layout/city-map-layout.ts"]),
+    ["packages/builder/src/simulation/scenarios/session-compile.test.ts"]);
 });
 
 test("files that need a built package stay in the gate, and targeted modes keep all their files there", () => {
