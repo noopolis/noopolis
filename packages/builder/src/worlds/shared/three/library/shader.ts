@@ -178,20 +178,27 @@ vec3 clothColour(vec3 fine,float mask){
   return mix(fine,clamp(clean,0.,1.),m);
 }`;
 
+// The folds are only a picture on the body, so none of them shades the next. Where the body turns away from the sun, a fold
+// would catch it alone and shine like satin. Linen and wool are dull: a fold is softer, and gets little more sun than the body.
+const dullFolds = `vec3 dull(vec3 N,vec3 flatN,float much){
+  N=normalize(mix(N,flatN,.4*much));
+  float body=dot(flatN,sunDir),over=dot(N,sunDir)-max(body+.08+.5*max(body,0.),0.);
+  return over>0. ? normalize(N-sunDir*(over*much)) : N;
+}`;
 /** `metal`: a near body with bronze on it. */
 export const crowdFragment = (near: boolean, metal = false): string => `${cityChunk}
 const float PERSON=2.; // tells the last pass who is a person (detailed-post-shaders.ts)
 uniform sampler2D picture; uniform sampler2D zones;
 in vec2 vUv; in vec3 vNormal; in vec4 vPaint; in vec4 vZones; flat in vec3 vInk[4]; flat in vec3 vHair; flat in vec2 vRoom;
 out vec4 fragColor;
-${near ? nearFragmentChunk + fabric : ""}${metal ? metalChunk : ""}
+${near ? nearFragmentChunk + fabric + dullFolds : ""}${metal ? metalChunk : ""}
 void main(){${metal ? "\n  float shines=0.;" : ""}
   vec3 c,w=vec3(0.); float skin=0.,edge=1.; vec3 N=normalize(vNormal);
 ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.); }
   else {
     vec4 s=texture(picture,vUv);
     if(vKind==0){
-      skin=clamp(s.a*2.-1.,0.,1.);${metal ? " shines=clamp(1.-2.*s.a,0.,1.);" : ""} w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
+      skin=clamp(s.a*2.-1.,0.,1.);${metal ? " shines=clamp(1.-2.*s.a,0.,1.);" : ""} w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); vec3 flatN=N; N=folded(N,skyWorld,vUv); N=dull(N,flatN,deepShade*(1.-skin));
       c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));
     } else if(vKind==4){
       // The lids shade the sclera even when the cheek is in direct sun.

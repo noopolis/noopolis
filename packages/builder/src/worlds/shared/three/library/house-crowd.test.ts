@@ -76,9 +76,11 @@ describe("a full house", () => {
     const lit = list.map((o) => ((o as unknown as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } }).material)).filter(({ uniforms }) => uniforms["picture"]);
     expect(lit.length).toBeGreaterThan(3); for (const { uniforms } of lit) expect(uniforms["fewLamps"]?.value, "nobody glows in a dark street").toBe(1);
     expect(crowdFragment(true)).toContain("-.28*fewLamps");
-    // In the shade of an awning nothing throws light back at a seat, as the walls of a street do: cloth there is not as light as in the sun.
+    // Nothing throws light into the shade of a seat, as the walls of a street do: cloth there is not as light as in the sun.
     for (const { uniforms } of lit) expect(uniforms["deepShade"]?.value, "the shade of a house").toBe(1);
     const shade = crowdFragment(true); for (const light of ["sunAmbient*fill", ".30*fill*", ".3-.18*deepShade"]) expect(shade).toContain(light);
+    // Linen does not shine: a fold in the picture of the cloth gets little more sun than the body under it, and skin keeps its own.
+    expect(shade).toContain("N=folded(N,skyWorld,vUv); N=dull(N,flatN,deepShade*(1.-skin));"); expect(shade).toContain("max(body+.08+.5*max(body,0.),0.)"); expect(crowdFragment(false)).not.toContain("dull(");
     // At night they keep the tone of their paint and the knee of the lamps, as the street of an old city does.
     for (const word of ["c=oldNight(c,ink,nightGlow)", "c=oldLampKnee(c,nightGlow)"]) expect(crowdFragment(true)).toContain(word);
     there.fill(0); expect(frame()).toHaveLength(0);
