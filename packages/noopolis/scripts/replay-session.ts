@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseRunArgs } from "../bin/noopolis.ts";
-import { objectRow, offlineEndpoint, recordedEndpoint } from "./recorded-endpoint.ts";
+import { checkRule, objectRow, offlineEndpoint, recordedEndpoint, silentEndpoint } from "./recorded-endpoint.ts";
 import { checkReplay, replaySource } from "./replay-check.ts";
 
 // Only the person running the command can select an installed checkout.
@@ -23,7 +23,7 @@ export async function runner(root: string | undefined, requestPolicy?: string) {
 export const textFlag = { type: "string" } as const;
 export const replayFlags = {
   "engine-root": textFlag, ticks: textFlag, "start-minute": textFlag, "beat-ticks": textFlag, "llm-agents": textFlag,
-  "history-wakes": textFlag, "council-mode": textFlag, "mind-preset": textFlag, psyche: textFlag, deliberation: textFlag, "sim-latency-ms": textFlag,
+  "history-wakes": textFlag, "council-mode": textFlag, "mind-preset": textFlag, psyche: textFlag, deliberation: textFlag, "personal-choice": textFlag, "sim-latency-ms": textFlag,
 };
 
 // Keep request bodies in this process only. Wait for both independent byte
@@ -35,7 +35,8 @@ export async function reconstruct(run: string, target: string, engine: string | 
   const args = parseRunArgs([target, "--structured-actions", "--endpoint", offlineEndpoint, "--model", "replay",
     ...Object.entries(settings).flatMap(([k, v]) => ["--" + k, v])]);
   const source = await replaySource(run, args.ticks);
-  const endpoint = recordedEndpoint(source.worldEvents, source.seed, source.model, source.temperature ?? 0.55, 20_000, capture);
+  if (engine === undefined) checkRule(source.worldEvents);
+  const endpoint = source.offline ? silentEndpoint(source.worldEvents) : recordedEndpoint(source.worldEvents, source.seed, source.model, source.temperature ?? 0.55, 20_000, capture);
   const scratch = await mkdtemp(join(tmpdir(), "noopolis-replay-"));
   const original = globalThis.fetch;
   try {
@@ -43,7 +44,7 @@ export async function reconstruct(run: string, target: string, engine: string | 
     const runHeadlessSociety = await runner(engine, source.requestPolicy);
     const outDir = join(scratch, "reconstruction");
     await runHeadlessSociety({ ...args, ...(source.requestPolicy && { requestPolicy: source.requestPolicy }), seed: source.seed, simSecondsPerTick: source.step, simLatencyMs: args.simLatencyMs ?? 0,
-      ticks: source.ticks, outDir, model: { kind: "endpoint", baseUrl: offlineEndpoint, apiKey: "", model: source.model,
+      ticks: source.ticks, outDir, ...(args.mindConfig?.personal && { personalReplay: true }), model: source.offline ? { kind: "test" } : { kind: "endpoint", baseUrl: offlineEndpoint, apiKey: "", model: source.model,
         structuredActions: true, ...(source.temperature !== undefined && { actionTemperature: source.temperature }) } });
     const decisions = endpoint.verify();
     const evidence = await checkReplay(source, outDir);

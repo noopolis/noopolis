@@ -29,7 +29,7 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
   "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>] [--provider-wait-sec N])\n" +
   "                    [--council-mode always|selective] [--history-wakes N] [--structured-actions [--action-temperature N]] [--start-minute N] [--llm-agents ids|all]\n" +
-  "                    [--mind-preset lite|everyday|deep] [--psyche none|jungian|bdi|ifs|big5] [--deliberation s1|adaptive|s2]\n" +
+  "                    [--mind-preset lite|everyday|deep] [--psyche none|jungian|bdi|ifs|big5] [--deliberation s1|adaptive|s2] [--personal-choice plain|words]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis grade <run-dir> [--judge-model <id> --endpoint <url> [--api-key <key>]] [--out <file>] [--json]\n" +
   "       noopolis eval <run-dir> [--pack <file.eval.yaml>] [--scene <project.json>] [--judge-model <id> --endpoint <url> [--api-key <key>]] [--screenplay] [--floorplan <file.svg>] [--out <file>] [--json]\n" +
@@ -87,7 +87,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     options: {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
       caller: string, "provider-wait-sec": string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
-      "mind-preset": string, psyche: string, deliberation: string, "structured-actions": { type: "boolean" }, "action-temperature": string,
+      "mind-preset": string, psyche: string, deliberation: string, "personal-choice": string, "structured-actions": { type: "boolean" }, "action-temperature": string,
       "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "sim-latency-ms": string, "include-private": { type: "boolean" },
     },
   });
@@ -134,15 +134,16 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     if (!ids.length) throw Error("Missing value for --llm-agents");
     options.llmAgents = ids;
   }
-  if (values["mind-preset"] || values.psyche || values.deliberation) {
-    const preset = values["mind-preset"], psyche = values.psyche, deliberation = values.deliberation;
+  if (values["mind-preset"] || values.psyche || values.deliberation || values["personal-choice"]) {
+    const preset = values["mind-preset"], psyche = values.psyche, deliberation = values.deliberation, personal = values["personal-choice"];
+    if (personal && personal !== "plain" && !(personal === "words" && values["structured-actions"])) throw Error("Expected plain, or words with --structured-actions, for --personal-choice.");
     if (preset && preset !== "lite" && preset !== "everyday" && preset !== "deep") throw Error("Expected lite, everyday, or deep for --mind-preset.");
     if (psyche && !["none", "jungian", "bdi", "ifs", "big5"].includes(psyche)) throw Error("Expected none, jungian, bdi, ifs, or big5 for --psyche.");
     if (deliberation && deliberation !== "s1" && deliberation !== "adaptive" && deliberation !== "s2") throw Error("Expected s1, adaptive, or s2 for --deliberation.");
     options.mindConfig = {
       ...(preset && { preset: preset as "lite" | "everyday" | "deep" }),
       ...(psyche && { psyche: psyche as "none" | "jungian" | "bdi" | "ifs" | "big5" }),
-      ...(deliberation && { deliberation: deliberation as "s1" | "adaptive" | "s2" }),
+      ...(deliberation && { deliberation: deliberation as "s1" | "adaptive" | "s2" }), ...(personal && { personal: { mode: personal as "plain" | "words" } }),
     };
   }
   if (values["include-private"]) options.includePrivate = true;

@@ -22,6 +22,7 @@ export { runRooms, type RunRoomsOptions, type SentMessage } from "./society-netw
 export { pageMarks, type SeedMarks } from "./society-seed.ts";
 export { societyModule, type RunFile, type RunModel, type SocietyModule } from "./society-payload.ts";
 export { structuredActionSeed } from "./society-action-format.ts";
+export { legalDigest, PERSONAL_CHOICE_VERSION } from "./personal-choice.ts";
 export type { AgentMindSpec, MindPlace, Whereabouts } from "./society-bodies.ts";
 
 /** The part of a run's options its design decides; the caller adds the models, the seed, the beat and `post`. */

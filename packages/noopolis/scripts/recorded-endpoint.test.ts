@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { structuredActionSeed } from "@noopolis/builder/society";
 import { decisionSample } from "./decision-sample.ts";
-import { offlineEndpoint, recordedEndpoint } from "./recorded-endpoint.ts";
+import { checkRule, offlineEndpoint, recordedEndpoint, silentEndpoint } from "./recorded-endpoint.ts";
 
 const a = { tick: 2, kind: "verb", agent: "anne", round: 1, verb: "say", params: { text: "Is it ready?" } };
 const b = { ...a, agent: "ben", verb: "wait", params: {} };
@@ -201,4 +201,22 @@ test("keeps a model-made act a command, skips a dropped choice, and declines a t
     [choice, choice, a], [{ ...choice, words: [{ seed: 71 }] }, a], [{ ...choice, version: undefined }, a]])
     expect(() => open(...events)).toThrow("personal choice");
   expect(() => open({ ...choice, words: [{ seed: 71, reply: "a", accepted: false }, { seed: 71, reply: "b", accepted: true }] }, a)).toThrow("Ambiguous");
+});
+
+test("a recording without a provider accepts no request at all, and another rule is named", async () => {
+  const api = silentEndpoint([choice, a]);
+  expect(api.verify()).toMatchObject({ commands: 0, local: 1 });
+  await expect(api.send(url, words(71))).rejects.toThrow("sent a request");
+  expect(api.verify).toThrow("sent a request");
+  checkRule([choice, a]);
+  expect(() => checkRule([{ ...choice, version: "personal-v0" }, a])).toThrow("personal-v0");
+});
+
+test("marks only the words that arrived after the last step", async () => {
+  const dropped = (reason: string, seed: number) => ({ ...choice, applied: false, dropped: reason, words: [{ seed, reply: "Hi.", accepted: true }] });
+  const api = recordedEndpoint([dropped("moved", 71), dropped("cutoff", 72), choice, a], "seed", "local", 0);
+  const mark = async (seed: number) => (await api.send(url, words(seed))).headers.get("x-noopolis-dropped");
+  expect(await mark(71)).toBeNull();
+  expect(await mark(72)).toBe("1");
+  expect(api.verify()).toMatchObject({ local: 1, words: 2 });
 });

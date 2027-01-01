@@ -1,7 +1,7 @@
 // Offline response source for one structured run. Every request consumes
 // exactly one recorded command. Never infer a missing round from its neighbors.
 import { listedChoices } from "./decision-menu.ts";
-import { structuredActionSeed } from "@noopolis/builder/society";
+import { PERSONAL_CHOICE_VERSION, structuredActionSeed } from "@noopolis/builder/society";
 
 export const offlineEndpoint = "http://127.0.0.1:1/v1";
 export const objectRow = (v: unknown): v is Record<string, unknown> =>
@@ -12,7 +12,7 @@ const isTick = (v: unknown): v is number => typeof v === "number" && Number.isSa
 /** Acts chosen by the person's own rule, from the tape. The replay recomputes the rule, so only the
  * wordings a model gave are handed back. A choice the model made itself stays an ordinary command. */
 function personalChoices(events: readonly Record<string, unknown>[]) {
-  const acts = new Set<Record<string, unknown>>(), words = new Map<number, { reply: string; tick: number }>();
+  const acts = new Set<Record<string, unknown>>(), words = new Map<number, { reply: string; tick: number; late: boolean }>();
   const open = new Map<string, Record<string, unknown>>();
   const fail = (i: number) => Error("The tape contradicts a personal choice at event " + (i + 1));
   for (const [i, e] of events.entries()) {
@@ -28,12 +28,30 @@ function personalChoices(events: readonly Record<string, unknown>[]) {
     for (const w of Array.isArray(e.words) ? e.words as unknown[] : []) {
       if (!objectRow(w) || typeof w.seed !== "number" || typeof w.reply !== "string") throw fail(i);
       if (words.has(w.seed)) throw Error("Ambiguous wording seed at event " + (i + 1));
-      words.set(w.seed, { reply: w.reply, tick: e.tick });
+      words.set(w.seed, { reply: w.reply, tick: e.tick, late: e.applied === false && e.dropped === "cutoff" });
     }
     if (e.applied !== false && e.route !== "legacy") open.set(e.agent, e);
   }
   if (open.size) throw fail(events.length);
   return { acts, words };
+}
+
+/** Say it plainly when a tape needs another rule. The byte check alone would only report a first difference. */
+export function checkRule(events: readonly Record<string, unknown>[], version: string = PERSONAL_CHOICE_VERSION) {
+  const other = events.find(e => e.kind === "personal-choice" && e.version !== version);
+  if (other) throw Error("These choices were made with rule " + String(other.version) + ". This checkout has " + version + ".");
+}
+
+/** A run without a provider asks for nothing. Any request means that the replay left the tape. */
+export function silentEndpoint(events: readonly Record<string, unknown>[]) {
+  const { acts } = personalChoices(events);
+  let failure: Error | undefined;
+  const send: typeof fetch = () => Promise.reject(failure ??= Error("A recording without a provider sent a request."));
+  function verify() {
+    if (failure) throw failure;
+    return { commands: 0, ...(acts.size && { local: acts.size, words: 0 }), priorLocalSpeech: 0, sameTick: 0 };
+  }
+  return { send, verify, candidates: () => [], choices: () => [], error: () => failure, close: () => {} };
 }
 
 export function recordedCommands(events: readonly Record<string, unknown>[], seed: string) {
@@ -166,9 +184,9 @@ export function recordedEndpoint(events: readonly Record<string, unknown>[], see
       const said = words.get(body.seed);
       if (!said || asked.has(body.seed)) throw cancel(Error("Unmatched wording after " + asked.size + " delivered."));
       asked.add(body.seed);
-      // The run holds the words until the tick at which they were applied.
+      // The run holds the words until the tick at which they were applied. The recording can also have ended first.
       return Response.json({ choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: said.reply } }] },
-        { headers: { "x-noopolis-applied-tick": String(said.tick) } });
+        { headers: { "x-noopolis-applied-tick": String(said.tick), ...(said.late && { "x-noopolis-dropped": "1" }) } });
     }
     if (body.temperature !== temperature || body.response_format.json_schema.name !== "world_action" || typeof body.seed !== "number")
       throw cancel(Error("An unrecorded or differently configured request cannot be replayed."));
