@@ -1,25 +1,8 @@
-import { subjectLines, type SubjectEvidence } from "./personal-subjects.ts";
+import { subjectLines } from "./personal-subjects.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
-import type { Speech } from "./personal-choice.ts";
+import type { Expression, Manner, Relation, Speech } from "./personal-types.ts";
+export type { Expression, Relation } from "./personal-types.ts";
 
-export type Manner = "young" | "direct" | "warm" | "casual";
-export type Relation = "parent" | "child" | "partner" | "friend" | "familiar" | "unfamiliar";
-export type ReasonToTell = "draw" | "cut" | "missing" | "drawing" | "cutting" | "seenKitchen" | "requested"
-  | "received" | "made" | "scheduled" | "tired" | "busy";
-export interface Expression {
-  item?: string;
-  reason?: ReasonToTell;
-  evidence?: "offered" | "gave";
-  manner?: Manner;
-  relation?: Relation;
-  recent?: readonly string[];
-  subject?: SubjectEvidence;
-  title?: "Mom" | "Dad";
-  brief?: boolean;
-  shared?: boolean;
-  morning?: boolean;
-  eager?: boolean;
-}
 export interface ContactEvidence { id: string; evidence?: Expression["evidence"] }
 
 export function mannerOf(spec: AgentMindSpec): Manner {

@@ -1,15 +1,13 @@
 // Food and drink as portions, seats, and things in use: what one person can see in the room where they stand.
 // Each answer is a fact about the room. None of them says what anybody wants or should do.
-import { packageLabel, type Item } from "@noopolis/model";
+import { packageLabel } from "@noopolis/model";
+import { MEAL_LOT } from "./society-pantry.ts";
 import type { World } from "./society-world.ts";
+import type { InUse } from "./society-world-types.ts";
+export { isPlate, MEAL_LOT, mealLabel } from "./society-pantry.ts";
+export type { InUse } from "./society-world-types.ts";
 
-/** Cooked food has no package. It waits on the stove or the table under this mark. */
-export const MEAL_LOT = "meal";
-const FOOD: Readonly<Record<string, string>> = { flour: "flatbread", eggs: "fried eggs", vegetables: "cooked vegetables", lentils: "cooked lentils", pasta: "cooked pasta" };
-/** What one portion is called in a hand. A snack keeps the name of the food. */
-export const mealLabel = (ingredient: string, action: string): string =>
-  "plate of " + (action === "get snack" ? ingredient : FOOD[ingredient] ?? ingredient);
-export const isPlate = (item: Pick<Item, "label" | "use">): boolean => item.use === "eat" && item.label.startsWith("plate of ");
+
 
 export interface Serving { kind: "meal" | "drink"; item: string; portions: number }
 /** Portions in this kitchen that nobody has claimed yet. `item` of a meal is the exact label to take. */
@@ -70,7 +68,6 @@ export function seatRefusal(world: World, id: string, thing: string, action: str
   return "Every seat at the " + thing + " is taken by " + new Intl.ListFormat("en").format(seat.takenBy.map(world.nameOf)) + ".";
 }
 
-export interface InUse { thing: string; by: string; taskId: string; untilSec: number }
 /** Who uses a thing that serves one person at a time, when this person can see it. */
 export function inUse(world: World, id: string, thing: string): InUse | undefined {
   if (!world.workInSight(id).exclusive.has(thing)) return undefined;

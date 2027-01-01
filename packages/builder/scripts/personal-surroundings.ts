@@ -1,7 +1,7 @@
 import { jobs, customers } from "./society-work-stock.ts";
 import { seats, servings } from "./society-servings.ts";
 import type { World } from "./society-world.ts";
-import type { Option, PersonalFacts } from "./personal-choice.ts";
+import type { Nearby, Option, PersonalFacts } from "./personal-types.ts";
 
 export function surroundings(w: World, id:string): Nearby {
   // The clerk knows the aisle signs. A visible gap motivates checking the reserve when acting.
@@ -9,13 +9,6 @@ export function surroundings(w: World, id:string): Nearby {
   const aisles = place && w.isStaff(id,place) ? w.shopFloor(place)?.sections.filter(s=>s.id !== "checkout").map(s=>s.name) : undefined;
   const work = jobs(w,id,true).map(({thing,action,item,have,seconds})=>({thing,action,item,have,seconds}));
   return { jobs:work, aisles:aisles ?? [], guests:customers(w,id).map(({at})=>({at})), servings:servings(w,id), seats:seats(w,id) };
-}
-export interface Nearby {
-  jobs: readonly { thing:string; action:string; item:string; have:number; seconds:number }[];
-  aisles: readonly string[];
-  guests: readonly { at:string }[];
-  servings: readonly { kind:string; item:string; portions:number }[];
-  seats: readonly { thing:string; free:number; takenBy?: readonly string[] }[];
 }
 
 /** Only an actual option can have an effect. Stock behind the shop does not reveal the condition of a shelf. */

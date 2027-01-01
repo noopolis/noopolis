@@ -1,6 +1,13 @@
 import { itemText, type Item, initialPantryStaples, pantryStaple, pantryUnitsPerPackage, pantryStaples as staples, type PantryStaple as Staple } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
-import { MEAL_LOT, mealLabel } from "./society-servings.ts";
+
+/** Cooked food has no package. It waits on the stove or the table under this mark. */
+export const MEAL_LOT = "meal";
+const FOOD: Readonly<Record<string, string>> = { flour: "flatbread", eggs: "fried eggs", vegetables: "cooked vegetables", lentils: "cooked lentils", pasta: "cooked pasta" };
+/** What one portion is called in a hand. A snack keeps the name of the food. */
+export const mealLabel = (ingredient: string, action: string): string =>
+  "plate of " + (action === "get snack" ? ingredient : FOOD[ingredient] ?? ingredient);
+export const isPlate = (item: Pick<Item, "label" | "use">): boolean => item.use === "eat" && item.label.startsWith("plate of ");
 
 export type { Staple };
 export type PantryStock = Record<typeof initialPantryStaples[number], number> & Partial<Record<Staple, number>>;

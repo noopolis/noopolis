@@ -1,11 +1,7 @@
-import type { Option, Persona } from "./personal-choice.ts";
+import type { Option, Persona, SessionLength } from "./personal-types.ts";
+export type { SessionLength } from "./personal-types.ts";
 import { hash } from "./society-bodies.ts";
 
-export interface SessionLength {
-  action: string;
-  durationSec: number;
-  elapsedSec: number;
-}
 
 const ongoing = new Set(["draw", "sketch", "read", "watch", "play", "practice", "sew mask", "hem", "use laptop", "write", "rest", "look outside"]);
 const paced = new Set([...ongoing, "cook", "cut cardboard", "make mate", "make tea", "make coffee", "wash face", "wash hands", "write list", "pour cup"]);
