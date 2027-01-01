@@ -190,12 +190,13 @@ export class HomeWalks {
       stop.seat = { stand, facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
+    const phone = spot?.rest?.kind === "stand" && (spot.rest.act === "scroll" || spot.rest.act === "call");
     const rises = !!stop.rise, sits = !!stop.seat && stop.walk !== undefined;
     if (stop.walk && previous?.cover?.clearance) {
       const edge = previous.cover.edge;
       stop.walk.fromBed = (previous.pose.heading ?? 0) + (edge ? edge * Math.PI / 2 : Math.PI);
       stop.walk.settled = settledWalk(stop.walk.length, walkGaitScale(pose), true, true);
-    } else if (stop.walk && !stop.walk.crossing && (rises || sits))
+    } else if (stop.walk && !stop.walk.crossing && (rises || sits || phone))
       stop.walk.settled = settledWalk(stop.walk.length, walkGaitScale(pose), rises, true);
     this.stops.set(base.id, stop);
     return this.sample(stop, elapsed);

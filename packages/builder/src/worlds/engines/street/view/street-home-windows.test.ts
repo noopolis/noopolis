@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { fixtureFootprint, floorInPlan, isFixtureName, STANDING_PHONE_REACH, streetLocator, streetNavigation, toPlan, toWorld, windowSpot } from "../../../shared/layout/index.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import type { StreetPose } from "../three/street-movement.ts";
@@ -71,4 +71,57 @@ test("Mara and Julián open their balcony door before stepping out for the appla
   const seek = frame(t, 600);
   assert.deepEqual(seek.leaves, open, "seeking into the applause restores the open door");
   assert.equal(frame(t - 1, 0).leaves.length, 0, "rewinding before the applause restores the shut door");
+}, 120_000);
+
+test("the walk finishes at the phone position and leaves room by the window", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city, home = city.places.get("home-mara-julian")!;
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const floor = floorInPlan(home.building, home.floor);
+  const unit = floor.fixtures!.find(f => f.name === "cooker-60")!.scale[1]!;
+  assert.deepEqual(locate.houseSpot(home.id, "mara", 1144)!.at, locate.houseSpot(home.id, "mara", 1145)!.at,
+    "putting the phone down from the ear does not move the feet");
+  for (const [id, minute] of [["mara", 820], ["julian", 533], ["mara", 1125], ["julian", 710], ["julian", 1080]] as const) {
+    const target = locate.houseSpot(home.id, id, minute)!;
+    const window = windowSpot(home, id, () => floor, "window")!;
+    const other = windowSpot(home, id === "mara" ? "julian" : "mara", () => floor, "scroll")!;
+    const place = floor.passages.flatMap(p => p.homePlaces ?? []).find(p =>
+      p.window && toWorld(floor.frame!, p.at).every((v, i) => Math.abs(v - window.at[i]!) < 1e-6));
+    assert.ok(place?.rest?.sill, "looking outside stays at the original sill");
+    const back = ((window.at[0] - target.at[0]) * Math.cos(window.heading) + (window.at[2] - target.at[2]) * Math.sin(window.heading)) / unit;
+    // The deepest curtain fold, then the reach of the case and sleeves checked in flat-phone.test.ts.
+    const clearance = place.rest.sill / unit + back - .342 - STANDING_PHONE_REACH;
+    assert.ok(clearance > .03, id + " curtain clearance " + clearance);
+    assert.ok(Math.hypot(target.at[0] - other.at[0], target.at[2] - other.at[2]) / unit > .75);
+    const [x, , z] = toPlan(floor.frame!, target.at);
+    for (const f of floor.fixtures ?? []) {
+      if (!isFixtureName(f.name) || f.name === "rug") continue;
+      const [l, r, n, b] = fixtureFootprint(f.name, [f.at[0]!, f.at[1]!, f.at[2]!], f.heading, f.scale);
+      assert.ok(Math.hypot(Math.max(l - x, 0, x - r), Math.max(n - z, 0, z - b)) / unit > .30, f.name);
+    }
+    const anchor = locate(home.id, id);
+    assert.ok(!anchor.offstage);
+    const walks = new HomeWalks();
+    const step = (at: number, elapsed: number) => {
+      walks.frame(elapsed / 60, 60, at);
+      const phase = locate.housePhase(home.id, at, id);
+      return walks.cached(id, home.id, phase) ?? walks.arrive(home.id, phase,
+        { id, mode: "walk", interiorScale: anchor.interiorScale }, anchor, locate.houseSpot(home.id, id, at));
+    };
+    let previous = step(minute - 1, 0), walking = false;
+    let arrival: StreetPose | undefined;
+    for (let frame = 1; frame <= 1800; frame++) {
+      const current = step(minute, frame / 60);
+      if (current.moving) walking = true;
+      if (walking && !current.moving && current.rest) { arrival = current; break; }
+      previous = current;
+    }
+    const turn = previous.heading! - target.heading;
+    const gap = Math.hypot(previous.at![0]! - target.at[0], previous.at![2]! - target.at[2]) / unit;
+    assert.deepEqual(arrival?.at, target.at);
+    assert.equal(arrival?.heading, target.heading);
+    assert.ok(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < .01, id + " turned on arrival " + turn);
+    assert.ok(gap < .005, id + " slid on arrival " + gap);
+  }
 }, 120_000);

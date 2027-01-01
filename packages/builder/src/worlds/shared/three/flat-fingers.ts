@@ -13,13 +13,15 @@ export type HandProp = "book" | "phone" | "controller" | "laptop" | "lamp" | "fo
 
 // In metres, +x towards the right hand, +z forward. The same transform places
 // the prop and both hand contacts, including the small movements in the wrists.
+export type PhoneHold = "reading" | "calling" | "texting";
 export interface PropFrame {
   x: number; y: number; z: number; tilt: number; width: number; lift: number; reach: number;
   /** Turned to the left hand, and its left side down. */
   yaw?: number; roll?: number;
+  hold?: PhoneHold;
   /** How a palm lies on the thing, in its own frame (inward, off its face, along it): where the fingers point, where the
-   *  palm looks, how the fingers close. `one`: only the right hand holds it. */
-  grasp?: { fingers: Triple; palm: Triple; close: number | Grip; one?: boolean };
+   *  palm looks, how the fingers close. */
+  grasp?: { fingers: Triple; palm: Triple; close: number | Grip };
 }
 
 // From the wrist to the joints at rest, left hand, millimetres: root, middle, last, tip. Index to little finger, then the thumb.
