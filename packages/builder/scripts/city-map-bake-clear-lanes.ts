@@ -23,9 +23,9 @@ if (folder !== id) {
   provideMeasuredCity(doralVenue);
   chooseCityData(true);
 }
-const streets = await laneStreets(id), { furniture } = map, points = decodeRuns(furniture.points)[0] ?? [], gone = new Set<number>(), looks = new Map<number, number>(), steps: number[] = [];
+const streets = await laneStreets(id), { furniture } = map, points = decodeRuns(furniture.points)[0] ?? [], gone = new Set<number>(), from = new Map<number, readonly [number, number]>(), steps: number[] = [];
+for (let i = 0, was = furniture.from ?? []; i + 2 < was.length; i += 3) from.set(was[i]!, [was[i + 1]!, was[i + 2]!]);
 const round = (v: number, digits: number): number => Math.round(v * digits) / digits;
-for (let i = 0; i + 1 < (furniture.looks?.length ?? 0); i += 2) looks.set(furniture.looks![i]!, furniture.looks![i + 1]!);
 const posts = streets.posts().sort((a, b) => a.gap - b.gap);
 for (const post of posts) {
   const move = streets.beside(post), name = `${post.kind} at ${post.at.map((v) => v.toFixed(1)).join(", ")}`;
@@ -35,19 +35,19 @@ for (const post of posts) {
     console.log(`${name}: no free place, ${drop ? "left out" : "stays"}`);
     continue;
   }
-  const { step, look } = move;
+  const { step, first } = move;
   steps.push(Math.hypot(...step) * CITY_UNIT);
   if (post.kind === "live light") {
-    const poleAt = traffic!.signals[post.index]!.poleAt as number[];
-    [poleAt[0], poleAt[2]] = [round(poleAt[0]! + step[0], 1000), round(poleAt[2]! + step[1], 1000)];
+    const light = traffic!.signals[post.index]!, [x, y, z] = light.poleAt as [number, number, number];
+    Object.assign(light, { poleAt: [round(x + step[0], 1000), y, round(z + step[1], 1000)], poleFrom: light.poleFrom ?? light.poleAt });
   } else {
-    if (look === undefined) looks.delete(post.index);
-    else looks.set(post.index, look);
+    if (first) from.set(post.index, first);
+    else from.delete(post.index);
     points[post.index] = [round(points[post.index]![0] + step[0], MAP_QUANTUM), round(points[post.index]![1] + step[1], MAP_QUANTUM)];
   }
 }
 const places = points.flatMap((_, n) => gone.has(n) ? [] : [n]);
-if (looks.size || furniture.looks) furniture.looks = places.flatMap((n, place) => looks.has(n) ? [place, looks.get(n)!] : []);
+if (from.size || furniture.from) furniture.from = places.flatMap((n, place) => from.has(n) ? [place, ...from.get(n)!] : []);
 furniture.kind = furniture.kind.filter((_, n) => !gone.has(n));
 furniture.points = [];
 encodeRun(places.map((n) => points[n]!), furniture.points);

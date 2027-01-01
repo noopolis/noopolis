@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
+import { registryDocument } from "../../simulation/catalog/index.ts";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
-import { engineModule, prepareSession, type LiveSession, type SessionInput } from "../../simulation/live/index.ts";
+import { engineModule, prepareLoadedSession, prepareSession, type LiveSession, type SessionInput } from "../../simulation/live/index.ts";
 import type { RecordedTick } from "./live-replay.ts";
 import { TimelineHistory } from "./timeline-history.ts";
 import { checkpointFrame, checkpointSource, designStamp, editLeg, resolveSessionInput, resumeWorld, savedCrowdStart, type SavedSessionInput, type SessionCheckpoint } from "./session-resume.ts";
@@ -154,3 +155,14 @@ test("a legacy Amsterdam save with no stored session input reopens with its reco
   assert.equal(compiled, 2);
   assert.equal(afterCrowdLater, current);
 });
+
+// The stamps that the build before stored inputs (c722172a6) gave these sessions. Lights and racks have moved out of their lanes since.
+test.each([
+  ["paris", "dcd1fc64401ea11b24995a9bb13cb9a3b4edf23119f443b9fd57191dda34d724"],
+  ["new-york", "c5b6fc64ea6372fa0acfb7eb42366521e735dffd77d6069c8148096078b45d56"],
+  ["amsterdam-ndsm", "e26c769db3ed1646c4186cc811f0846f2ef705da4b0838dc04c35090d14760ff"],
+  ["berlin-zehlendorf", "b93d1d210dfb54b68ab1e1e5218a3b15f18a3ddb9884c4344861937e89dbb0ec"],
+])("a save of %s from before inputs were stored still finds its session", async (id, stamp) => {
+  const project = validateSociety(structuredClone(registryDocument("society/" + id)));
+  assert.equal(await checkpointSource((await prepareLoadedSession(project, true, undefined, undefined, true)).key), stamp);
+}, 60_000);

@@ -25,11 +25,11 @@ test.each(["amsterdam", "amsterdam-ndsm", "berlin-zehlendorf", "buenos-aires-alm
 
 test("a rack that was moved keeps its hoops and bicycles", async () => {
   await loadCityMap("paris");
-  const moved = cityMap("paris").furniture.filter((item) => item.look !== undefined);
+  const moved = cityMap("paris").furniture.filter((item) => item.from);
   expect(moved).toHaveLength(30);
-  for (const { kind, at, look } of moved) expect([kind, furnitureLook({ kind, at, look: look! })]).toEqual(["bike-rack", look]);
+  for (const { kind, at, from } of moved) expect([kind, furnitureLook({ kind, at, from: from! })]).toEqual(["bike-rack", furnitureLook({ kind, at: from! })]);
   // Without it, the new place would pick other bicycles.
-  expect(moved.some(({ kind, at, look }) => furnitureLook({ kind, at }) !== look)).toBe(true);
+  expect(moved.some((item) => furnitureLook({ kind: item.kind, at: item.at }) !== furnitureLook(item))).toBe(true);
 });
 
 test("the lanes of Berlin are free in the plain look, which draws the posts of its map", async () => {

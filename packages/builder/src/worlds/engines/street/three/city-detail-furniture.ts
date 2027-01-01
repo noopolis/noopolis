@@ -138,8 +138,8 @@ function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number,
   appendFaces(sink, solids.faces);
 }
 
-/** The number that picks a thing's look, such as the hoops and bicycles of a rack: its place, or what it keeps from its first one. */
-export const furnitureLook = ({ at, look }: MapFurniture): number => look ?? seedAt(at[0], at[1], 17);
+/** The number that picks a thing's look, such as the hoops and bicycles of a rack: its first place. */
+export const furnitureLook = ({ at, from: [x, z] = at }: MapFurniture): number => seedAt(x, z, 17);
 
 function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, item: MapFurniture, d: DetailPalette): void {
   const seed = furnitureLook(item), city = index.map.city;

@@ -16,7 +16,7 @@ import { cityParkedCarObstacles } from "../src/worlds/engines/street/layout/city
 import { cityRoadNorms } from "../src/worlds/engines/street/layout/city-traffic-config.ts";
 import { buildSessionRoadTraffic } from "../src/worlds/engines/street/layout/street-traffic-placement.ts";
 import { BackdropSink, GroundSink } from "../src/worlds/engines/street/three/city-backdrop-sink.ts";
-import { drawDetailFurniture, furnitureLook } from "../src/worlds/engines/street/three/city-detail-furniture.ts";
+import { drawDetailFurniture } from "../src/worlds/engines/street/three/city-detail-furniture.ts";
 import { DetailIndex } from "../src/worlds/engines/street/three/city-detail-index.ts";
 import { LAYERS, groundPalette } from "../src/worlds/engines/street/three/city-ground-layers.ts";
 import { coverLookup, junctionsOf } from "../src/worlds/engines/street/three/city-ground-ways.ts";
@@ -43,8 +43,8 @@ export interface LanePost {
   /** Where its foot is drawn, and how far its nearest edge is from the middle of the nearest lane. */
   readonly at: Point2; readonly gap: number;
 }
-/** The step to a free place, and the look a rack keeps there: its hoops and bicycles. */
-export interface Move { readonly step: Point2; readonly look?: number | undefined }
+/** The step to a free place, and for a rack that keeps its hoops and bicycles there, its first place. */
+export interface Move { readonly step: Point2; readonly first?: Point2 | undefined }
 export interface LaneStreets {
   /** What stands in a lane now. */
   posts(): LanePost[];
@@ -133,15 +133,15 @@ export async function laneStreets(id: string): Promise<LaneStreets> {
       if (item?.kind === "signals") return undefined;
       const from = light?.pole ?? item!.at, own = feet.get(owner)!, [cx, cz] = middle(own);
       // A rack keeps its bicycles; where it has no room for them, its new place picks the ones that fit.
-      for (const look of item?.kind === "bike-rack" ? [furnitureLook(item), undefined] : [undefined]) for (let reach = STEP; reach <= REACH; reach += STEP) for (let k = 0; k < 32; k++) {
+      for (const first of item?.kind === "bike-rack" ? [item.from ?? item.at, undefined] : [undefined]) for (let reach = STEP; reach <= REACH; reach += STEP) for (let k = 0; k < 32; k++) {
         // As the files keep them: lights to a thousandth of a unit, the map to a tenth.
         const digits = light ? 1000 : 10, to = [from[0] + reach * Math.cos(k * Math.PI / 16), from[1] + reach * Math.sin(k * Math.PI / 16)].map((v) => Math.round(v * digits) / digits) as [number, number];
         const step: Point2 = [to[0] - from[0], to[1] - from[1]];
         if (!free([cx + step[0], cz + step[1]], owner) || light && !ownLane(to, light)) continue;
-        const points = light ? round(to) : foot({ kind: item!.kind, at: to, ...(look !== undefined && { look }) });
+        const points = light ? round(to) : foot({ kind: item!.kind, at: to, ...(first && { from: first }) });
         if (!points.length || !points.every((p) => free(p, owner))) continue;
         stand(owner, points);
-        return { step, look };
+        return { step, first };
       }
       return undefined;
     },

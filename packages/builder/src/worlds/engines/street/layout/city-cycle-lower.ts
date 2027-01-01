@@ -42,6 +42,8 @@ export interface CycleLowerInput {
   readonly walkNodes: readonly number[];
   readonly speedScale: number;
   readonly residentScale: number;
+  /** Compiles for a save from before inputs were kept: a moved rack stands at its first place. */
+  readonly legacy?: boolean | undefined;
   readonly addLink: (from: number, to: number, options: { classes: string[] }) => void;
 }
 
@@ -149,11 +151,11 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     rackAt.push([x, z]);
     return id;
   };
-  const furniture = map.furniture.filter((item) => item.kind === "bike-rack").sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
-  for (const item of furniture) {
+  const mapped = map.furniture.filter((item) => item.kind === "bike-rack").map(({ at, from = at }) => input.legacy ? from : at);
+  for (const [x, z] of mapped.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
     if (Object.keys(racks).length >= MAX_RACKS) break;
-    if (rackAt.some(([x, z]) => Math.hypot(x - item.at[0], z - item.at[1]) < RACK_SPACING)) continue;
-    const node = cycleGrid.nearest(item.at[0], item.at[1], RACK_SNAP, (id) => rackNodes.has(id));
+    if (rackAt.some((other) => Math.hypot(other[0] - x, other[1] - z) < RACK_SPACING)) continue;
+    const node = cycleGrid.nearest(x, z, RACK_SNAP, (id) => rackNodes.has(id));
     if (node !== undefined) addRack(node, true);
   }
 
