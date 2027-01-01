@@ -76,6 +76,8 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
     // Cities open at 1x, 15 s a tick; at 300x the test clock's half-second steps play several ticks each.
     const fast = (id: string): Society => {
       const world = validateSociety(registryDocument("society/" + id));
+      // A link carries weather, and nobody in the crowd sends, reads or answers it: the residents stay, the crowd does not.
+      delete world.population;
       return { ...world, liveSession: { ...world.liveSession, speed: 300 } };
     };
     const amsterdam = fast("amsterdam"), berlin = fast("berlin");
@@ -161,6 +163,9 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await sheet.getByRole("button", { name: "Stop receiving" }).click();
       await page.locator('[data-link-sheet="request"]').waitFor();
       assert.deepEqual((await stored()).allows, {});
+      // The run writes down why its link ended when it takes the change in. Declined before that, it finds no link at all.
+      await page.waitForFunction(([key, id]) => (JSON.parse(localStorage.getItem(key) ?? "{}") as { runs?: Record<string, { cause?: string }[]> }).runs?.[id]?.[0]?.cause === "stopped",
+        [KEY, berlin.id] as const, { timeout: 60_000 });
       await sheet.getByRole("button", { name: "Decline" }).click();
       await page.locator('[data-link-sheet="setup"]').waitFor();
       await sheet.getByRole("button", { name: "Close Linked simulations" }).click();

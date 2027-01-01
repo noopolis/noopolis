@@ -31,8 +31,13 @@ export async function axeViolations(page: Page, include: string): Promise<string
 export async function openScene(browser: Browser, origin: string, society: Society, width = 1440, height = 900, before?: (page: Page) => Promise<unknown>, motion: "reduce" | "no-preference" = "reduce"): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: motion });
   try { onTestFinished(() => page.close().catch(() => undefined)); } catch { /* outside test context */ }
+  return showScene(page, origin, society, before);
+}
+
+/** Opens a city in `page`, which stays open until whoever made it closes it. */
+export async function showScene(page: Page, origin: string, society: Society, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = [];
-  page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
+  page.on("pageerror", (err) => errors.push("pageerror: " + (err.stack ?? err.message)));
   page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
   await before?.(page);
   await openWithWorkspace(page, `${origin}canvas/?project=${society.id}#world`, { ...emptyWorkspace(), active: society.id, societies: [society] });

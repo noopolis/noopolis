@@ -50,6 +50,16 @@ function newsroom(transmissions?: Transmission[]): Society {
 }
 const seen = (page: Page): Promise<Seen> => page.evaluate(() => window.__bulletins);
 const tick = (page: Page): Promise<number> => page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? -1));
+/** Starts the run over. Nothing is due at the start, so the ledger must be empty again. */
+async function reset(page: Page): Promise<void> {
+  const session = page.getByRole("button", { name: "Reset session", exact: true });
+  if (!(await session.isVisible())) await page.getByRole("button", { name: "Show session activity" }).click();
+  await session.click();
+  await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) < 200, undefined, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__bulletins.events.length === 0, undefined, { timeout: 30_000 })
+    .catch(async () => assert.fail("a reset kept " + (await seen(page)).events.length + " bulletin events"));
+}
 // Each event once, by id and tick: the timeline two runs must share.
 const timeline = (events: readonly SimEvent[]): string[] => events.map((e) => e.event_id + "@" + e.payload.tick).sort();
 const delivered = (page: Page): Promise<unknown> => page.waitForFunction(() => window.__bulletins.events.some((e) => e.event_id === "transmission:chat-1736:received:foreman")
@@ -101,46 +111,41 @@ describe.skipIf(!driver)("Interventions: a schedule edit while the world plays",
     const { events } = await seen(page);
     checkRun(events);
     runs[motion] = timeline(events.filter((e) => e.kind !== "transmission.origin"));
-    // A reset starts the ledger over: nothing is due at the start, so nothing carries over.
-    await page.getByRole("button", { name: "Show session activity" }).click();
-    await page.getByRole("button", { name: "Reset session", exact: true }).click();
-    await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
-    await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) < 200, undefined, { timeout: 60_000 });
-    await page.waitForFunction(() => window.__bulletins.events.length === 0, undefined, { timeout: 30_000 })
-      .catch(async () => assert.fail("a reset kept " + (await seen(page)).events.length + " bulletin events"));
+    await reset(page);
     assert.deepEqual(errors, []);
     await page.close();
   });
 
   test("the schedule saved before the run gives the same events after a jump and after ordinary playback", { timeout: 600_000 }, async () => {
-    const jumped = await openScene(browser, site.origin, newsroom(SAVED), 1440, 900, (p) => p.addInitScript(watch));
-    await jumpTo(jumped.page, "19:30");
-    await delivered(jumped.page);
-    const direct = (await seen(jumped.page)).events;
-    checkRun(direct);
-    await jumped.page.close();
-    const played = await openScene(browser, site.origin, newsroom(SAVED), 1440, 900, async (p) => {
-      await p.emulateMedia({ reducedMotion: "no-preference" });
+    const { page, errors } = await openScene(browser, site.origin, newsroom(SAVED), 1440, 900, async (p) => {
       await p.addInitScript((id) => localStorage.setItem("noopolis.playback.speed." + id, "300"), newsroom().id);
       await p.addInitScript(watch);
     });
+    await jumpTo(page, "19:30");
+    await delivered(page);
+    const direct = (await seen(page)).events;
+    checkRun(direct);
+    // The second run starts over on the same page with an empty ledger, so every event below is its own.
+    await reset(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     // Ordinary playback, tick by tick at 12 a minute, through both deliveries and the bulletin's five minutes on air;
     // the quiet hours between are jumped, so the test takes as many ticks on every machine.
-    await played.page.getByRole("button", { name: "Pause live simulation" }).click();
-    await played.page.getByRole("button", { name: "Play live simulation" }).waitFor();
+    const pause = page.getByRole("button", { name: "Pause live simulation" });
+    if (await pause.isVisible()) await pause.click();
+    await page.getByRole("button", { name: "Play live simulation" }).waitFor();
     for (const [from, minutes] of [["17:34", 5], ["18:38", 10]] as const) {
-      await jumpTo(played.page, from);
-      await playToTick(played.page, await tick(played.page) + minutes * 12, 17);
+      await jumpTo(page, from);
+      await playToTick(page, await tick(page) + minutes * 12, 17);
     }
-    await jumpTo(played.page, "19:30");
-    await delivered(played.page);
-    const playback = (await seen(played.page)).events;
+    await jumpTo(page, "19:30");
+    await delivered(page);
+    const playback = (await seen(page)).events;
     checkRun(playback);
     const directLine = timeline(direct.filter((e) => e.kind !== "transmission.origin"));
     assert.deepEqual(timeline(playback), timeline(direct), "ordinary playback and a jump write the same events");
     for (const [motion, line] of Object.entries(runs)) assert.deepEqual(line, directLine, motion + ": scheduled while playing matches saved before");
-    assert.deepEqual(played.errors, []);
-    await played.page.close();
+    assert.deepEqual(errors, []);
+    await page.close();
     // A jump the moment the clock shows, before the crowd's session is in: the early session without the crowd lands
     // it, and the whole session that catches up takes over close behind instead of waiting days ahead of the clock.
     const early = await browser.newPage({ viewport: { width: 1440, height: 900 } });
