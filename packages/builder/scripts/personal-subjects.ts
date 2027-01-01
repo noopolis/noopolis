@@ -1,3 +1,4 @@
+import { loanLabel, requestedItem } from "./personal-loans.ts";
 import type { Option, Speech } from "./personal-choice.ts";
 import type { Relation } from "./personal-expression.ts";
 import type { World } from "./society-world.ts";
@@ -75,9 +76,8 @@ export function subjects(id: string) {
     if (!close) return;
     for (const line of heard.slice().reverse()) {
       if (/^(?:I've got a trip to .+ planned|I'm planning to go to .+ later)\.$/.test(line.text)) return make("plans",line.line);
-      const item = /\b(pencils|scissors)\b/i.exec(line.text)?.[0]?.toLowerCase();
-      if (item && !(item === "pencils" && seen && /^(draw|sketch)$/.test(seen.action))
-          && !(item === "scissors" && seen?.action === "cut cardboard") && line.text.includes("?") && /borrow|can i have|pass me|have you got|do you happen to have/i.test(line.text) &&
+      const item = requestedItem(line.text);
+      if (item && !(seen && loanLabel(seen.thing) === item) &&
           !w.of(id).said.some(s => s.addressed === line.speaker && (s.untilSec ?? 0) > (line.untilSec ?? now) && /^here|^sure/i.test(s.text)))
         return make("follow",line.line,item);
     }
@@ -101,11 +101,11 @@ export function subjectLines(s: SubjectEvidence) {
 
 export function subjectAnswer(text: string, w: World, id:string, listener:string, destination?:string, ingredient?:string, likesBooks?:boolean): string | undefined {
   const task = w.activeTasks.get(id);
-  const item = /^(?:Did you find|Any luck with) the (pencils|scissors)\?$/i.exec(text)?.[1];
+  const item = /^(?:Did you find|Any luck with) the ([^?]+)\?$/i.exec(text)?.[1];
   if (item) {
-    const held = w.of(id).items.some(i => i.label.toLowerCase().includes(item));
-    if (held || (item === "pencils" && w.propContext(id).drawing.length)) return "Got them.";
-    return "I don't have them on me.";
+    const held = w.of(id).items.some(i => loanLabel(i.label) === loanLabel(item));
+    const pronoun = item.endsWith("s") ? "them" : "it";
+    return held ? "Got " + pronoun + "." : "I don't have " + pronoun + " on me.";
   }
   if (/^Still (going later|planning to go)\?/.test(text)) {
     const plan = w.of(id).said.slice().reverse().find(s => s.addressed === w.nameOf(listener) && s.text.startsWith("I'm planning to go to "));

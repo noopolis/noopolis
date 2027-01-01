@@ -1,3 +1,4 @@
+import { loanLabel, requestedItem } from "./personal-loans.ts";
 import { packageLabel, requiresBothHands } from "@noopolis/model";
 import type { AgentMindSpec } from "./society-bodies.ts";
 import type { World } from "./society-world.ts";
@@ -6,11 +7,9 @@ import { mannerOf, personalNews, relationTo, relevantListener, type ContactEvide
 import { visibleActivity } from "./personal-subjects.ts";
 import { topicOf } from "./personal-speech.ts";
 
-const tool = (text: string) => /\bscissors\b/i.test(text) ? "scissors" : /\bpencils?\b/i.test(text) ? "pencils" : undefined;
-
 export function conversationTopic(text: string): Topic | undefined {
   if (/^(?:Mind if I watch|Can I watch for a bit|Worth a read|How.s the book|Any good, that book|What.s cooking|What are you making|Did you find the |Any luck with the |Still going later|Still planning to go)/i.test(text)) return "work";
-  if (tool(text) && /\b(?:Can I have|Can I take|Can I borrow|Could I borrow|Could you pass|Do you still have|Have you got|Do you happen to have)\b/i.test(text)) return "request";
+  if (requestedItem(text)) return "request";
   return topicOf(text);
 }
 
@@ -25,19 +24,19 @@ export function conversation(spec: AgentMindSpec) {
     const now = world.seconds();
     if (room === "kitchen" && world.placeOf(id)?.id === spec.home) {
       for (const item of items) {
-        const name = tool(item);
+        const name = loanLabel(item);
         if (name) seen.set(name, now);
       }
     }
     for (const offer of world.offers) if (offer.to === id && world.nextTo(id, offer.from)) {
-      const item = tool(offer.item.label);
+      const item = loanLabel(offer.item.label);
       if (item) offers.set(item, { item, from: offer.from, at: now });
     }
   }
   function remember(o: Option, now: number) {
     if (o.verb === "take" && o.basis === "offer" && o.target && o.params.item) {
       thanks = { item: o.params.item, from: o.target, at: now };
-      const label = tool(o.params.item);
+      const label = loanLabel(o.params.item);
       if (label) lenders.set(label, thanks);
     }
     if (o.speech?.topic === "thanks" || o.goal === "thanks") thanks = undefined;
@@ -59,15 +58,15 @@ export function conversation(spec: AgentMindSpec) {
     ] };
     if (s.act === "decline" && requested) {
       e.item = requested;
-      const owned = me.items.find(x => tool(x.label) === requested);
+      const owned = me.items.find(x => loanLabel(x.label) === requested);
       if (!owned) e.reason = now - (seen.get(requested) ?? -Infinity) < 300 ? "seenKitchen" : "missing";
       else if (work?.toolId === owned.id && /^(draw|sketch)$/.test(work.action)) e.reason = "drawing";
       else if (work?.toolId === owned.id && work.action === "cut cardboard") e.reason = "cutting";
       else if (work && requiresBothHands(work.prop, work.action)) e.reason = "busy";
-    } else if (s.act === "offer" && s.fact && tool(s.fact)) {
+    } else if (s.act === "offer" && s.fact && loanLabel(s.fact)) {
       e.reason = "requested"; e.item = s.fact;
     } else if (s.act === "ask" && s.topic === "request" && s.fact) {
-      e.item = s.fact; e.reason = s.fact === "pencils" ? "draw" : "cut";
+      e.item = s.fact;
       const proof = evidence(s.fact, s.listener, now).evidence;
       if (proof) e.evidence = proof;
     } else if (s.topic === "thanks" && s.fact) {
@@ -97,7 +96,7 @@ export function conversation(spec: AgentMindSpec) {
   function preparation(taskId:unknown, item:unknown) {
     if (typeof taskId === "string" && typeof item === "string") cooking = {taskId,item};
   }
-  return { notice, remember, expression, news, address, requested: tool, preparation,
+  return { notice, remember, expression, news, address, preparation,
     ingredient: (taskId?:string) => cooking && cooking.taskId === taskId ? cooking.item : undefined };
 }
 
@@ -113,7 +112,7 @@ export function stillTrue(world: World, id: string, s: Speech) {
     case "cutting": return work?.action === "cut cardboard";
     case "busy": return !!work && requiresBothHands(work.prop, work.action);
     case "requested": return world.of(id).items.some(i => packageLabel(i) === e.item);
-    case "missing": return !world.of(id).items.some(i => tool(i.label) === e.item);
+    case "missing": return !world.of(id).items.some(i => loanLabel(i.label) === e.item);
     default: return true;
   }
 }

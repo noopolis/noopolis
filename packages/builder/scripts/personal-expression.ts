@@ -57,6 +57,8 @@ function grounded(s: Speech, e: Expression) {
   if (item && s.act === "ask" && s.topic === "request") {
     if (e.shared && !e.evidence) {
       const title = e.title ? e.title + ", " : "";
+      if (!e.reason) return [title + (title ? "can" : "Can") + " I borrow the " + item + "?",
+        title + (title ? "have" : "Have") + " you got the " + item + "?"];
       if (young && e.title && e.reason === "draw") {
         return e.eager ? [title + "can I have some " + item + "?", title + "have you got any " + item + "?"]
           : [title + "could I borrow some " + item + "?", title + "do you happen to have " + item + "?"];

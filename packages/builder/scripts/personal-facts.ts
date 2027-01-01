@@ -1,3 +1,4 @@
+import { loanLabel, missingSupply, personalItem, requestedItem } from "./personal-loans.ts";
 import { gestureTargets } from "./society-gesture.ts";
 import { canPrepare } from "./society-servings.ts";
 import { localDuties, mealAtHand, readyDrink, surroundings } from "./personal-surroundings.ts";
@@ -77,7 +78,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
   const draw = (tag: string) => unit(seed + "/" + profile + "/" + tag);
   const pace = personal ? morning(seed,id,p) : undefined;
   const focus = personal ? attention(p.sociability, draw) : undefined;
-  const jobs = interests(spec), rates = snapshotNeeds(rhythms(p, draw));
+  const needed = personalItem(spec.goal), jobs = interests(spec), rates = snapshotNeeds(rhythms(p, draw));
   const refusals = refusedActs(id);
   let trip: { option: Option; to: string; asked?: boolean } | undefined;
   const recent: PersonalFacts["recent"][number][] = [];
@@ -130,10 +131,10 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
     if (talk && me.gestures?.some(g => g.from === expecting && g.at >= awaiting - 15 && g.at <= now)) awaiting = 0;
     const drawing = jobs.has("drawing") && (menu.dependent?.["use.action"]?.options.pencils?.includes("draw") || me.items.some(i => DRAWING_PAPER.test(i.label)) || !!here.paper.length);
     const cutting = jobs.has("cut") && (spec.age ?? 18) >= 13;
-    const missingTool = drawing && !here.drawing.length && !carried(/pencil|crayon/i) ? "pencils"
-      : cutting && !here.scissors ? "scissors" : undefined;
-    const supply = (item: string) => missingTool === "pencils" ? /pencil|crayon/i.test(item)
-      : missingTool === "scissors" && /scissors/i.test(item);
+    const missingTool = missingSupply(!!drawing, cutting, needed, label =>
+      (label === "pencils" && !!here.drawing.length) || (label === "scissors" && !!here.scissors)
+      || me.items.some(i=>loanLabel(i.label) === label));
+    const supply = (item: string) => !!missingTool && loanLabel(item) === missingTool;
     const nearTool = fields["take.item"]?.find(supply);
     if (place?.id === spec.home && room && !nearTool && missingTool) searched.add(missingTool + "/" + room);
     talk?.notice(world, fields["take.item"] ?? [], room);
@@ -148,11 +149,9 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       const topic = talk ? conversationTopic(line.text) : topicOf(line.text);
       if (!topic || topic === "hello" && (focus ? fresh(greeted, who.id, now) : who.greeted)) continue;
       if (topic === "request" || topic === "hello" || line.text.includes("?") || topic === "leaving") {
-        const words = line.text.toLowerCase().split(/[^a-z]+/);
-        const request = topic === "request" && me.items.find(x => x.kind !== "money" && (line.text.toLowerCase().includes(x.label.toLowerCase())
-          || /pencils?$/i.test(x.label) && words.includes("pencils")));
+        requestedTool = requestedItem(line.text);
+        const request = topic === "request" && me.items.find(x => x.kind !== "money" && requestedTool === loanLabel(x.label));
         question = line.text;
-        requestedTool = talk?.requested(line.text);
         cue = { ...(focus && { delay: focus.delay(line, world.activeTasks.get(id)) }), source: line.line, speaker: who.id, topic, ...(request && { request: packageLabel(request) }) };
         break;
       }
@@ -222,7 +221,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       }
       if (!spec.stationary && place?.kind === "home") for (const to of fields["go.to"] ?? []) {
         // A familiar work surface is a place to look. Nobody can see through a wall.
-        if (to === "kitchen" && place.id === spec.home && !nearTool && ((missingTool && !searched.has(missingTool + "/" + to))
+        if (to === "kitchen" && place.id === spec.home && !nearTool && ((missingTool && (drawing || cutting) && !searched.has(missingTool + "/" + to))
           || (cutting && here.scissors && !recent.some(r => r.goal === "cut")))) {
           add({ verb: "go", params: { to }, goal: missingTool ? "tools" : "cut", drive: "duty", finish: false, motive: "look at the work table" });
         }
@@ -303,7 +302,9 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       const tie = spec.ties?.find(t => t.other === listener);
       const child = tie && /parent of/i.test(tie.type) && !tie.inward;
       if (missingTool && now - (lent.get(missingTool) ?? -Infinity) > 300 && !(missingTool === "scissors" && child) && !nearTool && !busy && !departing && !requested.has(missingTool) && now >= awaiting && world.nextTo(id, listener))
-        speak({ act: "ask", listener, topic: "request", fact: missingTool });
+        speak({ act: "ask", listener, topic: "request", fact: missingTool,
+          ...(talk && { expression: { ...(drawing && missingTool === "pencils" && {reason:"draw" as const}),
+            ...(cutting && missingTool === "scissors" && {reason:"cut" as const}) } }) });
       else if (departing && !recent.some(r => r.goal === "part" && r.ok)) speak({ act: "part", listener, topic: "leaving" });
       else if (!other.greeted && now - lastTalk > 25 && needs.company > .3) speak({ act: "greet", listener, topic: "hello" });
       else if (!talk && kettle === "hot" && room === "kitchen" && now - lastTalk > 25 && !recent.some(r => r.goal === "tell"))
@@ -347,7 +348,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
       if (o.goal.startsWith("visit/")) trip = trip?.option.goal === o.goal && aboard(view.where(id).riding) ? { ...trip, asked: true } : { option: o, to: o.goal.slice(6) };
       if (o.verb === "hand") {
         promised = undefined;
-        const tool = talk?.requested(o.params.item ?? "");
+        const tool = o.params.item && loanLabel(o.params.item);
         if (tool) lent.set(tool,now);
       }
       if (o.goal === "budget") inspected = true;

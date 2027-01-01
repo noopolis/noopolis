@@ -121,3 +121,22 @@ test("a door refusal can expire after waiting even if the hidden occupant has no
   view.simTimeSec = start+301;
   expect(retry()).toBe(true);
 });
+
+test.each(["hammer","sewing needle","field guide"])("borrow a %s from a personal need without reading the lender's bag", item => {
+  const { a,b,w,view,hear } = pair();
+  a.goal = "I need a "+item+".";
+  const borrower=personalMemory(a,"two",true);
+  const old=borrower.observe(w,view,undefined);
+  w.addItem(b.id,{id:"kit",kind:"tool",label:item,count:1});
+  expect(borrower.observe(w,view,undefined)).toEqual(old);
+  const ask=old.legal.find(o=>o.speech?.topic==="request")?.speech;
+  expect(ask?.fact).toBe(item);
+  for(const text of wordings(ask!)){
+    w.of(b.id).heard=[];
+    hear(a.id,b.id,text);
+    const loan=personalMemory(b,"two",true).observe(w,view,undefined);
+    expect(loan.legal.some(o=>o.verb==="hand" && o.params.item===item)).toBe(true);
+  }
+  w.addItem(a.id,{id:"mine",kind:"tool",label:item,count:1});
+  expect(borrower.observe(w,view,undefined).missingTool).toBeUndefined();
+});
