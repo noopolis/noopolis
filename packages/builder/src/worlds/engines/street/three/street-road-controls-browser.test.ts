@@ -40,7 +40,7 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import {drawnMetropolisScene as metropolisScene} from "./street-drawing.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
-import {pinQuality} from "../../../core/index.ts";
+import {pinLook, pinQuality} from "../../../core/index.ts";
 
 // The checks below count and compare single pixels, so every machine draws at the same tier.
 pinQuality("high");
@@ -52,6 +52,7 @@ const inside = s => s.points.every(([x, , z]) => x >= left && x <= right && z >=
 const physical = city.streetPaths.roads.filter(inside);
 const [north, south, west] = physical;
 const entrance = city.streetPaths.walkways.find(s => s.label === "North apartments · entrance");
+pinLook("current"); // colours are compared one by one, and the detailed look shades across pixels
 const panel = document.querySelector(".map-panel");
 renderWorldPane(panel, p, ui.focus);
 // The app's world-mode action switches the dock between Live and Edit world; this page has no app, so it does the same.

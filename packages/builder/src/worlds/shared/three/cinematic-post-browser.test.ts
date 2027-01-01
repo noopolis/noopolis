@@ -38,7 +38,8 @@ test("contact shading keeps a distant flat platform even and darkens its inside 
   const bundle = await build({ stdin: { contents: `
     import {sceneRenderer} from "./scene-renderer.ts";
     import {eyeCamera} from "../layout/index.ts";
-    import {pinCinematicLighting} from "../../core/index.ts";
+    import {pinCinematicLighting,pinLook} from "../../core/index.ts";
+    pinLook("current"); // film light belongs to this look
     window.sample = () => (${platform.toString()})(sceneRenderer, eyeCamera, pinCinematicLighting);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await launchChrome();

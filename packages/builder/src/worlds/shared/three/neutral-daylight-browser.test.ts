@@ -63,8 +63,9 @@ test("every quality tier shows grey roofs as grey and pale ground as bright as t
   const bundle = await build({ stdin: { contents: `
     import {sceneRenderer} from "./scene-renderer.ts";
     import {MapTile} from "./map-tile.ts";
-    import {liveCityLighting,pinQuality} from "../../core/index.ts";
+    import {liveCityLighting,pinLook,pinQuality} from "../../core/index.ts";
     import {cityLighting} from "../layout/index.ts";
+    pinLook("current"); // the standard daylight is this look's
     window.sample = () => (${sample.toString()})({make: sceneRenderer, Tile: MapTile, quality: pinQuality, light: cityLighting, mode: liveCityLighting});
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await launchChrome();
