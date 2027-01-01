@@ -151,3 +151,15 @@ test("evening greetings and questions do not presume morning or breakfast", () =
     expect(wordings({...s,expression:talk.expression(w,s)}).join(" ")).not.toMatch(/morning|breakfast/i);
   }
 });
+
+test("someone already sitting on a full sofa can keep using that seat",()=>{
+  const agents=["a","b","c"].map(id=>person(id,"nobody"));
+  const places=[worldPlace({id:"flat",name:"Flat",kind:"home"})];
+  const view:WorldView={places,minute:550,time:"09:10",where:()=>({moving:false,place:"flat"})};
+  const w=createWorld({seed:"test",agents,places,view,wake(){}});
+  w.settle(new Map());
+  for(const a of agents){w.of(a.id).spot="living room";w.of(a.id).sitting=true;}
+  const f=personalMemory(agents[0]!,"test",true).observe(w,view,{fatigue:.9,hunger:0,hydration:0,stress:0,valence:0,arousal:0,lastMealMin:0});
+  expect(f.nearby?.seats[0]?.free).toBe(0);
+  expect(f.legal.some(o=>o.params.thing==="sofa")).toBe(true);
+});

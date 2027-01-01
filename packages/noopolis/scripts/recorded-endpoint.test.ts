@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { structuredActionSeed } from "@noopolis/builder/society";
+import { PERSONAL_CHOICE_VERSION, structuredActionSeed } from "@noopolis/builder/society";
 import { decisionSample } from "./decision-sample.ts";
 import { checkRule, offlineEndpoint, recordedEndpoint, silentEndpoint } from "./recorded-endpoint.ts";
 
@@ -154,7 +154,7 @@ test("a text already being sent can finish before the next response, only in rec
   expect(await sequence([draft, { ...dispatch, tick: 1 }, wake, b])).toEqual(["walk", "sent"]);
 });
 
-const choice = { tick: 2, kind: "personal-choice", agent: "anne", version: "personal-v1", route: "local", verb: a.verb, params: a.params };
+const choice = { tick: 2, kind: "personal-choice", agent: "anne", version: PERSONAL_CHOICE_VERSION, route: "local", verb: a.verb, params: a.params };
 const words = (seed: number) => ({ method: "POST", body: JSON.stringify({ seed, model: "local", temperature: 0.3, messages: [],
   response_format: { json_schema: { name: "personal_words" } } }) });
 

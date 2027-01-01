@@ -15,7 +15,7 @@ export interface Nearby {
   aisles: readonly string[];
   guests: readonly { at:string }[];
   servings: readonly { kind:string; item:string; portions:number }[];
-  seats: readonly { thing:string; free:number }[];
+  seats: readonly { thing:string; free:number; takenBy?: readonly string[] }[];
 }
 
 /** Only an actual option can have an effect. Stock behind the shop does not reveal the condition of a shelf. */

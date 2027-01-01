@@ -240,7 +240,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string, personal = fal
         const [goal, drive, requiresSec] = kind;
         if (nearby) {
           if (canPrepare(world,id,action) === false) continue;
-          if (nearby.seats.some(s => s.thing === thing && !s.free)) continue;
+          if (nearby.seats.some(s => s.thing === thing && !s.free && !s.takenBy?.includes(id) && (thing !== "table" || action === "eat"))) continue;
           if (action === "get snack" && plate) continue;
         }
         if (!wants(goal)) continue;
