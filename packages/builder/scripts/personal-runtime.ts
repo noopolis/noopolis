@@ -1,3 +1,4 @@
+import { conversationTopic, stillTrue } from "./personal-conversation.ts";
 import type { AgentMindSpec, BodyAction, WorldView } from "./society-bodies.ts";
 import { hash } from "./society-bodies.ts";
 import type { SocietyOptions } from "./society-mind.ts";
@@ -32,7 +33,7 @@ interface Pending { proposal: Proposal; work: Promise<void>; result?: Receipt }
 
 function personalBody(spec: AgentMindSpec, hooks: Hooks) {
   const { world, options, settings, view, decided, wakeSnap } = hooks;
-  const { id } = spec, key = options.seed + "/" + id, memory = personalMemory(spec, options.seed);
+  const { id } = spec, key = options.seed + "/" + id, memory = personalMemory(spec, options.seed, settings.expression === "personal");
   const run = options.models[id], tick = () => view.tick ?? 0;
   let waitingAt: string | undefined, waitingSince = 0;
   let next: number | undefined, turn = 0, requests = 0, pending: Pending | undefined, acting = false, fault: unknown;
@@ -46,6 +47,10 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const { option: o, seed } = p, speech = o.speech, now = world.seconds();
     if (reply && speech && (world.sleeping(id) || world.placeOf(id)?.id !== p.place || !inReach(world, id, speech.listener))) {
       drop(p, reply, "out of reach");
+      return;
+    }
+    if (reply && speech && !stillTrue(world, id, speech)) {
+      drop(p, reply, "fact changed");
       return;
     }
     const lines = speech ? wordings(speech) : [];
@@ -66,6 +71,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
       if (choice && !world.sleeping(id)) hooks.acted(spec, choice, at);
       if (o.verb === "wait" && event.ok) { waitingAt = world.placeOf(id)?.id; waitingSince = now; }
       else waitingAt = undefined;
+      if (event.ok === true) memory.talk?.remember(o, now);
       memory.remember(o, now, event.ok === true, world.activeTasks.has(id), settings.patience ?? 150);
       next = now + (event.ok !== true ? 5 : speech ? speech.act === "part" || speech.act === "offer" ? 3 : 7 + seed % 9
         : o.verb === "go" ? 10 : o.verb === "wait" ? 24 + seed % 10 : 3 + seed % 7);
@@ -92,7 +98,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     next ??= now + 2 + hash(key + "/first") % 26;
     const heard = me.heard.filter(l => !l.read && (l.untilSec ?? now) <= now);
     const offered = world.offers.some(o => o.to === id && world.nextTo(id, o.from)) && !world.activeTasks.has(id);
-    const called = offered || heard.some(l => l.called && !l.toward && l.band === "clear" && topicOf(l.text));
+    const called = offered || heard.some(l => l.called && !l.toward && l.band === "clear" && (memory.talk ? conversationTopic : topicOf)(l.text));
     const atPost = !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
     const onTime = spec.day?.some(l => l.at === view.minute && l.to !== here.place);
     const working = world.activeTasks.has(id);
@@ -112,6 +118,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const { chosen, version } = personalChoice(input, seed, settings);
     const { legal, ...facts } = input, { option, reasons } = chosen, speech = option.speech;
     const tape = { version, seed, goal: option.goal, legalDigest: legalDigest(legal), facts, reasons, askedTick, beat: at,
+      ...(speech?.expression && { expression: speech.expression }),
       ...(speech && { speechAct: speech.act, listener: speech.listener, topic: speech.topic, ...(speech.fact && { fact: speech.fact }) }) };
     const proposal = { option, tape, seed, place: here.place };
     logWake(world, id, at, "Personal choice", heard.filter(l => l.read), view);

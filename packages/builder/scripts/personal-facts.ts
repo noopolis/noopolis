@@ -1,3 +1,4 @@
+import { conversation, conversationTopic } from "./personal-conversation.ts";
 import { requiresBothHands, cardboardSupply, DRAWING_PAPER, packageLabel, reachOf, spotDistance } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { interests, rhythms, snapshotNeeds, workLength } from "./personal-interests.ts";
@@ -59,7 +60,8 @@ function activity(action: string, habit: string): [string, Drive, number] | unde
 }
 
 /** Personal history lives in this closure. Nothing here observes another person's private state. */
-export function personalMemory(spec: AgentMindSpec, seed: string) {
+export function personalMemory(spec: AgentMindSpec, seed: string, personal = false) {
+  const talk = personal ? conversation(spec) : undefined;
   const { id } = spec, p = disposition(spec, seed), profile = [spec.role, ...spec.traits ?? [], id].join("/");
   const draw = (tag: string) => unit(seed + "/" + profile + "/" + tag);
   const jobs = interests(spec), rates = snapshotNeeds(rhythms(p, draw));
@@ -103,7 +105,8 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       : missingTool === "scissors" && /scissors/i.test(item);
     const nearTool = fields["take.item"]?.find(supply);
     if (place?.id === spec.home && room && !nearTool && missingTool) searched.add(missingTool + "/" + room);
-    let cue: PersonalFacts["cue"];
+    talk?.notice(world, fields["take.item"] ?? [], room);
+    let requestedTool: string | undefined, cue: PersonalFacts["cue"];
     for (const line of me.heard) {
       if (line.read || (line.untilSec ?? now) > now) continue;
       line.read = true;
@@ -111,12 +114,13 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       const who = inEarshot.find(x => world.nameOf(x.id) === line.speaker);
       if (!who) continue;
       awaiting = 0;
-      const topic = topicOf(line.text);
+      const topic = talk ? conversationTopic(line.text) : topicOf(line.text);
       if (!topic || topic === "hello" && who.greeted) continue;
       if (topic === "request" || topic === "hello" || line.text.includes("?") || topic === "leaving") {
         const words = line.text.toLowerCase().split(/[^a-z]+/);
         const request = topic === "request" && me.items.find(x => x.kind !== "money" && (line.text.toLowerCase().includes(x.label.toLowerCase())
           || /pencils?$/i.test(x.label) && words.includes("pencils")));
+        requestedTool = talk?.requested(line.text);
         cue = { source: line.line, speaker: who.id, topic, ...(request && { request: packageLabel(request) }) };
         break;
       }
@@ -129,7 +133,8 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       if (!menu.unavailable?.includes(o.verb)) legal.push(o);
     };
     const speak = (s: Speech, basis?: Option["basis"]) => add({ verb: "say", params: { to: handle(s.listener) },
-      goal: s.act, drive: "company", finish: true, speech: s, ...(basis && { basis }) });
+      goal: s.act, drive: "company", finish: true,
+      speech: talk ? { ...s, expression: talk.expression(world,s,requestedTool) } : s, ...(basis && { basis }) });
     const canGive = (item: string, to: string) => {
       const owned = me.items.find(x => x.kind !== "money" && packageLabel(x) === item);
       const task = world.activeTasks.get(id);
@@ -190,7 +195,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       }
       for (const offer of supportedOffers(world.offers, world.state)) if (offer.to === id && world.nextTo(id, offer.from)
         && offer.item.kind !== "money" && !handsFull(me, offer.item) && fields["take.item"]?.includes(packageLabel(offer.item)))
-        add({ verb: "take", params: { item: packageLabel(offer.item) }, goal: "accept", drive: "duty", finish: true, basis: "offer" });
+        add({ verb: "take", params: { item: packageLabel(offer.item) }, goal: "accept", drive: "duty", finish: true, basis: "offer", ...(talk && { target: offer.from }) });
     }
     if (promised && promised.until > now && canGive(promised.item, promised.to)) add({ verb: "hand", params: { item: promised.item, to: handle(promised.to) },
       goal: "give", drive: "duty", finish: true, basis: "request" });
@@ -207,6 +212,8 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
     } else for (const other of inEarshot) {
       const listener = other.id;
       if (!other.familiar || other.warmth < .4) continue;
+      const news = talk?.news({ listener, time: now, ...(destination && due && !busy && now - lastTalk > 60 && { subject: destination, age: due.seconds }) });
+      if (news) { speak(news); continue; }
       const tie = spec.ties?.find(t => t.other === listener);
       const child = tie && /parent of/i.test(tie.type) && !tie.inward;
       if (missingTool && !(missingTool === "scissors" && child) && !nearTool && !busy && !departing && !requested.has(missingTool) && now >= awaiting && world.nextTo(id, listener))
@@ -220,6 +227,7 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       else if (other.greeted && now - lastTalk > 75 && needs.tiredness > .65 && !recent.some(r => r.goal === "tell"))
         speak({ act: "tell", listener, topic: "wellbeing", fact: "I'm tired" });
     }
+    talk?.address(legal, now);
     const tastes: Record<string, number> = {};
     for (const { goal } of legal) tastes[goal] = 2.4 * draw(goal) - 1 + (goal === "work" ? p.diligence - .4 : 0);
     const facts: PersonalFacts = { now, actor: id, role: spec.role ?? "", room, needs, persona: { ...p, habit: p.habit === "milk" ? "wash" : "drink", tastes },
@@ -250,5 +258,5 @@ export function personalMemory(spec: AgentMindSpec, seed: string) {
       } else { intention = undefined; needs[o.drive] = round(needs[o.drive] * .55); }
     }
   }
-  return { observe, remember, oweItem: (now: number) => !!promised && now < promised.until };
+  return { observe, remember, talk, oweItem: (now: number) => !!promised && now < promised.until };
 }

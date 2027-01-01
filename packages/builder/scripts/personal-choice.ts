@@ -1,3 +1,4 @@
+import type { Expression } from "./personal-expression.ts";
 import { sha256Hex } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 import type { Verb } from "./society-verbs.ts";
@@ -17,6 +18,7 @@ export interface PersonalSettings {
 }
 export interface Speech {
   act: SpeechAct;
+  expression?: Expression;
   listener: string;
   topic: Topic;
   fact?: string;
@@ -129,6 +131,7 @@ function score(f: PersonalFacts, o: Option, settings: PersonalSettings): Ranked 
     const person = f.inEarshot.find(x => x.id === s.listener);
     if (!person) add("out of reach", -40);
     else {
+      if (s.expression?.reason === "received") add("thank the giver", 7);
       add("relationship", person.warmth * 1.4);
       add("sociability", p.sociability * 1.5);
       if (s.source && s.source === f.cue?.source && s.listener === f.cue.speaker) add("addressed", 12);

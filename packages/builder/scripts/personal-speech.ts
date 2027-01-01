@@ -1,3 +1,4 @@
+import { personalLines } from "./personal-expression.ts";
 import { hash } from "./society-bodies.ts";
 import type { Speech, Topic } from "./personal-choice.ts";
 
@@ -18,7 +19,7 @@ export function topicOf(text: string): Topic | undefined {
 
 /** A closed wording grammar. Only an observed slot can introduce a factual claim.
  * Nothing generated is copied to the world unless the entire line is licensed. */
-export function wordings(s: Speech) {
+function basicLines(s: Speech) {
   const fact = s.fact;
   switch (s.act) {
     case "greet": return ["Morning.", "Hey there.", "Good morning.", "Hi."];
@@ -48,12 +49,16 @@ export function wordings(s: Speech) {
   }
 }
 
+export function wordings(s: Speech) {
+  return personalLines(s, basicLines(s));
+}
+
 export function speechPrompt(s: Speech, seed: number, retry: boolean) {
   const lines = wordings(s);
   const start = hash(seed + "/order") % lines.length;
   return {
     system: "Choose one allowed way to speak. Return only that exact line, no quotes or explanation.",
-    prompt: [s.act, s.topic, s.fact ?? "", retry ? "Copy one line exactly." : "Use everyday speech.", ...lines.slice(start), ...lines.slice(0, start)].join("\n"),
+    prompt: [s.act, s.topic, s.fact ?? "", ...(s.expression ? ["Your wording and evidence: " + JSON.stringify(s.expression)] : []), retry ? "Copy one line exactly." : "Use everyday speech.", ...lines.slice(start), ...lines.slice(0, start)].join("\n"),
   };
 }
 export type SayLine = (system: string, prompt: string, signal: AbortSignal) => Promise<string>;
