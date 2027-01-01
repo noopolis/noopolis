@@ -164,3 +164,21 @@ it.each([7, 10])("collects uploaded %i-float ground data and replaces only evict
   batches.dispose();
   material.dispose();
 });
+
+it("draws every range with the extension of the context that came back after a lost one", () => {
+  const drawn: string[] = [], extension = (name: string) => ({ multiDrawArraysWEBGL: () => { drawn.push(name); } });
+  let held = extension("first");
+  const gl = { getExtension: () => held, TRIANGLES: 4 } as unknown as WebGLRenderingContext;
+  const batches = new GroundBatches(gl, 12), land = new MeshBasicMaterial(), a = tile(6);
+  batches.store(a, new Float32Array(42));
+  const picture = (): void => {
+    const runs: GroundRun[] = [];
+    batches.begin();
+    for (const from of [3, 0]) batches.add(a, from, 3, land, 0, (mesh) => { runs.push(mesh); });
+    for (const mesh of runs) mesh.onAfterRender(Object.create(WebGLRenderer.prototype) as WebGLRenderer, new Scene(), new Camera(), mesh.geometry, mesh.material, new Group());
+  };
+  picture();
+  held = extension("second");
+  picture();
+  expect(drawn).toEqual(["first", "second"]);
+});
