@@ -344,7 +344,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
       const people = wearsLibrary(city.mapCity, canvas, camera) ? { unit: unitOfBodies(scale), romans: wearsRomans(city.mapCity) } : undefined, held = people && libraryPeople(canvas, people.romans);
-      const library = held && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, looks.periodOutfit?.(id))) };
+      const library = held && { ...people, of: held, wears: (id: string) => looks(id) === "person" && !looks.character?.(id), dress: held.dress && ((id: string) => held.dress!(id, looks.periodOutfit?.(id))) };
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,
@@ -380,7 +380,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         items: lightHalls(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(lampLit(transit.cars)), map, layer.lighting.glow).concat(lampLit(trains),
           boards(!chosenLook() && !overlay && zoomDetail(canvas, camera) === 0, renderTick, `${overlay?.id}/${floor}`, () => lightHalls(departureBoards.instances(map, renderTick, tickSec), map, layer.lighting.glow).concat(hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), map, camera))),
           boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots), applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
-        crowd: stands.items, dots: prepared.dots, ...(people && { people: { ...people, far: prepared.far ?? [] } }), drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
+        crowd: stands.items, dots: prepared.dots, ...(people && { people: { ...people, far: prepared.far ?? [] } }), drawnWalkers: prepared.drawnWalkers + extraCount, coming: prepared.coming, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.

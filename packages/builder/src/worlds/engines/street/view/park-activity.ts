@@ -1,6 +1,6 @@
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { boxCells, inFootprint } from "../../../shared/layout/index.ts";
-import { cityMap, type CityMap } from "../layout/city-map-data.ts";
+import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { groundSurfaceY } from "../layout/city-ground-level.ts";
 import { boxOf, nearestOnRing } from "../layout/city-map-plane.ts";
@@ -38,7 +38,7 @@ export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
     const block = obstructed ?? (city.mapCity === "rome" ? closed : undefined);
     areas.push({ id: building.id, x, y, z, halfW, halfD,
       ...(building.rest?.length && { rest: building.rest }),
-      ...(building.openRing && { ring: building.openRing, ...(block && { obstructed: block }) }),
+      ...(building.openRing && { ring: building.openRing, ...(block && { obstructed: block, ...(block === closed && { walled: walledBy(city.mapCity!) }) }) }),
       ...(building.openRing && city.mapCity && { rise: riseFrom(city.mapCity, y) }),
       ...(closed && { closed }),
       ...(building.parkBenches && { benches: building.parkBenches }), ...(seats.length ? { seats } : {}) });
@@ -91,14 +91,23 @@ function boxedWater(map: CityMap) {
   return list;
 }
 
+const reachOf = (b: MapBuilding): number => b.name === "Amphitheatrum Flavium" ? STEPS : GROUP;
+const standsThere = (b: MapBuilding): boolean => !b.outline && !b.hidden && !!b.rings[0];
+/** How far round a spot `beside` is true because of one house alone: to its wall from within, and the reach beyond it. */
+const walledBy = (city: string) => (x: number, z: number): number => cityMap(city).buildingsNear(x, z, STEPS).filter(standsThere).reduce((most, b) => {
+  const inside = inFootprint([x, z], b.rings), walls = b.rings.map((ring) => nearestOnRing([x, z], ring).distance);
+  // A courtyard is open ground, so with one the way to the nearest wall is all that is sure.
+  return Math.max(most, !inside ? reachOf(b) - walls[0]! : b.rings.length > 1 ? Math.min(...walls) : walls[0]! + reachOf(b));
+}, 0);
+
 const beside = (city: string) => {
   const map = cityMap(city);
   const ancient = hasAncientNight(city);
   const waters = ancient ? boxedWater(map) : undefined;
   const spots = ancient ? ancientSpotObstacles(map) : undefined;
   return (x: number, z: number): boolean => {
-    if (map.buildingsNear(x, z, STEPS).some((b) => !b.outline && !b.hidden && !!b.rings[0]
-      && (inFootprint([x, z], b.rings) || nearestOnRing([x, z], b.rings[0]).distance < (b.name === "Amphitheatrum Flavium" ? STEPS : GROUP)))) {
+    if (map.buildingsNear(x, z, STEPS).some((b) => standsThere(b)
+      && (inFootprint([x, z], b.rings) || nearestOnRing([x, z], b.rings[0]!).distance < reachOf(b)))) {
       return true;
     }
     if (waters) {

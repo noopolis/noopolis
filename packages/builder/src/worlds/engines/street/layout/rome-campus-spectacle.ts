@@ -2,7 +2,7 @@
 // Theatre of Pompey & Temple of Venus Victrix, Porticus Pompei (Hecatostylum + 14 Nations), Curia Pompei,
 // Theatre & Crypta of Balbus, and Diribitorium.
 import { ancientPaint, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
-import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
+import { ancientColumnRow, ancientCourtRoof, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
 import { standingStatue } from "./ancient-statue-kit.ts";
 import {
   band, edgesOf, landmarkBaseY, landmarkFrame, lathe, onEdge, opening, prism, retainingPlinth, walls,
@@ -273,11 +273,7 @@ export function drawPorticusPompei(m: CitySolids, map: CityMap, b: MapBuilding):
     const cols = Math.max(8, Math.round(e.length / m2u(7.5)));
     ancientColumnRow(m, e.a, e.b, cols, pod, colH, m2u(0.42), "corinthian", greyGr, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    const o0 = outer[i]!, o1 = outer[j]!, n1 = inner[j]!, n0 = inner[i]!;
-    m.face([[o0[0], roofTop, o0[1]], [o1[0], roofTop, o1[1]], [n1[0], pod + colH + m2u(0.9), n1[1]], [n0[0], pod + colH + m2u(0.9), n0[1]]], roof, 0.92);
-  }
+  ancientCourtRoof(m, outer, inner, roofTop, pod + colH + m2u(0.9), roof, 0.92);
   // Lush landscaped garden court: double rows of Mediterranean plane trees on green beds, axial marble water canal & 14 Nations!
   const trunk = ancientPaint("timber", L.timber);
   const leafDark = "#3f5f32", leafBright = "#587d44";
@@ -328,11 +324,7 @@ export function drawCryptaBalbi(m: CitySolids, map: CityMap, b: MapBuilding): nu
   for (const e of edgesOf(inner)) {
     ancientColumnRow(m, e.a, e.b, Math.max(5, Math.round(e.length / m2u(6.0))), pod, m2u(8.2), m2u(0.38), "doric", trav, marble, Math.atan2(e.u[1], e.u[0]));
   }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    m.face([[outer[i]![0], pod + h + m2u(1.4), outer[i]![1]], [outer[j]![0], pod + h + m2u(1.4), outer[j]![1]],
-      [inner[j]![0], pod + m2u(8.5), inner[j]![1]], [inner[i]![0], pod + m2u(8.5), inner[i]![1]]], roof, 0.9);
-  }
+  ancientCourtRoof(m, outer, inner, pod + h + m2u(1.4), pod + m2u(8.5), roof, 0.9);
   // Eastern semicircular exedra + central inscribed altar monument in courtyard.
   const [ex, ez] = f.at(f.halfU - wing * 0.4, 0);
   lathe(m, ex, ez, [[m2u(7.5), pod], [m2u(7.5), pod + h]], 12, marble);

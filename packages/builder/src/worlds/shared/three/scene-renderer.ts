@@ -36,7 +36,8 @@ import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround 
 import { celShadingFor, chosenLook, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
-import { isSoftwareWebGl, noteFrame, zoomDetail } from "./quality.ts";
+import { isStanding, keepsStill, StillLayer } from "./still-layer.ts";
+import { isSoftwareWebGl, noteFrame, takePicture, zoomDetail } from "./quality.ts";
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
@@ -68,7 +69,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const isCapture = typeof location !== "undefined" && new URLSearchParams(location.search).get("capture") === "landing";
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
-  const looks = new LookPipeline(renderer), canal = new CanalSurface();
+  const looks = new LookPipeline(renderer), stillLayer = new StillLayer(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
   let streetCars: StreetCarView | null = null, venues: VenueScene | null = null, own: SceneFrame["own"]; const library = new StreetPeople();
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
@@ -211,12 +212,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   return {
     get cars() { return streetCars; },
     paint(frame, disableOcclusion = false) {
+      const picture = takePicture();
       const venue = frame.backdrop?.venue ? venues ??= frame.backdrop.venue.open(renderer) : null;
       if (frame.backdrop) for (const tile of frame.backdrop.released) dropTile(tile);
       if (venue?.hold(frame.view)) return;
-      if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
+      if (!surface.resize(frame.view.w, frame.view.h, frame.ratio, renderLook() === "detailed")) return;
       if (renderer.info.autoReset === false) renderer.info.reset();
-      noteFrame();
+      noteFrame(undefined, picture);
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
       const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface), fastShadow = isPixel || (!!venue && frame.view.w < 640);
@@ -228,7 +230,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.roomWith(frame.layers);
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
-      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
+      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky, surface.share);
       far.begin(frame); bodies.begin(); people.begin(detailedLook || (!isPixel && (cel || cinematicLighting()))); sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
@@ -283,7 +285,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.base) layer(rest?.base ?? frame.base, true); // Draw decals after opaque places.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
-      landmarks.emit(list, frame.landmarkModels, frame.lighting, false, false, overview); if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, false, false, overview);
+      const standing = detailedLook && frame.layers.every(isStanding), layers = (): void => { for (const section of frame.layers) layer(section); };
+      if (standing) layers();
+      const stillCount = list.length; // From here on things move by themselves.
+      if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
       const crowd = frame.people;
       if (crowd) crowd.moving = library.use(() => new crowd.library.Crowd(crowd.library.data, materials.cityUniforms(), renderer, camera)).emit(crowd.figures, frame.view, crowd.seconds, list, castTraffic ? casters : null);
       else library.away(detailedLook, overview);
@@ -291,7 +297,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       frame.flat?.emit(list, materials.model(false, "solid", 1, true), renderer);
-      for (const section of frame.layers) layer(section);
+      if (!standing) layers();
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}:${canal.roofPhotos.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
@@ -331,7 +337,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
         renderer.render(scene, camera); renderer.clearDepth(); camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      renderList(renderer, camera, scene, list); canal.water.count(renderer, camera); frame.flat?.prime?.(renderer, camera);
+      const keeps = detailedLook && !stillLayer.flashes(frame.lighting) && !castTraffic && !reflecting && !extraShadows.length && keepsStill(frame, uploadedTiles || this.uploading());
+      const stood = stillLayer.paint(list, stillCount, camera, keeps ? [casterSig, ...sun.uniforms.sunLightMatrix.value.elements, horizon?.vertices, horizon?.structures] : null,
+        (objects) => renderList(renderer, camera, scene, objects)); if (picture) picture.stood = stood; canal.water.count(renderer, camera); frame.flat?.prime?.(renderer, camera);
       venue?.draw(frame, activeView, streetCars?.drawn);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, evening: frame.lighting.sun?.evening, sun: sun.uniforms, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
@@ -378,7 +386,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, stillLayer, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       streetCars?.dispose(); streetCars = null; library.dispose(); venues?.dispose(); venues = null; own?.dispose(); programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };

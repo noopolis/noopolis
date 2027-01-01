@@ -16,6 +16,7 @@ type Frame = Pick<SceneFrame, "view" | "ratio" | "backdrop">;
 type Emit = (geometry: BufferGeometry, material: Material) => void;
 type Stream = ReturnType<typeof instanceStream>;
 interface SharedCard { card: InstancedBufferGeometry; used: number; scale: number; version: number }
+// `scale` is what its rows were written for: of the view, or for a landmark its share.
 interface Batch { near?: Stream; far: Stream; used: number; scale?: number; version?: number; viewShare?: number }
 const atlasLimit = 12;
 const bounds = new WeakMap<Float32Array, Bounds>();
@@ -243,9 +244,13 @@ export class FarField {
       if (share >= 1 || !b.radius) continue;
       const atlas = this.atlas(model, true);
       if (!atlas) continue;
-      const n = model.length / 6, { far } = this.batch(model, 1);
-      append(far, still, 0, share - 1);
-      send(far, atlas.material, emit);
+      const n = model.length / 6, known = this.batches.get(model);
+      if (known?.scale === share) { known.used = this.tick; emit(known.far.geometry, atlas.material); } else {
+        const batch = this.batch(model, 1);
+        batch.scale = share;
+        append(batch.far, still, 0, share - 1);
+        send(batch.far, atlas.material, emit);
+      }
       if (share > 0) emit(ranges.range(start, n), this.materials.faded(this.materials.model(false, "solid"), share));
       holes.push([start, start + n]);
     }

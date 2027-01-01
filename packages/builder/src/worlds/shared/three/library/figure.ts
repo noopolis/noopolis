@@ -18,7 +18,7 @@ export const sitsIn = (act: Act, up: number): number => act === "rise" ? 1 - up 
 /** The same for two motions of which one runs into the other. */
 export const sitting = (now: Shown, before: Shown, left: number): number => (now.sits ?? 0) * (1 - left) + (before.sits ?? 0) * left;
 /** The corners of a far body: those of the seat for who sits, where they have them. They only fit the bent legs, so whoever begins to rise has the standing ones. */
-export const sizeOf = ({ levels, seats }: LibraryPerson, level: 0 | 1 | 2 | 3, sits: number): Range => (sits > .9 && seats || levels)[level];
+export const sizeOf = ({ levels, seats, far }: LibraryPerson, level: 0 | 1 | 2 | 3 | 4, sits: number): Range => level === 4 ? far![sits > .9 ? 1 : 0] : (sits > .9 && seats || levels)[level];
 
 /** The motion of an act for what somebody carries: a bag stays in the hand whatever they do. */
 export function clipName(act: Act, carry: Carry, offset: number): string {

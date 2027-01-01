@@ -99,7 +99,7 @@ export type CompileRequest = { type: "compile"; id: number; project: Society; de
   | { type: "clock"; id: number; start?: CrowdStart | undefined }
   | { type: "lay-out"; id: number; project: Society; detailed?: boolean; oldStops?: boolean | undefined }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
-export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "uncached"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
+export type CompileReply = { type: "idle" } | { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "uncached"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
   onmessage: ((event: { data: CompileRequest }) => void) | null;
@@ -121,6 +121,9 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   // even when it was asked first. (A compile that ran first would lay the world out itself, in the same task, and
   // the layout's parts would wait for the whole compile.)
   let laying: Promise<unknown> = Promise.resolve();
+  // The page can use a compiled input immediately. Release the worker only after its cache writes and layouts finish.
+  let active = 0;
+  const finished = (): void => { if (--active === 0) port.postMessage({ type: "idle" }); };
   const clocks = new Map<number, (start?: CrowdStart) => void>();
   const compile = (id: number, project: Society, crowd = true, start?: CrowdStart, legacyOpening = false): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd, start,
@@ -135,11 +138,12 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       clocks.delete(data.id);
       return;
     }
+    active++;
     chooseCityData(data.detailed ?? false);
     if (data.type === "lay-out") {
       const { id, project, oldStops } = data;
       const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project, !!oldStops)) port.postMessage({ type: "laid-out", id, part }); })
-        .catch(() => {}).finally(() => port.postMessage({ type: "laid-out", id }));
+        .catch(() => {}).finally(() => { port.postMessage({ type: "laid-out", id }); finished(); });
       laying = Promise.all([laying, laid]);
       return;
     }
@@ -162,6 +166,6 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       reply(prepared);
       const keep = crowd ? design && from(prepared.input?.settings.crowdFrom) : key;
       if (keep) await cache?.put(keep, prepared).catch(() => {});
-    })();
+    })().finally(finished);
   };
 }

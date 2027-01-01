@@ -1,3 +1,4 @@
+import { cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { hashId } from "./street-vehicle-dots.ts";
 
@@ -17,4 +18,19 @@ export function amsterdamRoad(pose: TrafficPose): TrafficPose {
   if (n < 6 && !pose.rideId && !pose.passengers?.length && (pose.riderCount ?? 0) <= 1 && !pose.crowdRiders && !pose.parked)
     return { ...pose, vehicleModel: "moped", streetVariant: "motorcycle" };
   return n < 33 ? { ...pose, streetVariant: "touring" } : pose;
+}
+
+/** The model each cycle vehicle slot draws as, from the personal transport package's looks (undefined is the skin's own),
+ *  and whether the cars of the street are the city's own mix. Read again when the package is another one. */
+export function personalLooks(project: Society, local: boolean): () => { readonly models: readonly (string | undefined)[]; readonly mixCars: boolean } {
+  let source: unknown = Symbol(), known: { models: readonly (string | undefined)[]; mixCars: boolean };
+  return () => {
+    const saved = project.liveSession?.personalTransport;
+    if (saved === source) return known;
+    source = saved;
+    let transport: PersonalTransport | undefined;
+    try { transport = readPersonalTransport(project); } catch { transport = undefined; }
+    const looks = personalVehicleLooks(transport);
+    return known = { models: cycleVehicleIds.map((id) => looks[id]?.model), mixCars: local && !looks.car?.carForm };
+  };
 }
