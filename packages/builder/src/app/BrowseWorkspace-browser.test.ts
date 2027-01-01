@@ -38,7 +38,9 @@ test("the landing restores the sidebar, ecosystem links, always-visible Our pick
   await page.getByRole("link", { name: "Noopolis home" }).click();
   await page.waitForURL(home);
 
-  const saved = registryWorld("society/new-york-times-square"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
+  // One small scene, because the landing only lists and opens what is saved: drawing a city starves the second tab of a
+  // machine without a graphics card.
+  const saved = registryWorld("society/scene-clank-and-slop"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
   const data = { ...emptyWorkspace(), societies: [saved, other], active: saved.id };
   await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [STORAGE, data] as const);
   await page.reload();
