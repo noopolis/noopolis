@@ -1,5 +1,7 @@
 // What a real city's ground says to its crowd: where the pavement ends, and what stands on it. Where a survey of the
 // streets is drawn it answers, elsewhere the map.
+import { qualityChoice } from "../../../core/index.ts";
+import { automaticPhone } from "../../../shared/three/index.ts";
 import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
 import { BERLIN_RAIL_BRIDGES } from "../layout/berlin-rail-bridges.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
@@ -173,7 +175,11 @@ export function crowdRoom(city: { readonly mapCity?: string | undefined }): (ind
   let room: CrowdRoom | undefined, of: CrowdWalkIndex | undefined;
   return (index) => {
     if (!city.mapCity) return undefined;
-    if (of !== index) [room, of] = [new CrowdRoom(index, groundFor(city, city.mapCity)), index];
+    if (of !== index) {
+      const phone = globalThis.navigator?.maxTouchPoints && automaticPhone() && qualityChoice() === "auto";
+      room = new CrowdRoom(index, groundFor(city, city.mapCity), phone ? 2 : Infinity);
+      of = index;
+    }
     return room;
   };
 }
