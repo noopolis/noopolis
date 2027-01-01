@@ -2,9 +2,10 @@
 // counted crowd alike, gathers in small groups that face each other and talk, drifts between groups and
 // browses alone. A pose is a function of the square, who is there, the run seed and the render tick only:
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
-import { liveNoise } from "../../../core/index.ts";
+import { finishSteps, liveNoise, type WorkSteps } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
-import { pointInRing, ringArea } from "./city-map-plane.ts";
+import { squareSlotSteps, type Slot } from "./street-square-slots.ts";
+import { ringArea } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { squareSteps, type SquarePose } from "./street-square-apart.ts";
 export type { SquarePose, SquareActivity } from "./street-square-apart.ts";
@@ -12,8 +13,6 @@ import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 const TAU = Math.PI * 2;
 // Lengths are in resident-scale units, as the crowd's group formations are.
-const SLOT_SPACING = 1.7;
-const EDGE_MARGIN = 0.9;
 const RING_GAP = 0.82;
 const RING_MIN = 0.42;
 // A gathering spot holds a few conversation knots, each chosen by the person, so a busy spot never becomes one ring.
@@ -31,72 +30,6 @@ const PER_GATHERING = 1.8;
 // A gathering makes room for a newcomer over these ticks, ending as they arrive (or starting as they set off on a
 // shorter walk), and closes up over as many after someone leaves, so nobody standing in it is ever shoved.
 const EASE_TICKS = 4;
-
-interface Slot { x: number; z: number; angle: number }
-
-const slotCache = new Map<string, readonly Slot[]>();
-const blockedSlotCache = new WeakMap<(x: number, z: number) => boolean, Map<string, readonly Slot[]>>();
-
-// Gathering spots spread over the square on a jittered grid, in a seeded order: a quiet square opens the first
-// few, a busy one more.
-function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?: (x: number, z: number) => boolean): readonly Slot[] {
-  const key = `${seed}|${area.id}|${area.x}|${area.z}|${area.halfW}|${area.halfD}|${scale}`;
-  const cache = blocked
-    ? blockedSlotCache.get(blocked) ?? blockedSlotCache.set(blocked, new Map()).get(blocked)!
-    : slotCache;
-  const cached = cache.get(key);
-  if (cached) return cached;
-  const spacing = SLOT_SPACING * scale, margin = EDGE_MARGIN * scale;
-  const w = Math.max(0, area.halfW - margin), d = Math.max(0, area.halfD - margin);
-  const cols = Math.max(1, Math.round((2 * w) / spacing));
-  const rows = Math.max(1, Math.round((2 * d) / spacing));
-  const slots: Slot[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const nx = (c + 0.5) / cols - 0.5, nz = (r + 0.5) / rows - 0.5;
-      const out = Math.hypot(nx * 2, nz * 2);
-      // The middle of a square stays full. The edges keep fewer knots.
-      if (out > 1.05 && liveNoise(seed, area.id, "edge", r, c) > 0.5) continue;
-      const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
-      const x = area.x + (nx + jx / cols) * 2 * w;
-      const z = area.z + (nz + jz / rows) * 2 * d;
-      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || area.obstructed?.(x, z) || blocked?.(x, z)) continue;
-      slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
-    }
-  }
-  if (!slots.length) slots.push({ x: area.x, z: area.z, angle: 0 });
-  // A quiet square opens the middle first, then spots far from ones already open, so knots stay apart.
-  // A full square uses every spot. The order does not depend on how many people are here.
-  const ranked = spreadSlots(slots, area);
-  if (cache.size > 256) cache.clear();
-  cache.set(key, ranked);
-  return ranked;
-}
-
-// One spot per patch, center patches first (any order in a mapped edge), then the leftovers. The old farthest-point pass was quadratic and
-// froze a large square the first time it was drawn.
-function spreadSlots(slots: readonly Slot[], area: CrowdPlaceArea): Slot[] {
-  if (slots.length < 2) return [...slots];
-  const cell = 2.4;
-  const buckets = new Map<string, { gx: number; gz: number; list: Slot[] }>();
-  for (const slot of slots) {
-    const gx = Math.round((slot.x - area.x) / cell), gz = Math.round((slot.z - area.z) / cell);
-    const key = gx + "," + gz;
-    const found = buckets.get(key);
-    if (found) found.list.push(slot);
-    else buckets.set(key, { gx, gz, list: [slot] });
-  }
-  const rank = ({ gx, gz }: { gx: number; gz: number }): number => area.ring ? liveNoise(area.id, "patch", gx, gz) : gx * gx + gz * gz;
-  const cells = [...buckets.values()].sort((a, b) => rank(a) - rank(b) || a.gx - b.gx || a.gz - b.gz);
-  for (const patch of cells) patch.list.sort((a, b) => a.x - b.x || a.z - b.z);
-  const out: Slot[] = [];
-  const rounds = Math.max(...cells.map(patch => patch.list.length));
-  for (let round = 0; round < rounds; round++) for (const patch of cells) {
-    const slot = patch.list[round];
-    if (slot) out.push(slot);
-  }
-  return out;
-}
 
 function offRoad(x: number, z: number, area: { readonly x: number; readonly z: number }, blocked?: (x: number, z: number) => boolean): [number, number] {
   if (!blocked?.(x, z)) return [x, z];
@@ -196,7 +129,7 @@ function squarePlans(area: CrowdPlaceArea, ids: readonly string[], seed: string,
   if (memory) memory.tick = renderTick;
   if (memory && memory.traitsOf !== seed + "|" + area.id) { memory.traits.clear(); memory.traitsOf = seed + "|" + area.id; }
   if (!ids.length) return undefined;
-  const slots = squareSlots(area, seed, scale, blocked);
+  const slots = finishSteps(squareSlotSteps(area, seed, scale, blocked));
   const open = Math.max(1, Math.min(slots.length, Math.ceil(ids.length / PER_GATHERING)));
   const plans = ids.map(id => planOf(id, seed, area.id, open, renderTick, memory));
   if (memory && memory.picks.size > ids.length * 2) {
@@ -348,7 +281,13 @@ const crowdId = (square: string, n: number): string => {
  * handed to `emit` with the staying person they belong to, if any. Every square is worked out whatever the bounds,
  * so where the camera looks never changes who stands where; `memories` keeps each square's choices between frames.
  */
-export function squareOccupants<P extends { readonly id: string; readonly [detail: string]: unknown }>(
+export function squareOccupants<P extends SquareGuest>(...args: Parameters<typeof squareOccupantSteps<P>>): void {
+  finishSteps(squareOccupantSteps(...args));
+}
+
+interface SquareGuest { readonly id: string; readonly [detail: string]: unknown }
+
+export function* squareOccupantSteps<P extends SquareGuest>(
   areas: readonly CrowdPlaceArea[],
   staying: Iterable<P>,
   crowdAt: Readonly<Record<string, number>> | undefined,
@@ -360,7 +299,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   memories?: Map<string, SquareMemory>,
   blocked?: (x: number, z: number) => boolean,
   share = 1,
-): void {
+): WorkSteps<void> {
   const bySquare = new Map<string, P[]>();
   for (const person of staying) {
     const site = person["siteId"];
@@ -373,7 +312,9 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   for (const area of areas) {
     const people = bySquare.get(area.id) ?? [];
     if (!people.length && !crowdAt?.[area.id]) continue;
-    const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, squareSlots(area, seed, scale, blocked).length * PER_SPOT, area.ring ? Math.ceil(Math.abs(ringArea(area.ring)) / GROUND_EACH) : Infinity, Math.floor(crowdAt?.[area.id] ?? 0)));
+    yield;
+    const slots = yield* squareSlotSteps(area, seed, scale, blocked);
+    const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, slots.length * PER_SPOT, area.ring ? Math.ceil(Math.abs(ringArea(area.ring)) / GROUND_EACH) : Infinity, Math.floor(crowdAt?.[area.id] ?? 0)));
     let memory = memories?.get(area.id);
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
     const byId = new Map(people.map(person => [person.id, person]));

@@ -75,7 +75,7 @@ describe("street walkers LOD and crowd assembly", () => {
   });
 
   it("holds the same street crowd below an eye and releases it on movement or a change of square", t => {
-    const lanes = vi.spyOn(placement, "visibleCrowdSteps"), squares = vi.spyOn(plazas, "squareOccupants");
+    const lanes = vi.spyOn(placement, "visibleCrowdSteps"), squares = vi.spyOn(plazas, "squareOccupantSteps");
     t.onTestFinished(() => { lanes.mockRestore(); squares.mockRestore(); });
     const camera = eyeCamera([0, 15, 5], 0, .45, 54, 1440, 900);
     const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 11, overlay: undefined, selectedId: null };
