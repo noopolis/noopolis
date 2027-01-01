@@ -165,7 +165,9 @@ function deriveInspectChange(kind: ProjectKind, isScene: boolean, isCity: boolea
 
 /** Builds all New simulation choices grouped into Ready to run, Real cities, and More starts. */
 export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
-  const groups = startGroups(data);
+  // Saved projects belong in the sidebar. Skip making template copies the picker would discard.
+  const templates = projectTemplates({ ...data, societies: [] });
+  const groups = startGroups(data, templates);
   const emptyTownThumb = coverUrl("skin-city");
   const items: NewSimItem[] = [];
   const seenCityLayouts = new Set<string>();
@@ -297,8 +299,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
   for (const kind of ["organization", "team"] as const) {
     const fallbackHero = kind === "organization" ? organizationHero : teamHero;
     const label = kind === "organization" ? "Organization" : "Team";
-    const templates = projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === kind);
-    for (const p of templates) {
+    for (const p of templates.filter((p) => !p.id.startsWith("project:") && libraryKind(p) === kind)) {
       const design = p.societyPreset ?? projectFromTemplate(p);
       const cover = resolveCoverSrc(presetCoverId(p), fallbackHero);
       const shortName = shortWorldTitle(p.name);

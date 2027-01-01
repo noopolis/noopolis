@@ -4,8 +4,9 @@
 // over it. It uses the real chrome's class names, so the layout never moves when the app takes over. Plain
 // React.createElement and no imports beyond React, the plain helpers of ui/ and the plain view labels, because the
 // Vite config loads it in plain Node.
-import { createElement as h, type ReactElement } from "react";
+import { createElement as h, Fragment, type ReactElement } from "react";
 import { iconPaths, type IconName } from "@noopolis/ui";
+import { openingScene, openingProjects } from "./projects-skeleton.ts";
 import { WORKSPACE_VIEWS } from "./view-labels.ts";
 
 export type ShellPage = "home" | "library" | "about" | "map" | "agents";
@@ -19,9 +20,16 @@ const glyph = (name?: IconName): ReactElement => h("svg", {
   strokeWidth: "1.65", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true",
 }, name ? h("path", { d: iconPaths[name] }) : null);
 
-function browse(page: ShellPage): ReactElement {
-  return h("div", { className: "shell browse-shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
-    h("header", { className: "topbar" }, brand()),
+function browse(page: ShellPage, scene = false): ReactElement {
+  return h("div", { className: "shell browse-shell", "data-page": page, "data-shell": "static", "data-home-mode": scene ? "scene" : undefined,
+    "aria-busy": page !== "home" || undefined },
+    h("header", { className: "topbar" }, brand(), scene && [
+      h("span", { key: "projects", className: "v34-projects-trigger", "aria-hidden": "true" }, glyph("open"), "Projects"),
+      h("span", { key: "divider", className: "v34-divider", "aria-hidden": "true" }),
+      h("span", { key: "crumb", className: "v34-crumb" }, "New simulation"),
+      h("span", { key: "controls", className: "v34-topbar-end", "aria-hidden": "true" },
+        h("span", { className: "v34-cancel-btn" }, "Cancel")),
+    ]),
     h("aside", { className: "workspace-sidebar", "aria-label": "Workspace sidebar" },
       h("nav", { className: "workspace-links", "aria-label": "Workspace" }, links.map(([id, name, label]) =>
         h("span", {
@@ -31,7 +39,7 @@ function browse(page: ShellPage): ReactElement {
         }, glyph(name), h("span", null, label)))),
       h("div", { className: "sidebar-footer" },
         h("span", { className: "workspace-link sidebar-settings-btn" }, glyph("cog"), h("span", null, "Settings")))),
-    h("main", { className: "work-area" }, page === "home" && h("p", { className: "projects-opening", role: "status" }, "Loading projects…")));
+    h("main", { className: "work-area" }, page === "home" && (scene ? openingScene() : openingProjects())));
 }
 
 // The project actions with their real labels and an empty icon each, so the app's buttons land on the same pixels.
@@ -75,5 +83,6 @@ function editor(page: ShellPage): ReactElement {
 
 /** The static shell of one page. */
 export function shellSkeleton(page: ShellPage): ReactElement {
+  if (page === "home") return h(Fragment, null, browse(page), browse(page, true));
   return page === "map" || page === "agents" ? editor(page) : browse(page);
 }

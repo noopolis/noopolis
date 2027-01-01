@@ -1,6 +1,6 @@
 // The Library, the project pages and the action handlers load on demand: they bring the catalog, the cities and
 // the street layout, which the Projects and About pages never need.
-import { choosingStart } from "../workbench/home/index.ts";
+import { choosingStart, isSceneStart } from "../workbench/home/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 
 export type Workbench = typeof import("./workbench.ts");
@@ -12,4 +12,4 @@ export const loadWorkbench = (): Promise<Workbench> => (loading ??= import("./wo
 // The pages drawn without the workbench chunk.
 export const browsingPage = (page: string): boolean => page === "home" || page === "about";
 // Whether a page as it stands needs the chunk: any other page, or the Projects page with its chooser open.
-export const needsWorkbench = (ui: ViewState): boolean => !browsingPage(ui.page) || (ui.page === "home" && choosingStart(ui));
+export const needsWorkbench = (ui: ViewState): boolean => !browsingPage(ui.page) || (ui.page === "home" && choosingStart(ui) && !isSceneStart(ui));

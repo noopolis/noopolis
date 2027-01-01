@@ -3,6 +3,7 @@ import { entity, isPerson, prepareExample, type Society } from "@noopolis/model"
 import { applyTheme, installTooltips, readTheme } from "@noopolis/ui";
 import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
+import { isSceneStart, loadNewSimulation, showStarter } from "../workbench/home/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
   bindNavigation, closeWorldBuilder, provideLinkWorlds, debugRequested, hasChat, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
@@ -31,6 +32,13 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 // the static shell is on screen meanwhile.
 // The address as opened: a debug pointer's project may be missing here, and the app then moves on before the panel loads.
 const openedAt = location.href;
+type SceneStarter = Awaited<ReturnType<typeof loadNewSimulation>>["NewSimulation"];
+let sceneStarter: SceneStarter | undefined;
+let sceneLoading: Promise<SceneStarter> | undefined;
+function loadSceneStarter(): Promise<SceneStarter> {
+  return sceneLoading ??= loadNewSimulation().then(({ NewSimulation }) => (sceneStarter = NewSimulation));
+}
+if (document.documentElement.dataset["openingScene"]) void loadSceneStarter().catch(() => {});
 await yieldToPage();
 setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
@@ -69,7 +77,7 @@ session.page = bindNavigation(app, (next) => {
 });
 // A short message over the page; with `undo`, it offers to take the change back and stays a while longer, and
 // while it is pointed at or focused.
-function toast(text: string, undo?: () => void): void {
+function toast(text: string, undo?: () => void, label = "Undo"): void {
   const el = pageElement("#toast", HTMLElement);
   const hide = (): void => { if (!el.matches(":hover, :focus-within")) el.classList.remove("show"); else toastTimer = setTimeout(hide, 1200); };
   el.replaceChildren(text);
@@ -77,7 +85,7 @@ function toast(text: string, undo?: () => void): void {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button quiet toast-undo";
-    button.textContent = "Undo";
+    button.textContent = label;
     button.addEventListener("click", () => { el.classList.remove("show"); undo(); }, { once: true });
     el.append(button);
   }
@@ -127,7 +135,35 @@ const report = (error: unknown): void => toast(message(error));
 // soon as the chunk draws a page, so the sidebar's inline edits work before any action.
 let dispatch: Dispatch | undefined;
 const handlers = (workbench: Workbench): Dispatch => (dispatch ??= workbench.createDispatcher(shell, projects));
+const sceneError = (start = ui.start): void => {
+  const frame = app.querySelector<HTMLElement>(".projects-skeleton.v34-scene-canvas");
+  const failure = frame?.querySelector<HTMLElement>(".ns-load-error");
+  if (frame?.getClientRects().length && failure) {
+    failure.hidden = false;
+    frame.querySelector("[role=status]")?.setAttribute("hidden", "");
+    failure.querySelector("button")?.focus({ preventScroll: true });
+    return;
+  }
+  toast("Could not load the simulation choices.", () => {
+    const target = new URL(location.href);
+    if (start) target.searchParams.set("start", start);
+    location.assign(target.href);
+  }, "Retry");
+};
 const action: Dispatch = async (name, id, options) => {
+  if (name === "starter" && session.page === "home" && id && !["folder", "presets"].includes(id)) {
+    if (isSceneStart({ start: id }) && !sceneStarter) {
+      const previous = ui.start;
+      const status = document.getElementById("picker-status");
+      if (status) status.textContent = "Loading projects…";
+      const ready = await loadSceneStarter().catch(() => undefined);
+      if (status) status.textContent = "";
+      if (session.page !== "home" || ui.start !== previous) return;
+      if (!ready) { sceneError(id); return; }
+    }
+    showStarter(id, ui, render, app);
+    return;
+  }
   if (name === "open-society") await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   return handlers(await loadWorkbench())(name, id, options);
 };
@@ -225,6 +261,10 @@ function render(keepWorld = false): void {
     openUrl(chooser.href, true);
     return;
   }
+  if (page === "home" && isSceneStart(ui) && !sceneStarter) {
+    void loadSceneStarter().then(() => render(keepWorld), () => sceneError());
+    return;
+  }
   if (!loadedWorkbench() && needsWorkbench(ui)) {
     if (s && page === "map" && ui.view !== "map") {
       void import("../simulation/live/index.ts").then(({ prepareWorldMap }) => prepareWorldMap(s)).catch(() => {});
@@ -255,7 +295,7 @@ function render(keepWorld = false): void {
   const scrollTop = app.querySelector(".ds-panel-scroll")?.scrollTop || 0;
   const prior = app.querySelector<HTMLElement>("#inspector")?.dataset;
   if (page === "map" && s) syncPlace(s, ui.focus);
-  paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, editor: {
+  paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, sceneStarter, editor: {
     tools: canvasActions, revision: session.revision, liveRevision: session.liveRevision, keepWorld, inspect: select, onMount: attachEditor,
   } });
   const scroll = app.querySelector("#inspector")?.querySelector(".ds-panel-scroll");
@@ -291,11 +331,17 @@ bindWorkspaceSession(dialog, ui, reloadWorkspace, society);
 const intents = '[data-action="open-society"],[data-action="start-template"],[data-action="use-template"],a[href*="canvas"]';
 const prefetch = (event: Event): void => {
   if (!(event.target instanceof Element)) return;
-  if (event.target.closest(intents + ',[data-action="starter"],a[href*="library"]')) loadWorkbench().catch(() => {});
+  const starter = event.target.closest<HTMLElement>('[data-action="starter"]')?.dataset["id"];
+  if (starter && isSceneStart({ start: starter })) void loadSceneStarter().catch(() => {});
+  if (event.target.closest(intents + ',a[href*="library"]') || starter === "presets" || starter === "folder") {
+    void loadWorkbench().catch(() => {});
+  }
   if (event.target.closest(intents)) loadWorlds().catch(() => {});
 };
 app.addEventListener("pointerover", prefetch, { passive: true });
 app.addEventListener("focusin", prefetch);
+app.addEventListener("pointerdown", prefetch, { passive: true });
+app.querySelector(".ns-load-error button")?.addEventListener("click", () => location.reload());
 reset(society());
 // Every page renders at once, except a project page of an open folder: the folder's copy of the project replaces
 // the saved one when it is read, so that page keeps the static shell (its chrome and skeletons) until then

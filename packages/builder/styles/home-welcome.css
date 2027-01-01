@@ -104,7 +104,8 @@
 .starter-card.preset-chooser {
   width: min(100%, 1040px);
 }
-#blank-project {
+#blank-project,
+.projects-skeleton .ns-root {
   display: grid;
   gap: 20px;
   margin-top: 18px;

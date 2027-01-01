@@ -29,6 +29,7 @@ export { pompeiiStatueShots } from "../engines/street/layout/index.ts";
 export { sceneCamera, type MeshFace } from "../shared/layout/index.ts";
 export { cardPicture, phoneActivity, phoneScreen, screenPictureKey, type Picture, type PhoneHold, type PhoneScreen, type PhoneView } from "../shared/layout/index.ts";
 export * from "./services.ts";
+export { startAreas } from "./start-areas.ts";
 export { skins } from "../core/index.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/index.ts";
 export {

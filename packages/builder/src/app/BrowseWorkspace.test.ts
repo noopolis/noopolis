@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { emptySociety, emptyWorkspace, type Society } from "@noopolis/model";
 import { registryWorld, societyPresets, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
-import { StartProject } from "../workbench/home/index.ts";
+import { isSceneStart, loadNewSimulation, StartProject } from "../workbench/home/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
@@ -16,14 +16,15 @@ const restore = (name: "location" | "localStorage", original: PropertyDescriptor
   else Reflect.deleteProperty(globalThis, name);
 };
 
-test("the landing restores the sidebar, scene loop and Our picks, and New simulation walks the V33 creation steps", (t) => {
+test("the landing restores the sidebar, scene loop and Our picks, and New simulation walks the V33 creation steps", async (t) => {
+  const { NewSimulation } = await loadNewSimulation();
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/studio/") });
   t.onTestFinished(() => restore("location", original));
   const data: LibraryWorkspace = { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] },
     ui: ViewState = { page: "home", start: "welcome", starterType: "society", memories: new Map(), focus: "" };
   const render = (view: ViewState = ui): string => renderToStaticMarkup(createElement(BrowseWorkspace, {
-    data, ui: view, onCreate: () => {}, starter: StartProject, libraries: createLibraryStore(() => data, () => {}), onAction: () => {},
+    data, ui: view, onCreate: () => {}, starter: isSceneStart(view) ? NewSimulation : StartProject, libraries: createLibraryStore(() => data, () => {}), onAction: () => {},
   }));
   const fresh = render();
   // Original landing: glass shell over scene loop, left sidebar, center banner, Our picks with original captions.

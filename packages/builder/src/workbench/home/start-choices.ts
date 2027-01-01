@@ -58,14 +58,14 @@ const placeLine: Record<string, string> = { mind: "A robot in an office" };
 export interface StartGroups { picks: PresetOption[]; cities: CityCard[]; blank: WorldOption[]; rest: PresetOption[] }
 
 /** The picker's choices from the registry and the workspace's own ready-made simulations. */
-export function startGroups(data: LibraryWorkspace): StartGroups {
+export function startGroups(data: LibraryWorkspace, templates = projectTemplates({ ...data, societies: [] })): StartGroups {
   const option = (p: Template, description?: string): PresetOption => {
     const design = p.societyPreset ?? projectFromTemplate(p);
     return { id: TEMPLATE + p.id, name: p.name, description: description ?? design.description ?? "", layout: ownLayout(design, design), people: design.people.length, design, coverId: presetCoverId(p) };
   };
   const picks = pickedPresets().map(({ template, line }) => option(template, line));
   const picked = new Set(picks.map((pick) => pick.id));
-  const allPresets = projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === "society")
+  const allPresets = templates.filter((p) => !p.id.startsWith("project:") && libraryKind(p) === "society")
     .map((p) => option(p));
   const presets = allPresets.filter((preset) => !picked.has(preset.id));
   const world = (each: { id: string; name: string; description: string; tags?: readonly string[] }): WorldOption =>
