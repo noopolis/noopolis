@@ -45,8 +45,3 @@ export function snapshotNeeds(n: Needs) {
   for (const k of Object.keys(n) as Drive[]) n[k] = Math.round(n[k] * 1e6) / 1e6;
   return n;
 }
-
-/** Preference tells me which drink to make. A current need tells me whether to stop for one. */
-export function wantsHotDrink(comfort: number, thirst: number, preference: number) {
-  return thirst >= .35 || comfort >= .42 - .15 * preference;
-}

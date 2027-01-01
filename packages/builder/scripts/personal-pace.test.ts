@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import { wantsHotDrink } from "./personal-interests.ts";
 import { morning } from "./personal-pace.ts";
 import type { Option } from "./personal-choice.ts";
 const p = { sociability:.5, diligence:.6, openness:.7, habit:"tea", tastes:{} };
@@ -26,11 +25,4 @@ test("an interrupted project loses interest for time actually spent only", () =>
   expect(m.taste("drawing")).toBeCloseTo(before-.5);
   m.update(125,false);
   expect(m.taste("drawing")).toBeCloseTo(before-.5);
-});
-
-test("liking a drink cannot create thirst", () => {
-  expect(wantsHotDrink(.1,0,1)).toBe(false);
-  expect(wantsHotDrink(.1,.45,0)).toBe(true);
-  expect(wantsHotDrink(.32,.1,.9)).toBe(true);
-  expect(wantsHotDrink(.32,.1,.1)).toBe(false);
 });
