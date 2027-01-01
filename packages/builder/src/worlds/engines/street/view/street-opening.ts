@@ -2,6 +2,7 @@ import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
 import { bodyCrowns, cutawayBuilder, openDetail, phoneTier, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, releaseLibrary, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
 import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { releaseOtherGroundTriangles } from "../three/city-ground-triangles.ts";
 import { releaseCityMaps } from "../layout/city-map-data.ts";
 import { releaseMapLayout } from "../layout/city-map-layout.ts";
 import { loadStreetIndex, releaseStreetTiles } from "../layout/city-street-tiles.ts";
@@ -86,6 +87,7 @@ function warmHintsFor(project: Society): WarmHints | undefined {
 
 /** Releases cached map, layout, survey, street, photo and prop data for departed cities. */
 export function releaseCityData(keepCity?: string): void {
+  if (!keepCity) releaseOtherGroundTriangles();
   releaseMapLayout(keepCity);
   releaseCityMaps(keepCity);
   releaseSurvey(keepCity);
