@@ -9,6 +9,7 @@ export type SpeechAct = "greet" | "answer" | "ask" | "tell" | "decline" | "offer
 export type Topic = "hello" | "wellbeing" | "food" | "time" | "request" | "thanks" | "leaving" | "payment" | "work" | "stock";
 export interface PersonalSettings {
   mode: "plain" | "words";
+  expression?: "personal";
   weights?: number;
   temperature?: number;
   patience?: number;
