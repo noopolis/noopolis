@@ -184,7 +184,7 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
       const shown = (await dock.innerText()) + saved;
       for (const name of society.people.map((p) => p.name).filter(Boolean)) assert.ok(!shown.includes(name), `${name} is not shown by an instrument`);
       if (shotDir) await page.screenshot({ path: `${shotDir}/vitals-desktop-${tag}.png` });
-      assert.deepEqual(errors.filter((e) => !/WebGL|GPU|net::ERR/.test(e)), [], "no page errors");
+      assert.deepEqual(errors.filter((e) => !/WebGL|GPU|net::ERR/.test(e.split("\n", 1)[0] ?? e)), [], "no page errors");
       if (shotDir && ms !== undefined) await writeFile(`${shotDir}/vitals-cost-${tag}.json`, JSON.stringify({ ticks: tally.tick, frames: tally.frames, wallMs: ms }, null, 1));
     } finally {
       await page.close();
