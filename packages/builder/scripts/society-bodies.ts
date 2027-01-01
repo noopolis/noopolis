@@ -41,6 +41,8 @@ export interface AgentMindSpec {
   ties?: readonly PersonalTie[];
   /** A few words for its character, as the profile lists them. */
   traits?: readonly string[];
+  /** What it wants, in the profile's own words. Private: nobody else gets it, and it stays out of the world log. */
+  goal?: string;
   /** Explicit parent ties with any titles supplied by the profile. */
   parents?: ParentContact[];
   /** What the person does, as the profile says ("Student"). */

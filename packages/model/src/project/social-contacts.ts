@@ -41,7 +41,7 @@ function familyTitles(parents: readonly Person[], story: string): ParentContact[
   });
 }
 
-/** The same acquaintance, tie, trait and family information for both world drivers. */
+/** The same acquaintance, tie, trait, goal and family information for both world drivers. */
 export function socialContacts(project: Society, person: Person) {
   const knows = [...new Set([
     ...project.relations.flatMap(tie => tie.from === person.id ? [tie.to] : tie.to === person.id ? [tie.from] : []),
@@ -58,5 +58,5 @@ export function socialContacts(project: Society, person: Person) {
     return [{ other, type: tie.type, ...(tie.strength !== undefined && { strength: tie.strength }),
       ...(tie.note.trim() && { note: tie.note.trim() }), ...(inward && { inward: true }) }];
   });
-  return { knows, ...(ties.length && { ties }), ...(person.traits?.length && { traits: person.traits }), ...(family.length && { parents: familyTitles(family, person.story) }) };
+  return { knows, ...(ties.length && { ties }), ...(person.traits?.length && { traits: person.traits }), ...(person.goal.trim() && { goal: person.goal.trim() }), ...(family.length && { parents: familyTitles(family, person.story) }) };
 }

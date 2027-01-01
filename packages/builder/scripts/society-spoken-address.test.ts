@@ -29,7 +29,7 @@ it("uses the explicit parent ties in both directions, without guessing from a na
   expect(callsByName("Dad!", "Sam", undefined, "s", [{ id: "s", title: "father" }, { id: "b", title: "father" }])).toBe(false);
 });
 
-it("gives a person their own ties and traits as facts, and which side of a tie they are on", () => {
+it("gives a person their own ties, traits and goal as facts, and which side of a tie they are on", () => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));
   const facts = (id: string) => {
     const person = project.people.find(p => p.id === id);
@@ -37,6 +37,8 @@ it("gives a person their own ties and traits as facts, and which side of a tie t
     return socialContacts(project, person);
   };
   expect(facts("rosa").traits).toEqual(["Dignified", "Sharp-eyed", "Independent"]);
+  expect(facts("rosa").goal).toBe(project.people.find(p => p.id === "rosa")?.goal);
+  expect(facts("rosa").goal).toMatch(/^Stay well indoors/);
   expect(facts("rosa").ties).toContainEqual({ other: "lucia", type: "Relies on", strength: 4, note: "Lucía brings groceries; Rosa sews cotton masks in return." });
   expect(facts("lucia").ties).toContainEqual({ other: "rosa", type: "Relies on", strength: 4, note: "Lucía brings groceries; Rosa sews cotton masks in return.", inward: true });
   expect(facts("bruno").ties?.filter(t => t.type === "Is parent of").map(t => [t.other, t.inward])).toEqual([["vale", true], ["martin", true]]);
@@ -45,9 +47,10 @@ it("gives a person their own ties and traits as facts, and which side of a tie t
   const person = project.people.find(p => p.id === "nico");
   if (!person) throw Error("Missing resident");
   const bare = { ...project, relations: [{ id: "t", from: "nico", to: "rosa", type: "Knows", note: " " }, { id: "u", from: "nico", to: "dia-market", type: "Works at", note: "" }] };
-  const plain = { ...person, traits: [] };
+  const plain = { ...person, traits: [], goal: " " };
   expect(socialContacts(bare, plain).ties).toEqual([{ other: "rosa", type: "Knows" }]);
   expect(socialContacts(bare, plain)).not.toHaveProperty("traits");
+  expect(socialContacts(bare, plain)).not.toHaveProperty("goal");
   expect(socialContacts({ ...project, relations: [] }, plain)).not.toHaveProperty("ties");
 });
 
