@@ -19,7 +19,7 @@ export { installTransitServices } from "../engines/street/layout/index.ts";
 export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/street/layout/index.ts";
 export { citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/index.ts";
 export { RESIDENT_SCALE } from "../engines/street/layout/index.ts";
-export { cityMapScene } from "../engines/street/layout/index.ts";
+export { cityMapScene, cityOpeningGeometry } from "../engines/street/layout/index.ts";
 export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";
 export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/index.ts";
 export { cityMapLayout, mapSight } from "../engines/street/layout/index.ts";

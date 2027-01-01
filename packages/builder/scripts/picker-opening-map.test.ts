@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { test } from "vitest";
-import type { OpeningMap } from "../src/app/picker-opening-map.ts";
+import type { OpeningMap } from "../src/app/index.ts";
 import { buildFastPicker } from "./picker-assets.ts";
 
 test("the Amsterdam picker overview carries ground, canals and coarse roofs", async () => {

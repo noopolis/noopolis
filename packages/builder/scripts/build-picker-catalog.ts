@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import type { OpeningMap } from "../src/app/picker-opening-map.ts";
+import type { OpeningMap } from "../src/app/index.ts";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
