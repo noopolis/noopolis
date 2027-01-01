@@ -1,0 +1,40 @@
+// The body of a resident as one sees it from arm's length: the clothes and hands of a library body with rounder shapes and
+// pictures of their own, without a head. It wears a real head (heads/); without one the whole body of the library stands in.
+import { LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
+import type { IUniform, RawShaderMaterial } from "three";
+import { loadHeadFile } from "#real-heads";
+import type { NearResident } from "./library/index.ts";
+
+/** Swaps one part of a shader and complains when it is not there: a silent miss would draw the wrong clothes. */
+export function swapped(shader: string, part: string, by: string): string {
+  if (!shader.includes(part)) throw new Error("resident shader: no " + part.slice(0, 40));
+  return shader.replace(part, () => by);
+}
+
+/** The picture is already linear, the three zones (skin, upper, lower) are one map, and folds lie on a square. `cavity`: how open a place is. */
+export function tailored(material: Pick<RawShaderMaterial, "vertexShader" | "fragmentShader">): void {
+  material.vertexShader = swapped(swapped(material.vertexShader, "void main(){", "out float cavity;\nvoid main(){"), "nearBody(p,j,P,N);", "nearBody(p,j,P,N); cavity=normal.w;");
+  let own = swapped(material.fragmentShader, "void main(){", "in float cavity;\nvoid main(){");
+  own = swapped(own, "c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));", "c=s.rgb*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity);");
+  own = swapped(own, "skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb;", "vec3 z=texture(zones,vUv).rgb; skin=z.r; w=vec3(0.,z.gb);");
+  material.fragmentShader = own.replaceAll("vec2(1856.,1024.)", "vec2(1.)");
+}
+
+async function open(bytes: Uint8Array, colour: boolean): Promise<Texture> {
+  const bitmap = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const texture = new Texture(bitmap);
+  texture.flipY = false; texture.generateMipmaps = true; texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
+  if (colour) texture.colorSpace = SRGBColorSpace;
+  texture.onUpdate = () => { bitmap.close(); texture.onUpdate = null; };
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The own body of a resident, or undefined where the page has none. */
+export async function residentClothes(file: string, uniforms: Record<string, IUniform>, phone: boolean): Promise<NearResident | undefined> {
+  const [bytes, { nearResident, readNear }] = await Promise.all([loadHeadFile(file + (phone ? "-home-small" : "-home")), import("./library/near.ts")]);
+  if (!bytes) return;
+  const data = await readNear(bytes), body = nearResident(data, uniforms, { open: (part) => open(part, part === data.picture), dispose() {} });
+  for (const material of body.rows.mesh.material as RawShaderMaterial[]) tailored(material);
+  return body;
+}

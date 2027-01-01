@@ -10,7 +10,7 @@ export const textureBytes = (t: Texture | null): number => {
   if (!t) return 0;
   if (t instanceof CompressedTexture) return levelBytes(t);
   const { width, height } = t.image as { width: number; height: number };
-  return Math.round(width * height * (t.internalFormat === "RGBA32UI" ? 16 : t.internalFormat === "RGBA16I" ? 8 : 1) * (t.generateMipmaps ? 4 / 3 : 1));
+  return Math.round(width * height * (t.internalFormat === "RGBA32UI" ? 16 : t.internalFormat === "RGBA16I" ? 8 : t.format === RedFormat ? 1 : 4) * (t.generateMipmaps ? 4 / 3 : 1));
 };
 
 /** Leaves out the largest size of a picture: a quarter of the memory. */

@@ -1,5 +1,5 @@
 import { Scene, type Camera, type Mesh, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
-import { linenAt, linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
+import { linenAt, linenFrame, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { household } from "./flat-household.ts";
@@ -10,6 +10,7 @@ import { FlatWalls } from "./flat-walls.ts";
 import { Fittings } from "./flat-fittings.ts";
 import { keepsakes } from "./flat-keepsakes.ts";
 import { FlatTasks } from "./flat-tasks.ts";
+import { settleSleepers, type SleeperMotion } from "./sleep-poses.ts";
 import { FlatPeople } from "./flat-people.ts";
 import { flatMaterial } from "./flat-finish.ts";
 import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
@@ -46,9 +47,9 @@ class Bed {
       write(x, y + this.rise * Math.min(1, Math.max(0, (y + .154) / .12)), z, rgb, shade, breathing);
   }
 
-  emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
+  emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, SleeperMotion>, seconds: number): void {
     const loads = weights(state, people, this.metre), width = this.width;
-    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear])].join(",");
+    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear, p.x, p.body?.z, p.body?.face, p.body?.supports?.length, p.body?.chest, p.body?.left.x, p.body?.right.x, p.body?.size, p.body?.amount, p.body?.limb(1).reach])].join(",");
     const changed = rest !== this.rest;
     if (changed) {
       this.rest = rest;
@@ -85,7 +86,7 @@ export class FlatRoom {
   readonly people = new FlatPeople();
   private ornaments: ReturnType<typeof keepsakes> = [];
   private readonly beds = new Map<string, Bed>();
-  private readonly asleep = new Map<string, BedMotion>();
+  private readonly asleep = new Map<string, SleeperMotion>();
   private readonly warmQueue: WarmJob[] = [];
   private readonly probe = new Scene();
   private interior: { plan: Plan; light: FlatLight; walls?: FlatWalls } | undefined;
@@ -141,7 +142,8 @@ export class FlatRoom {
     this.seconds = seconds;
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
-    return this.people.update(this.tasks.update(flat, traffic, posed, seconds, roster ?? this.roster), this.asleep, seconds, flat);
+    if (flat.night && this.asleep.size) settleSleepers(flat, this.asleep, roomMetre(flat), roster ?? this.roster);
+    return this.people.update(this.tasks.update(flat, traffic, posed, seconds, roster ?? this.roster, this.asleep), this.asleep, seconds, flat);
   }
 
   private queueWarm(mesh: Mesh | undefined): void {

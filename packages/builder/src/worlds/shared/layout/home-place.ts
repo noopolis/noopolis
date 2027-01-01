@@ -2,7 +2,7 @@
 import type { Point3 } from "../../core/index.ts";
 import type { RestKind } from "./rest-poses.ts";
 import type { RollingChair } from "./chair-types.ts";
-import { homeActOf, type HomeAct } from "./home-acts.ts";
+import { actShiftOf, homeActOf, type ActShift, type HomeAct } from "./home-acts.ts";
 
 /** What a home place's sitter rests on (body-acting.ts): a sofa (with the side its arm is on, in the sitter's frame), a
  * chair, a table, a desk, a bed or the stove; and its measures from the place, in the place's units (rest-poses.ts
@@ -16,6 +16,8 @@ export interface RestTag {
   floor?: number | undefined;
   // Seated on a stone step: how far under the seat the tread for the feet lies.
   step?: number | undefined;
+  // Still on the way to `act` from what the hands did before, without getting up.
+  shift?: ActShift | undefined;
 }
 /** Sitting down on a seat that measures its floor, or standing up from it (home walks): how far it has settled, 0
  * standing to 1 seated, where the body stands beside the seat and the way it faces there, in the world, and for a
@@ -44,8 +46,8 @@ export function restTagOf(value: unknown): RestTag | undefined {
   if (!value || typeof value !== "object" || !("kind" in value)) return undefined;
   const kind = restKinds.find((k) => k === value.kind), arm = "armrest" in value ? value.armrest : undefined;
   if (!kind) return undefined;
-  const act = homeActOf("act" in value ? value.act : undefined);
-  const out: RestTag = { kind, ...((arm === 1 || arm === -1) && { armrest: arm }), ...(act && { act }) };
+  const act = homeActOf("act" in value ? value.act : undefined), shift = act && actShiftOf("shift" in value ? value.shift : undefined);
+  const out: RestTag = { kind, ...((arm === 1 || arm === -1) && { armrest: arm }), ...(act && { act }), ...(shift && { shift }) };
   for (const key of lengths) {
     const v: unknown = key in value ? Reflect.get(value, key) : undefined;
     if (typeof v === "number" && Number.isFinite(v)) out[key] = v;

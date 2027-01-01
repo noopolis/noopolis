@@ -126,6 +126,14 @@ export class NearPeople {
   dispose(): void { this.gone = true; this.making?.dispose(); for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
 }
 
+/** A body that somebody at home wears alone. */
+export type NearResident = ReturnType<typeof nearResident>;
+export function nearResident(data: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
+  const body = new Body(data, uniforms, reader);
+  return { rows: body.rows, ready: () => body.ready(), bytes: () => body.bytes(), dispose: () => { body.dispose(); } };
+}
+export { readNear };
+
 const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();
 
 export interface ResidentMetrics {
@@ -181,8 +189,8 @@ export async function residentBody(id: string, uniforms: Record<string, IUniform
   let shared = readers.get(renderer);
   if (!shared) readers.set(renderer, shared = { reader: pictureReader(renderer), refs: 0 });
   shared.refs++;
-  const body = new Body(data, uniforms, shared.reader);
-  return { rows: body.rows, metrics, ready: () => body.ready(), bytes: () => body.bytes(),
+  const body = nearResident(data, uniforms, shared.reader);
+  return { ...body, metrics,
     dispose() {
       body.dispose();
       if (!--shared.refs) { shared.reader.dispose(); readers.delete(renderer); }

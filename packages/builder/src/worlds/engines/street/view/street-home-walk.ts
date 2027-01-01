@@ -187,7 +187,7 @@ export class HomeWalks {
       const end = stop.walk?.route(1, Number(pose["interiorScale"] ?? pose.scale ?? 1)).heading;
       const chairFloor = spot.chair?.at[1] ?? spot.floorY;
       const stand: [number, number, number] = [point.at[0], chairFloor, point.at[2]];
-      stop.seat = { stand, facing: end ?? previous?.rise?.seat.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
+      stop.seat = { stand, facing: end ?? sitting?.facing ?? spot.heading, settled: stop.walk ? 0 : settled ?? 1,
         ...spot.chair && { chair: { ...spot.chair, height: Number(stop.pose.at?.[1]) + robotSeatHeight * spot.scale - chairFloor } } };
     }
     const rises = !!stop.rise, sits = !!stop.seat && stop.walk !== undefined;

@@ -4,7 +4,7 @@
 // the armrest, a partner's shoulder). Numbers are model units (a standing person is about 1.03 tall). Looks only.
 import { bone, type RestSkeleton, type Triple } from "./body-skeleton.ts";
 import { restPose, type BodyPose, type LimbGoal } from "./body-pose.ts";
-import type { HomeAct } from "./home-acts.ts";
+import type { ActShift, HomeAct } from "./home-acts.ts";
 import type { SeatSurfaces } from "./person-rig-targets.ts";
 
 type Vec3 = Triple;
@@ -31,6 +31,8 @@ export interface RestPlace {
   // Seated on a stone step: how far under the seat the tread for the feet lies.
   step?: number | undefined;
   mate?: { side: -1 | 1; gap: number } | undefined;
+  // Still on the way to `act` from what the hands did before.
+  shift?: ActShift | undefined;
   // How far ahead an open window's sill is, for someone standing at it to lean out over it.
   sill?: number | undefined;
 }
