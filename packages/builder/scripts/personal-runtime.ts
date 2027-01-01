@@ -6,7 +6,7 @@ import type { World } from "./society-world.ts";
 import type { AgentTool } from "./society-payload.ts";
 import { decisionReceipt, logWake } from "./society-turn-evidence.ts";
 import { walkingSecondsLeft } from "./society-home-rooms.ts";
-import { meetingPlace } from "./society-transit.ts";
+import { aboard, meetingPlace } from "./society-transit.ts";
 import { structuredActionSeed } from "./society-action-format.ts";
 import { personalChoice, legalDigest, type Option, type PersonalSettings } from "./personal-choice.ts";
 import { personalMemory, inReach } from "./personal-facts.ts";
@@ -34,7 +34,7 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
   const { world, options, settings, view, decided, wakeSnap } = hooks;
   const { id } = spec, key = options.seed + "/" + id, memory = personalMemory(spec, options.seed);
   const run = options.models[id], tick = () => view.tick ?? 0;
-  let waitingAt: string | undefined, waitingSince = 0;
+  let waitingAt: string | undefined, waitingSince = 0, vehicle: string | undefined;
   let next: number | undefined, turn = 0, requests = 0, pending: Pending | undefined, acting = false, fault: unknown;
   const track = (work: Promise<void>) => hooks.track(work.catch(e => { fault = e; }));
   function drop(p: Proposal, result: Receipt, dropped: string) {
@@ -90,6 +90,10 @@ function personalBody(spec: AgentMindSpec, hooks: Hooks) {
     const here = view.where(id), me = world.of(id);
     if (here.moving && !here.riding || (me.said.at(-1)?.untilSec ?? 0) > now || world.speech.inProgress(id).length) return;
     next ??= now + 2 + hash(key + "/first") % 26;
+    // Somebody who gets on thinks of their stop at once. The next one can be theirs.
+    const boarded = aboard(here.riding) ? here.riding.vehicle : undefined;
+    if (boarded && boarded !== vehicle) next = Math.min(next, now + 1 + hash(key + "/" + boarded) % 3);
+    vehicle = boarded;
     const heard = me.heard.filter(l => !l.read && (l.untilSec ?? now) <= now);
     const called = heard.some(l => l.called && !l.toward && l.band === "clear" && topicOf(l.text));
     const atPost = !here.riding && !!waitingAt && waitingAt === world.placeOf(id)?.id && world.placeOf(id)?.kind !== "home";
