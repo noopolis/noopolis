@@ -1,5 +1,6 @@
 // The police station on Amsterdam (Design-Board v33 station, feeds, placement, access): Services lists the station,
-// its Camera wall and Feed access together. Each role runs in its own page. An operator switches a camera and sees
+// its Camera wall and Feed access together. The tests take turns on one city, which a test gets only as it first opened
+// (shared-scene-test-support.ts). An operator switches a camera and sees
 // the first live frame and its tick; a dispatcher watches but cannot switch, and loses the feed when it goes off;
 // a reporter and the public are denied and their feed holds no frame listener at all.
 import assert from "node:assert/strict";
@@ -11,6 +12,7 @@ import { addCamera, installCameraService, setDuty, validateSociety, type CameraR
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { listeners, sharedScenes, type Scene } from "./shared-scene-test-support.ts";
 import { axeViolations, openScene, settle } from "./v33-browser-test-support.ts";
 
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
@@ -46,7 +48,17 @@ async function openWall(page: Page, role: CameraRoleId): Promise<void> {
   await watch(page, role);
 }
 
-const listeners = (page: Page): Promise<number> => page.evaluate(() => Number(Reflect.get(window, "__liveListeners") ?? 0));
+/** From the wall or the access page to the access page, as the designer. */
+async function openAccess(page: Page): Promise<void> {
+  await watch(page, "operator");
+  await panel(page).getByRole("button", { name: "Back" }).click();
+  await panel(page).locator('[data-sys-field="access"]').click();
+}
+async function assignDuty(page: Page, person: string, role: CameraRoleId): Promise<void> {
+  await panel(page).getByLabel("Person").selectOption(person);
+  await panel(page).getByLabel("Duty role").selectOption(role);
+  await panel(page).locator('[data-action="assign-duty"]').click();
+}
 
 describe.skipIf(!driver)("V33 police station cameras", () => {
   let browser: Browser;
@@ -54,29 +66,19 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
   beforeAll(async () => {
     browser = await launchChrome();
     site = await serveDist();
-    return async () => { await browser.close(); await site.close(); };
+    return async () => { await scenes.close(); await browser.close(); await site.close(); };
   });
+  const scenes = sharedScenes(() => browser, () => site.origin), scene = (): Promise<Scene> => scenes.take(station());
 
-  async function session(role: CameraRoleId, width = 1440, height = 900): Promise<{ page: Page; errors: string[] }> {
-    const scene = await openScene(browser, site.origin, station(), width, height);
-    await scene.page.evaluate(() => {
-      Reflect.set(window, "__liveListeners", 0);
-      const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window);
-      window.addEventListener = (type: string, ...rest: [EventListenerOrEventListenerObject, (boolean | AddEventListenerOptions)?]) => {
-        if (type === "noopolis-live-frame") Reflect.set(window, "__liveListeners", Number(Reflect.get(window, "__liveListeners")) + 1);
-        add(type, ...rest);
-      };
-      window.removeEventListener = (type: string, ...rest: [EventListenerOrEventListenerObject, (boolean | EventListenerOptions)?]) => {
-        if (type === "noopolis-live-frame") Reflect.set(window, "__liveListeners", Number(Reflect.get(window, "__liveListeners")) - 1);
-        remove(type, ...rest);
-      };
-    });
-    await openWall(scene.page, role);
-    return scene;
+  async function session(role: CameraRoleId): Promise<Scene> {
+    const city = await scene();
+    assert.equal(await listeners(city.page), 0, "nothing listens for frames before the wall opens");
+    await openWall(city.page, role);
+    return city;
   }
 
   test("Services lists the station, wall and access together", { timeout: 240_000 }, async () => {
-    const { page, errors } = await openScene(browser, site.origin, station());
+    const { page, errors } = await scene();
     await page.locator('[data-v33-tool="measure"]').click();
     await page.locator('[data-measure="systems"]').click();
     await panel(page).locator('[data-sys-card="services"]').click();
@@ -85,7 +87,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     assert.deepEqual(await panel(page).locator("[data-sys-field]").evaluateAll((els) => els.map((el) => el.getAttribute("data-sys-field"))), ["wall", "duty", "locations", "access"]);
     await shot(page, "desktop-station");
     assert.deepEqual(errors, []);
-    await page.close();
   });
 
   test("operator: first live frame and tick, then deactivate and the feed stops", { timeout: 240_000 }, async () => {
@@ -106,7 +107,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await live.waitFor();
     await page.waitForFunction(() => document.querySelector("#toast")?.textContent?.includes("Camera on") === true, undefined, { timeout: 10_000 });
     assert.deepEqual(errors, []);
-    await page.close();
   });
 
   test("dispatcher watches but cannot switch, and loses the feed when it is switched off", { timeout: 240_000 }, async () => {
@@ -120,7 +120,8 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await panel(page).locator('[data-camera="herengracht-guild-bank"]').waitFor({ state: "detached" });
     assert.equal(await panel(page).locator("[data-feed-tick]").count(), 1, "only the camera still on shows a frame");
     assert.deepEqual(errors, []);
-    await page.close();
+    await watch(page, "operator");
+    await panel(page).locator('[data-action="activate"]').click();
   });
 
   for (const role of ["reporter", "public"] as const) {
@@ -131,7 +132,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
       assert.equal(await panel(page).locator('[data-action="deactivate"], [data-action="activate"]').count(), 0);
       assert.equal(await listeners(page), 0, "a denied viewer subscribes to no frames");
       assert.deepEqual(errors, []);
-      await page.close();
     });
   }
 
@@ -145,7 +145,8 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
     assert.equal(await panel(page).locator('[data-action="deactivate"]').count(), 0, "a reporter granted view still cannot switch");
     assert.deepEqual(errors, []);
-    await page.close();
+    await openAccess(page);
+    await panel(page).getByLabel("Reporter view").uncheck();
   });
 
   test("nobody is an operator by default: the designer watches no feed", { timeout: 240_000 }, async () => {
@@ -154,7 +155,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     assert.equal(await panel(page).locator(".v33-cam").count(), 0, "the designer holds no role, so no tile and no frame");
     assert.equal(await panel(page).locator('[data-action="deactivate"]').count(), 0);
     assert.deepEqual(errors, []);
-    await page.close();
   });
 
   test("residents hold only their duty: reporter and unassigned are denied, operator switches, none can grant themselves", { timeout: 360_000 }, async () => {
@@ -179,7 +179,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     assert.equal(await panel(page).locator('[data-action="assign-duty"]').isDisabled(), true);
     assert.equal(await panel(page).locator('[data-action="preview-operator"]').isDisabled(), true);
     assert.ok(await panel(page).locator('[data-hint="read-only"]').count());
-    await page.close();
     assert.deepEqual(errors, []);
   });
 
@@ -206,16 +205,15 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await watch(page, "operator");
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-sys-field="access"]').click();
-    await panel(page).getByLabel("Person").selectOption(RESIDENTS.dispatcher);
-    await panel(page).getByLabel("Duty role").selectOption("operator");
-    await panel(page).locator('[data-action="assign-duty"]').click();
+    await assignDuty(page, RESIDENTS.dispatcher, "operator");
     await panel(page).locator('[data-viewer="resident-again"]').click();
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-sys-field="wall"]').click();
     await panel(page).locator(`${bank} [data-feed-state="live"]`).waitFor({ timeout: 60_000 });
     assert.ok(await panel(page).locator('[data-action="deactivate"]').count(), "the reassigned operator can switch");
     assert.deepEqual(errors, []);
-    await page.close();
+    await openAccess(page);
+    await assignDuty(page, RESIDENTS.dispatcher, "dispatcher");
   });
 
   test("an unassigned resident watches as Public, and the UI says so", { timeout: 240_000 }, async () => {
@@ -227,7 +225,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await panel(page).locator('[data-sys-field="access"]').click();
     assert.match(await panel(page).locator('[data-role-row="public"] small').first().innerText(), /not on duty/);
     assert.deepEqual(errors, []);
-    await page.close();
   });
 
   test("two sessions of one design keep their own run: a duty change in one is not live in the other", { timeout: 360_000 }, async () => {
@@ -235,7 +232,8 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     // frame and no live access. This pins that limit: a revocation made in one page does not reach the other until it
     // reloads the saved design. Revocation inside one page is immediate (the test above).
     const bank = '[data-camera="herengracht-guild-bank"] [data-feed-state="live"]';
-    const one = await session("operator"), two = await session("operator");
+    const one = await session("operator"), two = await openScene(browser, site.origin, station());
+    await openWall(two.page, "operator");
     await panel(one.page).getByLabel("Watching as").selectOption("resident:" + RESIDENTS.operator);
     await panel(one.page).locator(bank).waitFor({ timeout: 60_000 });
     await panel(two.page).getByRole("button", { name: "Back" }).click();
@@ -244,7 +242,6 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await panel(two.page).locator(`[data-duty="${RESIDENTS.operator}"]`).waitFor({ state: "detached" });
     assert.ok(await panel(one.page).locator(bank).count(), "the first session keeps its own copy and its live feed");
     assert.deepEqual([...one.errors, ...two.errors], []);
-    await one.page.close();
     await two.page.close();
   });
 });
