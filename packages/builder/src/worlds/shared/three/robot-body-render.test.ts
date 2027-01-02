@@ -149,3 +149,18 @@ test("a real eye details each body by its own distance, not the view's one scale
   assert.ok(items.filter(item => item.id === "near").length > 1);
   assert.equal(items.filter(item => item.id === "far").length, 1);
 });
+
+test("the cook stays visible over the board when the stove position crosses the near plane", () => {
+  const view = eyeCamera([0, .514, 0], .025, .372, 48, 1024, 712);
+  const cook = walk("cook", 0, .713);
+  assert.ok(cook.body);
+  cook.at = [-.055, 0, .149];
+  cook.turn = [.89735, -.44132];
+  cook.body.rest = { kind: "stove", top: .375, front: .19 };
+  const hand = view.project([-.005, .426, -.226]);
+  assert.ok(hand.x > 0 && hand.x < view.w && hand.y > 0 && hand.y < view.h);
+  assert.equal(view.project(cook.at).depth, -Infinity);
+  assert.ok(drawn(robotBodyFrame(view, cityMesh(), null, [cook], Infinity)).length > 1);
+  cook.at = [0, 0, 4];
+  assert.deepEqual(drawn(robotBodyFrame(view, cityMesh(), null, [cook], Infinity)), [cook]);
+});

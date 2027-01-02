@@ -5,6 +5,11 @@ import { act, bone, fixtureSheet, poseFloats, scaleRest, skinMatrices, sofaMeasu
 import type { Posture } from "./city-mesh.ts";
 import type { SpeechPose } from "../../core/index.ts";
 
+/** The stance beside the stove while cutting, half a body scale to the cook's left. */
+export function boardStance([x = 0, y = 0, z = 0]: Point, [c = 1, s = 0]: readonly number[], scale: number): Point {
+  return [x + s * scale / 2, y, z - c * scale / 2];
+}
+
 /** A person drawn close enough to pose: where it is, which way it faces (cos, sin) and what it rests on. */
 export interface Resting { id: string; at: Point; scale: number; turn: readonly number[]; posture: Posture; rest?: RestTag | undefined }
 
