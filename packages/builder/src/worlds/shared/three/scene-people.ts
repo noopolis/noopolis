@@ -15,7 +15,7 @@ export function preloadScenePeople(): ReturnType<typeof assets> {
 
 // The instanced bodies already draw the person until their authored character can draw.
 export function scenePeople(prepare: CharacterSource["prepare"], city: CityUniforms): ScenePeople {
-  let layer: PersonLayer | undefined, waiting = false, inactive = false, offscreen = false;
+  let layer: PersonLayer | undefined, waiting = false, inactive = false, offscreen = false, enteringHome = false;
   const requested = new Set<string>();
   const load = (): void => {
     if (waiting || inactive || !requested.size) return;
@@ -23,13 +23,17 @@ export function scenePeople(prepare: CharacterSource["prepare"], city: CityUnifo
     void preloadScenePeople().then(([{ PersonLayer }, { loadCharacterFile }]) => {
       if (inactive) return;
       layer = new PersonLayer({ load: loadCharacterFile, prepare }, city);
-      layer.begin(offscreen);
+      layer.begin(offscreen, enteringHome);
       for (const id of requested) layer.ready(id);
       requested.clear();
     }, () => { inactive = true; requested.clear(); });
   };
   return {
-    begin(detail) { offscreen = !!detail; layer?.begin(detail); },
+    begin(detail, entering) {
+      offscreen = !!detail;
+      enteringHome = !!entering;
+      layer?.begin(offscreen, enteringHome);
+    },
     others(items: readonly BodyInstance[]) {
       if (layer) return layer.others(items);
       if (inactive) return items;
