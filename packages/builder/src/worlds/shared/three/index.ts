@@ -87,3 +87,6 @@ export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv,
 export { COLOSSEUM_AXIS, COLOSSEUM_ROUND, FORA, TRAJAN_SQUARE } from "./rome-ground-chunks.ts";
 export { CLAY_RED, CLOTH_SLACK, ROME_CLOTH_HUES, ROME_KERB_HUES, ROME_TIMBER_HUES } from "./rome-wall-chunks.ts";
 export { FlatLayer, flatDetail, flatPreload } from "./flat-detail.ts";
+
+export { decodeRgbBase64, orderedHousePolygons } from "./house-colors.ts";
+export { fillRing, houseInkMapSteps, houseInks } from "./house-ink.ts";
