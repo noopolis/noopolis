@@ -147,7 +147,7 @@ function startPicker(){
    });
    clearOpening=boot.clearOpeningEditor;
    const warm=()=>{${workbench ? "void import(" + JSON.stringify("./" + workbench) + ").catch(()=>{});" : ""}};
-   boot.startPickerFrame(frame,warm);
+   boot.startPickerFrame(frame,warm,initialStyleReady);
    document.removeEventListener("click",queueClick,true);
    for(const button of earlyClicks.splice(0))if(root.dataset.openingScene&&button.isConnected)button.click();
   } finally {

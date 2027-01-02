@@ -58,7 +58,7 @@ export function NewSimulationRow({
         onKeyDown={onKeyDown}
       >
         <div className="ns-thumb-frame">
-          <img className="ns-thumb" src={item.thumbSrc} alt="" width="84" height="52" decoding="async" draggable={false} />
+          <img className="ns-thumb" data-picker-cover={item.thumbSrc} alt="" width="84" height="52" decoding="async" draggable={false} />
         </div>
 
         <div className="ns-row-main">
@@ -147,7 +147,7 @@ export function NewSimulationRow({
 
             <div className="ns-cover-col">
               <div className="ns-cover-frame">
-                <img className="ns-cover" src={item.thumbSrc} alt="" width="264" height="165" decoding="async" draggable={false} />
+                <img className="ns-cover" data-picker-cover={item.thumbSrc} alt="" width="264" height="165" decoding="async" draggable={false} />
               </div>
             </div>
           </div>

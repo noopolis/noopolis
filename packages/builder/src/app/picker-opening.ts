@@ -51,6 +51,7 @@ function openingPicture(card: PickerCard): HTMLElement {
   picture.setAttribute("aria-hidden", "true");
   const cover = document.createElement("img");
   cover.alt = "";
+  cover.fetchPriority = "high";
   cover.src = new URL(card.cover, location.href).href;
   const mark = document.createElement("span");
   mark.className = "opening-world-mark";
@@ -89,6 +90,7 @@ export function clearOpeningEditor(): void {
   const app = document.getElementById("app");
   if (app) app.inert = opening.hasAttribute("data-app-was-inert");
   opening.remove();
+  app?.querySelector(".ns-root")?.dispatchEvent(new Event("noopolis:picker-covers-resume", { bubbles: true }));
 }
 
 /** Show the editor frame while the existing action creates and opens the project. */
