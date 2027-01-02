@@ -1,6 +1,6 @@
 // A moving map can receive another clock tick while people for this picture are still
 // being placed. Finish one consistent picture, then take only the newest animation tick.
-import { qualityChoice, type WorkSteps } from "../../../core/index.ts";
+import { inOneStep, qualityChoice, type WorkSteps } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { automaticPhone } from "../../../shared/three/index.ts";
 import type { StreetLive } from "./street-live.ts";
@@ -138,6 +138,12 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
         const part = work.next();
         spent = before + performance.now() - start;
         if (part.done) {
+          // Restoring the full map includes newly visible tiles. Give it a fresh
+          // frame if placement already used half of this frame's budget.
+          if (resuming && !opening && spent >= allowance / 2) {
+            work = inOneStep(() => part.value);
+            break;
+          }
           const direct = opening || (requestedCamera && restart && !resuming);
           cancel();
           if (opening) shown = part.value;

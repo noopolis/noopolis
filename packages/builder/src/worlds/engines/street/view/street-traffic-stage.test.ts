@@ -238,3 +238,16 @@ it("continues from the last drag picture when running ticks resume, but never af
   expect(paint()?.dots?.data[0]).toBe(2);
   expect(stage.blending).toBe(false);
 });
+
+it("gives a busy release its own paint after the last placement slice", () => {
+  const { stage, timeline, calls, repeat } = setup(3);
+  stage.moved();
+  const paint = () => stage.draw(true, undefined, camera, null, false);
+  expect(paint()).toBeUndefined();
+  expect(calls()).toBe(3);
+  expect(repeat).toHaveBeenCalledOnce();
+  timeline.currentTime++;
+  expect(paint()).toEqual(["ready"]);
+  expect(calls()).toBe(3);
+  expect(repeat).toHaveBeenCalledOnce();
+});
