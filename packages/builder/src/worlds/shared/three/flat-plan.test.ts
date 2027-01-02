@@ -1,3 +1,4 @@
+import { household } from "./flat-household.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DstColorFactor, OneFactor, RawShaderMaterial, Raycaster, Vector3, ZeroFactor } from "three";
@@ -215,4 +216,18 @@ test("the painted ceiling changes by less than three per cent over thirty centim
     }
   }
   light.dispose();
+});
+
+test("furnishing a phone room over several frames builds the same surfaces", () => {
+  const flat = example(), plan = roomPlan(flat)!, material = new RawShaderMaterial();
+  flat.fixtures = [{ name: "sink-60", scale: [1, 1, 1], heading: 0, at: [1, 0, 1] }];
+  const steps = household(flat, plan, material, true);
+  assert.equal(steps.next().done, false);
+  assert.equal(steps.next().done, false);
+  const phone = steps.next(), desktop = household(flat, plan, material, false).next();
+  assert.ok(phone.done && desktop.done);
+  const a = phone.value.mesh.geometry, b = desktop.value.mesh.geometry;
+  assert.ok(a.getAttribute("position").count > 0);
+  assert.deepEqual(a.getAttribute("position").array, b.getAttribute("position").array);
+  a.dispose(); b.dispose(); material.dispose();
 });

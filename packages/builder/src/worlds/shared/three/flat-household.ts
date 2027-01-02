@@ -1,4 +1,5 @@
 import { Matrix4, TubeGeometry, CatmullRomCurve3, Vector3, type Mesh, type RawShaderMaterial } from "three";
+import type { WorkSteps } from "../../core/index.ts";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 import { drainingBoard, fixtureFrame, fridgeBase, fridgeDoor, kitchenModule, loaf } from "./flat-kitchen.ts";
 import { hamper, toilet, vanity } from "./flat-bath.ts";
@@ -143,7 +144,9 @@ function sittingRoom(f: PlacedFixture, unit: number) {
   return p;
 }
 
-export function household(flat: OpenFlat, plan: Plan, material: RawShaderMaterial) {
+export interface Household { mesh: Mesh; door: ReturnType<typeof fridgeDoor> | undefined }
+
+export function* household(flat: OpenFlat, plan: Plan, material: RawShaderMaterial, split: boolean): WorkSteps<Household> {
   const all = new Pieces(), fixed = new Pieces(), unit = plan.unit;
   const bases = flat.fixtures.filter(f => f.name === "base-60");
   const near = (a: PlacedFixture, b: PlacedFixture) =>
@@ -178,6 +181,7 @@ export function household(flat: OpenFlat, plan: Plan, material: RawShaderMateria
       }
     }
   }
+  if (split) yield;
   const [dining, table] = flat.fixtures.filter(f => f.name === "dining-table");
   if (dining) diningWall(plan, dining, fixed);
   if (table) {
@@ -185,6 +189,7 @@ export function household(flat: OpenFlat, plan: Plan, material: RawShaderMateria
     all.append(sittingRoom(table, unit), m.scale(new Vector3(unit, unit, unit)));
   }
   frontDoor(plan, fixed);
+  if (split) yield;
   all.append(fixed, planMatrix(plan));
   const mesh: Mesh = all.mesh(material);
   const door = fridge && fridgeDoor(fridge, material);
