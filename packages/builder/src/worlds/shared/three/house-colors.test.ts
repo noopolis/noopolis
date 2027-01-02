@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SceneFrame } from "./scene-frame.ts";
-import { decodeRgbBase64, HouseColorSurface } from "./house-colors.ts";
+import { finishSteps } from "../../core/index.ts";
+import { decodeRgbBase64, HouseColorSurface, orderedHousePolygons } from "./house-colors.ts";
 import { houseColorFacadeChunk, houseColorGableChunk, houseColorMirrorChunk } from "./house-color-chunks.ts";
 import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
 import { SceneMaterials } from "./scene-material.ts";
@@ -127,4 +128,18 @@ describe("HouseColorSurface", () => {
     expect(standard).toContain("const bool calmShop=false;");
     expect(standard).not.toContain("uniform float amsterdamWater;");
   });
+});
+
+it("reads each outline once when ordering an atlas", () => {
+  let reads = 0;
+  const polygons = [3, 5, 2, 5, 1, 4].map((size, index) => ({
+    index,
+    get rings() {
+      reads++;
+      return [[[0, 0], [size, 0], [size, size], [0, size]]] as const;
+    },
+  }));
+  const ordered = finishSteps(orderedHousePolygons(polygons));
+  expect(ordered.map(({ index }) => index)).toEqual([1, 3, 5, 0, 2, 4]);
+  expect(reads).toBe(polygons.length);
 });

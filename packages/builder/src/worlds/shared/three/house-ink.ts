@@ -2,6 +2,7 @@
 // house's colour, and the colours of the city, each exactly as measured, in a few more rows below. Number 0 is the ground
 // between the houses.
 import { DataTexture, NearestFilter, RGFormat, UnsignedByteType } from "three";
+import { finishSteps, type WorkSteps } from "../../core/index.ts";
 import type { HouseColorSpec } from "./scene-frame.ts";
 
 /** The different colours of a table, 0xbbggrr, and which of them each house takes. Counts from 1; 0 is a house without. */
@@ -37,10 +38,18 @@ export function fillRing(out: Uint16Array, size: number, ring: readonly (readonl
 
 /** The map of a city: `polygons` in the order they are laid, a later one over an earlier one. */
 export function houseInkMap(bounds: HouseColorSpec["bounds"], polygons: ReturnType<HouseColorSpec["polygons"]>, rgb: Uint8Array, size: number): DataTexture {
+  return finishSteps(houseInkMapSteps(bounds, polygons, rgb, size));
+}
+
+export function* houseInkMapSteps(bounds: HouseColorSpec["bounds"], polygons: ReturnType<HouseColorSpec["polygons"]>, rgb: Uint8Array, size: number): WorkSteps<DataTexture> {
   const { inks, own } = houseInks(rgb), height = size + Math.ceil(inks.length * 2 / size), data = new Uint16Array(size * height), [minX, maxX, minZ, maxZ] = bounds;
   const sx = size / Math.max(1e-3, maxX - minX), sz = size / Math.max(1e-3, maxZ - minZ);
-  for (const { index, rings: [ring] } of polygons) if (own[index] && ring && ring.length > 2)
-    fillRing(data, size, ring.map(([x, z]) => [(x - minX) * sx, (z - minZ) * sz] as const), own[index]);
+  for (const { index, rings: [ring] } of polygons) {
+    if (own[index] && ring && ring.length > 2) {
+      fillRing(data, size, ring.map(([x, z]) => [(x - minX) * sx, (z - minZ) * sz] as const), own[index]);
+    }
+    yield;
+  }
   // Two spots a colour: red and green, then blue.
   inks.forEach((colour, ink) => data.set([colour & 0xffff, colour >> 16], size * size + ink * 2));
   const texture = new DataTexture(new Uint8Array(data.buffer), size, height, RGFormat, UnsignedByteType);

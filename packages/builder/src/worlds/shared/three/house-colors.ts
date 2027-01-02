@@ -2,9 +2,9 @@
 // Loads zero bytes in Default and Pixel looks and in cities without house-colors.json.
 // Disposes both GPU textures cleanly when leaving the city or Detailed look.
 import { CanvasTexture, ClampToEdgeWrapping, NearestFilter, type Texture } from "three";
-import { houseInkMap } from "./house-ink.ts";
+import { houseInkMapSteps } from "./house-ink.ts";
 import { automaticPhone } from "./quality.ts";
-import type { RenderLook } from "../../core/index.ts";
+import { decodeSteps, type RenderLook, type WorkSteps } from "../../core/index.ts";
 import type { HouseColorSpec, SceneFrame } from "./scene-frame.ts";
 
 interface HouseColorsPayload {
@@ -47,15 +47,26 @@ function polyExtent(ring: readonly (readonly [number, number])[] | undefined): n
   return (x1 - x0) * (z1 - z0);
 }
 
-function rasterizeAtlas(
+type HousePolygons = ReturnType<HouseColorSpec["polygons"]>;
+
+// Narrow houses paint after larger outlines. Compute the extent once and keep the original order of ties.
+export function* orderedHousePolygons(polygons: HousePolygons): WorkSteps<HousePolygons> {
+  const byExtent: Array<{ polygon: HousePolygons[number]; extent: number }> = [];
+  for (const polygon of polygons) {
+    byExtent.push({ polygon, extent: polyExtent(polygon.rings[0]) });
+    yield;
+  }
+  return byExtent.sort((a, b) => b.extent - a.extent).map(({ polygon }) => polygon);
+}
+
+function* rasterizeAtlas(
   spec: HouseColorSpec,
+  ordered: HousePolygons,
   rgbBytes: Uint8Array,
   size: number,
-): Texture | null {
+): WorkSteps<Texture | null> {
   if (typeof document === "undefined") return null;
-  // Paint larger outlines first so narrow houses win cleanly without edge-stroke bleed into neighbours.
-  const ordered = [...spec.polygons()].sort((a, b) => polyExtent(b.rings[0]) - polyExtent(a.rings[0]));
-  if (automaticPhone()) return houseInkMap(spec.bounds, ordered, rgbBytes, size);
+  if (automaticPhone()) return yield* houseInkMapSteps(spec.bounds, ordered, rgbBytes, size);
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -66,6 +77,7 @@ function rasterizeAtlas(
   const sx = size / Math.max(1e-3, maxX - minX);
   const sz = size / Math.max(1e-3, maxZ - minZ);
   for (const poly of ordered) {
+    yield;
     const o = poly.index * 3;
     if (o + 2 >= rgbBytes.length) continue;
     const r = rgbBytes[o]!, g = rgbBytes[o + 1]!, b = rgbBytes[o + 2]!;
@@ -101,6 +113,7 @@ export class HouseColorSurface {
   };
 
   private city = "";
+  private generation = 0;
   private loading = false;
   private failed = false;
   private wallTex: Texture | null = null;
@@ -116,16 +129,8 @@ export class HouseColorSurface {
       this.clear();
       this.city = spec.city;
     }
-    if (this.wallTex) {
-      const [minX, maxX, minZ, maxZ] = spec.bounds;
-      this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
-      this.uniforms.houseWallMap.value = this.wallTex;
-      this.uniforms.houseTrimMap.value = this.trimTex;
-      this.uniforms.houseColorOn.value = spec.ironRails ? 2 : 1;
-      return;
-    }
-    this.uniforms.houseColorOn.value = 0;
-    if (!this.loading && !this.failed) this.load(spec);
+    if (this.wallTex) return this.show(spec);
+    if (!this.loading && !this.failed) void this.load(spec);
   }
 
   pending(): boolean {
@@ -137,6 +142,7 @@ export class HouseColorSurface {
   }
 
   private clear(): void {
+    this.generation++;
     this.city = "";
     this.loading = false;
     this.failed = false;
@@ -152,32 +158,46 @@ export class HouseColorSurface {
     this.uniforms.houseColorOn.value = 0;
   }
 
-  private load(spec: HouseColorSpec): void {
+  private show(spec: HouseColorSpec): void {
+    const [minX, maxX, minZ, maxZ] = spec.bounds;
+    this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
+    this.uniforms.houseWallMap.value = this.wallTex;
+    this.uniforms.houseTrimMap.value = this.trimTex;
+    this.uniforms.houseColorOn.value = spec.ironRails ? 2 : 1;
+  }
+
+  private async load(spec: HouseColorSpec): Promise<void> {
     const url = cityFileUrl(spec.city, "house-colors.json");
     if (!url || typeof fetch !== "function") { this.failed = true; return; }
-    const targetCity = spec.city;
+    const generation = this.generation, cancelled = (): boolean => generation !== this.generation;
+    let wall: Texture | null | undefined, trim: Texture | null | undefined;
     this.loading = true;
-    fetch(url)
-      .then((res) => (res.ok ? res.json() as Promise<HouseColorsPayload> : Promise.reject(Error("HTTP " + res.status))))
-      .then((payload) => {
-        if (this.city !== targetCity) return;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw Error("HTTP " + response.status);
+      const payload = await response.json() as HouseColorsPayload;
+      if (cancelled()) return;
+      const order = await decodeSteps(orderedHousePolygons(spec.polygons()), cancelled);
+      if (!order) return;
+      wall = await decodeSteps(rasterizeAtlas(spec, order, decodeRgbBase64(payload.wall), WALL_SIZE), cancelled);
+      if (!wall || cancelled()) return;
+      // Iron rails follow the wall. Their buildings do not use a separate trim map.
+      if (!spec.ironRails) trim = await decodeSteps(rasterizeAtlas(spec, order, decodeRgbBase64(payload.trim), TRIM_SIZE), cancelled);
+      if (cancelled()) return;
+      if (!spec.ironRails && !trim) { this.failed = true; return; }
+      this.wallTex = wall;
+      this.trimTex = trim ?? null;
+      wall = trim = null;
+      this.show(spec);
+    } catch {
+      if (!cancelled()) this.failed = true;
+    } finally {
+      wall?.dispose();
+      trim?.dispose();
+      if (!cancelled()) {
         this.loading = false;
-        const wallBytes = decodeRgbBase64(payload.wall);
-        const trimBytes = decodeRgbBase64(payload.trim);
-        this.wallTex = rasterizeAtlas(spec, wallBytes, WALL_SIZE);
-        // Where the rails are iron the frames follow the wall (house-color-chunks.ts): nothing reads a map of them.
-        this.trimTex = spec.ironRails ? null : rasterizeAtlas(spec, trimBytes, TRIM_SIZE);
-        if (!this.wallTex || !this.trimTex && !spec.ironRails) { this.failed = true; return; }
-        const [minX, maxX, minZ, maxZ] = spec.bounds;
-        this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
-        this.uniforms.houseWallMap.value = this.wallTex;
-        this.uniforms.houseTrimMap.value = this.trimTex;
-        this.uniforms.houseColorOn.value = spec.ironRails ? 2 : 1;
-      })
-      .catch(() => {
-        if (this.city !== targetCity) return;
-        this.loading = false;
-        this.failed = true;
-      });
+        this.failed ||= !this.wallTex;
+      }
+    }
   }
 }
