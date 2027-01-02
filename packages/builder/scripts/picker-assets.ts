@@ -44,11 +44,14 @@ export async function buildFastPicker(emit: Emit, assetNames: readonly string[])
   }
   const css = result.get("picker-critical"), script = result.get("picker-boot");
   if (!css || !script) throw Error("The picker boot files were not generated.");
-  const picker = await buildPickerPackage(true);
+  const picker = await buildPickerPackage(true, true);
   const catalog: PickerCard[] = JSON.parse(picker.default);
   const mapJson = picker.openingMap && JSON.stringify(picker.openingMap);
   const mapAsset = mapJson && "assets/picker-amsterdam-" + createHash("sha256").update(mapJson).digest("hex").slice(0, 10) + ".json";
   if (mapAsset && mapJson) emit(mapAsset, mapJson);
+  for (const [part, data] of picker.openingDetails ?? []) {
+    emit("cities/amsterdam/opening-detail/" + part + ".json", JSON.stringify(data));
+  }
   const cards = catalog.map((card) => {
     const name = path.posix.basename(card.cover, ".webp");
     const cover = card.cover.startsWith("assets/") && assetNames.find((file) => file.startsWith("assets/" + name + "-") && file.endsWith(".webp"));

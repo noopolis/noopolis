@@ -5,7 +5,7 @@ import * as React from "react";
 import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
-import { LOOK_EVENT, OLD_STOPS_EVENT, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
+import { openingDetailViewport, LOOK_EVENT, OLD_STOPS_EVENT, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
 import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, familyWriter, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
@@ -222,7 +222,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       // In a task of its own: starting the worker copies its few megabytes of code into a blob.
       let layoutFailed = false;
       const prioritizeGround = ui.prioritizeGround;
-      const laying = yieldToPage().then(() => layOutWorld(project, undefined, prioritizeGround)).then(laidOut, () => { layoutFailed = true; });
+      const openingDetails = !!prioritizeGround && openingDetailViewport(pane.clientWidth, pane.clientHeight);
+      const laying = yieldToPage().then(() => layOutWorld(project, undefined, prioritizeGround, openingDetails)).then(laidOut, () => { layoutFailed = true; });
       loadWorlds().then(async (worlds) => {
         const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions, laying), () => open && !layoutFailed);
         if (scene) mount(worlds, scene);

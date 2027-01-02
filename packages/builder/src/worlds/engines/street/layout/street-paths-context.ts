@@ -1,6 +1,7 @@
 import { sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import type { CityDetailMode } from "./city-opening-details.ts";
 import { cityMapLoaded, loadCityMap, releaseCityMaps } from "./city-map-data.ts";
 import { offlineCityMapText, provideCityMapFiles } from "#city-maps";
 import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, releaseMapLayout, type MapLayoutPart } from "./city-map-layout.ts";
@@ -71,13 +72,13 @@ export const streetDataReady = (project: Society): boolean => {
   return !city || ((!isPaged(city) || workingReady(city, project)) && cityMapLoaded(city.id));
 };
 // A paged city first joins the pages the design needs into its working map (city-paged.ts).
-export const loadStreetData = async (project: Society, prioritizeGround = false): Promise<void> => {
+export const loadStreetData = async (project: Society, prioritizeGround = false, mode?: CityDetailMode): Promise<void> => {
   const city = cityOfLayout(sceneLayout(project));
   if (!city) return;
   releaseMapLayout(city.id);
   releaseCityMaps(city.id);
   if (isPaged(city)) await loadWorkingMap(city, project);
-  await loadCityMap(city.id, prioritizeGround);
+  await loadCityMap(city.id, prioritizeGround, mode);
 };
 // A paged city hands its overview and working pages instead of one map (`paged`, the text keyed by its pages).
 export interface OfflineStreetData { city: string; text: string; paged?: Record<string, string> }

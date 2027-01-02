@@ -5,6 +5,7 @@ import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/mod
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
+import { openingCityDetailView, type OpeningDetailView } from "./city-opening-detail-view.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { collectVenueMeshes, type DrawnVenueMeshes } from "./pompeii-venue-meshes.ts";
 import { amsterdamHall } from "./amsterdam-train-hall.ts";
@@ -40,6 +41,7 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   monuments?: RoofedScene["monuments"];
   // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
   refresh?: () => void;
+  openingDetails?: OpeningDetailView | undefined;
 };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
@@ -66,12 +68,13 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     const around = (base: Backdrop): Backdrop => overview
       ? pagedBackdrop(base, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : base;
-    const backdrop = cityBackdrop(map, skip, options);
+    let renderedMap = map;
+    const backdrop = cityBackdrop(renderedMap, skip, options);
     if (backdrop.venue) backdrop.venue.spans = doralDrawing(city)?.venueSpans(drawn.buildings, [...skip].map((index) => map.buildings[index]!));
     if (!overview) {
-      drawn.plainBackdrop = () => around(cityBackdrop(map, skip, options));
+      drawn.plainBackdrop = () => around(cityBackdrop(renderedMap, skip, options));
       drawn.roofed = function* (file) {
-      const roofed = yield* withRealRoofsInSteps(map, file);
+      const roofed = yield* withRealRoofsInSteps(renderedMap, file);
       yield;
       // The churches and public buildings of the scene stand in their surveyed form too: the map draws them.
       const own = [...drawn.mapMonuments ?? []].filter(([, { index }]) => roofed.buildings[index]?.roofModel);
@@ -96,11 +99,20 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       };
     }
     if (city === "amsterdam") {
+      drawn.openingDetails = openingCityDetailView(map, (next, complete) => {
+        renderedMap = next;
+        const previous = drawn.mesh.backdrop;
+        const updated = cityBackdrop(renderedMap, skip, options);
+        // Keep the tiles on screen until their replacements are ready, including late garden geometry.
+        const tiles = { ...updated.tiles, levels: updated.tiles.levels.map((level) => ({ ...level, keepOnRoofChange: false })) };
+        drawn.mesh.backdrop = { ...updated, tiles, ...(previous && { refines: previous.tiles }) };
+        if (complete) drawn.openingDetails = undefined;
+      });
       let own = amsterdamHall(map);
       drawn.refresh = () => {
         if (own === amsterdamHall(map)) return;
         own = !own;
-        drawn.mesh.backdrop = around(cityBackdrop(map, skip, options));
+        drawn.mesh.backdrop = around(cityBackdrop(renderedMap, skip, options));
         drawn.sheds = trainShedBodies(map);
       };
     }

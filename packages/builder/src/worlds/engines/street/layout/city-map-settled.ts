@@ -1,3 +1,4 @@
+import type { OpeningDetailStream } from "./city-opening-details.ts";
 // What settling a city map's buildings (city-map-settle.ts) changes, worked out once from the baked map and kept
 // beside it (cities/<id>/settled.json, written by `node scripts/city-map-settle.ts <id>`): a few dozen buildings
 // rehomed, hidden, lifted or cut back. Decoding applies it instead of settling some seventeen thousand buildings on
@@ -29,7 +30,7 @@ export interface HousePlotRow {
 export type HousePlots = Record<string, HousePlotRow>;
 
 /** A city's baked files: the map, what settling its buildings changes, and optional baked transit/traffic plans. */
-export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile; traffic?: BakedCityTrafficFile; roofs?: CityRoofsFile; houses?: HousePlots; yards?: CityYardsFile }
+export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile; traffic?: BakedCityTrafficFile; roofs?: CityRoofsFile; houses?: HousePlots; yards?: CityYardsFile; openingDetail?: OpeningDetailStream }
 
 // The fields settling changes, each as it ends up (null: removed).
 const FIELDS = ["rings", "box", "centre", "base", "hidden", "outline", "parts", "partOf"] as const;

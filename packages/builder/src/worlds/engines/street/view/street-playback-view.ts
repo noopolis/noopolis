@@ -287,7 +287,6 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     activity.update(painter.posed());
     const characters = String(painter.characters());
     if (pane.dataset.drawnCharacters !== characters) pane.dataset.drawnCharacters = characters;
-    // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();
     if (mapTiles) {
       const held = String(mapTiles.resident);
@@ -295,6 +294,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending && !mapTiles.asyncOnly) queue(); else cityStands();
+      city.openingDetails?.(camera, mapTiles.pending === 0, queue, hoverAbort.signal);
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
     live.paint(cut); heatmap.draw(camera, ratio);
