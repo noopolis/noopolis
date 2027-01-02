@@ -97,7 +97,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   const register = React.useCallback((mount: Mounted | null) => {
     current.current = mount;
     mount?.graph.choosePlace(choice.current);
-    mount?.graph.linkMarks(marks.current);
+    if (marks.current) mount?.graph.linkMarks(marks.current);
     frameOnce(mount, view.current);
     onMount.current(mount);
   }, [frameOnce]);
