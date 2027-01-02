@@ -267,3 +267,35 @@ test.each([-1, 1])("a pinch joining a twist crosses the zoom threshold without a
     assert.ok(Math.abs(ui.yaw - .45 - Math.PI / 6) < .001);
   }
 });
+
+test("the final touch reports a stationary map immediately and a flick only after coasting", () => {
+  const { space, send, advance } = map();
+  const settled = vi.fn();
+  space.addEventListener("noopolis-orbit-settled", settled);
+  send("pointerdown", 1, 100, 300);
+  send("pointermove", 1, 140, 300);
+  send("pointerup", 1, 140, 300, 100);
+  assert.equal(settled.mock.calls.length, 1);
+  send("pointerdown", 2, 100, 300);
+  send("pointermove", 2, 125, 300);
+  send("pointermove", 2, 150, 300);
+  send("pointerup", 2, 150, 300);
+  advance(120);
+  assert.equal(settled.mock.calls.length, 1);
+  advance(800);
+  assert.equal(settled.mock.calls.length, 2);
+});
+
+test("the map settles only on the last lift after a pinch without a final pan", () => {
+  const { space, send } = map();
+  const settled = vi.fn();
+  space.addEventListener("noopolis-orbit-settled", settled);
+  send("pointerdown", 1, 120, 330);
+  send("pointerdown", 2, 240, 330);
+  send("pointermove", 1, 100, 330);
+  send("pointermove", 2, 260, 330);
+  send("pointerup", 1, 100, 330);
+  assert.equal(settled.mock.calls.length, 0);
+  send("pointerup", 2, 260, 330);
+  assert.equal(settled.mock.calls.length, 1);
+});
