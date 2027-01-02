@@ -30,8 +30,7 @@ const app = pageElement("#app", HTMLElement),
   dialog = pageElement("#dialog", HTMLDialogElement);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-// The modules evaluate in one task and the workspace is read and painted in the next, so neither is a long task;
-// the static shell is on screen meanwhile.
+// The static shell stays visible while module evaluation and the workspace read use separate tasks.
 // The address as opened: a debug pointer's project may be missing here, and the app then moves on before the panel loads.
 const openedAt = location.href;
 type SceneStarter = Awaited<ReturnType<typeof loadNewSimulation>>["NewSimulation"];
@@ -275,6 +274,7 @@ function render(keepWorld = false): void {
     void loadSceneStarter().then(() => render(keepWorld), () => sceneError());
     if (!readCardData().length || (frame && frame.closest("[data-shell=static]"))) return;
   }
+  if (frame && frame.hasAttribute("data-boot-pending")) return;
   if (sceneStarter && frame) {
     const intent = frame.dataset["pickerIntent"];
     ui.earlyPicker = { choice: frame.dataset["pickerIntentChoice"] ?? frame.dataset["pickerChoice"],

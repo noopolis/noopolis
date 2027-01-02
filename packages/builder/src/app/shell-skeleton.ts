@@ -22,8 +22,8 @@ const glyph = (name?: IconName): ReactElement => h("svg", {
 }, name ? h("path", { d: iconPaths[name] }) : null);
 
 function browse(page: ShellPage, scene = false, cards?: readonly PickerCard[]): ReactElement {
-  return h("div", { className: "shell browse-shell", "data-page": page, "data-shell": "static", "data-home-mode": scene ? "scene" : undefined,
-    "aria-busy": page !== "home" || undefined, "data-early-picker": cards ? "" : undefined },
+  return h("div", { className: "shell browse-shell", id: scene ? "new-simulation" : undefined, "data-page": page, "data-shell": "static", "data-home-mode": scene ? "scene" : undefined,
+    "aria-busy": page !== "home" || undefined, "data-early-picker": scene && cards ? "" : undefined },
     h("header", { className: "topbar" }, brand(), scene && [
       cards
         ? h("button", { key: "projects", className: "v34-projects-trigger", type: "button", "data-picker-projects": "",
@@ -36,20 +36,20 @@ function browse(page: ShellPage, scene = false, cards?: readonly PickerCard[]): 
           : h("span", { className: "v34-cancel-btn" }, "Cancel")),
     ]),
     h("aside", { className: "workspace-sidebar", "aria-label": "Workspace sidebar" },
-      cards && h("div", { className: "v34-drawer-close-row early-drawer-close" },
+      scene && cards && h("div", { className: "v34-drawer-close-row early-drawer-close" },
         h("button", { type: "button", className: "v34-close-btn", "aria-label": "Close projects", "data-picker-close": "" }, glyph("x"))),
       h("nav", { className: "workspace-links", "aria-label": "Workspace" }, links.map(([id, name, label]) =>
-        h("span", {
-          key: id,
+        h(page === "home" ? "a" : "span", {
+          key: id, href: page !== "home" ? undefined : id === "home" ? "./" : "./" + id + "/",
           className: "workspace-link" + (id === page ? " active" : ""),
           "aria-current": id === page ? "page" : undefined,
         }, glyph(name), h("span", null, label)))),
-      cards && h("section", { className: "saved-projects", "data-picker-saved": "", hidden: true },
+      scene && cards && h("section", { className: "saved-projects", "data-picker-saved": "", hidden: true },
         h("header", { className: "projects-head" }, h("h2", null, "Your projects")),
         h("div", { className: "recent-list" })),
       h("div", { className: "sidebar-footer" },
         h("span", { className: "workspace-link sidebar-settings-btn" }, glyph("cog"), h("span", null, "Settings")))),
-    h("main", { className: "work-area" }, page === "home" && (scene ? openingScene(cards) : openingProjects())));
+    h("main", { className: "work-area" }, page === "home" && (scene ? openingScene(cards) : openingProjects(cards))));
 }
 
 // The project actions keep their size while the editor loads.
@@ -120,6 +120,6 @@ function editor(page: ShellPage, opening: boolean): ReactElement {
 
 /** The static shell of one page. */
 export function shellSkeleton(page: ShellPage, cards?: readonly PickerCard[], opening = false): ReactElement {
-  if (page === "home") return h(Fragment, null, browse(page), browse(page, true, cards));
+  if (page === "home") return h(Fragment, null, browse(page, false, cards), browse(page, true, cards));
   return page === "map" || page === "agents" ? editor(page, opening) : browse(page);
 }

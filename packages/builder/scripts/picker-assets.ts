@@ -79,55 +79,102 @@ export function withFastPicker(html: string, { cards, css, script, frame }: Fast
   { entry, full }: ReturnType<typeof pickerEntryAssets>, workbench?: string): string {
   const data = JSON.stringify(cards).replace(/</g, "\\u003c");
   const boot = `<script>
-const early=!!document.documentElement.dataset.openingScene;
+const root=document.documentElement;
+const early=!!root.dataset.openingScene;
 const earlyClicks=[];
 const queueClick=event=>{
  const button=event.target instanceof Element&&event.target.closest("[data-early-picker] button");
  if(button)earlyClicks.push(button);
 };
 if(early)document.addEventListener("click",queueClick,true);
+document.addEventListener("click",event=>{
+ const link=event.target instanceof Element&&event.target.closest("[data-landing-new]");
+ if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const frame=document.querySelector("[data-early-picker]");
+ if(!frame)return;
+ event.preventDefault();
+ link.setAttribute("aria-busy","true");
+ if(!frame.hasAttribute("data-booted"))frame.dataset.bootPending="";
+ root.dataset.openingScene="new";
+ frame.querySelector("#starter-title")?.focus({preventScroll:true});
+ if(!frame.hasAttribute("data-booted"))document.addEventListener("click",queueClick,true);
+ const url=new URL(link.href);url.hash="";
+ history.pushState(history.state,"",url);
+ document.dispatchEvent(new Event("noopolis:open-picker"));
+});
+window.addEventListener("popstate",()=>{
+ if(!document.querySelector("[data-early-picker]"))return;
+ const start=new URLSearchParams(location.search).get("start");
+ if(start&&/^(new|(?:society|organization|team)(?:-review)?)$/.test(start)){root.dataset.openingScene=start;return}
+ delete root.dataset.openingScene;
+ document.querySelector("[data-landing-new]")?.removeAttribute("aria-busy");
+});
 const style=document.createElement("link");
 style.rel="stylesheet";style.href=early?${JSON.stringify(css)}:${JSON.stringify(full)};
 style.setAttribute("blocking","render");
 style.fetchPriority="high";
 const initialStyleReady=new Promise(resolve=>{style.onload=resolve;style.onerror=resolve});
 document.head.append(style);
-
 </script>`;
   const start = `<script type="module">
 const frame=document.querySelector("[data-early-picker]");
-const painted=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-if(frame&&document.documentElement.dataset.openingScene){
- frame.dataset.workspaceKey=${JSON.stringify(STORAGE)};
- let clearOpening=()=>{};
- try {
-  const {startPickerFrame,clearOpeningEditor}=await import(${JSON.stringify(script)});
-  clearOpening=clearOpeningEditor;
-  const warm=()=>{${workbench ? "void import(" + JSON.stringify("./" + workbench) + ").catch(()=>{});" : ""}};
-  startPickerFrame(frame,warm);
-  document.removeEventListener("click",queueClick,true);
-  for(const button of earlyClicks.splice(0))if(button.isConnected)button.click();
- } catch { document.removeEventListener("click",queueClick,true) }
+const framePaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+function firstPaint(){
+ if(document.hidden||performance.getEntriesByName("first-contentful-paint").length)return;
+ if(!globalThis.PerformanceObserver?.supportedEntryTypes.includes("paint"))return framePaint();
+ return new Promise(resolve=>{
+  function finish(){observer.disconnect();document.removeEventListener("visibilitychange",hidden);resolve()}
+  function hidden(){if(document.hidden)finish()}
+  const observer=new PerformanceObserver(list=>{if(list.getEntriesByName("first-contentful-paint").length)finish()});
+  observer.observe({type:"paint",buffered:true});
+  document.addEventListener("visibilitychange",hidden);
+ });
+}
+let clearOpening=()=>{}, starting;
+function startPicker(){
+ if(!frame)return;
+ return starting??=(async()=>{
+  frame.dataset.bootPending="";
+  frame.dataset.workspaceKey=${JSON.stringify(STORAGE)};
+  try {
+   const boot=await import(${JSON.stringify(script)});
+   clearOpening=boot.clearOpeningEditor;
+   const warm=()=>{${workbench ? "void import(" + JSON.stringify("./" + workbench) + ").catch(()=>{});" : ""}};
+   boot.startPickerFrame(frame,warm);
+   document.removeEventListener("click",queueClick,true);
+   for(const button of earlyClicks.splice(0))if(root.dataset.openingScene&&button.isConnected)button.click();
+  } finally {
+   document.removeEventListener("click",queueClick,true);
+   delete frame.dataset.bootPending;
+   frame.dataset.booted="";
+   document.dispatchEvent(new Event("noopolis:picker-ready"));
+  }
+ })();
+}
+document.addEventListener("noopolis:open-picker",()=>{void startPicker()?.catch(()=>{})});
+if(frame&&early){
+ await startPicker()?.catch(()=>{});
  await initialStyleReady;
- await painted();
+ await framePaint();
  const style=document.createElement("link");style.rel="stylesheet";style.href=${JSON.stringify(full)};
  const styled=new Promise(resolve=>{style.onload=resolve;style.onerror=resolve});document.head.append(style);
  await styled;
- try { await import(${JSON.stringify(entry)}) }
- catch {
-  clearOpening();
-  const error=frame.querySelector(".ns-load-error");
-  if(error){
-   error.hidden=false;
-   const retry=error.querySelector("button");
-   retry?.addEventListener("click",()=>location.reload(),{once:true});
-   retry?.focus();
-  }
- }
 }else {
  await initialStyleReady;
- if(!document.hidden)await painted();
- await import(${JSON.stringify(entry)});
+ await firstPaint();
+ if(root.dataset.openingScene)await startPicker()?.catch(()=>{});
+}
+try { await import(${JSON.stringify(entry)}) }
+catch(error){
+ if(!frame||!root.dataset.openingScene)throw error;
+ clearOpening();
+ const failure=frame.querySelector(".ns-load-error");
+ if(failure){
+  failure.hidden=false;
+  const retry=failure.querySelector("button");
+  retry?.addEventListener("click",()=>location.reload(),{once:true});
+  retry?.focus();
+ }
 }
 </script>`;
   return html.replace(moduleTag, () => `<meta name="noopolis-picker-frame" content="${frame}">` + boot).replace(styleTag, (link) => "<noscript>" + link + "</noscript>")

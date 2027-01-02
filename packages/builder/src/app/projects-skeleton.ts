@@ -1,5 +1,6 @@
 // Plain React elements keep the loading frame available to the static HTML build.
 import { createElement as h } from "react";
+import { iconPaths, type IconName } from "@noopolis/ui";
 import { earlyPickerCards } from "./picker-card-markup.ts";
 import type { PickerCard } from "./picker-card.ts";
 
@@ -8,13 +9,28 @@ const line = (short = false) => h("span", { className: "skeleton skeleton-text" 
 const block = (name: string) => h("span", { className: "skeleton " + name });
 const values = <T>(count: number, make: (key: number) => T) => Array.from({ length: count }, (_, key) => make(key));
 
-export function openingProjects() {
+const icon = (name: IconName) => h("svg", {
+  className: "icon", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: "1.65", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true,
+}, h("path", { d: iconPaths[name] }));
+
+export function openingProjects(cards?: readonly PickerCard[]) {
+  const picks = cards?.filter((card) => card.section === "ready").slice(0, 4);
   return h("section", { className: "viewport welcome-canvas projects-skeleton" }, status(),
-    h("div", { className: "welcome-center", "aria-hidden": "true" },
+    h("div", { className: "welcome-center" },
       h("header", { className: "canvas-greeting" },
-        h("h1", null, "Welcome to Noopolis"), h("p", null, line())),
+        h("h1", null, "Welcome to Noopolis"), h("p", { "aria-hidden": true }, line())),
       h("section", { className: "our-picks" }, h("h2", null, "Our picks"),
-        h("div", { className: "our-picks-grid" }, values(4, (key) => h("div", { key, className: "skeleton pick-card" }))))));
+        h("div", { className: "our-picks-grid" }, picks?.length
+          ? picks.map((card) => h("a", { key: card.choiceId, className: "skeleton pick-card",
+            href: "?start=new&choice=" + encodeURIComponent(card.choiceId) + "#new-simulation", "aria-label": card.name }, card.shortName))
+          : values(4, (key) => h("div", { key, className: "skeleton pick-card", "aria-hidden": true })))),
+      h("div", { className: "welcome-tools", role: "group", "aria-label": "Start a project" },
+        h("a", { className: "start-row society", href: "?start=new#new-simulation", "data-landing-new": "" },
+          h("span", { className: "start-row-mark" }, icon("plus")),
+          h("strong", null, "New simulation"),
+          h("span", { className: "start-row-detail" }, "Start with an empty town, or pick a real city or a ready-made simulation."),
+          icon("right")))));
 }
 
 function row(key: number, expanded: boolean) {

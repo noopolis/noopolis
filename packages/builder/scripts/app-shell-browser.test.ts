@@ -50,6 +50,10 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
         await page.locator(`[data-shell="static"]:visible ${chrome}`).waitFor();
         await page.locator(`[data-shell="static"]:visible .work-area`).waitFor();
         if (route.startsWith("canvas")) await page.locator(".skeleton-dock").waitFor();
+        if (!route) {
+          await page.getByRole("link", { name: /^New simulation/ }).click();
+          await page.locator('[data-shell="static"][data-home-mode="scene"]:visible').waitFor();
+        }
       } finally {
         await context.close();
       }
@@ -295,7 +299,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       const scripts: string[] = [];
       page.on("request", (request) => { if (request.url().endsWith(".js")) scripts.push(request.url()); });
       await page.goto(site.origin, { waitUntil: "load" });
-      await page.getByRole("link", { name: "Library" }).first().waitFor();
+      await page.locator('.welcome-tools button[data-id="new"]').waitFor();
       await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done(), { timeout: 2000 })));
       const bytes = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.endsWith(".js"))
         .reduce((sum, e) => sum + (e as PerformanceResourceTiming).decodedBodySize, 0));

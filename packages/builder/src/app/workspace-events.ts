@@ -26,6 +26,7 @@ export function inOpenPicker(target: EventTarget | null): boolean {
 }
 
 export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: ViewState, { action, render, clear, toast }: WorkspaceEvents): void {
+  document.addEventListener("noopolis:picker-ready", () => render());
   bindPresetPanel(app, ui);
   // Escape closes only the top thing: an open dropdown closes itself (the browser's own default) and nothing behind it
   // hears the key, so the interior, the panel and the selection stay.
