@@ -12,7 +12,14 @@ for (const name of ["mara", "julian"]) {
     expect(sample(0, true).slide).toBeCloseTo(-.32, 4);
     expect(seated.sample.hips.distanceTo(rise.sample.hips)).toBeLessThan(.001);
     expect(seated.phone).toBeUndefined();
-    expect(sample(.7)).toEqual(sample(.7));
+    for (const [start, end, sign] of [[118, 150, 1], [315, 347, -1]] as const) {
+      let height = diningPose(data, start, name === "julian").sample.hips.y;
+      for (let frame = start + 1; frame <= end; frame++) {
+        const pose = diningPose(data, frame, name === "julian").sample;
+        expect((pose.hips.y - height) * sign).toBeGreaterThanOrEqual(-.0001);
+        height = pose.hips.y;
+      }
+    }
     const phone = (t: number) => diningPose(data, phoneFrameAt(t, 600 - t), name === "julian", true);
     const held = phone(300).sample.wrists![1].held!;
     expect(held.key).toBe("reading");
