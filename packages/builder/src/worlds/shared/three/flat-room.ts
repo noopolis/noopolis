@@ -140,7 +140,9 @@ export class FlatRoom {
   get ready(): boolean {
     const peopled = !!(this.flat.lockdown || this.flat.residents);
     if (!this.live) return !peopled || this.people.readyFor(this.flat);
-    return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && !this.fade.warming));
+    // A distant figure can enter the view later. Its fade program can warm behind the visible room.
+    const fadeReady = this.fade.near.value === 1 || !this.fade.warming;
+    return this.stage >= 4 && !this.warmQueue.length && (!peopled || (this.people.readyFor(this.flat) && fadeReady));
   }
 
   /** Its own programs wait: for the end of a pause, or for one that hangs. That one is not asked for again, it would be

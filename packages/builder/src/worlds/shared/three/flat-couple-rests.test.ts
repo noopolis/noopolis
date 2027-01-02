@@ -56,11 +56,14 @@ function open(thing?: Thing, fault?: Fault, times = Infinity) {
     next = undefined; page.paints++;
     room = layer.prepare(flat, [], { pending: false }, 0);
     shares.push(room?.fade.near.value ?? 0);
-    try { if (room && !room.ready) { room.mask("guest", guest); room.emit([], base, card); room.prime(card, eye); } } catch (e) { cut.push(e); }
+    try {
+      if (room && !room.ready) { room.mask("guest", guest); room.emit([], base, card); }
+      room?.prime(card, eye);
+    } catch (e) { cut.push(e); }
     if (layer.pending) queue();
   };
   const stops = [onLibraryLoaded(queue), onRetryWake(queue)];
-  const page = { paints: 0, shares, asked, drawn, late, cut, get room() { return room!; }, close(): void { for (const stop of stops) stop(); clearTimeout(next); layer.dispose(); base.dispose(); } };
+  const page = { paints: 0, shares, queue, asked, drawn, late, cut, get room() { return room!; }, close(): void { for (const stop of stops) stop(); clearTimeout(next); layer.dispose(); base.dispose(); } };
   pages.push(page); queue();
   return page;
 }
@@ -89,6 +92,20 @@ it("changes from stand-ins to both residents in one frame on the first visit", a
   expect(first).toBeGreaterThan(0);
   expect(new Set(page.shares.slice(first))).toEqual(new Set([1]));
   expect(page.cut).toEqual([]);
+});
+
+it("keeps the close pair visible when a turn brings another distant figure into view", async () => {
+  const page = open();
+  await comes(() => page.room?.fade.near.value === 1);
+  const visitor = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
+  page.shares.length = 0;
+  page.room.mask("visitor", visitor);
+  page.queue();
+  await pass(1000);
+  expect(new Set(page.shares)).toEqual(new Set([1]));
+  expect(page.room.fade.warming).toBe(false);
+  expect(page.cut).toEqual([]);
+  visitor.geometry.dispose(); visitor.material.dispose();
 });
 
 const things: readonly Thing[] = ["keepsake", "body", "fade"], faults: readonly Fault[] = ["compile throws", "drawing throws", "hangs"];
