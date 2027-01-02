@@ -124,7 +124,7 @@ test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("published Start saves the same pr
           await button.evaluate((element) => { if (element instanceof HTMLButtonElement) { element.click(); element.click(); } });
           release();
         } else await button.click();
-        await page.waitForURL(/\/canvas\//);
+        await page.waitForURL((url) => /\/canvas\/?$/.test(url.pathname));
         assert.equal(await page.locator("#test-picker-seen").count(), early ? 0 : 1);
         const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("noopolis.societies.v1") ?? "{}"));
         assert.equal(saved.societies.length, 1);
