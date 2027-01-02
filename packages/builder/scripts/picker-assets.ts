@@ -130,15 +130,21 @@ function firstPaint(){
   document.addEventListener("visibilitychange",hidden);
  });
 }
-let clearOpening=()=>{}, starting, pickerBoot;
-const loadPickerBoot=()=>pickerBoot??=import(${JSON.stringify(script)});
+let clearOpening=()=>{}, starting, pickerBoot, bootFailures=0;
+function loadPickerBoot(){
+ return pickerBoot??=import(bootFailures?${JSON.stringify(script + "?retry=1")}:${JSON.stringify(script)})
+  .catch(error=>{pickerBoot=undefined;bootFailures++;throw error});
+}
 function startPicker(){
  if(!frame)return;
  return starting??=(async()=>{
   frame.dataset.bootPending="";
   frame.dataset.workspaceKey=${JSON.stringify(STORAGE)};
   try {
-   const boot=await loadPickerBoot();
+   const boot=await loadPickerBoot().catch(error=>{
+    if(bootFailures===1)return loadPickerBoot();
+    throw error;
+   });
    clearOpening=boot.clearOpeningEditor;
    const warm=()=>{${workbench ? "void import(" + JSON.stringify("./" + workbench) + ").catch(()=>{});" : ""}};
    boot.startPickerFrame(frame,warm);
