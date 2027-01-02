@@ -243,8 +243,8 @@ void main(){
 }`;
 
 /** Start the texture and its decoder module together after the city has painted. */
-export function warmOpeningTreeAtlas(signal: AbortSignal): void {
-  if (warmTreeAtlasInput(signal)) void import("./tree-atlas.ts").catch(() => {});
+export function warmOpeningTreeAtlas(signal: AbortSignal, foliage: boolean): void {
+  if (warmTreeAtlasInput(signal, foliage)) void import("./tree-atlas.ts").catch(() => {});
 }
 
 export class TreeLayer extends TreeDraws {
