@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { emptySociety } from "@noopolis/model";
-import { attachCompileWorker, type CompilePort, type CompileReply } from "./session-compile.ts";
+import { type CompilePort, type CompileReply } from "./session-compile.ts";
+import { attachCompileWorker } from "./session-compile-port.ts";
 
 // Exercise the clock handshake without building a city's population.
 vi.mock("@noopolis/model", async original => ({
