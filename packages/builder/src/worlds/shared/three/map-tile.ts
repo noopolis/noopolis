@@ -35,6 +35,8 @@ export interface TileStats {
   vertices: number;
   // Tiles in view still to build or not yet drawn: draw again while any are.
   pending: number;
+  visiblePending?: boolean | undefined;
+  treesPending?: boolean | undefined;
   // True when only async asset decoding (trees, painting atlases) is pending, so no per-rAF redraw is needed.
   asyncOnly?: boolean;
   built: number;

@@ -35,6 +35,7 @@ import { idleStreetWork } from "./street-idle-prepare.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
 import { trafficEntities, vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
+import { openingTileTraffic } from "./street-opening-tiles.ts";
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
   showTraffic?: boolean | undefined;
@@ -83,7 +84,6 @@ export interface StreetPlayback {
 }
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
-// A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false, frameVersion = 0;
@@ -113,7 +113,6 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const districts = streetDistrictControls(canvas, city, project, ui, () => queue());
   const stationCount = [...(city.transit?.stations.values() || [])].filter(s => s.terminal).length;
   pane.dataset.transitStations = String(stationCount);
-  // What the scene was dressed in ("lamp:torch rail:cart-ruts"), so a test can read the costume instead of the pixels.
   pane.dataset.dressing = [...(city.dressed ?? [])].sort().join(" ");
   const fleet = vehicleDisplay(panel);
   fleet.inspect = inspectDriver;
@@ -128,6 +127,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   const stage = trafficStage(live, queue, hoverAbort.signal, painter.moveCamera), prepare = idleStreetWork(canvas, hoverAbort.signal);
   let stationStands = false, labelsPending = false, opening = !!city.mesh.backdrop;
+  const openingTiles = openingTileTraffic(!!city.mapCity && opening && !!painter.moveCamera, hoverAbort.signal);
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
@@ -193,11 +193,12 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
     const slice = !!city.mapCity && !!live.frame && !ui.cityTourPlaying;
-    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady, changedCamera, opening);
+    const openingMode = openingTiles.mode(changedCamera || !!cut || !!camera.perspective);
+    stationStands = hbfGlbReady;
+    const drawnView = camera, drawn = openingTiles.draw(openingMode, () => stage.draw(slice, cut, drawnView, ui.selected, hbfGlbReady, changedCamera, opening));
     if (!drawn) { labelsPending ||= changedCamera; return; }
     changedCamera ||= labelsPending;
     labelsPending = false;
-    // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
     entities = trafficEntities(traffic);
@@ -209,11 +210,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (pane.dataset.drawnWalkers !== String(drawn.drawnWalkers)) pane.dataset.drawnWalkers = String(drawn.drawnWalkers);
     if (pane.dataset.drawnWalkerDots !== String(drawn.drawnDots)) pane.dataset.drawnWalkerDots = String(drawn.drawnDots);
     if (pane.dataset.drawnWalkerRobots !== String(drawn.drawnRobots)) pane.dataset.drawnWalkerRobots = String(drawn.drawnRobots);
-    // Bodies drawn in a look other than the robot (looks only), for tests and captures.
     let looked = 0;
     for (const item of traffic) if (item.body?.look) looked++;
     if (pane.dataset.drawnBodyLooks !== String(looked)) pane.dataset.drawnBodyLooks = String(looked);
-    // The idle bodies' clock in whole seconds (body-idle.ts), so a capture can find a habit ahead of time.
     const idleSecond = String(Math.floor(live.motion?.idle ?? 0));
     if (pane.dataset.idleSecond !== idleSecond) pane.dataset.idleSecond = idleSecond;
     const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(entities)) ?? noVehicles;
@@ -273,7 +272,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
       ? { ...overlay, layers: [] }
       : overlay;
-    const idle = painter.paint({ again: queue, camera, ratio, mesh: city.mesh, ...(paintOverlay && { overlay: paintOverlay }),
+    const idle = painter.paint({ again: queue, camera, ratio, mesh: city.mesh, openingTiles: openingMode, ...(paintOverlay && { overlay: paintOverlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), ...(drawn.people && { people: hall ? { ...drawn.people, far: [...drawn.people.far, ...hall.figures] } : drawn.people }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
@@ -287,6 +286,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (pane.dataset.drawnCharacters !== characters) pane.dataset.drawnCharacters = characters;
     const mapTiles = painter.tiles();
     if (mapTiles) {
+      openingTiles.report(pane, mapTiles);
       if (!mapTiles.pending) opening = false;
       const held = String(mapTiles.resident), pending = String(mapTiles.pending);
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;

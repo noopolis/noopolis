@@ -8,7 +8,7 @@
 import { chosenLook, frameWork, qualityChoice, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { automaticPhone, zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { automaticPhone, zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type OpeningTileMode, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
@@ -19,7 +19,7 @@ const LOD_FADE = 250;
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
-    day?: number, glow?: number, sun?: Vec3, replaced?: readonly number[], tick?: number): BackdropDraw | null;
+    day?: number, glow?: number, sun?: Vec3, replaced?: readonly number[], tick?: number, opening?: OpeningTileMode): BackdropDraw | null;
   stats(): TileStats | null;
   pauseTrees(): void;
   // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
@@ -56,7 +56,7 @@ const fixedFields = [
 
 export function backdropPainter(canvas?: EventTarget, redraw?: () => void): BackdropPainter {
   let fixed: Pick<BackdropDraw, typeof fixedFields[number]> = {};
-  let source: Backdrop | null | undefined = null, tiles: MapTiles | null = null, shown = false;
+  let source: Backdrop | null | undefined = null, tiles: MapTiles | null = null, shown = false, reportOpening = false;
   // Uploaded tiles have given up their arrays. Rebuild them through the normal source change on the next frame.
   const restore = (): void => { source = undefined; redraw?.(); };
   canvas?.addEventListener("webglcontextrestored", restore);
@@ -83,7 +83,8 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
   };
   return {
     pauseTrees,
-    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = [], tick) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = [], tick, opening) {
+      reportOpening ||= !!opening;
       if (!show) pauseTrees();
       settle = false;
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
@@ -122,7 +123,8 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       previousTick = tick;
       const settling = still >= 3 && automaticPhone() && qualityChoice() === "auto" && (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
       const drawn = stream && show
-        ? frameWork(settling ? "stillTiles" : "tiles", ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook()))
+        ? frameWork(opening === "prioritize" ? "openingTiles" : settling ? "stillTiles" : "tiles",
+          ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook(), opening))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {
@@ -227,7 +229,9 @@ export function backdropPainter(canvas?: EventTarget, redraw?: () => void): Back
       const waiting = planting !== undefined;
       const sync = base.pending + ((!waiting && (plant || refining)) || settle || picked?.fading ? 1 : 0);
       const asyncTrees = waiting || !!(picked && treeAssetsPending());
-      return { ...base, pending: sync + (asyncTrees ? 1 : 0), ...(sync === 0 && asyncTrees && { asyncOnly: true }) };
+      return { ...base, pending: sync + (asyncTrees ? 1 : 0),
+        ...(reportOpening && { treesPending: !!plant || !!picked?.fading || asyncTrees }),
+        ...(sync === 0 && asyncTrees && { asyncOnly: true }) };
     },
     clear() {
       pauseTrees();

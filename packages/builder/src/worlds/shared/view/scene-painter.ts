@@ -15,6 +15,7 @@ import { waterFrame } from "./water-frame.ts";
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 export interface PaintInput {
   again?: () => void;
+  openingTiles?: import("../three/index.ts").OpeningTileMode | undefined;
   camera: SceneCamera;
   ratio: number;
   mesh: SceneMesh;
@@ -52,7 +53,6 @@ export interface ScenePainter {
   moveCamera?(view: SceneCamera): boolean;
   paint(input: PaintInput, trafficOnly?: boolean): boolean;
   surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
-  // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
   warm(hints?: WarmHints): Promise<void> | void;
@@ -185,7 +185,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     end <= first ? [] : hidden?.size && mesh.figures?.size
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
   return {
-    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }, trafficOnly = false) {
+    paint({ again, camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people, openingTiles }, trafficOnly = false) {
       if (!trafficOnly) redraw = again;
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
@@ -291,7 +291,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
-          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys, motionTick(motion)),
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys, motionTick(motion), openingTiles),
         ...(groundCut && { groundCut }), base, districts: titled,
         flat, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,

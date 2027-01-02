@@ -2,66 +2,16 @@
 // Culls offscreen tiles, builds missing ones near center within a time slice, evicts LRU under a vertex budget,
 // and draws coarser stand-in tiles while finer children are pending or building.
 import type { AxisView, Vec3 } from "../layout/index.ts";
-import type { WorkSteps } from "../../core/index.ts";
+import type { TileSource } from "./map-tile-source.ts";
 import { casterView, castsIntoView, EyeTiles, keysAround, orderedBuildQueue, parallelVisible, sortRankedKeys, velocityTarget, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
 import { TileFades, TileReplacements } from "./map-tiles-fade.ts";
-import { MapTile, Resident, TileBuilds, type TileData, type TileStats } from "./map-tile.ts";
+import { MapTile, Resident, TileBuilds, type TileStats } from "./map-tile.ts";
 
 export { MapTile, levelSteps, type TileData, type TileSpan, type TileStats } from "./map-tile.ts";
 export type { TileBox } from "./map-tiles-view.ts";
+export type { TileLevel, TileSource } from "./map-tile-source.ts";
 export type { LightMap } from "./light-map.ts";
-
-export interface TileLevel {
-  readonly district?: boolean;
-  // Offscreen buildings can still block the sun.
-  readonly shadowTop?: ((column: number, row: number) => number) | undefined;
-  // A tile's edge in units.
-  readonly size: number;
-  // Canvas pixels per unit from which, and up to which, the level draws.
-  readonly from: number;
-  readonly until?: number;
-  readonly maxEyeY?: number;
-  // The coarser level whose tile draws in place of its children here until all of them in view are built.
-  readonly standIn?: number;
-  // The lowest and highest y anything in a tile reaches, for culling.
-  readonly floor: number; readonly ceiling: number;
-  readonly keepOnRoofChange?: boolean; readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
-  // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
-  box(column: number, row: number): TileBox | null;
-  // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
-  build(column: number, row: number): TileData;
-  buildInSteps?(column: number, row: number): WorkSteps<TileData>;
-  buildFastInSteps?(column: number, row: number): WorkSteps<TileData>;
-  // True while a tile's part of the map is still on its way (asking for it); its stand-in draws meanwhile.
-  pending?(column: number, row: number): boolean;
-  // What a tile is drawn from besides the map, compared when the source's generation changes: a tile of another one is
-  // built anew, and the old one draws until then.
-  drawnFrom?(column: number, row: number): unknown;
-}
-
-export interface TileSource {
-  // The corner every level's tiles count from, and the size of the ground they cover.
-  readonly left: number;
-  readonly near: number;
-  readonly width: number;
-  readonly depth: number;
-  readonly levels: readonly TileLevel[];
-  // Floats per ground vertex (7 on flat maps, 10 with per-vertex normals on DEM terrain maps).
-  readonly groundFloats?: number;
-  // One step of the work every tile needs (indexing the map), true once there is none left. Steps run in the
-  // frame's time slice before any tile is built.
-  prepare?(): boolean;
-  // One step of work a later tile would otherwise do inside its own build, true once there is none left. Steps run in the
-  // frames that have no tile to build.
-  idle?(): boolean;
-  // One step of streaming the map in, run first in each frame's time slice until `deadline` (a `now()` reading).
-  step?(deadline: number): void;
-  /** Report a current tile selected for drawing, excluding a stale stand-in or a shadow caster. */
-  onTileDrawn?(level: number, column: number, row: number): void;
-  // A count that changes whenever tile boxes may have changed; arriving is true while an async source is on its way; approach runs once district detail is wanted; sweep releases idle street data at overview.
-  generation?(): number; arriving?(): boolean; approach?(): void; sweep?(idleMs: number): void;
-}
 
 // What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go. A tile
 // in `fades` is crossfading between levels (map-tiles-fade.ts): its lodFade share, 0 to leave it out this frame.
@@ -71,6 +21,8 @@ export interface TileFrame {
   released: readonly MapTile[];
   fades?: ReadonlyMap<MapTile, number>;
 }
+
+export type OpeningTileMode = "track" | "prioritize";
 
 export interface TileOptions {
   // Most vertices kept at once.
@@ -113,6 +65,7 @@ export class MapTiles {
   private boxGeneration = 0;
   private frameNumber = 0;
   private total = 0; private waiting = 0; private builds = 0;
+  private visibleWaiting: boolean | undefined;
   // The longest and the typical (running average) tile build, in milliseconds.
   private worst = 0; private typical = 0;
   private lastFocus: readonly [number, number] | null = null;
@@ -143,16 +96,21 @@ export class MapTiles {
   }
 
   stats(): TileStats {
-    return { resident: this.resident.size, vertices: this.total, pending: this.waiting + (this.source.arriving?.() ? 1 : 0), built: this.builds, slowest: this.worst };
+    return {
+      resident: this.resident.size, vertices: this.total, pending: this.waiting + (this.source.arriving?.() ? 1 : 0),
+      built: this.builds, slowest: this.worst,
+      ...(this.visibleWaiting !== undefined && { visiblePending: this.visibleWaiting }),
+    };
   }
 
   resumeBuild(spent: () => boolean): void { this.building.resume(spent); }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget, cover = false): TileFrame {
+  frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget, cover = false, opening?: OpeningTileMode): TileFrame {
     this.budget = budget; this.cover = cover;
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
+    this.visibleWaiting = opening ? true : undefined;
     this.building.endSlice();
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
     if (!this.ready && (frame === 1 || !this.prepare(start, slice))) {
@@ -264,10 +222,11 @@ export class MapTiles {
     const coverSet = new Set(coverMissing), standIns = new Set([...coverMissing, ...staleFirst]);
     const coverSlice = cover && coverMissing.length ? Math.max(slice, 12) : slice;
     const over = (limit = slice): boolean => this.now() - start > limit;
-    const queue = orderedBuildQueue([coverMissing, staleFirst, warm, later], key => this.building.has(key));
+    const groups = opening === "prioritize" ? [coverMissing, staleFirst, later, warm] : [coverMissing, staleFirst, warm, later];
+    const queue = orderedBuildQueue(groups, key => this.building.has(key));
     // If indexing spent this frame, keep drawing the coarse map. Never defer twice in a row.
     this.yielded = !this.yielded && !coverMissing.length && !staleFirst.length && !!tiles.size && !!(queue.length || missing.length) && over();
-    spent = this.yielded;
+    spent = this.yielded || (opening === "prioritize" && slice <= 0);
     for (const key of queue.concat(missing)) {
       const old = this.resident.get(key);
       if (old && !this.stale.has(key)) continue;
@@ -309,6 +268,8 @@ export class MapTiles {
       const current = this.resident.get(key);
       if (current?.contains(tile) && !this.stale.has(key)) this.source.onTileDrawn(tile.level, tile.column, tile.row);
     }
+    if (opening) this.visibleWaiting = !!this.fades?.busy || [...seen].some((key) =>
+      this.boxOf(key) && (!drawn.has(key) || this.stale.has(key)) && (!full || standIns.has(key) || this.isPending(key)));
     const visible = [...tiles];
     if (fades) visible.sort((a, b) => a.level - b.level);
     return { tiles: visible, released, ...(fades && { fades }),
