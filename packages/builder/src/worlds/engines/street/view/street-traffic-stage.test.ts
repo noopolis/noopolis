@@ -152,14 +152,15 @@ it("keeps the last complete buffers on screen until the released view can replac
   expect(repeat).toHaveBeenCalledTimes(2);
 });
 
+const movingDot = (x: number) => ({ crowd: [], items: [], drawnWalkers: 1, drawnRobots: 0, drawnDots: 1,
+    dots: { count: 1, ids: ["one"], cars: new Set(["one"]), data: new Float32Array([x, 0, 0, 2, 1, 0, 0, 1, 0, 0]) } });
+
 it("uses the street repaint for each intermediate position and stops on pause", () => {
   vi.useFakeTimers();
   const { controller, timeline } = setup();
-  const frame = (x: number) => ({ crowd: [], items: [], drawnWalkers: 1, drawnRobots: 0, drawnDots: 1,
-    dots: { count: 1, ids: ["one"], cars: new Set(["one"]), data: new Float32Array([x, 0, 0, 2, 1, 0, 0, 1, 0, 0]) } });
   let x = 0, now = 0;
   vi.mocked(performance.now).mockImplementation(() => now);
-  const live = { trafficSteps: () => inOneStep(() => frame(x)) };
+  const live = { trafficSteps: () => inOneStep(() => movingDot(x)) };
   const again = vi.fn(), repeat = vi.fn(), update = vi.fn();
   const stage = trafficStage(live as unknown as StreetLive, again, controller.signal, repeat, update);
   const paint = () => stage.draw(true, undefined, camera, undefined, false);
@@ -213,4 +214,27 @@ it("continues around a pavement corner when the same view repaints at the same t
   timeline.currentTime = 200;
   expect(paint(true)).toBeUndefined();
   expect([...update.mock.calls[0]![1].dots.data.slice(0, 3)]).toEqual([1, 0, 0]);
+});
+
+it("continues from the last drag picture when running ticks resume, but never after a pause", () => {
+  const { controller } = setup();
+  const live = { trafficSteps: () => inOneStep(() => movingDot(2)) };
+  const stage = trafficStage(live as unknown as StreetLive, vi.fn(), controller.signal, vi.fn(), vi.fn());
+  const paint = () => stage.draw(true, undefined, camera, undefined, false, true);
+  // A gesture sends individual ticks until the dragging stops.
+  stage.hold();
+  const underFinger = movingDot(1);
+  stage.touched(underFinger);
+  stage.moved();
+  underFinger.dots.data.fill(42);
+  stage.hold();
+  stage.moved();
+  stage.hold(() => {});
+  expect(paint()?.dots?.data[0]).toBe(1);
+  expect(stage.blending).toBe(true);
+  stage.touched(movingDot(0));
+  stage.moved();
+  stage.hold();
+  expect(paint()?.dots?.data[0]).toBe(2);
+  expect(stage.blending).toBe(false);
 });

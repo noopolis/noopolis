@@ -25,7 +25,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
   let clock: number | undefined, spent = 0;
   let latest: (() => void) | undefined, wake = 0;
   let moved = false, resuming = false, playing = false, due = 0;
-  let previousFrame: DrawnTraffic | undefined, advance: (() => void) | undefined;
+  let touchFrame: DrawnTraffic | undefined, previousFrame: DrawnTraffic | undefined, advance: (() => void) | undefined;
   const reset = () => { previousFrame = advance = undefined; due = 0; };
   const present = (view: SceneCamera, frame: DrawnTraffic): DrawnTraffic => {
     if (!playing || !refresh || !repeat || frame.people || view.scale > 8 || ready?.() === false) { reset(); return frame; }
@@ -68,12 +68,17 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
   };
   signal.addEventListener("abort", () => {
     reset();
-    latest = undefined;
+    touchFrame = latest = undefined;
     if (wake) cancelAnimationFrame(wake);
     cancel();
   }, { once: true });
   return {
     get blending() { return !!advance; },
+    // The drag sends discrete ticks, even on a running street. Remember only
+    // positions that reached the display. A paused release still uses the exact tick.
+    touched(frame: DrawnTraffic) {
+      touchFrame = frame.dots?.ids && !frame.people ? trafficSample(frame) : undefined;
+    },
     // A touch pan already put the new camera on screen. Its first complete
     // picture can finish over several paints, including on a paused street.
     moved() { reset(); moved = true; cancel(); },
@@ -97,7 +102,8 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       return pending;
     },
     draw(active: boolean, cut: Parameters<StreetLive["traffic"]>[0], camera: SceneCamera, id: string | null | undefined, station: boolean, requestedCamera = false, opening = false) {
-      const afterMove = moved;
+      const afterMove = moved, released = touchFrame;
+      touchFrame = undefined;
       moved = false;
       if (!active || cut || camera.perspective || !(globalThis.navigator?.maxTouchPoints > 0) || !automaticPhone() || qualityChoice() !== "auto") {
         reset(); previous = shown = undefined;
@@ -108,6 +114,7 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
       const restart = changed || selected !== id || stands !== station;
       // A label refresh at the same tick must not skip the rest of a pavement bend.
       if (opening || restart) reset();
+      if (afterMove && !opening) previousFrame = released;
       if (!opening || restart) shown = undefined;
       previous = camera;
       if (requestedCamera && changed && !afterMove) {
@@ -131,9 +138,10 @@ export function trafficStage(live: StreetLive, again: () => void, signal: AbortS
         const part = work.next();
         spent = before + performance.now() - start;
         if (part.done) {
+          const direct = opening || (requestedCamera && restart && !resuming);
           cancel();
           if (opening) shown = part.value;
-          return opening || (requestedCamera && restart) ? part.value : present(camera, part.value);
+          return direct ? part.value : present(camera, part.value);
         }
       }
       // Keep using the last complete GPU buffers while the new street catches up.
