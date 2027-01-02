@@ -383,3 +383,15 @@ test("the finished cover clears the weighted resident vertices at rest and in a 
     }
   }
 }, 30000);
+
+test("the rolled duvet edge stays distinct from the white sheet as a sleeper gets up", () => {
+  const b = berths[1]!, state = linenAt(plan, 862);
+  const loads = weights(state, new Map([[b.id, bedMotion(b.cover, b.id, 862, .31)]]));
+  const edge: number[] = [];
+  drape((x, _y, _z, [red, green]) => {
+    if (Math.abs(x - .37) < .014) edge.push(green - red);
+  }, 1.86, state, loads, 0, true);
+  // The return underneath, the rolled lip and the first two rows facing the foot of the bed.
+  assert.equal(edge.length, coverPatches[0][0] + 1);
+  assert.ok(edge.slice(0, 6).every(contrast => contrast > .1));
+});

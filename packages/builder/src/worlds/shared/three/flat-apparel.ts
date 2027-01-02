@@ -130,6 +130,11 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
         ${own ? `// Soft cloth lies a little flatter under the duvet, but not at the wrists and the bare neck.
         if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008${tall ? "" : "*smoothstep(.76,.93,p.y)"}*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
+        ${own && !tall ? `// Leave room between the two layers when the hips pull the front hem apart.
+        if(inBed>.5 && uv.y>.8 && abs(uv.x-.5)<.2){
+          float lining=smoothstep(.491,.529,p.y)*(1.-smoothstep(.573,.64,p.y));
+          p.z-=.021*lining*(1.-smoothstep(.052,.13,abs(p.x)))*smoothstep(.098,.146,p.z);
+        }` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
         ${own && !tall ? flatSock : ""}${sockCond}
