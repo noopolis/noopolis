@@ -6,6 +6,8 @@ import { unzip } from "./library/pack.ts";
 
 const frames = 463, channels = 64;
 const clips = new Map<boolean, Int16Array>();
+const seated = new Map<boolean, BodySample>();
+export const diningSeat = (taller: boolean) => seated.get(taller);
 let loading: Promise<void> | undefined;
 
 // Each signed channel has two byte planes of frame deltas. Accumulation wraps at 16 bits.
@@ -28,7 +30,9 @@ export function prepareDining() {
     .map(async (url, i) => {
       const response = await fetch(url);
       if (!response.ok) throw Error("Dining motion unavailable");
-      clips.set(i === 1, await decodeDining(new Uint8Array(await response.arrayBuffer())));
+      const data = await decodeDining(new Uint8Array(await response.arrayBuffer()));
+      clips.set(i === 1, data);
+      seated.set(i === 1, { ...diningPose(data, chairFrame({ settled: 1 }), i === 1).sample, seatedBase: true });
     })).then(() => {});
 }
 

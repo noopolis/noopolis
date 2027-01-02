@@ -1,4 +1,4 @@
-import { sampleChair, sampleDiningPhone } from "./flat-dining.ts";
+import { diningSeat, sampleChair, sampleDiningPhone } from "./flat-dining.ts";
 import { nightMatrices } from "./sleep-skin.ts";
 import type { SleeperMotion } from "./sleep-poses.ts";
 import type { Mesh, Object3D, RawShaderMaterial } from "three";
@@ -112,6 +112,10 @@ export class FlatTasks {
       if (rest?.act === "applaud") fitted.handPose = "open";
       if (rest?.act === "linen") fitted.handPose = "curl";
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
+      if (flat.lockdown && rest?.kind === "table" && !body?.sit) {
+        const seat = diningSeat(tallResident(draw.character, roster?.get(draw.id)));
+        if (seat) fitted.sample = seat;
+      }
       if (flat.lockdown && body?.sit?.dining && rest?.kind === "table") {
         const tall = tallResident(draw.character, roster?.get(draw.id)), { reading, settled, rising } = body.sit;
         const motion = reading && settled === 1 && !rising

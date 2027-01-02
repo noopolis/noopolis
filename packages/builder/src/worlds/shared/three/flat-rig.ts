@@ -170,8 +170,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     const look = centre.sub(eye);
     lean(head, Math.atan2(.08 - look.y, Math.hypot(look.x, look.z)) * .78, Math.atan2(look.x, look.z) * .65);
   }
-  const sample = draw.sleep ? undefined : draw.sample;
-  if (sample) applySample(sample, floor, hips, pelvis, chest, head);
+  const base = draw.sleep ? undefined : draw.sample, sample = base?.seatedBase ? undefined : base;
+  if (base) applySample(base, floor, hips, pelvis, chest, head);
   const air = draw.sleep || sample ? 0 : draw.air ?? 0, calm = chest.clone();
   if (working) chest.multiply(new Quaternion().setFromAxisAngle(xAxis, -.014 * air)); // the other poses bring their own (body-acting.ts)
   if (!sample?.head && draw.heed && prop?.hold !== "calling") turnHead(head, chest, draw.heed);
@@ -179,7 +179,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
   const centreY = metrics?.skullY ?? (taller ? 1.658 : 1.567);
   const sleeping = night && draw.pillow ? recline(night, joint(...draw.pillow).divideScalar(scale),
     metre / scale, ratio, centreY - bind.hip.y, hips, pelvis, chest, head) : undefined;
-  const waist = sample?.waist ? sample.waist.clone().addScaledVector(yAxis, floor) : place(bind.waist, root, pelvis, hips);
+  const waist = base?.waist?.clone().addScaledVector(yAxis, floor) ?? place(bind.waist, root, pelvis, hips);
   const neck = place(bind.neck, bind.waist, chest, waist);
   if (prop?.hold === "calling") atEar(prop, taller, neck, head, scale / metre, floor);
   else if (!sample?.head && sit && prop?.hold) readScreen(prop, neck, head, metre / scale, floor, (1 - leaving) * (1 - (draw.heed?.amount ?? 0)));
@@ -376,7 +376,7 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       } else if (targets.kind === "standing") f.z -= .04;
       f.y = (targets.kind === "seated" ? (targets.floor ?? leg.sole?.[0][1] ?? 0) / scale : 0)
         + heel.y + (taller ? .003 : 0);
-      if (sample?.feet) f.copy(sample.feet[i]).addScaledVector(yAxis, floor);
+      if (base?.feet) f.copy(base.feet[i]).addScaledVector(yAxis, floor);
       foot = sample?.shoes ? new Quaternion().setFromAxisAngle(yAxis, sample.shoes[i]!) : (shin?.foot ?? new Quaternion()).slerp(turn, leaving);
       const direction = f.clone().sub(h), upperLeg = thigh.distanceTo(knee), lowerLeg = knee.distanceTo(heel);
       const rawLength = direction.length(), length = Math.min(rawLength, upperLeg + lowerLeg - 1e-3);

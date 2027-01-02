@@ -1,4 +1,11 @@
 import { readFile } from "node:fs/promises";
+import { Quaternion, Vector3 } from "three";
+import { restSkeleton } from "../layout/index.ts";
+import { loadHeadFile } from "./heads/files-node.ts";
+import { openPack, unzip } from "./library/pack.ts";
+import { poseResident } from "./flat-rig.ts";
+import { clothesOf, skinned } from "./flat-sit-test-support.ts";
+import { armTwist } from "./flat-twist.ts";
 import { expect, test } from "vitest";
 import { chairFrame, decodeDining, diningPose, phoneFrameAt } from "./flat-dining.ts";
 
@@ -27,5 +34,48 @@ for (const name of ["mara", "julian"]) {
     expect(phone(600).phone).toEqual(phone(0).phone);
     expect(phone(0).sample.wrists![1].held!.weight).toBe(0);
     expect(phone(600).sample.wrists![1].held!.weight).toBe(0);
+  });
+}
+
+for (const tall of [false, true]) {
+  const name = tall ? "julian" : "mara";
+  test(name + " rests on the seat in the same place during a meal and while reading", async () => {
+    const data = await decodeDining(await readFile(new URL("./dining-" + name + ".bin", import.meta.url)));
+    const clothes = await clothesOf(tall), twist = armTwist(tall);
+    const { part } = openPack((await loadHeadFile(tall ? "jumper-beige-home" : "jumper-white-home"))!);
+    const offsets = new Int8Array(await unzip(part("seated"))), bind = clothes.places.slice();
+    const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+    const rest = restSkeleton("seated", measures), q = new Quaternion(), t = new Vector3();
+    const dst = new Int16Array(67 * 8);
+    for (const frame of [150, 233, 315]) {
+      const { sample } = diningPose(data, frame, tall, frame === 233);
+      sample.seatedBase = frame !== 233;
+      poseResident(dst, { id: name, character: "", measures, rest, legs: .385, metre: 1, time: 0,
+        blink: false, talk: 0, surfaces: { floor: 0, seat: .45, top: .75 }, fittedHands: true, fittedSeat: true, sample }, tall, undefined, 1);
+      twist.update(dst);
+      const scale = twist.uniforms.seated.value * .00085 * 65535 / clothes.span[1];
+      for (let k = 0; k < offsets.length; k++) {
+        const i = Math.floor(k / 3) * 4 + k % 3;
+        clothes.places[i] = bind[i]! + Math.round(offsets[k]! * scale);
+      }
+      const { places, bones } = skinned(clothes, { point: (bone, v) => v.applyQuaternion(q.fromArray(dst, bone * 8).normalize())
+        .add(t.fromArray(dst, bone * 8 + 4).multiplyScalar(4 / 32767)) });
+      const contact = [Infinity, Infinity, Infinity];
+      for (let i = 0; i < bones.length; i++) {
+        if (![0, 59, 62].includes(bones[i]!)) continue;
+        const x = places[i * 3]!, y = places[i * 3 + 1]!, z = places[i * 3 + 2]!;
+        if (Math.abs(x) > .296 || z > .127 || z < -.451) continue;
+        const bx = bind[i * 4]! * clothes.span[1] / 65535 + clothes.span[0];
+        const by = bind[i * 4 + 1]! * clothes.span[1] / 65535 + clothes.span[0];
+        if (Math.abs(bx) < .064 && by < .72) continue;
+        const side = x > 0 ? 0 : 1;
+        contact[side] = Math.min(contact[side]!, y);
+        if (by > .74 && z < -.05) contact[2] = Math.min(contact[2]!, y);
+      }
+      for (const height of contact) {
+        expect(height).toBeGreaterThanOrEqual(.442);
+        expect(height).toBeLessThanOrEqual(.45);
+      }
+    }
   });
 }
