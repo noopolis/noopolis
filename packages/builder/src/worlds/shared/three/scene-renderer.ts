@@ -74,7 +74,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
   let streetCars: StreetCarView | null = null, venues: VenueScene | null = null, own: SceneFrame["own"]; const library = new StreetPeople();
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
-  const people = scenePeople((object, lights) => renderer.compileAsync(object, camera, lights), materials.cityUniforms());
+  const people = scenePeople((object, lights) => looks.compileCharacter(object, camera, lights), materials.cityUniforms());
   const far = new FarField(renderer, materials), dots = new DotDraws(camera.eyeDepth, materials.cityUniforms()), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const floors = new FloorBuffers(), models = new ModelRanges(modelLayout, canvas), groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -234,7 +234,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky, surface.share);
-      far.begin(frame); bodies.begin(); people.begin(detailedLook || (!isPixel && (cel || cinematicLighting()))); sections.begin();
+      far.begin(frame); bodies.begin(); people.begin(detailedLook || (!isPixel && (cel || cinematicLighting())), frame.enteringHome); sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
       casters.length = 0;

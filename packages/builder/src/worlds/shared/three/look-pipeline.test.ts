@@ -1,6 +1,7 @@
-import { DataArrayTexture, type WebGLRenderer } from "three";
+import { Camera, DataArrayTexture, Scene, WebGLRenderTarget, type WebGLRenderer } from "three";
 import { expect, it, vi } from "vitest";
 import { pinLook, pinQuality } from "../../core/index.ts";
+import type { AxisView } from "./axis-camera.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { wearsLibrary } from "./library/index.ts";
 import { StreetPeople } from "./library/gate.ts";
@@ -95,4 +96,28 @@ it("disposes StreetPeople immediately when returning to city overview while keep
   expect(dispose).not.toHaveBeenCalled();
   people.away(true, true);
   expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+it("links characters for the last scene target and restores the canvas before linking finishes", async () => {
+  const target = new WebGLRenderTarget(1, 1);
+  let bound: WebGLRenderTarget | null = target;
+  const object = new Scene(), camera = new Camera(), lights = new Scene();
+  const compileAsync = vi.fn(() => {
+    expect(bound).toBe(target);
+    return Promise.resolve(object);
+  });
+  const pipeline = new LookPipeline({
+    getRenderTarget: () => bound, setRenderTarget: (next: WebGLRenderTarget | null) => { bound = next; }, compileAsync,
+  } as unknown as WebGLRenderer);
+  pipeline.finishScene({ look: "detailed", cel: false, cinematic: false, ratio: 1, snapped: null }, { w: 1, h: 1 } as AxisView, 1, 0);
+  bound = null;
+  const linking = pipeline.compileCharacter(object, camera, lights);
+  expect(bound).toBeNull();
+  expect(compileAsync).toHaveBeenCalledWith(object, camera, lights);
+  await linking;
+  compileAsync.mockImplementationOnce(() => { throw new Error("context lost"); });
+  expect(() => pipeline.compileCharacter(object, camera, lights)).toThrow("context lost");
+  expect(bound).toBeNull();
+  target.dispose();
+  pipeline.dispose();
 });

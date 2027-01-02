@@ -36,14 +36,17 @@ test("Follow selects a close-up only at home, cuts on room changes and respects 
   const spot = (minute: number) => locate.houseSpot(home.id, "julian", minute)!;
   let person = spot(765), place: string | undefined;
   vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("cancelAnimationFrame", () => {});
-  vi.stubGlobal("requestAnimationFrame", () => 1);
+  const queued = new Map<number, () => void>();
+  let next = 0, paints = 0;
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => queued.delete(id));
+  vi.stubGlobal("requestAnimationFrame", (fn: () => void) => { queued.set(++next, fn); return next; });
   const ui = { yaw: 0, tilt: .4, zoom: 1, orbitPan: { x: 0, y: 0 } } as StreetCameraDeps["ui"];
+  const draw = () => { paints++; return camera.view(360, 780, () => assert.fail("unexpected glide")); };
   const camera = streetCameraModes({
     pane: { dataset: {}, toggleAttribute() {} } as unknown as HTMLElement, ui,
     city: { residentScale: city.residentScale } as StreetCameraDeps["city"], people: ["julian"],
     building: id => id === "office" ? { ...home.building, kind: "office" } : home.building,
-    camera: () => undefined, floor: () => undefined, interrupt() {}, draw() {}, vehicles: () => new Map(),
+    camera: () => undefined, floor: () => undefined, interrupt() {}, draw, vehicles: () => new Map(),
     trackingPose: () => person, agentPose: () => undefined, signal: new AbortController().signal,
     follow: { active: true, selection: () => undefined, follow() {}, stop() {}, dismissInterior() {},
       entry: () => ({ id: "julian", name: "Julián", type: "agent" }), place: () => place ? { id: place, floor: home.floor } : undefined },
@@ -55,7 +58,12 @@ test("Follow selects a close-up only at home, cuts on room changes and respects 
   assert.equal(camera.mode, "sky");
   place = home.building.id;
   assert.ok(camera.startHome());
-  const kitchen = view()!.perspective!.eye;
+  // A city update queued before Follow also draws the new camera. Its shot must not paint twice.
+  assert.equal(queued.size, 1);
+  const kitchen = draw()!.perspective!.eye;
+  for (const draw of queued.values()) draw();
+  assert.equal(paints, 1);
+  assert.deepEqual(view()!.perspective!.eye, kitchen);
   person = spot(870);
   const bedroom = view()!.perspective!.eye;
   assert.notDeepEqual(bedroom, kitchen);

@@ -27,7 +27,7 @@ export function linenView(project: Society, schedule: ReturnType<typeof streetLo
           requested = true;
           void import("./street-linen.ts").then(m => { linen = m.streetLinen(project, schedule); }, () => { failed = true; });
         }
-        cut.flat = { beds: [], fixtures: [], near, preload, pending: true, ...(residents && { residents: true }) };
+        cut.flat = { beds: [], fixtures: [], near, preload, pending: true, lockdown, ...(residents && { residents: true }) };
         return;
       }
       linen.open(cut, camera, frame, interior);

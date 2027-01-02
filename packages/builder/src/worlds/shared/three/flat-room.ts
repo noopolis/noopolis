@@ -2,7 +2,8 @@ import { Scene, type Camera, type Mesh, type Object3D, type RawShaderMaterial, t
 import { linenAt, linenFrame, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
-import { household } from "./flat-household.ts";
+import { phoneTier } from "./quality.ts";
+import { household, type Household } from "./flat-household.ts";
 import { FlatLight } from "./flat-light.ts";
 import { local, roomPlan, type Plan } from "./flat-plan.ts";
 import { finishRoom } from "./flat-surfaces.ts";
@@ -13,7 +14,7 @@ import { FlatTasks } from "./flat-tasks.ts";
 import { settleSleepers, type SleeperMotion } from "./sleep-poses.ts";
 import { PATIENCE_MS } from "./flat-patience.ts";
 import { FlatPeople } from "./flat-people.ts";
-import { clearRetryPause, nextRetryAt, nowMs } from "../../core/index.ts";
+import { clearRetryPause, nextRetryAt, nowMs, type WorkSteps } from "../../core/index.ts";
 import { notifyLibrary } from "./library/frame.ts";
 import { flatMaterial } from "./flat-finish.ts";
 import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
@@ -98,9 +99,10 @@ export class FlatRoom {
   private again = 0;
   private readonly probe = new Scene();
   private interior: { plan: Plan; light: FlatLight; walls?: FlatWalls } | undefined;
-  private home: ReturnType<typeof household> | undefined;
+  private home: Household | undefined;
   hidden: ReadonlySet<string> | null | undefined;
-  private stage = 0;
+  private building?: WorkSteps<void>;
+  private built = false;
   private dropStage = 0;
   private live = false;
   private flat!: OpenFlat;
@@ -142,7 +144,7 @@ export class FlatRoom {
   get ready(): boolean {
     const peopled = !!(this.flat.lockdown || this.flat.residents);
     if (!this.live) return !peopled || this.people.readyFor(this.flat);
-    return this.stage >= 4 && !this.warmQueue.length && (!peopled || this.people.readyFor(this.flat));
+    return this.built && !this.warmQueue.length && (!peopled || this.people.readyFor(this.flat));
   }
 
   /** Its own programs wait: for the end of a pause, or for one that hangs. That one is not asked for again, it would be
@@ -156,7 +158,7 @@ export class FlatRoom {
   /** Whether the next painted frame gets something on, in the order of `buildStep` and `prime`. */
   private get busy(): boolean {
     const head = this.warmQueue[0], { next } = this.people;
-    if (this.stage < 4) return true;
+    if (!this.built) return true;
     if (head && !this.stuck) return head.state !== "compiling";
     return next === "work" || (next === "done" && this.fade.busy);
   }
@@ -182,64 +184,61 @@ export class FlatRoom {
   }
 
   private buildStep(base: RawShaderMaterial, renderer?: WebGLRenderer): void {
-    const keeper = this.flat.beds[0]!.plan.keeper;
-    if (this.stage === 0) {
-      this.surface = flatMaterial(base, keeper, false);
-      this.trim = flatMaterial(base, keeper, false, true);
-      this.cotton = flatMaterial(base, keeper, true);
-      for (const m of [this.surface, this.trim, this.cotton]) m.uniforms["lodFade"] = this.fade.near;
-      const plan = this.flat.lockdown && roomPlan(this.flat);
-      if (plan) {
-        const light = new FlatLight(plan);
-        this.interior = { plan, light };
-        finishRoom(this.surface, plan, light, true);
-        finishRoom(this.trim, plan, light, true);
-        finishRoom(this.cotton, plan, light, false);
-      }
-      if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
-      if (renderer && this.flat.residents) this.people.sync(this.roster, this.joints, this.surface, renderer);
-      this.stage = 1;
-      if (this.live) return;
+    this.building ??= this.build(base, renderer);
+    if (this.building.next().done) { this.built = true; delete this.building; }
+  }
+
+  private *build(base: RawShaderMaterial, renderer?: WebGLRenderer): WorkSteps<void> {
+    const keeper = this.flat.beds[0]!.plan.keeper, split = this.live && this.flat.lockdown && phoneTier();
+    this.surface = flatMaterial(base, keeper, false);
+    this.trim = flatMaterial(base, keeper, false, true);
+    this.cotton = flatMaterial(base, keeper, true);
+    for (const m of [this.surface, this.trim, this.cotton]) m.uniforms["lodFade"] = this.fade.near;
+    const plan = this.flat.lockdown && roomPlan(this.flat);
+    if (plan) {
+      const light = new FlatLight(plan);
+      this.interior = { plan, light };
+      finishRoom(this.surface, plan, light, true);
+      finishRoom(this.trim, plan, light, true);
+      finishRoom(this.cotton, plan, light, false);
     }
-    if (this.stage === 1) {
-      if (this.flat.lockdown) {
-        if (this.interior) this.interior.walls = new FlatWalls(this.interior.plan, this.trim);
-        this.ornaments = keepsakes(this.flat, this.surface);
-        this.queueWarm(this.ornaments[0]);
-      }
-      this.stage = 2;
-      if (this.live) return;
+    if (renderer && this.flat.lockdown) this.people.load(this.surface, renderer);
+    if (renderer && this.flat.residents) this.people.sync(this.roster, this.joints, this.surface, renderer);
+    if (this.live) yield;
+    if (this.flat.lockdown) {
+      if (this.interior) this.interior.walls = new FlatWalls(this.interior.plan, this.trim);
+      if (split) yield;
+      this.ornaments = keepsakes(this.flat, this.surface);
+      this.queueWarm(this.ornaments[0]);
     }
-    if (this.stage === 2) {
-      if (this.interior) this.home = household(this.flat, this.interior.plan, this.trim);
-      for (const state of this.flat.beds) {
-        const id = state.plan.keeper.cover.id;
-        if (!this.beds.has(id)) {
-          const bed = new Bed(state, this.cotton!, this.flat);
-          this.beds.set(id, bed);
-          if (this.live) {
-            const warmList: Object3D[] = [];
-            bed.emit(warmList, state, this.asleep, this.seconds);
-            this.queueWarm(bed.pad.mesh);
-          }
+    if (this.live) yield;
+    if (this.interior) {
+      this.home = yield* household(this.flat, this.interior.plan, this.trim, !!split);
+      if (split) yield;
+    }
+    for (const state of this.flat.beds) {
+      const id = state.plan.keeper.cover.id;
+      if (!this.beds.has(id)) {
+        const bed = new Bed(state, this.cotton!, this.flat);
+        this.beds.set(id, bed);
+        if (this.live) {
+          const warmList: Object3D[] = [];
+          bed.emit(warmList, state, this.asleep, this.seconds);
+          this.queueWarm(bed.pad.mesh);
         }
       }
-      this.stage = 3;
-      if (this.live) return;
     }
-    if (this.stage === 3) {
-      if (this.live && this.flat.lockdown) {
-        for (const mesh of this.fittings.warm(this.flat.fixtures, this.trim)) this.queueWarm(mesh);
-        this.queueWarm(this.tasks.warm(this.flat.fixtures, this.trim));
-      }
-      this.stage = 4;
+    if (this.live) yield;
+    if (this.live && this.flat.lockdown) {
+      for (const mesh of this.fittings.warm(this.flat.fixtures, this.trim)) this.queueWarm(mesh);
+      this.queueWarm(this.tasks.warm(this.flat.fixtures, this.trim));
     }
   }
 
   emit(list: Object3D[], base: RawShaderMaterial, renderer?: WebGLRenderer): void {
     if (!this.flat.beds.length) return;
     this.live = typeof renderer?.compileAsync === "function";
-    if (this.stage < 4) this.buildStep(base, renderer);
+    if (!this.built) this.buildStep(base, renderer);
     if (renderer && this.flat.lockdown && this.surface) this.people.load(this.surface, renderer);
     if (renderer && this.flat.residents && this.surface) this.people.sync(this.roster, this.joints, this.surface, renderer);
     // The page rests while something is missing. What the room can still get ready by itself asks for its own frames.
@@ -344,7 +343,7 @@ export class FlatRoom {
       this.ornaments = [];
       this.trim?.dispose(); this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
       this.dropQueue();
-      this.stage = 0;
+      this.built = false; delete this.building;
       this.dropStage = 4;
       return false;
     }
@@ -375,7 +374,7 @@ export class FlatRoom {
     this.fittings.dispose(); this.trim?.dispose();
     this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
     this.dropQueue();
-    this.stage = 0;
+    this.built = false; delete this.building;
   }
 
   dispose(): void {

@@ -43,7 +43,7 @@ export interface StreetCameraDeps {
   people: readonly string[];
   building(id: string): StreetBuilding | undefined;
   camera(): SceneCamera | undefined;
-  floor(): WorldFloor | undefined;
+  floor(room?: ShotRoom): WorldFloor | undefined;
   interrupt(): void;
   follow: Pick<StreetFollow, "active" | "selection" | "follow" | "stop" | "dismissInterior" | "entry" | "place">;
   trackingPose(entry: FollowEntry): ActorPose | undefined;
@@ -88,7 +88,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
   let inset = 0, insetAt = -Infinity, lift = 0;
   let pose: ShotPose | null = null;
-  const shots = cameraShots(), solidsFor = cameraSolids(scale);
+  const shots = cameraShots(), solidsFor = cameraSolids(scale, d.floor);
   let glide: { from: ShotPose; start: number; ms: number } | null = null, snap = false;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
   let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } };
@@ -228,6 +228,8 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     tick();
   }
   function view(w: number, h: number, makeSky: () => SceneCamera): SceneCamera | undefined {
+    // A city redraw can reach the new shot before its own callback. This view already includes it.
+    if (autoHome && frame) { cancelAnimationFrame(frame); frame = 0; }
     const now = performance.now(), dt = Math.min(.1, last ? (now - last) / 1000 : 0);
     last = now;
     if (mode === "sky" && !glide) { pose = null; subjectId = null; delete d.pane.dataset["cameraEye"]; shown(true); return undefined; }

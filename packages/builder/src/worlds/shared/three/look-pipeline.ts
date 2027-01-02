@@ -4,7 +4,7 @@
 // with the rest and whose small targets are allocated on the first night frame. Cel shading over the current look
 // draws the scene into its own target and lays it on the canvas in one pass (cel-post.ts); over the pixel look it
 // switches the pixel quantize pass to its cel variant. With cel shading off neither runs nor allocates anything.
-import { Vector2, type Material, type Matrix4, type WebGLRenderer } from "three";
+import { Vector2, type Camera, type Material, type Matrix4, type Object3D, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { celShadingFor, chosenLook, cinematicLighting, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { ExposureContext } from "./auto-exposure.ts";
@@ -45,6 +45,7 @@ export class LookPipeline {
   private cinematic: CinematicPostPass | null = null;
   private smooth: SmoothScene | null = null;
   private readonly buffer = new Vector2();
+  private sceneTarget: WebGLRenderTarget | null = null;
 
   constructor(renderer: WebGLRenderer) {
     this.renderer = renderer;
@@ -155,8 +156,22 @@ export class LookPipeline {
     return { look, cel, cinematic: false, ratio, snapped: null };
   }
 
+  /** A download finishes between frames, with the canvas bound. Link for the scene's actual colour space.
+   * Only the initial compile reads the target. Restore it before waiting for the programs. */
+  compileCharacter(object: Object3D, camera: Camera, lights: Scene): Promise<unknown> {
+    const before = this.renderer.getRenderTarget();
+    if (before === this.sceneTarget) return this.renderer.compileAsync(object, camera, lights);
+    try {
+      this.renderer.setRenderTarget(this.sceneTarget);
+      return this.renderer.compileAsync(object, camera, lights);
+    } finally {
+      this.renderer.setRenderTarget(before);
+    }
+  }
+
   /** Resolves post-processing onto the canvas after the main 3D scene has rendered. */
   finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number, projInv?: Matrix4, exposure?: Omit<ExposureContext, "view" | "nightGlow">): void {
+    this.sceneTarget = this.renderer.getRenderTarget();
     if (state.look === "detailed") {
       this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow, { view, nightGlow, ...exposure }, projInv);
     } else if (state.look === "pixel" && state.snapped) {
@@ -174,6 +189,7 @@ export class LookPipeline {
 
   dispose(): void {
     this.disposed = true;
+    this.sceneTarget = null;
     this.releaseTextures();
     this.detailed?.dispose();
     this.pixel?.dispose();

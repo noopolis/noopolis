@@ -74,6 +74,7 @@ export class PersonLayer {
   private frame = 0;
   private shown = 0;
   private prepared = false;
+  private enteringHome = false;
   private disposed = false;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -91,7 +92,8 @@ export class PersonLayer {
   }
 
   /** Starts a frame. `offscreen`: its look lays the scene on the canvas from a target of its own. */
-  begin(offscreen = false): void {
+  begin(offscreen = false, enteringHome = false): void {
+    this.enteringHome = enteringHome;
     const lit = offscreen ? this.cityLit : undefined;
     if (lit !== this.lit) {
       this.lit = lit;
@@ -123,9 +125,16 @@ export class PersonLayer {
     return kept ?? items;
   }
 
+  // The dressed instanced bodies already cover the wait. Keep a character that is ready, but do not
+  // fit a second body just as the close one arrives. Outside the room it can be requested again.
+  private skip(id: string): boolean {
+    return this.enteringHome && (id === "almagro/mara" || id === "almagro/julian");
+  }
+
   /** Whether a character is in and linked; asks for it the first time. */
   ready(id: string): boolean {
     if (this.loaded.has(id)) return !!this.loaded.get(id);
+    if (this.skip(id)) return false;
     this.loaded.set(id, null);
     void this.fetch(id);
     return false;
@@ -231,8 +240,10 @@ export class PersonLayer {
   private async fetch(id: string): Promise<void> {
     try {
       const [bytes, { clone }] = await Promise.all([this.source.load(id), import("three/examples/jsm/utils/SkeletonUtils.js")]);
-      if (!bytes) return;
+      if (!bytes || this.disposed) return;
+      if (this.skip(id)) { this.loaded.delete(id); return; }
       const character = await parsePersonGlb(bytes);
+      if (this.disposed || this.skip(id)) { release(character.scene); this.loaded.delete(id); return; }
       character.scene.traverse((node) => { if (node instanceof Mesh) node.frustumCulled = false; });
       // A character whose joints the rig cannot find keeps its people in their own look.
       personRig(character.scene);

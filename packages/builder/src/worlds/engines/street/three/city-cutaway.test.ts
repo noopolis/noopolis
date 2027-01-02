@@ -137,9 +137,13 @@ test("a hall of studios opens over many short slices, and draws the cut built at
   const hall = need(scene.places.get("ndsm-studio"), "ndsm-studio").building;
   let clock = 0, slices = 1;
   const sliced = cutawayBuilder(scene.mesh, () => (clock += 4));
+  assert.equal(sliced.prepared(hall, 0), undefined);
   while (!sliced.ready(hall, [0], 0)) slices++;
   assert.ok(slices > 10, "the NDSM-loods ground floor takes " + slices + " slices");
   const ready = need(sliced(hall, 0, 1, 0), "the sliced cut"), once = need(cutawayBuilder(scene.mesh)(hall, 0, 1, 0), "the cut at once");
+  assert.equal(sliced.prepared(hall, 0), ready.inside);
+  assert.equal(sliced.prepared(hall, 1), undefined);
+  assert.equal(sliced.prepared({ ...hall }, 0), undefined);
   assert.ok(ready.mesh.deriveVertices(0), "its buffers are derived before it is drawn");
   // Software rendering draws a frame in seconds, so a floor may not need that many frames there.
   clock = 0;

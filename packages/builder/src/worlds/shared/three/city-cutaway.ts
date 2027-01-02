@@ -373,7 +373,11 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
       outlineOpacity: 1 - frontAlpha,
       layers,
     };
-  }, { forget, ready });
+  }, { forget, ready,
+    // A close camera can use the finished floor while its drawing buffers are still uploading.
+    prepared: (place: CutawayPlace, index: number) =>
+      place === building && detail === "near" && kit === interiorKitVersion() ? floors.get(index) : undefined,
+  });
 }
 
 // Pivoting on a new landmark must leave its current screen position unchanged.
