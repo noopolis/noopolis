@@ -157,7 +157,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     } else Object.assign(ui, { cityTourSeen: true, cityTourAsked: false }); // The intro is a town's first view only: a world that opened on a place has had its own.
   }
   function visitUnit(building: StreetBuilding, index: number): void {
-    if (follow.active && camera && floors.indoors(camera)) {
+    if (follow.active && camera && floors.edgePicker(camera, follow.place()?.id)) {
       follow.dismissInterior(); shots.shot("sky", true); go(building.id, null, building, false, index); return;
     }
     if (building !== target) return;
@@ -223,7 +223,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (pane.dataset["openPlace"] !== openPlace) pane.dataset["openPlace"] = openPlace;
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
     live.draw(view, overlay ?? undefined, (reserved, vitalsOnly) => {
-      const edge = !vitalsOnly && floors.indoors(view), hud = vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)];
+      const edge = !vitalsOnly && floors.edgePicker(view, follow.place()?.id), hud = vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)];
       if (edge) floors.landings(view, [overlay?.stairs], hud, true);
       const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, hud, vitalsOnly);
       if (!vitalsOnly && !edge) floors.landings(view, [overlay?.stairs], occupied);

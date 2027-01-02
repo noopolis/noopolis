@@ -14,6 +14,14 @@ import { colosseumOpened } from "./colosseum.ts";
 import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
+export function edgeFloorPicker(camera: SceneCamera, building: StreetBuilding, floor: number, followedId?: string): boolean {
+  const eye = camera.perspective?.eye;
+  if (!eye) return false;
+  // A balcony belongs to the home even when the camera crosses the facade.
+  if (building.kind === "house" && followedId === building.id) return true;
+  return shotWorld(undefined, { building, floor }).open(eye[0]!, eye[1]!, eye[2]!);
+}
+
 // The mesh builder numbers a floor's stairs, though the walking layout does not name the index.
 const hasIndex = (stairs: LocalStairs): stairs is LocalStairs & { index: number } => "index" in stairs && typeof stairs.index === "number";
 const numbered = (stairs: LocalStairs | undefined): (LocalStairs & { index: number }) | null => stairs && hasIndex(stairs) ? stairs : null;
@@ -245,9 +253,8 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
   }
   return {
     cameraFloor, drawFloor,
-    indoors(camera: SceneCamera) {
-      const eye = camera.perspective?.eye;
-      return !!(eye && place && last && shotWorld(undefined, { building: place, floor: last.inside.index }).open(eye[0]!, eye[1]!, eye[2]!));
+    edgePicker(camera: SceneCamera, followedId?: string) {
+      return !!(place && last && edgeFloorPicker(camera, place, last.inside.index, followedId));
     },
     landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2], args[3]),
     open: (id: unknown) => !fixed(place) && nav.open(id),

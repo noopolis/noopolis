@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { sceneCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
-import { cutawayTarget, insideCutaway } from "./city-floor-view.ts";
+import { cutawayTarget, edgeFloorPicker, insideCutaway } from "./city-floor-view.ts";
 
 function building(id: string, x: number, z: number, width = 8, depth = 6): StreetBuilding {
   return {
@@ -32,4 +32,17 @@ test("insideCutaway distinguishes clicks inside an open building floor from clic
   assert.equal(insideCutaway(house, 0, camera, insidePoint.x, insidePoint.y), true);
   assert.equal(insideCutaway(house, 0, camera, outsidePoint.x, outsidePoint.y), false);
   assert.equal(insideCutaway(undefined, 0, camera, insidePoint.x, insidePoint.y), false);
+});
+
+test("the floor picker stays at the edge while following a resident through the balcony door and back", () => {
+  const house = { ...building("home", 0, 0), kind: "house", plan: { floors: [[], []] } };
+  for (const [w, h] of [[360, 676], [384, 720], [1440, 844]] as const) {
+    for (const z of [1, 2.9, 3, 3.1, 5, 3.1, 3, 2.9, 1]) {
+      const camera = eyeCamera([0, 1.6, z], 0, .2, 48, w, h);
+      assert.equal(edgeFloorPicker(camera, house, 0, house.id), true, "door crossing at " + z);
+      assert.equal(edgeFloorPicker(camera, house, 0, "elsewhere"), z < 3);
+      assert.equal(edgeFloorPicker(camera, house, 0), z < 3);
+      assert.equal(edgeFloorPicker(camera, { ...house, kind: "office" }, 0, house.id), z < 3);
+    }
+  }
 });
