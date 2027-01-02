@@ -9,4 +9,3 @@ export function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) =
   }
   return out;
 }
-

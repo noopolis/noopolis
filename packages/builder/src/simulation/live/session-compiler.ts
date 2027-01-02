@@ -70,6 +70,8 @@ function compiler(at: Compiler): Worker | null {
   }
 }
 
+let openingDetailProject: string | undefined;
+
 function ask(at: Compiler, project: Society, early = false, start?: () => CrowdStart | undefined, uncached?: () => void, legacyOpening = false): Promise<PreparedInput> {
   const port = compiler(at);
   if (!port) return prepareLoadedSession(project, true, start?.(), undefined, legacyOpening);
@@ -78,7 +80,7 @@ function ask(at: Compiler, project: Society, early = false, start?: () => CrowdS
     waiting.set(id, { at, project, start, uncached, legacyOpening, done });
     try {
       handOfflineMap(at, port, project);
-      port.postMessage({ type: "compile", id, project, detailed: detailedCityData(), start: start?.(), ...(early && { early: "if-needed" as const }), ...(legacyOpening && { legacyOpening: true }) } satisfies CompileRequest);
+      port.postMessage({ type: "compile", id, project, detailed: detailedCityData(), start: start?.(), ...(early && { early: "if-needed" as const }), ...(legacyOpening && { legacyOpening: true }), ...(openingDetailProject === project.id && { openingDetails: true }) } satisfies CompileRequest);
     }
     catch { fallBack(at); }
   });
@@ -115,6 +117,7 @@ export async function prepareWorldMap(project: Society): Promise<void> {
  *  page lays nothing out. Resolves once the layout is kept; the floors it plans after follow. Where there is no
  *  worker, the page lays the world out when it first builds it. */
 export function layOutWorld(project: Society, oldStops = isOldStopsProject(project.id), prioritizeGround = false, openingDetails = false): Promise<void> {
+  if (openingDetails || openingDetailProject !== project.id) openingDetailProject = openingDetails ? project.id : undefined;
   const loaded = loadStreetData(project, prioritizeGround, openingDetails ? "opening" : undefined), port = streetLayoutHeavy(project, oldStops) ? compiler(page) : null;
   if (!port) return loaded;
   return new Promise((done, fail) => {

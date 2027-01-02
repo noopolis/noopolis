@@ -294,7 +294,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending && !mapTiles.asyncOnly) queue(); else cityStands();
-      city.openingDetails?.(camera, mapTiles.pending === 0, queue, hoverAbort.signal);
+      city.openingDetails?.(camera, mapTiles.pending === 0, queue, hoverAbort.signal, space);
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
     live.paint(cut); heatmap.draw(camera, ratio);
