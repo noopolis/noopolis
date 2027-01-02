@@ -294,6 +294,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending && !mapTiles.asyncOnly) queue(); else cityStands();
+      if (city.drawnDetailParts !== undefined && Number(pane.dataset.mapDetailParts) !== city.drawnDetailParts) pane.dataset.mapDetailParts = String(city.drawnDetailParts);
       city.openingDetails?.(camera, mapTiles.pending === 0, queue, hoverAbort.signal, space);
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
@@ -302,8 +303,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    // Names stand on the heads drawn this frame: on an open floor every label is placed again with them, so a name
-    // follows its body; elsewhere only the names, badges and bubbles over the people move.
+    // Names follow their bodies on open floors. Shared labels move only when the camera or floor changes.
     if (changedCamera || (cut?.amount ?? 0) > .72) labels?.(districts.reserved, false);
     else labels?.(districts.reserved, true);
     notify?.(changedCamera);

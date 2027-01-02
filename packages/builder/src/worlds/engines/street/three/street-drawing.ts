@@ -3,7 +3,7 @@ import { asMesh, drawSignLine, floatParkName, mountRoofName } from "../../../sha
 import type { Backdrop, CityMesh, TrafficItem } from "../../../shared/three/index.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
-import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { liveBodyLooks, skins, decodeSteps, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { openingCityDetailView, type OpeningDetailView } from "./city-opening-detail-view.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
@@ -26,7 +26,6 @@ import { doralDrawing } from "./doral-parts.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
-// A real-map scene also opens any map building for a look inside (`visits`).
 // A real-map scene also carries the map buildings one may look into, its train sheds, and landmark night effects.
 export type DrawnStreetScene = StreetScene<CityMesh> & {
   visits?: MapVisits;
@@ -42,6 +41,7 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
   refresh?: () => void;
   openingDetails?: OpeningDetailView | undefined;
+  drawnDetailParts?: number;
 };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
@@ -99,13 +99,26 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       };
     }
     if (city === "amsterdam") {
-      drawn.openingDetails = openingCityDetailView(map, (next, complete) => {
+      drawn.openingDetails = openingCityDetailView(map, async (next, parts, complete, signal) => {
+        const updated = cityBackdrop(next, skip, options);
+        // A refinement reuses the active tile stream, so its replacement index must be ready first.
+        await decodeSteps((function* () {
+          while (updated.tiles.prepare && !updated.tiles.prepare()) yield;
+        })(), () => signal.aborted);
+        if (signal.aborted) return;
         renderedMap = next;
         const previous = drawn.mesh.backdrop;
-        const updated = cityBackdrop(renderedMap, skip, options);
         // Keep the tiles on screen until their replacements are ready, including late garden geometry.
         const tiles = { ...updated.tiles, levels: updated.tiles.levels.map((level) => ({ ...level, keepOnRoofChange: false })) };
-        drawn.mesh.backdrop = { ...updated, tiles, ...(previous && { refines: previous.tiles }) };
+        const refined = {
+          ...updated, tiles, ...(previous && { refines: previous.tiles }),
+          onRefined: () => {
+            drawn.drawnDetailParts = parts;
+            delete (refined as { refines?: Backdrop["tiles"] }).refines;
+            delete (refined as { onRefined?: () => void }).onRefined;
+          },
+        };
+        drawn.mesh.backdrop = refined;
         if (complete) drawn.openingDetails = undefined;
       });
       let own = amsterdamHall(map);

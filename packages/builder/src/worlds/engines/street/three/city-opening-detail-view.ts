@@ -13,7 +13,7 @@ function direction(first: AxisView, next: AxisView): OpeningDetailDirection | un
 
 export type OpeningDetailView = (view: AxisView, usable: boolean, redraw: () => void, signal: AbortSignal, space: HTMLElement | null) => void;
 
-export function openingCityDetailView(map: CityMap, apply: (next: CityMap, complete: boolean) => void): OpeningDetailView | undefined {
+export function openingCityDetailView(map: CityMap, apply: (next: CityMap, parts: number, complete: boolean, signal: AbortSignal) => Promise<void>): OpeningDetailView | undefined {
   const detail = openingRenderDetails(map);
   if (!detail) return;
   const { stream, decode } = detail;
@@ -32,7 +32,8 @@ export function openingCityDetailView(map: CityMap, apply: (next: CityMap, compl
         const batch = [...received.values()];
         const next = await decode(batch, signal);
         if (!next || signal.aborted) break;
-        apply(next, batch.length === ring.length + 1);
+        await apply(next, batch.length, batch.length === ring.length + 1, signal);
+        if (signal.aborted) break;
         applied = batch.length;
         redraw();
       }
