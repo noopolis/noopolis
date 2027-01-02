@@ -132,7 +132,8 @@ export function mindWorker(projectId: string, alone?: boolean): LateWorker {
   let worker = workers.get(projectId);
   if (worker && lone.has(worker) !== (alone ?? lone.has(worker))) worker = void worker.terminate();
   if (!worker) {
-    worker = new LateWorker(alone ? openOwnChoice : () => new Worker(new URL("../../../scripts/mind-session-worker.ts", import.meta.url), { type: "module" }));
+    // Own-choice worlds need their minds to finish the first step.
+    worker = new LateWorker(alone ? openOwnChoice : () => new Worker(new URL("../../../scripts/mind-session-worker.ts", import.meta.url), { type: "module" }), !alone);
     if (alone) lone.add(worker);
     worker.addEventListener("message", (message) => {
       const { data } = message as MessageEvent<MindMessage>;
@@ -356,6 +357,10 @@ export const startingMemoryOf = (project: Society): Record<string, string> =>
 
 /** Forgets what a run left behind; `running` holds the agents a model body steers, so the world keeps its routine off them. */
 const clearRun = (projectId: string): void => { openIndoors(projectId, running.get(projectId) ?? []); clearCognition(projectId); };
+
+export function prioritizeProfileRun(projectId: string, alone: boolean): void {
+  mindWorker(projectId, alone).prioritize();
+}
 
 /** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never waits for
  * a model. `resumeAt`: the step a saved run goes on from. Returns how many woke and who has no model. */

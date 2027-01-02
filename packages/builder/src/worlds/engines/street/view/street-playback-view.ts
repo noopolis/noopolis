@@ -129,6 +129,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   };
   const stage = trafficStage(live, queue, hoverAbort.signal, painter.moveCamera, refresh, painter.canRefreshTraffic), prepare = idleStreetWork(canvas, hoverAbort.signal);
   let stationStands = false, labelsPending = false, opening = !!city.mesh.backdrop;
+  delete pane.dataset.mapOpeningComplete;
   const openingTiles = openingTileTraffic(!!city.mapCity && opening && !!painter.moveCamera, hoverAbort.signal);
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
@@ -278,7 +279,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const mapTiles = painter.tiles();
     if (mapTiles) {
       openingTiles.report(pane, mapTiles);
-      if (!mapTiles.pending) opening = false;
+      if (!mapTiles.pending && pane.dataset.mapOpeningComplete === undefined) {
+        opening = false;
+        pane.dataset.mapOpeningComplete = "";
+      }
       const held = String(mapTiles.resident), pending = String(mapTiles.pending);
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;

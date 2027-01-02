@@ -1,7 +1,7 @@
 // The live dock plays the session in a worker and sends each observed frame to the world.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { mergeRoadChanges, type Society } from "@noopolis/model";
+import { mergeRoadChanges, ownChoice, type Society } from "@noopolis/model";
 import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
@@ -12,7 +12,7 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { reducedMotion, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts"; import { StepBurst } from "./step-burst.ts";
-import { composedWorld, enrichLiveFrame, recordLiveFrame, publishViewFrame, resetProfileRun, resumeProfiles, thoughtThrough, trackLayer } from "../shared/index.ts";
+import { composedWorld, enrichLiveFrame, recordLiveFrame, publishViewFrame, prioritizeProfileRun, resetProfileRun, resumeProfiles, thoughtThrough, trackLayer } from "../shared/index.ts";
 import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
@@ -386,7 +386,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const drawerHost = target.closest<HTMLElement>(".map-panel") ?? target;
   const toggleRun = (): void => {
     autoPausedByEdit.current = false;
-    if (!running && output?.done && !replayed) command("restart");
+    if (!running && !replayed) { prioritizeProfileRun(project.id, ownChoice(project)); if (output?.done) command("restart"); }
     // The press renders ahead of a step sent just before it: say so in the same render, or the dock looks at rest early.
     if (busy.current) setStepping(true);
     setRunning(!running);
