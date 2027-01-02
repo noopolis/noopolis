@@ -5,13 +5,15 @@ function drawingOpening(waitForTiles: boolean): Drawing {
   if (typeof document === "undefined" || document.hidden) return false;
   const pane = document.querySelector<HTMLElement>(".orbit-pane");
   if (!pane?.getClientRects().length) return false;
-  if (waitForTiles && pane.dataset["mapOpeningComplete"] === undefined && Number(pane.dataset["mapTilesPending"]) > 0) return "tiles";
-  return pane.dataset["worldLayer"] !== "meshes" || pane.dataset["liveTick"] === undefined;
+  if (pane.dataset["worldLayer"] !== "meshes" || pane.dataset["liveTick"] === undefined) return true;
+  return waitForTiles && pane.dataset["mapOpeningComplete"] === undefined && Number(pane.dataset["mapTilesPending"]) > 0 ? "tiles" : false;
 }
 
 const LOOK_EVERY_MS = 100;
 /** A world that cannot be drawn holds the minds back no longer than this. */
 const LONGEST_WAIT_MS = 60_000;
+/** Give slow tiles more time after the first live picture, but let minds run if a request stalls. */
+const LONGEST_TILE_WAIT_MS = 90_000;
 
 type Opened = Pick<Worker, "postMessage" | "terminate" | "addEventListener">;
 
@@ -22,6 +24,7 @@ export class LateWorker extends EventTarget {
   #kept: { message: object; ports: MessagePort[] }[] = [];
   #timer: ReturnType<typeof setTimeout> | undefined;
   #since = 0;
+  #tilesSince: number | undefined;
   #urgent = false;
   constructor(open: () => Opened, waitForTiles = true, drawing = () => drawingOpening(waitForTiles)) {
     super();
@@ -34,10 +37,12 @@ export class LateWorker extends EventTarget {
     if (this.#worker) { this.#worker.postMessage(message, ports); return; }
     // A restart can stop the old run just after the user requested the next one.
     if (message.type === "society-stop") { this.#forget(); return; }
-    if (message.type === "ask" || this.#urgent || !this.#drawing()) { this.#start(); this.postMessage(message, ports); return; }
+    const drawing = message.type === "ask" || this.#urgent ? false : this.#drawing();
+    if (!drawing) { this.#start(); this.postMessage(message, ports); return; }
     this.#kept.push({ message: structuredClone(message), ports });
     if (this.#timer !== undefined) return;
     this.#since = Date.now();
+    if (drawing === "tiles") this.#tilesSince = this.#since;
     this.#look();
   }
 
@@ -52,12 +57,14 @@ export class LateWorker extends EventTarget {
   #look(): void {
     this.#timer = setTimeout(() => {
       const drawing = this.#drawing();
-      if (drawing === "tiles" || (drawing && Date.now() - this.#since < LONGEST_WAIT_MS)) this.#look();
+      const now = Date.now(), tiles = drawing === "tiles";
+      const since = tiles ? (this.#tilesSince ??= now) : this.#since;
+      if (drawing && now - since < (tiles ? LONGEST_TILE_WAIT_MS : LONGEST_WAIT_MS)) this.#look();
       else this.#start();
     }, LOOK_EVERY_MS);
   }
 
-  #forget(): void { clearTimeout(this.#timer); this.#timer = undefined; this.#kept = []; }
+  #forget(): void { clearTimeout(this.#timer); this.#timer = undefined; this.#tilesSince = undefined; this.#kept = []; }
 
   #start(): void {
     const worker = this.#worker = this.#open(), kept = this.#kept;

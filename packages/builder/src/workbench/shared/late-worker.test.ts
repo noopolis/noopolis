@@ -63,13 +63,26 @@ test("the first live frame leaves the worker queued while map tiles are pending"
   try {
     const minds = new LateWorker(() => { const worker = new FakeWorker(); opened.push(worker); return worker; });
     minds.postMessage({ type: "society" });
-    vi.advanceTimersByTime(61_000);
+    vi.advanceTimersByTime(89_800);
     assert.equal(opened.length, 0);
     dataset.mapOpeningComplete = "";
     // A pan can add work again before the worker's next readiness check.
     vi.advanceTimersByTime(100);
     assert.deepEqual(opened.map((worker) => worker.sent), [[{ type: "society" }]]);
   } finally { vi.unstubAllGlobals(); }
+});
+
+test("a request that never answers only holds minds for 90 seconds after the first live frame", () => {
+  const opened: FakeWorker[] = [];
+  let drawing: true | "tiles" = true;
+  const minds = new LateWorker(() => { const worker = new FakeWorker(); opened.push(worker); return worker; }, true, () => drawing);
+  minds.postMessage({ type: "society" });
+  vi.advanceTimersByTime(20_000);
+  drawing = "tiles";
+  vi.advanceTimersByTime(90_000);
+  assert.equal(opened.length, 0);
+  vi.advanceTimersByTime(100);
+  assert.deepEqual(opened.map((worker) => worker.sent), [[{ type: "society" }]]);
 });
 
 test("explicit play or decisions release queued work and allow the next first message", () => {
