@@ -1,5 +1,6 @@
 import { savedPickerCards, type PickerCard } from "./picker-card.ts";
 import { showOpeningEditor, warmOpeningFrame } from "./picker-opening.ts";
+import { watchPickerCovers } from "./picker-covers.ts";
 
 export { clearOpeningEditor } from "./picker-opening.ts";
 
@@ -71,7 +72,10 @@ function toggleRow(frame: HTMLElement, target: HTMLElement, card: PickerCard): v
       const values = [card.who, card.placeLabel + " · Day 1", card.inspectChange];
       for (const [i, fact] of facts.entries()) fact.textContent = values[i] ?? "";
       const cover = content.querySelector<HTMLImageElement>(".ns-cover");
-      if (cover) cover.src = card.cover;
+      if (cover) {
+        cover.removeAttribute("src");
+        cover.dataset["pickerCover"] = card.cover;
+      }
       const launch = content.querySelector<HTMLElement>("[data-picker-launch]");
       const options = content.querySelector<HTMLElement>("[data-picker-options]");
       if (launch) {
@@ -107,9 +111,12 @@ function clearPendingOptions(frame: HTMLElement): void {
   delete frame.dataset["pickerIntentChoice"];
 }
 
-export function startPickerFrame(frame: HTMLElement, warm: () => void): void {
+export function startPickerFrame(frame: HTMLElement, warm: () => void, stylesReady?: Promise<unknown>): void {
   const cards = readCardData();
   showSaved(frame, cards);
+  if (stylesReady) void stylesReady.then(() => {
+    if (frame.isConnected && frame.dataset["pickerIntent"] !== "launch") watchPickerCovers(frame);
+  });
   const known = new Map(cards.map((card) => [card.choiceId, card]));
   const choice = new URLSearchParams(location.search).get("choice");
   const selected = choice && known.get(choice);

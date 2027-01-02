@@ -66,3 +66,32 @@ test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("a failed picker warm-up retries w
     await site.close();
   }
 });
+
+test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("picker covers wait until their rows approach the visible area", async () => {
+  const site = await serveDist();
+  const browser = await launchChrome();
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+    let release = (): void => {};
+    const held = new Promise<void>((done) => { release = done; });
+    try {
+      await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => { await held; await route.continue(); });
+      await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
+      const early = page.locator("[data-early-picker]:visible");
+      await early.locator(".ns-thumb[src]").first().waitFor();
+      assert.equal(await early.locator(".ns-thumb").last().getAttribute("src"), null);
+      release();
+      const picker = page.locator("#blank-project");
+      await picker.locator(".ns-thumb[src]").first().waitFor();
+      assert.equal(await picker.locator(".ns-thumb").last().getAttribute("src"), null);
+      const cover = picker.locator(".ns-thumb").nth(9);
+      assert.equal(await cover.getAttribute("src"), null);
+      await cover.evaluate((image) => image.scrollIntoView({ block: "nearest", behavior: "instant" }));
+      await page.waitForFunction(() => {
+        const image = document.querySelectorAll<HTMLImageElement>("#blank-project .ns-thumb")[9];
+        return image?.complete && image.naturalWidth > 0;
+      }, undefined, { timeout: 10_000 });
+      assert.equal(await picker.locator(".ns-thumb").last().getAttribute("src"), null);
+    } finally { release(); await page.close(); }
+  } finally { await browser.close(); await site.close(); }
+});

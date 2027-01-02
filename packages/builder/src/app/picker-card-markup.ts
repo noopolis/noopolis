@@ -7,7 +7,7 @@ function cardRow(card: PickerCard, open: boolean) {
     "data-early-choice": card.choiceId },
     h("button", { className: "ns-row-trigger", type: "button", "aria-expanded": open, "aria-controls": panel },
       h("div", { className: "ns-thumb-frame" },
-        h("img", { className: "ns-thumb", src: card.cover, alt: "", width: 84, height: 52, loading: "lazy", decoding: "async" })),
+        h("img", { className: "ns-thumb", "data-picker-cover": card.cover, alt: "", width: 84, height: 52, decoding: "async" })),
       h("div", { className: "ns-row-main" },
         h("div", { className: "ns-row-title-line" }, h("strong", { className: "ns-row-name" }, card.name),
           h("span", { className: "ns-kind" }, card.badge), h("span", { className: "ns-mobile-count" }, card.countLabel)),
@@ -28,7 +28,7 @@ function cardRow(card: PickerCard, open: boolean) {
                 "Start " + card.shortName),
               h("button", { type: "button", className: "ns-btn-secondary", "data-picker-options": card.choiceId }, "Options"))),
           h("div", { className: "ns-cover-col" }, h("div", { className: "ns-cover-frame" },
-            h("img", { className: "ns-cover", src: card.cover, alt: "", width: 264, height: 165, loading: "lazy", decoding: "async" })))))));
+            h("img", { className: "ns-cover", "data-picker-cover": card.cover, alt: "", width: 264, height: 165, decoding: "async" })))))));
 }
 
 export function earlyPickerCards(cards: readonly PickerCard[]) {

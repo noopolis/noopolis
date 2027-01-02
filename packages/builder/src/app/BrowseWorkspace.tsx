@@ -11,6 +11,7 @@ import type { ViewState } from "../workbench/shared/index.ts";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
 import { readCardData } from "./picker-boot.ts";
 import { savedProjectCover } from "./picker-card.ts";
+import { watchPickerCovers } from "./picker-covers.ts";
 
 /** What a browsing page puts in the shell. */
 export interface BrowseSlots {
@@ -42,6 +43,10 @@ export function BrowseShell({ project, ui, header, sidebar, sidebarId, browsing,
   const sidebarRef = React.useRef<HTMLElement>(null);
   const sceneMode = home && homeMode === "scene";
   const drawerHidden = sceneMode && compactScene && !drawerOpen;
+  const workArea = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (sceneMode && workArea.current) return watchPickerCovers(workArea.current);
+  }, [sceneMode, workKey]);
 
   const closeDrawer = React.useCallback((): void => {
     setDrawerOpen(false);
@@ -119,7 +124,7 @@ export function BrowseShell({ project, ui, header, sidebar, sidebarId, browsing,
           </aside>
         </>
       )}
-      <main className="work-area" key={workKey}>{children}</main>
+      <main ref={workArea} className="work-area" key={workKey}>{children}</main>
     </div>
   );
 }
