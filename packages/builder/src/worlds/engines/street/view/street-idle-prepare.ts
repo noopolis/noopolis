@@ -1,6 +1,6 @@
 // Idle-slice scheduler that prepares street building floors and weather surfaces before the first live frame.
 import { automaticPhone } from "../../../shared/three/index.ts";
-import { frameWork, qualityChoice } from "../../../core/index.ts";
+import { frameWork, qualityChoice, type WorkSteps } from "../../../core/index.ts";
 
 export interface IdlePreparer {
   whenPrepared(waitForRealMap: boolean): Promise<void> | null;
@@ -76,4 +76,47 @@ export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, 
     },
     dispose() { disposed = true; running?.dispose(); },
   };
+}
+
+type PrepareOnce = (key: object, prepare: () => WorkSteps<void>) => void;
+const idleWork = new WeakMap<object, PrepareOnce>();
+export const streetIdle = (canvas: object) => idleWork.get(canvas);
+
+// Squares and arena seats share one queue per phone view. Keep the current step
+// through a drag or pinch and resume only when all fingers have left the map.
+export function idleStreetWork(canvas: HTMLCanvasElement, signal: AbortSignal): PrepareOnce | undefined {
+  const space = canvas.parentElement;
+  if (!space || !("requestIdleCallback" in globalThis) || !(globalThis.navigator?.maxTouchPoints > 0) ||
+      !automaticPhone() || qualityChoice() !== "auto") return;
+  const started = new WeakSet<object>(), pending: WorkSteps<void>[] = [];
+  let idle: IdlePreparer | undefined;
+  function* run(): WorkSteps<void> {
+    while (pending.length) {
+      yield* pending[0]!;
+      pending.shift();
+    }
+    idle = undefined;
+  }
+  const fingers = new Set<number>();
+  const resume = () => {
+    if (pending.length && !idle && !fingers.size && !signal.aborted) idle = createIdlePreparer(run());
+  };
+  const pause = () => { idle?.dispose(); idle = undefined; };
+  const opts = { signal, passive: true, capture: true };
+  const lift = (event: PointerEvent) => { fingers.delete(event.pointerId); resume(); };
+  space.addEventListener("pointerdown", event => {
+    if (event.pointerType === "touch") { fingers.add(event.pointerId); pause(); }
+  }, opts);
+  space.addEventListener("pointerup", lift, opts);
+  space.addEventListener("pointercancel", lift, opts);
+
+  signal.addEventListener("abort", () => { pause(); idleWork.delete(canvas); }, { once: true });
+  const once: PrepareOnce = (key, prepare) => {
+    if (started.has(key) || signal.aborted) return;
+    started.add(key);
+    pending.push(prepare());
+    resume();
+  };
+  idleWork.set(canvas, once);
+  return once;
 }

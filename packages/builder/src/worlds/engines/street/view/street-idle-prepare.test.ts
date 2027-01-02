@@ -1,0 +1,99 @@
+import { afterEach, expect, it, vi } from "vitest";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
+import { framesOf, guest, holding } from "../../../shared/three/library/house-test-support.ts";
+import { romansIn } from "../../../shared/three/index.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import { colosseumSeating } from "../layout/colosseum-crowd.ts";
+import { houseSits, seatHouse } from "./colosseum-romans.ts";
+import { idleStreetWork, streetIdle } from "./street-idle-prepare.ts";
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+function phone() {
+  const panel = new EventTarget(), abort = new AbortController();
+  const idle = new Map<number, IdleRequestCallback>();
+  let id = 0;
+  vi.stubGlobal("navigator", { maxTouchPoints: 5 });
+  vi.stubGlobal("innerWidth", 360);
+  vi.stubGlobal("requestIdleCallback", (fn: IdleRequestCallback) => { idle.set(++id, fn); return id; });
+  vi.stubGlobal("cancelIdleCallback", (ticket: number) => idle.delete(ticket));
+  const next = () => {
+    const [key, fn] = Array.from(idle)[0]!;
+    idle.delete(key);
+    fn({ timeRemaining: () => 0, didTimeout: true });
+  };
+  const event = (type: string, pointerId: number) => panel.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: "touch" }));
+  const canvas = { parentElement: panel } as HTMLCanvasElement;
+  const start = idleStreetWork(canvas, abort.signal)!;
+  expect(streetIdle(canvas)).toBe(start);
+  return { canvas, abort, idle, event, next, start };
+}
+
+it("resumes a single queue only after the last finger lifts and drops it on close", () => {
+  const { canvas, abort, idle, event, next, start } = phone();
+  let calls = 0;
+  function* steps() {
+    calls++; yield;
+    calls++; yield;
+    calls++;
+  }
+  expect(idle.size).toBe(0);
+  event("pointerdown", 1);
+  start(steps, steps);
+  expect(idle.size).toBe(0);
+  event("pointerup", 1);
+  next();
+  expect(calls).toBe(1);
+  event("pointerdown", 1);
+  event("pointerdown", 2);
+  event("pointerup", 2);
+  start(steps, steps);
+  expect(idle.size).toBe(0);
+  event("pointercancel", 1);
+  next();
+  expect(calls).toBe(2);
+  abort.abort();
+  expect(streetIdle(canvas)).toBeUndefined();
+  expect(idle.size).toBe(0);
+});
+
+it("leaves the old crowd in place through a pinch and switches all seats together", async () => {
+  while (!romansIn(() => {})) await new Promise(ok => setTimeout(ok, 10));
+  const map = cityMapFor("rome"), b = map.buildings.find(o => o.name === "Amphitheatrum Flavium")!;
+  const { canvas, abort, idle, event, next } = phone(), again = vi.fn();
+  const camera = { scale: 1, w: 100, h: 100, project: () => ({ x: 0, y: 0 }) } as unknown as SceneCamera;
+  const draw = () => seatHouse(map, b, camera, 700, undefined, () => false, again, [], canvas);
+  holding.set(canvas, guest.library!.data);
+  event("pointerdown", 1);
+  expect(draw()).toBe(false);
+  expect(idle.size).toBe(0);
+  event("pointerup", 1);
+  next();
+  expect(houseSits(700, canvas, b)).toBe(false);
+  expect(draw()).toBe(false);
+  event("pointerdown", 1);
+  event("pointerdown", 2);
+  event("pointerup", 2);
+  expect(idle.size).toBe(0);
+  expect(again).not.toHaveBeenCalled();
+  event("pointercancel", 1);
+  let count = 0;
+  while (idle.size && ++count < 5000) next();
+  expect(again).toHaveBeenCalledTimes(1);
+  expect(houseSits(700, canvas, b)).toBe(true);
+  expect(draw()).toBe(true);
+  const house = framesOf.get(guest.now!.figures)!.house;
+  expect(house.who.length).toBe(colosseumSeating(map, b).length);
+  // A second view without a phone queue makes the whole house in one step.
+  const second = {};
+  holding.set(second, guest.library!.data);
+  expect(seatHouse(map, { ...b }, camera, 700, undefined, () => false, again, [], second)).toBe(true);
+  const original = framesOf.get(guest.now!.figures)!.house;
+  expect(house.at.every((x, i) => original.at[i] === x)).toBe(true);
+  expect(house.who.every(({ person, size, offset, inks }, i) => {
+    const other = original.who[i]!;
+    return person === other.person && size === other.size && offset === other.offset && inks.every((ink, j) => ink === other.inks[j]);
+  })).toBe(true);
+  expect(idle.size).toBe(0);
+  abort.abort();
+}, 60_000);

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../../core/index.ts";
 import type { BodyTraffic, RobotBody } from "../body-parts.ts";
@@ -28,6 +28,17 @@ describe("the streets of the Romans", () => {
     expect(px(90)).toBeLessThan(8); expect(somebodyNear(walker, from(90), old), "from high over the city").toBe(false);
     expect(somebodyNear(walker, from(80, 1200), old), "outside the picture").toBe(false); expect(somebodyNear([], from(1), old)).toBe(false);
     expect(somebodyNear(walker, from(80), { unit }), "a new city asks by the way on the ground").toBe(true);
+  });
+  it("reuses the heads for a body across outfits and keeps children separate", () => {
+    const group = headsFor("belted"), child = headsFor("boy");
+    const scan = vi.spyOn(romans.data.persons, "filter");
+    try {
+      expect(headsFor("poor")).toEqual(group);
+      expect(headsFor("boy")).toEqual(child);
+      expect(romanOf("boy", 0, 0, [0, 0, 0, 0]).person.kind).toContain("c");
+      expect(romanOf("poor", 0, 0, [0, 0, 0, 0]).person.kind).not.toContain("c");
+      expect(scan).not.toHaveBeenCalled();
+    } finally { scan.mockRestore(); }
   });
   it("give nobody the two heads whose hair is one smooth cap", () => {
     const seen = new Set(Array.from({ length: 400 }, (_, i) => romanOf("citizen", i % headsFor("citizen").count, i % TINTS, [.1, .2, .3, .4]).person.id));

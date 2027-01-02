@@ -31,7 +31,7 @@ import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../
 import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
-import { idleSquares } from "./street-square-preparation.ts";
+import { idleStreetWork } from "./street-idle-prepare.ts";
 import { trafficStage } from "./street-traffic-stage.ts";
 import { trafficEntities, vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
@@ -126,7 +126,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
-  const stage = trafficStage(live, queue, hoverAbort.signal), squares = idleSquares(space, hoverAbort.signal, live.prepareSquares);
+  const stage = trafficStage(live, queue, hoverAbort.signal), prepare = idleStreetWork(canvas, hoverAbort.signal);
   let stationStands = false, labelsPending = false;
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
@@ -297,7 +297,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
     live.paint(cut); heatmap.draw(camera, ratio);
-    if (city.mapCity && live.frame && (project.population || project.populationSettings)) squares(camera);
+    if (city.mapCity && live.frame && (project.population || project.populationSettings)) prepare?.(live.prepareSquares, () => live.prepareSquares(view));
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;

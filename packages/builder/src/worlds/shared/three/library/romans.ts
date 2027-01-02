@@ -60,8 +60,19 @@ export const armsOf = (fleet: number): Choice => ({ person: { id: `roman-arms-${
 let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false;
 /** Heads whose hair is one smooth cap: nobody wears them, near by it looks like rubber. */
 const CAPS: readonly string[] = ["roman-toga-2", "roman-toga-5", "roman-toga-8", "roman-toga-11"];
-/** The heads of a body, once the file is in: of grown people, or of the children made of them. */
-const headsOf = ({ body, young = false }: Look): readonly LibraryPerson[] => library!.data.persons.filter(({ id, kind }) => id.startsWith(`roman-${body}-`) && !CAPS.includes(id) && kind.includes("c") === young);
+/** Each library has one ordered list of heads per body and age, shared by every matching dress. */
+const heads = new WeakMap<Library, Map<string, readonly LibraryPerson[]>>();
+function headsOf({ body, young = false }: Look): readonly LibraryPerson[] {
+  const people = library!, key = young ? `child-${body}` : body;
+  let groups = heads.get(people);
+  if (!groups) heads.set(people, groups = new Map());
+  let group = groups.get(key);
+  if (!group) {
+    group = people.data.persons.filter(({ id, kind }) => id.startsWith(`roman-${body}-`) && !CAPS.includes(id) && kind.includes("c") === young);
+    groups.set(key, group);
+  }
+  return group;
+}
 
 /** The body of a person for a scene to pose, once the file is in; none for bodies without joints. */
 export const puppetOf = (person: LibraryPerson): Puppet | undefined => puppets?.(person);
