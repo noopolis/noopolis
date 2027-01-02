@@ -38,3 +38,8 @@ export { deskAim } from "./street-eye-pose.ts";
 export { chooseCityData, cityFolder, detailedCityData } from "./city-data-choice.ts";
 export { cityLandmarkSites, type CityLandmarkSite } from "./pompeii-hinterland.ts";
 export { pompeiiStatueShots } from "./pompeii-statue-shots.ts";
+
+export { bakeOpeningCityDetails } from "./city-opening-detail-bake.ts";
+export { openingDetailViewport } from "./city-detail-grid.ts";
+export { joinOpeningDetails } from "./city-opening-details.ts";
+export type { OpeningCityDetail, OpeningDetailPart } from "./city-opening-details.ts";

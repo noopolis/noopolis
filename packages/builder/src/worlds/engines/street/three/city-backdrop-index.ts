@@ -1,3 +1,4 @@
+import { GROUND_TILE, HOUSE_TILE } from "../layout/city-detail-grid.ts";
 // Which parts of the Amsterdam map each backdrop tile draws, worked out a step at a time so no frame waits on the
 // whole map. Everything flat (the ground, water and quays, land cover, ways, their junctions and rails, the street
 // trees' pits) belongs to the 192-unit ground tile holding the middle of its box; a building to the 192-unit block
@@ -35,7 +36,7 @@ import { junctionCores } from "./city-junction-cores.ts";
 import { HULL_REACH } from "./city-houseboat-hull.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 
-export const GROUND_TILE = 192, HOUSE_TILE = 96;
+export { GROUND_TILE, HOUSE_TILE };
 // Buildings indexed per step.
 const CHUNK = 100;
 

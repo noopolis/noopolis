@@ -287,7 +287,6 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     activity.update(painter.posed());
     const characters = String(painter.characters());
     if (pane.dataset.drawnCharacters !== characters) pane.dataset.drawnCharacters = characters;
-    // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();
     if (mapTiles) {
       const held = String(mapTiles.resident);
@@ -295,6 +294,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       const pending = String(mapTiles.pending);
       if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending && !mapTiles.asyncOnly) queue(); else cityStands();
+      if (city.drawnDetailParts !== undefined && Number(pane.dataset.mapDetailParts) !== city.drawnDetailParts) pane.dataset.mapDetailParts = String(city.drawnDetailParts);
+      city.openingDetails?.(camera, mapTiles.pending === 0, queue, hoverAbort.signal, space);
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
     live.paint(cut); heatmap.draw(camera, ratio);
@@ -302,8 +303,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    // Names stand on the heads drawn this frame: on an open floor every label is placed again with them, so a name
-    // follows its body; elsewhere only the names, badges and bubbles over the people move.
+    // Names follow their bodies on open floors. Shared labels move only when the camera or floor changes.
     if (changedCamera || (cut?.amount ?? 0) > .72) labels?.(districts.reserved, false);
     else labels?.(districts.reserved, true);
     notify?.(changedCamera);

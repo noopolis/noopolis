@@ -19,7 +19,7 @@ import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { readCardData } from "./picker-boot.ts";
-import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor } from "./picker-opening.ts";
+import { clearOpeningEditor, handoffOpeningEditor, showOpeningEditor, warmOpeningFrame } from "./picker-opening.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -30,14 +30,14 @@ const app = pageElement("#app", HTMLElement),
   dialog = pageElement("#dialog", HTMLDialogElement);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-// The modules evaluate in one task and the workspace is read and painted in the next, so neither is a long task;
-// the static shell is on screen meanwhile.
+// The static shell stays visible while module evaluation and the workspace read use separate tasks.
 // The address as opened: a debug pointer's project may be missing here, and the app then moves on before the panel loads.
 const openedAt = location.href;
 type SceneStarter = Awaited<ReturnType<typeof loadNewSimulation>>["NewSimulation"];
 let sceneStarter: SceneStarter | undefined;
 let sceneLoading: Promise<SceneStarter> | undefined;
 function loadSceneStarter(): Promise<SceneStarter> {
+  if (!sceneLoading) void warmOpeningFrame();
   return sceneLoading ??= loadNewSimulation().then(({ NewSimulation }) => (sceneStarter = NewSimulation));
 }
 if (document.documentElement.dataset["openingScene"]) void loadSceneStarter().catch(() => {});
@@ -274,6 +274,7 @@ function render(keepWorld = false): void {
     void loadSceneStarter().then(() => render(keepWorld), () => sceneError());
     if (!readCardData().length || (frame && frame.closest("[data-shell=static]"))) return;
   }
+  if (frame && frame.hasAttribute("data-boot-pending")) return;
   if (sceneStarter && frame) {
     const intent = frame.dataset["pickerIntent"];
     ui.earlyPicker = { choice: frame.dataset["pickerIntentChoice"] ?? frame.dataset["pickerChoice"],

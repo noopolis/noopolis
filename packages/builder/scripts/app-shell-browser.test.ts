@@ -50,10 +50,32 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
         await page.locator(`[data-shell="static"]:visible ${chrome}`).waitFor();
         await page.locator(`[data-shell="static"]:visible .work-area`).waitFor();
         if (route.startsWith("canvas")) await page.locator(".skeleton-dock").waitFor();
+        if (!route) {
+          await page.getByRole("link", { name: /^New simulation/ }).click();
+          await page.locator('[data-shell="static"][data-home-mode="scene"]:visible').waitFor();
+        }
       } finally {
         await context.close();
       }
     });
+
+  test("the landing paints before the picker and app module downloads", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(site.origin, { waitUntil: "commit" });
+      await page.locator('.welcome-tools button[data-id="new"]').waitFor();
+      const timing = await page.evaluate(() => ({
+        paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
+        entry: performance.getEntriesByType("resource")
+          .find(({ name }) => /\/assets\/index-[^/]+\.js$/.test(name))?.startTime,
+        picker: performance.getEntriesByType("resource")
+          .find(({ name }) => /\/assets\/picker-boot-[^/]+\.js$/.test(name))?.startTime,
+      }));
+      assert.ok(timing.paint && timing.entry && timing.picker && timing.paint <= Math.min(timing.entry, timing.picker), JSON.stringify(timing));
+    } finally {
+      await page.close();
+    }
+  });
 
   test("New simulation shows built-in choices while its full controls load", async () => {
     const page = await browser.newPage();
@@ -118,13 +140,28 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
 
   test("the early phone picker reacts to taps and hands one launch to the app", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
-    let unblock = (): void => {};
+    let releaseFrame = (): void => {}, unblock = (): void => {};
+    const heldFrame = new Promise<void>((done) => { releaseFrame = done; });
     const held = new Promise<void>((done) => { unblock = done; });
     try {
       await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
         await held;
         await route.continue();
       });
+      await page.route(/picker-opening-frame-[^/]+\.html$/, async (route) => {
+        await heldFrame;
+        await route.continue();
+      });
+      await page.addInitScript(() => document.addEventListener("click", (event) => {
+        const button = event.target instanceof Element && event.target.closest("[data-picker-launch]");
+        if (!button) return;
+        const start = performance.now();
+        requestAnimationFrame(() => {
+          if (document.getElementById("opening-editor")?.getClientRects().length) {
+            document.documentElement.dataset["openingFrameMs"] = String(performance.now() - start);
+          }
+        });
+      }, true));
       await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
       const cities = page.getByRole("tab", { name: /Cities/ });
       await cities.tap();
@@ -143,6 +180,14 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       const frame = page.locator("#opening-editor");
       await frame.waitFor();
       assert.equal(await frame.locator(".topbar-project").textContent(), "Amsterdam");
+      const painted = page.locator("html[data-opening-frame-ms]");
+      await painted.waitFor({ state: "attached" });
+      const elapsed = await painted.getAttribute("data-opening-frame-ms");
+      assert.ok(Number(elapsed) <= 100, "the opening frame draws before its markup arrives: " + elapsed + " ms");
+      const fallbackPane = await frame.locator(".orbit-pane").boundingBox();
+      releaseFrame();
+      await frame.locator(".opening-project-name").waitFor();
+      assert.deepEqual(await frame.locator(".orbit-pane").boundingBox(), fallbackPane);
       const paneBefore = await frame.locator(".orbit-pane").boundingBox();
       const preview = frame.locator("canvas[data-opening-overview]");
       await preview.waitFor();
@@ -168,6 +213,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       assert.ok(realCamera.every((value, i) => Math.abs(value - previewCamera[i]!) < .5),
         `the city keeps its opening camera: ${previewCamera.join(" ")} to ${realCamera.join(" ")}`);
     } finally {
+      releaseFrame();
       unblock();
       await page.close();
     }
@@ -255,7 +301,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       const scripts: string[] = [];
       page.on("request", (request) => { if (request.url().endsWith(".js")) scripts.push(request.url()); });
       await page.goto(site.origin, { waitUntil: "load" });
-      await page.getByRole("link", { name: "Library" }).first().waitFor();
+      await page.locator('.welcome-tools button[data-id="new"]').waitFor();
       await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done(), { timeout: 2000 })));
       const bytes = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.endsWith(".js"))
         .reduce((sum, e) => sum + (e as PerformanceResourceTiming).decodedBodySize, 0));

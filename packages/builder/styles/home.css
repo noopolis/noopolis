@@ -194,8 +194,8 @@
   outline: none;
 }
 
-html:not([data-opening-scene]) [data-shell="static"][data-home-mode="scene"],
-html[data-opening-scene] [data-shell="static"][data-page="home"]:not([data-home-mode="scene"]) {
+html:not([data-opening-scene]) [data-shell="static"][data-home-mode="scene"]:not(:target),
+html:is([data-opening-scene], :has(#new-simulation:target)) [data-shell="static"][data-page="home"]:not([data-home-mode="scene"]) {
   display: none;
 }
 

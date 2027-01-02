@@ -95,9 +95,9 @@ export async function prepareLoadedSession(project: Society, crowd = true, start
 // an `early` session of a design with a crowd, with the session without its crowd; `start` says when that crowd comes in, and the worker asks for it again (`clock`)
 // just before the crowd's day opens. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society; detailed?: boolean; early?: boolean | "if-needed"; start?: CrowdStart | undefined; legacyOpening?: boolean | undefined }
+export type CompileRequest = { type: "compile"; id: number; project: Society; openingDetails?: boolean; detailed?: boolean; early?: boolean | "if-needed"; start?: CrowdStart | undefined; legacyOpening?: boolean | undefined }
   | { type: "clock"; id: number; start?: CrowdStart | undefined }
-  | { type: "lay-out"; id: number; project: Society; detailed?: boolean; oldStops?: boolean | undefined }
+  | { type: "lay-out"; id: number; project: Society; detailed?: boolean; oldStops?: boolean | undefined; openingDetails?: boolean }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "idle" } | { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "uncached"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
@@ -125,7 +125,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   let active = 0;
   const finished = (): void => { if (--active === 0) port.postMessage({ type: "idle" }); };
   const clocks = new Map<number, (start?: CrowdStart) => void>();
-  const compile = (id: number, project: Society, crowd = true, start?: CrowdStart, legacyOpening = false): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
+  const compile = (id: number, project: Society, crowd = true, start?: CrowdStart, legacyOpening = false, openingDetails = false): Promise<PreparedInput> => loadStreetData(project, false, openingDetails ? "layout" : undefined).catch(() => {})
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd, start,
       () => new Promise((told) => { clocks.set(id, told); port.postMessage({ type: "clock", id }); }), legacyOpening));
   port.onmessage = ({ data }) => {
@@ -142,7 +142,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
     chooseCityData(data.detailed ?? false);
     if (data.type === "lay-out") {
       const { id, project, oldStops } = data;
-      const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project, !!oldStops)) port.postMessage({ type: "laid-out", id, part }); })
+      const laid = loadStreetData(project, false, data.openingDetails ? "layout" : undefined).then(() => { for (const part of streetLayoutParts(project, !!oldStops)) port.postMessage({ type: "laid-out", id, part }); })
         .catch(() => {}).finally(() => { port.postMessage({ type: "laid-out", id }); finished(); });
       laying = Promise.all([laying, laid]);
       return;
@@ -162,7 +162,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       if (!crowd && data.early === "if-needed") port.postMessage({ type: "uncached", id });
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
-      const prepared = await compile(id, project, crowd, start, !!legacyOpening);
+      const prepared = await compile(id, project, crowd, start, !!legacyOpening, data.openingDetails);
       reply(prepared);
       const keep = crowd ? design && from(prepared.input?.settings.crowdFrom) : key;
       if (keep) await cache?.put(keep, prepared).catch(() => {});
