@@ -13,6 +13,7 @@ interface Hands {
   left: Triple;
   right: Triple;
   tools: Placement[];
+  washing?: { pump: number; towel: number };
   holds?: readonly [ToolHold, ToolHold];
   act: "cut" | "stir" | "lift" | "serve" | "soap" | "rub" | "rinse" | "dry" | "scrub";
 }
@@ -84,7 +85,7 @@ export function washing(seconds: number, dishes: boolean): Hands {
     // Swing the free end away from the porcelain before lifting the fold to the palms.
     { name: "towel", at: [.263 - .067 * smooth(.49, 1, dry), -.053 + .122 * dry, .079], roll: .92 * smooth(.05, .69, dry) + .043 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
-  return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .41], left, right, tools };
+  return { washing: { pump: soap, towel: dry }, act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .41], left, right, tools };
 }
 
 export function taskAt(rest?: RestTag): PlacedFixture["name"] | undefined {
@@ -116,6 +117,21 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
   const result = withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
   if (hands.holds) Object.assign(result.character!, { holds: hands.holds });
+  else if (hands.washing || hands.act === "scrub") {
+    // The existing hand goals steer the body. Align each grip to the moving
+    // object in the same frame without disturbing that stance.
+    const hold = (handKey: string, name: Utensil, goal: Triple, weight: number): ToolHold => {
+      const tool = hands.tools.find(part => part.name === name)!;
+      const origin = new Vector3(...tool.at).sub(new Vector3(...goal)).multiplyScalar(ratio).toArray();
+      return { handKey, turn: rotation(tool), weight, origin };
+    };
+    const wash = hands.washing;
+    const holds: [ToolHold, ToolHold] = wash ? [
+      hold("towelLeft", "towel", hands.left, wash.towel),
+      wash.pump ? hold("pump", "pump", hands.right, wash.pump) : hold("towelRight", "towel", hands.right, wash.towel),
+    ] : [hold("dishLeft", "dish", hands.left, 1), hold("sponge", "sponge", hands.right, 1)];
+    Object.assign(result.character!, { holds });
+  }
   if ((hands.act === "rub" || hands.act === "rinse") && hands.right[1] < .07) result.character!.targets!.palms = [[0, 1, 0], [0, -1, 0]];
   return result;
 }

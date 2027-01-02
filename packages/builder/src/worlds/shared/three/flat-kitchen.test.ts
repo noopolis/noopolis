@@ -3,8 +3,9 @@ import { describe, test } from "vitest";
 import { Line3, Mesh, Quaternion, RawShaderMaterial, Vector3 } from "three";
 import { restLegLength, restSkeleton, type PlacedFixture } from "../layout/index.ts";
 import { atCounter, cooking } from "./flat-hands.ts";
+import { gripMesh } from "./flat-grip-test-support.ts";
 import { poseResident } from "./flat-rig.ts";
-import { clothesOf, skinned, Surface } from "./flat-sit-test-support.ts";
+import { skinned, Surface } from "./flat-sit-test-support.ts";
 import { Tools } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -32,13 +33,13 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
     character: tall ? "almagro/julian" : "almagro/mara", measures, rest, legs: restLegLength(rest), metre: metre / scale, time: 0, grip: "cook",
   } } as unknown as TrafficItem;
 
-  function sample(name: "knife" | "spoon" | "pan", t: number, tools: Tools) {
+  function sample(name: "knife" | "spoon" | "pan", t: number, tools: Tools, fittedHands = false) {
     const hands = cooking(t, tall), item = atCounter(actor, hob, hands);
     const list: Mesh[] = [];
     tools.show(list, hob, hands.tools);
     const mesh = list[hands.tools.findIndex(tool => tool.name === name)]!;
     const { axis, radius } = handle(mesh);
-    const data = new Int16Array(67 * 8), unit = scale * poseResident(data, item.character!, tall) / metre;
+    const data = new Int16Array(67 * 8), unit = scale * poseResident(data, { ...item.character!, fittedHands }, tall) / metre;
     const side = name === "pan" ? 1 : -1;
     const place = (bone: number, p: Vector3) => {
       const o = 8 * bone;
@@ -60,7 +61,7 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
     const e = tall ? point(8, .351, 1.191, -.01) : point(8, .324, 1.138, -.001);
     const w = distal(10, 0, 0, 0), forearm = tall ? distal(10, 132, -126, 187) : distal(10, 114, -125, 140);
     const palm = tall ? distal(10, 74, -61, 35) : distal(10, 46, -71, 43), degrees = 180 / Math.PI;
-    return { place, axis, radius, pads: pads.map(p => gap(p, 8)), thumb: gap(thumb, 10), palm: gap(palm, tall ? 14 : 10),
+    return { data, place, axis, radius, pads: pads.map(p => gap(p, 8)), thumb: gap(thumb, 10), palm: gap(palm, tall ? 14 : 10),
       opposition: radial(thumb).angleTo(radial(middle)) * degrees,
       bend: w.clone().sub(e).angleTo(forearm.sub(w)) * degrees,
       elbowRise: e.y - s.y,
@@ -85,10 +86,10 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
   });
 
   test.each([false, true])("the fingers wrap around each handle, clear of the jumper, phone=%s", async phone => {
-    const body = await clothesOf(tall, phone), material = new RawShaderMaterial(), tools = new Tools(material);
+    const skin = await gripMesh(tall, phone), material = new RawShaderMaterial(), tools = new Tools(material);
     try {
       for (const [name, t] of [["knife", 0], ["knife", .5], ["spoon", 12], ["pan", 12], ["pan", 19], ["spoon", 21], ["pan", 21]] as const) {
-        const { axis, radius, place } = sample(name, t, tools);
+        const { axis, radius, place, data } = sample(name, t, tools, true), body = skin(data);
         const { places, bones } = skinned(body, { point: place });
         const torso = new Surface(places, body.index, i => bones[i]! < 6);
         const p = new Vector3(), on = new Vector3(), base = name === "pan" ? 0 : 24;
@@ -103,7 +104,7 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
           axis.closestPointToPoint(p, true, on);
           const d = p.distanceTo(on) - radius;
           depth = Math.min(depth, d);
-          const part = [10, 14, 18, 22, 26, 29].indexOf(joint);
+          const part = [11, 14, 18, 22, 26, 29].indexOf(joint);
           if (part >= 0 && d < gap[part]!) {
             gap[part] = d;
             nearest[part]!.subVectors(p, on);
@@ -138,10 +139,10 @@ describe.each([true, false])("kitchen grips, tall=%s", tall => {
   });
 
   test.each([false, true])("four fingertips steady the carrot clear of the blade, phone=%s", async phone => {
-    const body = await clothesOf(tall, phone), material = new RawShaderMaterial(), tools = new Tools(material);
+    const skin = await gripMesh(tall, phone), material = new RawShaderMaterial(), tools = new Tools(material);
     try {
       for (const t of [0, 1 / 6, .5]) {
-        const { place } = sample("knife", t, tools), hands = cooking(t, tall);
+        const { place, data } = sample("knife", t, tools, true), body = skin(data), hands = cooking(t, tall);
         const list: Mesh[] = [];
         tools.show(list, hob, hands.tools);
         const board = list[hands.tools.findIndex(tool => tool.name === "board")]!;

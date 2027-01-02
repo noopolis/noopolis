@@ -168,7 +168,7 @@ test("every standing chore at 0.2s keeps true arms, elbows clear of furniture, a
         const knuckles = tall ? new Vector3(sign * .091, -.083, .058) : new Vector3(sign * .055, -.095, .071);
         // During a grasp the palm closes around an axis offset from the line of the knuckles.
         const palm = knuckles.multiplyScalar(.77), hold = hands.holds?.[side];
-        if (hold) {
+        if (hold?.name) {
           const { position, rotation } = gripFor(hold.name, tall).propFromWrist;
           const local = new Vector3(...position).negate().applyQuaternion(new Quaternion().fromArray(rotation).normalize().invert());
           palm.lerp(local, hold.weight);
