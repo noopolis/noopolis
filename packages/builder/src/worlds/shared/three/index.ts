@@ -72,6 +72,7 @@ export { Surface } from "./ground-shader.ts";
 export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
 export { paintWithBodyBudget } from "./body-build-budget.ts";
+export { prepareWaterNormalPixels } from "./water-normal-map.ts";
 export { prepareStreetTexture } from "./street-texture.ts";
 export { onPaintingAtlasLoaded, PaintingSurfaces } from "./painting-surfaces.ts";
 export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
