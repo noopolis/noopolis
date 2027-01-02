@@ -9,7 +9,7 @@ import type { FlatRoom } from "./flat-room.ts";
 import { notifyLibrary, onLibraryLoaded } from "./library/frame.ts";
 import { cardOf } from "./library/pictures-test-support.ts";
 
-const own = vi.hoisted(() => ({ bodies: [] as { file: string; mesh: Mesh; back: number }[], file: (() => true) as (name: string) => boolean, headDrawn: false }));
+const own = vi.hoisted(() => ({ bodies: [] as { file: string; mesh: Mesh; back: number }[], file: (() => true) as (name: string) => boolean, headsIn: false, headDrawn: false }));
 vi.mock("./flat-body.ts", () => ({ residentClothes: async () => undefined }));
 vi.mock("./library/index.ts", async (original) => ({ ...await original<object>(), loadResidentBody: async (file: string) => {
   const made = { file, mesh: new Mesh(new BufferGeometry(), new RawShaderMaterial()), back: 0 }; own.bodies.push(made);
@@ -20,7 +20,7 @@ vi.mock("./library/index.ts", async (original) => ({ ...await original<object>()
 vi.mock("./heads/index.ts", () => ({ RealHeads: class {
   get ready() { return own.headDrawn; }
   warmStep() { const work = !own.headDrawn; own.headDrawn = true; if (work) notifyLibrary(); return work; }
-  load() { own.headDrawn = false; notifyLibrary(); } failed() { return false; } emit() {} dispose() {}
+  load() { own.headsIn = true; own.headDrawn = false; notifyLibrary(); } failed() { return false; } emit() {} dispose() {}
 } }));
 
 const bed: PlacedBed = { id: "sleeper", at: [0, .31, .32], heading: 0, scale: .77, cover: { id: "sleeper", edge: 1, length: 1.81, width: 1.35, height: .31, offset: .32 } };
@@ -67,7 +67,7 @@ const paintsIn = async (page: { paints: number }, ms: number): Promise<number> =
 /** Loading the modules of the room and of the heads takes real time. */
 const comes = async (done: () => boolean): Promise<void> => { await vi.waitFor(() => { expect(done()).toBe(true); }, 5000); };
 
-beforeEach(() => { setRenderLook("detailed"); Object.assign(own, { bodies: [], file: () => true, headDrawn: false }); vi.useFakeTimers(); });
+beforeEach(() => { setRenderLook("detailed"); Object.assign(own, { bodies: [], file: () => true, headsIn: false, headDrawn: false }); vi.useFakeTimers(); });
 afterEach(async () => {
   for (const page of pages.splice(0)) page.close();
   await pass(0); clearRetryPause(); expect(own.bodies.map(({ back }) => back), "each body given back once").toEqual(own.bodies.map(() => 1));
@@ -83,7 +83,7 @@ it("opens where all is well, and rests", async () => {
 const things: readonly Thing[] = ["keepsake", "body", "fade"], faults: readonly Fault[] = ["compile throws", "drawing throws", "hangs"];
 describe.each(things)("a bad %s", (thing) => {
   it.each(faults)("lets the page rest and holds back nobody else: %s", async (fault) => {
-    const page = open(thing, fault); await comes(() => page.asked[thing].length > 0); await pass(40_000);
+    const page = open(thing, fault); await comes(() => page.asked[thing].length > 0 && own.headsIn); await pass(40_000);
     expect(page.cut, "no frame is cut off").toEqual([]); expect(page.room.ready).toBe(false); expect(page.room.resting).toBe(true);
     expect(await paintsIn(page, 120_000), "of 7500 frames").toBeLessThanOrEqual(24);
     expect(page.asked[thing].length, "tried less and less").toBeLessThanOrEqual(12); if (fault === "hangs") expect(page.late.length, "never more than two that hang").toBeLessThanOrEqual(2);
@@ -92,7 +92,7 @@ describe.each(things)("a bad %s", (thing) => {
     expect(own.headDrawn, "the heads").toBe(true); if (thing !== "fade") expect(page.drawn.fade, "the fade").toHaveLength(2);
   });
   it.each(faults)("opens the room by itself once it works: %s", async (fault) => {
-    const page = open(thing, fault, 1); await comes(() => page.asked[thing].length > 0); await pass(16_000);
+    const page = open(thing, fault, 1); await comes(() => page.asked[thing].length > 0 && own.headsIn); await pass(16_000);
     if (fault === "hangs" && thing !== "body") { expect(page.room.ready).toBe(false); page.late[0]!(); }
     await pass(8000); expect(page.cut).toEqual([]); expect(page.room.ready).toBe(true); expect(page.room.resting).toBe(false);
     await pass(1000); expect(await paintsIn(page, 30_000)).toBe(0);
@@ -103,6 +103,6 @@ it("asks again for one of the couple whose file did not come, and keeps the othe
   let refused = 2; own.file = (name) => name !== JUMPERS[0] || !refused || !refused--;
   const page = open(); await comes(() => own.bodies.length > 1); await pass(4000);
   expect(page.room.ready).toBe(false); expect(own.bodies, "one try each before the pause ends").toHaveLength(2);
-  await pass(14_000); expect(page.room.ready).toBe(true); expect(own.bodies.map(({ file }) => file).sort()).toEqual([JUMPERS[0], JUMPERS[0], JUMPERS[0], JUMPERS[1]]);
+  await comes(() => own.headsIn); await pass(14_000); expect(page.room.ready).toBe(true); expect(own.bodies.map(({ file }) => file).sort()).toEqual([JUMPERS[0], JUMPERS[0], JUMPERS[0], JUMPERS[1]]);
   await pass(1000); expect(await paintsIn(page, 30_000)).toBe(0);
 });
