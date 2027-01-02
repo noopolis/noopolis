@@ -7,7 +7,7 @@ import type { RoadChange } from "@noopolis/model";
 import { inputForPass, shiftStep } from "./live-passes.ts";
 import { recordedTick } from "./live-recorded-tick.ts";
 import { DeflateSpool, writeZip, type ZipEntry } from "./run-zip.ts";
-import type { AppliedActs, LiveSession, RecordFileParts, RecordSink, RunFileText, SessionInput } from "./live-types.ts";
+import type { AppliedActs, BrowserWorld, LiveSession, RecordFileParts, RecordSink, RunFileText, SessionInput, SimfileEngine } from "./live-types.ts";
 
 /** What the page asks the record worker for: the session as played so far, the acts minds applied and their files. */
 export interface RecordRequest {
@@ -34,6 +34,14 @@ export function jsonArraySpool(): { push(item: unknown): void; parts(): ZipEntry
     push(item) { spool.write((count++ ? ",\n" : "[\n") + JSON.stringify(item, null, 2).replace(/^/gm, "  ")); },
     parts: () => (count ? [spool, "\n]\n"] : ["[]\n"]),
   };
+}
+
+/** The pedestrian build returns text chunks at the end of a pass. Keep
+ * those pieces separate. City runs can spool the record as they step. */
+export function worldRecord(world: BrowserWorld, options: { sourcePath: string; engine?: SimfileEngine }): RecordFileParts[] {
+  if (world.recordParts) return world.recordParts(options);
+  if (world.record) return world.record(options).map(({ path, chunks }) => ({ path, parts: chunks }));
+  throw Error("This engine does not provide a world record.");
 }
 
 /** The run record under `world/`, and under `world-input/` the Simfile, its files and the acts it was given. */

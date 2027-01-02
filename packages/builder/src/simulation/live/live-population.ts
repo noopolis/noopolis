@@ -1,7 +1,7 @@
 // Compiles a project's population rules into Simfile 0.2 cohorts, policies, access sets and route planner
 // instruments, and binds each used place's `at` node on the pedestrian navigation graph.
 import {
-  CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePopulationGroups, resolvePlaceAffordances, worldUnitsPerMeter,
+  CITY_UNIT, compilePopulation, isHousehold, ownChoice, projectPopulation, resolvePopulationGroups, resolvePlaceAffordances, worldUnitsPerMeter,
   type AnchorSpec, type PopulationPlace, type Society,
 } from "@noopolis/model";
 import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
@@ -72,12 +72,13 @@ function bindPlaceWalkNodes(
   usedPlaces: readonly string[],
   bakedById: ReadonlyMap<string, BakedPopulationPlace>,
   avoidObservers: readonly (readonly [number, number])[],
+  legacy: boolean,
 ): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
   if (!nodes?.length || !links?.length || !streets) return;
-  const component = walkReach(nodes, links, ferryPiers(world.services));
+  const component = walkReach(nodes, links, ferryPiers(world.services), { indoors: legacy });
   if (!component.length) return;
   const used = new Set<number>();
   for (const place of Object.values(world.places ?? {})) {
@@ -351,7 +352,7 @@ export function installPopulationCohorts(
     ...boards.map((board) => `map-portal-${board.origin.portal}`),
     ...transitEndpointPlaces(world),
   ])].sort();
-  bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById, observers);
+  bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById, observers, legacyOpening || !ownChoice(project));
 
   world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
   if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };

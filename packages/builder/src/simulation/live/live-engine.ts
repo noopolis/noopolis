@@ -2,44 +2,46 @@ import { gunzipSync, strFromU8 } from "fflate";
 import { enginePayload, loadEnginePayload, type EnginePayload } from "#engine-payload";
 import { importSource } from "./module-script.ts";
 import { RIDE_EVENTS } from "./live-stop-flows.ts";
-import type { SessionInput } from "./live-types.ts";
+import type { SessionInput, SessionSettings } from "./live-types.ts";
 
-// In Node the payload is here at once. In the browser it is a lazy chunk: loadEngine() fetches it, and the
-// license and versions below fill in then (live bindings), before anything that needs them runs.
-const payload = (): EnginePayload => {
-  const loaded = enginePayload();
+type Selection = Pick<SessionSettings, "steeredWalking">;
+const sources = new WeakMap<EnginePayload, string>();
+function payload(settings?: Selection): EnginePayload {
+  const loaded = enginePayload(settings?.steeredWalking);
   if (!loaded) throw Error("The simulation engines have not loaded yet.");
   return loaded;
-};
-let source: string | undefined;
-export function engineSource(): string {
-  source ??= strFromU8(gunzipSync(Uint8Array.from(atob(payload().gzip), (char) => char.charCodeAt(0))));
-  return source;
 }
-export let engineLicense: string = "";
-export let engineVersions: { sha256: string; workerSha256: string; packages: EnginePayload["provenance"] } = { sha256: "", workerSha256: "", packages: [] };
-function accept(loaded: EnginePayload): void {
-  engineLicense = loaded.licenses;
-  engineVersions = { sha256: loaded.sha256, workerSha256: loaded.workerSha256, packages: loaded.provenance };
+
+function decode(loaded: EnginePayload): string {
+  const cached = sources.get(loaded);
+  if (cached !== undefined) return cached;
+  const code = strFromU8(gunzipSync(Uint8Array.from(atob(loaded.gzip), (char) => char.charCodeAt(0))));
+  sources.set(loaded, code);
+  return code;
 }
-const now = enginePayload();
-if (now) accept(now);
-// Resolves once the engines are here; every function in this file then works synchronously.
-export async function loadEngine(): Promise<void> {
-  accept(await loadEnginePayload());
-  source ??= await unpacked(payload().gzip);
+export const engineSource = (settings?: Selection): string => decode(payload(settings));
+export const engineModule = (settings?: Selection): string => engineSource(settings) + payload(settings).moduleFooter;
+/** Export the same module as the worker for this session, including its own build identity and licenses. */
+export function engineFiles(settings?: Selection) {
+  const { licenses, sha256, workerSha256, provenance } = payload(settings);
+  return { module: engineModule(settings), licenses, versions: { sha256, workerSha256, packages: provenance } };
 }
-// The engine source from its gzip in base64, decoded and unpacked by the platform's own streams where it has them,
-// so a page opening a session never spends a long task on it (about 50 ms in script), else in script.
-async function unpacked(base64: string): Promise<string> {
-  if (typeof DecompressionStream === "undefined" || typeof fetch === "undefined") return engineSource();
-  const packed = await fetch("data:application/gzip;base64," + base64);
-  if (!packed.body) return engineSource();
-  return new Response(packed.body.pipeThrough(new DecompressionStream("gzip"))).text();
+
+/** Node has both packages immediately. Browser sessions load and unpack only the package they need. */
+export async function loadEngine(settings?: Selection): Promise<void> {
+  const loaded = await loadEnginePayload(settings?.steeredWalking);
+  if (sources.has(loaded)) return;
+  if (typeof DecompressionStream !== "undefined" && typeof fetch !== "undefined") {
+    const packed = await fetch("data:application/gzip;base64," + loaded.gzip);
+    if (packed.body) {
+      sources.set(loaded, await new Response(packed.body.pipeThrough(new DecompressionStream("gzip"))).text());
+      return;
+    }
+  }
+  decode(loaded);
 }
-export const engineModule = (): string => engineSource() + payload().moduleFooter;
 /** The loaded engine as a module of its own, on this page or worker (a page opened from a file included). */
-export const importEngine = async <T>(): Promise<T> => await importSource(engineModule()) as T;
+export const importEngine = async <T>(settings?: Selection): Promise<T> => await importSource(engineModule(settings)) as T;
 
 const SEEK_WORKER_SHIM = `\n;(() => {
   if (self.__noopolisSeek === "v2") return;
@@ -156,11 +158,19 @@ export const RECORD_WORKER_SHIM = `\n;(() => {
 })();\n`;
 
 /** The world worker's whole script: the engine, then its seek and recording shims. */
-export const worldWorkerSource = (): string => engineSource() + SEEK_WORKER_SHIM + RECORD_WORKER_SHIM;
-export function openWorldWorker(): Worker {
-  const url = URL.createObjectURL(new Blob([worldWorkerSource()], { type: "text/javascript" }));
-  try { return new Worker(url, { name: "Noopolis world" }); }
-  finally { URL.revokeObjectURL(url); }
+export const worldWorkerSource = (settings?: Selection): string => engineSource(settings) + SEEK_WORKER_SHIM + RECORD_WORKER_SHIM;
+const walking = new WeakSet<Worker>();
+/** A prewarmed worker already reads one build. A session of the other build gets a worker of its own. */
+export function openWorldWorker(settings?: Selection, warm?: Worker | null): Worker {
+  const steered = !!settings?.steeredWalking;
+  if (warm && walking.has(warm) === steered) return warm;
+  warm?.terminate();
+  const url = URL.createObjectURL(new Blob([worldWorkerSource(settings)], { type: "text/javascript" }));
+  try {
+    const worker = new Worker(url, { name: "Noopolis world" });
+    if (steered) walking.add(worker);
+    return worker;
+  } finally { URL.revokeObjectURL(url); }
 }
 
 interface WorkerReply { type?: string; message?: string; frame?: unknown }
@@ -168,10 +178,10 @@ interface WorkerReply { type?: string; message?: string; frame?: unknown }
 export const CHECK_WORLD_TIMEOUT_MS = 60_000;
 
 export async function checkWorldInput(input: SessionInput, signal?: AbortSignal, timeoutMs = CHECK_WORLD_TIMEOUT_MS): Promise<void> {
-  await loadEngine();
+  await loadEngine(input.settings);
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
-    const worker = openWorldWorker();
+    const worker = openWorldWorker(input.settings);
     const abort = () => finish(signal?.reason);
     const timer = setTimeout(() => finish(new Error("The session took too long to open.")), timeoutMs);
     function finish(error?: unknown) {

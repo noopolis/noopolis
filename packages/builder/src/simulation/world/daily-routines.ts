@@ -15,8 +15,9 @@ interface Plan extends Destination { mode: string; extraMode?: string | undefine
 function destinations(project: Society, people: Person[]): Destination[] {
   const world = nativeWorld(project);
   if (world?.places || world?.presence || world?.routes) return [];
-  // A stationary body stays at its post, so it gets no daily trips.
-  const missing = people.filter(person => !person.trips?.length && !isStationary(person));
+  // A stationary body or contagion responder stays at its post until dispatched, so it gets no default daily trips.
+  const responders = new Set(project.contagion?.responders ?? []);
+  const missing = people.filter(person => !person.trips?.length && !isStationary(person) && !responders.has(person.id));
   if (!missing.length || sceneKind(project) === "hierarchy") return [];
   const groups = new Map(project.teams.map(g => [g.id, g]));
   const byPerson = new Map(project.people.map(p => [p.id, p]));

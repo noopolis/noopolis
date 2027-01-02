@@ -1,9 +1,10 @@
 // The live feature's public surface. Other folders import only this file.
+export { default as morningWorldCode } from "./morning-world.json" with { type:"json" };
 export * from "./mind-clock.ts";
 export * from "./mind-provenance.ts";
 export * from "./mind-run-config.ts";
 export * from "./mind-worker.ts";
-export { isBodyAct, type BodyAct } from "./live-acts.ts";
+export { isBodyAct, travelReceipts, type TravelReceipt, type BodyAct } from "./live-acts.ts";
 export * from "./live-atmosphere.ts";
 export * from "./live-design.ts";
 export * from "./live-engine.ts";
@@ -29,6 +30,7 @@ export { readRecordingLine, recordingLine, scannedTick, type RecordedTick, type 
 export { boardingLines, type BoardingLines } from "./live-steered.ts";
 export { afterCivicEdit, civicDay, onCivicDay } from "./live-civic.ts";
 export { sessionDisk, savedRunValue, putRunValue, forgetRun } from "./session-disk.ts";
+export { livedStore, type LivedStore } from "./session-lived.ts";
 export { readHoldings, saveHoldings, noteHolding, type SavedHoldings, type SavedVisit } from "./session-holdings.ts";
 export { continuationEdits, type ContinuationEdit } from "./session-continuation.ts";
 
@@ -44,3 +46,4 @@ export { layoutDoor, momentDigest, PASS_RADIUS, traceArm, type ArmReading } from
 export { passersBy, type ArmPassing, type ArmPassingRecord } from "./branch-passing.ts";
 export { clipSales, compareSales, liveMoneyOf, serviceAt, type LiveMoney, type ArmSales, type ArmTill, type ArmVisit, type ArmWage, type ServiceTally, type SalesComparison, type SalesTally } from "./branch-sales.ts";
 export type { ArmSummary, BranchComparison, FirstDifference } from "./branch-compare.ts";
+export * from "./live-encounters.ts";

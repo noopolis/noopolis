@@ -4,6 +4,7 @@
 import { tripSites, worldUnitsPerMeter, type Society } from "@noopolis/model";
 import type { LiveWorld } from "./live-routines.ts";
 import { orderedTrips } from "./live-goals.ts";
+import type { SessionSettings } from "./live-types.ts";
 
 const STEERED_ACCESS = "mind-steered";
 
@@ -65,29 +66,44 @@ function installStopRoutes(project: Society, world: LiveWorld): void {
   }
 }
 
+/** A line that boards at a place, and where it leads from there: each place it reaches, with the stop to wait at and
+ *  the ticks from door to door, without the wait. */
+export interface BoardingLine { line: string; name: string; to: Record<string, { stop: string; ticks: number }> }
 /** What a mind run shows of the city's lines: the lines a rider boards at each place, and every stop's name. */
-export interface BoardingLines { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
+export interface BoardingLines { lines: Record<string, BoardingLine[]>; stops: Record<string, Record<string, string>> }
 
-interface RideRoute { from?: string; to?: string; direction?: string; ride?: { line?: string; blocked?: boolean } }
+interface RideRoute { from?: string; to?: string; direction?: string; travel_ticks?: number;
+  ride?: { line?: string; board?: string; alight?: string; access_ticks?: number; exit_ticks?: number; blocked?: boolean } }
 
-/** "bus-line/skin-metropolis" reads "Bus line". */
-const lineName = (line: string): string => (line.split("/")[0] ?? line).replace(/-/g, " ").replace(/^\w/, (first) => first.toUpperCase());
+const capital = (text: string): string => text.replace(/^\w/, (first) => first.toUpperCase());
 
-/** The compiled world's ride routes, as the lines that board at each place (both ends of a two-way route). */
-export function boardingLines(input: { worldFiles?: Record<string, string> | undefined; transitStops?: Record<string, Record<string, string>> | undefined }): BoardingLines {
-  const text = Object.entries(input.worldFiles ?? {}).find(([name]) => name.endsWith("/routes.json"))?.[1];
+/** The compiled world's ride routes, as the lines that board at each place of the run (both ends of a two-way route).
+ *  A real line goes by its public name ("Tram M1"), and "bus-line/skin-metropolis" reads "Bus line". */
+export function boardingLines({ settings, worldFiles, transitStops }: {
+  settings?: Pick<SessionSettings, "transitLines" | "transitHubs"> | undefined;
+  worldFiles?: Record<string, string> | undefined; transitStops?: Record<string, Record<string, string>> | undefined;
+}): BoardingLines {
+  const text = Object.entries(worldFiles ?? {}).find(([name]) => name.endsWith("/routes.json"))?.[1];
   const parsed = text ? JSON.parse(text) as { routes?: Record<string, RideRoute> } & Record<string, RideRoute> : {};
   const lines: BoardingLines["lines"] = {};
-  const add = (place: string | undefined, line: string): void => {
-    if (!place) return;
-    const list = (lines[place] ??= []);
-    if (!list.some((entry) => entry.line === line)) list.push({ line, name: lineName(line) });
+  const nameOf = (line: string): string => {
+    const real = settings?.transitLines?.[line];
+    return real ? capital(real.mode) + " " + real.ref : capital((line.split("/")[0] ?? line).replace(/-/g, " "));
+  };
+  const add = (from: string | undefined, to: string | undefined, line: string, stop: string | undefined, ticks: number): void => {
+    // A station is a place of the map, where nobody lives or works.
+    if (!from || !to || !stop || settings?.transitHubs?.[from]) return;
+    const list = (lines[from] ??= []);
+    let entry = list.find((known) => known.line === line);
+    if (!entry) list.push(entry = { line, name: nameOf(line), to: {} });
+    if (ticks < (entry.to[to]?.ticks ?? Infinity)) entry.to[to] = { stop, ticks };
   };
   for (const route of Object.values(parsed.routes ?? parsed)) {
     const line = route.ride?.blocked ? undefined : route.ride?.line;
     if (!line) continue;
-    add(route.from, line);
-    if (route.direction === "bidirectional") add(route.to, line);
+    const ticks = (route.ride?.access_ticks ?? 0) + (route.travel_ticks ?? 0) + (route.ride?.exit_ticks ?? 0);
+    add(route.from, route.to, line, route.ride?.board, ticks);
+    if (route.direction === "bidirectional") add(route.to, route.from, line, route.ride?.alight, ticks);
   }
-  return { lines, stops: input.transitStops ?? {} };
+  return { lines, stops: transitStops ?? {} };
 }
