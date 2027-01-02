@@ -2,6 +2,8 @@
 // of shot, kept clear of walls and inside the room the body is in. No clock, no DOM: the view damps and glides between
 // the poses this returns (view/street-camera-modes.ts).
 
+import { robotPillowOffset } from "../../../shared/layout/index.ts";
+
 export type Vec3 = readonly [number, number, number];
 /** The eye in the sky is the axis camera of today; the others put a real eye in the street. A placed shot stands
  *  still on a platform or at a stop and watches what happens there. */
@@ -17,6 +19,7 @@ export interface ShotPose { eye: Vec3; look: Vec3; fov: number }
 export interface ShotSubject {
   at: Vec3;
   heading: number;
+  homePosture?: string;
   height: number;
   length?: number | undefined;
   /** Someone the body talks with: a close-up frames both from the side their faces turn to. */
@@ -32,7 +35,11 @@ export interface ShotSubject {
 export interface ShotOffset { yaw: number; tilt: number; zoom: number }
 /** Where an eye may stand: false inside a wall, a roof or a body, or outside the room the subject is in; and whether a
  *  line of sight runs into furniture (a counter, a shelter) on its way. */
-export interface ShotWorld { open(x: number, y: number, z: number): boolean; blocks?(from: Vec3, to: Vec3): boolean }
+export interface ShotWorld {
+  open(x: number, y: number, z: number): boolean;
+  separates?(from: Vec3, to: Vec3): boolean;
+  blocks?(from: Vec3, to: Vec3): boolean;
+}
 
 export const NO_OFFSET: ShotOffset = { yaw: 0, tilt: 0, zoom: 1 };
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -61,6 +68,19 @@ function framing(mode: ShotMode, s: ShotSubject, way = 1): ShotPose & { pivot: V
     const along = quarterTurn(across, way > 0 ? 1 : 3), middle = mix(walk, ride, .5), edge = add(walk, across, Math.min(.4 * gap, .45 * h));
     return { eye: add(add(edge, along, 6.5 * h), up(1.45 * h)), look: add(add(middle, along, -1.5 * h), up(.7 * h)), fov: 62, pivot: middle,
       sees: [add(walk, up(.8 * h)), add(ride, up(.6 * h))] };
+  }
+  if (s.homePosture && (mode === "closeup" || mode === "street")) {
+    // At home the feet can be a seat or a pillow. Frame the selected resident, even
+    // when the nearest neighbour is on the other side of a partition.
+    const sleep = s.homePosture === "sleeping", sit = s.homePosture === "seated", street = mode === "street";
+    // The sleeping anchor is at the hips. Aim along the berth at the pillow.
+    const head = sleep ? add(s.at, fwd, robotPillowOffset * h) : s.at;
+    const face = add(head, up(h * (sleep ? .22 : sit ? .68 : 1.07)));
+    const hands = add(add(s.at, up(h * (sleep ? .14 : sit ? .38 : .68))), fwd, h * (sleep ? -.12 : .24));
+    const look = mix(face, hands, sleep ? .32 : .55);
+    const eye = add(add(add(s.at, fwd, h * (sleep ? .14 : street ? 2.45 : 1.75)), side, h * (sleep ? -1.18 : .8)),
+      up(h * (sleep ? 1.22 : street ? 1.07 : 1.35)));
+    return { eye, look, pivot: look, fov: street ? 58 : 48, sees: [face, add(hands, side, .19 * h), add(hands, side, -.19 * h)] };
   }
   if (mode === "closeup" && !vehicle) {
     if (s.partner) {
@@ -108,9 +128,11 @@ function raised(eye: Vec3, { at, ceiling }: ShotSubject): Vec3 {
 /** Whether the eye stands in the open and sees the pivot without a wall between them, and each of `sees` (a face, the
  *  waiting edge) without furniture in the way. */
 export function clearView(world: ShotWorld, eye: Vec3, pivot: Vec3, margin: number, sees: readonly Vec3[] = []): boolean {
+  if (world.separates && (world.separates(eye, pivot) || sees.some(point => world.separates!(eye, point)))) return false;
   if (!world.open(eye[0], eye[1], eye[2])) return false;
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
-    if (!world.open(eye[0] + dx * margin, eye[1], eye[2] + dz * margin)) return false;
+    if (!world.open(eye[0] + dx * margin, eye[1], eye[2] + dz * margin) ||
+      world.separates?.(eye, [eye[0] + dx * margin, eye[1], eye[2] + dz * margin])) return false;
   const span = Math.hypot(eye[0] - pivot[0], eye[1] - pivot[1], eye[2] - pivot[2]), steps = Math.ceil(span / .4);
   // The last stretch next to the subject is the subject itself (a seat, a table, a vehicle's own body).
   for (let i = 1; i < steps; i++) {
@@ -164,7 +186,11 @@ export function shotPose(mode: ShotMode, subject: ShotSubject, world: ShotWorld,
   const placed = (turn: number, reach: number, level: boolean): ShotPose => {
     const eye = reached(turned(base.eye, base.pivot, offset.yaw + turn), base.pivot, reach / zoom, offset.tilt);
     // The look turns with the eye, so a turned shot still has its subject where the shot puts it.
-    return { eye: level ? eye : raised(eye, subject), look: turned(base.look, base.pivot, offset.yaw + turn), fov: base.fov };
+    let placedEye = level ? eye : raised(eye, subject);
+    // Stay below the shades suspended from the furnished ceiling.
+    if (subject.homePosture && subject.ceiling !== undefined)
+      placedEye = [eye[0], Math.min(placedEye[1], subject.ceiling - .46 * subject.height), eye[2]];
+    return { eye: placedEye, look: turned(base.look, base.pivot, offset.yaw + turn), fov: base.fov };
   };
   const clear = (pose: ShotPose): boolean => clearView(world, pose.eye, base.pivot, margin, base.sees);
   if (prefer) {
@@ -178,7 +204,13 @@ export function shotPose(mode: ShotMode, subject: ShotSubject, world: ShotWorld,
     if (clear(pose)) return { ...pose, turn, reach, ...(level && { level }) };
   }
   // Furniture hides them from every side: the nearest eye clear of walls, as before.
-  if (world.blocks) return shotPose(mode, subject, { open: world.open }, offset, prefer);
+  if (world.blocks) return shotPose(mode, subject, { open: world.open, ...(world.separates && { separates: world.separates }) }, offset, prefer);
+  // In a doorway the approximated hands can straddle the wall. Keep the eye on the face side.
+  if (subject.homePosture && base.sees?.[0]) {
+    const face = base.sees[0];
+    const above = Math.min((subject.ceiling ?? Infinity) - .46 * subject.height, face[1] + .85 * subject.height);
+    return { eye: [face[0], above, face[2]], look: face, fov: base.fov, turn: 0, reach: 0 };
+  }
   // Boxed in all round (a narrow alley, a tiny room): look down on the subject from just above it, under any ceiling.
   const lifted = add(base.pivot, [0, subject.height * 1.6, 0]);
   return { eye: raised(add(lifted, flat(Math.sin(subject.heading), Math.cos(subject.heading)), -.3 * subject.height), subject), look: base.pivot,
@@ -212,7 +244,7 @@ export function dampPose(from: ShotPose, to: ShotPose, dt: number, tau: number):
  *  shot's own eye to. */
 export function shotSees(mode: ShotMode, subject: ShotSubject, world: ShotWorld): (eye: Vec3) => boolean {
   const base = framing(mode, subject, mode === "platform" ? openSide(subject, world) : 1), margin = Math.max(.12, subject.height * .22);
-  return eye => clearView(world, eye, base.pivot, margin);
+  return eye => clearView(world, eye, base.pivot, margin, subject.homePosture ? base.sees : undefined);
 }
 
 /** The drawn eye's next pose about its subject (poses relative to the subject at `at`): damped toward the shot's own,

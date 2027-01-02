@@ -11,7 +11,7 @@ export interface FloorVisit { overview?: boolean | null | undefined }
 export interface FloorNavigation<V extends FloorVisit = FloorVisit> {
   sync(id: string, level: number, total: number, visible?: boolean, showAll?: boolean, names?: readonly string[]): void;
   request(level: number, visit?: V): boolean;
-  landings(camera: SceneCamera, stairs: readonly (FloorStairs | null | undefined)[], occupied: Occupied[]): void;
+  landings(camera: SceneCamera, stairs: readonly (FloorStairs | null | undefined)[], occupied: Occupied[], edge?: boolean): void;
   open(id: unknown): boolean;
   readonly position: number;
   readonly progress: number;
@@ -191,7 +191,7 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
     },
     { signal },
   );
-  function landings(camera: SceneCamera, stairs: readonly (FloorStairs | null | undefined)[], occupied: Occupied[]): void {
+  function landings(camera: SceneCamera, stairs: readonly (FloorStairs | null | undefined)[], occupied: Occupied[], edge = false): void {
     const visible = enabled ? stairs.filter((stair): stair is FloorStairs => !!stair) : [];
     for (let i = 0; i < visible.length; i++) {
       const stair = visible[i];
@@ -216,6 +216,11 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
       if (picker) syncLandingSelect(picker);
       if (marker.firstElementChild instanceof HTMLElement) marker.firstElementChild.hidden = stair.index <= 0;
       if (marker.lastElementChild instanceof HTMLElement) marker.lastElementChild.hidden = stair.index >= count - 1;
+      if (edge) {
+        marker.style.setProperty("--stem-length", "0px");
+        placeLabel(marker, { x: 0, y: 0 }, camera, occupied, { edge: true, anchor: 0 });
+        continue;
+      }
       const raw = camera.project(stair.at);
       // When zoomed in closely inside a multi-floor interior, keep the building's floor control reachable near the
       // visible edge of the building (clear of the top toolbar and bottom playback bar) instead of hiding it off-screen.

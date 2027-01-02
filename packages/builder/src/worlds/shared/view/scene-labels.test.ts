@@ -31,3 +31,18 @@ it("a name whose spot is taken rises straight up, still centred, and never steps
   expect(x + 30).toBe(302);
   expect(y).toBeLessThan(at(first)[1]);
 });
+
+it("the indoor floor picker reserves an edge away from the toolbar, names and playback bar", () => {
+  for (const [w, h] of [[360, 676], [1440, 844]] as const) {
+    const picker = tag(160, 40), name = tag(58, 20);
+    const occupied = [{ x: 0, y: 0, w, h: 60 }, { x: 0, y: h - 96, w, h: 96 }];
+    placeLabel(picker, { x: 0, y: 0 }, { w, h }, occupied, { edge: true, anchor: 0 });
+    const [x, y] = at(picker);
+    expect(picker.hidden).toBe(false);
+    expect(x).toBe(w - 170);
+    expect(y).toBeGreaterThan(60);
+    expect(y + 40).toBeLessThan(h / 3);
+    placeLabel(name, { x: x + 80, y: y + 32 }, { w, h }, occupied, { person: true });
+    expect(name.hidden || at(name)[1] + 20 <= y).toBe(true);
+  }
+});

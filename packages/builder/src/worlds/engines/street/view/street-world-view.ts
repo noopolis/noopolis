@@ -40,8 +40,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
-  const furniture = streetFurniture(skin, art);
-  const ready = layoutReady || furniture ? Promise.all([layoutReady, furniture]) : undefined;
+  const furniture = streetFurniture(skin, art), ready = layoutReady || furniture ? Promise.all([layoutReady, furniture]) : undefined;
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   const { city, navigation, playback, painter, cut, visits, framePeople, roofs, releaseCity } =
     yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui, ready);
@@ -68,7 +67,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const live = streetPlaybackView(canvas, city, project, playback, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); if (!director?.steering) director?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
-    start: mark => shots.low || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
+    start: mark => shots.low || (!director?.steering && shots.startHome()) || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const shots = streetCameraModes({ pane, ui, city, people: project.people.map(p => p.id), building: id => buildings.get(id) ?? visits.get(id), follow,
     camera: () => camera, floor: () => overlay?.inside, interrupt: () => { halt(); flight.cancel(); tip.hide(); },
     trackingPose, agentPose, vehicles: () => live.vehicles(), drawnVehicles: () => live.drawnVehicles(), draw, chosen: () => director?.viewerShot(), touring: () => !!director?.active, signal });
@@ -158,6 +157,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     } else Object.assign(ui, { cityTourSeen: true, cityTourAsked: false }); // The intro is a town's first view only: a world that opened on a place has had its own.
   }
   function visitUnit(building: StreetBuilding, index: number): void {
+    if (follow.active && camera && floors.indoors(camera)) {
+      follow.dismissInterior(); shots.shot("sky", true); go(building.id, null, building, false, index); return;
+    }
     if (building !== target) return;
     const unit = building.use === "apartments" ? building.unitSites.find(unit => unit.floor === index) : site;
     if (!unit || (site === unit && (!room || room.floor === index))) return;
@@ -173,9 +175,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     inspect(member && ui.selected ? ui.selected : unit.id, false, !!ui.inspectorOpen, true);
   }
   function floorIndex(building: StreetBuilding | null | undefined = target): number {
-    return building && ui.cityFloorPlace === building.id
-      ? Math.max(0, Math.min(ui.cityFloor || 0, building.plan.floors.length - 1))
-      : 0;
+    return building && ui.cityFloorPlace === building.id ? Math.max(0, Math.min(ui.cityFloor || 0, building.plan.floors.length - 1)) : 0;
   }
   function makeCamera(state: StreetUi, bounds: Bounds4, height: number, anchor: Point | null | undefined = state.cityAnchor): SceneCamera {
     const w = space.clientWidth, h = space.clientHeight;
@@ -223,8 +223,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (pane.dataset["openPlace"] !== openPlace) pane.dataset["openPlace"] = openPlace;
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
     live.draw(view, overlay ?? undefined, (reserved, vitalsOnly) => {
-      const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)], vitalsOnly);
-      if (!vitalsOnly) floors.landings(view, [overlay?.stairs], occupied);
+      const edge = !vitalsOnly && floors.indoors(view), hud = vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)];
+      if (edge) floors.landings(view, [overlay?.stairs], hud, true);
+      const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, hud, vitalsOnly);
+      if (!vitalsOnly && !edge) floors.landings(view, [overlay?.stairs], occupied);
     }, !!target || !!landmark || follow.active || shots.firstPerson, activeFocus, occluders.spans, agentPt ? sections : undefined);
     if (moving) live.moveCamera();
     const zoom = zoomReadout(view.w * CITY_UNIT / view.scale, view.scale / worldFit);
@@ -243,11 +245,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (!camera || (!building && !destination && !area && id !== project.id)) return false;
     const next = building || destination?.building;
     const from = camera;
-    const before = space.getBoundingClientRect();
-    const focusOnMap = space.contains(document.activeElement);
-    flight.cancel();
-    tip.hide();
-    ui.cityPlan = false;
+    const before = space.getBoundingClientRect(), focusOnMap = space.contains(document.activeElement);
+    flight.cancel(); tip.hide(); ui.cityPlan = false;
     planToggle.setAttribute("aria-pressed", "false");
     tools.hidden = false;
     syncTools();
