@@ -5,7 +5,7 @@ interface Point { x: number; y: number }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x);
 const turn = (delta: number) => Math.atan2(Math.sin(delta), Math.cos(delta));
-const slop = 4;
+const slop = 4, pinchThreshold = .1;
 const doubleTapMs = 280;
 
 function pair(a: Point, b: Point) {
@@ -139,8 +139,10 @@ export function bindOrbitTouch(space: HTMLElement, u: OrbitUi, actions: OrbitAct
         // Ignore small span changes as the two pointer samples arrive separately.
         // Once the fingers also pinch, zoom only by their screen distance.
         if (!turningZoom) {
-          turningZoom = !!start.span && !!now.span && Math.abs(Math.log2(now.span / start.span)) >= .1;
-          span = turningZoom ? start.span : now.span;
+          const change = start.span && now.span ? Math.log2(now.span / start.span) : 0;
+          turningZoom = Math.abs(change) >= pinchThreshold;
+          // Count only the distance beyond the threshold, in either direction.
+          span = turningZoom ? start.span * 2 ** (Math.sign(change) * pinchThreshold) : now.span;
         }
       }
       // Translate first, then scale about the translated point. Both updates precede the draw.
