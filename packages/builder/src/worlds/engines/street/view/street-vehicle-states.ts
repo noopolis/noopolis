@@ -23,3 +23,14 @@ export function* vehicleStates(traffic: readonly (TrafficInstance | TrafficPose)
     yield state;
   }
 }
+
+// A train's cars and doors draw separately, but describe one live vehicle to the inspector and captures.
+export function trafficEntities(traffic: TrafficInstance[]): readonly (TrafficPose | TrafficInstance)[] {
+  if (!traffic.some(item => item.consist)) return traffic;
+  const seen = new Set<TrafficPose>(), entities: (TrafficPose | TrafficInstance)[] = [];
+  for (const item of traffic) {
+    if (!item.consist) entities.push(item);
+    else if (!seen.has(item.consist)) { seen.add(item.consist); entities.push(item.consist); }
+  }
+  return entities;
+}

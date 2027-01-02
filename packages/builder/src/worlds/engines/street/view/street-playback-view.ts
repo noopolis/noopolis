@@ -31,7 +31,9 @@ import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../
 import { bodyCrowns, cardReturned, cityStands, onLibraryLoaded, onPaintingAtlasLoaded, onTreeAssetLoaded, paintWithBodyBudget, streetPixelRatio, zoomDetail } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { redrawWhenRestored, StreetRepaint } from "./street-repaint.ts";
-import { vehicleStates } from "./street-vehicle-states.ts";
+import { idleSquares } from "./street-square-preparation.ts";
+import { trafficStage } from "./street-traffic-stage.ts";
+import { trafficEntities, vehicleStates } from "./street-vehicle-states.ts";
 import { streetActivity } from "./street-activity.ts";
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -81,16 +83,6 @@ export interface StreetPlayback {
 }
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
-// A train's cars and doors draw separately, but describe one live vehicle to the inspector and captures.
-function trafficEntities(traffic: TrafficInstance[]): readonly (TrafficPose | TrafficInstance)[] {
-  if (!traffic.some(item => item.consist)) return traffic;
-  const seen = new Set<TrafficPose>(), entities: (TrafficPose | TrafficInstance)[] = [];
-  for (const item of traffic) {
-    if (!item.consist) entities.push(item);
-    else if (!seen.has(item.consist)) { seen.add(item.consist); entities.push(item.consist); }
-  }
-  return entities;
-}
 // A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
@@ -134,7 +126,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let cameraDirty = false, hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement, hoverAbort = new AbortController();
   const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
-  let stationStands = false;
+  const stage = trafficStage(live, queue, hoverAbort.signal), squares = idleSquares(space, hoverAbort.signal, live.prepareSquares);
+  let stationStands = false, labelsPending = false;
   const move = touchView(space, hoverAbort.signal, painter, () => queue(true), function* (view) {
     const drawn = yield* live.trafficSteps(2, undefined, view, ui.selected, stationStands, queue);
     yield;
@@ -190,7 +183,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     paintWithBodyBudget(() => paintScene(changedCamera), queue);
   }
   function paintScene(changedCamera: boolean): void {
-    if (!camera || move(city.mapCity && !cut ? camera : undefined, live.frame?.renderTick)) return;
+    if (!camera) return;
+    if (move(city.mapCity && !cut ? camera : undefined, live.frame?.renderTick)) { stage.cancel(); return; }
     city.refresh?.();
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
@@ -198,7 +192,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const landmarkModels = zoomDetail(canvas, camera) < 2 ? [] : [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stoneGlbDraws(cityMap, camera, cut?.id === undefined ? undefined : city.places.get(cut.id)?.building ?? city.buildings.get(cut.id)), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
     const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
-    const drawn = live.traffic(cut, camera, ui.selected, stationStands = hbfGlbReady, queue);
+    const slice = !!city.mapCity && !!live.frame && !ui.cityTourPlaying;
+    const drawn = stage.draw(slice, cut, camera, ui.selected, stationStands = hbfGlbReady, changedCamera);
+    if (!drawn) { labelsPending ||= changedCamera; return; }
+    changedCamera ||= labelsPending;
+    labelsPending = false;
     // Who sits in the plenary hall is drawn at its table (doral-hall-people.ts) and has no second body.
     const hall = cut ? undefined : doralDrawing(city.mapCity)?.hall(camera, live.frame?.agents, city.mesh.looks);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items; if (hall) traffic = traffic.filter((item) => !hall.agents.has(item.id));
@@ -299,6 +297,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     }
     if (drawn.coming) queue(); // So does the ground its people walk on: a paused city too shows all of them.
     live.paint(cut); heatmap.draw(camera, ratio);
+    if (city.mapCity && live.frame && (project.population || project.populationSettings)) squares(camera);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
@@ -345,6 +344,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     },
     set(frame, animate, track) {
       const version = ++frameVersion;
+      if (stage.hold(frame && animate ? () => view.set(frame, animate, track) : undefined)) return;
       // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
       const waiting = frame ? live.whenPrepared() : null;
       if (waiting || early) {
@@ -362,7 +362,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       // frame on the next paint, including when the restored simulation is paused.
       const firstCityFrame = city.mapSkip && frame && !live.frame;
       roads.observe(frame);
-      const pendingGuests = live.set(frame);
+      const pendingGuests = stage.set(frame);
       // A paused frame gets no next tick to place a guest whose floor was still being prepared.
       if (pendingGuests) void pendingGuests.then(() => {
         if (!disposed && version === frameVersion) view.set(frame, animate, track);

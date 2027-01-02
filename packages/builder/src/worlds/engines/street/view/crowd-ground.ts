@@ -1,6 +1,7 @@
 // What a real city's ground says to its crowd: where the pavement ends, and what stands on it. Where a survey of the
 // streets is drawn it answers, elsewhere the map.
-import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { boxCellIndex, boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
 import { BERLIN_RAIL_BRIDGES } from "../layout/berlin-rail-bridges.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
@@ -35,7 +36,8 @@ const ON_STREET: ReadonlySet<string> = new Set(["rome", "pompeii"]);
 const CELL = 4, EDGE = metres(.35);
 
 type Thing = readonly [x: number, z: number, reach: number];
-const thingCells = (things: readonly Thing[]): ((x: number, z: number) => readonly Thing[]) => boxCells(things, ([x, z, r]) => [x - r, x + r, z - r, z + r], CELL);
+const thingBox = ([x, z, r]: Thing) => [x - r, x + r, z - r, z + r];
+const thingCells = (things: readonly Thing[]) => boxCells(things, thingBox, CELL);
 const hits = (things: readonly Thing[], x: number, z: number): boolean => {
   for (const [a, b, r] of things) if ((a - x) ** 2 + (b - z) ** 2 < r * r) return true;
   return false;
@@ -77,11 +79,27 @@ const step: [number, number] = [0, 0], HEADROOM = metres(2.4);
 
 type Ground = CrowdGround & { onSquare(x: number, z: number): boolean };
 const grounds = new WeakMap<object, Ground>();
-function groundFor(scene: object, city: string): Ground {
-  let ground = grounds.get(scene);
-  if (!ground) grounds.set(scene, ground = groundOf(city, cityMap(city)));
-  return ground;
+const pending = new WeakMap<object, WorkSteps<Ground>>();
+
+// A synchronous caller can finish what idle preparation started. Never expose a partial grid.
+export function* prepareCrowdGround(scene: object, city: string): WorkSteps<Ground> {
+  const ready = grounds.get(scene);
+  if (ready) return ready;
+  let work = pending.get(scene);
+  if (!work) pending.set(scene, work = groundOf(city, cityMap(city)));
+  while (!grounds.has(scene)) {
+    const next = work.next();
+    if (next.done) {
+      grounds.set(scene, next.value);
+      pending.delete(scene);
+      return next.value;
+    }
+    yield;
+  }
+  return grounds.get(scene)!;
 }
+
+const groundFor = (scene: object, city: string): Ground => grounds.get(scene) ?? finishSteps(prepareCrowdGround(scene, city));
 
 /** Squares share the walks' obstacles, but grass and garden paths are open to visitors. */
 export function squareObstacles(scene: { readonly mapCity?: string | undefined }): ((x: number, z: number) => boolean) | undefined {
@@ -91,12 +109,21 @@ export function squareObstacles(scene: { readonly mapCity?: string | undefined }
   return (x, z) => (ground ??= groundFor(scene, city)).onSquare(x, z);
 }
 
-function groundOf(city: string, map: CityMap): Ground {
-  const obstacles = new SidewalkObstacles([], Object.create(map, { rails: { value: map.rails.filter((rail) => !(rail.flags & WAY_BRIDGE)) } }) as CityMap);
-  const closed = boxCells(map.cover.filter((cover) => CLOSED.has(cover.kind)), (cover) => cover.box, 24);
+function* groundOf(city: string, map: CityMap): WorkSteps<Ground> {
+  const obstacles = yield* SidewalkObstacles.prepare(Object.create(map, { rails: { value: map.rails.filter((rail) => !(rail.flags & WAY_BRIDGE)) } }) as CityMap);
+  const covers = boxCellIndex((cover: CityMap["cover"][number]) => cover.box, 24);
+  let count = 0;
+  for (const cover of map.cover) {
+    if (++count % 256 === 0) yield;
+    if (CLOSED.has(cover.kind)) covers.add(cover);
+  }
+  const closed = covers.at;
   const ancient = hasAncientNight(city);
-  const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind]
-    ? [[f.at[0], f.at[1], metres((ancient && f.kind === "lamp" ? 0.5 : FURNITURE[f.kind]) + BODY)]] : []);
+  const furniture: Thing[] = [];
+  for (const f of map.furniture) {
+    if (++count % 256 === 0) yield;
+    if (FURNITURE[f.kind]) furniture.push([f.at[0], f.at[1], metres((ancient && f.kind === "lamp" ? 0.5 : FURNITURE[f.kind]) + BODY)]);
+  }
   const braziers: Thing[] = ancient
     ? ancientNight(map).lamps.filter((l) => l.kind === "fire-basket").map((l): Thing => [l.at[0], l.at[1], metres(0.55 + BODY)])
     : [];
@@ -106,14 +133,26 @@ function groundOf(city: string, map: CityMap): Ground {
       ...map.furniture.filter((f) => f.kind === "lamp").map((f): Thing => [f.at[0], f.at[1], metres(0.5)]),
     ])
     : undefined;
-  const trees = (): ((x: number, z: number) => readonly Thing[]) => {
-    const moved = surveyedTrees(city), at = (p: readonly number[]): Thing => [p[0]!, p[1]!, metres(.3 + BODY)];
-    return thingCells([...furniture, ...braziers, ...(city === "berlin" ? SUPPORTS : []), ...map.trees.flatMap((tree, i) => {
-      const place = moved?.has(i) ? moved.get(i) : tree;
-      return place ? [at(place)] : [];
-    }), ...(surveyedYardTrees(city) ?? []).map((tree) => at(tree.at))]);
-  };
-  let standing = trees(), known = surveyedTrees(city);
+  function* trees(): WorkSteps<ReturnType<typeof thingCells>> {
+    const moved = surveyedTrees(city), yard = surveyedYardTrees(city), index = boxCellIndex(thingBox, CELL);
+    const at = (p: readonly number[]): Thing => [p[0]!, p[1]!, metres(.3 + BODY)];
+    for (const list of [furniture, braziers, city === "berlin" ? SUPPORTS : []]) for (const thing of list) {
+      if (++count % 128 === 0) yield;
+      index.add(thing);
+    }
+    for (let i = 0; i < map.trees.length; i++) {
+      if (++count % 128 === 0) yield;
+      const place = moved?.has(i) ? moved.get(i) : map.trees[i];
+      if (place) index.add(at(place));
+    }
+    for (const tree of yard ?? []) {
+      if (++count % 128 === 0) yield;
+      index.add(at(tree.at));
+    }
+    return index.at;
+  }
+  let known = surveyedTrees(city), standing = yield* trees();
+  yield;
   // A walk is read again when a tile of the survey comes or goes near it: the tiles are asked for at its nodes.
   const probes = new WeakMap<WalkPolyline, { spots: readonly number[]; changes: number; stamp: number }>();
   // A bridge or an upper floor high enough to walk under is no wall.
@@ -150,7 +189,7 @@ function groundOf(city: string, map: CityMap): Ground {
     shift(x, z) { surveyGround(city, x, z, step); return step; },
     ...(map.hasTerrain && { groundY: (x: number, z: number) => groundSurfaceY(map, x, z) }),
     stamp(walk) {
-      if (surveyedTrees(city) !== known) { known = surveyedTrees(city); standing = trees(); }
+      if (surveyedTrees(city) !== known) { known = surveyedTrees(city); standing = finishSteps(trees()); }
       if (!known) return 0;
       let probe = probes.get(walk);
       if (!probe) {

@@ -140,3 +140,17 @@ it("gives all occupied Jannowitzbruecke carriages real exits on every surface se
     expect(Math.max(...routes.map(r => r.pace*(r.secondsScale ?? 1)))).toBeLessThan(1.6);
   }
 });
+
+it("places riders at the recorded time when a distant station comes into view", () => {
+  const city = { mapCity: "berlin", bodyScale: PEOPLE_SCALE };
+  const full = createPlatformFlows(city), local = createPlatformFlows(city);
+  const train = { ...stop, railSeats: boarding, priorRailSeats: alighting, passengers: boarding, priorPassengers: alighting };
+  for (const tick of [619, 619.5]) {
+    full([], [train], tick, 5);
+    expect(local([], [train], tick, 5, () => false).walkers).toEqual([]);
+  }
+  const expected = full([], [train], 620, 5);
+  expect(expected.walkers.length).toBeGreaterThan(0);
+  expect(local([], [train], 620, 5, () => true)).toEqual(expected);
+  expect(local([], [train], 620, 5, () => false).walkers).toEqual([]);
+});

@@ -2,6 +2,7 @@
 // and live train arrivals: small talking/listening groups, bench sitters, phone and
 // departure-board watchers, and edge boarders who step up as trains arrive while
 // flanking open doors so alighting passengers exit first. Deterministic on replay.
+import type { StationWindow } from "./street-station-window.ts";
 import { walkPhaseFromDistance } from "../../../shared/layout/index.ts";
 import { liveNoise } from "../../../core/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
@@ -174,10 +175,11 @@ export function mergeStationPlatformWalkers(
   tickSeconds: number,
   scale: number,
   hallOpen = true,
+  near?: StationWindow,
 ): StreetPose[] {
   const hall = birHakeimHall(map);
   const clean = hall ? existingWalkers.filter((w) => !standsInHall(hall, w)) : existingWalkers;
-  const waiters = hall && !hallOpen ? [] : stationPlatformWaiters(cityId, map, crowdAt, services, vehicles, clean, renderTick, tickSeconds, scale);
+  const waiters = hall && !hallOpen ? [] : stationPlatformWaiters(cityId, map, crowdAt, services, vehicles, clean, renderTick, tickSeconds, scale, near);
   return waiters.length ? [...clean, ...waiters] : [...clean];
 }
 
@@ -195,6 +197,7 @@ export function stationPlatformWaiters(
   renderTick: number,
   tickSeconds: number,
   scale: number,
+  near?: StationWindow,
 ): StreetPose[] {
   if (!map) return [];
   if (cityId !== "berlin") return stationPlaceCrowdPoses(map, renderTick, tickSeconds, scale);
@@ -202,7 +205,7 @@ export function stationPlatformWaiters(
   const hubCount = crowdAt["hub-friedrichstrasse"] ?? 0;
   if (hubCount <= 0) return [];
   const cover = map.cover.find((c) => isFriedrichstrasse(map.city, c));
-  if (!cover) return [];
+  if (!cover || (near && !near(...cover.box))) return [];
 
   // Scale visible commuters naturally from 22 (quiet) up to 52 (rush hour) using real hub demand.
   const targetCount = Math.min(52, Math.max(22, Math.round(20 + Math.sqrt(hubCount) * 1.35)));

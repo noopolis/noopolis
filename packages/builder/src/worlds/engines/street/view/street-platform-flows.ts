@@ -1,4 +1,5 @@
 // Named travellers transfer through a real carriage doorway. Platform and cabin share a single visible body.
+import type { StationWindow } from "./street-station-window.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { fleetPassengerSeats, type TrafficPose } from "../../../shared/three/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
@@ -11,7 +12,8 @@ import { birHakeimFlight, birHakeimRiderReach, BIR_HAKEIM_PLAN, onBirHakeimPlatf
 import { BIR_HAKEIM_PLATFORM_LIP_M, BIR_HAKEIM_TRACK_OFFSET_M, worldToBirHakeimLocal, type BirHakeimTrackFrame } from "../layout/paris-bir-hakeim-track.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import { stationPlatforms } from "../three/berlin-hbf-platforms.ts";
-import { carCount, carLength } from "../three/train-sets.ts";
+import { transitSetOf } from "../three/transit-sets.ts";
+import { carCount, carLength, setLength } from "../three/train-sets.ts";
 import { birHakeimHall } from "../three/station-place-paris.ts";
 import { doorPositions } from "../three/train-car-mesh.ts";
 import { DOOR_TICKS, placedFleet } from "./street-transit-consists.ts";
@@ -156,7 +158,7 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
 export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea" | "residentScale" | "bodyScale">) {
   const cache = new Map<string, { key: string; rides: PlatformRide[] }>();
   let platforms: Platforms | undefined;
-  return (walkers: StreetPose[], vehicles: readonly TrafficPose[], tick: number, secondsPerTick: number) => {
+  return (walkers: StreetPose[], vehicles: readonly TrafficPose[], tick: number, secondsPerTick: number, near?: StationWindow) => {
     const flows: StreetPose[] = [], ids = new Set<string>();
     let observed: Set<string> | undefined;
     const frameVehicles = vehicles.map((body): TrafficPose => {
@@ -168,6 +170,13 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
         if (!exchange?.at || !Number.isFinite(exchange.dwellSince)) continue;
         const future = exchange === v.upcomingExchange, prior = !future && exchange !== v;
         const pose = prior || future ? { ...v, ...exchange, at: exchange.at.slice(0,3), heading: exchange.at[3] } : v;
+        if (near) {
+          const fleet = transitSetOf(city.mapCity, pose.vehicleModel, pose.mode, pose.scale ?? 1);
+          if (!fleet) continue;
+          // Even on a bend, no door is farther from the train position than the full set.
+          const reach = setLength(fleet.set) * fleet.unit, [x, , z] = exchange.at;
+          if (x !== undefined && z !== undefined && !near(x - reach, x + reach, z - reach, z + reach)) continue;
+        }
         const slot = prior ? v.id + "/exit/" + String(exchange.stop) : v.id;
         const key = JSON.stringify([exchange.stop, exchange.dwellSince, exchange.dwellUntil, exchange.boarding, exchange.alighting,
           secondsPerTick, pose.at, pose.heading, pose.railSeats ?? pose.passengers, pose.priorRailSeats ?? pose.priorPassengers]);
