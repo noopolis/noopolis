@@ -5,6 +5,7 @@ import { roomLightChunk } from "./room-light-chunks.ts";
 import { homeLight } from "./flat-light.ts";
 import { lidDeclare, lidFragment, lidVertex, measureLids, toneDeclare } from "./flat-lids.ts";
 import { nightFragment, nightVertex } from "./flat-night.ts";
+import { flatSock } from "./flat-socks.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { HomeResident } from "./library/split.ts";
@@ -128,10 +129,10 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
         ${own ? `// Soft cloth lies a little flatter under the duvet, but not at the wrists and the bare neck.
-        if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
+        if(inBed>.5 && normal.z>-.9) p-=unfold(normal.xy)*.008${tall ? "" : "*smoothstep(.76,.93,p.y)"}*(1.-smoothstep(.36,.42,abs(p.x)))*max(smoothstep(.08,.13,abs(p.x)),1.-smoothstep(1.12,1.2,p.y));` : ""}
         ${shut && face ? nightVertex(face) : ""}
         ${hatVert}
-        ${sockCond}
+        ${own && !tall ? flatSock : ""}${sockCond}
       // The soft sock follows the ankle and rounds off at the toes.
       float toe=smoothstep(.04,.19,p.z);
       float ankle=sign(p.x)*${ankleX};
@@ -159,24 +160,42 @@ ${shut ? lidFragment(shut) : ""}
     float film=.54+.35*bubbles;
     c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
   }
-  ${own ? `// In bed the sweater is a sleep shirt. Keep the skin tone at the neck.${tall ? "" : `
-  if(inBed>.5 && vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard; // nobody sleeps in pearls`}
-  if(inBed>.5 && vKind!=3 && w.z<.5 && local.y>.5){
+  ${own && !tall ? `// The same cloth continues below the waist to the hem of the skirt.
+  if(inBed>.5){
+    vec3 nightshirt=${shirtCloth};
+    vec3 leggings=vec3(.235,.176,.207);
+    // Only the heel spike occupies this pair of islands.
+    if(vKind==0 && vUv.y>.125 && vUv.y<.17 && abs(vUv.x-.5)>.20 && abs(vUv.x-.5)<.2355) discard;
+    if(vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard;
+    // The leg islands flank the inside of the hem on both texture maps.
+    if(vKind==0 && vUv.y>.752 && w.z>.5){
+      N=normalize(vNormal);
+      c=abs(vUv.x-.5)>.21 ? leggings : nightshirt*.92;
+    }else if(vKind==0 && w.z>.5){
+      N=normalize(vNormal);
+      c=vUv.y<.28 ? leggings : nightshirt;
+    }else if(vKind!=3 && local.y>.5){
+      if(skin<.15) N=normalize(vNormal);
+      c=mix(nightshirt,c,smoothstep(.15,.5,skin));
+      // Replace the shadow of the pearls with the surrounding skin tone.
+      if(skin>.3 && abs(local.x)<.12 && local.y>1.2 && local.y<1.43) c=mix(vec3(.5,.3,.18),c,smoothstep(.15,.52,c.r))*vec3(1.12,1.22,1.4);
+    }
+  }` : own ? `if(inBed>.5 && vKind!=3 && w.z<.5 && local.y>.5){
     float knit=.017*cos(321.*local.x+local.y*13.)*(1.-smoothstep(.002,.009,fwidth(local.x)));
-    c=mix(${shirtCloth}*(1.+knit)*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity),c,smoothstep(.15,.5,skin));${tall ? "" : `
-    // Replace the shadow of the pearls with the surrounding skin tone.
-    if(skin>.3 && abs(local.x)<.12 && local.y>1.2 && local.y<1.43) c=mix(vec3(.5,.3,.18),c,smoothstep(.15,.52,c.r))*vec3(1.12,1.22,1.4);`}
+    c=mix(${shirtCloth}*(1.+knit)*mix(vec3(.26,.22,.2),vec3(1.),cavity*cavity),c,smoothstep(.15,.5,skin));
   }` : ""}
   ${shut && face ? nightFragment(face, shirtCloth) : ""}
   ${maraJeans}
-  if(${own ? "(inBed>.5 && w.z>.5 || garment.w>.5 && local.y<.125)" : "garment.w>.5"} && vKind==0){
+  ${own && !tall ? `if(vKind==0 && local.y<.125 && (garment.w>.5 || (inBed>.5 && w.z>.5))){
+    c=mix(c,vec3(.54,.51,.46)*(.92+(inBed>.5 ? .021 : .08)*cos(local.y*720.)),1.-smoothstep(.119,.125,local.y));
+  }` : `if(${own ? "(inBed>.5 && w.z>.5 || garment.w>.5 && local.y<.125)" : "garment.w>.5"} && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
     ${lowerCond}
       float stripe=sin(local.x*410.)*sin(local.z*380.);
       vec3 cotton=${pantCloth};
       c=mix(${own ? "inBed<.5 ? c : " : ""}cotton*(1.+stripe*.085),vec3(.54,.51,.46)*knit,1.-smoothstep(.119,.125,local.y));
     }${awakeLower}
-  }
+  }`}
   ${julianStubble}
   fragColor=vec4(cityLight`)
       .replace(/cityLight\(toScreen\(c\),N,vRoom[^)]*\)/, home

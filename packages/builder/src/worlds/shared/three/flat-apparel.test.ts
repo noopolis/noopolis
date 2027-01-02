@@ -123,3 +123,30 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
     child.actor.geometry.dispose(); child.material.dispose();
   }
 });
+
+test("only Mara wears the same plain cloth down to the hem over leggings at night", () => {
+  for (const [tall, own] of [[false, true], [true, true], [false, false]] as const) {
+    const material = new RawShaderMaterial({ vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true) });
+    const actor = new Mesh(undefined, material);
+    clothes(actor, { value: 1 }, tall, undefined, undefined, undefined, undefined, own);
+    const shader = material.fragmentShader;
+    if (own && !tall) {
+      assert.match(shader, /if\(inBed>\.5[^{}]*\{[^{}]*vec3 nightshirt=vec3\(\.395,\.252,\.218\)/);
+      assert.ok(material.vertexShader.includes("if(inBed>.5 && j.x>=60"));
+      assert.ok(material.vertexShader.includes("p.y=max(lift,"));
+      assert.ok(shader.includes("vUv.y>.125 && vUv.y<.17"));
+      assert.ok(!shader.includes("local.z>.20 && abs(local.x)>.17"), "keep the toe cap");
+      assert.ok(material.vertexShader.includes("smoothstep(.76,.93,p.y)"));
+      assert.ok(shader.includes("vUv.y>.752"));
+      assert.ok(shader.includes("abs(vUv.x-.5)>.21 ? leggings : nightshirt*.92"));
+      assert.ok(!shader.includes("smoothstep(.435,.455,local.y)"));
+      assert.ok(!shader.includes("float stripe="));
+    } else {
+      assert.ok(!material.vertexShader.includes("p.y=max(lift,"));
+      assert.ok(!shader.includes("nightshirt"));
+      assert.ok(shader.includes("float stripe="));
+    }
+    actor.geometry.dispose();
+    material.dispose();
+  }
+});
