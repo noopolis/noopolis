@@ -33,7 +33,7 @@ const pages: { close(): void }[] = [];
 /** `times`: how often the first of that kind fails. */
 function open(thing?: Thing, fault?: Fault, times = Infinity) {
   const layer = new FlatLayer(), base = new RawShaderMaterial(), eye = new PerspectiveCamera(), guest = new Group().add(new Mesh(new BufferGeometry(), new MeshStandardMaterial()), new Mesh(new BufferGeometry(), new MeshStandardMaterial())), late: (() => void)[] = [], cut: unknown[] = [];
-  const flat: OpenFlat = { beds: [linenAt({ keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" }, 180)], fixtures: [place("dining-table", 3), place("cooker-60", 1), place("basin", 5)], near: true, lockdown: true };
+  let flat: OpenFlat = { beds: [linenAt({ keeper: bed, berths: [bed], start: 452, replace: 562, habit: "make" }, 180)], fixtures: [place("dining-table", 3), place("cooker-60", 1), place("basin", 5)], near: true, lockdown: true };
   const asked: Record<Thing, Object3D[]> = { keepsake: [], body: [], fade: [], other: [] }, drawn: Record<Thing, Object3D[]> = { keepsake: [], body: [], fade: [], other: [] };
   let keepsake: Object3D | undefined, bad: Object3D | undefined, left = times;
   const kindOf = (what: Object3D): Thing => what.parent === guest ? "fade" : own.bodies.some(({ mesh }) => mesh === what) ? "body" : what === (keepsake ??= what) ? "keepsake" : "other";
@@ -63,7 +63,7 @@ function open(thing?: Thing, fault?: Fault, times = Infinity) {
     if (layer.pending) queue();
   };
   const stops = [onLibraryLoaded(queue), onRetryWake(queue)];
-  const page = { paints: 0, shares, queue, asked, drawn, late, cut, get room() { return room!; }, close(): void { for (const stop of stops) stop(); clearTimeout(next); layer.dispose(); base.dispose(); } };
+  const page = { paints: 0, shares, queue, leave() { flat = { ...flat, near: false }; queue(); }, asked, drawn, late, cut, get room() { return room!; }, close(): void { for (const stop of stops) stop(); clearTimeout(next); layer.dispose(); base.dispose(); } };
   pages.push(page); queue();
   return page;
 }
@@ -94,6 +94,18 @@ it("changes from stand-ins to both residents in one frame on the first visit", a
   expect(page.cut).toEqual([]);
 });
 
+it("shows both before exit shaders finish and leaves immediately if one is still compiling", async () => {
+  const page = open("fade", "hangs");
+  await comes(() => page.late.length === 1);
+  expect(page.room.fade.near.value).toBe(1);
+  expect(page.drawn.fade).toEqual([]);
+  page.leave();
+  await pass(16);
+  expect(page.room.fade.near.value).toBe(0);
+  expect(page.room.fade.active).toBe(false);
+  expect(page.cut).toEqual([]);
+});
+
 it("keeps the close pair visible when a turn brings another distant figure into view", async () => {
   const page = open();
   await comes(() => page.room?.fade.near.value === 1);
@@ -110,7 +122,7 @@ it("keeps the close pair visible when a turn brings another distant figure into 
 
 it("does no more compilation or warm steps on steady turns", async () => {
   const page = open();
-  await comes(() => page.room?.fade.near.value === 1);
+  await comes(() => page.room?.fade.near.value === 1 && !page.room.fade.warming);
   const people = vi.spyOn(page.room.people, "warmStep"), fade = vi.spyOn(page.room.fade, "warmStep");
   const calls = Object.values(page.asked).flat().length;
   for (let frame = 0; frame < 60; frame++) {
@@ -127,7 +139,7 @@ const things: readonly Thing[] = ["keepsake", "body", "fade"], faults: readonly 
 describe.each(things)("a bad %s", (thing) => {
   it.each(faults)("lets the page rest and holds back nobody else: %s", async (fault) => {
     const page = open(thing, fault); await comes(() => page.asked[thing].length > 0 && own.headsIn); await pass(40_000);
-    expect(page.cut, "no frame is cut off").toEqual([]); expect(page.room.ready).toBe(false); expect(page.room.resting).toBe(true);
+    expect(page.cut, "no frame is cut off").toEqual([]); expect(page.room.ready).toBe(thing === "fade"); expect(page.room.resting).toBe(true);
     expect(await paintsIn(page, 120_000), "of 7500 frames").toBeLessThanOrEqual(24);
     expect(page.asked[thing].length, "tried less and less").toBeLessThanOrEqual(12); if (fault === "hangs") expect(page.late.length, "never more than two that hang").toBeLessThanOrEqual(2);
     if (thing !== "keepsake") expect(page.drawn.keepsake).toHaveLength(1);
@@ -136,7 +148,7 @@ describe.each(things)("a bad %s", (thing) => {
   });
   it.each(faults)("opens the room by itself once it works: %s", async (fault) => {
     const page = open(thing, fault, 1); await comes(() => page.asked[thing].length > 0 && own.headsIn); await pass(16_000);
-    if (fault === "hangs" && thing !== "body") { expect(page.room.ready).toBe(false); page.late[0]!(); }
+    if (fault === "hangs" && thing !== "body") { expect(page.room.ready).toBe(thing === "fade"); page.late[0]!(); }
     await pass(8000); expect(page.cut).toEqual([]); expect(page.room.ready).toBe(true); expect(page.room.resting).toBe(false);
     await pass(1000); expect(await paintsIn(page, 30_000)).toBe(0);
   });

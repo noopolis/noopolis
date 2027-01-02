@@ -72,8 +72,10 @@ export class FlatLayer {
       if (!ready && !room.resting) this.pending = true;
       // While faces load the original room stays interactive. Change the bedding and its sleepers together.
       const close = flat.near && ready && (!flat.lockdown || room.people.ready);
-      share = room.fade.request(close, now, close && flat.lockdown);
-      if (room.fade.active) this.pending = true;
+      // Entry swaps both residents at once. An early exit must not draw an unprimed fade.
+      const immediate = flat.lockdown && (close || room.fade.warming);
+      share = room.fade.request(close, now, immediate);
+      if (room.fade.active || (close && room.fade.busy)) this.pending = true;
       if (this.pending) bodies.pending = true;
       this.active = flat.near || share > 0;
     } else if (room) {
