@@ -65,6 +65,11 @@ function checkMotion(tall: boolean, minute: number, entry: boolean, alone = fals
       if (exit < .23) continue;
       const forearm = wrist.clone().sub(elbow);
       assert.ok(forearm.clone().applyQuaternion(rotation(a + 2)).angleTo(forearm.applyQuaternion(rotation(a + 4))) < .76, "wrist " + label);
+      if (!tall && sign === 1 && exit <= .8) {
+        const start = point(j, hip), leg = point(j + 1, knee).sub(start).normalize();
+        const above = new Vector3(0, 1, 0).addScaledVector(leg, -leg.y).normalize();
+        assert.ok(hand.clone().sub(start).dot(above) > .17, "wrist above the skirt " + label);
+      }
       if (exit >= .29 && exit <= .40) {
         const palm = new Vector3(-sign, -.32, .14).normalize().applyQuaternion(rotation(a + 4));
         assert.ok(palm.y < -.8, "palm down " + label);

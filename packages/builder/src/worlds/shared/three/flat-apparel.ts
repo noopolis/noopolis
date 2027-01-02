@@ -164,9 +164,13 @@ ${shut ? lidFragment(shut) : ""}
     vec3 nightshirt=${shirtCloth};
     vec3 leggings=vec3(.235,.176,.207);
     if(vUv.x<.012 && abs(vUv.y-.521)<.011 && local.y>1.36 && local.y<1.4) discard;
-    if(vKind==0 && w.z>.5){
+    // The leg islands flank the inside of the hem on both texture maps.
+    if(vKind==0 && vUv.y>.752 && w.z>.5){
       N=normalize(vNormal);
-      c=mix(leggings,nightshirt,smoothstep(.435,.455,local.y));
+      c=abs(vUv.x-.5)>.21 ? leggings : nightshirt*.92;
+    }else if(vKind==0 && w.z>.5){
+      N=normalize(vNormal);
+      c=vUv.y<.28 ? leggings : nightshirt;
     }else if(vKind!=3 && local.y>.5){
       if(skin<.15) N=normalize(vNormal);
       c=mix(nightshirt,c,smoothstep(.15,.5,skin));

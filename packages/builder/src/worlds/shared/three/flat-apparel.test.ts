@@ -132,7 +132,9 @@ test("only Mara wears the same plain cloth down to the hem over leggings at nigh
     const shader = material.fragmentShader;
     if (own && !tall) {
       assert.match(shader, /if\(inBed>\.5[^{}]*\{[^{}]*vec3 nightshirt=vec3\(\.395,\.252,\.218\)/);
-      assert.ok(shader.includes("mix(leggings,nightshirt,smoothstep(.435,.455,local.y))"));
+      assert.ok(shader.includes("vUv.y>.752"));
+      assert.ok(shader.includes("abs(vUv.x-.5)>.21 ? leggings : nightshirt*.92"));
+      assert.ok(!shader.includes("smoothstep(.435,.455,local.y)"));
       assert.ok(!shader.includes("float stripe="));
     } else {
       assert.ok(!shader.includes("nightshirt"));

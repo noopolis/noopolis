@@ -65,25 +65,29 @@ export function bedTargets(sleep: BedMotion, metre: boolean, taller: boolean, e:
 // The hand by the edge bears weight until the trunk comes upright. The
 // other slides down the thigh. Both relax beside the body as it stands.
 export function riseArm(sleep: BedMotion, sign: number, pelvis: Quaternion, bed: number, h: Vector3, k: Vector3,
-  s: Vector3, w: Vector3, tip: Vector3, pole: Vector3) {
+  s: Vector3, w: Vector3, tip: Vector3, pole: Vector3, skirt: boolean) {
   const exit = sleep.exit, stand = smooth(.81, 1, exit);
   const brace = sign === sleep.side ? 1 - smooth(.46, .65, exit) : 0;
   const out = new Vector3(sign, 0, 0).applyQuaternion(pelvis);
   const forward = new Vector3(-sign * out.z, 0, sign * out.x);
-  const lap = h.clone().lerp(k, .32).addScaledVector(out, .022);
-  lap.y += .118;
+  const lap = h.clone().lerp(k, skirt ? .16 + .16 * smooth(.36, .48, exit) : .32).addScaledVector(out, .022);
+  const leg = k.clone().sub(h).normalize();
+  const normal = new Vector3(0, 1, 0);
+  if (skirt) normal.addScaledVector(leg, -leg.y).normalize();
+  const swing = smooth(.49, .52, exit) - smooth(.665, .7, exit);
+  lap.addScaledVector(normal, skirt ? .19 + .075 * (1 - smooth(.32, .48, exit)) - .014 * swing : .118);
   const support = h.clone().addScaledVector(out, .18).addScaledVector(forward, -.132);
   support.y = bed + .042;
   const hang = s.clone().addScaledVector(out, .063).addScaledVector(forward, .055);
   hang.y -= .47;
   w.copy(lap).lerp(support, brace).lerp(hang, stand);
-  const way = k.clone().sub(h).setLength(.125).addScaledVector(out, -.02);
-  way.y -= .017;
+  const way = leg.multiplyScalar(.125).addScaledVector(out, -.02);
+  way.y -= skirt ? 0 : .017;
   way.lerp(forward.clone().multiplyScalar(.115).addScaledVector(out, .037).setY(-.014), brace);
   tip.copy(w).add(way.lerp(new Vector3(0, -.125, 0), stand));
   pole.copy(out).addScaledVector(forward, -.38 - .52 * stand);
   pole.y = .14 - .49 * smooth(.36, .65, exit);
-  return new Vector3(0, -1, 0).lerp(out.clone().negate(), stand);
+  return normal.negate().lerp(new Vector3(0, -1, 0), brace).lerp(out.clone().negate(), stand);
 }
 
 // While rolling, interpolate rotations instead of arm targets. A hand that

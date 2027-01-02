@@ -315,9 +315,12 @@ function writePose(dst: Int16Array, draw: ResidentDraw, taller: boolean, metrics
       sleeping.guide(sign, s, h, e, w, tip, k, f, toe, thigh.distanceTo(knee), knee.distanceTo(heel), knuckles.length());
       if (!rise) pole.lerp(e, night.strength);
     }
-    if (rise && draw.sleep) facingProp = riseArm(draw.sleep, sign, pelvis, floor + mattressTop * metre / scale, h, k, s, w, tip, pole);
     let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, toe);
-    if (rise) riseLeg(rise, pelvis, thigh, knee, heel, h, k, f, floor);
+    if (rise && draw.sleep) {
+      const lapKnee = taller ? k.clone() : k;
+      riseLeg(rise, pelvis, thigh, knee, heel, h, k, f, floor);
+      facingProp = riseArm(draw.sleep, sign, pelvis, floor + mattressTop * metre / scale, h, lapKnee, s, w, tip, pole, !taller);
+    }
     if (sample?.elbows) pole.copy(sample.elbows[i]);
     const wBefore = w.clone();
     if (rise) easeReach(s, w, l1 + l2, .019 * smooth(0, .04, rise));
