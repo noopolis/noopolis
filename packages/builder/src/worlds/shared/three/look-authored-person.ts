@@ -1,5 +1,4 @@
-import { bone, gaitKinds, restSkeleton, robotSeatHeight, type MeshSkin, type Point, type Triple } from "../layout/index.ts";
-import type { GlbModels } from "./body-glb.ts";
+import { bone, gaitKinds, type MeshSkin, type Point, type Triple } from "../layout/index.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
@@ -11,21 +10,18 @@ import { seatContact, sharedShape, type Frame, type Person, type PersonPose, typ
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
+import { carryOf, modelSkin, peopleFile, stature, type BuildFit } from "./look-authored-skin.ts";
 import { drawPortrait, portraitGlasses } from "./look-portrait.ts";
 import { finishPerson } from "./person-surface.ts";
 import { lingeriePaint } from "./look-lingerie.ts";
 import { selfLit } from "../layout/index.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
-export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
 const still = [gaitKinds.person, 1] as const;
-type Joint = readonly [string, Triple, number];
 
 // Morph the same rings on the torso, its clothes and the thigh openings. The
 // width also sets the stance and identifies the cached build. Heads, bags and
 // hand contacts keep the original rig dimensions.
-interface BuildFit { width: number; hip: number; waist: number; chest: number; belly: number }
-
 function fitBuild(point: Triple, build: BuildFit): void {
   const [x, y, z] = point;
   const hip = Math.max(0, 1 - Math.abs(y - .445) / .117);
@@ -33,27 +29,6 @@ function fitBuild(point: Triple, build: BuildFit): void {
   const chest = Math.max(0, 1 - Math.abs(y - .682) / .108);
   point[2] = z * (1 + build.hip * hip + build.waist * waist + build.chest * chest);
   point[0] = x * (1 + build.hip * hip + build.chest * chest + build.belly * waist * (x > 0 ? 1 : .25));
-}
-
-// The standing skeleton uses a longer leg than the compact seat frame.
-// Move the joint and its weighted loops together. Keep the sole and palm contacts.
-function stature(y: number, arm = false): number {
-  if (arm) return y + .02 + .013 * Math.max(0, 1 - Math.abs(y - .572) / .193);
-  if (y < .24) return y + .042 * Math.max(0, (y - .055) / .185);
-  if (y < .45) return y + .042 + .02 * (y - .24) / .21;
-  return y + .062 - .04 * Math.min(1, (y - .45) / .315);
-}
-
-function modelSkin(file: GlbModels, pose: PersonPose, width: number, scale: number): MeshSkin {
-  const measures = { armZ: .118 * width, legZ: .051 * width, legR: .049 * width, tune: .095 * width };
-  const raised = pose === "seated" ? robotSeatHeight / scale - (.42 - measures.legR * 1.2) : 0;
-  const rest = restSkeleton(pose === "sleeping" ? "lying" : pose, measures, raised);
-  if (pose !== "standing") return { rest, measures };
-  const joints = (file.extras["joints"] as Joint[]).map(([, [ahead, height, across]], i): Triple =>
-    [ahead, stature(height, i >= 3 && i < 9), across * width]);
-  joints.unshift([0, 0, 0]);
-  joints.push([0, .898, 0]);
-  return { rest: { ...rest, joints }, measures };
 }
 
 function seated([ahead, height, across]: Triple, joint: number, base: MeshSkin): Triple {
@@ -322,7 +297,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", lap ? "/lap" : skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + "/" + person.nose, true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
-  const carry: Carry = {};
+  const carry = carryOf(person, pose, umbrella);
   const result = { parts, carry, skin: base, drawn, headMap, portrait };
   if (lying) return result;
   const { glasses } = person;
@@ -367,11 +342,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       })));
   }
   const { bag, putBy, tray } = person;
-  if (!sitting && bag !== "none") {
-    parts.push(part(bag));
-    carry.shoulder = bag === "shoulder";
-    carry.left = bag === "tote" || bag === "briefcase";
-  }
+  if (!sitting && bag !== "none") parts.push(part(bag));
   if (sitting && putBy) {
     parts.push(fixed("stored/" + putBy.coat + putBy.bag + (putBy.hat ?? ""), 0, remapped((sink) => drawPutBy(sink, frame, putBy, true),
       ([ahead = 0, height = 0, across = 0]) => [ahead, height + rest.seat - seatContact(frame), across])));
@@ -384,12 +355,9 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   if (sitting) return result;
   const wrist = rest.joints[bone.hand[1]!]!;
   if (tray) {
-    carry.tray = true;
     parts.push(fixed("tray/" + tray, bone.hand[1]!, remapped((sink) => drawTrayOnly(sink, measures.armZ, tray === "full", close),
       ([ahead = 0, height = 0, across = 0]) => [wrist[0] - (across - measures.armZ + .014), wrist[1] - (ahead - .16), wrist[2] + height - .558])));
   } else if (umbrella !== undefined || person.cane) {
-    carry.umbrella = umbrella;
-    carry.cane = !umbrella && person.cane;
     const hand = { ...frame, armZ: measures.armZ, tune: measures.armZ + .02 };
     parts.push(fixed("grip/" + umbrella, bone.hand[1]!, remapped((sink) => umbrella === undefined ? drawCane(sink, hand, close)
       : drawUmbrella(sink, hand, umbrella, close), ([ahead = 0, height = 0, across = 0]) =>

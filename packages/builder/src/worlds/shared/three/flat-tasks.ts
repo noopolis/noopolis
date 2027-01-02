@@ -133,6 +133,9 @@ export class FlatTasks {
       const bite = clock ? portionAt(clock, tall) : undefined;
       const time = table && flat.meals ? bite?.phase ?? 0 : seconds;
       const food = table ? mealTarget(table, item, unit, floor, bite?.piece) : undefined;
+      // No food before someone who only sits there.
+      const bare = rest?.kind === "table" && rest.act === "sit" && flat.fixtures.find(f => f.name === "dining-table");
+      if (bare && flat.meals) this.servings.set(placeSide(bare, item), { removed: portions });
       if (table && bite) this.servings.set(placeSide(table, item), { removed: bite.removed });
       const frame = hold ? phoneFrame(tall, seconds, hold,
         rest?.kind === "stand" ? undefined : .42, lounge) : undefined;

@@ -1,7 +1,7 @@
 // Pure walk-graph polyline indexing and nearest-corridor lookup for deterministic crowd placement
 // and group-formation containment. No simulation, runtime, ledger, DOM or three.js imports.
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
-import type { StreetEdge, GroupColorKey } from "../../../shared/layout/index.ts";
+import { pointInRing, type StreetEdge, type GroupColorKey } from "../../../shared/layout/index.ts";
 import { insideRing } from "@noopolis/model";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -64,6 +64,11 @@ export interface CrowdPlaceArea {
   readonly rise?: (x: number, z: number) => number;
   /** Where no group of a mapped square may gather: at a house. */
   readonly closed?: (x: number, z: number) => boolean;
+}
+
+/** Shared by walkers crossing a square and people gathering there. Its bounding box can include roads and houses. */
+export function openSquarePoint(area: CrowdPlaceArea, x: number, z: number, blocked?: (x: number, z: number) => boolean): boolean {
+  return (!area.ring || pointInRing([x, z], area.ring)) && !area.closed?.(x, z) && !area.obstructed?.(x, z) && !blocked?.(x, z);
 }
 
 export interface CrowdWalkIndex {

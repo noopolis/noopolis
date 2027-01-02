@@ -29,6 +29,12 @@ export interface ScopeFocus {
   everyone?: number | undefined;
 }
 
+/** The place on an open floor: the home there in a house of flats (nobody's on an empty floor), else the building. */
+export function placeOnFloor(id: string, building: Pick<StreetBuilding, "use"> & { unitSites: readonly Pick<StreetSite, "id" | "floor">[] } | undefined, floor: number): string {
+  if (building?.use !== "apartments" || building.unitSites.length < 2) return id;
+  return building.unitSites.find((unit) => unit.floor === floor)?.id ?? id + "/floor-" + (floor + 1);
+}
+
 export interface ScopeText { name: string; subtitle: string; label: string }
 
 export function describeScope({ mark, room, site, target, district, projectName, districtBuildings, classic, districtWord = "neighborhood", stationPeople, everyone }: ScopeFocus): ScopeText {

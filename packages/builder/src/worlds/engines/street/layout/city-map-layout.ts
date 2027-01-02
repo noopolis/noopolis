@@ -94,7 +94,7 @@ function laidOut(project: Society, oldStops = isOldStopsProject(project.id)): No
   const known = keptFor(project, oldStops);
   if (known) return known;
   const { city, map } = projectMap(project), data = layOutMap(project, city, map, oldStops);
-  return kept = { key: keyOf(project, oldStops), data, layout: assemble(project, city, map, structuredClone(data)) };
+  return kept = { key: keyOf(project, oldStops), data, layout: assemble(project, city, map, structuredClone(data), oldStops) };
 }
 
 /** A design's layout: the one kept for it, or worked out here. */
@@ -126,7 +126,7 @@ export function adoptMapLayoutPart(project: Society, part: MapLayoutPart, oldSto
     const coming = new Promise<void>((done) => { arrived = done; setTimeout(done, FLOORS_WAIT); });
     floorsComing = { key: k, coming, arrived };
     const { city, map } = projectMap(project);
-    kept = { key: k, data: part.layout, layout: assemble(project, city, map, part.layout) };
+    kept = { key: k, data: part.layout, layout: assemble(project, city, map, part.layout, oldStops) };
     for (const listener of laidOutListeners) listener();
     return;
   }
@@ -145,7 +145,7 @@ let floorsComing: { key: string; coming: Promise<void>; arrived(): void } | unde
 const floorsOnTheWay = (): Promise<void> | undefined => floorsComing?.coming;
 
 // The layout from its data: the places, their sites and floors (planned on first read) and the networks.
-function assemble(project: Society, city: City, map: CityMap, data: MapLayoutData): MapLayout {
+function assemble(project: Society, city: City, map: CityMap, data: MapLayoutData, oldStops: boolean): MapLayout {
   const { places, districts, flats } = mapHouseholds(project, city);
   const sites = new Map<string, MapSite>();
   for (const { place: id, building: b, cover: c } of data.sites) {
@@ -177,7 +177,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const shape = site.building && (homeSite(place) ? homeShape(site.building, place.kind, door.face.at, map) : shapeOf(site.building, place.kind, door.face.at, map));
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? sharedHome(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
-      id, flats.get(id)) : undefined;
+      id, flats.get(id), oldStops) : undefined;
     // A flat with a separate stair hall puts its service rooms together by the entry.
     // The living room gets the wider, glazed end of the wedge.
     if (home && shape?.stairHall) for (const rooms of home.floors) {

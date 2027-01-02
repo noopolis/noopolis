@@ -41,7 +41,7 @@ export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: 
 }
 
 /** A seated rider's bag standing flat on the floor beside the right/left foot, clear of the seat back and bulkhead. */
-export function drawSeatedBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: boolean): void {
+export function drawSeatedBag(m: MeshSink, f: Pick<Frame, "legZ" | "legR">, bag: Exclude<Bag, "none">, near: boolean): void {
   const z = -(f.legZ + f.legR + .046), x = .21;
   if (bag === "backpack") {
     m.box(x, 0, z, .11, .21, .085, accent);

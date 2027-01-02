@@ -27,6 +27,8 @@ test("World identifies the same car in its parking space, on the road and at wor
   url.searchParams.set("project", project.id);
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
+  // Each wait ends before the whole test does, so that a failure names the step that hangs.
+  const step = { timeout: 20000 };
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1300, height: 840 } });
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
@@ -35,7 +37,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const pane = page.locator("[data-pane=world] .orbit-pane");
-  await page.waitForSelector(".orbit-pane[data-live-cars-parked='1']");
+  await page.waitForSelector(".orbit-pane[data-live-cars-parked='1']", step);
   await button("Show session activity").click();
   await page.getByRole("tab", { name: "Transit", exact: true }).click();
   const row = page.locator(".live-fleet li[data-vehicle='" + original.id + "']");
@@ -54,7 +56,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   assert.ok((await tip.innerText()).includes(name + " · Car · Parked at " + label(body.place)));
   await page.mouse.down(); await page.mouse.up();
   const inspector = page.locator("#inspector[data-entity='" + original.driver + "']");
-  await inspector.waitFor();
+  await inspector.waitFor(step);
   assert.ok(await pane.getByRole("button", { name: "Follow " + name + "’s car", exact: true }).isVisible());
   await button("Close inspector").click();
   await button("Show session activity").click();
@@ -62,16 +64,16 @@ test("World identifies the same car in its parking space, on the road and at wor
   // Playback runs in real time by default, which waits 20 s for the drive; 10x still shows each tick.
   await page.getByRole("region", { name: "Session activity" }).getByRole("radio", { name: /^10×/ }).click();
   await button("Play live simulation").click();
-  await page.waitForSelector(".live-fleet li[data-vehicle-state='driving']");
+  await page.waitForSelector(".live-fleet li[data-vehicle-state='driving']", step);
   assert.equal(await pane.getAttribute("data-live-cars-driving"), "1");
   const destination = native.routes[must(must(input.privateVehicles).moves.find(m => m.from === body.place)).route].to;
   assert.ok((await row.innerText()).includes("Driving from " + label(body.place) + " to " + label(destination)));
   await page.waitForFunction(({ id, text }: { id: string; text: string }) => {
     const r = [...document.querySelectorAll<HTMLElement>(".live-fleet li")].find(e => e.dataset.vehicle === id);
     return r?.dataset.vehicleState === "parked" && r.textContent.includes("Parked at " + text);
-  }, { id: original.id, text: label(destination) });
+  }, { id: original.id, text: label(destination) }, step);
   assert.equal(await pane.getAttribute("data-live-cars-parked"), "1");
   await row.getByRole("button", { name: "Inspect " + name, exact: true }).click();
-  await inspector.waitFor();
+  await inspector.waitFor(step);
   assert.deepEqual(errors, []);
 });

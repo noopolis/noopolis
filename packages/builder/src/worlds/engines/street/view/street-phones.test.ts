@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, type Person, type Society } from "@noopolis/model";
-import { phoneActivity, phoneScreen, screenPictureKey, type PhoneScreen } from "../../../shared/layout/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeSpot, noteMindTyping, phoneActivity, phoneScreen, screenPictureKey, type PhoneScreen } from "../../../shared/layout/index.ts";
 import { phonePicture } from "../../../shared/three/index.ts";
 import { streetPhones } from "./street-phones.ts";
 
@@ -10,7 +10,11 @@ const person = (id: string, name: string): Person =>
 const flat = (): Society => ({
   id: "phones", name: "Flat", description: "", projectType: "society", relations: [{ id: "r", from: "mara", to: "julian", type: "Is partnered with", note: "" }],
   teams: [{ ...teamFields("barrio", "Barrio"), groupType: "Circle" }, { ...teamFields("flat", "The flat", "barrio"), groupType: "Household" }],
-  people: [person("mara", "Mara"), person("julian", "Julián")],
+  // A laptop gives Mara the worker routine with an evening phone picture to show Julián.
+  people: [{ ...person("mara", "Mara"), items: [
+    { id: "mara-phone", kind: "tool", label: "phone", count: 1 },
+    { id: "mara-laptop", kind: "tool", label: "laptop", count: 1 },
+  ] }, person("julian", "Julián")],
 });
 const motion = { tick: 0, idle: 0, reducedMotion: false, speech: new Map(), face: () => "neutral" as const };
 
@@ -46,4 +50,30 @@ test("equal screens paint one picture, and each view paints its own", () => {
   const post = { ...base, view: "agora" as const, card: { scene: "park" as const, minute: 600, seed: 42 } };
   assert.notEqual(screenPictureKey(post), screenPictureKey({ ...post, card: { ...post.card, scene: "water" } }));
   assert.deepEqual([phonePicture(post).width, phonePicture(post).height], [16, 32]);
+});
+
+test("an autonomous resident in the kitchen is not in a scheduled phone call", () => {
+  const s = flat();
+  const slot = s.people.flatMap(person => {
+    const minute = Array.from({ length: 1440 }, (_, i) => i).find(m => phoneActivity(s, person.id, "flat", m) === "call");
+    return minute === undefined ? [] : [{ person, minute }];
+  })[0];
+  assert.ok(slot);
+  const { person, minute } = slot;
+  noteMindControlled([person.id]);
+  noteMindHomeSpot(person.id, "flat", "kitchen");
+  try {
+    const activity = phoneActivity(s, person.id, "flat", minute);
+    assert.equal(activity, "kitchen");
+    assert.equal(phoneScreen(s, person, activity, minute).hold, "pocket");
+    const phones = streetPhones(s);
+    phones.note(person.id, activity);
+    const drawn = () => phones.motion({ ...motion, minute })?.phone?.(person.id);
+    noteMindTyping(person.id, true);
+    assert.deepEqual(drawn(), phoneScreen(s, person, activity, minute, true));
+    assert.equal(phoneScreen(s, person, activity, minute, true).hold, "hand");
+    noteMindTyping(person.id, false);
+    assert.deepEqual(drawn(), phoneScreen(s, person, activity, minute));
+  } finally { clearMindHomeSpots(); }
+  assert.equal(phoneActivity(s, person.id, "flat", minute), "call");
 });

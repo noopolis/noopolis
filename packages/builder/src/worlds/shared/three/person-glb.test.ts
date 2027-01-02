@@ -59,10 +59,15 @@ test("the contract check names the rule a file breaks", async () => {
 });
 
 test("the Almagro residents each wear a character the build carries, the children the child's", async () => {
-  const { people } = (JSON.parse(await readFile(project, "utf8")) as { society: { people: { id: string; character?: string }[] } }).society;
-  assert.equal(people.length, 12);
+  const { people: cast, teams } = (JSON.parse(await readFile(project, "utf8")) as {
+    society: { people: { id: string; teamIds: string[]; character?: string }[]; teams: { id: string; groupType?: string }[] };
+  }).society;
+  const homes = new Set(teams.filter(t => t.groupType === "Household").map(t => t.id));
+  const people = cast.filter(p => p.teamIds.some(id => homes.has(id)));
+  assert.equal(people.length, cast.length);
   const worn = new Set<string>();
-  for (const person of people) {
+  // The paramedic has no character of their own yet and wears the plain body.
+  for (const person of people.filter(p => p.id !== "elena")) {
     assert.ok(person.character && hasCharacterFile(person.character), person.id);
     const info = personGlbInfo(glbJson(await bytesOf(person.character)));
     assert.equal(info.kind === "child", ["alma", "bruno"].includes(person.id), person.id);

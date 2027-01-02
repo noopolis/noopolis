@@ -86,11 +86,18 @@ function nearestTo(route: ViewRoadRoute, guess: number, x: number, z: number): n
   return best;
 }
 
+interface RoadChains {
+  routes: ViewRoadRoute[];
+  totalLength: number;
+  /** Route covering each directed link, or -1 if omitted. Gap bridges follow the original links. */
+  edgeRoute: Readonly<Int32Array>;
+}
+
 function buildChains(
   road: SessionTrafficRoadMeta | undefined, driveSide: RoadDriveSide, scale: number, linkContinuations: boolean,
-): { routes: ViewRoadRoute[]; totalLength: number } {
+): RoadChains {
   const g = parseRoad(road, scale, linkContinuations);
-  if (!g) return { routes: [], totalLength: 0 };
+  if (!g) return { routes: [], totalLength: 0, edgeRoute: new Int32Array() };
   const { rawNodes, edgeCount, outEdges, inDeg, edgeFrom, edgeTo, edgeOff, edgeLen, edgeUx, edgeUz, kerbRadiusU, mergeTaperRatio } = g;
   const used = new Uint8Array(edgeCount);
   const edgeRoute = new Int32Array(edgeCount).fill(-1);
@@ -230,19 +237,19 @@ function buildChains(
       }
     }
   }
-  return { routes, totalLength };
+  return { routes, totalLength, edgeRoute };
 }
 
 /** Legacy open-chain route builder used unchanged when replaying recordings without through traffic. */
 export function buildLegacyRoadRoutes(
   road: SessionTrafficRoadMeta | undefined, driveSide: RoadDriveSide = "right", scale = 0.7,
-): { routes: ViewRoadRoute[]; totalLength: number } {
+): RoadChains {
   return buildChains(road, driveSide, scale, false);
 }
 
 /** Directed road routes linked at every intersection so live traffic drives on into the next street. */
 export function buildContinuousRoadRoutes(
   road: SessionTrafficRoadMeta | undefined, driveSide: RoadDriveSide = "right", scale = 0.7,
-): { routes: ViewRoadRoute[]; totalLength: number } {
+): RoadChains {
   return buildChains(road, driveSide, scale, true);
 }

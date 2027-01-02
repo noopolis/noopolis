@@ -1,6 +1,6 @@
 // When what a resident is asked to do at home last changed, read back from the household's schedule, so a body
 // seeked into the middle of a walk or of sitting down stands where one played there does (street-home-walk.ts).
-import { sitsOnLegs, type Anchor, type HomeActivity, type HouseRoutineSpot } from "../../../shared/layout/index.ts";
+import { isMindControlled, mindHomeTransition, sitsOnLegs, type Anchor, type HomeActivity, type HouseRoutineSpot } from "../../../shared/layout/index.ts";
 
 /** When a request at home began, in ticks, and what was asked before it (place, activity, spot and any prior change). */
 export interface HomeRequest {
@@ -28,6 +28,15 @@ export function homeRequest(schedule: Schedule, household: string, id: string, p
   const ask = (m: number) => ({ phase: schedule.housePhase(household, wrap(m), id), spot: place?.includes("/") ? undefined : schedule.houseSpot(household, id, wrap(m)) });
   let cur = ask(minute);
   const minutesPerTick = tickSeconds / 60;
+  if (isMindControlled(id)) {
+    const change = mindHomeTransition(id, place);
+    if (!change || cur.phase === "sleep" || !(minutesPerTick > 0)) return undefined;
+    const elapsed = wrap(minute) - wrap(change.changedAtMin);
+    const age = Math.abs(elapsed) < 1e-8 ? 0 : wrap(elapsed);
+    if (age * 60 > LONGEST) return undefined;
+    const spot = schedule.houseSpot(household, id, wrap(change.changedAtMin - 1 / 60));
+    return spot ? { tick: tick - age / minutesPerTick, from: { place, phase: change.prevRoom, spot } } : undefined;
+  }
   const perSecond = minutesPerTick / Math.max(1e-6, secondsPerTick);
   let limit = Math.min(1440, Math.ceil(LONGEST * perSecond) + 1);
   const reversalSteps = Math.min(1440, Math.ceil(REVERSAL_WINDOW * perSecond) + 1);

@@ -4,7 +4,7 @@ import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
 import { linenView } from "./street-linen-view.ts";
 import { streetPhones } from "./street-phones.ts";
-import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams, type Anchor, type ResolveSite, type UndergroundCutSpec, type SceneCamera, type CityLight } from "../../../shared/layout/index.ts";
+import { streetLocator, housePhase, mindEntrance, mindVenueSpot, postSpot, behindStaffDoor, type HousePhase, type HomeActivity, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams, type Anchor, type ResolveSite, type UndergroundCutSpec, type SceneCamera, type CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps, chosenLook, liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
@@ -151,7 +151,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (anchor.offstage && anchor.pending) pendingGuests = guests.ask();
       else byPlace.set(key, anchor);
     }
-    return anchor;
+    return mindEntrance(id, key, anchor);
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {
@@ -186,7 +186,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const still = !cohort && !agent.moving && !agent.offstage;
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
-        const phase = home ? phones.note(agent.id, linen.routine.housePhase(home, minute, agent.id)) : "day";
+        const venueSpot = !home && still && agent.place ? mindVenueSpot(agent.id, agent.place) : undefined;
+        const phase = home ? phones.note(agent.id, linen.routine.housePhase(home, minute, agent.id)) : (venueSpot ?? "day") as HomeActivity;
         const pending = anchor?.offstage && anchor.pending;
         const previous = still && !pending && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
@@ -203,7 +204,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (anchor && !pending) {
-          const spot = home && !agent.place?.includes("/") ? linen.routine.houseSpot(home, agent.id, minute) : officeSeatSpot(anchor, pose.scale ?? scale);
+          const spot = home && !agent.place?.includes("/") ? linen.routine.houseSpot(home, agent.id, minute)
+            : venueSpot && agent.place ? postSpot(lookup.venueSpot(agent.place, agent.id, venueSpot) ?? officeSeatSpot(anchor, pose.scale ?? scale), agent.id, agent.place, anchor.door)
+              : officeSeatSpot(anchor, pose.scale ?? scale);
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot, home && minute !== undefined && tick !== undefined
             ? homeRequest(linen.routine, home, agent.id, agent.place, minute, tick, layer.frame?.tickSeconds ?? 60, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1)
             : officeTripRequest(agent, locate, scale));
@@ -212,8 +215,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, ...gaitOf(agent.id, pose, step) };
         return pose;
       });
-      const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute;
-      const now = typeof clock === "number" ? ((clock % 1440) + 1440) % 1440 : -1;
+      for (const [i, pose] of poses.entries()) if (agents[i]?.place && behindStaffDoor(mindVenueSpot(pose.id, agents[i].place))) poses[i] = { ...pose, offstage: true };
+      const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute, now = typeof clock === "number" ? ((clock % 1440) + 1440) % 1440 : -1;
       const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const figures = terrainMap && (now >= 660 || (now >= 0 && now < 180)) ? redWindowFigures(terrainMap) : [];
       const claimed = new Set<string>();
@@ -227,9 +230,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       byId.clear(); residents.clear();
       for (const pose of poses) {
         byId.set(pose.id, pose);
-        if (!pose.id.includes(".") && pose.at && pose.heading !== undefined)
-          residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }),
-            ...(pose.mode !== undefined && { mode: pose.mode }) });
+        if (!pose.id.includes(".") && pose.at && pose.heading !== undefined) residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }), ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
       walkGait.prune(byId);
       if (terrainMap) groundStreetPoses(poses, terrainMap);

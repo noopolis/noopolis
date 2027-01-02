@@ -18,6 +18,8 @@ const actions = new Map<string, HeldAction>([
 ]);
 
 export function handAction(act?: string, kind?: RestTag["kind"]): HeldAction | undefined {
+  // Someone can sit at a table without eating there.
+  if (act === "sit") return undefined;
   return (act ? actions.get(act) : undefined) ?? (kind === "desk" ? { prop: "laptop" } : kind === "table" ? { prop: "fork" } : undefined);
 }
 

@@ -15,7 +15,7 @@ import { streetFollow } from "./street-follow.ts";
 import { streetCameraModes } from "./street-camera-modes.ts";
 import { occludingBuildings } from "./street-occluders.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
-import { describeScope, showScope } from "./street-scope-view.ts";
+import { describeScope, placeOnFloor, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, pointWhileFollowing, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
 import { frameStreetPlaces } from "./street-frame-places.ts";
 import { streetLinkMarks } from "./street-link-marks.ts";
@@ -219,6 +219,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     visits.keep(overlay?.id, target?.id, ui.cityTarget);
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
+    const openPlace = overlay ? placeOnFloor(overlay.id, buildings.get(overlay.id), overlay.inside.index) : "";
+    if (pane.dataset["openPlace"] !== openPlace) pane.dataset["openPlace"] = openPlace;
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
     live.draw(view, overlay ?? undefined, (reserved, vitalsOnly) => {
       const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)], vitalsOnly);

@@ -5,7 +5,7 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
+import { settleMindHomes, clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindSimTime, noteMindTyping, fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
 import { HomeWalks } from "./street-home-walk.ts";
 
 function flight(speed: number) {
@@ -211,4 +211,99 @@ test("a changed request turns sitting down and standing up back at once, from wh
   flip("bedroom", false);
   for (let i = 0; i < 300; i++) pose = frame("bedroom");
   assert.ok(!pose.sit && pose["posture"] === "seated" && Math.hypot(pose.at![0]! - desk.at[0], pose.at![2]! - desk.at[2]) < 1e-9, "seated at the desk");
+});
+
+test("the same kitchen can change from stove to fridge and then idle while the address stays put", () => {
+  const walks = new HomeWalks(), inside = { id: "flat", floor: 0 };
+  const base = { id: "ada", mode: "walk", interiorScale: 1 };
+  const anchor: Placed = { at: [1, 0, 1], inside, household: "flat", interiorScale: 1 };
+  const stove: HouseRoutineSpot = { at: [1, 0, 2], inside, heading: 0, scale: 1, floorY: 0, aisleX: 1, posture: "standing", room: "kitchen" };
+  const fridge: HouseRoutineSpot = { ...stove, at: [3, 0, 1] };
+  const current = () => walks.cached("ada", "flat", "kitchen");
+  noteMindControlled(["ada"]);
+  try {
+    walks.frame(0, 1);
+    noteMindSimTime(50);
+    noteMindHomeAction("ada", "flat", "kitchen", "stove", "cook", 180);
+    walks.arrive("flat", "kitchen", base, anchor, stove);
+    assert.deepEqual(current()?.at, stove.at);
+    walks.frame(1, 1);
+    noteMindSimTime(51);
+    noteMindHomeAction("ada", "flat", "kitchen", "fridge", "check fridge", 20);
+    assert.equal(current(), undefined, "the stove pose must be released");
+    walks.arrive("flat", "kitchen", base, anchor, fridge);
+    assert.deepEqual(current()?.at, fridge.at);
+    noteMindSimTime(71);
+    assert.equal(current(), undefined, "a finished action must release the fridge");
+    walks.arrive("flat", "kitchen", base, anchor, fridge);
+    assert.ok(current());
+    noteMindTyping("ada", true);
+    assert.equal(current(), undefined, "a draft changes the hands in the same room");
+    walks.arrive("flat", "kitchen", base, anchor, { ...fridge, rest: { kind: "stand", act: "scroll" } });
+    assert.deepEqual(current()?.rest, { kind: "stand", act: "scroll" });
+    noteMindTyping("ada", false);
+    assert.equal(current(), undefined, "sending the draft releases the phone pose");
+  } finally { clearMindHomeSpots(); }
+});
+
+test("whoever decides alone is out of bed when the world says so, also at 60x", () => {
+  const inside = { id: "flat", floor: 0 }, base = { id: "ada", mode: "walk" };
+  const home: Placed = { at: [0, 0, 3.8], inside, household: "flat", indoor: indoorWalk({ id: "flat", entrance: [0, 0, 3] },
+    () => ({ index: 0, base: 0, sy: 1, hallZ: 4.3, aisle: undefined, stairs: undefined, stairAisle: undefined,
+      passages: [{ room: 0, bounds: [-3, 3, 0, 4], door: [0, 0, 4] }] })) };
+  const bed: HouseRoutineSpot = { inside, posture: "sleeping", room: "bedroom", scale: 1, floorY: 0, at: [0, .39, 1.2], heading: -Math.PI / 2,
+    cover: { id: "ada", edge: 1, height: .25, width: 1.4, offset: 0, length: 1.81 } };
+  // One world second a step, each shown for a sixtieth of a second.
+  const after = (seconds: number) => {
+    const walks = new HomeWalks();
+    walks.frame(0, 1 / 60, 0, 1);
+    walks.arrive("flat", "sleep", base, home, bed);
+    walks.arrive("flat", "day", base, home);
+    for (let tick = 1; tick <= seconds; tick++) { walks.frame(tick, 1 / 60, tick / 60, 1); walks.cached("ada", "flat", "day"); }
+    return walks.cached("ada", "flat", "day")!;
+  };
+  assert.ok(after(20).bed, "the routine keeps its visible pace");
+  noteMindControlled(["ada"]);
+  try {
+    assert.ok(after(4).bed, "getting up takes its time");
+    assert.ok(!after(20).bed && !after(20).moving, "up and where they went");
+  } finally { clearMindHomeSpots(); }
+});
+
+test("a run that starts in the middle of an act shows the body there, not on its way", () => {
+  const inside = { id: "flat", floor: 0 }, base = { id: "ada", mode: "walk" }, walks = new HomeWalks();
+  const home: Placed = { at: [0, 0, 3.8], inside, household: "flat", indoor: indoorWalk({ id: "flat", entrance: [0, 0, 3] },
+    () => ({ index: 0, base: 0, sy: 1, hallZ: 4.3, aisle: undefined, stairs: undefined, stairAisle: undefined,
+      passages: [{ room: 0, bounds: [-3, 3, 0, 4], door: [0, 0, 4] }] })) };
+  const window: HouseRoutineSpot = { at: [2, 0, 1], inside, heading: 0, scale: 1, floorY: 0, aisleX: 2, posture: "standing", room: "living" };
+  const stove: HouseRoutineSpot = { ...window, at: [-2, 0, 1], room: "kitchen" };
+  walks.frame(0, 1);
+  walks.arrive("flat", "kitchen", base, home, stove);
+  assert.ok(walks.arrive("flat", "living", base, home, window).moving, "a change during the run is a walk");
+  settleMindHomes();
+  walks.frame(0, 1);
+  const pose = walks.arrive("flat", "living", base, home, window);
+  assert.ok(!pose.moving);
+  assert.deepEqual(pose.at, window.at);
+});
+
+test("only who eats at the table takes the fork while sitting down", () => {
+  const floor = (index: number): WalkFloor => ({ index, base: 0, sy: 1, hallZ: 0, stairAisle: undefined, aisle: undefined,
+    stairs: { at: [3, 0, 0], foot: [2, 0, 0], top: [4, 3, 0] }, passages: [{ room: 0, bounds: [-4, 1, 1, 7], door: [-1, 0, 1] }] });
+  const inside = { id: "home", floor: 0 };
+  const anchor: Placed = { at: [-2, 0, 4], inside, household: "home", interiorScale: 1, indoor: indoorWalk({ id: "home", entrance: [-1, 0, 8] }, floor) };
+  for (const [act, meal] of [[undefined, true], ["eat", true], ["sit", undefined], ["read", undefined]] as const) {
+    const walks = new HomeWalks(), base = { id: "resident", mode: "walk", interiorScale: 1 };
+    const sofa: HouseRoutineSpot = { at: [-1, .5, 6], heading: 0, scale: 1, floorY: 0, aisleX: -3, inside, posture: "seated", room: "living", rest: { kind: "chair", floor: .5 } };
+    const table: HouseRoutineSpot = { ...sofa, at: [-3, .5, 2], room: "kitchen", dining: true, rest: { kind: "table", floor: .5, ...(act && { act }) } };
+    walks.frame(0, 1);
+    walks.arrive("home", "living", base, anchor, sofa);
+    let pose = walks.arrive("home", "kitchen", base, anchor, table);
+    for (let tick = 1; tick < 900 && !(pose.sit && !pose.sit.rising); tick++) {
+      walks.frame(tick / 60, 1);
+      pose = walks.cached("resident", "home", "kitchen")!;
+    }
+    assert.ok(pose.sit?.dining, "sitting down at the table");
+    assert.equal(pose.sit.meal, meal, act ?? "a meal by the clock");
+  }
 });
