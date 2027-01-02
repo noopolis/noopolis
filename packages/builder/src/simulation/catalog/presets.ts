@@ -182,9 +182,25 @@ export function worldPreset(entry: WorldPresetEntry, s: Society): Template {
   return template;
 }
 
+const builtWorlds = new Map<string, Template>();
+
+function worldTemplate(entry: WorldEntry): Template {
+  const ref = entryRef(entry), cached = builtWorlds.get(ref);
+  if (cached) return cached;
+  const template = worldPreset(entry, registryWorld(ref));
+  builtWorlds.set(ref, template);
+  return template;
+}
+
+/** Find a published society template without generating the rest of the catalog. */
+export function societyPreset(id: string | undefined): Template | undefined {
+  if (!id?.startsWith("society-")) return;
+  const entry = registry.registryEntries.find((entry): entry is WorldEntry => hasWorld(entry) && "society-" + entry.slug === id);
+  if (entry) return worldTemplate(entry);
+}
+
 /** The Library template of every registry entry that carries a world. */
-export const societyPresets = (): Template[] => builtSocietyPresets ??= registry.registryEntries.filter(hasWorld)
-  .map((entry) => worldPreset(entry, registryWorld(entryRef(entry))));
+export const societyPresets = (): Template[] => builtSocietyPresets ??= registry.registryEntries.filter(hasWorld).map(worldTemplate);
 
 // A real place's name only sits on its real map: a preview on the generic City or Metropolis grid shows a neutral
 // sample instead of the skin's preview entry.

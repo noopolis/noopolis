@@ -95,3 +95,50 @@ test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("picker covers wait until their ro
     } finally { release(); await page.close(); }
   } finally { await browser.close(); await site.close(); }
 });
+
+test.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("published Start saves the same project before or after picker hydration", async () => {
+  const site = await serveDist();
+  const browser = await launchChrome();
+  try {
+    async function start(early: boolean) {
+      const page = await browser.newPage();
+      let release = (): void => {};
+      const held = new Promise<void>((done) => { release = done; });
+      try {
+        if (early) await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => { await held; await route.continue(); });
+        await page.addInitScript(() => {
+          const seen = document.createElement("i");
+          seen.id = "test-picker-seen";
+          const observer = new MutationObserver(() => {
+            if (document.querySelector("#blank-project")) {
+              document.body.append(seen);
+              observer.disconnect();
+            }
+          });
+          observer.observe(document, { childList: true, subtree: true });
+        });
+        await page.goto(site.origin + "?start=new", { waitUntil: "commit" });
+        const frame = page.locator(early ? "[data-early-picker]" : "#blank-project");
+        const button = frame.getByRole("button", { name: "Start Amsterdam", exact: true });
+        if (early) {
+          await button.evaluate((element) => { if (element instanceof HTMLButtonElement) { element.click(); element.click(); } });
+          release();
+        } else await button.click();
+        await page.waitForURL((url) => /\/canvas\/?$/.test(url.pathname));
+        assert.equal(await page.locator("#test-picker-seen").count(), early ? 0 : 1);
+        const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("noopolis.societies.v1") ?? "{}"));
+        assert.equal(saved.societies.length, 1);
+        assert.equal(saved.active, new URL(page.url()).searchParams.get("project"));
+        assert.equal(saved.societies[0].id, saved.active);
+        const hash = new URL(page.url()).hash;
+        await page.goBack();
+        await page.locator("#blank-project").waitFor();
+        return { project: saved.societies[0], hash };
+      } finally { release(); await page.close(); }
+    }
+    const early = await start(true), normal = await start(false);
+    const { reidProject } = await import("@noopolis/model");
+    assert.deepEqual(reidProject(early.project, "amsterdam"), reidProject(normal.project, "amsterdam"));
+    assert.equal(early.hash, normal.hash);
+  } finally { await browser.close(); await site.close(); }
+});
