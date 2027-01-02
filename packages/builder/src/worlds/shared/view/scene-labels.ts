@@ -62,6 +62,8 @@ export function placeLabel(
     // Stay against the edge, outside the centre where the followed person stands.
     // The toolbar and playback bar have already reserved their rectangles.
     const inset = 10, left = inset + item.w / 2, right = view.w - left;
+    // A phone has no space beside the head. Keep the picker just above playback.
+    if (view.w <= 480 && tryAt(right - point.x, view.h - 116 - item.h - point.y + item.h * anchor)) return;
     for (let gap = inset; gap < view.h / 3; gap += item.h + 6) {
       for (const y of [gap, view.h - item.h - gap]) {
         for (const x of [right, left]) if (tryAt(x - point.x, y - point.y + item.h * anchor)) return;

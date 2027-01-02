@@ -162,6 +162,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     const shot: ShotSubject = { at, heading, height: size ? size[2] : (pose.scale ?? drawScale(city)), ...(size && { length: size[0] }),
       ...(inside && { ceiling: roomLevels(inside).ceiling }) };
     if (inside?.building.kind === "house" && entry.type === "agent" && (mode === "closeup" || mode === "street")) {
+      if (pose.sit && pose.sit.settled < 1) shot.sit = pose.sit;
       shot.homePosture = pose.posture ?? "standing";
       if (pose.heading !== undefined) shot.heading = shotHeading(pose.heading);
     }
@@ -288,7 +289,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
         shotWorld(map, target.room, target.shot.homePosture ? [] : obstacles(target.shot.at, target.vehicle),
           solidsFor(target.id, target.shot.at, target.room, mode === "platform" && placed ? { faces: city.mesh.faces, y: placed.walk[1] } : undefined),
           target.shot.homePosture ? target.shot : undefined),
-      tick, !!guided && !glide);
+      tick, !!guided && !glide, w, h);
       if (!aim) return cutaway();
       goal = aim;
     }

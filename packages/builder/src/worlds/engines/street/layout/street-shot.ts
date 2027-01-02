@@ -2,7 +2,7 @@
 // of shot, kept clear of walls and inside the room the body is in. No clock, no DOM: the view damps and glides between
 // the poses this returns (view/street-camera-modes.ts).
 
-import { robotPillowOffset } from "../../../shared/layout/index.ts";
+import { robotPillowOffset, type SitMotion } from "../../../shared/layout/index.ts";
 
 export type Vec3 = readonly [number, number, number];
 /** The eye in the sky is the axis camera of today; the others put a real eye in the street. A placed shot stands
@@ -20,6 +20,7 @@ export interface ShotSubject {
   at: Vec3;
   heading: number;
   homePosture?: string;
+  sit?: SitMotion | undefined;
   height: number;
   length?: number | undefined;
   /** Someone the body talks with: a close-up frames both from the side their faces turn to. */

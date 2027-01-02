@@ -1,7 +1,7 @@
 // The shapes the street world view shares with its parts: the view state it keeps its camera in, the editor
 // actions it calls, a place the camera can be framed on and the slice of the live layer it reads.
 import type { WorldActions, WorldUi } from "../../../core/index.ts";
-import type { CameraPose, Point } from "../../../shared/layout/index.ts";
+import type { CameraPose, Point, SitMotion } from "../../../shared/layout/index.ts";
 import type { FilmWriter } from "./city-film-messages.ts";
 import type { StoryTeller } from "./city-story-voice.ts";
 
@@ -71,6 +71,7 @@ export interface Landmark extends FrameTarget { id: string; name: string; detail
 
 // Where an agent or a vehicle is now, as the live layer reports it.
 export interface ActorPose {
+  sit?: SitMotion;
   awake?: boolean;
   at?: Point | undefined;
   offstage?: boolean | undefined;
