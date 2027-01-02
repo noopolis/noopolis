@@ -1,11 +1,10 @@
 // Lazy chunk, so neither the atlas nor the transcoder holds up a view without trees.
-import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type WebGLRenderer } from "three";
+import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type CompressedTexture, type WebGLRenderer } from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
-import { qualityChoice } from "../../core/index.ts";
-import { automaticPhone } from "./quality.ts";
+import { preferredTreeUrl, takeTreeAtlasInput, treeAtlasUrl } from "./tree-atlas-input.ts";
 import { dropLevels } from "./card-pictures.ts";
 
-export const loadTreeAtlas = (renderer: WebGLRenderer) => load(renderer, new URL("./trees/crowns.ktx2", import.meta.url).href);
+export const loadTreeAtlas = (renderer: WebGLRenderer) => load(renderer, treeAtlasUrl(), true);
 
 /** The twigs and barks of the grown trees. Bark repeats. */
 export async function loadFoliage(renderer: WebGLRenderer) {
@@ -15,15 +14,18 @@ export async function loadFoliage(renderer: WebGLRenderer) {
   return texture;
 }
 
-async function load(renderer: WebGLRenderer, url: string) {
+async function load(renderer: WebGLRenderer, url: string, crowns = false) {
   const loader = new KTX2Loader().setWorkerLimit(1).detectSupport(renderer);
   try {
-    // Only the static build has a smaller sibling. The offline page carries the full atlas as a data URL.
-    const small = url.endsWith(".ktx2") && import.meta.env?.PROD && automaticPhone() &&
-      globalThis.navigator.maxTouchPoints > 0 && qualityChoice() === "auto";
-    const texture = await (small
-      ? loader.loadAsync(url.replace(/\.ktx2$/, ".small.ktx2")).catch(() => loader.loadAsync(url))
-      : loader.loadAsync(url));
+    const preferred = preferredTreeUrl(url);
+    const input = crowns ? takeTreeAtlasInput(preferred) : undefined;
+    const decode = async () => {
+      const buffer = await input;
+      return buffer ? new Promise<CompressedTexture>((resolve, reject) => {
+        loader.parse(buffer, resolve, reject);
+      }) : loader.loadAsync(preferred);
+    };
+    const texture = preferred === url ? await decode() : await decode().catch(() => loader.loadAsync(url));
     texture.magFilter = LinearFilter;
     texture.minFilter = LinearMipmapLinearFilter;
     return dropLevels(texture);
